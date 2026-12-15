@@ -84,13 +84,7 @@ export interface StoredLapSamples {
   readonly samples: readonly StoredSample[];
 }
 
-/**
- * The samples recorded for the laps a request named.
- *
- * Keyed by lap even when one lap was asked for: an overlay of two to four laps is the normal way
- * stored telemetry is read, so a caller charting a single lap indexes into a list of one rather
- * than meeting a second response shape.
- */
+/** One entry per distinct requested lap, sorted by lap number. */
 export interface StoredTelemetry {
   readonly sessionId: string;
   readonly laps: readonly StoredLapSamples[];
