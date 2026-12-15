@@ -148,7 +148,7 @@ describe('TyreHeatmap', () => {
 
     const cells = [...container.querySelectorAll('.tyre-heatmap__cell')];
     const blank = cells.find((cell) => cell.textContent === '—')!;
-    expect((blank as HTMLElement).style.background).toBe('transparent');
+    expect((blank as HTMLElement).style.backgroundColor).toBe('transparent');
   });
 
   /**
@@ -166,7 +166,7 @@ describe('TyreHeatmap', () => {
     expect(cells).toHaveLength(12);
 
     for (const cell of cells) {
-      expect((cell as HTMLElement).style.background).toBe('transparent');
+      expect((cell as HTMLElement).style.backgroundColor).toBe('transparent');
     }
 
     // The numbers are still there — a heatmap with no scale is a table, not an empty panel.
@@ -186,8 +186,8 @@ describe('TyreHeatmap', () => {
     const hot = cells.find((cell) => cell.textContent === '130')!;
     const cold = cells.find((cell) => cell.textContent === '50')!;
 
-    expect(hot.style.background).not.toBe('');
-    expect(hot.style.background).not.toBe(cold.style.background);
+    expect(hot.style.backgroundColor).not.toBe('');
+    expect(hot.style.backgroundColor).not.toBe(cold.style.backgroundColor);
   });
 
   /**
