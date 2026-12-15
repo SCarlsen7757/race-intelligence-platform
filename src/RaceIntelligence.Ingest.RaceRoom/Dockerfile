@@ -14,7 +14,7 @@
 # replica.
 
 # global.json pins the SDK to 10.0.302 with rollForward: latestFeature, so this must be a .NET 10 SDK.
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS restore
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS restore
 WORKDIR /src
 
 # The build props, the central package versions and the SDK pin come first and alone. This repo uses
