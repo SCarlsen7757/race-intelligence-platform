@@ -24,6 +24,11 @@ npm run dev        # http://localhost:3000
 | `npm run format`    | Rewrite files to Prettier's formatting                           |
 | `npm test`          | Vitest                                                           |
 
+Use `npm run typecheck` or `npm run build` to run TypeScript 7. Both use the `typescript-compiler`
+alias explicitly because both installed versions provide a `tsc` binary. The `typescript` package
+stays on version 6 for type-aware linting until `typescript-eslint` supports version 7. At that
+point, upgrade `typescript`, remove the alias and switch the typecheck script to `tsc --noEmit`.
+
 ## Where the hub is
 
 `HUB_URL`. In a deployment `server.mjs` reads it at run time and injects it into the document, so
