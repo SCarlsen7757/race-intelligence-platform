@@ -120,6 +120,33 @@ to cover idle timeouts.
 
 ### Updating
 
+**Moving from PostgreSQL 17 to 19** requires a one-time dump and restore before the usual
+update. The 19 image mounts `/var/lib/postgresql` and refuses to start with a 17 cluster on
+the existing volume. EF migrations only update the application schema.
+
+1. Pause collectors. On the old checkout, stop the APIs and save a dump outside the repo.
+   Use Bash for binary redirects. Check each command succeeds before continuing.
+
+   ```bash
+   docker compose -f compose.test.yml stop ingest-api read-api
+   docker compose -f compose.test.yml exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc raceintel' > ../raceintel-17.dump
+   docker compose -f compose.test.yml down
+   ```
+
+2. Pull the update. Set `COMPOSE_PROJECT_NAME=race-intelligence-test-pg19` in `.env` to
+   create a fresh project with an empty volume. Keep this setting for future deployments.
+   Start only PostgreSQL and restore before the application runs migrations.
+
+   ```bash
+   docker compose -f compose.test.yml up -d --wait postgres
+   docker compose -f compose.test.yml exec -T postgres sh -c 'pg_restore --exit-on-error --single-transaction -U "$POSTGRES_USER" -d raceintel' < ../raceintel-17.dump
+   ```
+
+3. Verify the restored data and run the usual update below before resuming collection.
+   Keep the dump and original volume. If the restore fails, stop the new project with
+   `docker compose -f compose.test.yml down`, return to the old checkout and restore
+   the previous project name to use the original database.
+
 ```bash
 git pull
 docker compose -f compose.test.yml build --pull
