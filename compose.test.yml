@@ -13,7 +13,7 @@ name: race-intelligence-test
 
 services:
   postgres:
-    image: postgres:17
+    image: postgres:19
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
