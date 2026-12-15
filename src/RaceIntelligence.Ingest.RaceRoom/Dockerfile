@@ -41,7 +41,7 @@ FROM restore AS bundle-build
 # Pinned to the EF Core version in Directory.Packages.props. An unpinned `dotnet tool install` would
 # silently drift to whatever is newest and generate a bundle against a different EF than the one the
 # migrations were written with.
-RUN dotnet tool install --global dotnet-ef --allow-roll-forward --version 10.0.11
+RUN dotnet tool install --global dotnet-ef --allow-roll-forward --version 10.0.16
 ENV PATH="$PATH:/root/.dotnet/tools"
 
 # A second restore, this one RID-specific. The shared restore layer above is RID-agnostic, and a
