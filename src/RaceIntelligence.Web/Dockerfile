@@ -26,7 +26,7 @@ RUN dotnet publish src/RaceIntelligence.Web/RaceIntelligence.Web.csproj \
         --no-restore \
         --output /app/publish
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS app
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS app
 WORKDIR /app
 COPY --from=build /app/publish ./
 
