@@ -24,7 +24,7 @@
 # ---------------------------------------------------------------------------------------------
 
 # Node 24, matching the `dashboard` job in .github/workflows/ci.yml.
-FROM node:24-slim AS build
+FROM node:26-slim AS build
 WORKDIR /app
 
 # package.json and the lockfile alone first, so the dependency install layer survives source edits.
@@ -39,7 +39,7 @@ COPY src/RaceIntelligence.Dashboard/ ./
 # shipping. Nothing deployment-specific enters the image here — the two origins arrive at run time.
 RUN npm run build
 
-FROM node:24-slim AS app
+FROM node:26-slim AS app
 WORKDIR /app
 ENV NODE_ENV=production
 
