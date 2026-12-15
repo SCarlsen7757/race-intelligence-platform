@@ -13,8 +13,8 @@
 # its own logs, not an API in a restart loop, and it stays correct if the API is ever scaled past one
 # replica.
 
-# global.json pins the SDK to 10.0.302 with rollForward: latestFeature, so this must be a .NET 10 SDK.
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS restore
+# global.json pins the SDK to 11.0.100 with rollForward: latestFeature, so this must be a .NET 11 SDK.
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS restore
 WORKDIR /src
 
 # The build props, the central package versions and the SDK pin come first and alone. This repo uses
@@ -41,12 +41,12 @@ FROM restore AS bundle-build
 # Pinned to the EF Core version in Directory.Packages.props. An unpinned `dotnet tool install` would
 # silently drift to whatever is newest and generate a bundle against a different EF than the one the
 # migrations were written with.
-RUN dotnet tool install --global dotnet-ef --version 10.0.11
+RUN dotnet tool install --global dotnet-ef --allow-roll-forward --version 10.0.11
 ENV PATH="$PATH:/root/.dotnet/tools"
 
 # A second restore, this one RID-specific. The shared restore layer above is RID-agnostic, and a
 # self-contained bundle needs assets for a concrete runtime: without this the bundle fails with
-# NETSDK1047, "assets file doesn't have a target for net10.0/linux-x64", which `dotnet ef` then
+# NETSDK1047, "assets file doesn't have a target for net11.0/linux-x64", which `dotnet ef` then
 # reports as the much less helpful "Unable to retrieve project metadata".
 RUN dotnet restore src/RaceIntelligence.Persistence.RaceRoom/RaceIntelligence.Persistence.RaceRoom.csproj \
         --runtime linux-x64
@@ -65,7 +65,7 @@ RUN dotnet ef migrations bundle \
         --output /app/efbundle \
         --verbose
 
-FROM mcr.microsoft.com/dotnet/runtime-deps:10.0 AS migrate
+FROM mcr.microsoft.com/dotnet/runtime-deps:11.0 AS migrate
 
 # Npgsql probes for GSSAPI/Kerberos while opening a connection. Without this library the probe fails
 # and prints a bare "Error: libgssapi_krb5.so.2: cannot open shared object file" before carrying on
@@ -89,7 +89,7 @@ RUN dotnet publish src/RaceIntelligence.Ingest.RaceRoom/RaceIntelligence.Ingest.
         --no-restore \
         --output /app/publish
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS app
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS app
 
 # The same Npgsql GSSAPI probe as the migrate stage above, and this image lacks the library for the
 # same reason — aspnet is runtime-deps plus the .NET runtime, nothing more. Here the error surfaces

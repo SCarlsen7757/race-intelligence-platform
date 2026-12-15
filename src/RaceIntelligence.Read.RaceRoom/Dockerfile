@@ -7,8 +7,8 @@
 # service does not own RaceRoom's schema and must not create it — the ingest side owns the
 # migrations (ADR 0001), and compose sequences this service after that bundle has run.
 
-# global.json pins the SDK to 10.0.302 with rollForward: latestFeature, so this must be a .NET 10 SDK.
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+# global.json pins the SDK to 11.0.100 with rollForward: latestFeature, so this must be a .NET 11 SDK.
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
 # Central package management: a restore without Directory.Packages.props fails claiming every
@@ -29,7 +29,7 @@ RUN dotnet publish src/RaceIntelligence.Read.RaceRoom/RaceIntelligence.Read.Race
         --no-restore \
         --output /app/publish
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS app
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS app
 
 # Npgsql probes for GSSAPI/Kerberos while opening a connection, and the aspnet image does not carry
 # the library. Without it the first database connection prints a bare
