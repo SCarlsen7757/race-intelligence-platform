@@ -89,7 +89,7 @@ RUN dotnet publish src/RaceIntelligence.Ingest.RaceRoom/RaceIntelligence.Ingest.
         --no-restore \
         --output /app/publish
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS app
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS app
 
 # The same Npgsql GSSAPI probe as the migrate stage above, and this image lacks the library for the
 # same reason — aspnet is runtime-deps plus the .NET runtime, nothing more. Here the error surfaces
