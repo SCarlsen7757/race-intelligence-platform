@@ -117,6 +117,8 @@ internal sealed class Seed(ReadAppFixture fixture)
     /// <summary>The throttle a sample at <paramref name="sequence"/> is seeded with.</summary>
     public static float ThrottleFor(long sequence) => (sequence % 10) / 10f;
 
+    public static float CamberFor(long sequence) => -0.06f + (sequence % 120) * 0.001f;
+
     private static RaceRoomTelemetrySample Sample(Guid sessionId, long sequence, int lapNumber, DateTimeOffset timestamp) => new()
     {
         SessionId = sessionId,
@@ -151,7 +153,7 @@ internal sealed class Seed(ReadAppFixture fixture)
         TyreTempFlMiddle = 90f,
         TyreTempFlOuter = 88f,
         TyreGripFl = 0.97f,
-        CamberFl = -0.06f,
+        CamberFl = CamberFor(sequence),
     };
 
     private async Task<HttpResponseMessage> PostJsonAsync<T>(string path, T body)

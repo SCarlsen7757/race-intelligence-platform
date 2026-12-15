@@ -139,11 +139,6 @@ public sealed record LapSamplesResponse(
     IReadOnlyList<TelemetrySampleResponse> Samples);
 
 /// <summary>The samples recorded for the laps a request named.</summary>
-/// <remarks>
-/// <b>Keyed by lap even when one lap was asked for.</b> An overlay of two to four laps is the normal
-/// way stored telemetry is read, so the shape that carries several is the shape, and a caller
-/// charting one lap indexes into a list of one rather than meeting a second response type.
-/// </remarks>
 /// <param name="SessionId">The session read.</param>
 /// <param name="Laps">One entry per requested lap, ascending by <see cref="LapSamplesResponse.LapNumber"/>.</param>
 public sealed record TelemetryResponse(

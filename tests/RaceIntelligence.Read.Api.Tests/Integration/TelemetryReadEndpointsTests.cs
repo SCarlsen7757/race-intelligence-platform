@@ -66,6 +66,16 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
             sample.Throttle.ShouldNotBeNull().ShouldBe(Seed.ThrottleFor(sample.SequenceNumber), tolerance: 0.001f);
             sample.LapNumber.ShouldBe(1);
             sample.Gear.ShouldBe((short)4);
+            sample.SimulationTime.ShouldBe(sample.SequenceNumber * 0.1, tolerance: 0.0001);
+            sample.TimestampUtc.ShouldBe(lap.Samples[0].TimestampUtc.AddMilliseconds(sample.SequenceNumber * 20));
+            sample.Sector.ShouldBe(1);
+            sample.Brake.ShouldBe(0f);
+            sample.Clutch.ShouldBe(0.25f);
+            sample.Steering.ShouldBe(0.1f);
+            sample.EngineRpm.ShouldBe(6500f);
+            sample.FuelLeft.ShouldBe(40.2f);
+            sample.Position.ShouldBe((short)3);
+            sample.TrackPositionFraction.ShouldBe(0.42f);
         }
     }
 
@@ -108,7 +118,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         // JsonElement because the map is `object?` on the contract: which channels are in it is the
         // caller's choice, so there is no member for a converter to bind to a type.
         ((JsonElement)channels["tyreGripFl"]!).GetSingle().ShouldBe(0.97f, tolerance: 0.001f);
-        ((JsonElement)channels["camberFl"]!).GetSingle().ShouldBe(-0.06f, tolerance: 0.001f);
+        ((JsonElement)channels["camberFl"]!).GetSingle().ShouldBe(Seed.CamberFor(0), tolerance: 0.0001f);
     }
 
     /// <summary>
@@ -228,7 +238,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         await seed.TelemetryAsync(id, lapNumber: 3, count: 4, startSequence: 200);
 
         var response = await fixture.ReadClient.GetFromJsonAsync<TelemetryResponse>(
-            $"/api/v1/sessions/{id}/telemetry?lap=3&lap=1");
+            $"/api/v1/sessions/{id}/telemetry?lap=3,1");
 
         response.ShouldNotBeNull();
         response.Laps.Select(l => l.LapNumber).ShouldBe([1, 3]);
@@ -237,10 +247,40 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         response.Laps.ShouldAllBe(l => l.Samples.All(s => s.LapNumber == l.LapNumber));
     }
 
-    /// <summary>
-    /// A hand-written URL spells the list with commas; one assembled in code repeats the parameter.
-    /// Both mean the same thing, and duplicates collapse.
-    /// </summary>
+    [Theory]
+    [InlineData("lap=")]
+    [InlineData("lap=1&lap=2")]
+    [InlineData("lap=1,2&lap=3")]
+    [InlineData("lap=1,,2")]
+    [InlineData("lap=1, ")]
+    [InlineData("lap=,1")]
+    [InlineData("lap=2147483648")]
+    public async Task invalid_lap_lists_are_rejected_before_session_lookup(string query)
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
+
+        using var response = await fixture.ReadClient.GetAsync($"/api/v1/sessions/{Guid.NewGuid()}/telemetry?{query}");
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).ShouldContain("lap");
+    }
+
+    [Fact]
+    public async Task duplicates_do_not_count_towards_the_lap_limit()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
+
+        var seed = new Seed(fixture);
+        var id = await seed.SessionAsync();
+        for (int lap = 1; lap <= 8; lap++)
+        {
+            await seed.TelemetryAsync(id, lap, 1, startSequence: lap);
+        }
+
+        var response = await fixture.ReadClient.GetFromJsonAsync<TelemetryResponse>(
+            $"/api/v1/sessions/{id}/telemetry?lap=1,2,3,4,5,6,7,8,1");
+        response.ShouldNotBeNull().Laps.Count.ShouldBe(8);
+    }
+
     [Fact]
     public async Task laps_can_be_comma_separated_and_repeats_collapse()
     {
@@ -252,17 +292,12 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         await seed.TelemetryAsync(id, lapNumber: 2, count: 3, startSequence: 100);
 
         var response = await fixture.ReadClient.GetFromJsonAsync<TelemetryResponse>(
-            $"/api/v1/sessions/{id}/telemetry?lap=2,1&lap=2");
+            $"/api/v1/sessions/{id}/telemetry?lap=2,1,2");
 
         response.ShouldNotBeNull();
         response.Laps.Select(l => l.LapNumber).ShouldBe([1, 2]);
     }
 
-    /// <summary>
-    /// The channels stay attached to the right samples across a lap boundary — the one thing
-    /// positional alignment between the two queries could get wrong, and the reason both order by
-    /// <c>(lap_number, sequence_number)</c>.
-    /// </summary>
     [Fact]
     public async Task channels_stay_aligned_with_their_samples_across_laps()
     {
@@ -270,21 +305,70 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
 
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync();
-        await seed.TelemetryAsync(id, lapNumber: 1, count: 4, startSequence: 0);
-        await seed.TelemetryAsync(id, lapNumber: 2, count: 4, startSequence: 100);
+        await seed.TelemetryAsync(id, lapNumber: 1, count: 3, startSequence: 100);
+        await seed.TelemetryAsync(id, lapNumber: 2, count: 5, startSequence: 0);
 
         var response = await fixture.ReadClient.GetFromJsonAsync<TelemetryResponse>(
-            $"/api/v1/sessions/{id}/telemetry?lap=1,2&channels=camberFl");
+            $"/api/v1/sessions/{id}/telemetry?lap=2,1&channels=camberFl");
 
         response.ShouldNotBeNull();
 
+        response.Laps.Select(l => l.LapNumber).ShouldBe([1, 2]);
+        response.Laps[0].Samples.Select(s => s.SequenceNumber).ShouldBe([100L, 101L, 102L]);
+        response.Laps[1].Samples.Select(s => s.SequenceNumber).ShouldBe([0L, 1L, 2L, 3L, 4L]);
         foreach (var lap in response.Laps)
         {
             foreach (var sample in lap.Samples)
             {
                 var channels = sample.Channels.ShouldNotBeNull();
-                ((JsonElement)channels["camberFl"]!).GetSingle().ShouldBe(-0.06f, tolerance: 0.001f);
+                ((JsonElement)channels["camberFl"]!).GetSingle().ShouldBe(Seed.CamberFor(sample.SequenceNumber), tolerance: 0.0001f);
             }
+        }
+    }
+
+    [Fact]
+    public async Task sample_limit_applies_to_each_lap_independently()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
+
+        var seed = new Seed(fixture);
+        var id = await seed.SessionAsync();
+        const int count = 24_001;
+        for (int lap = 1; lap <= 3; lap++)
+        {
+            await SeedRowsAsync(seed, id, lap, count, (lap - 1) * count);
+        }
+
+        var result = await fixture.ReadClient.GetFromJsonAsync<TelemetryResponse>(
+            $"/api/v1/sessions/{id}/telemetry?lap=1,2,3");
+        result.ShouldNotBeNull().Laps.Select(l => l.Samples.Count).ShouldBe([count, count, count]);
+    }
+
+    [Fact]
+    public async Task a_lap_at_the_limit_is_readable_but_one_more_sample_rejects_the_overlay()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
+
+        var seed = new Seed(fixture);
+        var id = await seed.SessionAsync();
+        const int limit = TelemetryReadEndpoints.MaxSamplesPerLap;
+        await seed.TelemetryAsync(id, 1, 1);
+        await SeedRowsAsync(seed, id, 2, limit, 1);
+        var url = $"/api/v1/sessions/{id}/telemetry";
+        (await OneLapAsync($"{url}?lap=2")).Samples.Count.ShouldBe(limit);
+
+        await seed.TelemetryAsync(id, 2, 1, limit + 1);
+        using var response = await fixture.ReadClient.GetAsync($"{url}?lap=1,2");
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).ShouldContain($"Lap 2 holds {limit + 1} samples");
+    }
+
+    private static async Task SeedRowsAsync(Seed seed, Guid id, int lap, int count, int start)
+    {
+        const int batchSize = 2_000;
+        for (int offset = 0; offset < count; offset += batchSize)
+        {
+            await seed.TelemetryAsync(id, lap, Math.Min(batchSize, count - offset), start + offset);
         }
     }
 
@@ -307,8 +391,8 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
 
         var body = await response.Content.ReadAsStringAsync();
-        body.ShouldContain("98");
-        body.ShouldContain("99");
+        using var problem = JsonDocument.Parse(body);
+        problem.RootElement.GetProperty("detail").GetString().ShouldBe($"Session '{id}' has no telemetry for laps 98, 99.");
     }
 
     /// <summary>

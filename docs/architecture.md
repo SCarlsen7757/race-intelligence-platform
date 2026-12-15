@@ -456,6 +456,18 @@ etc.
 
 This is the largest table.
 
+#### Reading stored laps
+
+`GET /api/v1/sessions/{id}/telemetry?lap=1,3&channels=camberFl` returns the session ID
+and a `laps` array, even for one lap. Supply `lap` exactly once as a comma-separated
+list of integers. Duplicate numbers collapse. Laps are sorted by number and samples
+within each lap by capture sequence. Optional channels come from the same rows.
+
+A request can name up to eight distinct laps. Each lap can contain up to 36,000
+samples. There is no separate total sample limit. Invalid lists, unknown channels
+and exceeded limits return 400. A missing session or any laps without telemetry
+return 404. For an existing session, the error lists every missing lap.
+
 ---
 
 ## Raw Telemetry Philosophy

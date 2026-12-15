@@ -10,14 +10,6 @@ internal static class ProblemResults
         detail: $"No session with id '{id}'.");
 
     /// <summary>404: the session exists but recorded no telemetry for some requested lap.</summary>
-    /// <remarks>
-    /// Distinct from an empty 200 on purpose. "This lap has no samples" is nearly always a wrong
-    /// lap number, and an empty array renders as a blank chart that looks like a bug in the chart.
-    /// <para>
-    /// <b>Every missing lap is named, not just the first.</b> An overlay asks for several at once,
-    /// and fixing them one round trip at a time is the experience this avoids.
-    /// </para>
-    /// </remarks>
     public static IResult LapsNotFound(Guid sessionId, IReadOnlyList<int> lapNumbers) => Results.Problem(
         statusCode: StatusCodes.Status404NotFound,
         title: "Lap not found",
@@ -46,26 +38,8 @@ internal static class ProblemResults
         detail: $"Lap {lapNumber} holds {count} samples; this endpoint serves at most {maximum} for one lap.");
 
     /// <summary>400: more laps were named than this endpoint will read at once.</summary>
-    /// <remarks>
-    /// The overlay this endpoint exists for is two to four laps; the ceiling is generous rather than
-    /// tight. What it rules out is "give me the session, one lap at a time" — the request this
-    /// endpoint's whole design refuses, arriving by a different door.
-    /// </remarks>
     public static IResult TooManyLaps(int count, int maximum) => Results.Problem(
         statusCode: StatusCodes.Status400BadRequest,
         title: "Too many laps requested",
         detail: $"That request names {count} laps; this endpoint reads at most {maximum} at a time.");
-
-    /// <summary>
-    /// 400: the named laps are each readable, but together they exceed what this endpoint serves.
-    /// </summary>
-    /// <remarks>
-    /// Separate from <see cref="LapTooLarge"/> because it means something different: no single lap
-    /// is wrong, the overlay is simply too big. The caller's fix is to drop a lap rather than to
-    /// wonder which one is malformed.
-    /// </remarks>
-    public static IResult RequestTooLarge(int count, int maximum) => Results.Problem(
-        statusCode: StatusCodes.Status400BadRequest,
-        title: "Too many samples requested",
-        detail: $"Those laps hold {count} samples between them; this endpoint serves at most {maximum} at a time.");
 }
