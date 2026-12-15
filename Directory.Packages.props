@@ -25,7 +25,7 @@
     <PackageVersion Include="Serilog.Sinks.File" Version="7.0.0" />
   </ItemGroup>
   <ItemGroup Label="Serialization">
-    <PackageVersion Include="MessagePack" Version="3.1.9" />
+    <PackageVersion Include="MessagePack" Version="4.1.1" />
   </ItemGroup>
   <!-- The channel source generator runs inside the compiler, so it targets netstandard2.0 and
        references Roslyn directly.
