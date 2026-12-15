@@ -65,7 +65,7 @@ RUN dotnet ef migrations bundle \
         --output /app/efbundle \
         --verbose
 
-FROM mcr.microsoft.com/dotnet/runtime-deps:10.0 AS migrate
+FROM mcr.microsoft.com/dotnet/runtime-deps:11.0 AS migrate
 
 # Npgsql probes for GSSAPI/Kerberos while opening a connection. Without this library the probe fails
 # and prints a bare "Error: libgssapi_krb5.so.2: cannot open shared object file" before carrying on
