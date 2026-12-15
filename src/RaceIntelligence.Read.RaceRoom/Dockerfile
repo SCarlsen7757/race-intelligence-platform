@@ -29,7 +29,7 @@ RUN dotnet publish src/RaceIntelligence.Read.RaceRoom/RaceIntelligence.Read.Race
         --no-restore \
         --output /app/publish
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS app
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS app
 
 # Npgsql probes for GSSAPI/Kerberos while opening a connection, and the aspnet image does not carry
 # the library. Without it the first database connection prints a bare
