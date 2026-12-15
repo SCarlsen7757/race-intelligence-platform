@@ -8,7 +8,7 @@ reads a Windows named shared-memory block that only exists while the game is run
 
 | | Needed for |
 |---|---|
-| .NET SDK 10.0.302 (see `global.json`) | everything |
+| .NET SDK 11.0.100 (see `global.json`) | everything |
 | Windows | the RaceRoom connector — it is marked `[SupportedOSPlatform("windows")]` |
 | RaceRoom, running | actual telemetry. The collector starts fine without it and waits |
 | Docker Desktop | Options A and C below, and the full test suite. Not needed for Option B |

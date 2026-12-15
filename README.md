@@ -70,7 +70,7 @@ asks a capability system what the data supports rather than branching on the gam
 
 ## Getting started
 
-You need the .NET 10 SDK (see `global.json`), Node for the dashboard, Windows for the RaceRoom
+You need the .NET 11 SDK (see `global.json`), Node for the dashboard, Windows for the RaceRoom
 connector, and Docker Desktop if you want the full local stack.
 
 ```powershell
@@ -126,7 +126,7 @@ docs/                                    Architecture and development guides
 
 ## Built with
 
-.NET 10 · Aspire · PostgreSQL · EF Core · MessagePack · WebSockets · Serilog · OpenTelemetry ·
+.NET 11 · Aspire · PostgreSQL · EF Core · MessagePack · WebSockets · Serilog · OpenTelemetry ·
 xUnit v3 · Testcontainers · TanStack Start · React · Vite · Vitest
 
 ---

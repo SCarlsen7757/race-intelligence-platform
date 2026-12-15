@@ -26,7 +26,7 @@ jobs:
       - name: Set up .NET
         uses: actions/setup-dotnet@v6
         with:
-          # Reads the SDK version out of global.json (10.0.400, rollForward latestFeature) so CI
+          # Reads the SDK version out of global.json (11.0.100, rollForward latestFeature) so CI
           # and developer machines can never drift onto different SDKs. That floor is load-bearing
           # rather than housekeeping: the channel source generator is compiled against Roslyn 5.9.0,
           # and an SDK below 10.0.400 ships an older Roslyn that would skip the analyzer (CS9057)
