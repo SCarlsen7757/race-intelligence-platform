@@ -48,7 +48,8 @@ public sealed class LiveWebSocketConnection : ILiveConnection
     {
         ArgumentNullException.ThrowIfNull(message);
 
-        byte[] payload = MessagePackSerializer.Serialize(message, LiveMessagePackOptions.Default, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        byte[] payload = MessagePackSerializer.Serialize(message, LiveMessagePackOptions.Default);
 
         await _sendLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try

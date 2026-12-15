@@ -24,13 +24,14 @@ namespace RaceIntelligence.Live.Contracts.Publish;
 /// so new types would take the next free key and retired ones would leave theirs vacant forever.
 /// </para>
 /// </remarks>
-[Union(0, typeof(LiveHello))]
-[Union(1, typeof(LiveSessionFrame))]
-[Union(2, typeof(LiveStandingsFrame))]
-[Union(3, typeof(LiveSelfFrame))]
-[Union(4, typeof(LiveGoodbye))]
-[Union(5, typeof(LiveSlowFrame))]
-[Union(6, typeof(LiveStintFrame))]
+[MessagePackObject]
+[UnionTag(typeof(LiveHello), 0)]
+[UnionTag(typeof(LiveSessionFrame), 1)]
+[UnionTag(typeof(LiveStandingsFrame), 2)]
+[UnionTag(typeof(LiveSelfFrame), 3)]
+[UnionTag(typeof(LiveGoodbye), 4)]
+[UnionTag(typeof(LiveSlowFrame), 5)]
+[UnionTag(typeof(LiveStintFrame), 6)]
 public abstract record LivePublisherMessage;
 
 /// <summary>

@@ -115,11 +115,12 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
         var session = DtoFactory.SessionCreateRequest();
         (await PostJsonAsync("/api/v1/sessions", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        // `required`/non-nullable is a C# compile-time promise; MessagePack decodes nil into it
-        // regardless, which is why null! here produces a payload a real client could hand-write.
-        var batch = new TelemetryBatchRequest(SchemaVersion.Current, session.SessionId, 0, 0, null!, []);
+        // MessagePack 4 validates non-nullable members when writing. Send the six wire fields
+        // directly so the server still receives a nil Samples field from a malformed client.
+        var fields = (SchemaVersion.Current, session.SessionId, 0L, 0L, (int[]?)null, Array.Empty<int>());
+        var bytes = MessagePackSerializer.Serialize(fields, TelemetryMessagePackOptions.Default);
 
-        using var response = await PostBatchAsync(session.SessionId, batch);
+        using var response = await PostBytesAsync(session.SessionId, bytes);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, "a missing member is a malformed request, not a server fault");
         (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain("Samples");
@@ -202,9 +203,11 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
         response.StatusCode.ShouldBe(HttpStatusCode.RequestEntityTooLarge);
     }
 
-    private async Task<HttpResponseMessage> PostBatchAsync(Guid sessionId, TelemetryBatchRequest batch)
+    private Task<HttpResponseMessage> PostBatchAsync(Guid sessionId, TelemetryBatchRequest batch) =>
+        PostBytesAsync(sessionId, MessagePackSerializer.Serialize(batch, TelemetryMessagePackOptions.Default));
+
+    private async Task<HttpResponseMessage> PostBytesAsync(Guid sessionId, byte[] bytes)
     {
-        var bytes = MessagePackSerializer.Serialize(batch, TelemetryMessagePackOptions.Default);
 
         using var message = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/sessions/{sessionId}/telemetry:batch")
         {

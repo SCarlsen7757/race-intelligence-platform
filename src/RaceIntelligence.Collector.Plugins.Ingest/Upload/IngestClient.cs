@@ -68,7 +68,8 @@ public sealed class IngestClient(HttpClient httpClient) : IIngestClient
     /// <inheritdoc />
     public async Task<TelemetryBatchResponse> UploadTelemetryBatchAsync(Guid sessionId, TelemetryBatchRequest batch, CancellationToken cancellationToken = default)
     {
-        byte[] payload = MessagePackSerializer.Serialize(batch, TelemetryMessagePackOptions.Default, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        byte[] payload = MessagePackSerializer.Serialize(batch, TelemetryMessagePackOptions.Default);
         using var content = new ByteArrayContent(payload);
         content.Headers.ContentType = MessagePackMediaType;
 

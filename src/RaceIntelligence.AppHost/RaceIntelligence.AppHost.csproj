@@ -1,14 +1,8 @@
-﻿<Project Sdk="Aspire.AppHost.Sdk/13.6.5">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <ProjectReference Include="..\RaceIntelligence.Identity.Api\RaceIntelligence.Identity.Api.csproj" />
-    <ProjectReference Include="..\RaceIntelligence.Ingest.RaceRoom\RaceIntelligence.Ingest.RaceRoom.csproj" />
-    <ProjectReference Include="..\RaceIntelligence.Read.RaceRoom\RaceIntelligence.Read.RaceRoom.csproj" />
-    <ProjectReference Include="..\RaceIntelligence.Collector\RaceIntelligence.Collector.csproj" />
-    <ProjectReference Include="..\RaceIntelligence.Web\RaceIntelligence.Web.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.AppHost" />
+    <PackageReference Include="Aspire.Hosting.Dotnet" />
     <PackageReference Include="Aspire.Hosting.JavaScript" />
     <PackageReference Include="Aspire.Hosting.PostgreSQL" />
   </ItemGroup>

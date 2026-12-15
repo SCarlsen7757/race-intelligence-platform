@@ -29,7 +29,7 @@ CREATE INDEX "IX_person_sim_alias_person_id" ON person_sim_alias (person_id);
 CREATE UNIQUE INDEX "IX_person_sim_alias_sim_key_sim_driver_id" ON person_sim_alias (sim_key, sim_driver_id);
 
 INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-VALUES ('20260820161559_InitialCreate', '10.0.11');
+VALUES ('20260820161559_InitialCreate', '10.0.16');
 
 COMMIT;
 

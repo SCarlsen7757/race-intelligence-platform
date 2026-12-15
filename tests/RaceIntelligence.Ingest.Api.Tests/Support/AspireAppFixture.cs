@@ -94,6 +94,7 @@ public sealed class AspireAppFixture : IAsyncLifetime
             appHost.Configuration["Parameters:ingest-api-key"] = ApiKey;
             appHost.Configuration["Parameters:postgres-password"] = PostgresPassword;
             appHost.Configuration["Parameters:identity-api-key"] = IdentityApiKey;
+            appHost.Configuration["Parameters:live-api-key"] = Guid.NewGuid().ToString("N");
 
             appHost.Services.ConfigureHttpClientDefaults(http => http.AddStandardResilienceHandler());
 

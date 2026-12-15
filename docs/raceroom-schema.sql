@@ -329,7 +329,7 @@ CREATE UNIQUE INDEX "IX_track_layouts_track_id_name" ON track_layouts (track_id,
 CREATE UNIQUE INDEX "IX_tracks_name" ON tracks (name);
 
 INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-VALUES ('20260820174838_InitialCreate', '10.0.11');
+VALUES ('20260820174838_InitialCreate', '10.0.16');
 
 COMMIT;
 

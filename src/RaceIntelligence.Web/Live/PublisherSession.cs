@@ -191,7 +191,7 @@ public sealed class PublisherSession(
     }
 
     private static LivePublisherMessage Deserialize(ReadOnlyMemory<byte> payload) =>
-        MessagePackSerializer.Deserialize<LivePublisherMessage>(payload, LiveMessagePackOptions.Default);
+        MessagePackSerializer.Deserialize<LivePublisherMessage>(payload.Span, LiveMessagePackOptions.Default);
 
     private static async Task CloseQuietlyAsync(ILiveSocket socket, WebSocketCloseStatus status, string description)
     {

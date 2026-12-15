@@ -84,6 +84,7 @@ public sealed class ReadAppFixture : IAsyncLifetime
             appHost.Configuration["Parameters:ingest-api-key"] = IngestApiKey;
             appHost.Configuration["Parameters:postgres-password"] = PostgresPassword;
             appHost.Configuration["Parameters:identity-api-key"] = IdentityApiKey;
+            appHost.Configuration["Parameters:live-api-key"] = Guid.NewGuid().ToString("N");
             appHost.Configuration["Parameters:live-api-key"] = LiveApiKey;
 
             appHost.Services.ConfigureHttpClientDefaults(http => http.AddStandardResilienceHandler());
