@@ -1,6 +1,12 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_READ_URL } from './readUrlBuild';
-import { fetchLapTelemetry, fetchSession, fetchSessions, ReadApiError } from './client';
+import {
+  fetchLapTelemetry,
+  fetchLapsTelemetry,
+  fetchSession,
+  fetchSessions,
+  ReadApiError,
+} from './client';
 import { stubFetch, type FetchStub } from '../../testing/stubFetch';
 
 describe('the read API client', () => {
@@ -38,16 +44,70 @@ describe('the read API client', () => {
     ]);
   });
 
-  it('asks for one lap at a time', async () => {
+  it('asks for the laps it was given, keyed back by lap', async () => {
     stub = stubFetch({
       '/api/v1/sessions/abc/telemetry?lap=3': {
-        body: { sessionId: 'abc', lapNumber: 3, samples: [] },
+        body: { sessionId: 'abc', laps: [{ lapNumber: 3, samples: [] }] },
       },
     });
 
-    const lap = await fetchLapTelemetry('abc', 3);
+    const telemetry = await fetchLapTelemetry('abc', 3);
 
-    expect(lap.lapNumber).toBe(3);
+    expect(telemetry).toEqual({ lapNumber: 3, samples: [] });
+  });
+
+  it.each([
+    { sessionId: 'other', laps: [{ lapNumber: 3, samples: [] }] },
+    { sessionId: 'abc', laps: [] },
+    { sessionId: 'abc', laps: [{ lapNumber: 4, samples: [] }] },
+    {
+      sessionId: 'abc',
+      laps: [
+        { lapNumber: 3, samples: [] },
+        { lapNumber: 4, samples: [] },
+      ],
+    },
+    { sessionId: 'abc', laps: [{ lapNumber: 3 }] },
+  ])('rejects mismatched telemetry %o', async (body) => {
+    stub = stubFetch({ '/api/v1/sessions/abc/telemetry?lap=3': { body } });
+
+    await expect(fetchLapTelemetry('abc', 3)).rejects.toThrow(/telemetry/i);
+  });
+
+  it('passes cancellation through the single-lap wrapper', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const request = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_, init) => {
+      init?.signal?.throwIfAborted();
+      throw new Error('Missing cancellation');
+    });
+    try {
+      await expect(fetchLapTelemetry('abc', 3, controller.signal)).rejects.toMatchObject({
+        name: 'AbortError',
+      });
+    } finally {
+      request.mockRestore();
+    }
+  });
+
+  it('spells several laps as one comma-separated request', async () => {
+    stub = stubFetch({
+      '/api/v1/sessions/abc/telemetry?lap=3,5': {
+        body: {
+          sessionId: 'abc',
+          laps: [
+            { lapNumber: 3, samples: [] },
+            { lapNumber: 5, samples: [] },
+          ],
+        },
+      },
+    });
+
+    // One round trip, so an overlay cannot have its laps arrive out of step.
+    const telemetry = await fetchLapsTelemetry('abc', [3, 5]);
+
+    expect(stub.requested).toEqual(['/api/v1/sessions/abc/telemetry?lap=3,5']);
+    expect(telemetry.laps.map((lap) => lap.lapNumber)).toEqual([3, 5]);
   });
 
   it('surfaces the problem detail rather than a generic failure', async () => {
@@ -55,7 +115,7 @@ describe('the read API client', () => {
       '/api/v1/sessions/abc/telemetry?lap=3': {
         status: 400,
         body: {
-          detail: 'That lap holds 41000 samples; this endpoint serves at most 36000 at a time.',
+          detail: 'Lap 3 holds 41000 samples; this endpoint serves at most 36000 for one lap.',
         },
       },
     });

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { formatLapTime, formatSessionType } from '../../shared/format/format';
-import type { StoredLap, StoredSample, StoredSession } from '../../shared/history/contracts';
+import type { StoredLap, StoredLapSamples, StoredSession } from '../../shared/history/contracts';
 import { fetchLapTelemetry, ReadApiError } from '../../shared/history/client';
 import { StoredLapChart } from './StoredLapChart';
 
@@ -60,10 +60,7 @@ export function StoredSessionView({ session, laps, sampledLapNumbers }: StoredSe
    * two ways and they would disagree for a frame. Here, loading is simply `loaded.lapNumber !==
    * selected` — a derivation, so it cannot drift.
    */
-  const [loaded, setLoaded] = useState<{
-    lapNumber: number;
-    samples: readonly StoredSample[];
-  } | null>(null);
+  const [loaded, setLoaded] = useState<StoredLapSamples | null>(null);
   const [error, setError] = useState<{ lapNumber: number; message: string } | null>(null);
 
   useEffect(() => {
@@ -76,7 +73,12 @@ export function StoredSessionView({ session, laps, sampledLapNumbers }: StoredSe
     const controller = new AbortController();
 
     fetchLapTelemetry(session.sessionId, selected, controller.signal)
-      .then((lap) => setLoaded({ lapNumber: selected, samples: lap.samples }))
+      .then((lap) => {
+        if (!controller.signal.aborted) {
+          setLoaded(lap);
+          setError(null);
+        }
+      })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) {
           return;

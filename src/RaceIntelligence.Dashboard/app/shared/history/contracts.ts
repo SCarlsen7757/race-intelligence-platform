@@ -79,8 +79,13 @@ export interface StoredSample {
 }
 
 /** The samples recorded for one lap, in capture order. */
-export interface StoredLapTelemetry {
-  readonly sessionId: string;
+export interface StoredLapSamples {
   readonly lapNumber: number;
   readonly samples: readonly StoredSample[];
+}
+
+/** One entry per distinct requested lap, sorted by lap number. */
+export interface StoredTelemetry {
+  readonly sessionId: string;
+  readonly laps: readonly StoredLapSamples[];
 }

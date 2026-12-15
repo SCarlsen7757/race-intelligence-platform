@@ -11,7 +11,13 @@
  * least. Adding one would be a sixth runtime dependency for behaviour the router already has.
  */
 
-import type { StoredLap, StoredLapTelemetry, StoredSessionPage, StoredSession } from './contracts';
+import type {
+  StoredLap,
+  StoredLapSamples,
+  StoredTelemetry,
+  StoredSessionPage,
+  StoredSession,
+} from './contracts';
 import { readUrl } from './readUrl';
 
 /**
@@ -117,14 +123,32 @@ export function fetchSampledLapNumbers(sessionId: string, signal?: AbortSignal):
   return getJson<number[]>(`/api/v1/sessions/${sessionId}/telemetry/laps`, signal);
 }
 
-/** One lap's telemetry, in capture order. */
-export function fetchLapTelemetry(
+/** Requests one CSV list. The service returns distinct laps in ascending order. */
+export function fetchLapsTelemetry(
+  sessionId: string,
+  lapNumbers: readonly number[],
+  signal?: AbortSignal,
+): Promise<StoredTelemetry> {
+  const laps = lapNumbers.join(',');
+  return getJson<StoredTelemetry>(`/api/v1/sessions/${sessionId}/telemetry?lap=${laps}`, signal);
+}
+
+/** The chart must never label a different lap with the selected number. */
+export async function fetchLapTelemetry(
   sessionId: string,
   lapNumber: number,
   signal?: AbortSignal,
-): Promise<StoredLapTelemetry> {
-  return getJson<StoredLapTelemetry>(
-    `/api/v1/sessions/${sessionId}/telemetry?lap=${lapNumber}`,
-    signal,
-  );
+): Promise<StoredLapSamples> {
+  const result = await fetchLapsTelemetry(sessionId, [lapNumber], signal);
+  const lap = result?.laps?.[0];
+  if (
+    result?.sessionId?.toLowerCase() !== sessionId.toLowerCase() ||
+    !Array.isArray(result.laps) ||
+    result.laps.length !== 1 ||
+    lap?.lapNumber !== lapNumber ||
+    !Array.isArray(lap.samples)
+  ) {
+    throw new Error('Unexpected telemetry response for the selected lap.');
+  }
+  return lap;
 }

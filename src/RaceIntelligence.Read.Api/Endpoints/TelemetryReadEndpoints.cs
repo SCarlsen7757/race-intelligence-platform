@@ -1,29 +1,9 @@
+using Microsoft.AspNetCore.Mvc;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
-using RaceIntelligence.RaceRoom.Telemetry;
-using RaceIntelligence.Read.Api.Contracts;
-using RaceIntelligence.Read.Api.Mapping;
 
 namespace RaceIntelligence.Read.Api.Endpoints;
 
-/// <summary>
-/// Reading stored telemetry, one lap at a time.
-/// </summary>
-/// <remarks>
-/// <b>A lap is the unit, and that is a design decision rather than a first cut.</b>
-/// <c>telemetry_samples</c> holds one row per sample, uncompressed, so an hour at 60 Hz is a couple
-/// of hundred thousand rows for a single session — a whole-session read is a request that appears to
-/// work and then takes the process with it. Every chart in the handover backlog that this endpoint
-/// exists to unblock plots a lap or compares laps, and <c>ix_telemetry_session_lap</c> already
-/// indexes exactly that access.
-/// <para>
-/// A stint- or session-wide read is a real future need — the scatters and histograms in items 19–28
-/// want one — but it wants aggregation or decimation in the database, not this shape with the cap
-/// raised. Leaving the cap low keeps that an explicit piece of work instead of a slow discovery.
-/// </para>
-/// <para>
-/// Like the session endpoints, this is open and unkeyed; see <see cref="SessionReadEndpoints"/>.
-/// </para>
-/// </remarks>
+/// <summary>Reads stored telemetry for up to eight named laps.</summary>
 public static class TelemetryReadEndpoints
 {
     /// <summary>
@@ -36,10 +16,15 @@ public static class TelemetryReadEndpoints
     /// </remarks>
     public const int MaxSamplesPerLap = 36_000;
 
-    // The default response is the fifteen canonical fields, and stays that way. A sample is a
-    // hundred and seventy-five columns; returning all of them would be about 650 bytes times several
-    // thousand samples, for a chart that plots three. Anything beyond the default is asked for by
-    // name — see TryResolveChannels.
+    /// <summary>
+    /// The most laps this endpoint will read in one request.
+    /// </summary>
+    /// <remarks>
+    /// An overlay is two to four laps; this is deliberately roomier than that and still nowhere
+    /// near a stint. It exists so "read the session by naming every lap" cannot creep in one lap at
+    /// a time.
+    /// </remarks>
+    public const int MaxLapsPerRequest = 8;
 
     /// <summary>Maps the telemetry read endpoints. Returns the builder so a host can chain.</summary>
     public static IEndpointRouteBuilder MapTelemetryReadEndpoints(this IEndpointRouteBuilder app)
@@ -52,86 +37,28 @@ public static class TelemetryReadEndpoints
         return app;
     }
 
-    /// <summary>
-    /// Resolves a <c>?channels=</c> list against the manifest.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>An allowlist, and the only one there can be.</b> The names come from
-    /// <c>channels/raceroom-telemetry.channels</c>, which is also what generated the columns, so a
-    /// name that resolves here is a column that exists and a name that does not is refused before it
-    /// reaches any SQL.
-    /// </para>
-    /// <para>
-    /// A group name resolves to every channel in it, because that is how a widget asks: a tyre chart
-    /// wants "tyres", not a list of forty names it would have to keep in step with the manifest.
-    /// </para>
-    /// </remarks>
-    private static bool TryResolveChannels(
-        string? requested,
-        out List<RaceRoomChannels.Channel> channels,
-        out string? unknown)
-    {
-        channels = [];
-        unknown = null;
-
-        if (string.IsNullOrWhiteSpace(requested))
-        {
-            return true;
-        }
-
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-
-        foreach (var name in requested.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            if (RaceRoomChannels.ByName.TryGetValue(name, out var channel))
-            {
-                if (seen.Add(channel.Name))
-                {
-                    channels.Add(channel);
-                }
-
-                continue;
-            }
-
-            if (RaceRoomChannels.ByGroup.TryGetValue(name, out var group))
-            {
-                foreach (var member in group)
-                {
-                    if (seen.Add(member))
-                    {
-                        channels.Add(RaceRoomChannels.ByName[member]);
-                    }
-                }
-
-                continue;
-            }
-
-            unknown = name;
-            return false;
-        }
-
-        return true;
-    }
-
     private static async Task<IResult> GetLapTelemetryAsync(
         Guid id,
         SessionReadRepository sessions,
         TelemetryReadRepository telemetry,
         CancellationToken ct,
-        int? lap = null,
+        [FromQuery(Name = "lap")] string[]? lap = null,
         string? channels = null)
     {
-        // Required, not defaulted to lap 1. Defaulting would turn "I forgot the parameter" into a
-        // plausible-looking chart of the out-lap, which is the wrong answer delivered convincingly.
-        if (lap is not { } lapNumber)
+        // Bind all occurrences so repeated keys cannot silently become one CSV value.
+        if (!TelemetryQueryParser.TryResolveLaps(lap, out var laps, out var error))
         {
-            return ProblemResults.InvalidQuery("lap", "is required; telemetry is read one lap at a time.");
+            return ProblemResults.InvalidQuery("lap", error);
+        }
+
+        if (laps.Length > MaxLapsPerRequest)
+        {
+            return ProblemResults.TooManyLaps(laps.Length, MaxLapsPerRequest);
         }
 
         // Refused by name, before any query runs. A misspelling that silently returned fewer
         // channels would draw a chart with a line missing and say nothing about why.
-        if (!TryResolveChannels(channels, out var requested, out var unknown))
+        if (!TelemetryQueryParser.TryResolveChannels(channels, out var requested, out var unknown))
         {
             return ProblemResults.InvalidQuery(
                 "channels",
@@ -143,28 +70,14 @@ public static class TelemetryReadEndpoints
             return ProblemResults.SessionNotFound(id);
         }
 
-        int count = await telemetry.CountForLapAsync(id, lapNumber, ct).ConfigureAwait(false);
-
-        if (count == 0)
+        var result = await new TelemetryReadService(telemetry).ReadAsync(id, laps, requested, ct).ConfigureAwait(false);
+        return result switch
         {
-            return ProblemResults.LapNotFound(id, lapNumber);
-        }
-
-        if (count > MaxSamplesPerLap)
-        {
-            return ProblemResults.LapTooLarge(count, MaxSamplesPerLap);
-        }
-
-        var samples = await telemetry.ListForLapAsync(id, lapNumber, ct).ConfigureAwait(false);
-        var extra = await telemetry
-            .ListChannelsForLapAsync(id, lapNumber, requested, ct)
-            .ConfigureAwait(false);
-
-        return Results.Ok(new LapTelemetryResponse(
-            id,
-            lapNumber,
-            [.. samples.Select((sample, index) => sample.ToResponse(
-                extra.Count == samples.Count ? extra[index] : null))]));
+            TelemetryReadResult.Missing missing => ProblemResults.LapsNotFound(id, missing.Laps),
+            TelemetryReadResult.Oversized large => ProblemResults.LapTooLarge(large.Lap, large.Count, MaxSamplesPerLap),
+            TelemetryReadResult.Success success => Results.Ok(success.Response),
+            _ => throw new InvalidOperationException("Unknown telemetry read result."),
+        };
     }
 
     private static async Task<IResult> GetSampledLapsAsync(

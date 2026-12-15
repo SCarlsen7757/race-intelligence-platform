@@ -9,15 +9,13 @@ internal static class ProblemResults
         title: "Session not found",
         detail: $"No session with id '{id}'.");
 
-    /// <summary>404: the session exists but recorded no telemetry for that lap.</summary>
-    /// <remarks>
-    /// Distinct from an empty 200 on purpose. "This lap has no samples" is nearly always a wrong
-    /// lap number, and an empty array renders as a blank chart that looks like a bug in the chart.
-    /// </remarks>
-    public static IResult LapNotFound(Guid sessionId, int lapNumber) => Results.Problem(
+    /// <summary>404: the session exists but recorded no telemetry for some requested lap.</summary>
+    public static IResult LapsNotFound(Guid sessionId, IReadOnlyList<int> lapNumbers) => Results.Problem(
         statusCode: StatusCodes.Status404NotFound,
         title: "Lap not found",
-        detail: $"Session '{sessionId}' has no telemetry for lap {lapNumber}.");
+        detail: lapNumbers.Count == 1
+            ? $"Session '{sessionId}' has no telemetry for lap {lapNumbers[0]}."
+            : $"Session '{sessionId}' has no telemetry for laps {string.Join(", ", lapNumbers)}.");
 
     /// <summary>400: a query value was outside what the endpoint accepts.</summary>
     public static IResult InvalidQuery(string parameter, string reason) => Results.Problem(
@@ -34,8 +32,14 @@ internal static class ProblemResults
     /// silently returning the first N would put a chart on screen that is missing its end with
     /// nothing to say so.
     /// </remarks>
-    public static IResult LapTooLarge(int count, int maximum) => Results.Problem(
+    public static IResult LapTooLarge(int lapNumber, int count, int maximum) => Results.Problem(
         statusCode: StatusCodes.Status400BadRequest,
         title: "Lap too large to read",
-        detail: $"That lap holds {count} samples; this endpoint serves at most {maximum} at a time.");
+        detail: $"Lap {lapNumber} holds {count} samples; this endpoint serves at most {maximum} for one lap.");
+
+    /// <summary>400: more laps were named than this endpoint will read at once.</summary>
+    public static IResult TooManyLaps(int count, int maximum) => Results.Problem(
+        statusCode: StatusCodes.Status400BadRequest,
+        title: "Too many laps requested",
+        detail: $"That request names {count} laps; this endpoint reads at most {maximum} at a time.");
 }
