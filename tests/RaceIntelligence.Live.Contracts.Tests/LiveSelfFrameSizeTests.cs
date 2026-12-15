@@ -31,7 +31,7 @@ public sealed class LiveSelfFrameSizeTests
         var frame = LiveStandingsContractMapper.ToSelfFrame(LiveDtoFactory.FullyPopulatedSample(), "4242");
 
         byte[] bytes = MessagePackSerializer.Serialize<LivePublisherMessage>(
-            frame, LiveMessagePackOptions.Default, TestContext.Current.CancellationToken);
+            frame, LiveMessagePackOptions.Default);
 
         bytes.Length.ShouldBeLessThan(MaxReasonableBytes, $"actual: {bytes.Length} bytes");
     }

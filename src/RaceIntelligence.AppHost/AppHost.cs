@@ -59,7 +59,7 @@ var database = postgres.AddDatabase("raceintel");
 // of them, so restoring RaceRoom's database must not take iRacing's mapping with it. See ADR 0002.
 var identityDatabase = postgres.AddDatabase("identity");
 
-var ingestApi = builder.AddProject<Projects.RaceIntelligence_Ingest_RaceRoom>("ingest-api")
+var ingestApi = builder.AddDotnetProject("ingest-api", "../RaceIntelligence.Ingest.RaceRoom/RaceIntelligence.Ingest.RaceRoom.csproj")
     .WithReference(database)
     .WaitFor(database)
     // One labelled collector key. The label names which collector, and appears in the ingest
@@ -80,7 +80,7 @@ var ingestApi = builder.AddProject<Projects.RaceIntelligence_Ingest_RaceRoom>("i
 //
 // It gets no API key parameter for that reason — it has nothing to authenticate. What limits it is
 // the origin allowlist wired below, and that it cannot write.
-var readApi = builder.AddProject<Projects.RaceIntelligence_Read_RaceRoom>("read-api")
+var readApi = builder.AddDotnetProject("read-api", "../RaceIntelligence.Read.RaceRoom/RaceIntelligence.Read.RaceRoom.csproj")
     .WithReference(database)
     .WaitFor(database)
     // After the ingest API, which owns the schema and applies the migrations in development. This
@@ -91,7 +91,7 @@ var readApi = builder.AddProject<Projects.RaceIntelligence_Read_RaceRoom>("read-
 // The cross-simulator identity registry. The only other service allowed to hold database
 // credentials, and only ever its own — it is never given a reference to the telemetry store, which
 // is what keeps the separation above true in code rather than only in a diagram.
-builder.AddProject<Projects.RaceIntelligence_Identity_Api>("identity-api")
+builder.AddDotnetProject("identity-api", "../RaceIntelligence.Identity.Api/RaceIntelligence.Identity.Api.csproj")
     .WithReference(identityDatabase)
     .WaitFor(identityDatabase)
     .WithEnvironment("Identity__ApiKey", identityApiKey);
@@ -103,7 +103,7 @@ builder.AddProject<Projects.RaceIntelligence_Identity_Api>("identity-api")
 // Declared before the collector because the collector references it. Aspire resolves references
 // against resources already added to the builder, so the reverse order would not compile away
 // cleanly — it would simply fail to wire the collector to a hub it could not yet name.
-var web = builder.AddProject<Projects.RaceIntelligence_Web>("web")
+var web = builder.AddDotnetProject("web", "../RaceIntelligence.Web/RaceIntelligence.Web.csproj")
     .WithEnvironment("Live__ApiKey", liveApiKey);
 
 // The dashboard, as its own Node process on its own origin. It is no longer served by the hub: the
@@ -172,7 +172,7 @@ readApi.WithEnvironment("Read__AllowedOrigins__0", dashboard.GetEndpoint("http")
 // origin with no trailing slash, and the collector combines this base with a relative publish path
 // via Uri(Uri, string) — which replaces the last segment of a base that does not end in one. The
 // same rule is what [ServiceUrl] enforces, so without the slash the collector refuses to start.
-builder.AddProject<Projects.RaceIntelligence_Collector>("collector")
+builder.AddDotnetProject("collector", "../RaceIntelligence.Collector/RaceIntelligence.Collector.csproj")
     .WithReference(ingestApi)
     .WaitFor(ingestApi)
     .WaitFor(web)

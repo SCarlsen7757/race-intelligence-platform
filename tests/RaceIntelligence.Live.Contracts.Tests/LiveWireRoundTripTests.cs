@@ -122,12 +122,10 @@ public sealed class LiveWireRoundTripTests
             new LiveSlowFrame(Guid.NewGuid(), "4242", DateTimeOffset.UnixEpoch, LiveDtoFactory.FullyPopulatedSample(), LiveDtoFactory.OperatingWindows()),
         ];
 
-        var cancellationToken = TestContext.Current.CancellationToken;
-
         foreach (var message in messages)
         {
-            byte[] bytes = MessagePackSerializer.Serialize(message, LiveMessagePackOptions.Default, cancellationToken);
-            var decoded = MessagePackSerializer.Deserialize<LivePublisherMessage>(bytes, LiveMessagePackOptions.Default, cancellationToken);
+            byte[] bytes = MessagePackSerializer.Serialize(message, LiveMessagePackOptions.Default);
+            var decoded = MessagePackSerializer.Deserialize<LivePublisherMessage>(bytes, LiveMessagePackOptions.Default);
 
             decoded.GetType().ShouldBe(message.GetType());
         }
