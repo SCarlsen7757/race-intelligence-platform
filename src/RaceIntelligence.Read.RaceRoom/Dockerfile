@@ -8,7 +8,7 @@
 # migrations (ADR 0001), and compose sequences this service after that bundle has run.
 
 # global.json pins the SDK to 10.0.302 with rollForward: latestFeature, so this must be a .NET 10 SDK.
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
 # Central package management: a restore without Directory.Packages.props fails claiming every
