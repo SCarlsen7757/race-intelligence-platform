@@ -20,7 +20,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: raceintel
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      - postgres-data:/var/lib/postgresql
     # Not published to the LAN. Nothing outside this compose network needs to reach the database —
     # the collector reaches it only through the ingest API, which is the property that keeps
     # database credentials in exactly two places. Add a `ports:` entry temporarily if you want to
