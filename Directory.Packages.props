@@ -10,8 +10,8 @@
        siblings. Check for that before deleting an entry that looks unreferenced. -->
   <ItemGroup Label="Persistence">
     <PackageVersion Include="Aspire.Hosting.JavaScript" Version="17.0.1" />
-    <PackageVersion Include="Npgsql" Version="10.0.4" />
-    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+    <PackageVersion Include="Npgsql" Version="11.0.0" />
+    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="11.0.1" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.1" />
@@ -33,7 +33,7 @@
        This version is bounded on both sides and neither bound is optional:
 
        - Not lower. Central transitive pinning applies it to every project, and
-         Microsoft.EntityFrameworkCore.Design 10.0.16 pulls Microsoft.CodeAnalysis.CSharp 5.0.0, so
+         Microsoft.EntityFrameworkCore.Design 11.0.1 pulls Microsoft.CodeAnalysis.CSharp 5.9.0, so
          anything below that fails restore across the whole solution as a package downgrade.
        - Not higher than the SDK's own Roslyn. A generator can only be loaded by a compiler at or
          above the version it was compiled against; above it, the compiler reports CS9057 and skips
