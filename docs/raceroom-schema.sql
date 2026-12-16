@@ -1,8 +1,18 @@
-﻿CREATE TABLE IF NOT EXISTS "__EFMigrationsHistory" (
+﻿DO $EFHistory$
+BEGIN
+    IF pg_catalog.to_regclass('"__EFMigrationsHistory"') IS NULL THEN
+        BEGIN
+            CREATE TABLE IF NOT EXISTS "__EFMigrationsHistory" (
     "MigrationId" character varying(150) NOT NULL,
     "ProductVersion" character varying(32) NOT NULL,
     CONSTRAINT "PK___EFMigrationsHistory" PRIMARY KEY ("MigrationId")
 );
+        EXCEPTION WHEN duplicate_schema OR duplicate_table OR duplicate_object OR unique_violation THEN
+            NULL;
+        END;
+        PERFORM 1 FROM pg_catalog.pg_class LIMIT 1;
+    END IF;
+END $EFHistory$;
 
 START TRANSACTION;
 CREATE TABLE car_classes (
@@ -329,7 +339,7 @@ CREATE UNIQUE INDEX "IX_track_layouts_track_id_name" ON track_layouts (track_id,
 CREATE UNIQUE INDEX "IX_tracks_name" ON tracks (name);
 
 INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-VALUES ('20260820174838_InitialCreate', '10.0.16');
+VALUES ('20260820174838_InitialCreate', '11.0.1');
 
 COMMIT;
 
