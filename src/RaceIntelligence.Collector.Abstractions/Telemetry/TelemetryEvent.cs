@@ -52,7 +52,7 @@ public enum ConnectionState
 /// <summary>
 /// Base type for every event an <see cref="ITelemetrySource"/> can emit.
 /// </summary>
-public abstract record TelemetryEvent
+public closed record TelemetryEvent
 {
     /// <summary>UTC time the event occurred, as observed by the source/connector.</summary>
     public required DateTimeOffset OccurredAtUtc { get; init; }

@@ -77,7 +77,7 @@ public sealed class TelemetryCollectorService(
     /// <remarks>
     /// Tells the sample observers the stream is over <i>before</i> waiting for
     /// <see cref="ExecuteAsync"/> to finish. An observer applying backpressure — the archive buffer
-    /// in its default Wait mode, whose whole purpose is to fill up — can have this loop parked
+    /// when explicitly configured in Wait mode — can have this loop parked
     /// inside <see cref="ISampleObserver.OnSample"/> when shutdown begins, holding its own thread
     /// and so unable to ever observe <c>stoppingToken</c>. Signalling first unparks it, so shutdown
     /// finishes immediately instead of waiting out the host's ShutdownTimeout.
@@ -99,7 +99,6 @@ public sealed class TelemetryCollectorService(
             nameof(ISessionObserver.OnLapCompletedAsync)),
         SessionEnded ended => HandleSessionEndedAsync(ended, cancellationToken),
         ConnectionStateChanged stateChanged => HandleConnectionStateChanged(stateChanged),
-        _ => Task.CompletedTask,
     };
 
     private Task HandleSessionStartedAsync(SessionStarted started, CancellationToken cancellationToken)

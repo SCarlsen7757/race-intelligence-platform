@@ -226,9 +226,9 @@ Worth knowing before a race rather than during one.
 | | Behaviour |
 |---|---|
 | **RaceRoom not running** | Logs it and polls every 2 seconds. Starting the game is picked up within about 2 seconds. Not an error. |
-| **Ingest API down** | Retries with backoff and a circuit breaker. On give-up it logs an error and drops that batch — telemetry is lost, never silently. The collector keeps running and the dashboard is unaffected. |
+| **Ingest API down** | The archive worker holds the current write and retries outages with delays from 1 to 30 seconds until recovery or shutdown. Later events queue in capture order. A permanent rejection or a sixth HTTP 500 from the HTTP retry policy logs an error and skips the write. A failed registration at that point skips the whole session. |
 | **Live hub down** | Reconnects with 1s to 30s backoff, logging "Archiving is unaffected." |
-| **Buffer full** | Bounded at 20 000 samples (about 5.5 minutes at 60 Hz). The default `Wait` applies back-pressure to the collect loop; `DropWrite` drops with a warning and a counter instead. |
+| **Buffer full** | The default `DropWrite` keeps polling. At 20,000 queued items it drops incoming samples and slow channel updates, counts failed writes and logs warnings. It reserves 64 more slots for session and lap events. Set `Collector:Ingest:BufferFullMode` to `Wait` to pause polling when full. This also pauses live updates. |
 | **The collector itself crashes** | It prints a stack trace and exits. There is no supervision and no auto-restart, deliberately: a wedged process retrying during a race is worse than a stopped one you debug afterwards. |
 
 **It cannot steal focus from the game.** It is a console worker with no UI framework of any kind — no

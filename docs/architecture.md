@@ -514,7 +514,7 @@ correct behaviour:
 
 | | Archive | Live |
 |---|---|---|
-| Under pressure | Buffers, applies backpressure | Drops the older frame |
+| Under pressure | Queues in capture order, logs drops if full | Drops the older frame |
 | A lost message | Data gone forever | Correct — a newer one exists |
 | After an outage | Resumes and uploads the backlog | Resumes with the current race |
 
@@ -523,10 +523,18 @@ path starts buffering stale frames, or the archive path starts dropping telemetr
 share only a lifecycle, and implement whichever of the four observer interfaces they consume —
 sessions, samples, standings, slow channels — each bringing its own delivery semantics.
 
-The same argument sets the shape of those interfaces. Sessions and laps are rare enough that a plugin
-may do real work inline; samples at 60 Hz, standings at 10 Hz and slow channels at ~1 Hz run on the collect
-loop, where time spent is time the simulator is not being read — for every plugin, not just the one
-spending it.
+The ingest observer enqueues session registration, samples, operating ranges, laps and session
+endings in capture order. One background worker handles HTTP requests. It holds each write
+until it succeeds or fails permanently, retrying transient failures with delays from one to
+thirty seconds. A repeatable HTTP 500 can be specific to one payload, so the worker allows
+five additional retries for that status after the HTTP client's own retry policy. An open
+circuit or connection failure does not consume that budget. Exhausting it or receiving a
+permanent rejection skips the affected write. A failed registration then skips the entire session.
+
+The default `DropWrite` mode keeps the live view responsive. Once the in-memory queue fills,
+the collector counts and logs dropped samples. It reserves 64 additional entries for session
+and lap events. Operators can select `Wait` to pause simulator polling when full. Process
+failure, permanent rejections or a shutdown that exceeds the drain deadline can lose data.
 
 ### Composition is config-driven, not dynamic
 

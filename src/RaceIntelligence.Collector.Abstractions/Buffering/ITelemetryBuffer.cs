@@ -1,7 +1,11 @@
+using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.RaceRoom.Telemetry;
 using RaceIntelligence.Collector.Abstractions.Telemetry;
 
 namespace RaceIntelligence.Collector.Abstractions.Buffering;
+
+/// <summary>One ordered archive stream. Samples pass through without another allocation.</summary>
+public union ArchiveItem(SessionInfo, LapInfo, RaceRoomTelemetrySample, SessionEnded, SlowChannelsUpdated);
 
 /// <summary>
 /// A local queue that sits between an <see cref="ITelemetrySource"/> (or the collector consuming
@@ -10,7 +14,7 @@ namespace RaceIntelligence.Collector.Abstractions.Buffering;
 /// <remarks>
 /// <para>
 /// <b>Known gap:</b> the shipping implementation is in-memory only. Buffered samples are lost on
-/// a process crash, and samples are dropped once capacity is reached during an outage longer than
+/// a process crash. DropWrite discards new samples during an outage longer than
 /// the buffer can absorb. Short outages are covered; longer ones are not.
 /// </para>
 /// <para>
@@ -22,10 +26,10 @@ namespace RaceIntelligence.Collector.Abstractions.Buffering;
 public interface ITelemetryBuffer : IAsyncDisposable
 {
     /// <summary>
-    /// Attempts to enqueue a sample. Returns <see langword="false"/> if the sample was dropped, in
+    /// Attempts to enqueue an item. Returns <see langword="false"/> if the item was dropped, in
     /// which case <see cref="BufferMetrics.TotalDropped"/> is incremented.
     /// </summary>
-    /// <param name="sample">The sample to enqueue.</param>
+    /// <param name="item">The archive item to enqueue.</param>
     /// <param name="cancellationToken">Unparks an implementation that is applying backpressure.</param>
     /// <remarks>
     /// Whether this blocks is the implementation's choice, and both answers are legitimate: an
@@ -36,17 +40,17 @@ public interface ITelemetryBuffer : IAsyncDisposable
     /// pass their stopping token — without it, a blocking implementation cannot be unparked by
     /// anything other than <see cref="Complete"/>.
     /// </remarks>
-    bool TryWrite(RaceRoomTelemetrySample sample, CancellationToken cancellationToken = default);
+    bool TryWrite(ArchiveItem item, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Waits until a sample is available to read, the buffer completes, or
+    /// Waits until an item is available to read, the buffer completes, or
     /// <paramref name="cancellationToken"/> is cancelled.
     /// </summary>
-    /// <returns><see langword="true"/> if a sample is available; <see langword="false"/> if the buffer has completed and is drained.</returns>
+    /// <returns><see langword="true"/> if an item is available; <see langword="false"/> if the buffer has completed and is drained.</returns>
     ValueTask<bool> WaitToReadAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Attempts to dequeue a sample without blocking.</summary>
-    bool TryRead(out RaceRoomTelemetrySample sample);
+    /// <summary>Attempts to dequeue an item without blocking.</summary>
+    bool TryRead(out ArchiveItem item);
 
     /// <summary>Signals that no further samples will be written. Readers drain remaining samples and then stop.</summary>
     void Complete();

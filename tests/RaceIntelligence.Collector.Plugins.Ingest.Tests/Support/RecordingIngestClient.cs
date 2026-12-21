@@ -13,6 +13,11 @@ internal sealed class RecordingIngestClient(List<string>? sharedLog = null) : II
 {
     private readonly List<string> _log = sharedLog ?? [];
 
+    public Func<SessionCreateRequest, CancellationToken, Task>? OnCreate { get; init; }
+    public Func<CancellationToken, Task>? OnLap { get; init; }
+    public Func<CancellationToken, Task>? OnUpdate { get; init; }
+    public Func<TelemetryBatchRequest, CancellationToken, Task>? OnUpload { get; init; }
+
     public List<SessionCreateRequest> CreatedSessions { get; } = [];
 
     public List<(Guid SessionId, SessionUpdateRequest Request)> UpdatedSessions { get; } = [];
@@ -21,12 +26,7 @@ internal sealed class RecordingIngestClient(List<string>? sharedLog = null) : II
 
     public List<TelemetryBatchRequest> UploadedBatches { get; } = [];
 
-    /// <summary>
-    /// When set, every <see cref="UploadTelemetryBatchAsync"/> call throws this instead of
-    /// succeeding — the shape of a failure that has already exhausted the HttpClient's resilience
-    /// policy. Without it there was no way to reach <see cref="TelemetryUploadService"/>'s
-    /// catch-log-and-discard path, which is the one place the pipeline knowingly loses data.
-    /// </summary>
+    /// <summary>Simulates a failure returned by the HTTP resilience pipeline.</summary>
     public Exception? FailUploadsWith { get; set; }
 
     /// <summary>Batches that were attempted while <see cref="FailUploadsWith"/> was set, in order.</summary>
@@ -40,7 +40,7 @@ internal sealed class RecordingIngestClient(List<string>? sharedLog = null) : II
         }
 
         CreatedSessions.Add(request);
-        return Task.CompletedTask;
+        return OnCreate?.Invoke(request, cancellationToken) ?? Task.CompletedTask;
     }
 
     public Task UpdateSessionAsync(Guid sessionId, SessionUpdateRequest request, CancellationToken cancellationToken = default)
@@ -51,7 +51,7 @@ internal sealed class RecordingIngestClient(List<string>? sharedLog = null) : II
         }
 
         UpdatedSessions.Add((sessionId, request));
-        return Task.CompletedTask;
+        return OnUpdate?.Invoke(cancellationToken) ?? Task.CompletedTask;
     }
 
     public Task RecordLapAsync(Guid sessionId, LapCompletedRequest request, CancellationToken cancellationToken = default)
@@ -62,10 +62,10 @@ internal sealed class RecordingIngestClient(List<string>? sharedLog = null) : II
         }
 
         RecordedLaps.Add((sessionId, request));
-        return Task.CompletedTask;
+        return OnLap?.Invoke(cancellationToken) ?? Task.CompletedTask;
     }
 
-    public Task<TelemetryBatchResponse> UploadTelemetryBatchAsync(Guid sessionId, TelemetryBatchRequest batch, CancellationToken cancellationToken = default)
+    public async Task<TelemetryBatchResponse> UploadTelemetryBatchAsync(Guid sessionId, TelemetryBatchRequest batch, CancellationToken cancellationToken = default)
     {
         if (FailUploadsWith is { } failure)
         {
@@ -75,7 +75,7 @@ internal sealed class RecordingIngestClient(List<string>? sharedLog = null) : II
             }
 
             FailedUploadAttempts.Add(batch);
-            return Task.FromException<TelemetryBatchResponse>(failure);
+            throw failure;
         }
 
         lock (_log)
@@ -83,7 +83,12 @@ internal sealed class RecordingIngestClient(List<string>? sharedLog = null) : II
             _log.Add($"UploadBatch:{sessionId}:{batch.Samples.Count}");
         }
 
+        if (OnUpload is not null)
+        {
+            await OnUpload(batch, cancellationToken);
+        }
+
         UploadedBatches.Add(batch);
-        return Task.FromResult(new TelemetryBatchResponse(batch.Samples.Count, 0, 0));
+        return new TelemetryBatchResponse(batch.Samples.Count, 0, 0);
     }
 }
