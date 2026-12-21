@@ -44,6 +44,22 @@ describe('the read API client', () => {
     ]);
   });
 
+  it('continues a session page using both the timestamp and the id', async () => {
+    const nextBefore = '2026-01-01T00:00:00Z';
+    const nextBeforeId = 'c0464afc-e74c-458c-b003-2a159bdb7390';
+    const next = '/api/v1/sessions?before=2026-01-01T00%3A00%3A00Z&beforeId=' + nextBeforeId;
+    stub = stubFetch({
+      '/api/v1/sessions': { body: { sessions: [], nextBefore, nextBeforeId } },
+      [next]: { body: { sessions: [] } },
+    });
+
+    const page = await fetchSessions();
+    if (!page.nextBefore || !page.nextBeforeId) throw new Error('Missing continuation cursor');
+    await fetchSessions({ before: page.nextBefore, beforeId: page.nextBeforeId });
+
+    expect(stub.requested).toEqual(['/api/v1/sessions', next]);
+  });
+
   it('asks for the laps it was given, keyed back by lap', async () => {
     stub = stubFetch({
       '/api/v1/sessions/abc/telemetry?lap=3': {

@@ -1,10 +1,14 @@
-using RaceIntelligence.Collector.TestSupport;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
+using RaceIntelligence.Collector.TestSupport;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Live.Contracts.Publish;
-using RaceIntelligence.Web.Live;
+using RaceIntelligence.Web.Features.PublishTelemetry;
+using RaceIntelligence.Web.Features.WatchSession;
+using RaceIntelligence.Web.Shared;
+using RaceIntelligence.Web.Shared.Rooms;
+using RaceIntelligence.Web.Shared.Viewers;
 
 namespace RaceIntelligence.Web.Tests.Support;
 

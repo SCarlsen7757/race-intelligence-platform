@@ -2,7 +2,7 @@ import type { LiveViewCommand, LiveViewMessage } from './contracts';
 import { hubSocketUrl } from './hubUrl';
 import type { LiveStore } from './store';
 
-/** Where the hub's viewing socket lives. Must match `LiveEndpoints.ViewPath`. */
+/** Where the hub's viewing socket lives. Must match `WatchSessionEndpoint`. */
 const VIEW_PATH = '/live/view';
 
 const FIRST_RECONNECT_DELAY_MS = 500;

@@ -484,6 +484,45 @@ Reasons:
 
 ---
 
+## Backend feature folders
+
+Each backend use case owns a folder under its project's `Features/`. An HTTP or WebSocket
+feature registers its route and keeps the handler, request parsing, feature-specific responses
+and mapping together. The host calls one registration method for the service.
+
+| Project | Registration | Features |
+| --- | --- | --- |
+| Ingest.Api | MapIngestFeatures | CreateSession, UpdateSession, RecordLap, UploadTelemetryBatch |
+| Read.Api | MapReadFeatures | ListSessions, GetSession, ListLaps, ListSampledLaps, GetLapTelemetry |
+| Identity.Api | MapIdentityFeatures | ListPeople, GetPerson, CreatePerson, CreateAlias, DeleteAlias, ListAliases |
+| Web | MapLiveFeatures | PublishTelemetry, WatchSession, ListRooms |
+| Analysis | Library | EstimateLapTimeTrend |
+
+To add a route, create `Features/<UseCase>/<UseCase>Endpoint.cs` and call its mapping method
+from the service registration. Use the existing route group to inherit its prefix and access
+policy. The live hub applies the publisher key check and viewer policies at their respective
+entry points. Keep code used by multiple features in `Shared/` within that service, including
+the live room registry and common response types. Features do not import sibling features.
+Cross-process contracts stay in the contracts projects. Shared analysis outputs belong in
+`Core.Analysis` so Strategy can consume `LapTimeTrend` without referencing the model.
+
+The read host supplies `ISessionReader` and `ITelemetryReader` from `Persistence.Core`.
+The RaceRoom implementations own SQL, channel lookup and projection. `GetLapTelemetry`
+counts and fetches samples in one read snapshot. On the ingest side the host supplies an
+`ILapWriter`. RaceRoom upserts collector fields in one statement and preserves any quality
+score the analysis engine assigned.
+
+`ListSessions` sorts by start time and session id, both descending. When a page includes
+`nextBefore` and `nextBeforeId`, send them together as `before` and `beforeId` for the next page.
+A timestamp alone still filters to sessions strictly older than that time. The final page omits
+both cursor fields.
+
+Mirror the feature path in the test project. Integration tests spanning multiple routes stay in
+`Integration/`. Identity HTTP tests live under `RaceIntelligence.Ingest.Api.Tests/Features/Identity/`
+to share one Aspire application with ingest. The identity database tests remain in
+`RaceIntelligence.Identity.Tests`. The `RaceIntelligence.Architecture.Tests` suite checks route
+placement, registrations, feature namespaces, imports, matching test folders and project references in CI.
+
 ## Collector Design
 
 The collector reads the simulator and dispatches what it reads. Everything that *sends* data

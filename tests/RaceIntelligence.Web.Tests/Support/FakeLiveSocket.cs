@@ -5,7 +5,7 @@ using System.Threading.Channels;
 using MessagePack;
 using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
-using RaceIntelligence.Web.Live;
+using RaceIntelligence.Web.Shared.Transport;
 using Shouldly;
 
 namespace RaceIntelligence.Web.Tests.Support;

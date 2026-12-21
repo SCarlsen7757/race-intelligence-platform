@@ -1,0 +1,58 @@
+using System.Net;
+using System.Net.Http.Json;
+using RaceIntelligence.Read.Api.Shared;
+using RaceIntelligence.Read.Api.Tests.Support;
+using Shouldly;
+
+namespace RaceIntelligence.Read.Api.Tests.Features.GetSession;
+
+[Collection(ReadAppCollection.Name)]
+public sealed class GetSessionTests(ReadAppFixture fixture)
+{
+    [Fact]
+    public async Task a_seeded_session_comes_back_with_its_names_resolved()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
+
+        var id = await new Seed(fixture).SessionAsync(playerName: "Ayrton");
+
+        var session = await fixture.ReadClient.GetFromJsonAsync<SessionSummaryResponse>($"/api/v1/sessions/{id}");
+
+        session.ShouldNotBeNull();
+        session.SessionId.ShouldBe(id);
+        session.TrackName.ShouldBe("Suzuka");
+        session.LayoutName.ShouldBe("Grand Prix");
+        session.CarName.ShouldBe("Test GT3 Car");
+        session.PlayerName.ShouldBe("Ayrton");
+    }
+
+    [Fact]
+    public async Task an_unknown_session_is_a_404_rather_than_an_empty_body()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
+
+        var response = await fixture.ReadClient.GetAsync($"/api/v1/sessions/{Guid.CreateVersion7()}");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task a_session_reports_how_many_laps_and_samples_it_holds()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
+
+        var seed = new Seed(fixture);
+        var id = await seed.SessionAsync();
+        await seed.LapAsync(id, 1);
+        await seed.LapAsync(id, 2);
+        await seed.TelemetryAsync(id, lapNumber: 1, count: 5);
+
+        var session = await fixture.ReadClient.GetFromJsonAsync<SessionSummaryResponse>($"/api/v1/sessions/{id}");
+
+        session.ShouldNotBeNull();
+        session.LapCount.ShouldBe(2);
+        // The number that decides whether a session is worth opening: laps without samples chart
+        // nothing.
+        session.SampleCount.ShouldBe(5);
+    }
+}

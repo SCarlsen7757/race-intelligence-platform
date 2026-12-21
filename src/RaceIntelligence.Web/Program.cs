@@ -1,4 +1,4 @@
-using RaceIntelligence.Web.Live;
+using RaceIntelligence.Web;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -24,7 +24,7 @@ app.UseCors();
 app.UseLiveWebSockets();
 
 app.MapDefaultEndpoints();
-app.MapLiveEndpoints();
+app.MapLiveFeatures();
 
 // This host serves no UI. The dashboard is its own Node service on its own origin
 // (src/RaceIntelligence.Dashboard), and the browser opens its socket straight at this hub rather

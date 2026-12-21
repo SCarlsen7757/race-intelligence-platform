@@ -540,10 +540,12 @@ tower and focus panel were exercised on a machine with no game installed.
 ## Tests
 
 ```powershell
-dotnet test RaceIntelligence.slnx
+dotnet test --solution RaceIntelligence.slnx --max-parallel-test-modules 1
 ```
 
-With Docker running the whole suite should pass, with nothing skipped.
+The integration suites each start an Aspire graph. Running one test module at a time avoids
+two Vite instances competing for the dashboard directory. With Docker running the whole suite
+should pass, with nothing skipped.
 
 Without a container runtime the Aspire and PostgreSQL integration suites detect its absence and
 **skip** rather than fail. A run with skips but no failures is therefore still healthy — it just

@@ -17,7 +17,7 @@ namespace RaceIntelligence.Ingest.Api.Auth;
 /// </para>
 /// <para>
 /// <b>The comparison is constant-time</b>, matching the live hub's
-/// <c>RaceIntelligence.Web.Live.LiveApiKeyGate</c>. Hashing both sides first is what makes it
+/// <c>RaceIntelligence.Web.Features.PublishTelemetry.LiveApiKeyGate</c>. Hashing both sides first is what makes it
 /// length-independent: <see cref="CryptographicOperations.FixedTimeEquals"/> is only constant-time
 /// for equal-length inputs and returns immediately otherwise, which would leak the key's length.
 /// </para>

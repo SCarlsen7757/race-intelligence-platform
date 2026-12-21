@@ -26,11 +26,8 @@ jobs:
       - name: Set up .NET
         uses: actions/setup-dotnet@v6
         with:
-          # Reads the SDK version out of global.json (11.0.100, rollForward latestFeature) so CI
-          # and developer machines can never drift onto different SDKs. That floor is load-bearing
-          # rather than housekeeping: the channel source generator is compiled against Roslyn 5.9.0,
-          # and an SDK below 10.0.400 ships an older Roslyn that would skip the analyzer (CS9057)
-          # and fail the build with a hundred and seventy-five missing members.
+          # The channel generator targets Roslyn 5.12.0, shipped with SDK 11.0.100.
+          # Keep its private compiler references compatible with the minimum SDK in global.json.
           global-json-file: global.json
 
       - name: Restore
@@ -93,6 +90,7 @@ jobs:
         run: |
           suites=(
             tests/RaceIntelligence.Analysis.Tests/RaceIntelligence.Analysis.Tests.csproj
+            tests/RaceIntelligence.Architecture.Tests/RaceIntelligence.Architecture.Tests.csproj
             tests/RaceIntelligence.Collector.Plugins.Ingest.Tests/RaceIntelligence.Collector.Plugins.Ingest.Tests.csproj
             tests/RaceIntelligence.Collector.Plugins.Live.Tests/RaceIntelligence.Collector.Plugins.Live.Tests.csproj
             tests/RaceIntelligence.Collector.Tests/RaceIntelligence.Collector.Tests.csproj

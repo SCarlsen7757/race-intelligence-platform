@@ -4,9 +4,7 @@
  * The same arrangement as `shared/live/contracts.ts`, and the same conventions: durations end in
  * `Ms`, and a field the server omits is optional here rather than nullable-and-present.
  *
- * Hand-written rather than generated because the surface is four records and a generator would be
- * more machinery than the thing it generates. The C# side is
- * `src/RaceIntelligence.Read.Api/Contracts/ReadContracts.cs`.
+ * The C# records live under Features/ and Shared/ in RaceIntelligence.Read.Api.
  */
 
 /**
@@ -39,8 +37,9 @@ export interface StoredSession {
 /** A page of sessions, newest first. */
 export interface StoredSessionPage {
   readonly sessions: readonly StoredSession[];
-  /** Pass as `before` to fetch the next page; absent when this page is the last. */
+  /** Send both cursor fields as before and beforeId. Both are absent on the last page. */
   readonly nextBefore?: string;
+  readonly nextBeforeId?: string;
 }
 
 /** One lap's summary statistics. Speeds are metres per second, as stored. */

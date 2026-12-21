@@ -2,13 +2,19 @@ using System.Data;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using RaceIntelligence.Persistence.Core.Repositories;
 using RaceIntelligence.RaceRoom.Telemetry;
 
 namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 
 /// <summary>Reads stored telemetry for named laps and discovers laps with samples.</summary>
-public sealed class TelemetryReadRepository(RaceRoomDbContext db)
+public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryReader
 {
+    public IReadOnlyList<string>? ResolveChannelNames(string name) =>
+        RaceRoomChannels.ByName.TryGetValue(name, out var channel)
+            ? [channel.Name]
+            : RaceRoomChannels.ByGroup.GetValueOrDefault(name);
+
     /// <summary>Keeps the count and projection consistent while the collector appends samples.</summary>
     public Task<IDbContextTransaction> BeginReadAsync(CancellationToken ct = default) =>
         db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
@@ -41,7 +47,7 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db)
     public async Task<IReadOnlyList<ProjectedSample>> ListForLapsAsync(
         Guid sessionId,
         IReadOnlyList<int> lapNumbers,
-        IReadOnlyList<RaceRoomChannels.Channel> channels,
+        IReadOnlyList<string> channels,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(lapNumbers);
@@ -55,7 +61,7 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db)
         command.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
 
         // Only generated manifest columns enter the projection. All request values are parameters.
-        var extras = string.Concat(channels.Select(channel => $", {channel.Column}"));
+        var extras = string.Concat(channels.Select(name => $", {RaceRoomChannels.ByName[name].Column}"));
         command.CommandText = $"""
             SELECT sequence_number, timestamp, simulation_time, lap_number, sector, speed,
                    throttle, brake, clutch, steering, gear, engine_rpm, fuel_left, position,
@@ -103,7 +109,7 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db)
         TrackPositionFraction: row.IsDBNull(14) ? null : row.GetFloat(14));
 
     private static Dictionary<string, object?>? ReadChannels(
-        DbDataReader row, IReadOnlyList<RaceRoomChannels.Channel> channels)
+        DbDataReader row, IReadOnlyList<string> channels)
     {
         if (channels.Count == 0)
         {
@@ -116,7 +122,7 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db)
         {
             if (!row.IsDBNull(start + i))
             {
-                values.Add(channels[i].Name, row.GetValue(start + i));
+                values.Add(channels[i], row.GetValue(start + i));
             }
         }
 
@@ -149,26 +155,3 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db)
             .ToListAsync(ct)
             .ConfigureAwait(false);
 }
-
-/// <summary>
-/// The canonical scalar channels of one telemetry sample.
-/// </summary>
-public sealed record LapSample(
-    long SequenceNumber,
-    DateTimeOffset Timestamp,
-    double SimulationTime,
-    int LapNumber,
-    int Sector,
-    float Speed,
-    float? Throttle,
-    float? Brake,
-    float? Clutch,
-    float Steering,
-    short? Gear,
-    float EngineRpm,
-    float FuelLeft,
-    short? Position,
-    float? TrackPositionFraction);
-
-/// <summary>A sample and its optional channel values from the same database row.</summary>
-public sealed record ProjectedSample(LapSample Sample, IReadOnlyDictionary<string, object?>? Channels);
