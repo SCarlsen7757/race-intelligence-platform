@@ -40,8 +40,8 @@ public sealed class IngestOptions
     public string ApiKey { get; init; } = string.Empty;
 
     /// <summary>
-    /// Maximum number of samples the local <see cref="Buffering.ChannelTelemetryBuffer"/> holds
-    /// before <see cref="BufferFullMode"/> takes effect.
+    /// Maximum number of queued items before sample backpressure or dropping applies.
+    /// DropWrite reserves extra space for session and lap events.
     /// </summary>
     [Range(1, int.MaxValue)]
     public int BufferCapacity { get; init; } = 20_000;
@@ -49,13 +49,12 @@ public sealed class IngestOptions
     /// <summary>
     /// How the buffer behaves once <see cref="BufferCapacity"/> is reached. See
     /// <see cref="Buffering.ChannelTelemetryBuffer"/> for the <see cref="BoundedChannelFullMode.Wait"/>
-    /// vs. <see cref="BoundedChannelFullMode.DropWrite"/> trade-off. Default: <see cref="BoundedChannelFullMode.Wait"/>.
+    /// vs. <see cref="BoundedChannelFullMode.DropWrite"/> trade-off. Default: <see cref="BoundedChannelFullMode.DropWrite"/>.
     /// </summary>
-    public BoundedChannelFullMode BufferFullMode { get; init; } = BoundedChannelFullMode.Wait;
+    public BoundedChannelFullMode BufferFullMode { get; init; } = BoundedChannelFullMode.DropWrite;
 
     /// <summary>
-    /// Maximum number of samples <see cref="Upload.TelemetryUploadService"/> puts in a single
-    /// upload batch before flushing, regardless of age.
+    /// Maximum number of samples in a single upload batch, regardless of age.
     /// </summary>
     [Range(1, 10_000)]
     public int MaxBatchSize { get; init; } = 500;

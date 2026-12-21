@@ -214,10 +214,11 @@ wrong field type or position fails the build rather than the race.
 the open batch on graceful shutdown; closing the window gives Windows only a few seconds before it
 kills the process, and the buffer is in memory, so an in-flight batch can be lost.
 
-Also worth knowing: a batch that exhausts the HTTP retry policy is logged at `Error` and
-**discarded**, not re-queued — deliberately, to avoid reordering it behind newer samples. Those
-`Error` lines are the only signal that telemetry went missing, so glance at the console after a
-session.
+The archive worker retries transient failures in capture order, including when the HTTP circuit
+breaker is open. Permanent failures log an error. On shutdown the worker has up to ten seconds
+to drain the queue, subject to the host's deadline. A timeout warning reports the queued items
+and any unconfirmed write separately. Check the log for these warnings and queue overflow after
+a session.
 
 ## Configuration reference
 
@@ -249,8 +250,8 @@ current. One interface spanning both would force one path into the other's failu
 | `Ingest:Enabled` | `true` | Archive to the ingest API |
 | `Ingest:BaseUrl` | `https://localhost:5443/` | Trailing slash required |
 | `Ingest:ApiKey` | *(empty)* | Required when enabled. Sent as `X-Api-Key`. Must be one of the ingest API's configured `Ingest:ApiKeys` values |
-| `Ingest:BufferCapacity` | `20000` | Samples held before `BufferFullMode` applies |
-| `Ingest:BufferFullMode` | `Wait` | `Wait` or `DropWrite` |
+| `Ingest:BufferCapacity` | `20000` | Queued items before `BufferFullMode` applies to samples |
+| `Ingest:BufferFullMode` | `DropWrite` | Drop incoming samples and log overflow to keep polling. Set `Wait` to block polling when full. |
 | `Ingest:MaxBatchSize` | `500` | Flush trigger by size |
 | `Ingest:MaxBatchAge` | `00:00:02` | Flush trigger by age |
 | `Live:Enabled` | `false` | Publish to the dashboard hub |

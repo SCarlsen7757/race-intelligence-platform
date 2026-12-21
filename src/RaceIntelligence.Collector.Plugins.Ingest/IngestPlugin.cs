@@ -11,15 +11,7 @@ using RaceIntelligence.Collector.Abstractions.Buffering;
 
 namespace RaceIntelligence.Collector.Plugins.Ingest;
 
-/// <summary>
-/// Archives telemetry to the ingest API for permanent storage: the platform's primary job, and the
-/// path whose defining property is that it must not lose a sample.
-/// </summary>
-/// <remarks>
-/// Buffered, ordered and retried. Samples go into a bounded channel and leave it in batches, so a
-/// momentary network stall costs latency rather than data. Session and lap bookkeeping is done
-/// inline because it is rare; the sample stream never is.
-/// </remarks>
+/// <summary>Queues archive events in capture order for one background uploader.</summary>
 public sealed class IngestPlugin : ITelemetryPlugin
 {
     /// <summary>The plugin's id, and the name of its configuration block under <c>Collector</c>.</summary>
@@ -40,11 +32,6 @@ public sealed class IngestPlugin : ITelemetryPlugin
             .ValidateOnStart();
 
         builder.Services.AddSingleton<IValidateOptions<IngestOptions>, IngestOptionsValidator>();
-
-        // Lets the end-of-session drain see how many samples are sitting in the uploader's
-        // not-yet-flushed batch — samples that have left the buffer but are not uploaded yet.
-        builder.Services.AddSingleton<OpenBatchTracker>();
-        builder.Services.AddSingleton<LatestOperatingWindows>();
 
         builder.Services.AddSingleton<ITelemetryBuffer>(sp =>
         {
@@ -115,11 +102,7 @@ public sealed class IngestPlugin : ITelemetryPlugin
         builder.Services.AddSingleton<ISampleObserver>(sp => sp.GetRequiredService<IngestObserver>());
         builder.Services.AddSingleton<ISlowChannelObserver>(sp => sp.GetRequiredService<IngestObserver>());
 
-        // Both are registered before the collect loop, and the host stops hosted services in reverse
-        // registration order — so on shutdown the loop stops first and these keep running to drain
-        // what is still pending. The reverse would stop the drain first and strand the producer
-        // against a full buffer.
-        builder.Services.AddHostedService(sp => sp.GetRequiredService<IngestObserver>());
+        // Register before the collector so shutdown stops the producer before draining the queue.
         builder.Services.AddHostedService<TelemetryUploadService>();
     }
 }

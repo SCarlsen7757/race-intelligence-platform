@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using RaceIntelligence.Collector.Plugins.Ingest.Buffering;
 using RaceIntelligence.Collector.Plugins.Ingest.Tests.Support;
 using RaceIntelligence.Collector.TestSupport;
+using RaceIntelligence.Core.Sessions;
 using Shouldly;
 
 namespace RaceIntelligence.Collector.Plugins.Ingest.Tests.Buffering;
@@ -23,7 +24,7 @@ public class ChannelTelemetryBufferTests
 
         written.ShouldBeTrue();
         read.ShouldBeTrue();
-        readBack.ShouldBe(sample);
+        readBack.Value.ShouldBeSameAs(sample);
     }
 
     [Fact]
@@ -62,6 +63,99 @@ public class ChannelTelemetryBufferTests
         metrics.TotalWritten.ShouldBe(2);
         metrics.TotalDropped.ShouldBe(1);
         metrics.CurrentDepth.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Full_default_queue_reserves_space_for_the_next_session()
+    {
+        var options = new IngestOptions();
+        options.BufferFullMode.ShouldBe(BoundedChannelFullMode.DropWrite);
+        await using var buffer = CreateBuffer(1, options.BufferFullMode);
+        var id = Guid.NewGuid();
+        buffer.TryWrite(TelemetrySampleFactory.Create(id, 1)).ShouldBeTrue();
+        buffer.TryWrite(TelemetrySampleFactory.Create(id, 2)).ShouldBeFalse();
+        var session = SessionInfoFactory.Create();
+        buffer.TryWrite(session).ShouldBeTrue();
+        buffer.TryRead(out _).ShouldBeTrue();
+        buffer.TryRead(out var next).ShouldBeTrue();
+        next.Value.ShouldBeSameAs(session);
+        buffer.Metrics.TotalDropped.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_pending_registration_warns_once_and_still_precedes_samples_after_recovery()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var logger = new CapturingLogger<ChannelTelemetryBuffer>();
+        await using var buffer = new ChannelTelemetryBuffer(1, BoundedChannelFullMode.DropWrite, logger);
+        var observer = new IngestObserver(buffer, NullLogger<IngestObserver>.Instance);
+        var previous = Guid.NewGuid();
+        for (int i = 0; i < 65; i++)
+        {
+            buffer.TryWrite(new LapInfo { SessionId = previous, LapNumber = i }, ct).ShouldBeTrue();
+        }
+
+        var start = SessionInfoFactory.Create();
+        await observer.OnSessionStartedAsync(start, ct);
+        for (int i = 0; i < 600; i++)
+        {
+            observer.OnSample(TelemetrySampleFactory.Create(start.SessionId, i), ct);
+        }
+
+        logger.Entries.Count.ShouldBe(1);
+        logger.Entries[0].Message.ShouldContain(start.SessionId.ToString());
+        buffer.Metrics.TotalDropped.ShouldBe(601);
+        while (buffer.TryRead(out _)) { }
+        observer.OnSample(TelemetrySampleFactory.Create(start.SessionId, 600), ct);
+        buffer.TryRead(out var registration).ShouldBeTrue();
+        registration.Value.ShouldBeSameAs(start);
+        var next = TelemetrySampleFactory.Create(start.SessionId, 601);
+        observer.OnSample(next, ct);
+        buffer.TryRead(out var sample).ShouldBeTrue();
+        sample.Value.ShouldBeSameAs(next);
+    }
+
+    [Fact]
+    public async Task Ending_a_session_while_registration_is_blocked_prevents_late_registration()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var logger = new CapturingLogger<IngestObserver>();
+        var queueLog = new CapturingLogger<ChannelTelemetryBuffer>();
+        await using var buffer = new ChannelTelemetryBuffer(1, BoundedChannelFullMode.DropWrite, queueLog);
+        var observer = new IngestObserver(buffer, logger);
+        var previous = Guid.NewGuid();
+        for (int i = 0; i < 65; i++)
+        {
+            buffer.TryWrite(new LapInfo { SessionId = previous, LapNumber = i }, ct).ShouldBeTrue();
+        }
+
+        var session = SessionInfoFactory.Create();
+        await observer.OnSessionStartedAsync(session, ct);
+        await observer.OnLapCompletedAsync(new LapInfo { SessionId = session.SessionId, LapNumber = 3 }, ct);
+        await observer.OnSessionEndedAsync(session.SessionId, DateTimeOffset.UtcNow, ct);
+        logger.Entries.ShouldContain(e => e.Message.Contains("Dropped lap 3"));
+        logger.Entries.ShouldContain(e => e.Message.Contains("ended before"));
+        queueLog.Entries.ShouldHaveSingleItem().Message.ShouldContain(session.SessionId.ToString());
+
+        while (buffer.TryRead(out _)) { }
+        var late = TelemetrySampleFactory.Create(session.SessionId);
+        observer.OnSample(late, ct);
+        observer.OnSlowChannels(late, []);
+        buffer.Metrics.CurrentDepth.ShouldBe(0);
+        for (int i = 0; i < 65; i++)
+        {
+            buffer.TryWrite(new LapInfo { SessionId = previous, LapNumber = i }, ct).ShouldBeTrue();
+        }
+
+        var next = SessionInfoFactory.Create();
+        await observer.OnSessionStartedAsync(next, ct);
+        observer.OnSample(TelemetrySampleFactory.Create(next.SessionId), ct);
+        queueLog.Entries.Count.ShouldBe(2);
+        queueLog.Entries[1].Message.ShouldContain(next.SessionId.ToString());
+        while (buffer.TryRead(out _)) { }
+        observer.OnSample(TelemetrySampleFactory.Create(next.SessionId, 1), ct);
+        buffer.TryRead(out var registration).ShouldBeTrue();
+        registration.Value.ShouldBeSameAs(next);
     }
 
     [Fact]

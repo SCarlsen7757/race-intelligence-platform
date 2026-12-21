@@ -1,239 +1,258 @@
+using System.Net;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RaceIntelligence.Collector.Abstractions.Buffering;
 using RaceIntelligence.Collector.Abstractions.Telemetry;
-using RaceIntelligence.RaceRoom.Telemetry;
+using RaceIntelligence.Collector.Plugins.Ingest.Mapping;
+using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Ingest.Contracts;
-using RaceIntelligence.Ingest.Contracts.Mapping;
 using RaceIntelligence.Ingest.Contracts.Telemetry;
+using RaceIntelligence.RaceRoom.Telemetry;
 
 namespace RaceIntelligence.Collector.Plugins.Ingest.Upload;
 
-/// <summary>
-/// Consumer half of the collector: drains <see cref="ITelemetryBuffer"/> and uploads samples to the
-/// ingest API in batches, flushing a batch once it reaches <see cref="IngestOptions.MaxBatchSize"/>
-/// samples <i>or</i> <see cref="IngestOptions.MaxBatchAge"/> has elapsed since the batch's first
-/// sample — whichever happens first.
-/// </summary>
-/// <remarks>
-/// <para>
-/// Batching purely by size would let a slow-filling batch (light traffic, a session sitting in the
-/// pits, a sim briefly running below its usual sample rate) sit unuploaded indefinitely. The age
-/// bound guarantees every batch uploads within <see cref="IngestOptions.MaxBatchAge"/> of its
-/// first sample regardless of how slowly samples arrive, so a slow session still uploads promptly.
-/// </para>
-/// <para>
-/// A single uploaded batch never mixes samples from two sessions — the wire
-/// <see cref="TelemetryBatchRequest"/> carries exactly one <see cref="TelemetryBatchRequest.SessionId"/>.
-/// If a sample belonging to a different session is read while a batch is still open, the open batch
-/// is flushed immediately (regardless of its size or age) before the new sample starts a fresh one.
-/// </para>
-/// <para>
-/// Uses <see cref="TimeProvider"/> rather than <see cref="DateTimeOffset.UtcNow"/>/<see cref="Task.Delay(TimeSpan,CancellationToken)"/>
-/// directly so the size-vs-age race is deterministically testable with a fake time provider instead
-/// of real wall-clock sleeps.
-/// </para>
-/// <para>
-/// <b>Known in-memory-buffer compromise:</b> uploads already retry, time out, and circuit-break via
-/// the ingest <see cref="HttpClient"/>'s attached resilience handler (<c>AddStandardResilienceHandler</c>),
-/// so <see cref="FlushAsync"/> itself does not hand-roll a second retry loop. If a batch still fails
-/// after that policy is exhausted, the batch is logged at <see cref="LogLevel.Error"/> and discarded
-/// — it is not re-queued into the buffer, both because the buffer may already be full again by the
-/// time the failure is observed and because re-queuing would reorder it behind samples already read
-/// after it. This is the accepted Phase 1 gap documented on <see cref="ITelemetryBuffer"/>: the loss
-/// is always reported, never silent.
-/// </para>
-/// </remarks>
+/// <summary>One reader orders session registration, samples, laps and completion off the poll loop.</summary>
 public sealed class TelemetryUploadService(
     ITelemetryBuffer buffer,
     IIngestClient ingestClient,
     IOptions<IngestOptions> options,
-    OpenBatchTracker openBatch,
-    LatestOperatingWindows operatingWindows,
     TimeProvider timeProvider,
     ILogger<TelemetryUploadService> logger) : BackgroundService
 {
-    private enum WaitOutcome
+    private readonly List<RaceRoomTelemetrySample> _samples = [with(options.Value.MaxBatchSize)];
+    private readonly Dictionary<(Corner, int?), OperatingWindow> _windows = [];
+    private Guid? _sessionId;
+    private bool _registrationRejected;
+    private bool _newWindows;
+    private CancellationTokenSource? _deadline;
+
+    // A repeatable 500 can be specific to the payload. Allow another 1+2+4+8+16 seconds
+    // of backoff beyond the HTTP policy, without spending that budget on connectivity failures.
+    private const int MaxInternalServerErrorRetries = 5;
+
+    // StopAsync runs concurrently with the reader. Publish a snapshot instead of inspecting
+    // its mutable batch from the shutdown thread.
+    private sealed record PendingWrite(string Operation, Guid SessionId, int Samples = 0, int Windows = 0);
+    private volatile PendingWrite? _pendingWrite;
+
+    public override async Task StopAsync(CancellationToken cancellationToken)
     {
-        DataAvailable,
-        BatchAgeElapsed,
-        BufferCompletedAndDrained,
+        buffer.Complete();
+        // Let the reader consume the tail before BackgroundService cancels it. A persistent
+        // outage must still respect the host's shutdown deadline.
+        using var drain = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        drain.CancelAfter(TimeSpan.FromSeconds(10));
+        try
+        {
+            if (ExecuteTask is { } worker)
+            {
+                await worker.WaitAsync(drain.Token).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) when (drain.IsCancellationRequested)
+        {
+            var pending = _pendingWrite;
+            logger.LogWarning(
+                "Archive drain timed out with {Count} queued items. Unconfirmed write: {Operation} for {SessionId}, {Samples} samples and {Windows} operating windows.",
+                buffer.Metrics.CurrentDepth, pending?.Operation ?? "none", pending?.SessionId,
+                pending?.Samples ?? 0, pending?.Windows ?? 0);
+        }
+        finally
+        {
+            await base.StopAsync(cancellationToken).ConfigureAwait(false);
+        }
     }
 
-    /// <summary>Mutable state for the batch currently being assembled, threaded through one <see cref="ExecuteAsync"/> run.</summary>
-    private sealed class OpenBatch(int maxBatchSize)
-    {
-        public List<RaceRoomTelemetrySample> Samples { get; } = new(maxBatchSize);
-
-        public Guid SessionId { get; set; }
-
-        public DateTimeOffset OpenedAt { get; set; }
-    }
-
-    /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var ingestOptions = options.Value;
-        var batch = new OpenBatch(ingestOptions.MaxBatchSize);
-
         try
         {
             while (!stoppingToken.IsCancellationRequested)
             {
-                TimeSpan? maxWait = batch.Samples.Count > 0
-                    ? batch.OpenedAt + ingestOptions.MaxBatchAge - timeProvider.GetUtcNow()
-                    : null;
-
-                var outcome = await WaitForNextAsync(maxWait, stoppingToken).ConfigureAwait(false);
-
-                if (outcome == WaitOutcome.BatchAgeElapsed)
+                if (_deadline?.IsCancellationRequested == true)
                 {
-                    await FlushAsync(batch, stoppingToken).ConfigureAwait(false);
+                    await FlushAsync(stoppingToken).ConfigureAwait(false);
+                }
+
+                if (buffer.TryRead(out var item))
+                {
+                    await ProcessAsync(item, stoppingToken).ConfigureAwait(false);
                     continue;
                 }
 
-                if (outcome == WaitOutcome.BufferCompletedAndDrained)
+                try
                 {
-                    break;
+                    if (!await buffer.WaitToReadAsync(_deadline?.Token ?? stoppingToken).ConfigureAwait(false))
+                    {
+                        break;
+                    }
                 }
-
-                await DrainAvailableSamplesAsync(batch, ingestOptions.MaxBatchSize, stoppingToken).ConfigureAwait(false);
+                catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested && _deadline?.IsCancellationRequested == true)
+                {
+                    await FlushAsync(stoppingToken).ConfigureAwait(false);
+                }
             }
-        }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
-            // Normal shutdown.
+
+            await FlushAsync(stoppingToken).ConfigureAwait(false);
         }
         finally
         {
-            if (batch.Samples.Count > 0)
-            {
-                // Best-effort final flush on shutdown: stoppingToken may already be cancelled, so
-                // this deliberately uses CancellationToken.None to give the last batch a real
-                // chance rather than failing it purely because shutdown was in progress.
-                try
-                {
-                    await FlushAsync(batch, CancellationToken.None).ConfigureAwait(false);
-                }
-                catch (Exception ex)
-                {
-                    logger.LogError(
-                        ex,
-                        "Failed to flush the final telemetry batch of {Count} samples for session {SessionId} during shutdown; these samples are lost.",
-                        batch.Samples.Count, batch.SessionId);
-                }
-            }
+            _deadline?.Dispose();
         }
     }
 
-    /// <summary>
-    /// Reads every sample currently available without waiting, appending each to
-    /// <paramref name="batch"/>. Flushes immediately — mid-drain — whenever appending would violate
-    /// a batching rule: the batch reaching <paramref name="maxBatchSize"/>, or a sample belonging to
-    /// a different session than the batch already open (a single upload batch must never mix
-    /// sessions).
-    /// </summary>
-    private async Task DrainAvailableSamplesAsync(OpenBatch batch, int maxBatchSize, CancellationToken cancellationToken)
+    private async Task ProcessAsync(ArchiveItem item, CancellationToken ct)
     {
-        while (buffer.TryRead(out var sample))
+        var id = item switch
         {
-            if (batch.Samples.Count > 0 && sample.SessionId != batch.SessionId)
-            {
-                await FlushAsync(batch, cancellationToken).ConfigureAwait(false);
-            }
+            SessionInfo session => session.SessionId,
+            LapInfo lap => lap.SessionId,
+            SessionEnded end => end.SessionId,
+            SlowChannelsUpdated slow => slow.Sample.SessionId,
+            RaceRoomTelemetrySample sample => sample.SessionId,
+            null => throw new InvalidOperationException("Empty archive item."),
+        };
 
-            if (batch.Samples.Count == 0)
-            {
-                batch.SessionId = sample.SessionId;
-                batch.OpenedAt = timeProvider.GetUtcNow();
-            }
-
-            batch.Samples.Add(sample);
-            openBatch.Set(batch.Samples.Count);
-
-            if (batch.Samples.Count >= maxBatchSize)
-            {
-                await FlushAsync(batch, cancellationToken).ConfigureAwait(false);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Waits for either more data to become available, <paramref name="maxWait"/> to elapse, or the
-    /// buffer to complete and fully drain — whichever happens first. A <see langword="null"/>
-    /// <paramref name="maxWait"/> means "no open batch to age out," so this waits indefinitely for
-    /// data.
-    /// </summary>
-    private async Task<WaitOutcome> WaitForNextAsync(TimeSpan? maxWait, CancellationToken cancellationToken)
-    {
-        if (maxWait is not { } wait)
+        if (_sessionId != id)
         {
-            bool dataAvailable = await buffer.WaitToReadAsync(cancellationToken).ConfigureAwait(false);
-            return dataAvailable ? WaitOutcome.DataAvailable : WaitOutcome.BufferCompletedAndDrained;
+            await FlushAsync(ct).ConfigureAwait(false);
+            _windows.Clear();
+            _newWindows = false;
+            _sessionId = id;
+            _registrationRejected = false;
         }
 
-        if (wait <= TimeSpan.Zero)
+        if (item is SessionInfo start)
         {
-            return WaitOutcome.BatchAgeElapsed;
+            SessionCreateRequest? request = null;
+            _registrationRejected = !await SendAsync(new("registration", id),
+                () => ingestClient.CreateSessionAsync(request ??= CollectorRequestMapper.ToSessionCreateRequest(start), ct),
+                ct).ConfigureAwait(false);
+            return;
         }
 
-        var waitToReadTask = buffer.WaitToReadAsync(cancellationToken).AsTask();
-        var delayTask = Task.Delay(wait, timeProvider, cancellationToken);
-
-        var winner = await Task.WhenAny(waitToReadTask, delayTask).ConfigureAwait(false);
-        if (winner == delayTask)
-        {
-            // waitToReadTask is deliberately left running rather than cancelled: the buffer is
-            // configured with SingleReader:false specifically so an overlapping WaitToReadAsync
-            // like this one is safe to abandon — it will simply complete on a later write and be
-            // discarded, a no-op.
-            return WaitOutcome.BatchAgeElapsed;
-        }
-
-        bool hasData = await waitToReadTask.ConfigureAwait(false);
-        return hasData ? WaitOutcome.DataAvailable : WaitOutcome.BufferCompletedAndDrained;
-    }
-
-    /// <summary>Converts and uploads the currently open batch, then clears it. A no-op if it is empty.</summary>
-    private async Task FlushAsync(OpenBatch batch, CancellationToken cancellationToken)
-    {
-        if (batch.Samples.Count == 0)
+        if (_registrationRejected)
         {
             return;
         }
 
-        var sessionId = batch.SessionId;
-        // No conversion step any more: the connector produces the wire type directly, so the
-        // samples in the batch are already what goes on the wire.
-        var samples = batch.Samples.ToList();
-        var request = new TelemetryBatchRequest(
-            SchemaVersion.Current,
-            sessionId,
-            samples[0].SequenceNumber,
-            samples[^1].SequenceNumber,
-            samples,
-            operatingWindows.Current);
+        switch (item)
+        {
+            case RaceRoomTelemetrySample sample:
+                _samples.Add(sample);
+                if (_samples.Count >= options.Value.MaxBatchSize)
+                {
+                    await FlushAsync(ct).ConfigureAwait(false);
+                    return;
+                }
+                break;
+            case SlowChannelsUpdated slow:
+                // Keep the first reading for each compound, even if a pit stop falls inside
+                // one batch. The keys live only until the next session boundary.
+                foreach (var window in slow.OperatingWindows)
+                {
+                    _newWindows |= _windows.TryAdd((window.Corner, window.Compound), window);
+                }
+                break;
+            case LapInfo lap:
+                await FlushAsync(ct).ConfigureAwait(false);
+                await SendAsync(new("lap summary", id), () => ingestClient.RecordLapAsync(id,
+                    CollectorRequestMapper.ToLapCompletedRequest(lap), ct), ct).ConfigureAwait(false);
+                return;
+            case SessionEnded end:
+                await FlushAsync(ct).ConfigureAwait(false);
+                await SendAsync(new("session end", id), () => ingestClient.UpdateSessionAsync(id,
+                    CollectorRequestMapper.ToSessionEndedRequest(end.OccurredAtUtc), ct), ct).ConfigureAwait(false);
+                _windows.Clear();
+                _newWindows = false;
+                _sessionId = null;
+                return;
+        }
 
+        if (_deadline is null && (_samples.Count > 0 || _newWindows))
+        {
+            _deadline = new CancellationTokenSource(options.Value.MaxBatchAge, timeProvider);
+        }
+    }
+
+    // These writes are idempotent. Hold the current one across transient failures (including
+    // an open HTTP circuit) so later items cannot overtake it or drain into the same outage.
+    private async Task<bool> SendAsync(PendingWrite write, Func<Task> send, CancellationToken ct)
+    {
+        _pendingWrite = write;
+        var seconds = 1;
+        var serverErrors = 0;
         try
         {
-            var response = await ingestClient.UploadTelemetryBatchAsync(sessionId, request, cancellationToken).ConfigureAwait(false);
-            logger.LogDebug(
-                "Uploaded telemetry batch for session {SessionId}: {Accepted} accepted, {Duplicates} duplicates.",
-                sessionId, response.Accepted, response.Duplicates);
+            while (true)
+            {
+                ct.ThrowIfCancellationRequested();
+                try
+                {
+                    await send().ConfigureAwait(false);
+                    return true;
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested && IsTransient(ex))
+                {
+                    if (ex is HttpRequestException { StatusCode: HttpStatusCode.InternalServerError }
+                        && ++serverErrors > MaxInternalServerErrorRetries)
+                    {
+                        throw;
+                    }
+
+                    logger.LogWarning(ex, "Retrying {Operation} for {SessionId} in {Delay}s.",
+                        write.Operation, write.SessionId, seconds);
+                    await Task.Delay(TimeSpan.FromSeconds(seconds), timeProvider, ct).ConfigureAwait(false);
+                    seconds = Math.Min(30, seconds * 2);
+                }
+            }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            logger.LogError(
-                ex,
-                "Failed to upload telemetry batch of {Count} samples (sequence {First}-{Last}) for session {SessionId} " +
-                "after resilience retries were exhausted; this batch is discarded — see the known in-memory buffer gap.",
-                batch.Samples.Count, samples[0].SequenceNumber, samples[^1].SequenceNumber, sessionId);
+            logger.LogError(ex, "Archive write failed for {SessionId}. Skipping {Operation} ({Samples} samples, {Windows} operating windows).",
+                write.SessionId, write.Operation, write.Samples, write.Windows);
+            return false;
         }
         finally
         {
-            batch.Samples.Clear();
-            openBatch.Set(0);
+            _pendingWrite = null;
         }
+    }
+
+    private static bool IsTransient(Exception error) => error switch
+    {
+        HttpRequestException { StatusCode: HttpStatusCode.NotImplemented or HttpStatusCode.HttpVersionNotSupported } => false,
+        HttpRequestException http => http.StatusCode is null or HttpStatusCode.RequestTimeout
+            or HttpStatusCode.TooManyRequests or >= HttpStatusCode.InternalServerError,
+        TimeoutException or OperationCanceledException or Polly.ExecutionRejectedException => true,
+        _ => false,
+    };
+
+    private async Task FlushAsync(CancellationToken ct)
+    {
+        _deadline?.Dispose();
+        _deadline = null;
+        if (_sessionId is not { } id || (_samples.Count == 0 && !_newWindows))
+        {
+            return;
+        }
+
+        var request = new TelemetryBatchRequest(
+            SchemaVersion.Current, id,
+            _samples.Count == 0 ? 0 : _samples[0].SequenceNumber,
+            _samples.Count == 0 ? 0 : _samples[^1].SequenceNumber,
+            [.. _samples], [.. _windows.Values]);
+
+        var write = new PendingWrite("telemetry batch", id, request.Samples.Count, request.OperatingWindows.Count);
+        await SendAsync(write, async () =>
+        {
+            var result = await ingestClient.UploadTelemetryBatchAsync(id, request, ct).ConfigureAwait(false);
+            logger.LogDebug("Session {SessionId}: {Accepted} accepted, {Duplicates} duplicates.",
+                id, result.Accepted, result.Duplicates);
+        }, ct).ConfigureAwait(false);
+
+        _newWindows = false;
+        _samples.Clear();
     }
 }
