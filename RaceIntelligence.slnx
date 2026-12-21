@@ -36,6 +36,7 @@
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="tests/RaceIntelligence.Analysis.Tests/RaceIntelligence.Analysis.Tests.csproj" />
+    <Project Path="tests/RaceIntelligence.Architecture.Tests/RaceIntelligence.Architecture.Tests.csproj" />
     <Project Path="tests/RaceIntelligence.Collector.Plugins.Ingest.Tests/RaceIntelligence.Collector.Plugins.Ingest.Tests.csproj" />
     <Project Path="tests/RaceIntelligence.Collector.Plugins.Live.Tests/RaceIntelligence.Collector.Plugins.Live.Tests.csproj" />
     <Project Path="tests/RaceIntelligence.Collector.TestSupport/RaceIntelligence.Collector.TestSupport.csproj" />

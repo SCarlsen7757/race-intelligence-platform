@@ -26,7 +26,7 @@ internal static class DtoFactory
 
     /// <summary>
     /// The simulator this ingest API is configured for, matching <c>Ingest__GameKey</c> in the
-    /// AppHost. A session claiming anything else is refused — see <c>SessionEndpoints</c>.
+    /// AppHost. A session claiming anything else is refused — see <c>CreateSessionEndpoint</c>.
     /// </summary>
     public const string GameKey = "raceroom";
 

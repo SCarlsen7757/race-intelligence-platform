@@ -10,7 +10,10 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
-using RaceIntelligence.Web.Live;
+using RaceIntelligence.Web;
+using RaceIntelligence.Web.Features.PublishTelemetry;
+using RaceIntelligence.Web.Shared;
+using RaceIntelligence.Web.Shared.Transport;
 using Shouldly;
 
 namespace RaceIntelligence.Web.Tests.Support;
@@ -89,7 +92,7 @@ public sealed class LiveHubServer : IAsyncDisposable
         var app = builder.Build();
         app.UseCors();
         app.UseLiveWebSockets();
-        app.MapLiveEndpoints();
+        app.MapLiveFeatures();
 
         await app.StartAsync();
 
@@ -109,7 +112,7 @@ public sealed class LiveHubServer : IAsyncDisposable
             socket.Options.SetRequestHeader(LiveApiKeyGate.HeaderName, apiKey);
         }
 
-        await socket.ConnectAsync(SocketUri(LiveEndpoints.PublishPath), TestContext.Current.CancellationToken);
+        await socket.ConnectAsync(SocketUri("/live/publish"), TestContext.Current.CancellationToken);
         return socket;
     }
 
@@ -127,7 +130,7 @@ public sealed class LiveHubServer : IAsyncDisposable
             socket.Options.SetRequestHeader("Origin", origin);
         }
 
-        await socket.ConnectAsync(SocketUri(LiveEndpoints.ViewPath), TestContext.Current.CancellationToken);
+        await socket.ConnectAsync(SocketUri("/live/view"), TestContext.Current.CancellationToken);
         return socket;
     }
 

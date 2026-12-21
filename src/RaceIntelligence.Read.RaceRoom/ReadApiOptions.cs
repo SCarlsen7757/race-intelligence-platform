@@ -13,7 +13,7 @@ public sealed class ReadApiOptions
     /// </summary>
     /// <remarks>
     /// <b>Required and non-empty, because an empty list would mean "allow everything".</b> This is
-    /// the same trap <c>RaceIntelligence.Web.Live.LiveHubOptions</c> guards against for the
+    /// the same trap <c>RaceIntelligence.Web.Shared.LiveHubOptions</c> guards against for the
     /// hub, and for the same reason: this service is the read half of a deployment that is
     /// deliberately exposed through a tunnel (ADR 0003), so a permissive default is a permissive
     /// production.

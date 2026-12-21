@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RaceIntelligence.Identity;
-using RaceIntelligence.Identity.Api.Endpoints;
+using RaceIntelligence.Identity.Api;
 using RaceIntelligence.Identity.Repositories;
 using Serilog;
 
@@ -47,7 +47,7 @@ if (app.Environment.IsDevelopment())
     await db.Database.MigrateAsync();
 }
 
-app.MapPersonEndpoints();
+app.MapIdentityFeatures();
 
 app.Run();
 

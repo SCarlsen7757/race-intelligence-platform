@@ -74,14 +74,16 @@ public sealed class NpgsqlTelemetryWriter(NpgsqlDataSource dataSource) : ITeleme
     /// validate the batch; every sample's own <c>SessionId</c> must match.
     /// </param>
     /// <param name="samples">The samples to write. May be empty.</param>
+    /// <param name="windows">Temperature bands stored in the same transaction.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <inheritdoc />
     public async Task<TelemetryWriteResult> WriteAsync(
         Guid sessionId,
         IReadOnlyList<RaceRoomTelemetrySample> samples,
+        IReadOnlyList<OperatingWindow> windows,
         CancellationToken ct = default)
     {
-        if (samples.Count == 0)
+        if (samples.Count == 0 && windows.Count == 0)
         {
             return new TelemetryWriteResult(0, 0);
         }
@@ -99,6 +101,53 @@ public sealed class NpgsqlTelemetryWriter(NpgsqlDataSource dataSource) : ITeleme
         await using var connection = await dataSource.OpenConnectionAsync(ct).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
 
+        var inserted = samples.Count == 0
+            ? 0
+            : await InsertSamplesAsync(connection, transaction, samples, ct).ConfigureAwait(false);
+
+        if (windows.Count > 0)
+        {
+            await InsertWindowsAsync(connection, transaction, sessionId, windows, ct).ConfigureAwait(false);
+        }
+
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
+        return new TelemetryWriteResult(inserted, samples.Count - inserted);
+    }
+
+    private static async Task InsertWindowsAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, Guid sessionId,
+        IReadOnlyList<OperatingWindow> windows, CancellationToken ct)
+    {
+        // One round trip for all corners. The unique index also matches two null compounds.
+        await using var batch = new NpgsqlBatch(connection, transaction);
+        foreach (var window in windows)
+        {
+            var command = new NpgsqlBatchCommand("""
+                INSERT INTO operating_windows
+                    (session_id, corner, compound, tyre_optimal_celsius, tyre_cold_celsius, tyre_hot_celsius,
+                     brake_optimal_celsius, brake_cold_celsius, brake_hot_celsius)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                ON CONFLICT (session_id, corner, compound) DO NOTHING
+                """);
+            command.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = sessionId });
+            command.Parameters.Add(new NpgsqlParameter<short> { TypedValue = (short)window.Corner });
+            command.Parameters.Add(new NpgsqlParameter<int?> { TypedValue = window.Compound });
+            command.Parameters.Add(new NpgsqlParameter<float?> { TypedValue = window.TyreOptimalCelsius });
+            command.Parameters.Add(new NpgsqlParameter<float?> { TypedValue = window.TyreColdCelsius });
+            command.Parameters.Add(new NpgsqlParameter<float?> { TypedValue = window.TyreHotCelsius });
+            command.Parameters.Add(new NpgsqlParameter<float?> { TypedValue = window.BrakeOptimalCelsius });
+            command.Parameters.Add(new NpgsqlParameter<float?> { TypedValue = window.BrakeColdCelsius });
+            command.Parameters.Add(new NpgsqlParameter<float?> { TypedValue = window.BrakeHotCelsius });
+            batch.BatchCommands.Add(command);
+        }
+
+        await batch.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
+    private static async Task<int> InsertSamplesAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction,
+        IReadOnlyList<RaceRoomTelemetrySample> samples, CancellationToken ct)
+    {
         await using (var createTempTable = new NpgsqlCommand(
             $"CREATE TEMP TABLE {TempTableName} (LIKE telemetry_samples INCLUDING DEFAULTS) ON COMMIT DROP",
             connection,
@@ -134,9 +183,6 @@ public sealed class NpgsqlTelemetryWriter(NpgsqlDataSource dataSource) : ITeleme
             inserted = await insertFromTemp.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
 
-        await transaction.CommitAsync(ct).ConfigureAwait(false);
-
-        return new TelemetryWriteResult(inserted, samples.Count - inserted);
+        return inserted;
     }
-
 }

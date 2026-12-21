@@ -1,12 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using RaceIntelligence.Ingest.Api;
 using RaceIntelligence.Ingest.Api.Auth;
-using RaceIntelligence.Ingest.Api.Endpoints;
 using RaceIntelligence.Persistence.Core;
 using RaceIntelligence.Persistence.Core.Bulk;
+using RaceIntelligence.Persistence.Core.Repositories;
 using RaceIntelligence.Persistence.RaceRoom;
 using RaceIntelligence.Persistence.RaceRoom.Bulk;
-using RaceIntelligence.Persistence.Core.Repositories;
+using RaceIntelligence.Persistence.RaceRoom.Repositories;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -69,6 +70,7 @@ builder.Services.AddScoped<GameVersionRepository>();
 builder.Services.AddScoped<TrackRepository>();
 builder.Services.AddScoped<CarRepository>();
 builder.Services.AddScoped<DriverRepository>();
+builder.Services.AddScoped<ILapWriter, LapWriter>();
 
 var app = builder.Build();
 
@@ -89,8 +91,7 @@ if (app.Environment.IsDevelopment())
     await db.Database.MigrateAsync();
 }
 
-app.MapSessionEndpoints();
-app.MapTelemetryEndpoints();
+app.MapIngestFeatures();
 
 app.Run();
 

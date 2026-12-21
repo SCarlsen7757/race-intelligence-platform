@@ -1,7 +1,8 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using RaceIntelligence.RaceRoom.Telemetry;
-using RaceIntelligence.Read.Api.Contracts;
+using RaceIntelligence.Read.Api.Features.GetLapTelemetry;
+using RaceIntelligence.Read.Api.Features.ListLaps;
 using Shouldly;
 
 namespace RaceIntelligence.Read.Api.Tests;

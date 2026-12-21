@@ -33,7 +33,7 @@ block that exists only while RaceRoom is running. It belongs on the gaming PC.
 **The ingest API is on the tunnel, and it took two things to get there.** Its key check is one key
 per collector now, compared in constant time, behind a rate limiter. The two blockers that remained
 after that are both already answered in the code: TLS is terminated by the tunnel, and the batch
-body is capped at 8 MB by `TelemetryEndpoints.cs`, enforced on `Content-Length` and again by
+body is capped at 8 MB by `UploadTelemetryBatchEndpoint.cs`, enforced on `Content-Length` and again by
 lowering the request-body limit for a chunked body, so an oversized POST is refused with a 413
 before anything is buffered or decoded. What it still does not have is an origin allowlist — its
 client is a console collector that sends no `Origin` header, so there is nothing to check, which

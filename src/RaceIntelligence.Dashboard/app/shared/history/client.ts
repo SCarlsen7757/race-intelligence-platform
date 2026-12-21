@@ -84,8 +84,10 @@ async function problemDetail(response: Response): Promise<string> {
 export interface FetchSessionsOptions {
   /** How many to return. The server clamps this, and refuses anything outside its range. */
   readonly limit?: number;
-  /** Return only sessions that started strictly before this instant. The previous page's `nextBefore`. */
+  /** Exclusive start-time filter, or the timestamp from the previous page. */
   readonly before?: string;
+  /** Include the previous page's last id to continue through tied start times. */
+  readonly beforeId?: string;
   readonly signal?: AbortSignal;
 }
 
@@ -97,6 +99,9 @@ export function fetchSessions(options: FetchSessionsOptions = {}): Promise<Store
   }
   if (options.before !== undefined) {
     query.set('before', options.before);
+  }
+  if (options.beforeId !== undefined) {
+    query.set('beforeId', options.beforeId);
   }
 
   const suffix = query.size > 0 ? `?${query.toString()}` : '';

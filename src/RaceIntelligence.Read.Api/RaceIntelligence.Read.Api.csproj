@@ -3,9 +3,8 @@
   <ItemGroup>
     <!--
       A library, not a host — the same split RaceIntelligence.Ingest.Api makes, for the same reason.
-      Reading a session, its laps and a lap's telemetry is the same question in every simulator,
-      because it is asked of the canonical entities in Persistence.Core. A second simulator's read
-      API is a Program.cs, not a copy of this.
+      Features depend on the session and telemetry reader contracts in Persistence.Core.
+      Each simulator host registers its own readers and database context.
 
       The write side is the mirror of this project and deliberately a separate deployable: an ingest
       host holds a key and stays on the LAN (ADR 0003), a read host holds no key and is the one that
@@ -31,11 +30,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\RaceIntelligence.Persistence.Core\RaceIntelligence.Persistence.Core.csproj" />
-    <!-- Since #109 the telemetry endpoints are RaceRoom's: the sample is a hundred and seventy-five
-         RaceRoom columns and the repositories that read it live in that store's project. Sessions
-         and laps are still asked of the shared entities; a second simulator's read host would
-         reference its own store here. -->
-    <ProjectReference Include="..\RaceIntelligence.Persistence.RaceRoom\RaceIntelligence.Persistence.RaceRoom.csproj" />
   </ItemGroup>
 
 </Project>

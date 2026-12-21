@@ -1,61 +1,29 @@
 using Microsoft.EntityFrameworkCore;
-using RaceIntelligence.Persistence.Core;
 using RaceIntelligence.Persistence.Core.Entities;
-using RaceIntelligence.Persistence.RaceRoom.Entities;
+using RaceIntelligence.Persistence.Core.Repositories;
 
 namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 
-/// <summary>
-/// Reads stored sessions and their laps.
-/// </summary>
-/// <remarks>
-/// <b>Read-only, and the first repository here that is.</b> Every other repository in this project
-/// resolves-or-creates, because every other one is describing something a collector just observed.
-/// This one answers questions about what is already there and never writes — raw telemetry is
-/// immutable and permanent, and a read path is the half of that promise nobody had built.
-/// <para>
-/// Everything is <see cref="EntityFrameworkQueryableExtensions.AsNoTracking{TEntity}"/>: nothing
-/// read here is ever saved, and tracking a session's worth of rows costs memory for a change set
-/// that will never be inspected.
-/// </para>
-/// </remarks>
-/// <param name="db">The simulator's telemetry store, in its schema-free shape.</param>
-public sealed class SessionReadRepository(RaceRoomDbContext db)
+/// <summary>Reads stored sessions and their laps without tracking entities.</summary>
+public sealed class SessionReadRepository(RaceRoomDbContext db) : ISessionReader
 {
-    /// <summary>
-    /// A page of sessions, newest first, with their lap and sample counts.
-    /// </summary>
-    /// <remarks>
-    /// Paged by a <paramref name="before"/> cursor on <c>started_at</c> rather than by offset. An
-    /// offset shifts when a session is written mid-page, which silently hides a row; a cursor names
-    /// where the last page stopped and cannot.
-    /// <para>
-    /// The counts are correlated subqueries — the <c>LEFT JOIN LATERAL</c>s in
-    /// <c>docs/queries/session-overview.sql</c>, which is this query written by hand. The sample
-    /// count matters to a caller in a way a lap count does not: a session with laps but no samples
-    /// has nothing to chart, and the picker should be able to say so rather than offering a
-    /// session that opens empty.
-    /// </para>
-    /// </remarks>
-    /// <param name="limit">How many sessions to return. The caller is expected to have clamped this.</param>
-    /// <param name="before">Return only sessions that started strictly before this, or <see langword="null"/> for the newest page.</param>
-    /// <param name="ct">Cancellation token.</param>
+    /// <summary>Continue in descending start time and id order, including ties across pages.</summary>
     public async Task<IReadOnlyList<SessionListRow>> ListAsync(
         int limit,
-        DateTimeOffset? before = null,
-        CancellationToken ct = default)
+        SessionCursor? before,
+        CancellationToken ct)
     {
         var query = db.Sessions.AsNoTracking();
 
         if (before is { } cursor)
         {
-            query = query.Where(s => s.StartedAt < cursor);
+            query = cursor.SessionId is { } id
+                ? query.Where(s => s.StartedAt < cursor.StartedAt ||
+                    (s.StartedAt == cursor.StartedAt && s.Id.CompareTo(id) < 0))
+                : query.Where(s => s.StartedAt < cursor.StartedAt);
         }
 
         return await query
-            // Id breaks ties on the timestamp. Two sessions can share a started_at — a resumed
-            // session, or a fixture that writes several at once — and an unstable order there means
-            // a cursor page can repeat or skip a row.
             .OrderByDescending(s => s.StartedAt)
             .ThenByDescending(s => s.Id)
             .Take(limit)
@@ -108,27 +76,3 @@ public sealed class SessionReadRepository(RaceRoomDbContext db)
             .ToListAsync(ct)
             .ConfigureAwait(false);
 }
-
-/// <summary>
-/// A session together with the names and counts that only a join can supply.
-/// </summary>
-/// <remarks>
-/// Exists because the four names live on four other tables and the two counts are aggregates, so
-/// none of them fit on <see cref="Entities.Session"/> — and materialising the navigations instead
-/// would pull whole rows to read one string from each.
-/// </remarks>
-/// <param name="Session">The session row itself.</param>
-/// <param name="DriverName">The driver's current display name, if the session has a driver.</param>
-/// <param name="TrackName">The track's name, if the layout resolved.</param>
-/// <param name="LayoutName">The layout's name, if the layout resolved.</param>
-/// <param name="CarName">The car's name, if the car resolved.</param>
-/// <param name="LapCount">How many laps this session recorded.</param>
-/// <param name="SampleCount">How many telemetry samples this session recorded.</param>
-public sealed record SessionListRow(
-    Session Session,
-    string? DriverName,
-    string? TrackName,
-    string? LayoutName,
-    string? CarName,
-    int LapCount,
-    int SampleCount);

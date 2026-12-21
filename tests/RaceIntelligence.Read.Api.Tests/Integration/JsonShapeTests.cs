@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using RaceIntelligence.Read.Api.Features.ListLaps;
 using RaceIntelligence.Read.Api.Tests.Support;
 using Shouldly;
 
@@ -50,7 +51,7 @@ public sealed class JsonShapeTests(ReadAppFixture fixture)
         var id = await seed.SessionAsync();
         await seed.LapAsync(id, 1, lapTime: TimeSpan.FromSeconds(92.5));
 
-        var laps = await fixture.ReadClient.GetFromJsonAsync<List<Contracts.LapResponse>>(
+        var laps = await fixture.ReadClient.GetFromJsonAsync<List<LapResponse>>(
             $"/api/v1/sessions/{id}/laps");
 
         // The other half of the rule: omitting nulls must not omit real values.

@@ -26,10 +26,12 @@ public interface ITelemetryWriter
     /// </summary>
     /// <param name="sessionId">The session every sample is expected to belong to.</param>
     /// <param name="samples">The batch, in any order.</param>
+    /// <param name="windows">Temperature bands stored in the same transaction.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>How many rows were inserted, and how many were already there.</returns>
     Task<TelemetryWriteResult> WriteAsync(
         Guid sessionId,
         IReadOnlyList<RaceRoomTelemetrySample> samples,
+        IReadOnlyList<OperatingWindow> windows,
         CancellationToken ct = default);
 }

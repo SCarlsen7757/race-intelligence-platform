@@ -1,9 +1,9 @@
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
-using RaceIntelligence.Persistence.Core;
-using RaceIntelligence.Persistence.RaceRoom.Repositories;
+using RaceIntelligence.Persistence.Core.Repositories;
 using RaceIntelligence.Persistence.RaceRoom;
-using RaceIntelligence.Read.Api.Endpoints;
+using RaceIntelligence.Persistence.RaceRoom.Repositories;
+using RaceIntelligence.Read.Api;
 using RaceIntelligence.Read.RaceRoom;
 using Serilog;
 
@@ -39,17 +39,14 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 var connectionString = builder.Configuration.GetConnectionString("raceintel")
     ?? throw new InvalidOperationException("Connection string 'raceintel' is not configured.");
 
-// The concrete store, registered as the shape the endpoints know. As on the ingest host, these two
-// lines are the whole of what makes this RaceRoom's read API rather than any other simulator's.
+// The host supplies the simulator-specific readers and owns their database lifetime.
 builder.Services.AddDbContext<RaceRoomDbContext>(options => options
     .UseNpgsql(connectionString)
     // Nothing here saves, so the change tracker would only ever accumulate. The repositories say
     // AsNoTracking on every query as well; this makes forgetting it harmless rather than slow.
     .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
-builder.Services.AddScoped<TelemetryDbContext>(sp => sp.GetRequiredService<RaceRoomDbContext>());
-
-builder.Services.AddScoped<SessionReadRepository>();
-builder.Services.AddScoped<TelemetryReadRepository>();
+builder.Services.AddScoped<ISessionReader, SessionReadRepository>();
+builder.Services.AddScoped<ITelemetryReader, TelemetryReadRepository>();
 
 // Which origins may read this, validated at startup rather than on the first request — a misconfigured
 // allowlist should stop the container, not surface as a dashboard that loads and then cannot fetch.
@@ -82,8 +79,7 @@ app.MapDefaultEndpoints();
 // can create tables is a read API that can create the wrong ones when it starts against an empty
 // database. If the schema is not there, failing to read is the correct outcome.
 
-app.MapSessionReadEndpoints();
-app.MapTelemetryReadEndpoints();
+app.MapReadFeatures();
 
 app.Run();
 
