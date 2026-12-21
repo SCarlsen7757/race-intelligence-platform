@@ -9,7 +9,7 @@
        here for exactly that reason, holding transitives at the same version as their direct
        siblings. Check for that before deleting an entry that looks unreferenced. -->
   <ItemGroup Label="Persistence">
-    <PackageVersion Include="Aspire.Hosting.JavaScript" Version="17.0.1" />
+    <PackageVersion Include="Aspire.Hosting.JavaScript" Version="17.0.2" />
     <PackageVersion Include="Npgsql" Version="11.0.0" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="11.0.1" />
@@ -21,8 +21,8 @@
     <PackageVersion Include="Microsoft.Extensions.Http" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="11.1.0" />
     <PackageVersion Include="Microsoft.Extensions.Options.DataAnnotations" Version="11.0.1" />
-    <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
-    <PackageVersion Include="Serilog.Sinks.File" Version="7.0.0" />
+    <PackageVersion Include="Serilog.AspNetCore" Version="11.0.1" />
+    <PackageVersion Include="Serilog.Sinks.File" Version="8.0.0" />
   </ItemGroup>
   <ItemGroup Label="Serialization">
     <PackageVersion Include="MessagePack" Version="4.1.1" />
@@ -43,10 +43,10 @@
     <PackageVersion Update="Microsoft.CodeAnalysis.Common" Version="5.12.0" />
   </ItemGroup>
   <ItemGroup Label="Aspire">
-    <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.1" />
-    <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.1" />
-    <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.1" />
-    <PackageVersion Include="Aspire.Hosting.Testing" Version="17.0.1" />
+    <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.Testing" Version="17.0.2" />
   </ItemGroup>
   <!-- These deliberately run AHEAD of what the Aspire 13.4.6 servicedefaults template pins
        (ServiceDiscovery 10.6.0, OpenTelemetry 1.15.x), which is a change of policy: they used to
@@ -57,9 +57,9 @@
     <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="11.1.0" />
     <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0" />
     <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.22.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.22.0" />
   </ItemGroup>
   <!-- xunit v3 runs on Microsoft Testing Platform (MTP): xunit.v3.mtp-v2 replaces
        xunit.v3 + xunit.runner.visualstudio + Microsoft.NET.Test.Sdk entirely. -->

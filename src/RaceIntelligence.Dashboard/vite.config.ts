@@ -1,8 +1,8 @@
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import viteReact from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-import { resolveReadUrl } from './app/shared/history/readUrlBuild';
-import { resolveHubUrl } from './app/shared/live/hubUrlBuild';
+import { resolveReadUrl } from './app/shared/history/readUrlBuild.ts';
+import { resolveHubUrl } from './app/shared/live/hubUrlBuild.ts';
 
 /**
  * The dashboard is its own service now: a Node process on its own origin, talking to the hub

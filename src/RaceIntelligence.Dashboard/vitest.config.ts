@@ -1,7 +1,7 @@
 import viteReact from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
-import { DEFAULT_READ_URL } from './app/shared/history/readUrlBuild';
-import { DEFAULT_HUB_URL } from './app/shared/live/hubUrlBuild';
+import { DEFAULT_READ_URL } from './app/shared/history/readUrlBuild.ts';
+import { DEFAULT_HUB_URL } from './app/shared/live/hubUrlBuild.ts';
 
 /**
  * Separate from `vite.config.ts`, and deliberately without the TanStack Start plugin.
