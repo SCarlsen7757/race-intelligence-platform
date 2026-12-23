@@ -1,5 +1,5 @@
 import { ClassShape, classColour } from './ClassMark';
-import { LABEL_HEIGHT, LABEL_WIDTH, labelAt, pointAt, spreadLabels } from './labels';
+import { labelAt, PIT_LABELS, pointAt, spreadLabels, TRACK_LABELS } from './labels';
 import type { RaceCar } from './RaceTracker';
 import { secondsBehind, wrap, type Neighbour, type Rejoin } from './rejoin';
 
@@ -40,7 +40,18 @@ export function CircleOfDoom(props: CircleOfDoomProps) {
   ]
     .map(({ car, share }) => ({ car, share: from + wrap(share - from) }))
     .sort((a, b) => a.share - b.share);
-  const spread = spreadLabels(labelled.map(({ share }) => share));
+  const spread = spreadLabels(
+    labelled.map(({ share }) => share),
+    TRACK_LABELS,
+  );
+  const inPits = placed
+    .filter((car) => car.inPit)
+    .map((car) => ({ car, share: from + wrap(car.share! - from) }))
+    .sort((a, b) => a.share - b.share);
+  const pitSpread = spreadLabels(
+    inPits.map(({ share }) => share),
+    PIT_LABELS,
+  );
   const near = [rejoin?.ahead?.car, rejoin?.behind?.car];
   const classOf = (car: RaceCar) => classes.get(car.row.simCarClassId ?? '');
   const pace = driver?.pace ?? null;
@@ -76,7 +87,7 @@ export function CircleOfDoom(props: CircleOfDoomProps) {
 
       {labelled.map(({ car, share }, i) => {
         const [x, y] = pointAt(share, TRACK);
-        const [u, v] = labelAt(spread[i]!);
+        const [u, v] = labelAt(spread[i]!, TRACK_LABELS);
         return (
           <line
             key={car?.row.driverKey ?? 'rejoin'}
@@ -93,27 +104,31 @@ export function CircleOfDoom(props: CircleOfDoomProps) {
       {placed.map((car) => {
         const isDriver = car === driver;
         const [x, y] = pointAt(car.share!, car.inPit ? PITS : TRACK);
-        const [u, v] = pointAt(car.share!, PITS - 17);
         return (
           <g key={car.row.driverKey}>
             {isDriver && <circle className="doom__halo" cx={x} cy={y} r={15} />}
             <ClassShape index={classOf(car)} x={x} y={y} size={isDriver ? 9 : 6} />
-            {car.inPit && (
-              <text className="doom__pit" x={u} y={v + 4}>
-                {names.get(car.row.driverKey)}
-              </text>
-            )}
           </g>
         );
       })}
 
+      {inPits.map(({ car }, i) => {
+        const [x, y] = labelAt(pitSpread[i]!, PIT_LABELS);
+        return (
+          <text key={car.row.driverKey} x={x} y={y + 4}>
+            {names.get(car.row.driverKey)}
+          </text>
+        );
+      })}
+
       {labelled.map(({ car }, i) => {
-        const [x, y] = labelAt(spread[i]!);
+        const [x, y] = labelAt(spread[i]!, TRACK_LABELS);
+        const { width, height } = TRACK_LABELS;
         const box = {
-          x: x - LABEL_WIDTH / 2,
-          y: y - LABEL_HEIGHT / 2,
-          width: LABEL_WIDTH,
-          height: LABEL_HEIGHT,
+          x: x - width / 2,
+          y: y - height / 2,
+          width,
+          height,
         };
 
         if (car === null) {

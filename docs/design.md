@@ -49,6 +49,17 @@ chart.
 - The address says which laps and which part are shown, so a link shows the same to somebody else.
 - Everything the mouse can do, the keyboard can do.
 
+## A live race
+
+- **Fixed places.** Every number is always in the same place, for whichever driver is chosen.
+- **Any driver can be chosen.** What needs a collector is left out for the others, not shown empty.
+- **Only what is out of the ordinary gets a warning.** When all is well there is none.
+- **An estimate says so.** Laps left in a race on the clock is marked, and the place after a stop is a
+  range and not a point. Without a stop to go by there is no place after it, never a guess.
+- **The circle is by time**, because a gap in metres looks smaller in a slow corner. Labels never
+  overlap and never change order.
+- A class has a shape as well as a colour.
+
 ## Until the pit wall is gone
 
 `legacy.css` holds the pit wall and its panels as they were. A page that shows them passes `legacy` to

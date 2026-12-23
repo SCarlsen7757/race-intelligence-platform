@@ -63,15 +63,27 @@ export function standings(rows: readonly TowerRow[], race: RaceState | null): re
   });
 }
 
+/** So far into a lap, a car that has stopped is up to speed again. */
+const OUT_OF_THE_PITS = 0.1;
+
+/** Whether the car has been on the track for the whole of its last lap. */
+const wasRacing = ({ inPit, stintFrom, laps }: RaceCar): boolean =>
+  !inPit && (stintFrom === null || (laps !== null && laps >= stintFrom + OUT_OF_THE_PITS));
+
 /**
  * Seconds that two cars have come closer over the driver's last lap. Below zero is further apart.
- * Null until both have been seen for a lap.
+ *
+ * Null until both have been seen for a lap, and for a lap with a stop in it, which says nothing about
+ * their pace.
  */
 export function closing(race: RaceState, driverKey: string, otherKey: string): number | null {
   const driver = race.logs.get(driverKey);
   const other = race.logs.get(otherKey);
-  const pace = race.cars.find((car) => car.row.driverKey === driverKey)?.pace ?? null;
-  if (driver === undefined || other === undefined || pace === null) {
+  const both = race.cars.filter(
+    ({ row }) => row.driverKey === driverKey || row.driverKey === otherKey,
+  );
+  const pace = both.find(({ row }) => row.driverKey === driverKey)?.pace ?? null;
+  if (driver === undefined || other === undefined || pace === null || !both.every(wasRacing)) {
     return null;
   }
 

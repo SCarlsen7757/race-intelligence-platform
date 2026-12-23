@@ -28,7 +28,7 @@ export function TimingTable({
   const numbered = standings.some(({ row }) => row.carNumber != null);
 
   return (
-    <table className="timing">
+    <table className="timing" data-race={isRace}>
       <thead>
         <tr>
           <th scope="col">Pos</th>

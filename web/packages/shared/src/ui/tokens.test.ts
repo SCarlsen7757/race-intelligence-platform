@@ -18,7 +18,9 @@ function token(name: string): string {
 }
 
 describe('the palette', () => {
-  it.each(['ink', 'muted', 'reference', 'lost', 'won', 'best', 'error'])(
+  const classes = ['class-1', 'class-2', 'class-3', 'class-4'];
+
+  it.each(['ink', 'muted', 'reference', 'lost', 'won', 'best', 'error', ...classes])(
     'can be read as text: %s',
     (name) => {
       expect(contrast(token(name), token('ground'))).toBeGreaterThanOrEqual(4.5);
@@ -27,6 +29,17 @@ describe('the palette', () => {
 
   it.each(['ink', 'muted'])('can be read as text on a hovered row: %s', (name) => {
     expect(contrast(token(name), token('surface'))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  // Each class also has a shape, so this only has to tell them apart at a glance.
+  it('keeps the classes apart', () => {
+    for (const one of classes) {
+      for (const other of classes.filter((name) => name !== one)) {
+        expect(difference(token(one), token(other), 'normal')).toBeGreaterThan(15);
+        expect(difference(token(one), token(other), 'deutan')).toBeGreaterThan(8);
+        expect(difference(token(one), token(other), 'protan')).toBeGreaterThan(8);
+      }
+    }
   });
 
   // Time lost and time won share one plot, and nothing but the side of zero backs the colour up.
