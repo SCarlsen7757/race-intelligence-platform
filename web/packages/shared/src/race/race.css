@@ -422,6 +422,13 @@
   border-bottom: 2px solid var(--ink);
 }
 
+/* A large screen is read from further away, and there is room for it. */
+@media (width >= 2300px) and (height >= 1200px) {
+  .race {
+    zoom: 1.33;
+  }
+}
+
 @media (width < 1700px) {
   .race {
     grid-template: 'timing figures' 'timing doom' 'timing lap' 'timing laps' 1fr / 460px minmax(

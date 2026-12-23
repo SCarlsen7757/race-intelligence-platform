@@ -9,7 +9,9 @@ function paint(element: HTMLCanvasElement, draw: Draw): void {
     return;
   }
 
-  const scale = window.devicePixelRatio;
+  // Not everywhere yet, and then a zoomed chart is only less sharp.
+  const zoom = (element as { currentCSSZoom?: number }).currentCSSZoom ?? 1;
+  const scale = window.devicePixelRatio * zoom;
   element.width = Math.round(width * scale);
   element.height = Math.round(height * scale);
   context.scale(scale, scale);
