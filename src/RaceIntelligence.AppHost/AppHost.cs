@@ -89,10 +89,12 @@ var readApi = builder.AddDotnetProject("read-api", "../RaceIntelligence.Read.Rac
 // The cross-simulator identity registry. The only other service allowed to hold database
 // credentials, and only ever its own — it is never given a reference to the telemetry store, which
 // is what keeps the separation above true in code rather than only in a diagram.
-builder.AddDotnetProject("identity-api", "../RaceIntelligence.Identity.Api/RaceIntelligence.Identity.Api.csproj")
+var identityApi = builder.AddDotnetProject("identity-api", "../RaceIntelligence.Identity.Api/RaceIntelligence.Identity.Api.csproj")
     .WithReference(identityDatabase)
     .WaitFor(identityDatabase)
-    .WithEnvironment("Identity__ServiceKey", identityServiceKey);
+    .WithEnvironment("Identity__ServiceKey", identityServiceKey)
+    // The simulators the admin portal offers to choose from.
+    .WithEnvironment("Identity__Sims__raceroom", "RaceRoom");
 
 // The live dashboard hub. It holds no database credentials either — everything it serves is in
 // memory and arrives over the publishing socket — so unlike the ingest API it gets no reference to
@@ -127,6 +129,19 @@ var dashboard = builder.AddViteApp("dashboard", "../../web/apps/raceroom")
     .WithEnvironment("READ_URL", readApi.GetEndpoint("http"))
     .WaitFor(web)
     .WaitFor(readApi);
+
+// The admin portal's dev server. Deployed, its files are part of the identity service's own image.
+// The integration tests have no use for it.
+if (!isIntegrationTest)
+{
+    builder.AddViteApp("admin", "../../web/apps/admin")
+        // The dashboard already installs the packages of the workspace they share, and two installs
+        // in one folder at the same time break each other.
+        .WithNpm(install: false)
+        .WithEnvironment("IDENTITY_URL", identityApi.GetEndpoint("http"))
+        .WaitFor(dashboard)
+        .WaitFor(identityApi);
+}
 
 // Stated after the dashboard exists, because it names the dashboard's endpoint. There is no cycle:
 // Aspire allocates every endpoint before it resolves any environment variable, so the two

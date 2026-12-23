@@ -60,6 +60,8 @@ if (app.Environment.IsDevelopment())
     await db.Database.MigrateAsync();
 }
 
+app.UsePortal();
+
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();

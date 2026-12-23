@@ -1,0 +1,16 @@
+{
+  "name": "@race-intelligence/admin",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run typecheck && vite build",
+    "typecheck": "node ../../node_modules/typescript-compiler/bin/tsc --noEmit"
+  },
+  "dependencies": {
+    "@race-intelligence/shared": "*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}
