@@ -1,7 +1,6 @@
 using RaceIntelligence.Collector.Plugins.Live;
 using RaceIntelligence.Core.Sessions;
-using RaceIntelligence.Collector.Abstractions.Telemetry;
-using RaceIntelligence.RaceRoom.Telemetry;
+using RaceIntelligence.Live.Contracts.Publish;
 
 namespace RaceIntelligence.Collector.Plugins.Live.Tests.Support;
 
@@ -24,9 +23,7 @@ internal sealed class RecordingLiveOutbox : ILiveOutbox
     private readonly Lock _gate = new();
     private readonly List<(SessionInfo Session, string RosterFingerprint, int RosterSize)> _startedSessions = [];
     private readonly List<SessionStandings> _publishedStandings = [];
-    private readonly List<(RaceRoomTelemetrySample Sample, string? SimDriverId)> _publishedSelfFrames = [];
-    private readonly List<(RaceRoomTelemetrySample Sample, string? SimDriverId)> _publishedStintFrames = [];
-    private readonly List<(RaceRoomTelemetrySample Sample, IReadOnlyList<OperatingWindow> OperatingWindows, DateTimeOffset CapturedAtUtc, string? SimDriverId)> _publishedSlowFrames = [];
+    private readonly List<LiveCarFrame> _publishedCarFrames = [];
     private readonly List<(Guid SessionId, string? Reason)> _endedSessions = [];
 
     /// <inheritdoc />
@@ -56,26 +53,14 @@ internal sealed class RecordingLiveOutbox : ILiveOutbox
         }
     }
 
-    /// <summary>Local-car frames published, in order.</summary>
-    public IReadOnlyList<(RaceRoomTelemetrySample Sample, string? SimDriverId)> PublishedSelfFrames
+    /// <summary>Car frames published, in order and at every rate.</summary>
+    public IReadOnlyList<LiveCarFrame> PublishedCarFrames
     {
         get
         {
             lock (_gate)
             {
-                return [.. _publishedSelfFrames];
-            }
-        }
-    }
-
-    /// <summary>Slow-channel frames published, in order.</summary>
-    public IReadOnlyList<(RaceRoomTelemetrySample Sample, IReadOnlyList<OperatingWindow> OperatingWindows, DateTimeOffset CapturedAtUtc, string? SimDriverId)> PublishedSlowFrames
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return [.. _publishedSlowFrames];
+                return [.. _publishedCarFrames];
             }
         }
     }
@@ -111,45 +96,11 @@ internal sealed class RecordingLiveOutbox : ILiveOutbox
     }
 
     /// <inheritdoc />
-    public void PublishSelf(RaceRoomTelemetrySample sample, string? simDriverId)
+    public void PublishCar(LiveCarFrame frame)
     {
         lock (_gate)
         {
-            _publishedSelfFrames.Add((sample, simDriverId));
-        }
-    }
-
-    /// <summary>Stint frames published, in order — the tyre channels, at their own slower rate.</summary>
-    public IReadOnlyList<(RaceRoomTelemetrySample Sample, string? SimDriverId)> PublishedStintFrames
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return [.. _publishedStintFrames];
-            }
-        }
-    }
-
-    /// <inheritdoc />
-    public void PublishStint(RaceRoomTelemetrySample sample, string? simDriverId)
-    {
-        lock (_gate)
-        {
-            _publishedStintFrames.Add((sample, simDriverId));
-        }
-    }
-
-    /// <inheritdoc />
-    public void PublishSlowChannels(
-        RaceRoomTelemetrySample sample,
-        IReadOnlyList<OperatingWindow> operatingWindows,
-        DateTimeOffset capturedAtUtc,
-        string? simDriverId)
-    {
-        lock (_gate)
-        {
-            _publishedSlowFrames.Add((sample, operatingWindows, capturedAtUtc, simDriverId));
+            _publishedCarFrames.Add(frame);
         }
     }
 

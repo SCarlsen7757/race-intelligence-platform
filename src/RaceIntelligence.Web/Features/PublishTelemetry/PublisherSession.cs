@@ -57,10 +57,10 @@ public sealed class PublisherSession(
             logger.LogWarning("A publisher sent an oversized message; closing the connection. {Message}", ex.Message);
             await CloseQuietlyAsync(socket, WebSocketCloseStatus.MessageTooBig, "Message too large.").ConfigureAwait(false);
         }
-        catch (MessagePackSerializationException ex)
+        catch (Exception ex) when (ex is MessagePackSerializationException or InvalidDataException)
         {
-            // Undecodable bytes mean the stream position is no longer trustworthy, so there is
-            // nothing to resynchronise to — the connection ends and the collector reconnects.
+            // Nothing after a frame that cannot be read can be trusted either, so the connection ends
+            // and the collector reconnects.
             logger.LogWarning(ex, "A publisher sent a frame that could not be decoded; closing the connection.");
             await CloseQuietlyAsync(socket, WebSocketCloseStatus.InvalidPayloadData, "Malformed frame.").ConfigureAwait(false);
         }
@@ -152,16 +152,9 @@ public sealed class PublisherSession(
                 rooms.ApplyStandings(identity.ClientId, standings);
                 break;
 
-            case LiveSelfFrame self:
-                rooms.ApplySelf(identity.ClientId, self);
-                break;
-
-            case LiveStintFrame stint:
-                rooms.ApplyStint(identity.ClientId, stint);
-                break;
-
-            case LiveSlowFrame extras:
-                rooms.ApplySlowChannels(identity.ClientId, extras);
+            case LiveCarFrame car:
+                LiveCarPayload.ThrowIfInvalid(car);
+                rooms.ApplyCar(identity.ClientId, car);
                 break;
 
             case LiveGoodbye goodbye:

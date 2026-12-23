@@ -1,5 +1,5 @@
+using System.Text.Json.Serialization;
 using MessagePack;
-using RaceIntelligence.RaceRoom.Telemetry;
 
 namespace RaceIntelligence.Live.Contracts.Publish;
 
@@ -28,10 +28,8 @@ namespace RaceIntelligence.Live.Contracts.Publish;
 [UnionTag(typeof(LiveHello), 0)]
 [UnionTag(typeof(LiveSessionFrame), 1)]
 [UnionTag(typeof(LiveStandingsFrame), 2)]
-[UnionTag(typeof(LiveSelfFrame), 3)]
+[UnionTag(typeof(LiveCarFrame), 3)]
 [UnionTag(typeof(LiveGoodbye), 4)]
-[UnionTag(typeof(LiveSlowFrame), 5)]
-[UnionTag(typeof(LiveStintFrame), 6)]
 public abstract record LivePublisherMessage;
 
 /// <summary>
@@ -106,7 +104,7 @@ public sealed record LiveHello(
 /// <para>
 /// It is absent for a whole class of session rather than rarely: RaceRoom issues account ids only
 /// to authenticated online sessions and reports 0 or -1 offline, so an offline or single-player
-/// race has no local identity at all. Without this the focus and extras channels resolve to no
+/// race has no local identity at all. Without this the car frames resolve to no
 /// tower row and are dropped, and the driver's own car shows no pedals, no tyre data and no
 /// damage while the timing tower — which falls back to <c>slot:</c> keys of its own — carries on
 /// looking healthy.
@@ -199,206 +197,46 @@ public sealed record LiveRaceLengthDto(
     [property: Key(2)] int Unit);
 
 /// <summary>
-/// The rich channels only the machine running the simulator can see, for the car it is driving.
+/// How often a car frame of this kind is sent, and so how long a newer one takes to replace it.
 /// </summary>
 /// <remarks>
-/// This is the half of the live picture no other client can supply: a simulator publishes pedal
-/// inputs, tyre pressure, tyre wear and fuel for the local car only. Sent at the collector's poll
-/// rate rather than the standings rate, because these are exactly the channels that are worth
-/// seeing at full fidelity.
+/// The hub conflates per rate, which is all it needs to know about a frame's content: a fast frame
+/// must never take the place of a slow one still waiting, because the slow one is not repeated for
+/// another second. What belongs at which rate is the simulator's decision.
 /// </remarks>
-/// <param name="SessionId">The publishing client's session id.</param>
-/// <param name="SimDriverId">
-/// Which driver this describes, in the same identity space as
-/// <see cref="LiveDriverDto.SimDriverId"/>. <see langword="null"/> when the simulator reports no
-/// usable identity, in which case the hub falls back to the publisher's own client id.
-/// </param>
-/// <param name="SequenceNumber">The collector's per-session sample sequence number.</param>
-/// <param name="CapturedAtUtc">Wall-clock capture time on the publishing machine.</param>
-/// <param name="SimulationTime">The simulator's clock at capture.</param>
-/// <param name="LapNumber">Current lap.</param>
-/// <param name="Sector">Current sector.</param>
-/// <param name="TrackPositionFraction">Progress around the lap, 0..1.</param>
-/// <param name="Speed">Meters per second.</param>
-/// <param name="Throttle">0..1, or <see langword="null"/> when unreported.</param>
-/// <param name="Brake">0..1, or <see langword="null"/> when unreported.</param>
-/// <param name="Steering">-1 (full left) to 1 (full right).</param>
-/// <param name="Gear">-1 reverse, 0 neutral, positive forward gear.</param>
-/// <param name="EngineRpm">Revolutions per minute.</param>
-/// <param name="FuelLeft">Liters.</param>
-/// <param name="BrakePressure">
-/// Kilonewtons at each corner, FL/FR/RL/RR. Members are <see langword="null"/> when unreported.
-/// <para>
-/// Here rather than on <see cref="LiveStintFrame"/> because it moves at pedal rate: it rises and
-/// falls inside one braking event, and it shares a sample index with
-/// <paramref name="Brake"/> — which is what makes "what the driver asked for against what arrived at
-/// the corner" a comparison rather than two traces sampled at unrelated moments.
-/// </para>
-/// </param>
-/// <param name="Clutch">
-/// 0 (engaged) to 1 (fully disengaged), or <see langword="null"/> when unreported — the normal case
-/// for a car with an automatic clutch, where a dashboard must draw nothing rather than a bar at
-/// rest. Sits at the end rather than beside <paramref name="Brake"/> only because that is where it
-/// was added; nothing depends on the position while keys are still free to move.
-/// </param>
-[MessagePackObject]
-public sealed record LiveSelfFrame(
-    [property: Key(0)] Guid SessionId,
-    [property: Key(1)] string? SimDriverId,
-    [property: Key(2)] long SequenceNumber,
-    [property: Key(3)] DateTimeOffset CapturedAtUtc,
-    [property: Key(4)] double SimulationTime,
-    [property: Key(5)] int LapNumber,
-    [property: Key(6)] int Sector,
-    [property: Key(7)] float? TrackPositionFraction,
-    [property: Key(8)] float Speed,
-    [property: Key(9)] float? Throttle,
-    [property: Key(10)] float? Brake,
-    [property: Key(11)] float Steering,
-    [property: Key(12)] int? Gear,
-    [property: Key(13)] float EngineRpm,
-    [property: Key(14)] float FuelLeft,
-    [property: Key(15)] LiveWheelValues BrakePressure,
-    [property: Key(16)] float? Clutch,
-    [property: Key(17)] int? AbsSetting = null,
-    [property: Key(18)] bool? AbsActive = null,
-    [property: Key(19)] int? TractionControlSetting = null,
-    [property: Key(20)] bool? TractionControlActive = null,
-    [property: Key(21)] float? BrakeBias = null) : LivePublisherMessage;
+[JsonConverter(typeof(JsonStringEnumConverter<LiveRate>))]
+public enum LiveRate
+{
+    /// <summary>Every poll. For what is read a corner at a time.</summary>
+    Fast = 0,
+
+    /// <summary>About once a second. For what is read over a stint.</summary>
+    Medium = 1,
+
+    /// <summary>About once a second, and last in line. For what rarely changes.</summary>
+    Slow = 2,
+}
 
 /// <summary>
-/// The local car's canonical channels that move over a stint rather than over a corner.
+/// The local car's own telemetry, in whatever shape its simulator reports it.
 /// </summary>
 /// <remarks>
-/// <para>
-/// A third rate class, and the reason it exists is arithmetic. Tyre pressure, wear and temperature
-/// are twelve values a corner once the tread and its window are carried whole, and they were riding
-/// <see cref="LiveSelfFrame"/> sixty times a second — the majority of a frame, for readings that
-/// change over a stint. Every consumer then decimated them back to about 1 Hz on arrival, so
-/// fifty-nine of every sixty samples were serialised, sent, decoded and dropped.
-/// </para>
-/// <para>
-/// <b>Not folded into <see cref="LiveSlowFrame"/>, despite sharing its cadence.</b> That message
-/// is the connector's own document: untyped, simulator-specific, and explicitly carrying sentinels
-/// untranslated. These are canonical channels with translated nulls, and putting them there would
-/// make a tyre pressure RaceRoom-only and hand every consumer a raw <c>-1</c> to rediscover.
-/// </para>
-/// <para>
-/// The decimation happens at the publisher, not by leaving members null on the fast frame. Null
-/// already means "the simulator did not report this", and reusing it for "unchanged since the last
-/// frame" would make an unreported tyre indistinguishable from a decimated one.
-/// </para>
+/// The hub checks that <paramref name="Payload"/> is a JSON object and passes it on unread. No
+/// channel is named here because no channel is common to every simulator, not even speed, and a
+/// required field one of them lacks would have to be filled with an invented value.
 /// </remarks>
-/// <param name="SessionId">The publishing client's session id.</param>
-/// <param name="SimDriverId">
-/// Which driver this describes, in the same identity space as <see cref="LiveSelfFrame.SimDriverId"/>.
-/// </param>
-/// <param name="CapturedAtUtc">Wall-clock capture time on the publishing machine.</param>
-/// <param name="TyrePressure">Kilopascals, FL/FR/RL/RR. Members are <see langword="null"/> when unreported.</param>
-/// <param name="TyreWear">0 (new) to 1 (fully worn), FL/FR/RL/RR.</param>
-/// <param name="TyreTemperature">Tread temperatures and the simulator's operating window, FL/FR/RL/RR.</param>
+/// <param name="SessionId">The session these values belong to.</param>
+/// <param name="SimDriverId">Whose car it is, or <see langword="null"/> when the simulator does not say.</param>
+/// <param name="CapturedAtUtc">When the simulator was read, on the publishing machine's clock.</param>
+/// <param name="Rate">Which of the car's three streams this is.</param>
+/// <param name="Payload">A UTF-8 JSON object that only the simulator's own collector and frontend understand.</param>
 [MessagePackObject]
-public sealed record LiveStintFrame(
+public sealed record LiveCarFrame(
     [property: Key(0)] Guid SessionId,
     [property: Key(1)] string? SimDriverId,
     [property: Key(2)] DateTimeOffset CapturedAtUtc,
-    [property: Key(3)] LiveWheelValues TyrePressure,
-    [property: Key(4)] LiveWheelValues TyreWear,
-    [property: Key(5)] LiveTyreTemperatures TyreTemperature) : LivePublisherMessage;
-
-/// <summary>Per-wheel values in the platform's FL, FR, RL, RR order.</summary>
-/// <remarks>
-/// A dedicated type rather than four flattened members per group, because
-/// <see cref="LiveSelfFrame"/> carries three such groups and flattening them all would put twelve
-/// positional parameters on one record. The ingest contracts flatten instead; the trade-off tips
-/// the other way here only because of how many groups there are.
-/// </remarks>
-[MessagePackObject]
-public sealed record LiveWheelValues(
-    [property: Key(0)] float? FrontLeft,
-    [property: Key(1)] float? FrontRight,
-    [property: Key(2)] float? RearLeft,
-    [property: Key(3)] float? RearRight);
-
-/// <summary>One tyre's three tread readings, inboard first.</summary>
-/// <remarks>
-/// <para>
-/// A whole record per tyre rather than a <see cref="LiveWheelValues"/> of one reading, because the
-/// question a tyre temperature answers is about a difference and does not survive being reduced to
-/// a single number. <b>Inner against outer is the camber and pressure story</b> — a front left
-/// twenty degrees hotter on its inner shoulder is a setup that is wrong in a nameable way, where the
-/// middle reading alone says only "warm".
-/// </para>
-/// <para>
-/// <b>The operating window used to be here and is not any more.</b> It was five more floats on a
-/// message sent per tyre per frame, describing a band that never moved: measured over one session,
-/// the bounds had exactly one distinct value each against 119,146 for the reading. They travel on
-/// <see cref="LiveSlowFrame"/> now, keyed by compound, so a pit stop onto a different tyre still
-/// changes them — which was the reason given for putting them here in the first place.
-/// </para>
-/// <para>
-/// Every member is nullable because a simulator may not report a reading. Its "not available"
-/// sentinel has already been translated to <see langword="null"/> by the connector.
-/// </para>
-/// </remarks>
-[MessagePackObject]
-public sealed record LiveTreadTemperatures(
-    [property: Key(0)] float? Inner,
-    [property: Key(1)] float? Middle,
-    [property: Key(2)] float? Outer);
-
-/// <summary>Per-tyre tread temperatures in the platform's FL, FR, RL, RR order.</summary>
-/// <remarks>
-/// The same grouping <see cref="LiveWheelValues"/> uses, for the same reason — four named members
-/// rather than four flattened parameters on the frame — but carrying a record per corner instead of
-/// a float.
-/// </remarks>
-[MessagePackObject]
-public sealed record LiveTyreTemperatures(
-    [property: Key(0)] LiveTreadTemperatures FrontLeft,
-    [property: Key(1)] LiveTreadTemperatures FrontRight,
-    [property: Key(2)] LiveTreadTemperatures RearLeft,
-    [property: Key(3)] LiveTreadTemperatures RearRight);
-
-/// <summary>
-/// The local car's slow-moving channels, at their own slow rate.
-/// </summary>
-/// <remarks>
-/// <para>
-/// A channel of its own rather than a member of <see cref="LiveSelfFrame"/>. Damage, push-to-pass
-/// state, flags, the pit window and tyre compounds move on the scale of a race rather than of a
-/// frame; riding them on the 60 Hz stream would spend the high-rate channel's budget on the
-/// low-rate one's data.
-/// </para>
-/// <para>
-/// <b>It carries the whole sample, and that is deliberate.</b> This used to be a raw JSON document
-/// the connector wrote and every consumer re-parsed, with a warning attached that its <c>-1</c>
-/// sentinels were untranslated and a dashboard rendering <c>damage.engine == -1</c> as an undamaged
-/// engine would report the opposite of the truth. Both problems are gone: the channels are typed and
-/// the connector has already turned every sentinel into <see langword="null"/>. At about 1 Hz, with
-/// nulls omitted, sending the sample whole costs a few hundred bytes and removes the judgement about
-/// which channels are "slow enough" from a place where getting it wrong is silent.
-/// </para>
-/// </remarks>
-/// <param name="SessionId">The publishing client's session id.</param>
-/// <param name="SimDriverId">
-/// Which driver this describes, in the same identity space as <see cref="LiveDriverDto.SimDriverId"/>.
-/// <see langword="null"/> when the simulator reports no usable identity, in which case the hub falls
-/// back to the session announcement the same way it does for a self frame.
-/// </param>
-/// <param name="CapturedAtUtc">Wall-clock capture time on the publishing machine.</param>
-/// <param name="Sample">The sample the slow channels were read from.</param>
-/// <param name="OperatingWindows">
-/// The tyre and brake temperature bands in force, one per corner. Constant for a compound, so they
-/// belong on this channel rather than on the sample — see <see cref="OperatingWindow"/>.
-/// </param>
-[MessagePackObject]
-public sealed record LiveSlowFrame(
-    [property: Key(0)] Guid SessionId,
-    [property: Key(1)] string? SimDriverId,
-    [property: Key(2)] DateTimeOffset CapturedAtUtc,
-    [property: Key(3)] RaceRoomTelemetrySample Sample,
-    [property: Key(4)] IReadOnlyList<OperatingWindow> OperatingWindows) : LivePublisherMessage;
+    [property: Key(3)] LiveRate Rate,
+    [property: Key(4)] ReadOnlyMemory<byte> Payload) : LivePublisherMessage;
 
 /// <summary>Sent when a client stops publishing a session cleanly, so the hub need not wait for a timeout.</summary>
 /// <param name="SessionId">The session being closed.</param>

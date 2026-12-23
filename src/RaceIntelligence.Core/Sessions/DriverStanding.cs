@@ -154,9 +154,6 @@ public sealed record DriverStanding
     /// <summary>The sector the car is currently in, 1-based.</summary>
     public int? Sector { get; init; }
 
-    /// <summary>Current speed in meters per second.</summary>
-    public float? Speed { get; init; }
-
     /// <summary>Elapsed time on the lap in progress.</summary>
     public TimeSpan? CurrentLapTime { get; init; }
 

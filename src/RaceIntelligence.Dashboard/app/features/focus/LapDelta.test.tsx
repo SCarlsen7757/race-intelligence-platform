@@ -1,17 +1,16 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { LiveConnection } from '../../shared/live/connection';
-import type { FocusFrameMessage, LapHistoryMessage, LapRecord } from '../../shared/live/contracts';
+import type { CarFrameMessage, LapHistoryMessage, LapRecord } from '../../shared/live/contracts';
 import { LiveStore } from '../../shared/live/store';
 import { LiveContext } from '../../shared/live/useLive';
 import { LapDelta } from './LapDelta';
+import { carFrame } from '../../testing/carFrame';
 
 const DRIVER = 'id:5';
 
-function frame(lapNumber: number, fraction: number, simulationTime: number): FocusFrameMessage {
-  return {
-    type: 'focusFrame',
-    roomId: 'room-1',
+function frame(lapNumber: number, fraction: number, simulationTime: number): CarFrameMessage {
+  return carFrame('Fast', {
     driverKey: DRIVER,
     capturedAtUtc: '2026-08-19T08:00:00Z',
     simulationTime,
@@ -23,7 +22,7 @@ function frame(lapNumber: number, fraction: number, simulationTime: number): Foc
     engineRpm: 7000,
     fuelLeftLiters: 40,
     brakePressureKiloNewtons: [],
-  };
+  });
 }
 
 function lap(lapNumber: number, lapTimeMs: number, valid?: boolean): LapRecord {

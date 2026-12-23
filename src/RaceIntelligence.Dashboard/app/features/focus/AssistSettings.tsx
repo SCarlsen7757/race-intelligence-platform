@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { FocusFrameMessage } from '../../shared/live/contracts';
+import type { FocusFrame } from '../../shared/live/contracts';
 import type { LiveStore } from '../../shared/live/store';
 import type { SimPanelProps } from '../../sims/registry';
 
@@ -26,8 +26,8 @@ function AssistIndicator({
   store: LiveStore;
   driverKey: string;
   label: string;
-  readSetting: (frame: FocusFrameMessage) => number | null | undefined;
-  readActive?: (frame: FocusFrameMessage) => boolean | null | undefined;
+  readSetting: (frame: FocusFrame) => number | null | undefined;
+  readActive?: (frame: FocusFrame) => boolean | null | undefined;
   formatSetting?: (setting: number) => string;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -87,11 +87,11 @@ function AssistIndicator({
   );
 }
 
-const readAbsSetting = (frame: FocusFrameMessage) => frame.absSetting;
-const readAbsActive = (frame: FocusFrameMessage) => frame.absActive;
-const readTcSetting = (frame: FocusFrameMessage) => frame.tractionControlSetting;
-const readTcActive = (frame: FocusFrameMessage) => frame.tractionControlActive;
-const readBrakeBias = (frame: FocusFrameMessage) => frame.brakeBias;
+const readAbsSetting = (frame: FocusFrame) => frame.absSetting;
+const readAbsActive = (frame: FocusFrame) => frame.absActive;
+const readTcSetting = (frame: FocusFrame) => frame.tractionControlSetting;
+const readTcActive = (frame: FocusFrame) => frame.tractionControlActive;
+const readBrakeBias = (frame: FocusFrame) => frame.brakeBias;
 
 /**
  * Brake bias, said the way a race engineer says it.

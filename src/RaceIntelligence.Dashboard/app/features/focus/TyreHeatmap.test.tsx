@@ -1,25 +1,24 @@
 import { act, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { LiveConnection } from '../../shared/live/connection';
-import type { StintFrameMessage, TreadTemperatures } from '../../shared/live/contracts';
+import type { CarFrameMessage, TreadTemperatures } from '../../shared/live/contracts';
 import { LiveStore } from '../../shared/live/store';
 import { LiveContext } from '../../shared/live/useLive';
 import { slowFrame, uniformWindows } from '../../testing/slowFrame';
 import { firstReportedWindow } from './operatingWindow';
 import { TyreHeatmap } from './TyreHeatmap';
+import { carFrame } from '../../testing/carFrame';
 
 const DRIVER = 'id:9';
 
-function frame(tread: TreadTemperatures[]): StintFrameMessage {
-  return {
-    type: 'stintFrame',
-    roomId: 'room',
+function frame(tread: TreadTemperatures[]): CarFrameMessage {
+  return carFrame('Medium', {
     driverKey: DRIVER,
     capturedAtUtc: '2026-08-19T10:00:00Z',
     tyrePressureKpa: [null, null, null, null],
     tyreWear: [null, null, null, null],
     tyreTemperatureCelsius: tread,
-  };
+  });
 }
 
 /** One corner's three tread readings. The window no longer rides here — see {@link WINDOW}. */

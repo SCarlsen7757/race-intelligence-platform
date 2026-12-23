@@ -1,4 +1,4 @@
-import type { StintFrameMessage } from '../../shared/live/contracts';
+import type { StintFrame } from '../../shared/live/contracts';
 import { WHEELS } from '../../shared/live/contracts';
 import {
   TYRE_TRACE_CAPACITY,
@@ -34,7 +34,7 @@ interface WheelTraceProps {
   /** Which of the tyre rings to plot. */
   channel: (tyres: TyreTraces) => WheelTraces;
   /** The same channel read off a stint frame, for the current-value labels. */
-  read: (frame: StintFrameMessage, wheel: number) => number | null | undefined;
+  read: (frame: StintFrame, wheel: number) => number | null | undefined;
   format: (value: number | null | undefined) => string;
   unit: string;
   /**

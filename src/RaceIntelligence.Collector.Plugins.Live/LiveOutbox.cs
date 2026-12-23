@@ -1,8 +1,6 @@
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
 using RaceIntelligence.Core.Sessions;
-using RaceIntelligence.Collector.Abstractions.Telemetry;
-using RaceIntelligence.RaceRoom.Telemetry;
 using RaceIntelligence.Live.Contracts;
 using RaceIntelligence.Live.Contracts.Mapping;
 using RaceIntelligence.Live.Contracts.Publish;
@@ -69,9 +67,13 @@ public sealed class LiveOutbox : ILiveOutbox
     private readonly ILogger<LiveOutbox> _logger;
 
     private LiveStandingsFrame? _latestStandings;
-    private LiveSelfFrame? _latestSelf;
-    private LiveSlowFrame? _latestSlowFrame;
-    private LiveStintFrame? _latestStint;
+
+    /// <summary>
+    /// The newest car frame at each rate, indexed by <see cref="LiveRate"/>. One slot per rate, so
+    /// a fast frame can never take the place of a slow one still waiting to go out.
+    /// </summary>
+    private readonly LiveCarFrame?[] _latestCar = new LiveCarFrame?[Enum.GetValues<LiveRate>().Length];
+
     private LiveSessionFrame? _currentSession;
 
     /// <summary>
@@ -82,7 +84,7 @@ public sealed class LiveOutbox : ILiveOutbox
     private int _sessionAnnouncementPending;
 
     private long _droppedStandings;
-    private long _droppedSelf;
+    private long _droppedFast;
 
     public LiveOutbox(ILogger<LiveOutbox> logger)
     {
@@ -94,8 +96,12 @@ public sealed class LiveOutbox : ILiveOutbox
     public bool IsEnabled => true;
 
     /// <summary>Data frames superseded before they could be sent — how far behind the socket is running.</summary>
-    public (long Standings, long Self) DroppedFrames =>
-        (Interlocked.Read(ref _droppedStandings), Interlocked.Read(ref _droppedSelf));
+    /// <remarks>
+    /// Medium and slow car frames are not counted. They go out about once a second, so losing one
+    /// says nothing the other two counters have not already said.
+    /// </remarks>
+    public (long Standings, long Fast) DroppedFrames =>
+        (Interlocked.Read(ref _droppedStandings), Interlocked.Read(ref _droppedFast));
 
     /// <summary>
     /// The session currently being published, or <see langword="null"/> between sessions.
@@ -175,53 +181,15 @@ public sealed class LiveOutbox : ILiveOutbox
     }
 
     /// <inheritdoc />
-    public void PublishSelf(RaceRoomTelemetrySample sample, string? simDriverId)
+    public void PublishCar(LiveCarFrame frame)
     {
-        ArgumentNullException.ThrowIfNull(sample);
+        ArgumentNullException.ThrowIfNull(frame);
 
-        var frame = LiveStandingsContractMapper.ToSelfFrame(sample, simDriverId);
-        if (Interlocked.Exchange(ref _latestSelf, frame) is not null)
+        bool replaced = Interlocked.Exchange(ref _latestCar[(int)frame.Rate], frame) is not null;
+        if (replaced && frame.Rate == LiveRate.Fast)
         {
-            Interlocked.Increment(ref _droppedSelf);
+            Interlocked.Increment(ref _droppedFast);
         }
-
-        Wake();
-    }
-
-    /// <inheritdoc />
-    /// <remarks>
-    /// No drop counter, for the reason <see cref="PublishSlowChannels"/> gives: this arrives at about the
-    /// same rate, and a superseded stint frame says nothing the self frame's counter has not.
-    /// </remarks>
-    public void PublishStint(RaceRoomTelemetrySample sample, string? simDriverId)
-    {
-        ArgumentNullException.ThrowIfNull(sample);
-
-        Interlocked.Exchange(
-            ref _latestStint,
-            LiveStandingsContractMapper.ToStintFrame(sample, simDriverId));
-
-        Wake();
-    }
-
-    /// <inheritdoc />
-    /// <remarks>
-    /// No drop counter, unlike standings and self. Those count frames at a rate worth knowing you
-    /// are behind on; extras arrive about once a second, so a superseded one says nothing a
-    /// backed-up socket has not already said through the other two.
-    /// </remarks>
-    public void PublishSlowChannels(
-        RaceRoomTelemetrySample sample,
-        IReadOnlyList<OperatingWindow> operatingWindows,
-        DateTimeOffset capturedAtUtc,
-        string? simDriverId)
-    {
-        ArgumentNullException.ThrowIfNull(sample);
-        ArgumentNullException.ThrowIfNull(operatingWindows);
-
-        Interlocked.Exchange(
-            ref _latestSlowFrame,
-            new LiveSlowFrame(sample.SessionId, simDriverId, capturedAtUtc, sample, operatingWindows));
 
         Wake();
     }
@@ -233,9 +201,10 @@ public sealed class LiveOutbox : ILiveOutbox
         // to be told has ended. Clearing them keeps the goodbye from being overtaken by a stale
         // snapshot of a race that is no longer running.
         Interlocked.Exchange(ref _latestStandings, null);
-        Interlocked.Exchange(ref _latestSelf, null);
-        Interlocked.Exchange(ref _latestStint, null);
-        Interlocked.Exchange(ref _latestSlowFrame, null);
+        for (int rate = 0; rate < _latestCar.Length; rate++)
+        {
+            Interlocked.Exchange(ref _latestCar[rate], null);
+        }
 
         // Stop re-announcing it on reconnect — but only if it is still the session being published.
         // The next session can start before the previous one's end is processed, and clearing that
@@ -253,19 +222,14 @@ public sealed class LiveOutbox : ILiveOutbox
     /// Takes the next message to send, waiting until one exists.
     /// </summary>
     /// <remarks>
-    /// Priority is control, then the session announcement, then standings, then the local car's
-    /// channels, then extras. The session comes before any data because the hub cannot place
-    /// standings for a session it has not been told about. Standings ahead of self because they
-    /// arrive at a tenth of the rate: preferring the 60 Hz stream would let a backed-up socket
-    /// starve the timing tower entirely, whereas a self frame skipped now is replaced within
-    /// milliseconds.
+    /// Priority is control, then the session announcement, then standings, then the car's own frames
+    /// from fast to slow. The session comes before any data because the hub cannot place standings
+    /// for a session it has not been told about. Standings come before the car because they are sent
+    /// far less often: a backed-up socket that preferred the fast frames would starve the timing
+    /// tower, while a skipped fast frame is replaced within milliseconds.
     /// <para>
-    /// Extras go <b>last</b>, below even the 60 Hz stream, and that is the one place this ladder
-    /// stops being "slowest first". The reasoning changes because the two channels are not competing
-    /// for the same thing: the focus stream's value is its continuity, and a damage reading is worth
-    /// having within a second or two of the truth. Putting extras above self would let a once-a-
-    /// second document interrupt the trace a race engineer is reading, to deliver a number that will
-    /// look the same next second.
+    /// Medium and slow frames go last for a different reason. The fast stream is worth having for its
+    /// continuity, and a value sent once a second is still good a moment later.
     /// </para>
     /// </remarks>
     public async ValueTask<LivePublisherMessage> ReadAsync(CancellationToken cancellationToken)
@@ -300,21 +264,15 @@ public sealed class LiveOutbox : ILiveOutbox
             return standings;
         }
 
-        if (Interlocked.Exchange(ref _latestSelf, null) is { } self)
+        for (int rate = 0; rate < _latestCar.Length; rate++)
         {
-            return self;
+            if (Interlocked.Exchange(ref _latestCar[rate], null) is { } car)
+            {
+                return car;
+            }
         }
 
-        // Below the self frame and above extras, mirroring the viewer queue's ladder. A stint frame
-        // interrupting the trace to deliver a tyre reading that will look the same next second is
-        // the trade neither side is worth making; extras sit lower still because parsing a document
-        // costs more than reading twelve floats.
-        if (Interlocked.Exchange(ref _latestStint, null) is { } stint)
-        {
-            return stint;
-        }
-
-        return Interlocked.Exchange(ref _latestSlowFrame, null);
+        return null;
     }
 
     private void PublishControl(LivePublisherMessage message)

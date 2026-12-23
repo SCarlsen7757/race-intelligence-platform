@@ -93,6 +93,7 @@ jobs:
             tests/RaceIntelligence.Architecture.Tests/RaceIntelligence.Architecture.Tests.csproj
             tests/RaceIntelligence.Collector.Plugins.Ingest.Tests/RaceIntelligence.Collector.Plugins.Ingest.Tests.csproj
             tests/RaceIntelligence.Collector.Plugins.Live.Tests/RaceIntelligence.Collector.Plugins.Live.Tests.csproj
+            tests/RaceIntelligence.Collector.RaceRoom.Tests/RaceIntelligence.Collector.RaceRoom.Tests.csproj
             tests/RaceIntelligence.Collector.Tests/RaceIntelligence.Collector.Tests.csproj
             tests/RaceIntelligence.Core.Tests/RaceIntelligence.Core.Tests.csproj
             tests/RaceIntelligence.Identity.Tests/RaceIntelligence.Identity.Tests.csproj

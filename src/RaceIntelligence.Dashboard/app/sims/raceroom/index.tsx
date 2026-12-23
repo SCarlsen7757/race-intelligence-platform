@@ -1,5 +1,5 @@
 import { formatNumber, formatPercent } from '../../shared/format/format';
-import type { StintFrameMessage } from '../../shared/live/contracts';
+import type { StintFrame } from '../../shared/live/contracts';
 import type { TyreTraces } from '../../shared/live/store';
 import { AssistSettings } from '../../features/focus/AssistSettings';
 import { CarMetrics } from '../../features/focus/CarMetrics';
@@ -48,8 +48,8 @@ const gripChannel: SlowWheelChannel = {
   read: (sample, wheel) => sample?.[TYRE_GRIPS[wheel]!],
 };
 
-const readPressure = (frame: StintFrameMessage, wheel: number) => frame.tyrePressureKpa[wheel];
-const readWear = (frame: StintFrameMessage, wheel: number) => frame.tyreWear[wheel];
+const readPressure = (frame: StintFrame, wheel: number) => frame.tyrePressureKpa[wheel];
+const readWear = (frame: StintFrame, wheel: number) => frame.tyreWear[wheel];
 
 /**
  * The tread window for the temperature chart's band.
@@ -68,7 +68,7 @@ const readTyreWindow = (store: LiveStore, driverKey: string) =>
 // The middle of the tread, matching the line this chart draws. The shoulders and the simulator's
 // window arrive on the same frame and are what the tread heatmap and the window band will read;
 // this readout stays the one number that belongs beside a single line.
-const readTemperature = (frame: StintFrameMessage, wheel: number) =>
+const readTemperature = (frame: StintFrame, wheel: number) =>
   frame.tyreTemperatureCelsius[wheel]?.middle;
 
 const formatPressure = (value: number | null | undefined) => formatNumber(value, 1);

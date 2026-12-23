@@ -1,5 +1,4 @@
-using RaceIntelligence.Collector.Plugins.Live.Tests.Support;
-using RaceIntelligence.Collector.TestSupport;
+using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
 using RaceIntelligence.Web.Shared;
 using RaceIntelligence.Web.Shared.Viewers;
@@ -17,18 +16,14 @@ public sealed class ViewerQueueTests
         new("room", DateTimeOffset.UnixEpoch, [.. Enumerable.Range(0, driverCount).Select(Row)]);
 
     private static TowerRow Row(int index) => new(
-        $"id:{index}", $"Driver {index}", null, null, null, index + 1, null, null, null, null, null,
+        $"id:{index}", $"Driver {index}", null, null, null, index + 1, null, null, null, null,
         null, null, null, null, null, [], [], [], null, null, null, -1, -1, null, -1, null, LiveDataTier.Observed);
 
-    private static FocusFrameMessage Focus(int lap, string driverKey = "id:1") => new(
-        "room", driverKey, DateTimeOffset.UnixEpoch, 0, lap, 1, null, 0, null, null, null, 0, null, 0, 0, []);
+    /// <summary>A car frame, told apart from others by the number in its payload.</summary>
+    private static CarFrameMessage Car(LiveRate rate, int number = 1, string driverKey = "id:1") => new(
+        "room", driverKey, DateTimeOffset.UnixEpoch, rate, new[] { (byte)number });
 
-    private static SlowFrameMessage Slow(string driverKey = "id:1") => new(
-        "room",
-        driverKey,
-        DateTimeOffset.UnixEpoch,
-        TelemetrySampleFactory.Create(Guid.Empty) with { DamageEngine = 0.5f },
-        OperatingWindowFactory.Create());
+    private static CarFrameMessage Fast(int number = 1, string driverKey = "id:1") => Car(LiveRate.Fast, number, driverKey);
 
     private static LapHistoryMessage History(string driverKey, int laps) => new(
         "room",
@@ -55,15 +50,15 @@ public sealed class ViewerQueueTests
     }
 
     [Fact]
-    public void Only_the_newest_focus_frame_survives()
+    public void Only_the_newest_fast_frame_survives()
     {
         var queue = new ViewerQueue();
 
-        queue.OfferFocus(Focus(lap: 1));
-        queue.OfferFocus(Focus(lap: 2));
+        queue.OfferCar(Fast(number: 1));
+        queue.OfferCar(Fast(number: 2));
 
-        queue.TryRead().ShouldBeOfType<FocusFrameMessage>().LapNumber.ShouldBe(2);
-        queue.DroppedFrames.Focus.ShouldBe(1);
+        queue.TryRead().ShouldBeOfType<CarFrameMessage>().Payload.Span[0].ShouldBe((byte)2);
+        queue.DroppedFrames.Fast.ShouldBe(1);
     }
 
     /// <summary>
@@ -88,7 +83,7 @@ public sealed class ViewerQueueTests
         var queue = new ViewerQueue();
 
         queue.OfferTower(Tower(driverCount: 1));
-        queue.OfferFocus(Focus(lap: 1));
+        queue.OfferCar(Fast());
         queue.OfferError(new LiveErrorMessage(LiveErrorCodes.UnknownDriver, "no such driver"));
 
         queue.TryRead().ShouldBeOfType<LiveErrorMessage>();
@@ -104,11 +99,11 @@ public sealed class ViewerQueueTests
     {
         var queue = new ViewerQueue();
 
-        queue.OfferFocus(Focus(lap: 1));
+        queue.OfferCar(Fast());
         queue.OfferTower(Tower(driverCount: 1));
 
         queue.TryRead().ShouldBeOfType<TowerSnapshotMessage>();
-        queue.TryRead().ShouldBeOfType<FocusFrameMessage>();
+        queue.TryRead().ShouldBeOfType<CarFrameMessage>();
     }
 
     /// <summary>
@@ -121,13 +116,13 @@ public sealed class ViewerQueueTests
     {
         var queue = new ViewerQueue();
 
-        queue.OfferFocus(Focus(lap: 1));
+        queue.OfferCar(Fast());
         queue.OfferLapHistory(History("id:1", laps: 1));
         queue.OfferTower(Tower(driverCount: 1));
 
         queue.TryRead().ShouldBeOfType<TowerSnapshotMessage>();
         queue.TryRead().ShouldBeOfType<LapHistoryMessage>();
-        queue.TryRead().ShouldBeOfType<FocusFrameMessage>();
+        queue.TryRead().ShouldBeOfType<CarFrameMessage>();
     }
 
     /// <summary>
@@ -183,22 +178,29 @@ public sealed class ViewerQueueTests
     }
 
     /// <summary>
-    /// Extras go at the very bottom, below even the 60 Hz stream. A once-a-second document
-    /// interrupting the trace a race engineer is reading, to deliver a number that will look the
-    /// same next second, is the one trade this ladder is not worth making.
+    /// A slow frame is not repeated for a second, so a fast one must neither replace it nor wait
+    /// behind it.
     /// </summary>
     [Fact]
-    public void Extras_are_delivered_last_so_the_focus_stream_keeps_its_rate()
+    public void Slower_frames_wait_behind_the_fast_stream_without_being_lost()
     {
         var queue = new ViewerQueue();
-
-        queue.OfferSlowFrame(Slow());
-        queue.OfferFocus(Focus(lap: 1));
+        queue.OfferCar(Car(LiveRate.Slow));
+        queue.OfferCar(Car(LiveRate.Medium));
         queue.OfferTower(Tower(driverCount: 1));
 
         queue.TryRead().ShouldBeOfType<TowerSnapshotMessage>();
-        queue.TryRead().ShouldBeOfType<FocusFrameMessage>();
-        queue.TryRead().ShouldBeOfType<SlowFrameMessage>();
+
+        for (int number = 1; number <= 5; number++)
+        {
+            queue.OfferCar(Fast(number));
+            queue.TryRead().ShouldBeOfType<CarFrameMessage>().Rate.ShouldBe(LiveRate.Fast);
+        }
+
+        queue.TryRead().ShouldBeOfType<CarFrameMessage>().Rate.ShouldBe(LiveRate.Medium);
+        queue.TryRead().ShouldBeOfType<CarFrameMessage>().Rate.ShouldBe(LiveRate.Slow);
+        queue.TryRead().ShouldBeNull();
+        queue.DroppedFrames.Fast.ShouldBe(0);
     }
 
     /// <summary>
@@ -210,12 +212,11 @@ public sealed class ViewerQueueTests
     {
         var queue = new ViewerQueue();
 
-        queue.OfferFocus(Focus(lap: 1));
+        queue.OfferCar(Fast());
 
-        // The extras slot follows the focus, for the same reason: a damage panel still showing the
-        // previous driver's car after a switch is worse than one showing nothing, because it looks
-        // current.
-        queue.OfferSlowFrame(Slow());
+        // The slow frame goes too. A panel still showing the previous driver's car is worse than an
+        // empty one, because it looks current.
+        queue.OfferCar(Car(LiveRate.Slow));
         queue.ClearFocus();
 
         queue.TryRead().ShouldBeNull();
@@ -231,18 +232,18 @@ public sealed class ViewerQueueTests
     {
         var queue = new ViewerQueue();
 
-        queue.OfferFocus(Focus(lap: 1, driverKey: "id:1"));
-        queue.OfferFocus(Focus(lap: 1, driverKey: "id:2"));
+        queue.OfferCar(Fast(driverKey: "id:1"));
+        queue.OfferCar(Fast(driverKey: "id:2"));
 
         var delivered = new[]
         {
-            queue.TryRead().ShouldBeOfType<FocusFrameMessage>().DriverKey,
-            queue.TryRead().ShouldBeOfType<FocusFrameMessage>().DriverKey,
+            queue.TryRead().ShouldBeOfType<CarFrameMessage>().DriverKey,
+            queue.TryRead().ShouldBeOfType<CarFrameMessage>().DriverKey,
         };
 
         delivered.ShouldBe(["id:1", "id:2"], ignoreOrder: true);
         queue.TryRead().ShouldBeNull();
-        queue.DroppedFrames.Focus.ShouldBe(0);
+        queue.DroppedFrames.Fast.ShouldBe(0);
     }
 
     /// <summary>
@@ -260,10 +261,10 @@ public sealed class ViewerQueueTests
         // ratio a viewer comparing two cars actually runs at.
         for (int lap = 0; lap < 40; lap++)
         {
-            queue.OfferFocus(Focus(lap, driverKey: "id:1"));
-            queue.OfferFocus(Focus(lap, driverKey: "id:2"));
+            queue.OfferCar(Fast(driverKey: "id:1"));
+            queue.OfferCar(Fast(driverKey: "id:2"));
 
-            delivered.Add(queue.TryRead().ShouldBeOfType<FocusFrameMessage>().DriverKey);
+            delivered.Add(queue.TryRead().ShouldBeOfType<CarFrameMessage>().DriverKey);
         }
 
         delivered.Count(key => key == "id:1").ShouldBeGreaterThan(15);
@@ -279,15 +280,15 @@ public sealed class ViewerQueueTests
     {
         var queue = new ViewerQueue();
 
-        queue.OfferFocus(Focus(lap: 1, driverKey: "id:1"));
-        queue.OfferSlowFrame(Slow("id:1"));
-        queue.OfferFocus(Focus(lap: 1, driverKey: "id:2"));
-        queue.OfferSlowFrame(Slow("id:2"));
+        queue.OfferCar(Fast(driverKey: "id:1"));
+        queue.OfferCar(Car(LiveRate.Slow, driverKey: "id:1"));
+        queue.OfferCar(Fast(driverKey: "id:2"));
+        queue.OfferCar(Car(LiveRate.Slow, driverKey: "id:2"));
 
         queue.ClearFocus("id:1");
 
-        queue.TryRead().ShouldBeOfType<FocusFrameMessage>().DriverKey.ShouldBe("id:2");
-        queue.TryRead().ShouldBeOfType<SlowFrameMessage>().DriverKey.ShouldBe("id:2");
+        queue.TryRead().ShouldBeOfType<CarFrameMessage>().DriverKey.ShouldBe("id:2");
+        queue.TryRead().ShouldBeOfType<CarFrameMessage>().DriverKey.ShouldBe("id:2");
         queue.TryRead().ShouldBeNull();
     }
 
@@ -317,7 +318,7 @@ public sealed class ViewerQueueTests
         for (int i = 0; i < 10_000; i++)
         {
             queue.OfferTower(Tower(driverCount: 20));
-            queue.OfferFocus(Focus(lap: i));
+            queue.OfferCar(Fast());
             queue.OfferError(new LiveErrorMessage(LiveErrorCodes.MalformedCommand, "noise"));
         }
 

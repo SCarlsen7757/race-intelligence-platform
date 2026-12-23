@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Threading.Channels;
+using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
 
 namespace RaceIntelligence.Web.Shared.Viewers;
@@ -69,47 +70,43 @@ public sealed class ViewerQueue
     private readonly ConcurrentDictionary<string, LapHistoryMessage> _lapHistories =
         new(StringComparer.Ordinal);
 
-    /// <summary>
-    /// The newest focus frame per driver, conflating within a driver but never across drivers.
-    /// </summary>
+    /// <summary>The newest fast frame per driver.</summary>
     /// <remarks>
     /// One slot per driver rather than one in total, because a viewer may be comparing two cars and
-    /// a single slot would interleave them into one stream of alternating samples — each car's
-    /// traces then showing every other frame of the other's. Conflation within a driver is the same
-    /// bargain the single slot always made: the newest frame is strictly more useful than the one it
-    /// replaced.
+    /// a single slot would interleave them into one stream of alternating samples.
     /// </remarks>
-    private readonly ConcurrentDictionary<string, FocusFrameMessage> _focusFrames =
-        new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, CarFrameMessage> _fast = new(StringComparer.Ordinal);
 
-    /// <summary>The newest extras document per driver, following the focus slots.</summary>
-    private readonly ConcurrentDictionary<string, StintFrameMessage> _stints =
-        new(StringComparer.Ordinal);
+    /// <summary>
+    /// The newest medium frame per driver. Its own slot, so a fast frame never replaces one that
+    /// will not be repeated for a second.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, CarFrameMessage> _medium = new(StringComparer.Ordinal);
 
-    private readonly ConcurrentDictionary<string, SlowFrameMessage> _extras =
-        new(StringComparer.Ordinal);
+    /// <summary>The newest slow frame per driver, for the same reason.</summary>
+    private readonly ConcurrentDictionary<string, CarFrameMessage> _slow = new(StringComparer.Ordinal);
 
     private RoomListMessage? _latestRoomList;
     private SessionStateMessage? _latestSessionState;
     private TowerSnapshotMessage? _latestTower;
 
     private long _droppedTower;
-    private long _droppedFocus;
+    private long _droppedFast;
 
     /// <summary>
-    /// Where the next scan of the focus slots begins, so two streams share the pump evenly.
+    /// Where the next scan of the fast slots begins, so two streams share the pump evenly.
     /// </summary>
     /// <remarks>
     /// The lap-history loop needs no such thing — a history arrives about once a minute per driver,
-    /// so whichever the dictionary hands back first is always the only one waiting. Focus frames
+    /// so whichever the dictionary hands back first is always the only one waiting. Fast frames
     /// arrive sixty times a second per driver, and always scanning from the same end would let the
     /// first driver's slot refill before the second was ever reached, starving it completely.
     /// </remarks>
-    private int _focusCursor;
+    private int _fastCursor;
 
     /// <summary>Frames superseded before this viewer could be sent them — how far behind it is running.</summary>
-    public (long Tower, long Focus) DroppedFrames =>
-        (Interlocked.Read(ref _droppedTower), Interlocked.Read(ref _droppedFocus));
+    public (long Tower, long Fast) DroppedFrames =>
+        (Interlocked.Read(ref _droppedTower), Interlocked.Read(ref _droppedFast));
 
     /// <summary>Offers the current room list, replacing any not yet sent.</summary>
     public void OfferRoomList(RoomListMessage message)
@@ -156,40 +153,35 @@ public sealed class ViewerQueue
         Wake();
     }
 
-    /// <summary>Offers a focus frame, replacing any for the same driver not yet sent.</summary>
-    public void OfferFocus(FocusFrameMessage message)
+    /// <summary>Offers a car frame, replacing any for the same driver and rate not yet sent.</summary>
+    public void OfferCar(CarFrameMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);
 
-        // TryAdd first rather than AddOrUpdate: the update factory would have to close over a local
-        // to report the replacement, and a closure allocated sixty times a second per focused driver
-        // is exactly the garbage the rest of this path avoids. A frame the reader took between the
-        // two calls is counted as dropped when it was not — the counter is a diagnostic, and
-        // understanding it as "roughly how far behind this viewer ran" survives being off by one.
-        if (!_focusFrames.TryAdd(message.DriverKey, message))
+        switch (message.Rate)
         {
-            _focusFrames[message.DriverKey] = message;
-            Interlocked.Increment(ref _droppedFocus);
+            case LiveRate.Fast:
+                // TryAdd first rather than AddOrUpdate, whose update factory would allocate a closure
+                // sixty times a second per driver just to report the replacement. A frame the reader
+                // took between the two calls is counted as dropped when it was not, which a
+                // diagnostic survives.
+                if (!_fast.TryAdd(message.DriverKey, message))
+                {
+                    _fast[message.DriverKey] = message;
+                    Interlocked.Increment(ref _droppedFast);
+                }
+
+                break;
+
+            case LiveRate.Medium:
+                _medium[message.DriverKey] = message;
+                break;
+
+            default:
+                _slow[message.DriverKey] = message;
+                break;
         }
 
-        Wake();
-    }
-
-    /// <summary>Offers a focused driver's tyre readings, replacing any of theirs not yet sent.</summary>
-    public void OfferStint(StintFrameMessage message)
-    {
-        ArgumentNullException.ThrowIfNull(message);
-
-        _stints[message.DriverKey] = message;
-        Wake();
-    }
-
-    /// <summary>Offers a focused driver's extras document, replacing any of theirs not yet sent.</summary>
-    public void OfferSlowFrame(SlowFrameMessage message)
-    {
-        ArgumentNullException.ThrowIfNull(message);
-
-        _extras[message.DriverKey] = message;
         Wake();
     }
 
@@ -197,7 +189,7 @@ public sealed class ViewerQueue
     /// Offers a driver's lap history, replacing any for the same driver not yet sent.
     /// </summary>
     /// <remarks>
-    /// No drop counter, deliberately, where the tower and focus streams have one. Those count
+    /// No drop counter, deliberately, where the tower and fast streams have one. Those count
     /// frames a viewer never saw; a replaced lap history is not a frame missed, because the message
     /// that replaced it restates every lap the old one carried. Counting it would report a viewer as
     /// falling behind when it has lost nothing.
@@ -247,37 +239,29 @@ public sealed class ViewerQueue
     {
         ArgumentNullException.ThrowIfNull(driverKey);
 
-        _focusFrames.TryRemove(driverKey, out _);
-
-        // The extras and stint slots follow the focus for the same reason. A damage panel or a tyre
-        // chart showing a dropped driver's car is worse than one showing nothing, because it looks
-        // current.
-        _stints.TryRemove(driverKey, out _);
-        _extras.TryRemove(driverKey, out _);
+        _fast.TryRemove(driverKey, out _);
+        _medium.TryRemove(driverKey, out _);
+        _slow.TryRemove(driverKey, out _);
     }
 
-    /// <summary>Discards every focus frame and extras document not yet sent — a viewer leaving a room.</summary>
+    /// <summary>Discards every car frame not yet sent — a viewer leaving a room.</summary>
     public void ClearFocus()
     {
-        _focusFrames.Clear();
-        _stints.Clear();
-        _extras.Clear();
+        _fast.Clear();
+        _medium.Clear();
+        _slow.Clear();
     }
 
     /// <summary>Takes the next message to send, waiting until one exists.</summary>
     /// <remarks>
-    /// Priority is errors, then the room list, then the session state, then the tower, then lap
-    /// histories, then the focus stream, then tyre readings, then extras. The ordering is by how replaceable each
-    /// message is rather than by
-    /// importance: a focus frame skipped now is replaced within milliseconds, a tower snapshot
-    /// within a tenth of a second, and a lap history not until the driver finishes another lap — so
-    /// preferring the fastest stream would let a slow viewer starve the slower ones indefinitely.
-    /// Lap history sits below the tower only because the tower is what makes a session legible at
-    /// all.
+    /// Priority is errors, then the room list, the session state, the tower, lap histories, and last
+    /// the car frames from fast to slow. The order is by how soon each is replaced rather than by
+    /// importance: a skipped fast frame is replaced within milliseconds and a lap history not until
+    /// the next lap, so preferring the fastest stream would let a slow viewer starve all the others.
     /// <para>
-    /// Extras sit at the bottom, below even the 60 Hz stream, mirroring the collector's outbox.
-    /// A once-a-second document interrupting the trace a race engineer is reading, to deliver a
-    /// number that will look the same next second, is the one trade this ladder is not worth making.
+    /// Medium and slow frames break that rule and go last, as they do in the collector's outbox. The
+    /// fast stream is worth having for its continuity, and a value sent once a second is still good a
+    /// moment later.
     /// </para>
     /// </remarks>
     public async ValueTask<LiveViewMessage> ReadAsync(CancellationToken cancellationToken)
@@ -332,28 +316,20 @@ public sealed class ViewerQueue
             }
         }
 
-        if (TakeNextFocus() is { } focus)
-        {
-            return focus;
-        }
+        return TakeNextFast() ?? TakeAny(_medium) ?? TakeAny(_slow);
+    }
 
-        // Above extras and below the focus stream, mirroring the collector's outbox. Both are
-        // roughly 1 Hz, and neither needs the focus stream's rotation: there is never a backlog for
-        // a scan to be unfair about, so taking whichever is ready cannot starve the other. Tyre
-        // readings sit above extras because a chart drawing them costs less than parsing a document.
-        foreach (var driverKey in _stints.Keys)
+    /// <summary>
+    /// Takes whichever waiting frame comes first. Fair enough at one frame a second per driver,
+    /// where there is never a backlog for one driver to hide behind.
+    /// </summary>
+    private static CarFrameMessage? TakeAny(ConcurrentDictionary<string, CarFrameMessage> slots)
+    {
+        foreach (var driverKey in slots.Keys)
         {
-            if (_stints.TryRemove(driverKey, out var stint))
+            if (slots.TryRemove(driverKey, out var frame))
             {
-                return stint;
-            }
-        }
-
-        foreach (var driverKey in _extras.Keys)
-        {
-            if (_extras.TryRemove(driverKey, out var extras))
-            {
-                return extras;
+                return frame;
             }
         }
 
@@ -361,7 +337,7 @@ public sealed class ViewerQueue
     }
 
     /// <summary>
-    /// Takes one focus frame, starting the scan where the last one left off.
+    /// Takes one fast frame, starting the scan where the last one left off.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -375,21 +351,21 @@ public sealed class ViewerQueue
     /// rather than a key so it stays meaningful when the focused set changes underneath it.
     /// </para>
     /// </remarks>
-    private FocusFrameMessage? TakeNextFocus()
+    private CarFrameMessage? TakeNextFast()
     {
-        var count = _focusFrames.Count;
+        var count = _fast.Count;
         if (count == 0)
         {
             return null;
         }
 
-        var start = (int)((uint)_focusCursor % (uint)count);
+        var start = (int)((uint)_fastCursor % (uint)count);
 
         string? chosen = null;
         string? first = null;
         var index = 0;
 
-        foreach (var slot in _focusFrames)
+        foreach (var slot in _fast)
         {
             if (index >= start)
             {
@@ -405,23 +381,15 @@ public sealed class ViewerQueue
 
         chosen ??= first;
 
-        if (chosen is not null && _focusFrames.TryRemove(chosen, out var message))
+        if (chosen is not null && _fast.TryRemove(chosen, out var message))
         {
-            _focusCursor = start + 1;
+            _fastCursor = start + 1;
             return message;
         }
 
         // The chosen slot was emptied under us, which only a viewer dropping a focus can do. Falling
         // back to any waiting frame keeps the pump from returning empty-handed while one is ready.
-        foreach (var driverKey in _focusFrames.Keys)
-        {
-            if (_focusFrames.TryRemove(driverKey, out var fallback))
-            {
-                return fallback;
-            }
-        }
-
-        return null;
+        return TakeAny(_fast);
     }
 
     private void Wake() => _wake.Writer.TryWrite(0);

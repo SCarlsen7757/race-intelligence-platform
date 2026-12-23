@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useSyncExternalStore } from 'react';
-import type { LapHistoryMessage, StintFrameMessage } from './contracts';
+import type { LapHistoryMessage, StintFrame } from './contracts';
 import type { LiveConnection } from './connection';
 import type { SlowSnapshot, LapFeedEntry, LapSummary, LiveStore, RaceEvent } from './store';
 
@@ -119,7 +119,7 @@ export function useSlowFrame(driverKey: string): SlowSnapshot | null {
  * own frame, so the render cost is irrelevant and the ergonomics are worth a great deal. The rolling
  * traces behind them are still rings, read from `LiveChart` as always.
  */
-export function useStint(driverKey: string): StintFrameMessage | null {
+export function useStint(driverKey: string): StintFrame | null {
   const { store } = useLive();
   const read = useCallback(() => store.stintFor(driverKey), [store, driverKey]);
 

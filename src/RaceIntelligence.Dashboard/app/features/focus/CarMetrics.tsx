@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { formatGear, formatNumber, formatSpeed } from '../../shared/format/format';
-import type { FocusFrameMessage } from '../../shared/live/contracts';
+import type { FocusFrame } from '../../shared/live/contracts';
 import { LiveReadout } from '../../shared/ui/LiveReadout';
 import type { SimPanelProps } from '../../sims/registry';
 
@@ -21,7 +21,7 @@ import type { SimPanelProps } from '../../sims/registry';
  */
 export function CarMetrics({ store, driverKey }: SimPanelProps) {
   const renderSpeed = useCallback(
-    (frame: FocusFrameMessage) => formatSpeed(frame.speedMetersPerSecond),
+    (frame: FocusFrame) => formatSpeed(frame.speedMetersPerSecond),
     [],
   );
 

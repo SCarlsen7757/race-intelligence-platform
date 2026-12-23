@@ -64,7 +64,7 @@ public static class LiveRosterFingerprint
     /// through <see cref="KeyFor(DriverStanding)"/> above with two fallbacks behind it. The two
     /// agreed for as long as the simulator issued identities and silently stopped agreeing when it
     /// did not, which is every offline RaceRoom session — and a key that resolves to nothing means
-    /// the focus and extras channels are dropped, so the driver's own car loses its pedals, tyre
+    /// its car frames are dropped, so the driver's own car loses its pedals, tyre
     /// data and damage while the tower carries on. Both paths now format keys here, so the two can
     /// no longer drift apart.
     /// </para>

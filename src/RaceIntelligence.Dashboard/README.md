@@ -127,22 +127,23 @@ laptop well before it does on a desktop.
 
 `store.test.ts` pins that rule directly, and it is the one to keep passing.
 
-Three channels arrive, and which one a value travels on is decided by how fast it actually changes:
+A followed car sends one `carFrame` message at three rates. The hub passes its `payload` on without
+reading it, so what is inside is an agreement between the RaceRoom collector
+(`RaceRoomLiveProjection`) and this app:
 
-| Channel     | Rate                            | Carries                                                                                |
-| ----------- | ------------------------------- | -------------------------------------------------------------------------------------- |
-| focus frame | collector poll rate             | pedals, steering, speed, gear, RPM, fuel, brake pressure, assists                      |
-| stint frame | ~1 Hz, typed                    | tyre pressure, wear, tread temperatures and their operating window                     |
-| extras      | ~1 Hz, the connector's own JSON | brake temperature, tyre grip and load, engine health, energy, flags, DRS, push-to-pass |
+| Rate     | How often           | Carries                                                                                                                  |
+| -------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `Fast`   | collector poll rate | pedals, steering, speed, gear, RPM, fuel, brake pressure, assists                                                        |
+| `Medium` | ~1 Hz               | tyre pressure, wear and tread temperatures                                                                               |
+| `Slow`   | ~1 Hz               | the whole sample (damage, brake temperature, tyre grip and load, engine, flags, DRS and so on) and the operating windows |
 
 Tyre channels are on their own frame because they are read over a stint: on the fast frame,
 fifty-nine of every sixty samples were serialised, sent, decoded and then dropped by the client's
 own decimation. Brake pressure is on the fast frame for the opposite reason — a braking event lasts
 about a second, and at 1 Hz that is one or two samples of the thing being asked about.
 
-`LiveSelfFrameSizeTests` guards the fast frame's size, because a field added there is multiplied by
-sixty and again by the audience.
+`RaceRoomLiveProjectionTests` limits the fast frame's size, because a field added there is multiplied
+by sixty and again by the audience.
 
-Extras cross the wire **raw**: nothing upstream translates a simulator's sentinels, so RaceRoom's
-`-1` means "not available" and emphatically not zero. `reportedNumber` is the single place that rule
-lives. The typed channels translate at the connector instead, so a null there is already an absence.
+A value the simulator did not report is left out of the payload. The connector has already turned
+RaceRoom's `-1` into that, so there is no sentinel left to mistake for a reading.

@@ -121,7 +121,6 @@ public sealed class LiveViewJsonTests
         CompletedLaps: 0,
         TrackPositionFraction: null,
         Sector: null,
-        SpeedMetersPerSecond: null,
         CurrentLapMs: null,
         PreviousLapMs: null,
         BestLapMs: null,

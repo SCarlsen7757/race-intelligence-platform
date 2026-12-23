@@ -11,7 +11,10 @@ namespace RaceIntelligence.Collector.Plugins.Live;
 public sealed class LiveOptions
 {
     /// <summary>The configuration section this type binds to.</summary>
-    public const string SectionName = $"{CollectorOptions.SectionName}:{LivePlugin.PluginId}";
+    public const string SectionName = $"{CollectorOptions.SectionName}:{PluginId}";
+
+    /// <summary>The plugin's id, and the name of its configuration block under <c>Collector</c>.</summary>
+    public const string PluginId = "Live";
 
     /// <summary>
     /// Whether to publish a live view. Default: <see langword="false"/> — it sends this machine's
@@ -72,30 +75,17 @@ public sealed class LiveOptions
     public TimeSpan StandingsInterval { get; init; } = TimeSpan.FromMilliseconds(100);
 
     /// <summary>
-    /// How often to publish the local car's simulator-specific document — car damage and the rest.
-    /// Default: 1 Hz.
+    /// How often to publish the local car's medium-rate values, those read over a stint rather than
+    /// through a corner. Default: 1 Hz.
     /// </summary>
-    /// <remarks>
-    /// Slower again than <see cref="StandingsInterval"/>. The document costs nothing extra to
-    /// produce, since the sample already carries it, but the dashboard parses JSON to read it and
-    /// the values inside move on the scale of a race — damage after contact, push-to-pass once a
-    /// lap.
-    /// </remarks>
+    /// <remarks>What belongs here is the simulator's choice. See <see cref="ILiveProjection{TSample}"/>.</remarks>
     [Range(typeof(TimeSpan), "00:00:00.020", "00:01:00")]
-    public TimeSpan SlowChannelInterval { get; init; } = TimeSpan.FromSeconds(1);
+    public TimeSpan MediumInterval { get; init; } = TimeSpan.FromSeconds(1);
 
-    /// <summary>
-    /// How often to publish the local car's stint channels — tyre pressure, wear and temperature.
-    /// Default: 1 Hz.
-    /// </summary>
-    /// <remarks>
-    /// These used to ride the self frame at the full poll rate, which put twelve values a corner on
-    /// the wire sixty times a second for readings that move over a stint — and every consumer thinned
-    /// them back to about this rate on arrival, having already paid to receive them. A tyre chart
-    /// covers fifteen minutes; a sample a second draws it exactly as well as sixty do.
-    /// </remarks>
+    /// <summary>How often to publish the local car's values that rarely change. Default: 1 Hz.</summary>
+    /// <remarks>Sent behind everything else, so this is the first to wait when the connection is slow.</remarks>
     [Range(typeof(TimeSpan), "00:00:00.020", "00:01:00")]
-    public TimeSpan StintInterval { get; init; } = TimeSpan.FromSeconds(1);
+    public TimeSpan SlowInterval { get; init; } = TimeSpan.FromSeconds(1);
 
     /// <summary>How long to wait before the first reconnect attempt after the socket drops.</summary>
     [Range(typeof(TimeSpan), "00:00:00.100", "00:01:00")]
@@ -141,30 +131,25 @@ public sealed class LiveOptionsValidator(IOptions<CollectorOptions> collectorOpt
         var pollInterval = collectorOptions.Value.PollInterval;
         if (options.StandingsInterval < pollInterval)
         {
-            failures.Add(
-                $"'Collector:Live:StandingsInterval' ({options.StandingsInterval}) is shorter than "
-                + $"'Collector:PollInterval' ({pollInterval}), which cannot produce standings any faster "
-                + "than the poll rate. Lower the poll interval instead.");
+            failures.Add(TooFast(nameof(LiveOptions.StandingsInterval), options.StandingsInterval, pollInterval));
         }
 
-        if (options.SlowChannelInterval < pollInterval)
+        if (options.MediumInterval < pollInterval)
         {
-            failures.Add(
-                $"'Collector:Live:SlowChannelInterval' ({options.SlowChannelInterval}) is shorter than "
-                + $"'Collector:PollInterval' ({pollInterval}), which cannot produce extras any faster "
-                + "than the poll rate. Lower the poll interval instead.");
+            failures.Add(TooFast(nameof(LiveOptions.MediumInterval), options.MediumInterval, pollInterval));
         }
 
-        if (options.StintInterval < pollInterval)
+        if (options.SlowInterval < pollInterval)
         {
-            failures.Add(
-                $"'Collector:Live:StintInterval' ({options.StintInterval}) is shorter than "
-                + $"'Collector:PollInterval' ({pollInterval}), which cannot produce tyre readings any "
-                + "faster than the poll rate. Lower the poll interval instead.");
+            failures.Add(TooFast(nameof(LiveOptions.SlowInterval), options.SlowInterval, pollInterval));
         }
 
         return failures.Count > 0
             ? ValidateOptionsResult.Fail(failures)
             : ValidateOptionsResult.Success;
     }
+
+    private static string TooFast(string option, TimeSpan interval, TimeSpan pollInterval) =>
+        $"'{LiveOptions.SectionName}:{option}' ({interval}) is shorter than 'Collector:PollInterval' "
+        + $"({pollInterval}), and nothing can be published faster than it is read. Lower the poll interval instead.";
 }

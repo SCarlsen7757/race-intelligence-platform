@@ -7,6 +7,7 @@ import { LiveContext } from '../../shared/live/useLive';
 import { slowFrame, uniformWindows } from '../../testing/slowFrame';
 import { firstReportedWindow } from '../../features/focus/operatingWindow';
 import { BrakePressurePanel, BrakeTemperaturePanel } from './BrakePanel';
+import { carFrame } from '../../testing/carFrame';
 
 const DRIVER = 'id:4';
 
@@ -21,24 +22,24 @@ const DRIVER = 'id:4';
 async function renderPressure(pressure: (number | null)[], hidden: readonly string[] = []) {
   const store = new LiveStore();
   store.setFollowedDrivers([DRIVER]);
-  store.apply({
-    type: 'focusFrame',
-    roomId: 'room',
-    driverKey: DRIVER,
-    capturedAtUtc: '2026-08-19T11:00:00Z',
-    simulationTime: 0,
-    lapNumber: 1,
-    sector: 1,
-    speedMetersPerSecond: 50,
-    throttle: 0,
-    brake: 1,
-    clutch: 0,
-    steering: 0,
-    gear: 3,
-    engineRpm: 6000,
-    fuelLeftLiters: 40,
-    brakePressureKiloNewtons: pressure,
-  });
+  store.apply(
+    carFrame('Fast', {
+      driverKey: DRIVER,
+      capturedAtUtc: '2026-08-19T11:00:00Z',
+      simulationTime: 0,
+      lapNumber: 1,
+      sector: 1,
+      speedMetersPerSecond: 50,
+      throttle: 0,
+      brake: 1,
+      clutch: 0,
+      steering: 0,
+      gear: 3,
+      engineRpm: 6000,
+      fuelLeftLiters: 40,
+      brakePressureKiloNewtons: pressure,
+    }),
+  );
 
   const rendered = render(
     <LiveContext.Provider value={{ store, connection: {} as LiveConnection }}>

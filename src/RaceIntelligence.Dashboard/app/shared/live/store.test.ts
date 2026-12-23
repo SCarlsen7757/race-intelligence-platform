@@ -1,14 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import type {
-  SlowFrameMessage,
-  FocusFrameMessage,
+  CarFrameMessage,
+  SlowFrame,
+  FocusFrame,
   LapHistoryMessage,
-  StintFrameMessage,
+  StintFrame,
   TowerRow,
   TowerSnapshotMessage,
   TreadTemperatures,
 } from './contracts';
 import { LAP_BINS, LAP_FEED_CAPACITY, LiveStore, TraceBuffer, TYRE_TRACE_CAPACITY } from './store';
+import { carFrame } from '../../testing/carFrame';
 
 /**
  * A store already following the drivers a test is about to push frames for.
@@ -41,23 +43,19 @@ function tread(middle: number): TreadTemperatures {
  * Separate from {@link focusFrame} because the wire separates them: tyres are read over a stint and
  * used to ride the 60 Hz frame, where fifty-nine of every sixty samples were sent and then dropped.
  */
-function stintFrame(overrides: Partial<StintFrameMessage> = {}): StintFrameMessage {
-  return {
-    type: 'stintFrame',
-    roomId: 'room',
+function stintFrame(overrides: Partial<StintFrame> = {}): CarFrameMessage {
+  return carFrame('Medium', {
     driverKey: 'id:2',
     capturedAtUtc: '2026-08-16T12:00:00Z',
     tyrePressureKpa: [180, 180, 175, 175],
     tyreWear: [0.1, 0.1, 0.1, 0.1],
     tyreTemperatureCelsius: [tread(85), tread(85), tread(82), tread(82)],
     ...overrides,
-  };
+  });
 }
 
-function focusFrame(overrides: Partial<FocusFrameMessage> = {}): FocusFrameMessage {
-  return {
-    type: 'focusFrame',
-    roomId: 'room',
+function focusFrame(overrides: Partial<FocusFrame> = {}): CarFrameMessage {
+  return carFrame('Fast', {
     driverKey: 'id:2',
     capturedAtUtc: '2026-08-16T12:00:00Z',
     simulationTime: 0,
@@ -73,19 +71,17 @@ function focusFrame(overrides: Partial<FocusFrameMessage> = {}): FocusFrameMessa
     fuelLeftLiters: 40,
     brakePressureKiloNewtons: [3.1, 3.2, 1.4, 1.5],
     ...overrides,
-  };
+  });
 }
 
-function slowFrame(overrides: Partial<SlowFrameMessage> = {}): SlowFrameMessage {
-  return {
-    type: 'slowFrame',
-    roomId: 'room',
+function slowFrame(overrides: Partial<SlowFrame> = {}): CarFrameMessage {
+  return carFrame('Slow', {
     driverKey: 'id:2',
     capturedAtUtc: '2026-08-16T12:00:00Z',
     sample: {},
     operatingWindows: [],
     ...overrides,
-  };
+  });
 }
 
 const tower: TowerSnapshotMessage = {
@@ -323,13 +319,13 @@ describe('LiveStore', () => {
     expect(Number.isNaN(store.tracesFor('id:2').throttle.toArray()[0]!)).toBe(true);
   });
 
-  /** Clutch arrives only from a collector new enough to send it, and absent is not released. */
+  /** A car with an automatic clutch reports none, and absent is not released. */
   it('plots an absent clutch as a gap rather than as zero', () => {
     const store = following(['id:2']);
-    const frame = focusFrame();
-    delete frame.clutch;
+    const message = focusFrame();
+    delete (message.payload as Partial<FocusFrame>).clutch;
 
-    store.apply(frame);
+    store.apply(message);
 
     expect(Number.isNaN(store.tracesFor('id:2').clutch.toArray()[0]!)).toBe(true);
   });

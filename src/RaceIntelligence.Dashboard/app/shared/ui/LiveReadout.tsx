@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { FocusFrameMessage } from '../live/contracts';
+import type { FocusFrame } from '../live/contracts';
 import type { LiveStore } from '../live/store';
 
 interface LiveReadoutProps {
@@ -7,7 +7,7 @@ interface LiveReadoutProps {
   /** Which driver's stream to read. Two can be on screen at once, so this is never implicit. */
   driverKey: string;
   /** Reads the display text out of a frame. Called once per animation frame, so keep it cheap. */
-  render: (frame: FocusFrameMessage) => string;
+  render: (frame: FocusFrame) => string;
   placeholder?: string;
   className?: string;
 }

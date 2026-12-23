@@ -22,7 +22,6 @@ function drive(samples: RaceRoomSample[]) {
   samples.forEach((sample, index) => {
     store.apply(
       slowFrame(DRIVER, sample, {
-        roomId: 'room-1',
         capturedAtUtc: new Date(Date.UTC(2026, 7, 19, 12, 0, index)).toISOString(),
       }),
     );

@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Options;
 using RaceIntelligence.Collector.Abstractions;
 using RaceIntelligence.Core.Sessions;
-using RaceIntelligence.Collector.Abstractions.Telemetry;
-using RaceIntelligence.RaceRoom.Telemetry;
+using RaceIntelligence.Core.Telemetry;
 using RaceIntelligence.Live.Contracts;
+using RaceIntelligence.Live.Contracts.Publish;
 
 namespace RaceIntelligence.Collector.Plugins.Live;
 
@@ -23,12 +23,18 @@ namespace RaceIntelligence.Collector.Plugins.Live;
 /// job is absorbing that.
 /// </para>
 /// </remarks>
-public sealed class LiveObserver(ILiveOutbox outbox, IOptions<LiveOptions> options, TimeProvider timeProvider)
-    : ISessionObserver, ISampleObserver<RaceRoomReading>, IStandingsObserver
+/// <typeparam name="TSample">The simulator's own reading, which only its projection looks inside.</typeparam>
+public sealed class LiveObserver<TSample>(
+    ILiveOutbox outbox,
+    ILiveProjection<TSample> projection,
+    IOptions<LiveOptions> options,
+    TimeProvider timeProvider)
+    : ISessionObserver, ISampleObserver<TSample>, IStandingsObserver
+    where TSample : class, ITelemetrySample
 {
     /// <summary>
     /// The current session's driver identity, carried so live frames for the local car can say whose
-    /// they are. A <see cref="RaceRoomTelemetrySample"/> describes a car; only the session knows the driver
+    /// they are. A sample describes a car; only the session knows the driver
     /// in it.
     /// </summary>
     private string? _currentSimDriverId;
@@ -43,24 +49,17 @@ public sealed class LiveObserver(ILiveOutbox outbox, IOptions<LiveOptions> optio
     /// </summary>
     private string _announcedRosterFingerprint = string.Empty;
 
-    /// <summary>
-    /// When the stint frame last went out, so its rate is measured against the clock rather than
-    /// counted in samples.
-    /// </summary>
+    /// <summary>When the medium frame last went out.</summary>
     /// <remarks>
-    /// By elapsed time, not every Nth sample, for the reason the dashboard's tyre rings used to give
-    /// before the wire took the job over: the poll rate is not a constant, and a machine under load
-    /// reports fewer frames a second, so a fixed count would silently stretch the interval whenever
-    /// the game got busy. Starts at <see cref="DateTimeOffset.MinValue"/> so the first sample of a
-    /// session publishes immediately.
+    /// Measured by elapsed time, not every Nth sample: a machine under load reports fewer frames a
+    /// second, so a fixed count would silently stretch the interval whenever the game got busy.
+    /// Starts at <see cref="DateTimeOffset.MinValue"/> so the first sample of a session publishes
+    /// immediately.
     /// </remarks>
-    private DateTimeOffset _lastStintAtUtc = DateTimeOffset.MinValue;
+    private DateTimeOffset _lastMediumAtUtc = DateTimeOffset.MinValue;
 
-    /// <summary>When the slow frame last went out. Measured the same way as <see cref="_lastStintAtUtc"/>.</summary>
+    /// <summary>When the slow frame last went out. Measured the same way as <see cref="_lastMediumAtUtc"/>.</summary>
     private DateTimeOffset _lastSlowAtUtc = DateTimeOffset.MinValue;
-
-    /// <summary>The windows from the last reading that carried any, since most readings do not.</summary>
-    private IReadOnlyList<OperatingWindow> _operatingWindows = [];
 
     /// <inheritdoc />
     public TimeSpan StandingsInterval => options.Value.StandingsInterval;
@@ -73,9 +72,9 @@ public sealed class LiveObserver(ILiveOutbox outbox, IOptions<LiveOptions> optio
         _currentSession = session;
         _currentSimDriverId = session.SimDriverId;
         _announcedRosterFingerprint = string.Empty;
-        _lastStintAtUtc = DateTimeOffset.MinValue;
+        _lastMediumAtUtc = DateTimeOffset.MinValue;
         _lastSlowAtUtc = DateTimeOffset.MinValue;
-        _operatingWindows = [];
+        projection.Reset();
 
         outbox.PublishSessionStarted(session, _announcedRosterFingerprint, rosterSize: 0);
         return ValueTask.CompletedTask;
@@ -106,34 +105,33 @@ public sealed class LiveObserver(ILiveOutbox outbox, IOptions<LiveOptions> optio
 
     /// <inheritdoc />
     /// <remarks>
-    /// Three frames come out of one sample, at three rates. The self frame goes every time; the stint
-    /// frame — the tyre channels — goes at <see cref="LiveOptions.StintInterval"/>, because a tyre
-    /// is read over a stint and sixty samples a second of one is a flat line sent expensively. Damage
-    /// and the operating windows go at <see cref="LiveOptions.SlowChannelInterval"/>.
-    /// <para>
-    /// The decimation is here rather than in the outbox because this is where the clock already is,
-    /// and rather than at the far end because the far end is across a network: a consumer thinning
-    /// the stream after it arrives has already paid for every byte it discards.
-    /// </para>
+    /// Decimated here rather than at the far end, because the far end is across a network: a
+    /// consumer thinning the stream after it arrives has already paid for every byte it discards.
     /// </remarks>
-    public void OnSample(RaceRoomReading reading, CancellationToken cancellationToken)
+    public void OnSample(TSample sample, CancellationToken cancellationToken)
     {
-        var sample = reading.Sample;
-        _operatingWindows = reading.OperatingWindows ?? _operatingWindows;
-
-        outbox.PublishSelf(sample, _currentSimDriverId);
+        Publish(sample, LiveRate.Fast);
 
         var now = timeProvider.GetUtcNow();
-        if (now - _lastStintAtUtc >= options.Value.StintInterval)
+        if (now - _lastMediumAtUtc >= options.Value.MediumInterval)
         {
-            _lastStintAtUtc = now;
-            outbox.PublishStint(sample, _currentSimDriverId);
+            _lastMediumAtUtc = now;
+            Publish(sample, LiveRate.Medium);
         }
 
-        if (now - _lastSlowAtUtc >= options.Value.SlowChannelInterval)
+        if (now - _lastSlowAtUtc >= options.Value.SlowInterval)
         {
             _lastSlowAtUtc = now;
-            outbox.PublishSlowChannels(sample, _operatingWindows, now, _currentSimDriverId);
+            Publish(sample, LiveRate.Slow);
+        }
+    }
+
+    private void Publish(TSample sample, LiveRate rate)
+    {
+        if (projection.Project(sample, rate) is { } payload)
+        {
+            outbox.PublishCar(new LiveCarFrame(
+                sample.SessionId, _currentSimDriverId, sample.Timestamp, rate, payload));
         }
     }
 

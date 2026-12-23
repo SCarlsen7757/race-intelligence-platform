@@ -124,51 +124,15 @@ public sealed class LiveRoomRegistry(
         Broadcast(room.ApplyStandings(clientId, frame, timeProvider.GetUtcNow()));
     }
 
-    /// <summary>Applies a publisher's local-car frame and fans it out to viewers focused on that driver.</summary>
-    public void ApplySelf(Guid clientId, LiveSelfFrame frame)
+    /// <summary>Applies a publisher's car frame and fans it out to viewers focused on that driver.</summary>
+    public void ApplyCar(Guid clientId, LiveCarFrame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
 
-        if (!_publisherRooms.TryGetValue(clientId, out var room))
+        if (_publisherRooms.TryGetValue(clientId, out var room)
+            && room.ApplyCar(clientId, frame, timeProvider.GetUtcNow()) is { } message)
         {
-            return;
-        }
-
-        if (room.ApplySelf(clientId, frame, timeProvider.GetUtcNow()) is { } focus)
-        {
-            viewers.BroadcastFocus(focus);
-        }
-    }
-
-    /// <summary>Applies a publisher's tyre readings and fans them out to viewers focused on that driver.</summary>
-    public void ApplyStint(Guid clientId, LiveStintFrame frame)
-    {
-        ArgumentNullException.ThrowIfNull(frame);
-
-        if (!_publisherRooms.TryGetValue(clientId, out var room))
-        {
-            return;
-        }
-
-        if (room.ApplyStint(clientId, frame, timeProvider.GetUtcNow()) is { } stint)
-        {
-            viewers.BroadcastStint(stint);
-        }
-    }
-
-    /// <summary>Applies a publisher's extras document and fans it out to viewers focused on that driver.</summary>
-    public void ApplySlowChannels(Guid clientId, LiveSlowFrame frame)
-    {
-        ArgumentNullException.ThrowIfNull(frame);
-
-        if (!_publisherRooms.TryGetValue(clientId, out var room))
-        {
-            return;
-        }
-
-        if (room.ApplySlowChannels(clientId, frame, timeProvider.GetUtcNow()) is { } extras)
-        {
-            viewers.BroadcastSlowFrame(extras);
+            viewers.BroadcastCar(message);
         }
     }
 

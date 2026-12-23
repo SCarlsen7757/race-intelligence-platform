@@ -141,9 +141,6 @@ public sealed class FeatureBoundaryTests
     [Fact]
     public void Only_a_simulators_own_projects_reference_it()
     {
-        // The live path still carries RaceRoom's types.
-        string[] pending = ["RaceIntelligence.Collector.Plugins.Live", "RaceIntelligence.Live.Contracts", "RaceIntelligence.Web"];
-
         var offenders = Directory.EnumerateDirectories(Source, "RaceIntelligence.*")
             .Select(directory => Path.GetFileName(directory)!)
             .Where(project => File.Exists(ProjectFile(project)))
@@ -151,7 +148,7 @@ public sealed class FeatureBoundaryTests
             .Where(project => !project.Contains("RaceRoom", StringComparison.Ordinal) && project != "RaceIntelligence.AppHost")
             .Where(project => ReferencesOf(project).Any(reference => reference.Contains("RaceRoom", StringComparison.Ordinal)));
 
-        offenders.ShouldBe(pending, ignoreOrder: true);
+        offenders.ShouldBeEmpty();
     }
 
     /// <summary>Everything a project references, directly or through another project.</summary>

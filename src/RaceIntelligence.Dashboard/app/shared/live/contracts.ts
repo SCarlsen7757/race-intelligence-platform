@@ -55,7 +55,6 @@ export interface TowerRow {
   completedLaps?: number | null;
   trackPositionFraction?: number | null;
   sector?: number | null;
-  speedMetersPerSecond?: number | null;
   currentLapMs?: number | null;
   previousLapMs?: number | null;
   bestLapMs?: number | null;
@@ -203,7 +202,7 @@ export interface RaceLengthState {
  * Its own type because two different readings want it — tyre tread and brake discs — and an
  * operating window is one idea. A reader who has learned it in one place should not have to learn it
  * again in the other, and a chart that draws the band can take either. It arrives on
- * {@link SlowFrameMessage} as an {@link OperatingWindowRow} per corner; this is the shape a chart
+ * {@link SlowFrame} as an {@link OperatingWindowRow} per corner; this is the shape a chart
  * reads it in once a corner has been picked out.
  *
  * **Every bound is optional and absent means the simulator named no band.** Draw nothing in that
@@ -229,7 +228,7 @@ export interface OperatingWindow {
  *
  * **The window used to be here and is not any more.** It never changed between frames, so sending
  * it per tyre per frame was five constants riding a 1 Hz message; it comes on
- * {@link SlowFrameMessage} now, keyed by compound, which is also what makes it stay correct across a
+ * {@link SlowFrame} now, keyed by compound, which is also what makes it stay correct across a
  * stop onto a different tyre.
  *
  * A null shoulder is a hole in the chart, never a zero.
@@ -240,10 +239,27 @@ export interface TreadTemperatures {
   outer?: number | null;
 }
 
-/** The rich channels, for a driver whose own machine is publishing. Per-wheel arrays are FL, FR, RL, RR. */
-export interface FocusFrameMessage {
-  type: 'focusFrame';
+/** How often a car frame of this kind is sent. */
+export type LiveRate = 'Fast' | 'Medium' | 'Slow';
+
+/**
+ * One followed driver's telemetry, exactly as their simulator's collector wrote it.
+ *
+ * The hub never looks inside `payload`, so its shape is an agreement between the RaceRoom collector
+ * and this dashboard: `FocusFrame` when fast, `StintFrame` when medium, `SlowFrame` when slow, each
+ * without the driver and time, which are on the message itself.
+ */
+export interface CarFrameMessage {
+  type: 'carFrame';
   roomId: string;
+  driverKey: string;
+  capturedAtUtc: string;
+  rate: LiveRate;
+  payload: unknown;
+}
+
+/** The rich channels, for a driver whose own machine is publishing. Per-wheel arrays are FL, FR, RL, RR. */
+export interface FocusFrame {
   driverKey: string;
   capturedAtUtc: string;
   simulationTime: number;
@@ -281,17 +297,15 @@ export interface FocusFrameMessage {
 /**
  * The focused driver's tyre channels, at roughly 1 Hz.
  *
- * These used to ride `FocusFrameMessage` at the collector's full poll rate and were the majority of
+ * These used to ride `FocusFrame` at the collector's full poll rate and were the majority of
  * it — twelve values a corner, sixty times a second, for readings the store then thinned straight
  * back to about this rate. The decimation was right and was simply happening three processes too
  * late; the wire does it now.
  *
- * Shares its cadence with {@link SlowFrameMessage}, and stays a separate channel: a tyre is read
+ * Shares its cadence with {@link SlowFrame}, and stays a separate channel: a tyre is read
  * across a stint where damage is read the moment it happens, and the two want different tiles.
  */
-export interface StintFrameMessage {
-  type: 'stintFrame';
-  roomId: string;
+export interface StintFrame {
   driverKey: string;
   capturedAtUtc: string;
   tyrePressureKpa: (number | null)[];
@@ -347,9 +361,7 @@ export interface LapHistoryMessage {
  * removes the judgement about which channels count as slow — a judgement that failed silently when
  * it was made wrong.
  */
-export interface SlowFrameMessage {
-  type: 'slowFrame';
-  roomId: string;
+export interface SlowFrame {
   driverKey: string;
   capturedAtUtc: string;
   sample: RaceRoomSample;
@@ -367,10 +379,8 @@ export type LiveViewMessage =
   | RoomListMessage
   | SessionStateMessage
   | TowerSnapshotMessage
-  | FocusFrameMessage
+  | CarFrameMessage
   | LapHistoryMessage
-  | StintFrameMessage
-  | SlowFrameMessage
   | LiveErrorMessage;
 
 /** Mirrors `LiveErrorCodes`. Branch on these, never on the message text. */

@@ -158,15 +158,14 @@ public sealed class LiveRoom
     }
 
     /// <summary>
-    /// Turns a publisher's local-car frame into the focus message for the row it belongs to.
+    /// Turns a publisher's car frame into the message for the row it belongs to.
     /// </summary>
     /// <returns>
     /// The message to broadcast, or <see langword="null"/> when the publisher is unknown here or
-    /// its simulator reports no identity for the car it is driving — in which case there is no
-    /// tower row to attach the telemetry to, and guessing one would show a race engineer another
-    /// driver's pedal traces.
+    /// its simulator reports no identity for the car it is driving. There is then no tower row to
+    /// attach the telemetry to, and guessing one would show a race engineer another driver's car.
     /// </returns>
-    public FocusFrameMessage? ApplySelf(Guid clientId, LiveSelfFrame frame, DateTimeOffset nowUtc)
+    public CarFrameMessage? ApplyCar(Guid clientId, LiveCarFrame frame, DateTimeOffset nowUtc)
     {
         ArgumentNullException.ThrowIfNull(frame);
 
@@ -177,131 +176,41 @@ public sealed class LiveRoom
                 return null;
             }
 
-            _lastUpdatedAtUtc = nowUtc;
-
-            string? driverKey = LocalDriverKeyFor(state, frame.SimDriverId);
-
-            return driverKey is null ? null : ToFocusFrame(RoomId, driverKey, frame);
-        }
-    }
-
-    /// <summary>
-    /// Turns a publisher's extras document into the message for the row it belongs to.
-    /// </summary>
-    /// <returns>
-    /// The message to broadcast, or <see langword="null"/> under exactly the same conditions as
-    /// <see cref="ApplySelf"/> — an unknown publisher, or a simulator that reports no identity for
-    /// the car it is driving, since there is no tower row to attach the document to and guessing one
-    /// would show a race engineer another driver's damage.
-    /// </returns>
-    public SlowFrameMessage? ApplySlowChannels(Guid clientId, LiveSlowFrame frame, DateTimeOffset nowUtc)
-    {
-        ArgumentNullException.ThrowIfNull(frame);
-
-        lock (_gate)
-        {
-            if (!_publishers.TryGetValue(clientId, out var state))
+            // Fast frames are not kept: the next one arrives before anybody could ask for it.
+            if (frame.Rate is not LiveRate.Fast)
             {
-                return null;
+                state.LatestCar[frame.Rate] = frame;
             }
 
-            // Kept per publisher, so a viewer that focuses a driver mid-session is answered from
-            // what the hub already holds rather than waiting out an extras interval — a second of a
-            // blank damage panel that would read as "no damage".
-            state.SlowFrame = frame;
             _lastUpdatedAtUtc = nowUtc;
 
-            string? driverKey = LocalDriverKeyFor(state, frame.SimDriverId);
-
-            return driverKey is null
-                ? null
-                : new SlowFrameMessage(RoomId, driverKey, frame.CapturedAtUtc, frame.Sample, frame.OperatingWindows);
+            return LocalDriverKeyFor(state, frame.SimDriverId) is { } driverKey
+                ? ToMessage(driverKey, frame)
+                : null;
         }
     }
 
     /// <summary>
-    /// Turns a publisher's stint frame into the message for the row it belongs to.
+    /// The last medium and slow frame for a driver, for a viewer that has just focused them.
     /// </summary>
-    /// <returns>
-    /// The message to broadcast, or <see langword="null"/> under the same conditions as
-    /// <see cref="ApplySelf"/>.
-    /// </returns>
-    public StintFrameMessage? ApplyStint(Guid clientId, LiveStintFrame frame, DateTimeOffset nowUtc)
-    {
-        ArgumentNullException.ThrowIfNull(frame);
-
-        lock (_gate)
-        {
-            if (!_publishers.TryGetValue(clientId, out var state))
-            {
-                return null;
-            }
-
-            // Kept per publisher for the reason extras are: at roughly 1 Hz, a viewer focusing a
-            // driver would otherwise watch empty tyre charts for a second, which reads as a car
-            // with no tyre data rather than as one whose first reading has not arrived.
-            state.Stint = frame;
-            _lastUpdatedAtUtc = nowUtc;
-
-            string? driverKey = LocalDriverKeyFor(state, frame.SimDriverId);
-
-            return driverKey is null ? null : ToStintFrame(RoomId, driverKey, frame);
-        }
-    }
-
-    /// <summary>
-    /// The most recent tyre readings for a driver, for a viewer that has just focused them.
-    /// </summary>
-    public StintFrameMessage? LatestStintFor(string driverKey)
+    /// <remarks>
+    /// These are sent about once a second. Without this, a viewer would look at empty panels for
+    /// that long and read them as "no damage" or "no tyre data" rather than "not known yet".
+    /// </remarks>
+    public IReadOnlyList<CarFrameMessage> LatestCarFramesFor(string driverKey)
     {
         ArgumentNullException.ThrowIfNull(driverKey);
 
         lock (_gate)
         {
-            foreach (var state in _publishers.Values)
-            {
-                if (state.Stint is not { } frame)
-                {
-                    continue;
-                }
-
-                string? key = LocalDriverKeyFor(state, frame.SimDriverId);
-
-                if (string.Equals(key, driverKey, StringComparison.Ordinal))
-                {
-                    return ToStintFrame(RoomId, driverKey, frame);
-                }
-            }
-
-            return null;
-        }
-    }
-
-    /// <summary>
-    /// The most recent extras document for a driver, for a viewer that has just focused them.
-    /// </summary>
-    public SlowFrameMessage? LatestSlowFrameFor(string driverKey)
-    {
-        ArgumentNullException.ThrowIfNull(driverKey);
-
-        lock (_gate)
-        {
-            foreach (var state in _publishers.Values)
-            {
-                if (state.SlowFrame is not { } frame)
-                {
-                    continue;
-                }
-
-                string? key = LocalDriverKeyFor(state, frame.SimDriverId);
-
-                if (string.Equals(key, driverKey, StringComparison.Ordinal))
-                {
-                    return new SlowFrameMessage(RoomId, driverKey, frame.CapturedAtUtc, frame.Sample, frame.OperatingWindows);
-                }
-            }
-
-            return null;
+            return
+            [
+                .. _publishers.Values
+                    .SelectMany(state => state.LatestCar.Values
+                        .Where(frame => LocalDriverKeyFor(state, frame.SimDriverId) == driverKey))
+                    .DistinctBy(frame => frame.Rate)
+                    .Select(frame => ToMessage(driverKey, frame)),
+            ];
         }
     }
 
@@ -634,15 +543,14 @@ public sealed class LiveRoom
     /// <param name="state">The publisher, whose session announcement carries the local identity.</param>
     /// <param name="frameSimDriverId">
     /// The identity on the frame being attached, where there is one. Preferred over the announced
-    /// identity because a self or extras frame is captured from the local car on every poll,
+    /// identity because a car frame is captured from the local car on every poll,
     /// whereas the announcement is the considered answer to "who am I" made once at session start —
     /// so a frame that names a driver is the more current of the two. Pass <see langword="null"/>
     /// when asking about the publisher rather than about a particular frame.
     /// </param>
     /// <remarks>
-    /// The single place a publisher's local car becomes a driver key, so that the focus stream, the
-    /// extras channel and the <see cref="LiveDataTier.Self"/> marking cannot disagree about which
-    /// row a publisher owns — three answers to one question is three chances to be the odd one out.
+    /// The single place a publisher's local car becomes a driver key, so that the car frames and
+    /// the <see cref="LiveDataTier.Self"/> marking cannot disagree about which row a publisher owns.
     /// </remarks>
     private static string? LocalDriverKeyFor(LivePublisherState state, string? frameSimDriverId)
     {
@@ -654,68 +562,8 @@ public sealed class LiveRoom
             session?.PlayerName);
     }
 
-    private static FocusFrameMessage ToFocusFrame(string roomId, string driverKey, LiveSelfFrame frame) => new(
-        roomId,
-        driverKey,
-        frame.CapturedAtUtc,
-        frame.SimulationTime,
-        frame.LapNumber,
-        frame.Sector,
-        frame.TrackPositionFraction,
-        frame.Speed,
-        frame.Throttle,
-        frame.Brake,
-        frame.Clutch,
-        frame.Steering,
-        frame.Gear,
-        frame.EngineRpm,
-        frame.FuelLeft,
-        ToWheelArray(frame.BrakePressure),
-        frame.AbsSetting,
-        frame.AbsActive,
-        frame.TractionControlSetting,
-        frame.TractionControlActive,
-        frame.BrakeBias);
-
-    private static StintFrameMessage ToStintFrame(string roomId, string driverKey, LiveStintFrame frame) => new(
-        roomId,
-        driverKey,
-        frame.CapturedAtUtc,
-        ToWheelArray(frame.TyrePressure),
-        ToWheelArray(frame.TyreWear),
-        ToTreadArray(frame.TyreTemperature));
-
-    /// <summary>
-    /// Flattens per-wheel values into the platform's FL, FR, RL, RR order.
-    /// </summary>
-    /// <remarks>
-    /// An array rather than four named properties because the browser renders these as a set — a
-    /// tyre diagram indexes them, it does not read them one at a time — and because the order is
-    /// already the platform's convention everywhere else.
-    /// </remarks>
-    private static IReadOnlyList<float?> ToWheelArray(LiveWheelValues values) =>
-        [values.FrontLeft, values.FrontRight, values.RearLeft, values.RearRight];
-
-    /// <summary>
-    /// Flattens per-tyre tread temperatures into the same FL, FR, RL, RR order.
-    /// </summary>
-    /// <remarks>
-    /// The publish and view records are separate types carrying identical members, so this is a
-    /// rename rather than a translation — the same arrangement every other field on this frame has,
-    /// and the reason the two contracts can move independently at all.
-    /// </remarks>
-    private static IReadOnlyList<TreadTemperatures> ToTreadArray(LiveTyreTemperatures values) =>
-        [
-            ToTread(values.FrontLeft),
-            ToTread(values.FrontRight),
-            ToTread(values.RearLeft),
-            ToTread(values.RearRight),
-        ];
-
-    private static TreadTemperatures ToTread(LiveTreadTemperatures tread) => new(
-        tread.Inner,
-        tread.Middle,
-        tread.Outer);
+    private CarFrameMessage ToMessage(string driverKey, LiveCarFrame frame) =>
+        new(RoomId, driverKey, frame.CapturedAtUtc, frame.Rate, frame.Payload);
 }
 
 /// <summary>
@@ -789,17 +637,10 @@ internal sealed class LivePublisherState(LivePublisherIdentity identity)
     public SessionStandings? Standings { get; set; }
 
     /// <summary>
-    /// This publisher's most recent simulator-specific document, or null before the first arrives.
+    /// The last medium and slow frame this publisher sent, for a viewer that focuses mid-session.
+    /// See <see cref="LiveRoom.LatestCarFramesFor"/>.
     /// </summary>
-    /// <remarks>
-    /// Retained rather than forwarded and forgotten, so a viewer focusing a driver is answered from
-    /// what the hub holds instead of waiting out an extras interval. At roughly 1 Hz that wait is a
-    /// second of an empty damage panel, which reads as "no damage" rather than "not known yet".
-    /// </remarks>
-    public LiveSlowFrame? SlowFrame { get; set; }
-
-    /// <summary>The last tyre readings this publisher sent, for a viewer that focuses mid-stint.</summary>
-    public LiveStintFrame? Stint { get; set; }
+    public Dictionary<LiveRate, LiveCarFrame> LatestCar { get; } = [];
 
     /// <summary>
     /// Server time <see cref="Standings"/> arrived.
