@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { formatLapTime, formatSessionType } from '../../shared/format/format';
 import type { StoredLap, StoredLapSamples, StoredSession } from '../../shared/history/contracts';
 import { fetchLapTelemetry, ReadApiError } from '../../shared/history/client';
-import { StoredLapChart } from './StoredLapChart';
+import { LAP_CHART_CHANNELS, StoredLapChart } from './StoredLapChart';
 
 interface StoredSessionViewProps {
   session: StoredSession;
@@ -72,7 +72,7 @@ export function StoredSessionView({ session, laps, sampledLapNumbers }: StoredSe
     // later one's and chart the wrong lap.
     const controller = new AbortController();
 
-    fetchLapTelemetry(session.sessionId, selected, controller.signal)
+    fetchLapTelemetry(session.sessionId, selected, LAP_CHART_CHANNELS, controller.signal)
       .then((lap) => {
         if (!controller.signal.aborted) {
           setLoaded(lap);

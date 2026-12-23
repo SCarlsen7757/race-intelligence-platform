@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Persistence.Core.Entities;
+using RaceIntelligence.Persistence.RaceRoom.Configurations;
+using RaceIntelligence.RaceRoom.Telemetry;
 
 namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 
@@ -56,24 +58,29 @@ public sealed class SessionReadRepository(RaceRoomDbContext db) : ISessionReader
     /// of an endurance stint — and the row is a handful of numbers. Paging it would be machinery for
     /// a size it does not reach.
     /// </remarks>
-    public async Task<IReadOnlyList<LapInfo>> ListLapsAsync(Guid sessionId, CancellationToken ct = default) =>
-        await db.Laps
+    public async Task<IReadOnlyList<LapInfo>> ListLapsAsync(Guid sessionId, CancellationToken ct = default)
+    {
+        var rows = await db.Laps
             .AsNoTracking()
             .Where(l => l.SessionId == sessionId)
             .OrderBy(l => l.LapNumber)
-            .Select(l => new LapInfo
-            {
-                SessionId = l.SessionId,
-                LapNumber = l.LapNumber,
-                LapTime = l.LapTime,
-                FuelUsed = l.FuelUsed,
-                AverageSpeed = l.AvgSpeed,
-                MaxSpeed = l.MaxSpeed,
-                QualityScore = l.QualityScore,
-                IsValid = l.IsValid,
-            })
+            .Select(l => new { Lap = l, FuelUsed = EF.Property<float?>(l, LapConfiguration.FuelUsed) })
             .ToListAsync(ct)
             .ConfigureAwait(false);
+
+        return
+        [
+            .. rows.Select(row => new LapInfo
+            {
+                SessionId = row.Lap.SessionId,
+                LapNumber = row.Lap.LapNumber,
+                LapTime = row.Lap.LapTime,
+                QualityScore = row.Lap.QualityScore,
+                IsValid = row.Lap.IsValid,
+                Details = row.FuelUsed is null ? null : RaceRoomDetails.ToJson(new RaceRoomLapDetails(row.FuelUsed)),
+            }),
+        ];
+    }
 
     private Expression<Func<Session, StoredSession>> Projection() => s => new StoredSession
     {
@@ -86,8 +93,7 @@ public sealed class SessionReadRepository(RaceRoomDbContext db) : ISessionReader
         LayoutName = s.TrackLayout == null ? null : s.TrackLayout.Name,
         CarName = s.Car == null ? null : s.Car.Name,
         SessionType = s.SessionType,
-        FuelUsageRate = s.FuelUsageRate,
-        TyreWearRate = s.TyreWearRate,
+        Details = s.Details,
         LapCount = s.Laps.Count,
         SampleCount = db.TelemetrySamples.Count(t => t.SessionId == s.Id),
     };

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using RaceIntelligence.Core.Capabilities;
 using RaceIntelligence.Core.Games;
 using RaceIntelligence.Core.Sessions;
@@ -12,7 +13,7 @@ public static class SessionInfoFactory
         SessionId = sessionId ?? Guid.NewGuid(),
         GameVersion = new GameVersionIdentity
         {
-            Game = WellKnownGames.RaceRoom,
+            Game = new GameIdentity("fake", "Fake Simulator"),
             GameVersion = "1.2.3.4",
             ApiVersionMajor = 3,
             ApiVersionMinor = 5,
@@ -25,12 +26,8 @@ public static class SessionInfoFactory
         SessionType = SessionType.Practice,
         StartedAtUtc = startedAtUtc ?? DateTimeOffset.UtcNow,
         PlayerName = "Test Driver",
-        // Distinct non-default values on purpose. FuelUsageRate and TyreWearRate are both int? and
-        // are passed positionally by CollectorRequestMapper, so equal values here would let the two
-        // be swapped without any test noticing — see CollectorRequestMapperTests.
         SimDriverId = "sim-driver-4711",
         CarName = "Test Car",
-        FuelUsageRate = 2,
-        TyreWearRate = 3,
+        Details = JsonElement.Parse("""{"wind":"north"}"""),
     };
 }

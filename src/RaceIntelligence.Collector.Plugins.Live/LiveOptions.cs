@@ -79,8 +79,7 @@ public sealed class LiveOptions
     /// Slower again than <see cref="StandingsInterval"/>. The document costs nothing extra to
     /// produce, since the sample already carries it, but the dashboard parses JSON to read it and
     /// the values inside move on the scale of a race — damage after contact, push-to-pass once a
-    /// lap. With this plugin switched off nothing implements <see cref="ISlowChannelObserver"/> and the
-    /// connector is told not to publish extras at all.
+    /// lap.
     /// </remarks>
     [Range(typeof(TimeSpan), "00:00:00.020", "00:01:00")]
     public TimeSpan SlowChannelInterval { get; init; } = TimeSpan.FromSeconds(1);

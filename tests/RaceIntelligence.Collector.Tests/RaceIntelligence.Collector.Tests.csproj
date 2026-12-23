@@ -10,12 +10,22 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\RaceIntelligence.Collector\RaceIntelligence.Collector.csproj" />
+    <ProjectReference Include="..\..\src\RaceIntelligence.Collector.Plugins.Ingest\RaceIntelligence.Collector.Plugins.Ingest.csproj" />
+    <ProjectReference Include="..\..\src\RaceIntelligence.Collector.Plugins.Live\RaceIntelligence.Collector.Plugins.Live.csproj" />
+    <ProjectReference Include="..\..\src\RaceIntelligence.Ingest.Api\RaceIntelligence.Ingest.Api.csproj" />
     <ProjectReference Include="..\RaceIntelligence.Collector.TestSupport\RaceIntelligence.Collector.TestSupport.csproj" />
+  </ItemGroup>
+
+  <!-- The configuration a collector ships with. The file rather than the project, because these are
+       tests of shared code. -->
+  <ItemGroup>
+    <None Include="..\..\src\RaceIntelligence.Collector.RaceRoom\appsettings.json" Link="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

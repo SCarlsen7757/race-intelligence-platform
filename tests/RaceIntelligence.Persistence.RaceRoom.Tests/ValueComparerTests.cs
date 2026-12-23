@@ -22,10 +22,9 @@ public sealed class ValueComparerTests(PostgresFixture fixture)
         }
 
         await using var db = fixture.CreateContext();
-        var sessionId = await SampleFactory.CreateSessionAsync(db, SampleFactory.NonTrivialExtras());
+        var sessionId = await SampleFactory.CreateSessionAsync(db, SampleFactory.NonTrivialDetails());
 
-        // Only the session carries jsonb now: a telemetry sample's extras and tyre_temperature are
-        // typed columns since #109, so there is nothing on that table for a comparer to get wrong.
+        // Only the session carries jsonb.
         _ = await Ef.SingleAsync(db.Sessions, s => s.Id == sessionId);
 
         db.ChangeTracker.HasChanges().ShouldBeFalse(

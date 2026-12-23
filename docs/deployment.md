@@ -168,7 +168,7 @@ repository problem and is a stale layer.
 Publish it once:
 
 ```powershell
-dotnet publish src/RaceIntelligence.Collector -c Release -o C:\race-collector
+dotnet publish src/RaceIntelligence.Collector.RaceRoom -c Release -o C:\race-collector
 ```
 
 Then run it with the server's addresses. Use the **published exe**, not `dotnet run`:
@@ -183,7 +183,7 @@ $env:Collector__Ingest__ApiKey  = "<INGEST_API_KEY from the server .env>"
 $env:Collector__Live__BaseUrl   = "http://<server-lan-ip>:5044/"
 $env:Collector__Live__ApiKey    = "<LIVE_API_KEY from the server .env>"
 
-C:\race-collector\RaceIntelligence.Collector.exe --live
+C:\race-collector\RaceIntelligence.Collector.RaceRoom.exe --live
 ```
 
 ### A collector on another network
@@ -196,7 +196,7 @@ $env:Collector__Ingest__ApiKey  = "<this driver's own key>"
 $env:Collector__Live__BaseUrl   = "https://race-api.<domain>/"
 $env:Collector__Live__ApiKey    = "<LIVE_API_KEY from the server .env>"
 
-C:\race-collector\RaceIntelligence.Collector.exe --live
+C:\race-collector\RaceIntelligence.Collector.RaceRoom.exe --live
 ```
 
 Three things differ, and each has bitten somebody:

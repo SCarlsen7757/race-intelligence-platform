@@ -1,6 +1,7 @@
 using RaceIntelligence.Connectors.RaceRoom.Interop;
 using RaceIntelligence.Connectors.RaceRoom.Tests.Support;
 using RaceIntelligence.Core.Sessions;
+using RaceIntelligence.RaceRoom.Telemetry;
 using Shouldly;
 
 namespace RaceIntelligence.Connectors.RaceRoom.Tests;
@@ -57,19 +58,19 @@ public class R3ETelemetryMapperLapInfoTests
     [Fact]
     public void FuelUsed_NegativeSentinel_MapsToNull()
     {
-        MapLap(b => b.Configure((ref R3ESharedRaw raw) => raw.FuelPerLap = -1f)).FuelUsed.ShouldBeNull();
+        MapLap(b => b.Configure((ref R3ESharedRaw raw) => raw.FuelPerLap = -1f)).FuelUsed().ShouldBeNull();
     }
 
     [Fact]
     public void FuelUsed_Zero_MapsToZero_NotNull()
     {
-        MapLap(b => b.Configure((ref R3ESharedRaw raw) => raw.FuelPerLap = 0f)).FuelUsed.ShouldBe(0f);
+        MapLap(b => b.Configure((ref R3ESharedRaw raw) => raw.FuelPerLap = 0f)).FuelUsed().ShouldBe(0f);
     }
 
     [Fact]
     public void FuelUsed_PositiveValue_PassesThrough()
     {
-        MapLap(b => b.Configure((ref R3ESharedRaw raw) => raw.FuelPerLap = 2.75f)).FuelUsed.ShouldBe(2.75f);
+        MapLap(b => b.Configure((ref R3ESharedRaw raw) => raw.FuelPerLap = 2.75f)).FuelUsed().ShouldBe(2.75f);
     }
 
     [Theory]
@@ -86,9 +87,7 @@ public class R3ETelemetryMapperLapInfoTests
     {
         var lap = MapLap(b => b.WithPreviousLap(90f, prevLapValid: 1));
 
-        // Not exposed by the shared memory API, and the collector performs no analysis.
-        lap.AverageSpeed.ShouldBeNull();
-        lap.MaxSpeed.ShouldBeNull();
+        // The collector performs no analysis.
         lap.QualityScore.ShouldBeNull();
     }
 
@@ -105,7 +104,12 @@ public class R3ETelemetryMapperLapInfoTests
 
         lap.LapNumber.ShouldBe(2);
         lap.LapTime.ShouldBeNull();
-        lap.FuelUsed.ShouldBeNull();
+        lap.FuelUsed().ShouldBeNull();
         lap.IsValid.ShouldBeFalse("an unverifiable lap must not be presented to analysis as a valid one.");
     }
+}
+
+file static class LapDetails
+{
+    public static float? FuelUsed(this LapInfo lap) => RaceRoomDetails.FromJson<RaceRoomLapDetails>(lap.Details)?.FuelUsed;
 }

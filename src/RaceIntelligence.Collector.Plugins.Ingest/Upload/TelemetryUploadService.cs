@@ -6,25 +6,24 @@ using RaceIntelligence.Collector.Abstractions.Buffering;
 using RaceIntelligence.Collector.Abstractions.Telemetry;
 using RaceIntelligence.Collector.Plugins.Ingest.Mapping;
 using RaceIntelligence.Core.Sessions;
+using RaceIntelligence.Core.Telemetry;
 using RaceIntelligence.Ingest.Contracts;
 using RaceIntelligence.Ingest.Contracts.Telemetry;
-using RaceIntelligence.RaceRoom.Telemetry;
 
 namespace RaceIntelligence.Collector.Plugins.Ingest.Upload;
 
 /// <summary>One reader orders session registration, samples, laps and completion off the poll loop.</summary>
-public sealed class TelemetryUploadService(
-    ITelemetryBuffer buffer,
+public sealed class TelemetryUploadService<TSample>(
+    ITelemetryBuffer<TSample> buffer,
     IIngestClient ingestClient,
     IOptions<IngestOptions> options,
     TimeProvider timeProvider,
-    ILogger<TelemetryUploadService> logger) : BackgroundService
+    ILogger<TelemetryUploadService<TSample>> logger) : BackgroundService
+    where TSample : class, ITelemetrySample
 {
-    private readonly List<RaceRoomTelemetrySample> _samples = [with(options.Value.MaxBatchSize)];
-    private readonly Dictionary<(Corner, int?), OperatingWindow> _windows = [];
+    private readonly List<TSample> _samples = [with(options.Value.MaxBatchSize)];
     private Guid? _sessionId;
     private bool _registrationRejected;
-    private bool _newWindows;
     private CancellationTokenSource? _deadline;
 
     // A repeatable 500 can be specific to the payload. Allow another 1+2+4+8+16 seconds
@@ -33,7 +32,7 @@ public sealed class TelemetryUploadService(
 
     // StopAsync runs concurrently with the reader. Publish a snapshot instead of inspecting
     // its mutable batch from the shutdown thread.
-    private sealed record PendingWrite(string Operation, Guid SessionId, int Samples = 0, int Windows = 0);
+    private sealed record PendingWrite(string Operation, Guid SessionId, int Samples = 0);
     private volatile PendingWrite? _pendingWrite;
 
     public override async Task StopAsync(CancellationToken cancellationToken)
@@ -54,9 +53,9 @@ public sealed class TelemetryUploadService(
         {
             var pending = _pendingWrite;
             logger.LogWarning(
-                "Archive drain timed out with {Count} queued items. Unconfirmed write: {Operation} for {SessionId}, {Samples} samples and {Windows} operating windows.",
+                "Archive drain timed out with {Count} queued items. Unconfirmed write: {Operation} for {SessionId}, {Samples} samples.",
                 buffer.Metrics.CurrentDepth, pending?.Operation ?? "none", pending?.SessionId,
-                pending?.Samples ?? 0, pending?.Windows ?? 0);
+                pending?.Samples ?? 0);
         }
         finally
         {
@@ -102,23 +101,20 @@ public sealed class TelemetryUploadService(
         }
     }
 
-    private async Task ProcessAsync(ArchiveItem item, CancellationToken ct)
+    private async Task ProcessAsync(ArchiveItem<TSample> item, CancellationToken ct)
     {
         var id = item switch
         {
             SessionInfo session => session.SessionId,
             LapInfo lap => lap.SessionId,
             SessionEnded end => end.SessionId,
-            SlowChannelsUpdated slow => slow.Sample.SessionId,
-            RaceRoomTelemetrySample sample => sample.SessionId,
+            TSample sample => sample.SessionId,
             null => throw new InvalidOperationException("Empty archive item."),
         };
 
         if (_sessionId != id)
         {
             await FlushAsync(ct).ConfigureAwait(false);
-            _windows.Clear();
-            _newWindows = false;
             _sessionId = id;
             _registrationRejected = false;
         }
@@ -139,20 +135,12 @@ public sealed class TelemetryUploadService(
 
         switch (item)
         {
-            case RaceRoomTelemetrySample sample:
+            case TSample sample:
                 _samples.Add(sample);
                 if (_samples.Count >= options.Value.MaxBatchSize)
                 {
                     await FlushAsync(ct).ConfigureAwait(false);
                     return;
-                }
-                break;
-            case SlowChannelsUpdated slow:
-                // Keep the first reading for each compound, even if a pit stop falls inside
-                // one batch. The keys live only until the next session boundary.
-                foreach (var window in slow.OperatingWindows)
-                {
-                    _newWindows |= _windows.TryAdd((window.Corner, window.Compound), window);
                 }
                 break;
             case LapInfo lap:
@@ -164,13 +152,11 @@ public sealed class TelemetryUploadService(
                 await FlushAsync(ct).ConfigureAwait(false);
                 await SendAsync(new("session end", id), () => ingestClient.UpdateSessionAsync(id,
                     CollectorRequestMapper.ToSessionEndedRequest(end.OccurredAtUtc), ct), ct).ConfigureAwait(false);
-                _windows.Clear();
-                _newWindows = false;
                 _sessionId = null;
                 return;
         }
 
-        if (_deadline is null && (_samples.Count > 0 || _newWindows))
+        if (_deadline is null && _samples.Count > 0)
         {
             _deadline = new CancellationTokenSource(options.Value.MaxBatchAge, timeProvider);
         }
@@ -210,8 +196,8 @@ public sealed class TelemetryUploadService(
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            logger.LogError(ex, "Archive write failed for {SessionId}. Skipping {Operation} ({Samples} samples, {Windows} operating windows).",
-                write.SessionId, write.Operation, write.Samples, write.Windows);
+            logger.LogError(ex, "Archive write failed for {SessionId}. Skipping {Operation} ({Samples} samples).",
+                write.SessionId, write.Operation, write.Samples);
             return false;
         }
         finally
@@ -233,18 +219,15 @@ public sealed class TelemetryUploadService(
     {
         _deadline?.Dispose();
         _deadline = null;
-        if (_sessionId is not { } id || (_samples.Count == 0 && !_newWindows))
+        if (_sessionId is not { } id || _samples.Count == 0)
         {
             return;
         }
 
-        var request = new TelemetryBatchRequest(
-            SchemaVersion.Current, id,
-            _samples.Count == 0 ? 0 : _samples[0].SequenceNumber,
-            _samples.Count == 0 ? 0 : _samples[^1].SequenceNumber,
-            [.. _samples], [.. _windows.Values]);
+        var request = new TelemetryBatchRequest<TSample>(
+            SchemaVersion.Current, id, _samples[0].SequenceNumber, _samples[^1].SequenceNumber, [.. _samples]);
 
-        var write = new PendingWrite("telemetry batch", id, request.Samples.Count, request.OperatingWindows.Count);
+        var write = new PendingWrite("telemetry batch", id, request.Samples.Count);
         await SendAsync(write, async () =>
         {
             var result = await ingestClient.UploadTelemetryBatchAsync(id, request, ct).ConfigureAwait(false);
@@ -252,7 +235,6 @@ public sealed class TelemetryUploadService(
                 id, result.Accepted, result.Duplicates);
         }, ct).ConfigureAwait(false);
 
-        _newWindows = false;
         _samples.Clear();
     }
 }

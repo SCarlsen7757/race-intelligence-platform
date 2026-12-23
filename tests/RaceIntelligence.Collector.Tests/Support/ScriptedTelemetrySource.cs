@@ -2,16 +2,16 @@ using System.Runtime.CompilerServices;
 using RaceIntelligence.Core.Capabilities;
 using RaceIntelligence.Core.Games;
 using RaceIntelligence.Collector.Abstractions.Telemetry;
-using RaceIntelligence.RaceRoom.Telemetry;
+using RaceIntelligence.Collector.TestSupport;
 
 namespace RaceIntelligence.Collector.Tests.Support;
 
 /// <summary>
-/// Fake <see cref="ITelemetrySource"/> that yields a fixed, caller-supplied sequence of events and
+/// Fake <see cref="ITelemetrySource{TSample}"/> that yields a fixed, caller-supplied sequence of events and
 /// then idles (honoring cancellation) — simulates a connected source with nothing further to report
 /// until the test tears the hosted service down.
 /// </summary>
-internal sealed class ScriptedTelemetrySource(IReadOnlyList<TelemetryEvent> events) : ITelemetrySource
+internal sealed class ScriptedTelemetrySource(IReadOnlyList<TelemetryEvent<FakeSample>> events) : ITelemetrySource<FakeSample>
 {
     public GameVersionIdentity? Version => null;
 
@@ -27,7 +27,7 @@ internal sealed class ScriptedTelemetrySource(IReadOnlyList<TelemetryEvent> even
 
     private int _yieldedEventCount;
 
-    public async IAsyncEnumerable<TelemetryEvent> ReadAllAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
+    public async IAsyncEnumerable<TelemetryEvent<FakeSample>> ReadAllAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         foreach (var telemetryEvent in events)
         {

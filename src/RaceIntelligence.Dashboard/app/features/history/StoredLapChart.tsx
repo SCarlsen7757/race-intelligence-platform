@@ -4,6 +4,15 @@ import { TRACE_COLOURS } from '../focus/traceColours';
 import type { StoredSample } from '../../shared/history/contracts';
 import { StaticChartSource } from '../../shared/history/staticSource';
 
+/** The channels this chart draws, which whoever loads its samples has to ask for. */
+export const LAP_CHART_CHANNELS = ['throttle', 'brake', 'speed'] as const;
+
+/** A channel's value, or `undefined` when the simulator did not report it. */
+function numeric(sample: StoredSample, channel: (typeof LAP_CHART_CHANNELS)[number]) {
+  const value = sample.channels[channel];
+  return typeof value === 'number' ? value : undefined;
+}
+
 interface StoredLapChartProps {
   samples: readonly StoredSample[];
 }
@@ -28,9 +37,9 @@ export function StoredLapChart({ samples }: StoredLapChartProps) {
   const sources = useMemo(
     () =>
       StaticChartSource.fromSamples(samples, {
-        throttle: (s) => s.throttle,
-        brake: (s) => s.brake,
-        speed: (s) => s.speed,
+        throttle: (s) => numeric(s, 'throttle'),
+        brake: (s) => numeric(s, 'brake'),
+        speed: (s) => numeric(s, 'speed'),
       }),
     [samples],
   );

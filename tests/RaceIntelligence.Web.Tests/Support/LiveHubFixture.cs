@@ -1,3 +1,4 @@
+using RaceIntelligence.Collector.Plugins.Live.Tests.Support;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;

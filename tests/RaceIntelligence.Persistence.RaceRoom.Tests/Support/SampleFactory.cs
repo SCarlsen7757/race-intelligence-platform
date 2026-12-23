@@ -34,7 +34,7 @@ internal static class SampleFactory
     public static GameVersionIdentity UniqueGameVersion(string? connectorVersion = null) =>
         new()
         {
-            Game = WellKnownGames.RaceRoom,
+            Game = RaceRoomGame.Identity,
             GameVersion = "1.2.3",
             ApiVersionMajor = 1,
             ApiVersionMinor = 0,
@@ -42,7 +42,7 @@ internal static class SampleFactory
         };
 
     /// <summary>Persists a game version and a session that references it, returning the session id.</summary>
-    public static async Task<Guid> CreateSessionAsync(RaceRoomDbContext db, JsonElement? extras = null)
+    public static async Task<Guid> CreateSessionAsync(RaceRoomDbContext db, JsonElement? details = null)
     {
         var repo = new GameVersionRepository(db);
         var version = await repo.ResolveOrCreateAsync(UniqueGameVersion()).ConfigureAwait(false);
@@ -54,7 +54,7 @@ internal static class SampleFactory
             SessionType = SessionType.Race,
             Capabilities = SimCapabilities.TyreWear | SimCapabilities.TyrePressure,
             SchemaVersion = 1,
-            Extras = extras ?? EmptyObject(),
+            Details = details,
             StartedAt = DateTimeOffset.UtcNow,
         };
 
@@ -63,14 +63,8 @@ internal static class SampleFactory
         return session.Id;
     }
 
-    /// <summary>An empty JSON object, the neutral value for session <c>Extras</c> in tests that don't care about its contents.</summary>
-    public static JsonElement EmptyObject() => JsonDocument.Parse("{}").RootElement;
-
-    /// <summary>The same neutral value for telemetry-sample <c>Extras</c>, which is raw JSON text.</summary>
-    public const string EmptyObjectText = "{}";
-
-    /// <summary>A non-trivial JSON object for jsonb round-trip assertions: nested object, array, numbers, bool, null.</summary>
-    public const string NonTrivialExtrasText =
+    /// <summary>Nested object, array, numbers, bool, null.</summary>
+    public static JsonElement NonTrivialDetails() => JsonElement.Parse(
         """
         {
             "pushToPass": { "available": true, "usesRemaining": 5 },
@@ -78,11 +72,7 @@ internal static class SampleFactory
             "correctionFactor": 1.0625,
             "note": null
         }
-        """;
-
-    /// <inheritdoc cref="NonTrivialExtrasText"/>
-    /// <remarks>Element form, for session <c>Extras</c>, which is still a <see cref="JsonElement"/>.</remarks>
-    public static JsonElement NonTrivialExtras() => JsonDocument.Parse(NonTrivialExtrasText).RootElement;
+        """);
 
     /// <summary>Builds a telemetry sample for <paramref name="sessionId"/> at <paramref name="sequenceNumber"/>.</summary>
     /// <remarks>
@@ -178,14 +168,14 @@ internal static class SampleFactory
     /// number also share that sample's primary key — required for the bulk writer's duplicate
     /// detection to be exercised meaningfully across overlapping batches in tests.
     /// </summary>
-    public static IReadOnlyList<RaceRoomTelemetrySample> TelemetryBatch(Guid sessionId, int count, long startSequence = 0, DateTimeOffset? anchor = null)
+    public static IReadOnlyList<RaceRoomReading> TelemetryBatch(Guid sessionId, int count, long startSequence = 0, DateTimeOffset? anchor = null)
     {
         var start = anchor ?? DateTimeOffset.UtcNow;
-        var samples = new List<RaceRoomTelemetrySample>(count);
+        var samples = new List<RaceRoomReading>(count);
         for (var i = 0; i < count; i++)
         {
             var sequenceNumber = startSequence + i;
-            samples.Add(TelemetrySample(sessionId, sequenceNumber, start.AddMilliseconds(sequenceNumber * 20)));
+            samples.Add(new RaceRoomReading(TelemetrySample(sessionId, sequenceNumber, start.AddMilliseconds(sequenceNumber * 20))));
         }
 
         return samples;

@@ -1,3 +1,5 @@
+using System.Text.Json;
+using RaceIntelligence.RaceRoom.Telemetry;
 using System.Net;
 using RaceIntelligence.Ingest.Api.Tests.Support;
 using RaceIntelligence.Ingest.Contracts;
@@ -15,7 +17,7 @@ public sealed class RecordLapTests(AspireAppFixture fixture)
         var session = DtoFactory.SessionCreateRequest();
         (await fixture.PostAsync("/api/v1/sessions", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
         var path = $"/api/v1/sessions/{session.SessionId}/laps";
-        var lap = new LapCompletedRequest(SchemaVersion.Current, 1, null, null, null, null, true);
+        var lap = new LapCompletedRequest(SchemaVersion.Current, 1, null, true, Details: null);
         var responses = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => fixture.PostAsync(path, lap)));
         foreach (var response in responses)
         {
@@ -29,7 +31,7 @@ public sealed class RecordLapTests(AspireAppFixture fixture)
         var key = ("id", (object?)session.SessionId);
         (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM laps WHERE session_id = @id", key)).ShouldBe(1);
         await IngestTestRequests.ScalarAsync(db, "UPDATE laps SET quality_score = 0.75 WHERE session_id = @id RETURNING quality_score", key);
-        using var updated = await fixture.PostAsync(path, lap with { FuelUsed = 2f, IsValid = false });
+        using var updated = await fixture.PostAsync(path, lap with { Details = RaceRoomDetails.ToJson(new RaceRoomLapDetails(2f)), IsValid = false });
         updated.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await IngestTestRequests.CountAsync(db, """
             SELECT count(*) FROM laps WHERE session_id = @id AND quality_score = 0.75
@@ -45,7 +47,7 @@ public sealed class RecordLapTests(AspireAppFixture fixture)
             Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
         }
 
-        var lap = new LapCompletedRequest(SchemaVersion.Current, 1, TimeSpan.FromMinutes(1.5), 2f, 40f, 60f, true);
+        var lap = new LapCompletedRequest(SchemaVersion.Current, 1, TimeSpan.FromMinutes(1.5), true, Details: null);
 
         var response = await fixture.PostAsync($"/api/v1/sessions/{Guid.CreateVersion7()}/laps", lap);
 
@@ -63,12 +65,26 @@ public sealed class RecordLapTests(AspireAppFixture fixture)
         var session = DtoFactory.SessionCreateRequest();
         (await fixture.PostAsync("/api/v1/sessions", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        var lap = new LapCompletedRequest(SchemaVersion.Current, 1, TimeSpan.FromMinutes(1.5), 2f, 40f, 60f, true);
+        var lap = new LapCompletedRequest(SchemaVersion.Current, 1, TimeSpan.FromMinutes(1.5), true, Details: null);
         var firstLap = await fixture.PostAsync($"/api/v1/sessions/{session.SessionId}/laps", lap);
         firstLap.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         var updatedLap = lap with { LapTime = TimeSpan.FromMinutes(1.4) };
         var secondLap = await fixture.PostAsync($"/api/v1/sessions/{session.SessionId}/laps", updatedLap);
         secondLap.StatusCode.ShouldBe(HttpStatusCode.OK, "re-submitting the same lap number must upsert, not error");
+    }
+
+    [Fact]
+    public async Task Details_the_simulator_cannot_read_are_a_400()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable.");
+        var session = DtoFactory.SessionCreateRequest();
+        (await fixture.PostAsync("/api/v1/sessions", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var lap = new LapCompletedRequest(SchemaVersion.Current, 1, null, true, JsonElement.Parse("""{"fuelUsed":"lots"}"""));
+
+        using var response = await fixture.PostAsync($"/api/v1/sessions/{session.SessionId}/laps", lap);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain("fuelUsed");
     }
 }

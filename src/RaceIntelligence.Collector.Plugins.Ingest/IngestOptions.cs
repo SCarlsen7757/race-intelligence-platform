@@ -12,7 +12,10 @@ namespace RaceIntelligence.Collector.Plugins.Ingest;
 public sealed class IngestOptions
 {
     /// <summary>The configuration section this type binds to.</summary>
-    public const string SectionName = $"{CollectorOptions.SectionName}:{IngestPlugin.PluginId}";
+    public const string SectionName = $"{CollectorOptions.SectionName}:{PluginId}";
+
+    /// <summary>The plugin's id, and the name of its configuration block under <c>Collector</c>.</summary>
+    public const string PluginId = "Ingest";
 
     /// <summary>
     /// Whether to archive telemetry at all. Default: <see langword="true"/> — permanent storage is
@@ -48,7 +51,7 @@ public sealed class IngestOptions
 
     /// <summary>
     /// How the buffer behaves once <see cref="BufferCapacity"/> is reached. See
-    /// <see cref="Buffering.ChannelTelemetryBuffer"/> for the <see cref="BoundedChannelFullMode.Wait"/>
+    /// <see cref="Buffering.ChannelTelemetryBuffer{TSample}"/> for the <see cref="BoundedChannelFullMode.Wait"/>
     /// vs. <see cref="BoundedChannelFullMode.DropWrite"/> trade-off. Default: <see cref="BoundedChannelFullMode.DropWrite"/>.
     /// </summary>
     public BoundedChannelFullMode BufferFullMode { get; init; } = BoundedChannelFullMode.DropWrite;
@@ -60,7 +63,7 @@ public sealed class IngestOptions
     public int MaxBatchSize { get; init; } = 500;
 
     /// <summary>
-    /// Maximum time a batch is allowed to sit open before <see cref="Upload.TelemetryUploadService"/>
+    /// Maximum time a batch is allowed to sit open before <see cref="Upload.TelemetryUploadService{TSample}"/>
     /// flushes it, regardless of size — guarantees a slow-filling batch still uploads promptly.
     /// </summary>
     [Range(typeof(TimeSpan), "00:00:00.100", "00:01:00")]

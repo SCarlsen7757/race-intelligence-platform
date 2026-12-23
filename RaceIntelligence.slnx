@@ -10,7 +10,7 @@
   </Folder>
   <Folder Name="/Hosts/">
     <Project Path="src/RaceIntelligence.AppHost/RaceIntelligence.AppHost.csproj" />
-    <Project Path="src/RaceIntelligence.Collector/RaceIntelligence.Collector.csproj" />
+    <Project Path="src/RaceIntelligence.Collector.RaceRoom/RaceIntelligence.Collector.RaceRoom.csproj" />
     <Project Path="src/RaceIntelligence.Identity.Api/RaceIntelligence.Identity.Api.csproj" />
     <Project Path="src/RaceIntelligence.Ingest.RaceRoom/RaceIntelligence.Ingest.RaceRoom.csproj" />
     <Project Path="src/RaceIntelligence.Read.RaceRoom/RaceIntelligence.Read.RaceRoom.csproj" />
@@ -27,6 +27,7 @@
     <Project Path="src/RaceIntelligence.Read.Api/RaceIntelligence.Read.Api.csproj" />
   </Folder>
   <Folder Name="/Shared/">
+    <Project Path="src/RaceIntelligence.Collector/RaceIntelligence.Collector.csproj" />
     <Project Path="src/RaceIntelligence.Collector.Abstractions/RaceIntelligence.Collector.Abstractions.csproj" />
     <Project Path="src/RaceIntelligence.Ingest.Contracts/RaceIntelligence.Ingest.Contracts.csproj" />
     <Project Path="src/RaceIntelligence.Live.Contracts/RaceIntelligence.Live.Contracts.csproj" />

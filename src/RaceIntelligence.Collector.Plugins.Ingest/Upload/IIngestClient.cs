@@ -1,3 +1,4 @@
+using RaceIntelligence.Core.Telemetry;
 using RaceIntelligence.Ingest.Contracts;
 using RaceIntelligence.Ingest.Contracts.Telemetry;
 
@@ -31,5 +32,6 @@ public interface IIngestClient
     /// Uploads a batch of raw telemetry samples (<c>POST /api/v1/sessions/{id}/telemetry:batch</c>),
     /// MessagePack-encoded for the hot path.
     /// </summary>
-    Task<TelemetryBatchResponse> UploadTelemetryBatchAsync(Guid sessionId, TelemetryBatchRequest batch, CancellationToken cancellationToken = default);
+    Task<TelemetryBatchResponse> UploadTelemetryBatchAsync<TSample>(Guid sessionId, TelemetryBatchRequest<TSample> batch, CancellationToken cancellationToken = default)
+        where TSample : class, ITelemetrySample;
 }

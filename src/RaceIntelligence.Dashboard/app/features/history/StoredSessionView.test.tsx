@@ -3,7 +3,10 @@ import { expect, it, vi } from 'vitest';
 import * as client from '../../shared/history/client';
 import { StoredSessionView } from './StoredSessionView';
 
-vi.mock('./StoredLapChart', () => ({ StoredLapChart: () => <div>Telemetry chart</div> }));
+vi.mock('./StoredLapChart', () => ({
+  LAP_CHART_CHANNELS: ['speed'],
+  StoredLapChart: () => <div>Telemetry chart</div>,
+}));
 
 it('shows the chart after retrying a failed lap selection', async () => {
   const fetchLap = vi

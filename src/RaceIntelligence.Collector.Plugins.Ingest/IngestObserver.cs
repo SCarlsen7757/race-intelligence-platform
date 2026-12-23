@@ -3,13 +3,14 @@ using RaceIntelligence.Collector.Abstractions;
 using RaceIntelligence.Collector.Abstractions.Buffering;
 using RaceIntelligence.Collector.Abstractions.Telemetry;
 using RaceIntelligence.Core.Sessions;
-using RaceIntelligence.RaceRoom.Telemetry;
+using RaceIntelligence.Core.Telemetry;
 
 namespace RaceIntelligence.Collector.Plugins.Ingest;
 
 /// <summary>Enqueues archive events in capture order. Only the worker performs HTTP requests.</summary>
-public sealed class IngestObserver(ITelemetryBuffer buffer, ILogger<IngestObserver> logger)
-    : ISessionObserver, ISampleObserver, ISlowChannelObserver
+public sealed class IngestObserver<TSample>(ITelemetryBuffer<TSample> buffer, ILogger<IngestObserver<TSample>> logger)
+    : ISessionObserver, ISampleObserver<TSample>
+    where TSample : class, ITelemetrySample
 {
     // A very long outage can fill even the reserved control slots. Retain the current
     // session locally until the worker has its registration ahead of any dependent items.
@@ -75,7 +76,7 @@ public sealed class IngestObserver(ITelemetryBuffer buffer, ILogger<IngestObserv
         return ValueTask.CompletedTask;
     }
 
-    public void OnSample(RaceRoomTelemetrySample sample, CancellationToken cancellationToken)
+    public void OnSample(TSample sample, CancellationToken cancellationToken)
     {
         if (_activeSessionId == sample.SessionId && TryQueueRegistration(cancellationToken))
         {
@@ -84,21 +85,4 @@ public sealed class IngestObserver(ITelemetryBuffer buffer, ILogger<IngestObserv
     }
 
     public void OnSampleStreamCompleted() => buffer.Complete();
-
-    public TimeSpan SlowChannelInterval => TimeSpan.FromSeconds(1);
-
-    public void OnSlowChannels(RaceRoomTelemetrySample sample, IReadOnlyList<OperatingWindow> windows)
-    {
-        if (_activeSessionId != sample.SessionId || !TryQueueRegistration(CancellationToken.None))
-        {
-            return;
-        }
-
-        buffer.TryWrite(new SlowChannelsUpdated
-        {
-            OccurredAtUtc = sample.Timestamp,
-            Sample = sample,
-            OperatingWindows = [.. windows],
-        });
-    }
 }

@@ -51,7 +51,7 @@ public class IngestClientTests
         var handler = new FakeHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
         var client = CreateClient(handler, out var httpClient);
         var sessionId = Guid.NewGuid();
-        var request = new SessionUpdateRequest(SchemaVersion.Current, DateTimeOffset.UtcNow, null);
+        var request = new SessionUpdateRequest(SchemaVersion.Current, DateTimeOffset.UtcNow);
 
         await client.UpdateSessionAsync(sessionId, request, TestContext.Current.CancellationToken);
 
@@ -69,7 +69,7 @@ public class IngestClientTests
         var handler = new FakeHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
         var client = CreateClient(handler, out var httpClient);
         var sessionId = Guid.NewGuid();
-        var request = new LapCompletedRequest(SchemaVersion.Current, 1, TimeSpan.FromMinutes(2), 3.5f, 40f, 60f, true);
+        var request = new LapCompletedRequest(SchemaVersion.Current, 1, TimeSpan.FromMinutes(2), true, Details: null);
 
         await client.RecordLapAsync(sessionId, request, TestContext.Current.CancellationToken);
 
@@ -91,8 +91,8 @@ public class IngestClientTests
         });
         var client = CreateClient(handler, out var httpClient);
         var sessionId = Guid.NewGuid();
-        var sample = TelemetrySampleFactory.Create(sessionId, 0);
-        var batch = new TelemetryBatchRequest(SchemaVersion.Current, sessionId, 0, 0, [sample], []);
+        var sample = FakeSample.Create(sessionId, 0);
+        var batch = new TelemetryBatchRequest<FakeSample>(SchemaVersion.Current, sessionId, 0, 0, [sample]);
 
         var response = await client.UploadTelemetryBatchAsync(sessionId, batch, TestContext.Current.CancellationToken);
 
@@ -114,7 +114,7 @@ public class IngestClientTests
             Content = new StringContent("boom"),
         });
         var client = CreateClient(handler, out var httpClient);
-        var request = new LapCompletedRequest(SchemaVersion.Current, 1, null, null, null, null, true);
+        var request = new LapCompletedRequest(SchemaVersion.Current, 1, null, true, Details: null);
 
         var exception = await Should.ThrowAsync<HttpRequestException>(
             () => client.RecordLapAsync(Guid.NewGuid(), request, TestContext.Current.CancellationToken));

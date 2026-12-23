@@ -24,7 +24,7 @@ namespace RaceIntelligence.Collector.Plugins.Live;
 /// </para>
 /// </remarks>
 public sealed class LiveObserver(ILiveOutbox outbox, IOptions<LiveOptions> options, TimeProvider timeProvider)
-    : ISessionObserver, ISampleObserver, IStandingsObserver, ISlowChannelObserver
+    : ISessionObserver, ISampleObserver<RaceRoomReading>, IStandingsObserver
 {
     /// <summary>
     /// The current session's driver identity, carried so live frames for the local car can say whose
@@ -56,11 +56,14 @@ public sealed class LiveObserver(ILiveOutbox outbox, IOptions<LiveOptions> optio
     /// </remarks>
     private DateTimeOffset _lastStintAtUtc = DateTimeOffset.MinValue;
 
-    /// <inheritdoc />
-    public TimeSpan StandingsInterval => options.Value.StandingsInterval;
+    /// <summary>When the slow frame last went out. Measured the same way as <see cref="_lastStintAtUtc"/>.</summary>
+    private DateTimeOffset _lastSlowAtUtc = DateTimeOffset.MinValue;
+
+    /// <summary>The windows from the last reading that carried any, since most readings do not.</summary>
+    private IReadOnlyList<OperatingWindow> _operatingWindows = [];
 
     /// <inheritdoc />
-    public TimeSpan SlowChannelInterval => options.Value.SlowChannelInterval;
+    public TimeSpan StandingsInterval => options.Value.StandingsInterval;
 
     /// <inheritdoc />
     public ValueTask OnSessionStartedAsync(SessionInfo session, CancellationToken cancellationToken)
@@ -70,6 +73,9 @@ public sealed class LiveObserver(ILiveOutbox outbox, IOptions<LiveOptions> optio
         _currentSession = session;
         _currentSimDriverId = session.SimDriverId;
         _announcedRosterFingerprint = string.Empty;
+        _lastStintAtUtc = DateTimeOffset.MinValue;
+        _lastSlowAtUtc = DateTimeOffset.MinValue;
+        _operatingWindows = [];
 
         outbox.PublishSessionStarted(session, _announcedRosterFingerprint, rosterSize: 0);
         return ValueTask.CompletedTask;
@@ -100,27 +106,35 @@ public sealed class LiveObserver(ILiveOutbox outbox, IOptions<LiveOptions> optio
 
     /// <inheritdoc />
     /// <remarks>
-    /// Two frames come out of one sample, at two rates. The self frame goes every time; the stint
+    /// Three frames come out of one sample, at three rates. The self frame goes every time; the stint
     /// frame — the tyre channels — goes at <see cref="LiveOptions.StintInterval"/>, because a tyre
-    /// is read over a stint and sixty samples a second of one is a flat line sent expensively.
+    /// is read over a stint and sixty samples a second of one is a flat line sent expensively. Damage
+    /// and the operating windows go at <see cref="LiveOptions.SlowChannelInterval"/>.
     /// <para>
     /// The decimation is here rather than in the outbox because this is where the clock already is,
     /// and rather than at the far end because the far end is across a network: a consumer thinning
     /// the stream after it arrives has already paid for every byte it discards.
     /// </para>
     /// </remarks>
-    public void OnSample(RaceRoomTelemetrySample sample, CancellationToken cancellationToken)
+    public void OnSample(RaceRoomReading reading, CancellationToken cancellationToken)
     {
+        var sample = reading.Sample;
+        _operatingWindows = reading.OperatingWindows ?? _operatingWindows;
+
         outbox.PublishSelf(sample, _currentSimDriverId);
 
         var now = timeProvider.GetUtcNow();
-        if (now - _lastStintAtUtc < options.Value.StintInterval)
+        if (now - _lastStintAtUtc >= options.Value.StintInterval)
         {
-            return;
+            _lastStintAtUtc = now;
+            outbox.PublishStint(sample, _currentSimDriverId);
         }
 
-        _lastStintAtUtc = now;
-        outbox.PublishStint(sample, _currentSimDriverId);
+        if (now - _lastSlowAtUtc >= options.Value.SlowChannelInterval)
+        {
+            _lastSlowAtUtc = now;
+            outbox.PublishSlowChannels(sample, _operatingWindows, now, _currentSimDriverId);
+        }
     }
 
     /// <summary>
@@ -130,16 +144,6 @@ public sealed class LiveObserver(ILiveOutbox outbox, IOptions<LiveOptions> optio
     public void OnSampleStreamCompleted()
     {
     }
-
-    /// <inheritdoc />
-    /// <remarks>
-    /// The capture time is taken here rather than carried on the event, because this is the last
-    /// point that is still on the publishing machine's own clock — the same clock every other frame
-    /// this collector sends is stamped with, which is what makes a hub's latency readout mean
-    /// anything.
-    /// </remarks>
-    public void OnSlowChannels(RaceRoomTelemetrySample sample, IReadOnlyList<OperatingWindow> operatingWindows) =>
-        outbox.PublishSlowChannels(sample, operatingWindows, timeProvider.GetUtcNow(), _currentSimDriverId);
 
     /// <inheritdoc />
     public void OnStandings(SessionStandings standings)

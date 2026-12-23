@@ -48,23 +48,10 @@ public sealed class ReadContractShapeTests
     private static JsonElement Serialize<T>(T value) =>
         JsonSerializer.SerializeToElement(value, new JsonSerializerOptions(JsonSerializerDefaults.Web));
 
-    private static TelemetrySampleResponse Sample(IReadOnlyDictionary<string, object?>? channels = null) => new(
+    private static TelemetrySampleResponse Sample(IReadOnlyDictionary<string, object>? channels = null) => new(
         SequenceNumber: 7,
         TimestampUtc: DateTimeOffset.UnixEpoch,
-        SimulationTime: 12.5,
-        LapNumber: 3,
-        Sector: 2,
-        Speed: 58.5f,
-        Throttle: 0.75f,
-        Brake: null,
-        Clutch: 0.25f,
-        Steering: -0.5f,
-        Gear: 4,
-        EngineRpm: 7200f,
-        FuelLeft: 42.5f,
-        Position: 3,
-        TrackPositionFraction: 0.42f,
-        Channels: channels);
+        Channels: channels ?? new Dictionary<string, object>());
 
     [Fact]
     public void A_stored_sample_carries_the_names_the_dashboard_reads()
@@ -72,19 +59,15 @@ public sealed class ReadContractShapeTests
         var json = Serialize(Sample());
 
         PropertyNames(json).ShouldBe(
-            [
-                "sequenceNumber", "timestampUtc", "simulationTime", "lapNumber", "sector",
-                "speed", "throttle", "brake", "clutch", "steering", "gear", "engineRpm",
-                "fuelLeft", "position", "trackPositionFraction", "channels",
-            ],
+            ["sequenceNumber", "timestampUtc", "channels"],
             ignoreOrder: true);
     }
 
     [Fact]
     public void A_lap_and_its_page_carry_the_names_the_dashboard_reads()
     {
-        PropertyNames(Serialize(new LapResponse(7, 104_500, 3.2f, 55f, 71f, IsValid: true))).ShouldBe(
-            ["lapNumber", "lapTimeMs", "fuelUsed", "avgSpeed", "maxSpeed", "isValid"],
+        PropertyNames(Serialize(new LapResponse(7, 104_500, IsValid: true, Details: JsonElement.Parse("{}")))).ShouldBe(
+            ["lapNumber", "lapTimeMs", "isValid", "details"],
             ignoreOrder: true);
 
         PropertyNames(Serialize(new LapSamplesResponse(3, [Sample()]))).ShouldBe(
@@ -96,13 +79,13 @@ public sealed class ReadContractShapeTests
     }
 
     /// <summary>
-    /// The extra channels cross as a map keyed by channel name, so a caller reads back exactly the
+    /// The channels cross as a map keyed by channel name, so a caller reads back exactly the
     /// names it asked for.
     /// </summary>
     [Fact]
     public void Requested_channels_cross_under_their_own_names()
     {
-        var json = Serialize(Sample(new Dictionary<string, object?>
+        var json = Serialize(Sample(new Dictionary<string, object>
         {
             ["tyreGripFl"] = 0.97f,
             ["camberFl"] = -0.06f,

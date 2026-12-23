@@ -11,7 +11,7 @@ namespace RaceIntelligence.Collector.Abstractions;
 /// </para>
 /// <para>
 /// <b>Runs on the collect loop and must return immediately</b>, for the same reason as
-/// <see cref="ISampleObserver.OnSample"/>. The rate is lower — a snapshot every 100 ms rather than
+/// <see cref="ISampleObserver{TSample}.OnSample"/>. The rate is lower — a snapshot every 100 ms rather than
 /// every 16 — but a snapshot carries the entire field, so it is the larger of the two payloads.
 /// </para>
 /// </remarks>

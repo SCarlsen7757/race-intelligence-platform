@@ -1,5 +1,4 @@
-using RaceIntelligence.RaceRoom.Telemetry;
-using RaceIntelligence.Collector.Abstractions.Telemetry;
+using RaceIntelligence.Core.Telemetry;
 
 namespace RaceIntelligence.Collector.Abstractions;
 
@@ -17,7 +16,8 @@ namespace RaceIntelligence.Collector.Abstractions;
 /// still unpark it.
 /// </para>
 /// </remarks>
-public interface ISampleObserver
+public interface ISampleObserver<in TSample>
+    where TSample : class, ITelemetrySample
 {
     /// <summary>
     /// A telemetry sample has been read from the simulator.
@@ -27,7 +27,7 @@ public interface ISampleObserver
     /// Cancelled at shutdown. Only meaningful to an implementation that can park the loop; a plugin
     /// that merely enqueues has nothing to observe it with.
     /// </param>
-    void OnSample(RaceRoomTelemetrySample sample, CancellationToken cancellationToken);
+    void OnSample(TSample sample, CancellationToken cancellationToken);
 
     /// <summary>
     /// No further samples will arrive. Called once when the source stops, and again as shutdown

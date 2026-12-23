@@ -1,9 +1,9 @@
-using System.Text.Json;
 using RaceIntelligence.Connectors.RaceRoom.Interop;
 using RaceIntelligence.Connectors.RaceRoom.Tests.Support;
 using RaceIntelligence.Core.Capabilities;
 using RaceIntelligence.Core.Games;
 using RaceIntelligence.Core.Sessions;
+using RaceIntelligence.RaceRoom.Telemetry;
 using Shouldly;
 
 namespace RaceIntelligence.Connectors.RaceRoom.Tests;
@@ -21,7 +21,7 @@ public class R3ETelemetryMapperSessionIdentityTests
 {
     private static readonly GameVersionIdentity TestGameVersion = new()
     {
-        Game = WellKnownGames.RaceRoom,
+        Game = RaceRoomGame.Identity,
         GameVersion = "0.0.0.0",
         ApiVersionMajor = R3EVersionGate.RequiredMajor,
         ApiVersionMinor = R3EVersionGate.MinimumMinor,
@@ -149,7 +149,7 @@ public class R3ETelemetryMapperSessionIdentityTests
     /// The offline case, end to end through the mapper: no account id anywhere, but a slot.
     /// </summary>
     /// <remarks>
-    /// This is what the live hub attaches the focus and extras channels to when RaceRoom reports no
+    /// This is what the live hub attaches the focus and slow channels to when RaceRoom reports no
     /// identity, which it does for every unauthenticated session. Without it the driver's own car
     /// reaches the dashboard with no pedal inputs, no tyre data and no damage.
     /// </remarks>
@@ -178,7 +178,7 @@ public class R3ETelemetryMapperSessionIdentityTests
     {
         var session = MapSessionInfo(b => b.Configure((ref R3ESharedRaw raw) => raw.FuelUseActive = rateCode));
 
-        session.FuelUsageRate.ShouldBe(rateCode);
+        Details(session).FuelUsageRate.ShouldBe(rateCode);
     }
 
     [Theory]
@@ -190,7 +190,7 @@ public class R3ETelemetryMapperSessionIdentityTests
     {
         var session = MapSessionInfo(b => b.Configure((ref R3ESharedRaw raw) => raw.TireWearActive = rateCode));
 
-        session.TyreWearRate.ShouldBe(rateCode);
+        Details(session).TyreWearRate.ShouldBe(rateCode);
     }
 
     [Theory]
@@ -206,29 +206,12 @@ public class R3ETelemetryMapperSessionIdentityTests
             raw.FuelUseActive = fuelUsageRate;
         }));
 
-        session.TyreWearRate.ShouldBe(tyreWearRate);
-        session.FuelUsageRate.ShouldBe(fuelUsageRate);
-    }
-
-    // --- Extras: the raw values stay put; the typed fields are a projection, not a replacement. ---
-
-    [Fact]
-    public void Extras_StillCarryRawTyreWearAndFuelUseActive_AlongsideTheTypedFields()
-    {
-        var session = MapSessionInfo(b => b.Configure((ref R3ESharedRaw raw) =>
-        {
-            raw.TireWearActive = 3;
-            raw.FuelUseActive = 0;
-        }));
-
-        session.Extras.GetProperty("tireWearActive").GetInt32().ShouldBe(3);
-        session.Extras.GetProperty("fuelUseActive").GetInt32().ShouldBe(0);
-        session.TyreWearRate.ShouldBe(3);
-        session.FuelUsageRate.ShouldBe(0);
+        Details(session).TyreWearRate.ShouldBe(tyreWearRate);
+        Details(session).FuelUsageRate.ShouldBe(fuelUsageRate);
     }
 
     [Fact]
-    public void Extras_Vehicle_CarriesUserIdAndSlotId()
+    public void Details_Vehicle_CarriesUserIdAndSlotId()
     {
         var session = MapSessionInfo(b => b.Configure((ref R3ESharedRaw raw) =>
         {
@@ -236,18 +219,21 @@ public class R3ETelemetryMapperSessionIdentityTests
             raw.VehicleInfo.SlotId = 17;
         }));
 
-        JsonElement vehicle = session.Extras.GetProperty("vehicle");
-        vehicle.GetProperty("userId").GetInt32().ShouldBe(1234567);
-        vehicle.GetProperty("slotId").GetInt32().ShouldBe(17);
+        var vehicle = Details(session).Vehicle.ShouldNotBeNull();
+        vehicle.UserId.ShouldBe(1234567);
+        vehicle.SlotId.ShouldBe(17);
     }
 
     [Fact]
-    public void Extras_Vehicle_CarriesRawNonPositiveUserId_EvenWhenSimDriverIdIsNull()
+    public void Details_Vehicle_CarriesRawNonPositiveUserId_EvenWhenSimDriverIdIsNull()
     {
         // The typed field is a projection; the raw block is permanent and keeps the -1 verbatim.
         var session = MapSessionInfoWithUserIds(vehicleUserId: -1, playerUserId: -1);
 
         session.SimDriverId.ShouldBeNull();
-        session.Extras.GetProperty("vehicle").GetProperty("userId").GetInt32().ShouldBe(-1);
+        Details(session).Vehicle.ShouldNotBeNull().UserId.ShouldBe(-1);
     }
+
+    private static RaceRoomSessionDetails Details(SessionInfo session) =>
+        RaceRoomDetails.FromJson<RaceRoomSessionDetails>(session.Details).ShouldNotBeNull();
 }

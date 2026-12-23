@@ -43,7 +43,7 @@ public interface ITelemetryPlugin
     /// </summary>
     /// <remarks>
     /// Register observer implementations against the interfaces this plugin consumes
-    /// (<see cref="ISampleObserver"/> and friends) so the collect loop can resolve them, plus any
+    /// (<see cref="ISampleObserver{TSample}"/> and friends) so the collect loop can resolve them, plus any
     /// <see cref="IHostedService"/> the plugin needs for background work.
     /// </remarks>
     void Register(IHostApplicationBuilder builder);

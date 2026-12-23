@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using RaceIntelligence.Collector.Plugins.Ingest;
 using RaceIntelligence.Collector.Plugins.Ingest.Upload;
+using RaceIntelligence.Collector.TestSupport;
 using Shouldly;
 
 namespace RaceIntelligence.Collector.Plugins.Ingest.Tests;
@@ -50,7 +51,7 @@ public sealed class IngestPluginRegistrationTests
 
         var builder = Host.CreateApplicationBuilder();
         builder.Configuration.AddInMemoryCollection(Settings);
-        new IngestPlugin().Register(builder);
+        new IngestPlugin<FakeSample>().Register(builder);
         builder.Services.AddHttpClient(nameof(IIngestClient))
             .ConfigurePrimaryHttpMessageHandler(() => neverResponds);
 
@@ -80,7 +81,7 @@ public sealed class IngestPluginRegistrationTests
         var builder = Host.CreateApplicationBuilder();
         builder.Configuration.AddInMemoryCollection(Settings);
 
-        new IngestPlugin().Register(builder);
+        new IngestPlugin<FakeSample>().Register(builder);
 
         // The typed client's name is the interface name, which is what
         // AddHttpClient<TClient, TImplementation> registers it under.

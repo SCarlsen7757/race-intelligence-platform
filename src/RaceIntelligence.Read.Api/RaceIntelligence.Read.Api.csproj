@@ -3,7 +3,7 @@
   <ItemGroup>
     <!--
       A library, not a host — the same split RaceIntelligence.Ingest.Api makes, for the same reason.
-      Features depend on the session and telemetry reader contracts in Persistence.Core.
+      Features depend on the session and telemetry reader contracts in Core.
       Each simulator host registers its own readers and database context.
 
       The write side is the mirror of this project and deliberately a separate deployable: an ingest
@@ -29,7 +29,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\RaceIntelligence.Persistence.Core\RaceIntelligence.Persistence.Core.csproj" />
+    <ProjectReference Include="..\RaceIntelligence.Core\RaceIntelligence.Core.csproj" />
   </ItemGroup>
 
 </Project>

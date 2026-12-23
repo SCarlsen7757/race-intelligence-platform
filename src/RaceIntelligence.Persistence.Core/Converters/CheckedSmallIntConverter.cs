@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using RaceIntelligence.Core.Sessions;
+using RaceIntelligence.Core.Storage;
 
 namespace RaceIntelligence.Persistence.Core.Converters;
 
@@ -22,8 +23,11 @@ public static class CheckedSmallIntConverter
     /// <summary>The inclusive range of <see cref="int"/> values a <c>smallint</c> column can hold.</summary>
     public static bool IsRepresentable(int value) => value is >= short.MinValue and <= short.MaxValue;
 
-    /// <inheritdoc cref="IsRepresentable(int)"/>
-    public static bool IsRepresentable(int? value) => value is null || IsRepresentable(value.Value);
+    /// <summary>The refusal to return when <paramref name="value"/> does not fit, or null when it does.</summary>
+    public static SessionValueOutOfRange? FindOutOfRange(string field, int? value) =>
+        value is { } code && !IsRepresentable(code)
+            ? new SessionValueOutOfRange(field, code, short.MinValue, short.MaxValue)
+            : null;
 
     /// <summary>Converts an <see cref="int"/> to/from its <c>smallint</c> storage representation.</summary>
     public static readonly ValueConverter<int, short> Converter = new(

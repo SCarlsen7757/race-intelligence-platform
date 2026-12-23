@@ -1,4 +1,3 @@
-using System.Text.Json;
 using CoreSessions = RaceIntelligence.Core.Sessions;
 
 namespace RaceIntelligence.Persistence.Core.Mapping;
@@ -37,11 +36,9 @@ public static class SessionMapper
             SimCarClassId = info.SimCarClassId,
             SimManufacturerId = info.SimManufacturerId,
             SessionType = info.SessionType,
-            FuelUsageRate = info.FuelUsageRate,
-            TyreWearRate = info.TyreWearRate,
             Capabilities = info.Capabilities,
             SchemaVersion = schemaVersion,
-            Extras = info.Extras,
+            Details = info.Details,
             StartedAt = info.StartedAtUtc,
             EndedAt = info.EndedAtUtc,
         };
@@ -52,9 +49,6 @@ public static class SessionMapper
         SessionId = lap.SessionId,
         LapNumber = lap.LapNumber,
         LapTime = lap.LapTime,
-        FuelUsed = lap.FuelUsed,
-        AvgSpeed = lap.AverageSpeed,
-        MaxSpeed = lap.MaxSpeed,
         QualityScore = lap.QualityScore,
         IsValid = lap.IsValid,
     };

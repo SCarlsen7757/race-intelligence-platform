@@ -3,6 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RaceIntelligence.Collector.Abstractions;
+using RaceIntelligence.RaceRoom.Telemetry;
 
 namespace RaceIntelligence.Collector.Plugins.Live;
 
@@ -61,9 +62,8 @@ public sealed class LivePlugin : ITelemetryPlugin
 
         builder.Services.AddSingleton<LiveObserver>();
         builder.Services.AddSingleton<ISessionObserver>(sp => sp.GetRequiredService<LiveObserver>());
-        builder.Services.AddSingleton<ISampleObserver>(sp => sp.GetRequiredService<LiveObserver>());
+        builder.Services.AddSingleton<ISampleObserver<RaceRoomReading>>(sp => sp.GetRequiredService<LiveObserver>());
         builder.Services.AddSingleton<IStandingsObserver>(sp => sp.GetRequiredService<LiveObserver>());
-        builder.Services.AddSingleton<ISlowChannelObserver>(sp => sp.GetRequiredService<LiveObserver>());
 
         builder.Services.AddHostedService<LivePublishService>();
     }

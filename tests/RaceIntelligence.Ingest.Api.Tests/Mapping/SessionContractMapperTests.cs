@@ -1,3 +1,4 @@
+using System.Text.Json;
 using RaceIntelligence.Core.Capabilities;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Ingest.Api.Tests.Support;
@@ -33,84 +34,29 @@ public sealed class SessionContractMapperTests
     }
 
     [Fact]
-    public void ToSessionInfo_carries_the_sim_driver_id_and_both_rate_codes_through()
+    public void Details_are_passed_on_unread_and_stay_null_when_there_are_none()
     {
-        var request = DtoFactory.SessionCreateRequest() with
-        {
-            SimDriverId = "sim-driver-4711",
-            FuelUsageRate = 4,
-            TyreWearRate = 2,
-        };
+        var details = JsonElement.Parse("""{"pushToPass":true}""");
+        var session = DtoFactory.SessionCreateRequest();
+        var lap = new LapCompletedRequest(SchemaVersion.Current, 1, null, true, details);
 
-        var info = SessionContractMapper.ToSessionInfo(request);
-
-        info.SimDriverId.ShouldBe("sim-driver-4711");
-        info.FuelUsageRate.ShouldBe(4);
-        info.TyreWearRate.ShouldBe(2);
+        SessionContractMapper.ToSessionInfo(session with { Details = details }).Details.ShouldBe(details);
+        SessionContractMapper.ToSessionInfo(session with { Details = null }).Details.ShouldBeNull();
+        SessionContractMapper.ToLapInfo(session.SessionId, lap).Details.ShouldBe(details);
+        SessionContractMapper.ToLapInfo(session.SessionId, lap with { Details = null }).Details.ShouldBeNull();
     }
 
     [Theory]
-    // -1 is RaceRoom's "not available" and 0 its "switched off": both are meaningful raw codes the
-    // wire must carry through untouched, and 0 in particular must never collapse into null.
-    [InlineData(-1, -1)]
-    [InlineData(0, 0)]
-    [InlineData(0, 4)]
-    [InlineData(-1, 0)]
-    public void ToSessionInfo_preserves_sentinel_rate_codes_verbatim(int fuelUsageRate, int tyreWearRate)
-    {
-        var request = DtoFactory.SessionCreateRequest() with
-        {
-            FuelUsageRate = fuelUsageRate,
-            TyreWearRate = tyreWearRate,
-        };
-
-        var info = SessionContractMapper.ToSessionInfo(request);
-
-        info.FuelUsageRate.ShouldBe(fuelUsageRate);
-        info.TyreWearRate.ShouldBe(tyreWearRate);
-    }
-
-    [Fact]
-    public void ToSessionInfo_preserves_a_null_sim_driver_id_and_null_rates()
-    {
-        var request = DtoFactory.SessionCreateRequest() with
-        {
-            SimDriverId = null,
-            FuelUsageRate = null,
-            TyreWearRate = null,
-        };
-
-        var info = SessionContractMapper.ToSessionInfo(request);
-
-        info.SimDriverId.ShouldBeNull("a sim that reports no driver id must not gain a fabricated one");
-        info.FuelUsageRate.ShouldBeNull();
-        info.TyreWearRate.ShouldBeNull();
-    }
-
-    [Fact]
-    public void ToSessionInfo_defaults_extras_to_an_empty_object_when_json_is_null()
-    {
-        var request = DtoFactory.SessionCreateRequest() with { ExtrasJson = null };
-
-        var info = SessionContractMapper.ToSessionInfo(request);
-
-        info.Extras.GetRawText().ShouldBe("{}");
-    }
-
-    [Fact]
-    public void ToSessionInfo_parses_supplied_extras_json()
-    {
-        var request = DtoFactory.SessionCreateRequest() with { ExtrasJson = """{"pushToPass":true}""" };
-
-        var info = SessionContractMapper.ToSessionInfo(request);
-
-        info.Extras.GetProperty("pushToPass").GetBoolean().ShouldBeTrue();
-    }
+    [InlineData("sim-driver-4711")]
+    [InlineData(null)] // a sim that reports no driver id must not gain a fabricated one
+    public void ToSessionInfo_carries_the_sim_driver_id(string? simDriverId) =>
+        SessionContractMapper.ToSessionInfo(DtoFactory.SessionCreateRequest() with { SimDriverId = simDriverId })
+            .SimDriverId.ShouldBe(simDriverId);
 
     [Fact]
     public void ToLapInfo_never_accepts_a_quality_score_from_the_wire()
     {
-        var request = new LapCompletedRequest(SchemaVersion.Current, LapNumber: 3, LapTime: TimeSpan.FromMinutes(1.5), FuelUsed: 2f, AverageSpeed: 40f, MaxSpeed: 60f, IsValid: true);
+        var request = new LapCompletedRequest(SchemaVersion.Current, LapNumber: 3, LapTime: TimeSpan.FromMinutes(1.5), IsValid: true, Details: null);
         var sessionId = Guid.CreateVersion7();
 
         var lap = SessionContractMapper.ToLapInfo(sessionId, request);

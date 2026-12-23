@@ -1,6 +1,4 @@
-using System.Buffers;
 using System.Text;
-using System.Text.Json;
 using RaceIntelligence.Connectors.RaceRoom.Interop;
 using RaceIntelligence.Core.Games;
 using RaceIntelligence.Core.Capabilities;
@@ -15,12 +13,6 @@ namespace RaceIntelligence.Connectors.RaceRoom;
 /// canonical telemetry model. Pure translation — it performs no analysis, matching the collector
 /// design principle that raw telemetry collection and analysis are separate concerns.
 /// </summary>
-/// <remarks>
-/// Not allocation-free: every sample necessarily allocates a <see cref="TelemetrySample"/> and a
-/// detached <see cref="JsonElement"/> for its <c>Extras</c>. What it does avoid is allocating the
-/// machinery to produce them — the JSON scratch buffer and writer are reused across samples (see
-/// <see cref="RentExtrasWriter"/>).
-/// </remarks>
 internal static class R3ETelemetryMapper
 {
     /// <summary>
@@ -39,6 +31,9 @@ internal static class R3ETelemetryMapper
     private static float? NullIfNegative(float value) => value < 0f ? null : value;
 
     private static int? NullIfNegative(int value) => value < 0 ? null : value;
+
+    /// <summary>JSON has no NaN or infinity, and writing one throws.</summary>
+    private static float? NullIfNotFinite(float? value) => value is { } number && float.IsFinite(number) ? number : null;
 
     /// <summary>
     /// Converts RaceRoom's <c>tire_wear</c> to the canonical
@@ -514,14 +509,7 @@ internal static class R3ETelemetryMapper
             SimCarId = NullIfNegative(raw.VehicleInfo.ModelId)?.ToString(),
             SimCarClassId = NullIfNegative(raw.VehicleInfo.ClassId)?.ToString(),
             SimManufacturerId = NullIfNegative(raw.VehicleInfo.ManufacturerId)?.ToString(),
-            // Carried through raw, exactly like SessionType above, and with no sentinel filtering:
-            // RaceRoom encodes these as -1 = N/A, 0 = off, 1-4 = 1x-4x, so -1 stays -1 rather than
-            // becoming null. Turning a sim-specific rate code into a canonical multiplier is the
-            // analysis layer's job, not the collector's. The two settings are independent — a
-            // session can run accelerated tyre wear with fuel consumption switched off entirely.
-            FuelUsageRate = raw.FuelUseActive,
-            TyreWearRate = raw.TireWearActive,
-            Extras = BuildSessionExtras(in raw),
+            Details = RaceRoomDetails.ToJson(ToSessionDetails(in raw)),
         };
     }
 
@@ -829,9 +817,6 @@ internal static class R3ETelemetryMapper
                 SessionId = sessionId,
                 LapNumber = completedLapNumber,
                 LapTime = null,
-                FuelUsed = null,
-                AverageSpeed = null,
-                MaxSpeed = null,
                 // Unknown, and LapInfo.IsValid has no third state — false is the safe reading,
                 // since treating an unverifiable lap as valid would let it into analysis.
                 IsValid = false,
@@ -846,98 +831,39 @@ internal static class R3ETelemetryMapper
             // fuel_per_lap is documented as "estimation when not enough data, then max recorded
             // fuel per lap" — the closest available field to "fuel used this lap", not an exact
             // per-lap actual; the connector does no analysis so it is passed through as-is.
-            FuelUsed = NullIfNegative(raw.FuelPerLap),
-            AverageSpeed = null, // Not exposed by the shared memory API.
-            MaxSpeed = null, // Not exposed by the shared memory API.
+            Details = RaceRoomDetails.ToJson(new RaceRoomLapDetails(NullIfNotFinite(NullIfNegative(raw.FuelPerLap)))),
             IsValid = raw.PrevLapValid == 1,
         };
     }
 
     /// <summary>
-    /// Hand-written, curated subset of session-level raw fields that have no canonical
-    /// equivalent. Session-level, so it runs once per session rather than once per sample —
-    /// which is why it is still a JSON document where the sample's channels are now columns.
+    /// Carried through raw, like the session type, with no sentinel filtering: <c>-1</c> stays
+    /// <c>-1</c>. Turning a rate code into a multiplier is the analysis layer's job.
     /// </summary>
-    private static JsonElement BuildSessionExtras(in R3ESharedRaw raw)
+    private static RaceRoomSessionDetails ToSessionDetails(in R3ESharedRaw raw) => new()
     {
-        var (buffer, writer) = RentExtrasWriter();
-        WriteSessionExtras(writer, in raw);
-        return MaterializeElement(buffer, writer);
-    }
-
-    private static void WriteSessionExtras(Utf8JsonWriter writer, in R3ESharedRaw raw)
-    {
-        writer.WriteStartObject();
-
-        writer.WriteNumber("gameMode", raw.GameMode);
-        writer.WriteNumber("sessionIteration", raw.SessionIteration);
-        writer.WriteNumber("sessionLengthFormat", raw.SessionLengthFormat);
-        writer.WriteNumber("numberOfLaps", raw.NumberOfLaps);
-        writer.WriteNumber("sessionTimeDurationSeconds", raw.SessionTimeDuration);
-        writer.WriteNumber("pitWindowStart", raw.PitWindowStart);
-        writer.WriteNumber("pitWindowEnd", raw.PitWindowEnd);
-        writer.WriteNumber("tireWearActive", raw.TireWearActive);
-        writer.WriteNumber("fuelUseActive", raw.FuelUseActive);
-        writer.WriteNumber("maxIncidentPoints", raw.MaxIncidentPoints);
-        writer.WriteNumber("controlType", raw.ControlType);
-
-        writer.WriteStartObject("vehicle");
-        writer.WriteNumber("carNumber", raw.VehicleInfo.CarNumber);
-        writer.WriteNumber("classId", raw.VehicleInfo.ClassId);
-        writer.WriteNumber("modelId", raw.VehicleInfo.ModelId);
-        writer.WriteNumber("userId", raw.VehicleInfo.UserId);
-        writer.WriteNumber("slotId", raw.VehicleInfo.SlotId);
-        writer.WriteNumber("teamId", raw.VehicleInfo.TeamId);
-        writer.WriteNumber("liveryId", raw.VehicleInfo.LiveryId);
-        writer.WriteNumber("manufacturerId", raw.VehicleInfo.ManufacturerId);
-        writer.WriteNumber("engineType", raw.VehicleInfo.EngineType);
-        writer.WriteEndObject();
-
-        writer.WriteEndObject();
-    }
-
-    // One scratch buffer and one JSON writer per thread, reused for every sample. Before, each of
-    // the 60 samples per second allocated a fresh 1 KB ArrayBufferWriter and a fresh Utf8JsonWriter
-    // purely to throw them away again. Utf8JsonWriter.Reset re-targets the existing instance, and
-    // ResetWrittenCount rewinds the buffer, so the steady state allocates neither. Thread-static
-    // rather than a shared instance because that needs no lock and no lifetime management; the
-    // connector's poll loop is single-threaded, so in practice there is exactly one of each.
-    [ThreadStatic]
-    private static ArrayBufferWriter<byte>? _extrasBuffer;
-
-    [ThreadStatic]
-    private static Utf8JsonWriter? _extrasWriter;
-
-    private static (ArrayBufferWriter<byte> Buffer, Utf8JsonWriter Writer) RentExtrasWriter()
-    {
-        var buffer = _extrasBuffer ??= new ArrayBufferWriter<byte>(1024);
-        buffer.ResetWrittenCount();
-
-        var writer = _extrasWriter;
-        if (writer is null)
+        FuelUsageRate = raw.FuelUseActive,
+        TyreWearRate = raw.TireWearActive,
+        GameMode = raw.GameMode,
+        SessionIteration = raw.SessionIteration,
+        SessionLengthFormat = raw.SessionLengthFormat,
+        NumberOfLaps = raw.NumberOfLaps,
+        SessionTimeDurationSeconds = NullIfNotFinite(raw.SessionTimeDuration),
+        PitWindowStart = raw.PitWindowStart,
+        PitWindowEnd = raw.PitWindowEnd,
+        MaxIncidentPoints = raw.MaxIncidentPoints,
+        ControlType = raw.ControlType,
+        Vehicle = new RaceRoomVehicleDetails
         {
-            writer = new Utf8JsonWriter(buffer);
-            _extrasWriter = writer;
-        }
-        else
-        {
-            writer.Reset(buffer);
-        }
-
-        return (buffer, writer);
-    }
-
-    /// <summary>Turns what was just written into a detached <see cref="JsonElement"/>.</summary>
-    /// <remarks>
-    /// Session extras are still a <see cref="JsonElement"/> on <c>SessionInfo</c>, and a
-    /// <see cref="JsonElement"/> is only valid while its backing <see cref="JsonDocument"/> lives —
-    /// the clone is what detaches it from this reused buffer. Affordable here because it runs once
-    /// per session rather than once per sample.
-    /// </remarks>
-    private static JsonElement MaterializeElement(ArrayBufferWriter<byte> buffer, Utf8JsonWriter writer)
-    {
-        writer.Flush();
-        using var document = JsonDocument.Parse(buffer.WrittenMemory);
-        return document.RootElement.Clone();
-    }
+            CarNumber = raw.VehicleInfo.CarNumber,
+            ClassId = raw.VehicleInfo.ClassId,
+            ModelId = raw.VehicleInfo.ModelId,
+            UserId = raw.VehicleInfo.UserId,
+            SlotId = raw.VehicleInfo.SlotId,
+            TeamId = raw.VehicleInfo.TeamId,
+            LiveryId = raw.VehicleInfo.LiveryId,
+            ManufacturerId = raw.VehicleInfo.ManufacturerId,
+            EngineType = raw.VehicleInfo.EngineType,
+        },
+    };
 }

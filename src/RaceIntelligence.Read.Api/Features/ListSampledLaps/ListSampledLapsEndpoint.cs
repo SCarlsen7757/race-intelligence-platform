@@ -1,5 +1,4 @@
 using RaceIntelligence.Core.Storage;
-using RaceIntelligence.Persistence.Core.Repositories;
 using RaceIntelligence.Read.Api.Shared;
 
 namespace RaceIntelligence.Read.Api.Features.ListSampledLaps;

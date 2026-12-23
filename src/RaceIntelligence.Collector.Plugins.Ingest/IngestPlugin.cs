@@ -8,17 +8,16 @@ using RaceIntelligence.Collector.Abstractions;
 using RaceIntelligence.Collector.Plugins.Ingest.Buffering;
 using RaceIntelligence.Collector.Plugins.Ingest.Upload;
 using RaceIntelligence.Collector.Abstractions.Buffering;
+using RaceIntelligence.Core.Telemetry;
 
 namespace RaceIntelligence.Collector.Plugins.Ingest;
 
 /// <summary>Queues archive events in capture order for one background uploader.</summary>
-public sealed class IngestPlugin : ITelemetryPlugin
+public sealed class IngestPlugin<TSample> : ITelemetryPlugin
+    where TSample : class, ITelemetrySample
 {
-    /// <summary>The plugin's id, and the name of its configuration block under <c>Collector</c>.</summary>
-    public const string PluginId = "Ingest";
-
     /// <inheritdoc />
-    public string Id => PluginId;
+    public string Id => IngestOptions.PluginId;
 
     /// <inheritdoc />
     public void Register(IHostApplicationBuilder builder)
@@ -33,11 +32,11 @@ public sealed class IngestPlugin : ITelemetryPlugin
 
         builder.Services.AddSingleton<IValidateOptions<IngestOptions>, IngestOptionsValidator>();
 
-        builder.Services.AddSingleton<ITelemetryBuffer>(sp =>
+        builder.Services.AddSingleton<ITelemetryBuffer<TSample>>(sp =>
         {
             var options = sp.GetRequiredService<IOptions<IngestOptions>>().Value;
-            var logger = sp.GetRequiredService<ILogger<ChannelTelemetryBuffer>>();
-            return new ChannelTelemetryBuffer(options.BufferCapacity, options.BufferFullMode, logger);
+            var logger = sp.GetRequiredService<ILogger<ChannelTelemetryBuffer<TSample>>>();
+            return new ChannelTelemetryBuffer<TSample>(options.BufferCapacity, options.BufferFullMode, logger);
         });
 
         // BaseUrl may be a concrete address (standalone deployment) or a service-discovery name such
@@ -97,12 +96,11 @@ public sealed class IngestPlugin : ITelemetryPlugin
                 resilience.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(60);
             });
 
-        builder.Services.AddSingleton<IngestObserver>();
-        builder.Services.AddSingleton<ISessionObserver>(sp => sp.GetRequiredService<IngestObserver>());
-        builder.Services.AddSingleton<ISampleObserver>(sp => sp.GetRequiredService<IngestObserver>());
-        builder.Services.AddSingleton<ISlowChannelObserver>(sp => sp.GetRequiredService<IngestObserver>());
+        builder.Services.AddSingleton<IngestObserver<TSample>>();
+        builder.Services.AddSingleton<ISessionObserver>(sp => sp.GetRequiredService<IngestObserver<TSample>>());
+        builder.Services.AddSingleton<ISampleObserver<TSample>>(sp => sp.GetRequiredService<IngestObserver<TSample>>());
 
         // Register before the collector so shutdown stops the producer before draining the queue.
-        builder.Services.AddHostedService<TelemetryUploadService>();
+        builder.Services.AddHostedService<TelemetryUploadService<TSample>>();
     }
 }

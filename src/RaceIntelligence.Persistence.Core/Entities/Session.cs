@@ -6,7 +6,7 @@ namespace RaceIntelligence.Persistence.Core.Entities;
 
 /// <summary>
 /// A single telemetry-collection session: the car, track, simulator build, and capabilities that
-/// were in effect for every <see cref="Lap"/> and <see cref="TelemetrySample"/> it produced.
+/// were in effect for every <see cref="Lap"/> and sample it produced.
 /// </summary>
 /// <remarks>
 /// The persisted form of <see cref="RaceIntelligence.Core.Sessions.SessionInfo"/>. Unlike the Core
@@ -71,30 +71,9 @@ public sealed class Session
     /// than translated to its named values — the correct mapping depends on which sim produced it.
     /// A later analysis pass (which does know the sim) is expected to rewrite this to the canonical
     /// numbering. Stored as <c>smallint</c>, not a native Postgres enum — see
-    /// <see cref="TelemetrySample"/> remarks for why.
+    /// the simulator's sample entity for why.
     /// </summary>
     public SessionType SessionType { get; set; }
-
-    /// <summary>
-    /// How fast this session consumed fuel relative to real time, stored as the sim's own raw rate
-    /// code rather than a normalized multiplier — like <see cref="SessionType"/>, the encoding is
-    /// sim-specific (RaceRoom: <c>-1</c> = not available, <c>0</c> = off, <c>1</c>–<c>4</c> = 1x–4x)
-    /// and reinterpreting it belongs to a later sim-aware analysis pass. Stored as <c>smallint</c>.
-    /// <see langword="null"/> only when the source has no such concept at all.
-    /// </summary>
-    /// <remarks>
-    /// Recorded because it changes what the session's fuel data means: sessions run under different
-    /// rates are not comparable inputs to a fuel model. Independent of <see cref="TyreWearRate"/>.
-    /// </remarks>
-    public int? FuelUsageRate { get; set; }
-
-    /// <summary>
-    /// How fast this session wore tyres relative to real time, stored as the sim's own raw rate
-    /// code using the same sim-specific encoding and for the same reason as
-    /// <see cref="FuelUsageRate"/>. Independent of it — a session can run accelerated tyre wear
-    /// with fuel consumption switched off entirely. Stored as <c>smallint</c>.
-    /// </summary>
-    public int? TyreWearRate { get; set; }
 
     /// <summary>
     /// The capabilities available from this session's source, stored as the raw <see cref="ulong"/>
@@ -110,14 +89,8 @@ public sealed class Session
     /// </summary>
     public int SchemaVersion { get; set; }
 
-    // Weather and setup used to be jsonb columns here. They were NULL on every row of every
-    // session ever recorded, and always would be: RaceRoom has no dynamic weather and exports none,
-    // and it has no readable setup export in any form a connector could persist. They were not
-    // channels waiting to be captured — they were capabilities the simulator does not offer, and a
-    // column that can only ever be null documents a feature that does not exist (#109).
-
-    /// <summary>Simulator-specific session metadata with no canonical equivalent, stored as jsonb.</summary>
-    public JsonElement Extras { get; set; }
+    /// <summary>The simulator's own session details, stored as jsonb. See <see cref="SessionInfo.Details"/>.</summary>
+    public JsonElement? Details { get; set; }
 
     /// <summary>UTC time the session started.</summary>
     public DateTimeOffset StartedAt { get; set; }

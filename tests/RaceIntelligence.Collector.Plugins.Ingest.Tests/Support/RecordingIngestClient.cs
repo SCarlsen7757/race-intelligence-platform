@@ -1,6 +1,9 @@
 using RaceIntelligence.Collector.Plugins.Ingest.Upload;
+using RaceIntelligence.Collector.TestSupport;
+using RaceIntelligence.Core.Telemetry;
 using RaceIntelligence.Ingest.Contracts;
 using RaceIntelligence.Ingest.Contracts.Telemetry;
+using Shouldly;
 
 namespace RaceIntelligence.Collector.Plugins.Ingest.Tests.Support;
 
@@ -16,7 +19,7 @@ internal sealed class RecordingIngestClient(List<string>? sharedLog = null) : II
     public Func<SessionCreateRequest, CancellationToken, Task>? OnCreate { get; init; }
     public Func<CancellationToken, Task>? OnLap { get; init; }
     public Func<CancellationToken, Task>? OnUpdate { get; init; }
-    public Func<TelemetryBatchRequest, CancellationToken, Task>? OnUpload { get; init; }
+    public Func<TelemetryBatchRequest<FakeSample>, CancellationToken, Task>? OnUpload { get; init; }
 
     public List<SessionCreateRequest> CreatedSessions { get; } = [];
 
@@ -24,13 +27,13 @@ internal sealed class RecordingIngestClient(List<string>? sharedLog = null) : II
 
     public List<(Guid SessionId, LapCompletedRequest Request)> RecordedLaps { get; } = [];
 
-    public List<TelemetryBatchRequest> UploadedBatches { get; } = [];
+    public List<TelemetryBatchRequest<FakeSample>> UploadedBatches { get; } = [];
 
     /// <summary>Simulates a failure returned by the HTTP resilience pipeline.</summary>
     public Exception? FailUploadsWith { get; set; }
 
     /// <summary>Batches that were attempted while <see cref="FailUploadsWith"/> was set, in order.</summary>
-    public List<TelemetryBatchRequest> FailedUploadAttempts { get; } = [];
+    public List<TelemetryBatchRequest<FakeSample>> FailedUploadAttempts { get; } = [];
 
     public Task CreateSessionAsync(SessionCreateRequest request, CancellationToken cancellationToken = default)
     {
@@ -65,8 +68,11 @@ internal sealed class RecordingIngestClient(List<string>? sharedLog = null) : II
         return OnLap?.Invoke(cancellationToken) ?? Task.CompletedTask;
     }
 
-    public async Task<TelemetryBatchResponse> UploadTelemetryBatchAsync(Guid sessionId, TelemetryBatchRequest batch, CancellationToken cancellationToken = default)
+    public async Task<TelemetryBatchResponse> UploadTelemetryBatchAsync<TSample>(Guid sessionId, TelemetryBatchRequest<TSample> request, CancellationToken cancellationToken = default)
+        where TSample : class, ITelemetrySample
     {
+        var batch = request.ShouldBeOfType<TelemetryBatchRequest<FakeSample>>();
+
         if (FailUploadsWith is { } failure)
         {
             lock (_log)

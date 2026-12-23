@@ -1,8 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk.Worker">
-
-  <PropertyGroup>
-    <UserSecretsId>dotnet-RaceIntelligence.Collector-75b1646c-6f95-416a-8b71-ab37234ee54a</UserSecretsId>
-  </PropertyGroup>
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <InternalsVisibleTo Include="RaceIntelligence.Collector.Tests" />
@@ -16,20 +12,12 @@
   </ItemGroup>
 
   <!--
-    The collector references every plugin it can compose, which is what "config-driven composition"
-    means here: the set is fixed at build time and chosen at startup. Adding a destination is a
-    reference plus a line in Program.cs, not a rebuild of the collect loop.
-
-    It deliberately does NOT reference Ingest.Contracts or Live.Contracts. Those are each one
-    plugin's business, and keeping them out is what stops the collect loop growing a dependency on
-    where the data happens to go.
+    The collect loop and its host, for any simulator. It references no connector, no plugin and
+    neither wire contract: a simulator's own project, such as Collector.RaceRoom, brings those.
   -->
   <ItemGroup>
     <ProjectReference Include="..\RaceIntelligence.Collector.Abstractions\RaceIntelligence.Collector.Abstractions.csproj" />
-    <ProjectReference Include="..\RaceIntelligence.Collector.Plugins.Ingest\RaceIntelligence.Collector.Plugins.Ingest.csproj" />
-    <ProjectReference Include="..\RaceIntelligence.Collector.Plugins.Live\RaceIntelligence.Collector.Plugins.Live.csproj" />
     <ProjectReference Include="..\RaceIntelligence.Core\RaceIntelligence.Core.csproj" />
-    <ProjectReference Include="..\RaceIntelligence.Connectors.RaceRoom\RaceIntelligence.Connectors.RaceRoom.csproj" />
     <ProjectReference Include="..\RaceIntelligence.ServiceDefaults\RaceIntelligence.ServiceDefaults.csproj" />
   </ItemGroup>
 </Project>

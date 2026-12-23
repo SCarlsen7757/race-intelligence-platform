@@ -35,20 +35,16 @@ describe('the stored-session routes', () => {
   function samplesFor(lapNumber: number) {
     return {
       sessionId,
-      lapNumber,
-      samples: [0, 1, 2].map((i) => ({
-        sequenceNumber: i,
-        timestampUtc: new Date().toISOString(),
-        simulationTime: i * 0.1,
-        lapNumber,
-        sector: 1,
-        speed: 40 + i,
-        throttle: 1,
-        brake: 0,
-        steering: 0,
-        engineRpm: 6500,
-        fuelLeft: 40,
-      })),
+      laps: [
+        {
+          lapNumber,
+          samples: [0, 1, 2].map((i) => ({
+            sequenceNumber: i,
+            timestampUtc: new Date().toISOString(),
+            channels: { throttle: 1, brake: 0, speed: 40 + i },
+          })),
+        },
+      ],
     };
   }
 
@@ -81,7 +77,9 @@ describe('the stored-session routes', () => {
         ],
       },
       [`/api/v1/sessions/${sessionId}/telemetry/laps`]: { body: [1, 2] },
-      [`/api/v1/sessions/${sessionId}/telemetry?lap=2`]: { body: samplesFor(2) },
+      [`/api/v1/sessions/${sessionId}/telemetry?lap=2&channels=throttle,brake,speed`]: {
+        body: samplesFor(2),
+      },
     });
 
     await renderApp(`/sessions/${sessionId}`);
@@ -93,7 +91,9 @@ describe('the stored-session routes', () => {
     // A lap is selected without being asked for, so the page is never a chart-shaped hole waiting
     // for a click. Lap 2 is the fastest timed one here.
     await waitFor(() => {
-      expect(stub?.requested).toContain(`/api/v1/sessions/${sessionId}/telemetry?lap=2`);
+      expect(stub?.requested).toContain(
+        `/api/v1/sessions/${sessionId}/telemetry?lap=2&channels=throttle,brake,speed`,
+      );
     });
   });
 
@@ -110,13 +110,17 @@ describe('the stored-session routes', () => {
         ],
       },
       [`/api/v1/sessions/${sessionId}/telemetry/laps`]: { body: [1, 2, 3, 4] },
-      [`/api/v1/sessions/${sessionId}/telemetry?lap=3`]: { body: samplesFor(3) },
+      [`/api/v1/sessions/${sessionId}/telemetry?lap=3&channels=throttle,brake,speed`]: {
+        body: samplesFor(3),
+      },
     });
 
     await renderApp(`/sessions/${sessionId}`);
 
     await waitFor(() => {
-      expect(stub?.requested).toContain(`/api/v1/sessions/${sessionId}/telemetry?lap=3`);
+      expect(stub?.requested).toContain(
+        `/api/v1/sessions/${sessionId}/telemetry?lap=3&channels=throttle,brake,speed`,
+      );
     });
   });
 
@@ -125,13 +129,17 @@ describe('the stored-session routes', () => {
       [`/api/v1/sessions/${sessionId}`]: { body: storedSession },
       [`/api/v1/sessions/${sessionId}/laps`]: { body: [] },
       [`/api/v1/sessions/${sessionId}/telemetry/laps`]: { body: [5, 6] },
-      [`/api/v1/sessions/${sessionId}/telemetry?lap=5`]: { body: samplesFor(5) },
+      [`/api/v1/sessions/${sessionId}/telemetry?lap=5&channels=throttle,brake,speed`]: {
+        body: samplesFor(5),
+      },
     });
 
     await renderApp(`/sessions/${sessionId}`);
 
     await waitFor(() => {
-      expect(stub?.requested).toContain(`/api/v1/sessions/${sessionId}/telemetry?lap=5`);
+      expect(stub?.requested).toContain(
+        `/api/v1/sessions/${sessionId}/telemetry?lap=5&channels=throttle,brake,speed`,
+      );
     });
   });
 
@@ -146,13 +154,17 @@ describe('the stored-session routes', () => {
         ],
       },
       [`/api/v1/sessions/${sessionId}/telemetry/laps`]: { body: [3] },
-      [`/api/v1/sessions/${sessionId}/telemetry?lap=3`]: { body: samplesFor(3) },
+      [`/api/v1/sessions/${sessionId}/telemetry?lap=3&channels=throttle,brake,speed`]: {
+        body: samplesFor(3),
+      },
     });
 
     await renderApp(`/sessions/${sessionId}`);
 
     await waitFor(() => {
-      expect(stub?.requested).toContain(`/api/v1/sessions/${sessionId}/telemetry?lap=3`);
+      expect(stub?.requested).toContain(
+        `/api/v1/sessions/${sessionId}/telemetry?lap=3&channels=throttle,brake,speed`,
+      );
     });
   });
 
@@ -168,7 +180,9 @@ describe('the stored-session routes', () => {
         ],
       },
       [`/api/v1/sessions/${sessionId}/telemetry/laps`]: { body: [2] },
-      [`/api/v1/sessions/${sessionId}/telemetry?lap=2`]: { body: samplesFor(2) },
+      [`/api/v1/sessions/${sessionId}/telemetry?lap=2&channels=throttle,brake,speed`]: {
+        body: samplesFor(2),
+      },
     });
 
     await renderApp(`/sessions/${sessionId}`);
@@ -196,7 +210,7 @@ describe('the stored-session routes', () => {
         body: [{ lapNumber: 1, lapTimeMs: 93_250, isValid: true }],
       },
       [`/api/v1/sessions/${sessionId}/telemetry/laps`]: { body: [1] },
-      [`/api/v1/sessions/${sessionId}/telemetry?lap=1`]: {
+      [`/api/v1/sessions/${sessionId}/telemetry?lap=1&channels=throttle,brake,speed`]: {
         status: 400,
         body: {
           detail: 'That lap holds 41000 samples; this endpoint serves at most 36000 at a time.',

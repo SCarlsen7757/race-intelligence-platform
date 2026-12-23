@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using RaceIntelligence.Core.Capabilities;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
-using RaceIntelligence.Persistence.Core.Repositories;
+using RaceIntelligence.RaceRoom.Telemetry;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
 using RaceIntelligence.Persistence.RaceRoom.Tests.Support;
 using Shouldly;
@@ -44,7 +44,7 @@ public sealed class SessionWriterTests(PostgresFixture fixture)
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
-        var session = NewSession() with { TyreWearRate = short.MaxValue + 1 };
+        var session = NewSession() with { Details = RaceRoomDetails.ToJson(new RaceRoomSessionDetails { TyreWearRate = short.MaxValue + 1 }) };
 
         (await CreateAsync(session, ct)).ShouldBe(
             new SessionValueOutOfRange("TyreWearRate", short.MaxValue + 1, short.MinValue, short.MaxValue));
@@ -54,22 +54,22 @@ public sealed class SessionWriterTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task An_update_changes_only_the_values_that_are_set()
+    public async Task An_update_changes_only_the_end_time()
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
-        var session = NewSession() with { Extras = SampleFactory.NonTrivialExtras() };
+        var session = NewSession() with { Details = SampleFactory.NonTrivialDetails() };
         await CreateAsync(session, ct);
         var endedAt = session.StartedAtUtc.AddMinutes(20);
 
         await using var db = fixture.CreateContext();
-        (await new SessionWriter(db).UpdateAsync(session.SessionId, new SessionUpdate(endedAt, null), ct)).ShouldBeTrue();
-        (await new SessionWriter(db).UpdateAsync(Guid.CreateVersion7(), new SessionUpdate(endedAt, null), ct)).ShouldBeFalse();
+        (await new RaceRoomSessionWriter(db).UpdateAsync(session.SessionId, new SessionUpdate(endedAt), ct)).ShouldBeTrue();
+        (await new RaceRoomSessionWriter(db).UpdateAsync(Guid.CreateVersion7(), new SessionUpdate(endedAt), ct)).ShouldBeFalse();
 
         await using var check = fixture.CreateContext();
         var stored = await Ef.SingleAsync(check.Sessions, s => s.Id == session.SessionId, ct);
         stored.EndedAt.ShouldBe(endedAt);
-        stored.Extras.GetProperty("pushToPass").GetProperty("usesRemaining").GetInt32().ShouldBe(5);
+        stored.Details.ShouldNotBeNull().GetProperty("pushToPass").GetProperty("usesRemaining").GetInt32().ShouldBe(5);
     }
 
     [Fact]
@@ -79,13 +79,14 @@ public sealed class SessionWriterTests(PostgresFixture fixture)
         var ct = TestContext.Current.CancellationToken;
         var session = NewSession();
         await CreateAsync(session, ct);
-        var lap = new LapInfo { SessionId = session.SessionId, LapNumber = 1, LapTime = TimeSpan.FromSeconds(92.5), IsValid = true };
+        var lap = new LapInfo { SessionId = session.SessionId, LapNumber = 1, LapTime = TimeSpan.FromSeconds(92.5), IsValid = true, Details = RaceRoomDetails.ToJson(new RaceRoomLapDetails(2.5f)) };
 
         await using var db = fixture.CreateContext();
-        (await new LapWriter(db).UpsertAsync(lap, ct)).ShouldBeTrue();
+        (await new LapWriter(db).UpsertAsync(lap, ct)).Value.ShouldBeOfType<LapRecorded>();
         var reader = new SessionReadRepository(db);
 
-        (await reader.FindAsync(session.SessionId, ct)).ShouldBe(new StoredSession
+        var found = (await reader.FindAsync(session.SessionId, ct)).ShouldNotBeNull();
+        found.ShouldBe(new StoredSession
         {
             SessionId = session.SessionId,
             StartedAtUtc = session.StartedAtUtc,
@@ -95,18 +96,22 @@ public sealed class SessionWriterTests(PostgresFixture fixture)
             LayoutName = session.LayoutName,
             CarName = session.CarName,
             SessionType = session.SessionType,
-            FuelUsageRate = session.FuelUsageRate,
-            TyreWearRate = session.TyreWearRate,
+            // JsonElement compares by identity, so its content is checked below.
+            Details = found.Details,
             LapCount = 1,
             SampleCount = 0,
         });
-        (await reader.ListLapsAsync(session.SessionId, ct)).ShouldBe([lap]);
+        RaceRoomDetails.FromJson<RaceRoomSessionDetails>(found.Details)
+            .ShouldBe(new RaceRoomSessionDetails { FuelUsageRate = 1, TyreWearRate = 4 });
+        var storedLap = (await reader.ListLapsAsync(session.SessionId, ct)).ShouldHaveSingleItem();
+        storedLap.ShouldBe(lap with { Details = storedLap.Details });
+        RaceRoomDetails.FromJson<RaceRoomLapDetails>(storedLap.Details).ShouldBe(new RaceRoomLapDetails(2.5f));
     }
 
     private async Task<object?> CreateAsync(SessionInfo session, CancellationToken ct)
     {
         await using var db = fixture.CreateContext();
-        return (await new SessionWriter(db).CreateAsync(session, schemaVersion: 1, ct)).Value;
+        return (await new RaceRoomSessionWriter(db).CreateAsync(session, schemaVersion: 1, ct)).Value;
     }
 
     private static SessionInfo NewSession() => new()
@@ -123,8 +128,6 @@ public sealed class SessionWriterTests(PostgresFixture fixture)
         SimDriverId = SampleFactory.Unique("sim-driver"),
         CarName = "Test Car",
         SimCarId = SampleFactory.Unique("sim-car"),
-        FuelUsageRate = 1,
-        TyreWearRate = 4,
-        Extras = SampleFactory.EmptyObject(),
+        Details = RaceRoomDetails.ToJson(new RaceRoomSessionDetails { FuelUsageRate = 1, TyreWearRate = 4 }),
     };
 }

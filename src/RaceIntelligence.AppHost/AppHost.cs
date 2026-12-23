@@ -172,7 +172,7 @@ readApi.WithEnvironment("Read__AllowedOrigins__0", dashboard.GetEndpoint("http")
 // origin with no trailing slash, and the collector combines this base with a relative publish path
 // via Uri(Uri, string) — which replaces the last segment of a base that does not end in one. The
 // same rule is what [ServiceUrl] enforces, so without the slash the collector refuses to start.
-builder.AddDotnetProject("collector", "../RaceIntelligence.Collector/RaceIntelligence.Collector.csproj")
+builder.AddDotnetProject("collector", "../RaceIntelligence.Collector.RaceRoom/RaceIntelligence.Collector.RaceRoom.csproj")
     .WithReference(ingestApi)
     .WaitFor(ingestApi)
     .WaitFor(web)

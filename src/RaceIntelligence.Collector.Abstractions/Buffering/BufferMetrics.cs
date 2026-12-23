@@ -1,7 +1,7 @@
 namespace RaceIntelligence.Collector.Abstractions.Buffering;
 
 /// <summary>
-/// Point-in-time counters describing an <see cref="ITelemetryBuffer"/>'s throughput and health.
+/// Point-in-time counters describing an <see cref="ITelemetryBuffer{TSample}"/>'s throughput and health.
 /// </summary>
 /// <param name="TotalWritten">Total number of archive items successfully written since the buffer was created.</param>
 /// <param name="TotalRead">Total number of archive items successfully read since the buffer was created.</param>

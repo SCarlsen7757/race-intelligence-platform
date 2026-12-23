@@ -23,8 +23,12 @@ internal static class RecordLapEndpoint
         }
 
         var lap = SessionContractMapper.ToLapInfo(id, request);
-        return await writer.UpsertAsync(lap, ct).ConfigureAwait(false)
-            ? Results.Ok(new { SessionId = id, request.LapNumber })
-            : ProblemResults.SessionNotFound(id);
+        var result = await writer.UpsertAsync(lap, ct).ConfigureAwait(false);
+        return result switch
+        {
+            LapRecorded => Results.Ok(new { SessionId = id, request.LapNumber }),
+            LapSessionMissing => ProblemResults.SessionNotFound(id),
+            InvalidDetails invalid => ProblemResults.InvalidDetails(invalid.Message),
+        };
     }
 }
