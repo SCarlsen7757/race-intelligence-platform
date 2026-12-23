@@ -1,10 +1,9 @@
 /*
- * The pit wall and the panels on it, as they were before the new design. They keep their dark colours
- * whatever the theme is, because their canvases cannot follow it. Deleted together with the wall.
+ * The pit wall and the panels on it, as they were before the new design. Deleted
+ * together with the wall.
  */
 
 :root:has(.page--legacy) {
-  color-scheme: dark;
   --ground: #0b0b0e;
 
   /* GROUND is the near-neutral graphite ramp everything else is read against. It is neutral so that

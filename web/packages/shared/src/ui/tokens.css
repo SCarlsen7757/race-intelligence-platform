@@ -1,33 +1,25 @@
 /*
- * The palette, in both themes. docs/design.md says what each colour may be used for, and
+ * The palette. docs/design.md says what each colour may be used for, and
  * tokens.test.ts holds them to it.
  */
 
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
 
-  --ground: light-dark(#ffffff, #151515);
-  --surface: light-dark(#eeeeee, #212121);
-  --grid: light-dark(#dedede, #2e2e2e);
-  --rule: light-dark(#b4b4b4, #4a4a4a);
-  --ink: light-dark(#111111, #f4f4f4);
-  --muted: light-dark(#5c5c5c, #a9a9a9);
+  --ground: #151515;
+  --surface: #212121;
+  --grid: #2e2e2e;
+  --rule: #4a4a4a;
+  --ink: #f4f4f4;
+  --muted: #a9a9a9;
 
   /* Racing colours. Each has one meaning, and always comes with a sign or a word. */
-  --reference: light-dark(#6e6e6e, #a0a0a0);
-  --lost: light-dark(#966c00, #f5cf45);
-  --won: light-dark(#0a6fc2, #4aa3ff);
-  --best: light-dark(#7b2fc0, #c79fff);
+  --reference: #a0a0a0;
+  --lost: #f5cf45;
+  --won: #4aa3ff;
+  --best: #c79fff;
 
-  --error: light-dark(#b3261e, #ff9b8f);
+  --error: #ff9b8f;
 
   --condensed: 82%;
-}
-
-:root[data-theme='light'] {
-  color-scheme: light;
-}
-
-:root[data-theme='dark'] {
-  color-scheme: dark;
 }

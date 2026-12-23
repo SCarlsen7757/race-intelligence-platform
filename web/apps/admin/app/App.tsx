@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { ThemeButton } from '@race-intelligence/shared/ui/ThemeButton.tsx';
 import { api, type Account } from './api';
 import { Drivers } from './Drivers';
 import { ErrorText } from './Form';
@@ -46,7 +45,6 @@ export function App() {
           <h1 className="page__title">Race Intelligence admin</h1>
           <div className="page__end">
             <span className="page__details">{account.userName}</span>
-            <ThemeButton />
             <button
               type="button"
               className="button"

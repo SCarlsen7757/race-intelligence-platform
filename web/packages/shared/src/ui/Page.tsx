@@ -2,7 +2,6 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useConnected } from '../live/useLive';
 import { ErrorBanner } from './ErrorBanner';
-import { ThemeButton } from './ThemeButton';
 
 interface PageProps {
   title: string;
@@ -12,7 +11,7 @@ interface PageProps {
   live?: boolean;
   /** The way back to the list of sessions. Every page has it but the list itself. */
   back?: boolean;
-  /** Drawn with the old panels, which only have a dark theme. */
+  /** Drawn with the old panels and their colours. */
   legacy?: boolean;
   children: ReactNode;
 }
@@ -29,10 +28,7 @@ export function Page({ title, details, live, back = true, legacy, children }: Pa
         )}
         <h1 className="page__title">{title}</h1>
         {details !== undefined && <p className="page__details">{details}</p>}
-        <div className="page__end">
-          {live === true && <Connection />}
-          {legacy !== true && <ThemeButton />}
-        </div>
+        {live === true && <Connection />}
       </header>
 
       <ErrorBanner />
@@ -50,7 +46,7 @@ function Connection() {
   const connected = useConnected();
 
   return (
-    <div role="status">
+    <div className="page__end" role="status">
       {!connected && <p className="page__connection">Connecting to live data…</p>}
     </div>
   );

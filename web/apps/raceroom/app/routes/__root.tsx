@@ -1,7 +1,6 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { LiveProvider } from '@race-intelligence/shared/live/LiveProvider.tsx';
-import { THEME_SCRIPT } from '@race-intelligence/shared/ui/theme.ts';
 import { SimContext } from '@race-intelligence/shared/sim/sim.ts';
 import { RACEROOM } from '../sim';
 import css from '../styles.css?url';
@@ -31,10 +30,8 @@ export const Route = createRootRoute({
 
 function RootDocument({ children }: { children: ReactNode }) {
   return (
-    // The script sets an attribute here before React starts.
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en">
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <HeadContent />
       </head>
       <body>
