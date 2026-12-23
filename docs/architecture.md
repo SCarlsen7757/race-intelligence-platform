@@ -57,9 +57,9 @@ been started.
 
 ### The live path
 
-Everything above is the archive path: permanent, batched, and read long after the session. Alongside
-it runs a second path with the opposite priorities, feeding a dashboard a race engineer watches
-while the race happens.
+The upload is the archive path: permanent, batched, and read long after the session. The live view is a
+second path with the opposite priorities, feeding a dashboard a race engineer watches while the race
+happens.
 
 ```
    Gaming PC                          Home Server                     Anywhere

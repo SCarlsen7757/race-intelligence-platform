@@ -142,8 +142,15 @@ deletes** their database:
 docker compose -p race-intelligence-test down --volumes
 ```
 
-Then follow [Set up the server](#set-up-the-server) with a new `.env`, and change the four services in
-the Cloudflare tunnel to the names above.
+Then rename the old `.env`, because the script does not replace one that exists:
+
+```bash
+mv .env old.env
+sh deploy/new-env.sh
+```
+
+Copy the tunnel token and the addresses from `old.env`, and start with `docker compose up -d --build`.
+Last, change the four services in the Cloudflare tunnel to the names [above](#cloudflare-tunnel).
 
 ## Database logins
 
