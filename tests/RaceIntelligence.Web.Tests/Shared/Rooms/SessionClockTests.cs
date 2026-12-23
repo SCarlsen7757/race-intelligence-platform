@@ -110,6 +110,46 @@ public class SessionClockTests
         After(0.1, gameTime: 10.1, place: 0.14f).ShouldBe(1.4);
     }
 
+    [Fact]
+    public void A_game_whose_time_catches_up_is_not_counted_twice()
+    {
+        After(0, gameTime: 10, place: 0.10f);
+        After(1.2, gameTime: 10, place: 0.12f).ShouldBe(1.2);
+
+        After(0.1, gameTime: 11.3, place: 0.13f).ShouldBe(1.3);
+        After(0.1, gameTime: 11.4, place: 0.14f).ShouldBe(1.4);
+    }
+
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void A_time_that_is_no_number_is_no_time(double gameTime)
+    {
+        After(0, gameTime: 10);
+
+        After(0.1, gameTime).ShouldBe(0.1);
+        After(0.1, gameTime: 10.2).ShouldBe(0.2);
+        After(0.5, gameTime: 11.2).ShouldBe(1.2);
+    }
+
+    [Fact]
+    public void A_car_that_leaves_a_paused_game_does_not_move_the_time()
+    {
+        SessionStandings Of(params string[] drivers) => new()
+        {
+            SessionId = Mine,
+            CapturedAtUtc = _now,
+            SimulationTime = 10,
+            Drivers = [.. drivers.Select((id, i) =>
+                LiveDtoFactory.Standing(simDriverId: id, position: i + 1) with { TrackPositionFraction = int.Parse(id) / 10f })],
+        };
+
+        _clock.Advance(Of("1", "2", "3"), _now);
+        _clock.Advance(Of("3", "1"), _now.AddSeconds(30));
+
+        _clock.Seconds.ShouldBe(0);
+    }
+
     /// <summary>The game may write a car's place just before its time.</summary>
     [Fact]
     public void A_place_that_comes_before_its_time_counts_once()

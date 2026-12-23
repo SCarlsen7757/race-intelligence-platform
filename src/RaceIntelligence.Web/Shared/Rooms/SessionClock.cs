@@ -25,6 +25,9 @@ internal sealed class SessionClock
     private DateTimeOffset _lastAtUtc;
     private bool _stopped;
 
+    /// <summary>Seconds of the hub's time that were added while the game's stood still.</summary>
+    private double _filledIn;
+
     public double Seconds { get; private set; }
 
     /// <param name="standings">The view of the field that viewers are about to get.</param>
@@ -53,12 +56,18 @@ internal sealed class SessionClock
                 }
 
                 Seconds += passed;
+                _filledIn += passed;
+                break;
+
+            case 0:
                 break;
 
             case { } step:
                 // Backwards is a session that started again. Time waits, and goes on from there.
-                Seconds += Math.Max(0, step);
-                _stopped = _stopped && step == 0;
+                // A game that catches up all at once has part of its step added already.
+                Seconds += Math.Max(0, step >= _filledIn ? step - _filledIn : step);
+                _stopped = false;
+                _filledIn = 0;
                 break;
         }
 
@@ -68,9 +77,23 @@ internal sealed class SessionClock
 
     /// <summary>Seconds since the last view, or null when the two were not timed by the same game.</summary>
     private double? GameStep(SessionStandings standings) =>
-        _last?.SessionId == standings.SessionId ? standings.SimulationTime - _last.SimulationTime : null;
+        _last?.SessionId == standings.SessionId
+        && standings.SimulationTime - _last.SimulationTime is { } step
+        && double.IsFinite(step)
+            ? step
+            : null;
 
-    private static bool Moved(SessionStandings before, SessionStandings after) =>
-        !before.Drivers.Select(driver => driver.TrackPositionFraction)
-            .SequenceEqual(after.Drivers.Select(driver => driver.TrackPositionFraction));
+    /// <summary>Whether any car has. One that joined, left or changed position has not moved by that.</summary>
+    private static bool Moved(SessionStandings before, SessionStandings after)
+    {
+        var places = new Dictionary<string, float?>();
+        foreach (var driver in before.Drivers)
+        {
+            places[LiveTowerProjector.DriverKeyFor(driver)] = driver.TrackPositionFraction;
+        }
+
+        return after.Drivers.Any(driver =>
+            places.TryGetValue(LiveTowerProjector.DriverKeyFor(driver), out var place)
+            && place != driver.TrackPositionFraction);
+    }
 }
