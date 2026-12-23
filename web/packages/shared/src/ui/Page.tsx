@@ -9,6 +9,8 @@ interface PageProps {
   details?: ReactNode;
   /** The page shows live data, so it must tell when that stops arriving. */
   live?: boolean;
+  /** Why the live data on the page is old, although the connection works. Null while it is not. */
+  stopped?: string | null;
   /** The way back to the list of sessions. Every page has it but the list itself. */
   back?: boolean;
   /** The section of the guide that explains the page. Every page has one but the guide itself. */
@@ -25,6 +27,7 @@ export function Page({
   title,
   details,
   live,
+  stopped = null,
   back = true,
   guide,
   links,
@@ -42,7 +45,7 @@ export function Page({
         <h1 className="page__title">{title}</h1>
         {details !== undefined && <p className="page__details">{details}</p>}
         <div className="page__end">
-          {live === true && <Connection />}
+          {live === true && <Connection stopped={stopped} />}
           {links}
           {guide !== undefined && (
             <Link to="/guide" hash={guide} className="button">
@@ -63,12 +66,11 @@ export function Page({
  * Numbers that have stopped look like numbers nobody is improving, so a lost connection is said out
  * loud. A working one needs no mark.
  */
-function Connection() {
+function Connection({ stopped }: { stopped: string | null }) {
   const connected = useConnected();
+  const problem = connected ? stopped : 'Connecting to live data…';
 
   return (
-    <div role="status">
-      {!connected && <p className="page__connection">Connecting to live data…</p>}
-    </div>
+    <div role="status">{problem !== null && <p className="page__connection">{problem}</p>}</div>
   );
 }

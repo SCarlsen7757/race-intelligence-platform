@@ -7,7 +7,7 @@
   align-items: start;
 }
 
-/* What was true when the connection was lost, and not now. */
+/* What was true when the data stopped coming, and not now. */
 .race[data-stale='true'] {
   opacity: 0.45;
 }

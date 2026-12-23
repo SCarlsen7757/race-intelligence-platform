@@ -325,6 +325,29 @@ describe('the Race screen', () => {
     expect(figure('Position')).toBe('1of 2');
   });
 
+  it('says when the timing has stopped, and is still about the race when the hub has closed it', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await open();
+    await race(250);
+    const dimmed = () => document.querySelector<HTMLElement>('.race')!.dataset.stale;
+    await act(async () => vi.advanceTimersByTime(2900));
+    expect(dimmed()).toBe('false');
+
+    await act(async () => vi.advanceTimersByTime(200));
+    expect(screen.getByText('No new timing')).toBeDefined();
+    expect(dimmed()).toBe('true');
+
+    await deliver({ type: 'roomList', rooms: [] });
+    expect(screen.getByText('Session closed')).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'Spa, Grand Prix' })).toBeDefined();
+    expect(screen.getByText('Laps left')).toBeDefined();
+
+    await deliver(room(2));
+    await race(0.1);
+    expect(screen.queryByText('No new timing')).toBeNull();
+    expect(dimmed()).toBe('false');
+  });
+
   it('leads to the pit wall', async () => {
     const app = await open();
     await act(async () => screen.getByRole('link', { name: 'Pit wall' }).click());

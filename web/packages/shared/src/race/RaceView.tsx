@@ -28,6 +28,9 @@ import { TimingTable } from './TimingTable';
 
 const NO_DRIVERS: readonly string[] = [];
 
+/** Timing comes ten times a second. This is more than a short network hiccup. */
+const SILENT_AFTER_MS = 3000;
+
 /** One live session. What is on screen belongs to it, so another session starts afresh. */
 export function RaceView() {
   const { roomId } = useParams<AnyRouter, undefined, false>({ strict: false }) as {
@@ -56,6 +59,17 @@ function clockText(seconds: number): string {
   return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
 }
 
+/** Whether nothing newer than this message has come for a while. */
+function useSilent(message: unknown): boolean {
+  const [old, setOld] = useState<unknown>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => setOld(message), SILENT_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [message]);
+
+  return message !== null && old === message;
+}
+
 /** How far the race is, by the leader. */
 function progressText(rows: readonly TowerRow[], end: RaceEnd | null): string {
   const lap = (rows[0]?.completedLaps ?? 0) + 1;
@@ -71,11 +85,17 @@ function progressText(rows: readonly TowerRow[], end: RaceEnd | null): string {
 function Room({ roomId }: { roomId: string }) {
   const { store, connection } = useLive();
   const sim = useSim();
-  const room = useRooms().find((candidate) => candidate.roomId === roomId) ?? null;
+  const open = useRooms().find((candidate) => candidate.roomId === roomId) ?? null;
+  // The hub closes a session soon after the last collector has left. What it was is still true.
+  const [room, setRoom] = useState(open);
+  if (open !== null && open !== room) {
+    setRoom(open);
+  }
   const tower = useTower();
   const race = useRace();
   const state = useSessionState();
   const connected = useConnected();
+  const silent = useSilent(tower);
   const rows = tower !== null && tower.roomId === roomId ? tower.drivers : null;
   const session = state !== null && state.roomId === roomId ? state : null;
 
@@ -112,6 +132,7 @@ function Room({ roomId }: { roomId: string }) {
     );
   }
 
+  const closed = room !== null && open === null;
   const isRace = room !== null && room.sessionType === sim.raceSessionType;
   const end = isRace ? raceEnd(session?.raceLength, store.raceClock()) : null;
 
@@ -126,6 +147,7 @@ function Room({ roomId }: { roomId: string }) {
       }
       guide="race"
       live
+      stopped={closed ? 'Session closed' : silent ? 'No new timing' : null}
       links={
         <Link to="/rooms/$roomId/wall" params={{ roomId }} className="button">
           Pit wall
@@ -145,7 +167,7 @@ function Room({ roomId }: { roomId: string }) {
           isRace={isRace}
           selected={selected}
           telemetry={telemetry}
-          connected={connected}
+          stale={!connected || closed || silent}
           tab={tab}
           onTab={setTab}
           onSelect={setSelected}
@@ -163,14 +185,14 @@ interface RaceProps {
   isRace: boolean;
   selected: string;
   telemetry: boolean;
-  connected: boolean;
+  stale: boolean;
   tab: 'timing' | 'driver';
   onTab: (tab: 'timing' | 'driver') => void;
   onSelect: (driverKey: string) => void;
 }
 
 function Race(props: RaceProps) {
-  const { rows, race, session, end, isRace, selected, telemetry, connected, tab, onTab, onSelect } =
+  const { rows, race, session, end, isRace, selected, telemetry, stale, tab, onTab, onSelect } =
     props;
   const table = standings(rows, race);
   const driver = table.find(({ row }) => row.driverKey === selected);
@@ -193,7 +215,7 @@ function Race(props: RaceProps) {
   );
 
   return (
-    <div className="race" data-tab={tab} data-stale={!connected}>
+    <div className="race" data-tab={tab} data-stale={stale}>
       <div className="race__tabs">
         {(['timing', 'driver'] as const).map((name) => (
           <button

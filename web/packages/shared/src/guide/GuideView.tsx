@@ -104,6 +104,10 @@ export function GuideView() {
             <Term name="Click on a driver">
               Shows that driver on the rest of the screen. Any driver can be chosen.
             </Term>
+            <Term name="No new timing">
+              No collector has sent anything for three seconds. What is on the screen is old, and
+              dimmed.
+            </Term>
             <Term name={<b>Bold name</b>}>
               The driver runs a collector, so there is telemetry, fuel and more.
             </Term>
