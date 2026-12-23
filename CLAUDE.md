@@ -32,6 +32,18 @@ Rules:
 When the first `v1.0.0` tag exists, this section stops applying: from then on, deployed collectors
 have to keep talking to the hub, and both schema versions start stepping with real changelogs.
 
+## Shared code and game code
+
+**Shared code only contains what shared code itself reads** (ADR 0004).
+
+- Telemetry channels, live payloads, tables, analysis of channels and dashboard panels belong to one
+  game. So do values that only that game reports about a session or a lap.
+- Never add speed, engine speed, pedals, fuel or tyres to a shared type, not even as an optional
+  field. Shared code carries a game's data as a type parameter or as an unread JSON document.
+- Only projects with a game in their name, and AppHost, may reference that game. The same goes for
+  `web/packages/shared`, which never imports from an app. Tests and a lint rule check both.
+- A game's containers go in its own compose file, not in `compose.yml`.
+
 ## graphify
 
 This project uses a graphify knowledge graph — god nodes, community structure, and cross-file
@@ -68,7 +80,7 @@ Rules:
   and the read API's channel allowlist. Add or rename a channel *there*, never in the generated
   output. The writer's two lists are the reason: a binary `COPY` checks neither against the other, so
   a mismatch writes camber into ride height and reports success.
-- The database schema reaches the graph through `docs/schema.sql`, a generated DDL dump of the EF
+- The database schema reaches the graph through `docs/*-schema.sql`, generated DDL dumps of the EF
   Core migrations — the tables and their foreign keys are real nodes, so no database has to be
   running. After adding a migration, regenerate it in the same commit:
   `dotnet ef migrations script --project src/RaceIntelligence.Persistence.RaceRoom --output docs/raceroom-schema.sql`

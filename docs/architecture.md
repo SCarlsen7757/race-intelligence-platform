@@ -33,54 +33,27 @@ The important design philosophy is:
 ## High-Level Architecture
 
 ```
-                +----------------------+
-                |   Racing Simulator   |
-                | (RaceRoom, ACC, etc) |
-                +----------+-----------+
-                           |
-                     Telemetry API
-               (Shared Memory / UDP)
-                           |
-                           |
-                +----------v-----------+
-                |   Sim Connector      |
-                | (RaceRoom Client)    |
-                +----------+-----------+
-                           |
-                 Canonical Telemetry Model
-                           |
-                           |
-               +-----------v------------+
-               | Local Telemetry Buffer |
-               +-----------+------------+
-                           |
-                     Background Upload
-                           |
-                           |
-          =====================================
-                    Home Server (Proxmox)
-          =====================================
+Gaming PC, per game        Server, per game                     Server, shared
+-------------------        ----------------                     --------------
 
-                +-----------------------+
-                | PostgreSQL Database   |
-                +-----------+-----------+
-                            |
-                +-----------v-----------+
-                | Analysis Engine       |
-                +-----------+-----------+
-                            |
-                +-----------v-----------+
-                | Strategy Engine       |
-                +-----------+-----------+
-                            |
-                +-----------v-----------+
-                | Machine Learning      |
-                +-----------+-----------+
-                            |
-                +-----------v-----------+
-                | AI Race Engineer      |
-                +-----------------------+
+Simulator
+   | shared memory or UDP
+Connector
+   |
+Collector --- upload ----> Ingest API ---> own database         PostgreSQL server
+   |                       Read API  <--- own database          Identity service and admin portal
+   |                          |
+   |                       Dashboard <------------------------- Live hub
+   |                                                                ^
+   +--- live view --------------------------------------------------+
 ```
+
+Each game has its own column of services. What they share never looks inside a game's telemetry. The
+rule for what goes where, and why, is in
+[ADR 0004](decisions/0004-shared-code-and-per-game-services.md).
+
+Analysis, strategy, machine learning and the AI engineer build on the stored data. Only the first has
+been started.
 
 ### The live path
 
@@ -106,17 +79,15 @@ while the race happens.
                                                    +----------------------+
 ```
 
-The collector publishes three rates, each sized for what it carries. The tower runs at a tenth of
+The collector publishes the car at three rates, and the simulator decides what goes in each. The tower runs at a tenth of
 the focus stream's rate because positions and gaps do not change between two 60 Hz frames. The slow
 channels — damage, flags, tyre compounds, the pit window, incident points — run slower again, because
 they move on the scale of a race. In both the collector's outbox and each viewer's queue, the slow
 frame sits at the *bottom* of the priority ladder: a once-a-second message must never interrupt the
 traces a race engineer is reading.
 
-That channel used to carry the connector's own JSON document, untyped and re-parsed by every panel
-that read it, with its simulator sentinels untranslated — so a damage panel rendering `-1` said the
-car was fine when the truth was that nobody knew. Since #109 it carries the typed sample, and an
-unreported channel is simply absent.
+The hub passes a car's values on as the JSON document the simulator's connector wrote, and never reads
+them. A value the simulator does not report is absent rather than a made-up number.
 
 The two paths share only the connector that feeds them, and neither can stall the other. Three
 properties define the live one, and each is the opposite of what the archive path does:
@@ -153,55 +124,15 @@ client a lap behind reports a lap already recorded and produces nothing.
 
 ## Core Design Principles
 
-### 1. Multi-Simulator First
+### Every simulator owns its telemetry
 
-Although development starts with RaceRoom, the backend should never depend on a specific simulator.
+There is no telemetry format that all simulators are translated into. Simulators do not report the
+same things, not even speed or tyres, and a common format would force a connector to invent what its
+simulator lacks.
 
-Instead:
-
-```
-RaceRoom
-      \
-ACC
-       \
-iRacing ---> Canonical Telemetry Model
-       /
-AMS2
-     /
-LMU
-```
-
-Every simulator only needs a connector.
-
----
-
-## Canonical Telemetry Model
-
-Every connector converts simulator-specific telemetry into a common format.
-
-Example:
-
-```text
-Timestamp
-Speed
-Throttle
-Brake
-Steering
-Gear
-RPM
-Fuel
-Lap Number
-Sector
-Position
-Wheel Speeds
-Suspension Travel
-Tyre Temperatures
-Tyre Pressures
-Tyre Wear
-Track Position
-```
-
-These are the fields the analysis engine understands.
+Shared code knows a sample's session, sequence number and timestamp, and nothing else. It also knows
+the facts every session has: the track, the car, the drivers, the laps and their times, and the
+standings.
 
 ---
 
@@ -408,32 +339,18 @@ sim produced the value. When querying, note that `-1` sorts below `0`: use
 ```
 Lap Number
 Lap Time
-Fuel Used
-Average Speed
-Maximum Speed
+Valid
 Quality Score
 ```
+
+A simulator adds columns of its own. RaceRoom's is the fuel used.
 
 ---
 
 ### Telemetry
 
-High-frequency telemetry samples.
-
-Example:
-
-```
-Timestamp
-Throttle
-Brake
-Steering
-Speed
-RPM
-Fuel
-etc.
-```
-
-This is the largest table.
+High-frequency telemetry samples, with one typed column per channel the simulator reports. This is the
+largest table, and it is different for every simulator.
 
 #### Reading stored laps
 
@@ -523,7 +440,7 @@ anywhere is a **plugin**:
 Responsibilities of the collector itself:
 
 - Read simulator telemetry.
-- Convert to canonical model.
+- Turn it into that simulator's own typed sample.
 - Dispatch to whichever plugins consume each event.
 - Keep those plugins from being able to affect each other.
 
@@ -543,8 +460,8 @@ correct behaviour:
 
 One interface spanning both would force one path to adopt the other's failure mode: either the live
 path starts buffering stale frames, or the archive path starts dropping telemetry. Plugins therefore
-share only a lifecycle, and implement whichever of the four observer interfaces they consume —
-sessions, samples, standings, slow channels — each bringing its own delivery semantics.
+share only a lifecycle, and implement whichever of the observer interfaces they consume, each bringing
+its own delivery semantics.
 
 The ingest observer enqueues session registration, samples, operating ranges, laps and session
 endings in capture order. One background worker handles HTTP requests. It holds each write

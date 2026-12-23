@@ -1,0 +1,118 @@
+using DotNet.Testcontainers.Containers;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using RaceIntelligence.Core.Storage;
+using RaceIntelligence.Persistence.RaceRoom.Bulk;
+using RaceIntelligence.Persistence.RaceRoom.Repositories;
+using RaceIntelligence.Persistence.RaceRoom.Tests.Support;
+using Shouldly;
+using Testcontainers.PostgreSql;
+
+namespace RaceIntelligence.Persistence.RaceRoom.Tests;
+
+/// <summary>
+/// The logins that <c>deploy/create-database.sh</c> makes for a real server. Everywhere else in the
+/// tests the administrator is used, so a missing right would only show up after a deployment.
+/// </summary>
+public sealed class DatabaseLoginTests : IAsyncLifetime
+{
+    private const string Password = "test";
+
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:19").Build();
+    private string? _skipReason;
+
+    public async ValueTask InitializeAsync()
+    {
+        try
+        {
+            await _postgres.StartAsync();
+        }
+        catch (Exception ex)
+        {
+            _skipReason = $"Docker unavailable: {ex.Message}";
+        }
+    }
+
+    public ValueTask DisposeAsync() => _postgres.DisposeAsync();
+
+    [Fact]
+    public async Task Each_login_can_do_its_own_work_and_no_more()
+    {
+        Assert.SkipUnless(_skipReason is null, _skipReason ?? "");
+        // Twice, because it runs again on every deployment.
+        await CreateDatabaseAsync();
+        await CreateDatabaseAsync();
+        await using (var owner = Context("owner"))
+        {
+            await owner.Database.MigrateAsync();
+        }
+
+        // Everything an ingest API does, telemetry through a temporary table included.
+        await using var writer = Context("writer");
+        var sessionId = await SampleFactory.CreateSessionAsync(writer);
+        await using var source = NpgsqlDataSource.Create(ConnectionString("writer"));
+        var telemetry = new NpgsqlTelemetryWriter(source);
+        var written = await telemetry.WriteAsync(sessionId, SampleFactory.TelemetryBatch(sessionId, 5), CancellationToken.None);
+        written.Inserted.ShouldBe(5);
+        (await new RaceRoomSessionWriter(writer).UpdateAsync(sessionId, new SessionUpdate(DateTimeOffset.UtcNow), CancellationToken.None))
+            .ShouldBeTrue();
+        await ShouldBeRefusedAsync("writer", "DELETE FROM sessions");
+        await ShouldBeRefusedAsync("writer", "DROP TABLE sessions");
+
+        await using var reader = Context("reader");
+        (await new SessionReadRepository(reader).FindAsync(sessionId)).ShouldNotBeNull().SampleCount.ShouldBe(5);
+        await ShouldBeRefusedAsync("reader", "UPDATE sessions SET player_name = 'Someone else'");
+        await ShouldBeRefusedAsync("reader", "CREATE TABLE notes (id int)");
+        await ShouldBeRefusedAsync("reader", "CREATE TEMPORARY TABLE notes (id int)");
+    }
+
+    [Fact]
+    public async Task One_games_login_cannot_open_another_games_database()
+    {
+        Assert.SkipUnless(_skipReason is null, _skipReason ?? "");
+        await CreateDatabaseAsync();
+        await CreateDatabaseAsync("another-game");
+
+        var refused = await Should.ThrowAsync<PostgresException>(async () =>
+        {
+            await using var connection = new NpgsqlConnection(ConnectionString("writer", "another-game"));
+            await connection.OpenAsync();
+        });
+
+        refused.SqlState.ShouldBe(PostgresErrorCodes.InsufficientPrivilege);
+    }
+
+    private async Task CreateDatabaseAsync(string database = "raceroom")
+    {
+        var script = Path.Combine(AppContext.BaseDirectory, "create-database.sh");
+        await _postgres.CopyAsync(await File.ReadAllBytesAsync(script), "/create-database.sh");
+        var result = await _postgres.ExecAsync(
+        [
+            "env", $"DATABASE={database}", $"OWNER_PASSWORD={Password}", $"WRITER_PASSWORD={Password}", $"READER_PASSWORD={Password}",
+            "WRITER_GRANTS=SELECT, INSERT, UPDATE", $"PGUSER={PostgreSqlBuilder.DefaultUsername}", "sh", "/create-database.sh",
+        ]);
+        result.ExitCode.ShouldBe(0, result.Stderr);
+        result.Stderr.ShouldBeEmpty();
+    }
+
+    private async Task ShouldBeRefusedAsync(string login, string sql)
+    {
+        await using var source = NpgsqlDataSource.Create(ConnectionString(login));
+        await using var command = source.CreateCommand(sql);
+
+        var refused = await Should.ThrowAsync<PostgresException>(command.ExecuteNonQueryAsync());
+
+        refused.SqlState.ShouldBe(PostgresErrorCodes.InsufficientPrivilege, sql);
+    }
+
+    private RaceRoomDbContext Context(string login) =>
+        new(new DbContextOptionsBuilder<RaceRoomDbContext>().UseNpgsql(ConnectionString(login)).Options);
+
+    private string ConnectionString(string login, string database = "raceroom") =>
+        new NpgsqlConnectionStringBuilder(_postgres.GetConnectionString())
+        {
+            Database = database,
+            Username = $"raceroom_{login}",
+            Password = Password,
+        }.ConnectionString;
+}

@@ -1,0 +1,107 @@
+# What every game shares: the database server, the drivers and their keys, and the live hub. Each
+# game adds a file of its own, such as compose.raceroom.yml, and .env says which ones are used.
+#
+#   sh deploy/new-env.sh
+#   docker compose up -d --build
+#
+# docs/deployment.md has the whole guide. The images are built from this clone, because nothing is
+# released yet. The collector is not here: it reads the simulator's memory, so it runs on the
+# gaming PC.
+
+name: race-intelligence
+
+services:
+  postgres:
+    image: postgres:19
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run deploy/new-env.sh first}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    # No ports: only the containers here need the database.
+    healthcheck:
+      # Over TCP, because the temporary server that runs during the first start only has a socket.
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  identity-database:
+    image: postgres:19
+    restart: 'no'
+    entrypoint: ['sh', '/create-database.sh']
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      DATABASE: identity
+      OWNER_PASSWORD: ${IDENTITY_OWNER_PASSWORD:?set IDENTITY_OWNER_PASSWORD in .env}
+      WRITER_PASSWORD: ${IDENTITY_WRITER_PASSWORD:?set IDENTITY_WRITER_PASSWORD in .env}
+      WRITER_GRANTS: SELECT, INSERT, UPDATE, DELETE
+    volumes:
+      - ./deploy/create-database.sh:/create-database.sh:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  identity-migrate:
+    build:
+      context: .
+      dockerfile: src/RaceIntelligence.Identity.Api/Dockerfile
+      target: migrate
+    restart: 'no'
+    command:
+      - --connection
+      - Host=postgres;Database=identity;Username=identity_owner;Password=${IDENTITY_OWNER_PASSWORD}
+    depends_on:
+      identity-database:
+        condition: service_completed_successfully
+
+  # The drivers and their collector keys, and the admin portal to manage them in.
+  identity:
+    build:
+      context: .
+      dockerfile: src/RaceIntelligence.Identity.Api/Dockerfile
+      target: app
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__identity: Host=postgres;Database=identity;Username=identity_writer;Password=${IDENTITY_WRITER_PASSWORD}
+      Identity__ServiceKey: ${IDENTITY_SERVICE_KEY:?set IDENTITY_SERVICE_KEY in .env}
+    volumes:
+      - login-keys:/login-keys
+    ports:
+      # Only from the server itself, and not through the tunnel. The login needs HTTPS or
+      # localhost. docs/deployment.md shows how to reach it from another computer.
+      - '127.0.0.1:5051:8080'
+    depends_on:
+      identity-migrate:
+        condition: service_completed_successfully
+
+  # The live view of every game. Holds nothing but the sessions being driven right now. Each game's
+  # file adds the dashboard that may read from it, and the hub does not start without one.
+  hub:
+    build:
+      context: .
+      dockerfile: src/RaceIntelligence.Web/Dockerfile
+    restart: unless-stopped
+    environment:
+      Identity__BaseUrl: http://identity:8080
+      Identity__ServiceKey: ${IDENTITY_SERVICE_KEY}
+    ports:
+      # For collectors on the same network. Everyone else comes through the tunnel.
+      - '5044:8080'
+    depends_on:
+      - identity
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN-}
+
+volumes:
+  postgres-data:
+  login-keys:

@@ -5,6 +5,7 @@
 # "/bin/sh\r" and the script fails on Linux and macOS with "bad interpreter". The git hooks below
 # are run by every contributor, so this is not cosmetic.
 *.sh text eol=lf
+.env.example text eol=lf
 .githooks/* text eol=lf
 
 # The web frontends keep LF in the working tree too, not only in the index. Prettier checks line

@@ -1,79 +1,79 @@
 # Deploying the platform
 
-This describes the first real deployment: the backend in containers on a home-server VM, the
-collector on the gaming PC, and the dashboard published through a Cloudflare tunnel.
+How to run the platform on your own server, with collectors on one or more gaming PCs. For running
+everything on one computer while developing, see [development.md](development.md). The reasons behind
+the setup are in [ADR 0003](decisions/0003-deployment-topology.md) and
+[ADR 0004](decisions/0004-shared-code-and-per-game-services.md).
 
-`docs/development.md` covers running everything on one machine for development. This is the other
-half — what changes when the pieces are on different machines.
-
-The topology and the reasoning behind it are recorded in
-[ADR 0003](decisions/0003-deployment-topology.md). This file is the instructions.
-
----
-
-## The shape of it
+## What runs where
 
 ```
-Gaming PC (Windows)                Home server VM (Linux, Docker)         Anywhere
--------------------                ------------------------------         --------
-RaceRoom                           postgres                               a browser
-   | $R3E shared memory            ingest-api   :5443  --- cloudflared ---> race-ingest.<domain>
-collector  ------- LAN ---------->  live hub    :5044  --- cloudflared ---> race-api.<domain>
-   (this house)                     read-api    :5049  --- cloudflared ---> race-read.<domain>
-                                   dashboard    :3000  --- cloudflared ---> race-web.<domain>
-
-a collector on someone else's network takes the tunnel instead of the LAN arrow.
+Gaming PC (Windows)           Server (Docker)                      Browser
+-------------------           ---------------                      -------
+RaceRoom
+   | shared memory
+collector --- upload -------> raceroom-ingest     :5443
+          --- live view ----> hub                 :5044 ---------> live view
+                              raceroom-read       :5049 ---------> history
+                              raceroom-dashboard  :3000 ---------> the page itself
+                              identity            :5051            admin portal, server only
+                              postgres
 ```
 
-Three things about this are deliberate and worth reading before changing anything.
+The first four need a public address each if anyone outside your network drives or watches. A Cloudflare
+tunnel is included for that.
 
-**The collector is not containerised and never will be.** It reads a Windows named shared-memory
-block that exists only while RaceRoom is running. It belongs on the gaming PC.
+- `compose.yml` holds what every game shares: `postgres`, `identity` and `hub`.
+- `compose.raceroom.yml` holds the services that are RaceRoom's own.
+- `.env` says which files are used, and holds the addresses and passwords.
 
-**The ingest API is on the tunnel, and it took two things to get there.** Its key check is one key
-per driver, behind a rate limiter. The two blockers that remained
-after that are both already answered in the code: TLS is terminated by the tunnel, and the batch
-body is capped at 8 MB by `UploadTelemetryBatchEndpoint.cs`, enforced on `Content-Length` and again by
-lowering the request-body limit for a chunked body, so an oversized POST is refused with a 413
-before anything is buffered or decoded. What it still does not have is an origin allowlist — its
-client is a console collector that sends no `Origin` header, so there is nothing to check, which
-means the key and the limiter are its whole guard. The live hub was always the service built for
-exposure — a key per driver, an origin allowlist, and a WebSocket keep-alive that
-survives proxy idle timeouts — and the read API is published for the opposite reason: it holds no
-key at all, writes nothing, applies no migrations, and serves only GETs behind its own allowlist.
+## Set up the server
 
-**A collector in this house still uses the LAN.** Lower latency and one less thing to depend on
-mid-race. That is an optimisation available to one install, not a property of the topology — a
-collector anywhere else reaches the same two services through the tunnel.
-
-**Four hostnames, and only three of them are origins a browser uses.** The browser loads the page
-from the dashboard, opens its WebSocket straight at the hub, and fetches stored sessions from the
-read API. Routing the sockets through Node would force its event loop to re-emit every focus frame
-sixty times a second; keeping history off the hub is what lets the hub go on holding no database
-credentials. The fourth, `race-ingest.*`, is never opened by a browser at all — a collector is
-configured with it directly.
-
----
-
-## Server: first deploy
+You need Docker with Compose, and Git.
 
 ```bash
 git clone <this repo> race-intelligence
 cd race-intelligence
-cp .env.example .env
-$EDITOR .env          # every value is required; see the comments in the file
-docker compose -f compose.test.yml up --build -d
+sh deploy/new-env.sh      # creates .env with random passwords
+$EDITOR .env              # set the addresses, and the tunnel token
+docker compose up -d --build
 ```
 
-Compose brings things up in the right order on its own: PostgreSQL becomes healthy, the `migrate`
-container applies the schema and exits, and only then do the ingest and read APIs start. The read
-API waits on the migration step even though it never migrates: it does not own the schema, so
-starting before one exists would fail on its first query rather than at startup.
+Compose creates the databases, prepares their tables, and then starts the services.
 
-### Admin portal: who may upload
+### Addresses
 
-Nobody can upload until you add them. The portal answers only on the server itself, because its login
-needs HTTPS or localhost. From another computer, open an SSH tunnel and leave it running:
+All of these are what a **browser** uses, so they are the public `https://` addresses, without a slash
+at the end.
+
+| Setting | Whose address | If it is wrong |
+|---|---|---|
+| `HUB_ORIGIN` | The live hub | The dashboard opens but never connects |
+| `RACEROOM_READ_ORIGIN` | RaceRoom's read API | The history page fails to load |
+| `RACEROOM_DASHBOARD_ORIGIN` | RaceRoom's dashboard | Both of the above. The hub and the read API refuse pages from other addresses |
+
+After a change, run `docker compose up -d`. Nothing has to be built again.
+
+### Cloudflare tunnel
+
+Create a tunnel in the Zero Trust dashboard, put its token in `.env`, and add four public hostnames:
+
+| Hostname | Service |
+|---|---|
+| `race-web.<domain>` | `http://raceroom-dashboard:3000` |
+| `race-api.<domain>` | `http://hub:8080` |
+| `race-read.<domain>` | `http://raceroom-read:8080` |
+| `race-ingest.<domain>` | `http://raceroom-ingest:8080` |
+
+Do not put a Cloudflare Access login in front of `race-ingest` or `race-api`. A collector cannot sign
+in there, and its key is the protection. WebSockets work without any setting.
+
+Without a tunnel, leave `COMPOSE_PROFILES` empty in `.env`.
+
+### Add drivers
+
+Nobody can upload until you add them in the admin portal. It answers only on the server itself, because
+its login needs HTTPS or localhost. From another computer, open an SSH tunnel and leave it running:
 
 ```bash
 ssh -L 5051:localhost:5051 <user>@<server>
@@ -82,108 +82,88 @@ ssh -L 5051:localhost:5051 <user>@<server>
 Then open <http://localhost:5051>. The first visit asks for a setup code, which is in the log:
 
 ```bash
-docker compose -f compose.test.yml logs identity
+docker compose logs identity
 ```
 
-For each driver: add them, allow RaceRoom, and create a key. The key is shown once. Linking their
-RaceRoom account is optional, and marks sessions that were driven with another account.
+For each driver:
+
+1. Add them, and allow RaceRoom.
+2. Create a key and send it to them. It is shown once.
+3. If you like, link their RaceRoom account. Sessions driven with another account are then marked.
 
 If you forget the password, this prints a new one:
 
 ```bash
-docker compose -f compose.test.yml exec identity dotnet RaceIntelligence.Identity.Api.dll reset-password <name>
+docker compose exec identity dotnet RaceIntelligence.Identity.Api.dll reset-password <name>
 ```
 
-### Three settings that are easy to get wrong
+To open the portal without an SSH tunnel, put a proxy that handles HTTPS on the server. With
+[Caddy](https://caddyserver.com) installed there, this is its whole configuration:
 
-**`HUB_ORIGIN` and `READ_ORIGIN` are read by the dashboard at run time.** They are passed as
-ordinary environment variables; `server.mjs` reads them at startup and injects them into the
-document before any application script runs. The dashboard image is therefore the same everywhere
-and takes no build arguments at all. Two consequences:
+```
+race-admin.<domain> {
+    reverse_proxy localhost:5051
+}
+```
 
-- Changing either means `docker compose -f compose.test.yml up -d dashboard`, **not** a rebuild.
-- Setting neither is not an option: the dashboard refuses to start without both, rather than falling
-  back to localhost and serving a page whose every visitor opens a socket to their own machine.
-- `HUB_ORIGIN` must be the public `https://` origin of the **hub**. `web/packages/shared/src/live/hubUrl.ts`
-  derives the socket scheme from this value rather than from the page, so an `http://` origin
-  produces a `ws://` URL that browsers block as mixed content on an https page.
+Keep that address off the internet if you can. It is the one place where keys are issued.
 
-If the dashboard loads but never connects, `HUB_ORIGIN` is almost always why. If it connects but the
-History page fails to load, look at `READ_ORIGIN` instead — the two are independent, and one being
-wrong leaves the other working, which is what makes the symptom confusing. Check what the page
-actually requests in DevTools before looking anywhere else.
-
-**`DASHBOARD_ORIGIN` is compared against a browser's `Origin` header**, so it too must be the public
-address, not an internal one. It is used twice — the hub's `Live:AllowedOrigins` and the read API's
-`Read:AllowedOrigins` — and both services refuse to start if it is missing rather than defaulting to
-allowing every origin.
-
-### Cloudflare tunnel
-
-Create the tunnel in the Zero Trust dashboard, put its token in `.env`, and give it four public
-hostnames:
-
-| Hostname | Service |
-|---|---|
-| `race-web.<domain>` | `http://dashboard:3000` |
-| `race-api.<domain>` | `http://web:8080` |
-| `race-read.<domain>` | `http://read-api:8080` |
-| `race-ingest.<domain>` | `http://ingest-api:8080` |
-
-The service address is the compose service name and its container port, not the LAN-published one —
-cloudflared resolves it on the compose network. So `ingest-api:8080`, not `<server-ip>:5443`.
-
-There is deliberately no Access policy in front of `race-ingest.<domain>`. A collector is a console
-application with no browser to complete an Access login, and the collector key is the guard. Putting
-one there is an optional hardening step a deployment may choose; nothing in the application knows or
-cares which tunnel provider is in front of it.
-
-WebSockets need no special configuration. The dashboard uses the raw browser `WebSocket` API rather
-than SignalR, which cloudflared proxies natively, and the hub's 15-second keep-alive already exists
-to cover idle timeouts.
-
-### Updating
-
-**Moving from PostgreSQL 17 to 19** requires a one-time dump and restore before the usual
-update. The 19 image mounts `/var/lib/postgresql` and refuses to start with a 17 cluster on
-the existing volume. EF migrations only update the application schema.
-
-1. Pause collectors. On the old checkout, stop the APIs and save a dump outside the repo.
-   Use Bash for binary redirects. Check each command succeeds before continuing.
-
-   ```bash
-   docker compose -f compose.test.yml stop ingest-api read-api
-   docker compose -f compose.test.yml exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc raceintel' > ../raceintel-17.dump
-   docker compose -f compose.test.yml down
-   ```
-
-2. Pull the update. Set `COMPOSE_PROJECT_NAME=race-intelligence-test-pg19` in `.env` to
-   create a fresh project with an empty volume. Keep this setting for future deployments.
-   Start only PostgreSQL and restore before the application runs migrations.
-
-   ```bash
-   docker compose -f compose.test.yml up -d --wait postgres
-   docker compose -f compose.test.yml exec -T postgres sh -c 'pg_restore --exit-on-error --single-transaction -U "$POSTGRES_USER" -d raceintel' < ../raceintel-17.dump
-   ```
-
-3. Verify the restored data and run the usual update below before resuming collection.
-   Keep the dump and original volume. If the restore fails, stop the new project with
-   `docker compose -f compose.test.yml down`, return to the old checkout and restore
-   the previous project name to use the original database.
+### Update
 
 ```bash
 git pull
-docker compose -f compose.test.yml build --pull
-docker compose -f compose.test.yml up -d
+docker compose build --pull
+docker compose up -d
 ```
 
-Rebuilding runs the migration container again; it is a no-op when there is nothing to apply. If a
-change moved the hub's public hostname, rebuild the dashboard image explicitly.
+Collectors have to be updated too. Until there is a release, server and collectors must come from the
+same commit.
 
-**`--pull` matters.** `global.json` names an exact SDK, and the Dockerfiles build on the floating
-`mcr.microsoft.com/dotnet/sdk:11.0` tag. A base image cached before that tag moved forward will fail
-the restore with `Requested SDK version: 11.0.100 ... Installed SDKs: 10.0.403` — which reads as a
-repository problem and is a stale layer.
+`--pull` fetches newer base images. Without it, an old .NET image can fail the build with "Requested
+SDK version".
+
+### Start over with empty databases
+
+There is no release yet, so a change to the tables is made in the existing migration, and an existing
+database does not get it. Pull requests say when that happens. This **permanently deletes** every
+stored session, driver, key and admin login:
+
+```bash
+docker compose down --volumes
+docker compose up -d --build
+```
+
+### Moving from `compose.test.yml`
+
+That file is gone. Its containers use the same ports, so stop them first. This also **permanently
+deletes** their database:
+
+```bash
+docker compose -p race-intelligence-test down --volumes
+```
+
+Then follow [Set up the server](#set-up-the-server) with a new `.env`, and change the four services in
+the Cloudflare tunnel to the names above.
+
+## Database logins
+
+Every database has its own, and none of them can open another one:
+
+| Login | Used by | Can |
+|---|---|---|
+| `raceroom_owner` | The migrations | Change tables |
+| `raceroom_writer` | `raceroom-ingest` | Add and change rows, not delete them |
+| `raceroom_reader` | `raceroom-read` | Only read |
+| `identity_owner`, `identity_writer` | The identity service | The same, but the writer may delete |
+
+To change one of these passwords, edit `.env` and run `docker compose up -d`. The administrator's
+password, `POSTGRES_PASSWORD`, is fixed once the database exists.
+
+To look at the data yourself:
+
+```bash
+docker compose exec postgres psql -U postgres raceroom
+```
 
 ---
 
@@ -197,7 +177,7 @@ dotnet publish src/RaceIntelligence.Collector.RaceRoom -c Release -o C:\race-col
 
 Then run it with the server's addresses. Use the **published exe**, not `dotnet run`:
 `Properties/launchSettings.json` forces `DOTNET_ENVIRONMENT=Development`, which would load the
-committed development values instead of the server's real ones.
+committed development settings instead of the server's real ones.
 
 On the same LAN as the server:
 
@@ -265,21 +245,16 @@ otherwise lose every warning to a console window nobody is watching.
 
 ---
 
-## Checking a deployment
+## Check that it works
 
 ```bash
-# On the server. Empty until a collector connects, which is the correct answer.
-curl http://<server>:5044/api/v1/live/rooms
-# -> {"type":"roomList","rooms":[]}
-
-docker compose -f compose.test.yml ps -a     # migrate should show Exited (0)
-docker compose -f compose.test.yml logs -f web
+curl http://<server>:5044/api/v1/live/rooms   # {"type":"roomList","rooms":[]} until someone drives
+docker compose ps -a                          # the -database and -migrate services show Exited (0)
+docker compose logs -f hub
 ```
 
-Then start the collector with RaceRoom closed. The hub should log the publisher connecting by name,
-and the room should appear in the dashboard — all before the game is launched. That separates
-"deployment works" from "telemetry works", which are much harder to debug together.
+Then start a collector while RaceRoom is closed. The hub's log should show it connecting, with the
+driver's name. That tells you the server, the key and the network are fine before the game is involved.
 
-Worth rehearsing once, before trusting it with a race: stop the ingest API mid-session and confirm
-the dashboard carries on, then restart the hub and confirm both the collector and the browser
-reconnect by themselves.
+Try this once before a race: stop `raceroom-ingest` during a session and see that the dashboard carries
+on. Then restart the hub and see that the collector and the browser both come back by themselves.
