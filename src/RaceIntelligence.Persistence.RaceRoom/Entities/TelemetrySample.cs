@@ -8,9 +8,9 @@ namespace RaceIntelligence.Persistence.RaceRoom.Entities;
 /// <remarks>
 /// <para>
 /// <b>This lives here rather than in Persistence.Core because the sample is RaceRoom's.</b> Storage
-/// is per-simulator (ADR 0001) and, since #109, so is the sample: a hundred and seventy-five columns
-/// naming push-to-pass, DRS, third-spring velocity and RaceRoom's own surface-material codes are not
-/// a canonical model that a second simulator would inherit. Core keeps sessions, laps, drivers,
+/// is per-simulator (ADR 0001), and so is the sample: a hundred and seventy-five columns naming
+/// push-to-pass, DRS, third-spring velocity and RaceRoom's own surface-material codes are not a
+/// canonical model that a second simulator would inherit. Core keeps sessions, laps, drivers,
 /// tracks and cars, which genuinely are shared.
 /// </para>
 /// <para>

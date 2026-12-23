@@ -27,12 +27,11 @@ namespace RaceIntelligence.Persistence.Core.Repositories;
 /// </list>
 /// <para>
 /// <b>The two paths must be able to meet, or they reintroduce the very fork this schema exists to
-/// prevent.</b> A driver row can legitimately exist with no sim id — every row predating the
-/// migration that added the column does, and so does any session from a source that reported no id
-/// at the time. If the sim-id path could only ever see rows that already carry an id, the first
-/// session a pre-existing driver ran with an id would silently create a <i>second</i> row, and that
-/// person's history would be split in exactly the way renaming used to split it. So each path also
-/// looks across the boundary before inserting:
+/// prevent.</b> A driver row can legitimately exist with no sim id: a session from a source that
+/// reported no id at the time creates one. If the sim-id path could only ever see rows that already
+/// carry an id, the first session that driver ran with an id would silently create a <i>second</i>
+/// row and split that person's history. So each path also looks across the boundary before
+/// inserting:
 /// </para>
 /// <list type="bullet">
 /// <item>

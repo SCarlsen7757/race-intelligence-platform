@@ -29,10 +29,9 @@ function renderDamage(sample: RaceRoomSample) {
 
 describe('toCondition', () => {
   /**
-   * A channel the simulator did not report is absent, not zero. It used to arrive as `-1` and this
-   * function was where that was caught; the connector translates it now, so what is left is the
-   * absence — and reading absence as total damage would tell a race engineer the opposite of the
-   * truth twice over: that there is a reading, and that it is the worst possible one.
+   * A channel the simulator did not report is absent, not zero. Reading absence as total damage
+   * would tell a race engineer the opposite of the truth twice over: that there is a reading, and
+   * that it is the worst possible one.
    */
   it('reads an unreported channel as no reading rather than as total damage', () => {
     expect(toCondition(undefined)).toBeNull();
@@ -76,10 +75,6 @@ describe('DamagePanel', () => {
 
   /**
    * A car reporting no damage channels at all still renders four meters, all of them silent.
-   *
-   * This used to be the "malformed document" case — the payload was a JSON string, so a panel could
-   * be handed text that would not parse. There is no parse left to fail; what remains is the case
-   * that mattered anyway, which is a simulator that reports nothing.
    */
   it('renders every channel as unreported when the sample carries no damage', () => {
     renderDamage({});

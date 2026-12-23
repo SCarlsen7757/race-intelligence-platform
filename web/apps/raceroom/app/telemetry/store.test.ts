@@ -30,8 +30,8 @@ function following(driverKeys: string[], now?: () => number): RaceRoomStore {
  * One tyre's temperatures across the tread.
  *
  * Shoulders either side of the middle rather than three identical numbers, so a test that started
- * reading the wrong one would fail rather than pass by coincidence. The band that used to ride here
- * is on the slow channel now, keyed by compound.
+ * reading the wrong one would fail rather than pass by coincidence. The band is on the slow
+ * channel, keyed by compound.
  */
 function tread(middle: number): TreadTemperatures {
   return { inner: middle + 2, middle, outer: middle - 2 };
@@ -40,8 +40,7 @@ function tread(middle: number): TreadTemperatures {
 /**
  * A stint frame — the tyre channels, on the roughly 1 Hz message they travel on.
  *
- * Separate from {@link focusFrame} because the wire separates them: tyres are read over a stint and
- * used to ride the 60 Hz frame, where fifty-nine of every sixty samples were sent and then dropped.
+ * Separate from {@link focusFrame} because the wire separates them: tyres are read over a stint.
  */
 function stintFrame(overrides: Partial<StintFrame> = {}): CarFrameMessage {
   return carFrame('Medium', {
@@ -341,9 +340,8 @@ describe('RaceRoomStore', () => {
   });
 
   /**
-   * The followed set has to survive too. Clearing it was what made the old reset take the rings
-   * with it — and a frame arriving before the replayed subscription is acknowledged would then be
-   * refused as belonging to a driver nobody is following.
+   * The followed set has to survive too. Without it, a frame arriving before the replayed
+   * subscription is acknowledged would be refused as belonging to a driver nobody is following.
    */
   it('interruptFocus leaves the followed set intact, so frames resume without re-subscribing', () => {
     const store = following(['id:2']);
@@ -399,10 +397,8 @@ describe('RaceRoomStore', () => {
   });
 
   /**
-   * The decimation moved to the publisher, and this is what proves the store no longer does it: one
-   * arrival, one sample. It used to drop fifty-nine of every sixty *after* the hub had serialised
-   * them and the socket had carried them, which was the right thinning happening three processes
-   * too late.
+   * The publisher sends stint frames at the rate the rings want, so the store must not thin them
+   * again: one arrival, one sample.
    *
    * The two rates are still separate — a hundred focus frames advance the pedal rings and leave the
    * tyre rings alone, because tyres arrive on their own message.
@@ -422,9 +418,8 @@ describe('RaceRoomStore', () => {
   });
 
   /**
-   * Brake pressure went the other way: it used to ride the once-a-second extras document, where a
-   * one-second braking event was one or two samples. On the focus frame it shares an index with the
-   * pedal, which is what makes pedal-against-pressure a comparison rather than two unrelated traces.
+   * On the focus frame, brake pressure shares an index with the pedal, which is what makes
+   * pedal-against-pressure a comparison rather than two unrelated traces.
    */
   it('samples brake pressure at focus rate, on the same index as the pedal', () => {
     const store = following(['id:2']);
@@ -471,10 +466,10 @@ describe('RaceRoomStore', () => {
   });
 
   /**
-   * The live path used to carry the middle reading alone, which made two whole charts unbuildable:
-   * the shoulder spread that shows a camber problem, and the band the simulator is willing to name.
-   * Both arrive on the stint frame now, and neither belongs in a ring — a spread is read across the
-   * car at one instant, and a window does not move — so the frame is where a widget reaches for them.
+   * Two charts need more than the middle reading: the shoulder spread that shows a camber problem,
+   * and the band the simulator is willing to name. Neither belongs in a ring — a spread is read
+   * across the car at one instant, and a window does not move — so the frame is where a widget
+   * reaches for them.
    */
   it('keeps the tread shoulders and the operating window on the stint frame', () => {
     const store = following(['id:2']);
@@ -552,13 +547,8 @@ describe('RaceRoomStore', () => {
   });
 
   /**
-   * There is nothing left to parse.
-   *
-   * This used to be three tests: that one document was decoded once and handed to every reader by
-   * identity, that a payload which would not parse did not take the panel down, and that the rings
-   * advanced anyway. The channels are typed on the wire now, so a malformed payload is not a state
-   * the store can reach — what remains worth asserting is that a reader gets the same object twice,
-   * which is what `useSyncExternalStore` compares on.
+   * A reader has to get the same object twice, because that is what `useSyncExternalStore` compares
+   * on.
    */
   it('hands every reader the same frame object', () => {
     const store = following(['id:2']);

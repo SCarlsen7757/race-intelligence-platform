@@ -243,9 +243,9 @@ describe('the dashboard', () => {
   });
 
   /**
-   * The room still comes from the URL; the cars no longer do. A refresh lands back on the same
-   * session, and which cars are being watched is state belonging to that room — the wall beside it
-   * is what carries an arrangement between sessions.
+   * The room comes from the URL; the cars do not. A refresh lands back on the same session, and
+   * which cars are being watched is state belonging to that room — the wall beside it is what
+   * carries an arrangement between sessions.
    */
   it('restores the session from the URL, and starts with no car open', async () => {
     await renderApp('/rooms/room-1');

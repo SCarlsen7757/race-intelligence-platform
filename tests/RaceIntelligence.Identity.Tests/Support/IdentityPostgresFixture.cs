@@ -40,7 +40,7 @@ public sealed class IdentityPostgresFixture : IAsyncLifetime
     {
         try
         {
-            _container = new PostgreSqlBuilder("postgres:17-alpine").Build();
+            _container = new PostgreSqlBuilder("postgres:19").Build();
             await _container.StartAsync().ConfigureAwait(false);
 
             ConnectionString = _container.GetConnectionString();

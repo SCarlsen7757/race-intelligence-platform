@@ -93,8 +93,6 @@ internal sealed class Seed(ReadAppFixture fixture)
         var batch = new TelemetryBatchRequest<RaceRoomReading>(
             RaceIntelligence.Ingest.Contracts.SchemaVersion.Current,
             sessionId,
-            startSequence,
-            startSequence + count - 1,
             samples);
 
         byte[] bytes = MessagePackSerializer.Serialize(batch, TelemetryMessagePackOptions.Default);

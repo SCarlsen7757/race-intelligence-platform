@@ -146,7 +146,7 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
     /// <b>This is the test the whole design exists for.</b> A binary <c>COPY</c> takes a column list
     /// and a stream of positional values and checks neither against the other: if the two disagree,
     /// Postgres writes camber into ride height and reports success. Both are generated from one loop
-    /// over one manifest, so the mismatch is no longer expressible — and this compares all hundred
+    /// over one manifest, so the mismatch is not expressible — and this compares all hundred
     /// and seventy-five columns against an independent writer to prove it.
     /// </para>
     /// <para>
@@ -248,9 +248,8 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// One row must not carry another's values. The per-wheel scratch arrays this used to guard are
-    /// gone — every corner is its own column now — but a batch is still one <c>COPY</c> stream, and a
-    /// row boundary written in the wrong place would shift every value after it.
+    /// One row must not carry another's values. A batch is one <c>COPY</c> stream, and a row
+    /// boundary written in the wrong place would shift every value after it.
     /// </summary>
     [Fact]
     public async Task Rows_in_one_batch_keep_their_own_per_wheel_values()

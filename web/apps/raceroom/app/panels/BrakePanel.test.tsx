@@ -103,9 +103,7 @@ describe('BrakePressurePanel', () => {
    * a brake that has failed rather than one nobody measured.
    *
    * Null rather than RaceRoom's `-1`, because the connector translates the sentinel
-   * (`NullIfNegative`) before anything is sent. That now holds for every channel on every wire — it
-   * used to hold only for the typed ones, and the JSON document beside them left each reader to know
-   * the encoding for itself.
+   * (`NullIfNegative`) before anything is sent.
    */
   it('shows an unmeasured corner as no reading rather than as no braking', async () => {
     await renderPressure([null, 12.9, 6.1, 6.0]);

@@ -3,9 +3,8 @@ namespace RaceIntelligence.Persistence.Core.Entities;
 /// <summary>A driver a session can be attributed to.</summary>
 /// <remarks>
 /// Identity is <see cref="SimDriverId"/> whenever the simulator supplies one — the same "sim's own
-/// id" convention <see cref="Car"/> uses. It used to be scoped by game, because two simulators can
-/// hand out the same numeric id to different people; that scoping is gone because the *database* is
-/// the simulator now. Recognising one human across simulators is a different question with a
+/// id" convention <see cref="Car"/> uses. There is no game in it, because each simulator has a
+/// database of its own. Recognising one human across simulators is a different question with a
 /// different answer — the identity registry, ADR 0002 — and deliberately not this row.
 /// <see cref="DisplayName"/> is <i>not</i> an identity; it is a mutable label tracking the
 /// most recently observed name for this driver, rewritten when the person renames themselves. The

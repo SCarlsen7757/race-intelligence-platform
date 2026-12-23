@@ -53,10 +53,10 @@ const readWear = (frame: StintFrame, wheel: number) => frame.tyreWear[wheel];
 /**
  * The tread window for the temperature chart's band.
  *
- * Read from the store's slow frame rather than from the stint frame it used to ride on: a window is
- * the compound's property, constant for a stint, and sending it beside every tread reading was five
- * unchanging numbers on a message that already carries twelve moving ones. Every corner still
- * reports the same three numbers — see `firstReportedWindow` for why only the first is drawn.
+ * Read from the store's slow frame rather than from the stint frame: a window is the compound's
+ * property, constant for a stint, and beside every tread reading it would be five unchanging
+ * numbers on a message that already carries twelve moving ones. Every corner reports the same three
+ * numbers — see `firstReportedWindow` for why only the first is drawn.
  */
 const readTyreWindow = (store: RaceRoomStore, driverKey: string) =>
   firstReportedWindow(
@@ -227,10 +227,6 @@ export const PANELS = definePanels([
     defaultSize: WIDGET_HALF,
   },
   {
-    // Renamed from `pedal-trace`, which it outgrew: it now carries speed, gear, RPM and the two
-    // assist markers as well. The id changes with the meaning rather than being kept as a
-    // convenient lie, and a wall saved under the old one loses this tile and is told so — which is
-    // the cheaper of the two confusions before there is anybody to break.
     id: 'inputs-trace',
     title: 'Inputs',
     scope: 'driver',
@@ -368,9 +364,7 @@ export const PANELS = definePanels([
     defaultSize: WIDGET_UNIT,
   },
   {
-    // Brake *wear* has no entry beside this and no longer has a panel either. RaceRoom's shared
-    // memory has no pad-wear member, so nothing ever set `SimCapabilities.BrakeWear` and nothing
-    // could ever have filled the field — see the note in BrakePanel.tsx.
+    // There is no brake *wear* widget: RaceRoom's shared memory has no pad-wear member (#109).
     id: 'brake-temperature',
     title: 'Brake temperature',
     scope: 'driver',

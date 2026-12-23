@@ -226,9 +226,7 @@ public sealed class LiveRoomRegistry(
     /// </summary>
     /// <remarks>
     /// Opaque rather than derived from the room key, so a room id says nothing about the session
-    /// and cannot be guessed by someone who knows what track a race is at. It is also what lets
-    /// step 6 split a room that turns out to be two servers sharing a key without any viewer's
-    /// subscription silently following the wrong half.
+    /// and cannot be guessed by someone who knows what track a race is at.
     /// </remarks>
     private static string NewRoomId() => Guid.NewGuid().ToString("n");
 }

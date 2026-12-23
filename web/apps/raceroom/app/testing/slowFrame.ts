@@ -8,9 +8,7 @@ import { carFrame } from './carFrame';
  *
  * Every channel is optional on the wire, and absent means "the simulator did not report it" — the
  * same thing it means everywhere else — so a fixture that sets three fields is a valid frame rather
- * than an incomplete one. That is the improvement over the JSON string this replaced: a test used to
- * build a document by hand and nothing checked its shape, so a panel reading a field the fixture
- * spelled differently failed at runtime or, worse, silently rendered a blank.
+ * than an incomplete one.
  */
 export function slowFrame(
   driverKey: string,

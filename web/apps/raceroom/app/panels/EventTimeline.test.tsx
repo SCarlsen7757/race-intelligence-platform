@@ -91,9 +91,7 @@ describe('the event timeline', () => {
   });
 
   /**
-   * An unreported channel is not an event. It used to arrive as the simulator's `-1` and this test
-   * guarded against reading that as a value; the channel is simply absent now, and absence must be
-   * as silent as the sentinel was made to be.
+   * An unreported channel is not an event, so its absence must be silent.
    */
   it('does not read an unreported channel as something happening', () => {
     const view = renderTimeline([{}, {}]);

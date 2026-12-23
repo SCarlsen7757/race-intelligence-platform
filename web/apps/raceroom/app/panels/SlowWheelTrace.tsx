@@ -54,9 +54,6 @@ interface SlowWheelTraceProps extends ChannelPanelProps {
  * axis, a clickable legend that is also the readout, a band where the simulator reports one — is
  * deliberately identical, because a brake and a tyre are the same question asked of different
  * hardware and an engineer should not have to learn two charts.
- *
- * This used to live inside `BrakePanel` as a private component. It moved when tyre grip turned out
- * to want exactly the same chart: two callers is a shape, three would have been a copy.
  */
 export function SlowWheelTrace({
   store,

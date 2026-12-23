@@ -14,10 +14,8 @@ const WARNING_FRACTION = 0.75;
 /**
  * Reads the driver's incident count off the sample.
  *
- * **Absent is "not available", not "no incidents".** It used to be `-1`, and the sentinel reached
- * here untranslated, so a panel that rendered the number reported one the simulator never gave. The
- * connector translates it now; what remains here is the distinction that survives translation —
- * zero is a real answer, and a clean sheet is worth showing.
+ * **Absent is "not available", not "no incidents".** Zero is a real answer, and a clean sheet is
+ * worth showing.
  */
 export function toIncidentCount(value: number | undefined): number | null {
   if (value === undefined || Number.isNaN(value) || value < 0) {

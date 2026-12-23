@@ -389,7 +389,7 @@ and mapping together. The host calls one registration method for the service.
 | --- | --- | --- |
 | Ingest.Api | MapIngestFeatures | CreateSession, UpdateSession, RecordLap, UploadTelemetryBatch |
 | Read.Api | MapReadFeatures | ListSessions, GetSession, ListLaps, ListSampledLaps, GetLapTelemetry |
-| Identity.Api | MapIdentityFeatures | GetAccount, CreateFirstAdmin, SignIn, SignOut, ListSims, ListPeople, GetPerson, CreatePerson, UpdatePerson, CreateAlias, DeleteAlias, ListAliases, SetUploadPermission, IssueKey, RevokeKey, ResolveKey |
+| Identity.Api | MapIdentityFeatures | GetAccount, CreateFirstAdmin, SignIn, SignOut, ListSims, ListPeople, GetPerson, CreatePerson, UpdatePerson, CreateAlias, DeleteAlias, SetUploadPermission, IssueKey, RevokeKey, ResolveKey |
 | Web | MapLiveFeatures | PublishTelemetry, WatchSession, ListRooms |
 | Analysis | Library | EstimateLapTimeTrend |
 

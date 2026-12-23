@@ -7,9 +7,7 @@ import type { SimPanelProps } from './props';
 /**
  * What the car is doing this instant: speed, gear, revs, fuel, lap.
  *
- * Five numbers that were the top of the compare column until the column stopped existing. They are
- * a widget now for the same reason everything else is — the wall is the only place things go, and
- * a fixed region carrying five numbers was a region the user could not move, resize or remove.
+ * A widget like everything else, so the user can move, resize or remove it.
  *
  * **Painted outside React.** Every value here is a `LiveReadout` writing `textContent` from its own
  * `requestAnimationFrame` loop against the store's latest frame, so this component renders once and

@@ -135,9 +135,3 @@ export function BrakePressurePanel({
     </div>
   );
 }
-
-// Brake pad wear used to have a panel here. It was never registered in the catalogue and no
-// connector ever produced it: RaceRoom's shared memory has no pad-wear member, so the field it drew
-// from was a promise the UI could not keep. The channel manifest is now the single declaration of
-// what a sample carries, and there is no brake-wear channel in it — so the panel went with the
-// field rather than waiting on a connector that cannot be written (#109).

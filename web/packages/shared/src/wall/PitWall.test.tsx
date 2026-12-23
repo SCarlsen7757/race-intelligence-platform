@@ -318,8 +318,7 @@ describe('PitWall', () => {
     // A closed vocabulary rather than an exact list: `at` and `hiddenChannels` are present only
     // when the user has arranged a second width or turned a channel off, so demanding an exact set
     // would make this test about which optional fields happened to be written. What it is actually
-    // for is that nothing *else* can ever ride along — which is `normaliseWidget`'s job, and is
-    // what stopped the old driver bindings being written back out forever.
+    // for is that nothing *else* can ever ride along — which is `normaliseWidget`'s job.
     const allowed = ['instanceId', 'widgetId', 'x', 'y', 'w', 'h', 'at', 'hiddenChannels'];
     await settle();
     const saved = Object.keys(loadWallView(GAME)?.widgets[0] ?? {});
@@ -651,7 +650,7 @@ describe('PitWall', () => {
   });
 
   /**
-   * Move and resize are the two gestures a mouse alone could reach before this — see #83.
+   * Move and resize have to work without a mouse — see #83.
    *
    * The move tests place the tile narrower than the wall (`w: 2` against `sm`'s 4 columns) and step
    * it sideways rather than down. A vertical move is the wrong thing to assert on here: the vertical
@@ -782,5 +781,31 @@ describe('PitWall', () => {
 
       expect(screen.getByText(/Arranging Reading/)).toBeTruthy();
     });
+  });
+
+  /**
+   * `react-resizable` injects its mouse handlers as props on the element it is given, so a handle
+   * that does not pass them on still renders, still takes the keyboard, and ignores the mouse.
+   */
+  it('resizes a tile by dragging its handle with the mouse', async () => {
+    saveWallView(GAME, { version: WALL_VIEW_VERSION, widgets: [savedWidget('reading')] });
+    renderWall();
+
+    const handle = screen.getByRole('button', { name: 'Resize' });
+
+    await act(async () => {
+      fireEvent.mouseDown(handle, { button: 0, clientX: 0, clientY: 0 });
+    });
+    await act(async () => {
+      fireEvent.mouseMove(document, { clientX: 0, clientY: 200 });
+    });
+    await act(async () => {
+      fireEvent.mouseUp(document, { clientX: 0, clientY: 200 });
+    });
+
+    await settle();
+    const saved = loadWallView(GAME);
+    const geometry = saved?.widgets[0]?.at?.sm ?? saved?.widgets[0];
+    expect(geometry?.h).toBeGreaterThan(6);
   });
 });

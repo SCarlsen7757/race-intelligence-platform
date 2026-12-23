@@ -102,8 +102,8 @@ public class TelemetryUploadServiceTests
         var batch = ingestClient.UploadedBatches.ShouldHaveSingleItem();
         batch.SessionId.ShouldBe(sessionId);
         batch.Samples.Count.ShouldBe(3);
-        batch.FirstSequenceNumber.ShouldBe(0);
-        batch.LastSequenceNumber.ShouldBe(2);
+        batch.Samples[0].SequenceNumber.ShouldBe(0);
+        batch.Samples[^1].SequenceNumber.ShouldBe(2);
     }
 
     [Fact]
@@ -340,7 +340,7 @@ public class TelemetryUploadServiceTests
         {
             OnUpload = (batch, _) =>
             {
-                if (batch.FirstSequenceNumber != 1)
+                if (batch.Samples[0].SequenceNumber != 1)
                 {
                     return Task.CompletedTask;
                 }
@@ -367,7 +367,7 @@ public class TelemetryUploadServiceTests
 
         attempts.ShouldBe(8);
         logger.Entries.Where(e => e.Level == LogLevel.Error).ShouldHaveSingleItem();
-        client.UploadedBatches.ShouldHaveSingleItem().FirstSequenceNumber.ShouldBe(2);
+        client.UploadedBatches.ShouldHaveSingleItem().Samples[0].SequenceNumber.ShouldBe(2);
     }
 
     [Fact]

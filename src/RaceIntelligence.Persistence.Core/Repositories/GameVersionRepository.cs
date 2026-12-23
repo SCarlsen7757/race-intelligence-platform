@@ -9,15 +9,12 @@ namespace RaceIntelligence.Persistence.Core.Repositories;
 /// <see cref="GameVersionIdentity"/>.
 /// </summary>
 /// <remarks>
-/// This was <c>GameRepository</c>, and resolved a <c>games</c> row before the version that hung off
-/// it. There is no <c>games</c> table any more — the database is the simulator (ADR 0001), so a
-/// reference table naming which one would have exactly one row and answer a question nobody in this
-/// schema can ask.
+/// There is no <c>games</c> table: the database is the simulator (ADR 0001), so a reference table
+/// naming which one would have exactly one row and answer a question nobody in this schema can ask.
 /// <para>
-/// <b>The version rows stay, and that is not an inconsistency.</b> Dropping the game did not make
-/// provenance less necessary: the simulator build, the telemetry API version and our own connector
-/// version are what keep a row from 2026 interpretable in 2030, and a sim update that silently
-/// redefines a field is exactly what they exist to catch.
+/// <b>The version still matters.</b> The simulator build, the telemetry API version and our own
+/// connector version are what keep a row from 2026 interpretable in 2030, and a sim update that
+/// silently redefines a field is exactly what they exist to catch.
 /// </para>
 /// <para>
 /// Calling <see cref="ResolveOrCreateAsync"/> twice with an identical

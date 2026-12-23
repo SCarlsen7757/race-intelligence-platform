@@ -6,10 +6,10 @@ namespace RaceIntelligence.Persistence.RaceRoom.Entities;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>These used to be twenty-four columns on every telemetry row, and they never changed.</b>
-/// Across 122,562 samples of one recorded session the six tyre and brake bounds had exactly one
-/// distinct value each, against 119,146 for the readings they bound. At 58 Hz that is a constant
-/// written several million times a session.
+/// <b>These are not columns on the telemetry row, because they never change.</b> Across 122,562
+/// samples of one recorded session the six tyre and brake bounds had exactly one distinct value
+/// each, against 119,146 for the readings they bound. At 58 Hz that would be a constant written
+/// several million times a session.
 /// </para>
 /// <para>
 /// <b>The key is <c>(session_id, corner, compound)</c>, and the compound is load-bearing.</b> The

@@ -8,7 +8,7 @@ namespace RaceIntelligence.RaceRoom.Channels.Generator;
 /// <remarks>
 /// <see cref="Index"/> is the channel's position in the manifest, and it is the whole point of the
 /// type: it is simultaneously the MessagePack key, the column's ordinal in the table, and the
-/// position the bulk writer writes it at. Those three used to be three hand-kept lists.
+/// position the bulk writer writes it at. One number for all three, so they cannot disagree.
 /// </remarks>
 internal sealed class Channel
 {

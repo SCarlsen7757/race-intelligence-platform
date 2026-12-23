@@ -1,13 +1,12 @@
 // Local development inner loop only.
 //
-// This orchestrates PostgreSQL, the ingest API and the collector on a single machine so the whole
-// Phase 1 pipeline can be run and debugged with one command. It is NOT the production topology:
-// in production the collector runs on the gaming PC (reading simulator shared memory) while the
-// ingest API and PostgreSQL run on the home server, and neither is launched by Aspire.
+// This starts PostgreSQL, the backend services, the web apps and the collector on one machine, so
+// everything can be run and debugged with one command. It is NOT the production topology: there the
+// collector runs on the gaming PC, which has the simulator's shared memory, and everything else
+// runs on the home server. Aspire launches neither.
 //
 // There is no lock-in. ServiceDefaults is a thin wrapper over standard Microsoft.Extensions and
-// OpenTelemetry APIs, so both services behave identically when launched by docker-compose,
-// as a Windows service, or via plain `dotnet run`.
+// OpenTelemetry APIs, so the services behave the same in a container or via plain `dotnet run`.
 
 using Microsoft.Extensions.Configuration;
 
@@ -30,13 +29,20 @@ var identityServiceKey = AddSecret("identity-service-key");
 // Kept, because a database volume only opens with the password it was created with.
 var postgresPassword = AddSecret("postgres-password");
 
-var postgres = builder.AddPostgres("postgres", password: postgresPassword, port: isIntegrationTest ? null : 55432);
+// The major version the compose files and the tests use, rather than Aspire's default.
+const string postgresVersion = "19";
+
+var postgres = builder.AddPostgres("postgres", password: postgresPassword, port: isIntegrationTest ? null : 55432)
+    .WithImageTag(postgresVersion);
 
 // Keeps telemetry across AppHost restarts. Skipped for integration tests, which must get a
 // throwaway container instead of the real dev database's volume.
+//
+// The version is in the volume's name because PostgreSQL refuses to start on a volume that holds
+// another major version's data. A new version starts with an empty database, and the old one is kept.
 if (!isIntegrationTest)
 {
-    postgres.WithDataVolume();
+    postgres.WithDataVolume(VolumeNameGenerator.Generate(postgres, $"data-{postgresVersion}"));
 }
 
 var database = postgres.AddDatabase("raceintel");
@@ -44,9 +50,9 @@ var database = postgres.AddDatabase("raceintel");
 // The identity registry, in a database of its own.
 //
 // One PostgreSQL server here because this is a single-machine inner loop, but a separate database
-// on it — and that separation is the design rather than a convenience. Storage is becoming one
-// database per simulator, and the registry is the one thing that cannot be: it has to outlive any
-// of them, so restoring RaceRoom's database must not take iRacing's mapping with it. See ADR 0002.
+// on it — and that separation is the design rather than a convenience. Storage is one database per
+// simulator, and the registry is the one thing that cannot be: it has to outlive any of them, so
+// restoring RaceRoom's database must not take another simulator's mapping with it. See ADR 0002.
 var identityDatabase = postgres.AddDatabase("identity");
 
 // The drivers and their collector keys. The only other service with database credentials, and only
@@ -101,10 +107,9 @@ var web = builder.AddDotnetProject("web", "../RaceIntelligence.Web/RaceIntellige
     .WithEnvironment("Identity__ServiceKey", identityServiceKey)
     .WaitFor(identityApi);
 
-// The RaceRoom dashboard, as its own Node process on its own origin. It is no longer served by the hub: the
-// browser opens its WebSocket straight at the hub, which is both the more modular arrangement and
-// the lower-latency one — proxying through Node would add a connection and force that event loop to
-// re-emit every focus frame sixty times a second.
+// The RaceRoom dashboard, as its own Node process on its own origin. The browser opens its
+// WebSocket straight at the hub: proxying through Node would add a connection and force that event
+// loop to re-emit every focus frame sixty times a second.
 //
 // Two origins means two things have to agree, and both are wired here rather than written down in
 // a README that drifts: the dashboard is told where the hub is, and the hub is told which origin to

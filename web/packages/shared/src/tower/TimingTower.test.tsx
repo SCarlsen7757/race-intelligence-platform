@@ -315,9 +315,8 @@ describe('TimingTower', () => {
   });
 
   /**
-   * The rendering this whole column was rebuilt for. RaceRoom leaves `pit_stop_status` at 0 — "two
-   * tyres unserved" — for a full field of cars lapping in practice, and the tower used to put PIT 2T
-   * against every one of them. Nobody is pitting; there is nothing to say.
+   * RaceRoom leaves `pit_stop_status` at 0 — "two tyres unserved" — for a full field of cars
+   * lapping in practice. Nobody is pitting; there is nothing to say.
    */
   it('says nothing about pit stops in a session where nobody stops', () => {
     renderTower([
@@ -366,10 +365,10 @@ describe('TimingTower', () => {
   });
 
   /**
-   * The mark is the whole control now, so the three things it has to say are worth pinning: a car
-   * with no collector shows nothing at all, a car with one shows an outline, and the car feeding
-   * the wall shows a filled dot. The fill matters as much as the colour — it is what carries the
-   * state for a reader who cannot separate grey from green, which is the rule #42 established.
+   * The mark is the whole control, so the three things it has to say are worth pinning: a car with
+   * no collector shows nothing at all, a car with one shows an outline, and the car feeding the
+   * wall shows a filled dot. The fill matters as much as the colour — it is what carries the state
+   * for a reader who cannot separate grey from green, which is the rule #42 established.
    */
   describe('the telemetry mark', () => {
     it('shows nothing at all for a car with no collector', () => {

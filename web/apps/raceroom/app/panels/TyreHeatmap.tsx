@@ -140,7 +140,7 @@ export function TyreHeatmap({
       const corners: (TreadTemperatures | undefined)[] = latest?.tyreTemperatureCelsius ?? [];
 
       // The band comes from the slow channel rather than from the reading. It is a property of the
-      // compound, constant for a stint, and used to ride every tread reading of every frame.
+      // compound, constant for a stint.
       const windows = store.getSlowFrames()[driverKey]?.message.operatingWindows;
       const window = firstReportedWindow([0, 1, 2, 3].map((corner) => tyreWindow(windows, corner)));
 

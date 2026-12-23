@@ -290,10 +290,9 @@
 /*
  * The bar is a fixed width rather than the panel's.
  *
- * The `1fr` that used to be here was sized for a 380px sidebar; in a full-width strip it stretched
- * every bar across the whole window — about 1400px of green to say "100%". A damage meter is a
- * glanceable state, not a measurement: it needs enough width to tell "fine" from "hurt" from "about
- * to end your race", and no more.
+ * A `1fr` would stretch every bar across a full-width strip — about 1400px of green to say "100%".
+ * A damage meter is a glanceable state, not a measurement: it needs enough width to tell "fine"
+ * from "hurt" from "about to end your race", and no more.
  *
  * Four short rows rather than a 2x2, because two of these side by side is 340px and the strip has
  * about 200 to spare once the trace and the three tyre charts have what they need. The vertical

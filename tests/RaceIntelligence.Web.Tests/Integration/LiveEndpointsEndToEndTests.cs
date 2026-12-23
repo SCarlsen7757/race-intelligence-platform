@@ -261,9 +261,8 @@ public sealed class LiveEndpointsEndToEndTests
     }
 
     /// <summary>
-    /// The hub serves no UI any more. A request for anything that is not an API or a socket used to
-    /// come back as 200 and a page of HTML — including a typo in a fetch URL, which is a far worse
-    /// thing to debug than a status code.
+    /// The hub serves no UI. Answering a request for anything that is not an API or a socket with a
+    /// page of HTML would hide a typo in a fetch URL behind a 200.
     /// </summary>
     [Fact]
     public async Task An_unmatched_route_is_a_not_found_rather_than_an_spa_fallback()

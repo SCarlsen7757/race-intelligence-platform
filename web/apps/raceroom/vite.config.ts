@@ -5,12 +5,10 @@ import { resolveReadUrl } from '../../packages/shared/src/history/readUrlBuild.t
 import { resolveHubUrl } from '../../packages/shared/src/live/hubUrlBuild.ts';
 
 /**
- * The dashboard is its own service now: a Node process on its own origin, talking to the hub
- * across the network rather than being served by it. That is why there is no `outDir` pointing
- * into the hub's `wwwroot` any more, and no dev-server proxy — the browser opens its socket
- * straight at the hub, which is both the more modular arrangement and the lower-latency one. A
- * proxy would add a second hop and force this event loop to re-emit every focus frame sixty times
- * a second.
+ * The dashboard is its own service: a Node process on its own origin, talking to the hub across the
+ * network. There is no dev-server proxy — the browser opens its socket straight at the hub. A proxy
+ * would add a second hop and force this event loop to re-emit every focus frame sixty times a
+ * second.
  *
  * `srcDirectory: 'app'`: `app/routes` is the URL surface, and the rest is what only RaceRoom has.
  * Everything else comes from `packages/shared`.

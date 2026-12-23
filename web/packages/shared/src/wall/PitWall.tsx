@@ -1,27 +1,14 @@
-import type { KeyboardEvent, Ref } from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Ref } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
-  getLayoutItem,
-  moveElement,
   Responsive,
   useContainerWidth,
-  verticalCompactor,
   type Layout,
   type ResizeHandleAxis,
 } from 'react-grid-layout';
 import 'react-grid-layout/css/styles.css';
 import { useLive } from '../live/useLive';
 import { useSim } from '../sim/sim';
-import { downloadViewFile, readViewFile } from './viewFile';
-import {
-  loadWallView,
-  saveWallView,
-  WALL_VIEW_VERSION,
-  type WallView,
-  type WallWidget,
-  type WidgetGeometry,
-} from './wallView';
-import { defaultWallFor, findPanel, hasChannels, isDriverWidget, panelsFor } from './catalogue';
 import {
   BREAKPOINTS,
   breakpointFor,
@@ -30,7 +17,16 @@ import {
   WALL_BREAKPOINTS,
   type WallBreakpoint,
 } from './breakpoints';
-import { fitToGrid, fitWidget, geometryAt, layoutAt, withGeometryAt } from './geometry';
+import { defaultWallFor, findPanel, isDriverWidget, panelsFor } from './catalogue';
+import { layoutAt, withGeometryAt } from './geometry';
+import { importWall, type ImportNotice } from './importWall';
+import { ResizeHandle } from './ResizeHandle';
+import { COMPACTOR, useKeyboardArrange } from './useKeyboardArrange';
+import { useSavedWall } from './useSavedWall';
+import { downloadViewFile } from './viewFile';
+import { WallTile } from './WallTile';
+import { WallToolbar } from './WallToolbar';
+import { WALL_VIEW_VERSION } from './wallView';
 
 interface PitWallProps {
   capabilities: readonly string[];
@@ -63,74 +59,9 @@ const ROW_HEIGHT = 34;
  */
 const DRAG_CONFIG = { handle: '.wall__widget-grip' } as const;
 
-/**
- * The grid's own collision and compaction algorithm — the same one the pointer path uses.
- *
- * `<Responsive>` defaults to this when no `compactor` prop is given, so this was already the
- * behaviour; stated explicitly so the keyboard arrange path below can call the exact same object
- * rather than a second literal that could quietly drift from what pointer drag does.
- */
-const COMPACTOR = verticalCompactor;
-
-/**
- * Arrow-key deltas, reused for both modes: in move mode they nudge `x`/`y`, and in resize mode the
- * same shape reads as `w`/`h` — Right/Down grow a tile exactly the way dragging its corner right or
- * down does, so one table serves both gestures.
- */
-const ARROW_STEP: Record<string, { x: number; y: number }> = {
-  ArrowLeft: { x: -1, y: 0 },
-  ArrowRight: { x: 1, y: 0 },
-  ArrowUp: { x: 0, y: -1 },
-  ArrowDown: { x: 0, y: 1 },
-};
-
-/**
- * Stands in for a tile that has hidden nothing, hoisted so it is the same array every render.
- *
- * A fresh `[]` per render would re-run `LiveChart`'s visibility effect on every layout change, and
- * that effect forces a repaint — so a drag anywhere on the wall would repaint every chart on it.
- */
-const NO_HIDDEN_CHANNELS: readonly string[] = [];
-
-/**
- * How long the wall waits before writing itself to storage.
- *
- * Long enough that a drag — which produces a layout callback per frame — writes once when it stops
- * rather than forty times while it is happening, and short enough that nobody notices. See the
- * effect that uses it.
- */
-const SAVE_DELAY_MS = 400;
-
 /** Enough to tell two placements of the same widget apart, which is all an instance id is for. */
 function newInstanceId(): string {
   return `w${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-}
-
-/**
- * A widget that cannot run here, saying why.
- *
- * The wall is a layout someone arranged and saved, and it is opened against sessions whose
- * collectors differ — so this is a routine state, not an error. Removing the tile instead would
- * silently rewrite their wall and leave them to work out what had gone; a tile that says what it is
- * waiting for is the difference between "this session has no brake data" and "the dashboard is
- * broken".
- */
-function UnavailableWidget({ reason }: { reason: string }) {
-  return <p className="wall__unavailable">{reason}</p>;
-}
-
-/**
- * What an import has to say for itself.
- *
- * Shown on the wall rather than through `ErrorBanner`, which is fed exclusively by the hub — its
- * state is a `LiveErrorMessage` carrying a `LiveErrorCode` off the socket, and it branches on those
- * codes. Pushing a local complaint through it would mean inventing a wire code for something that
- * never crossed the wire, and would put "the file you chose is not JSON" in the same place as "the
- * room closed". A message about a file belongs beside the button that read the file.
- */
-interface ImportNotice {
-  tone: 'info' | 'warn';
-  text: string;
 }
 
 /**
@@ -156,70 +87,9 @@ export function PitWall({ capabilities, driverKey, displayName }: PitWallProps) 
   // an unstable list would rebuild the picker on every room-list message.
   const stableCapabilities = useMemo(() => [...new Set(capabilities)].sort(), [capabilities]);
 
-  // A wall nobody has arranged gets the simulator's suggested one; a wall somebody has emptied
-  // stays empty. `loadWallView` returns null only for the first, which is the whole reason it
-  // distinguishes them — see the remark there.
-  //
-  // Fitted on the way in, not only on the way out of a file picker. Storage is as capable of
-  // holding a placement outside the grid as a file is — a wall arranged in a build with different
-  // widgets, or a profile someone has edited — and a tile the user cannot reach is a tile they
-  // cannot remove.
-  const startingWidgets = useCallback(
-    () =>
-      (loadWallView(gameKey)?.widgets ?? defaultWallFor(sim, stableCapabilities)).map((widget) =>
-        fitWidget(widget, sim),
-      ),
-    [gameKey, sim, stableCapabilities],
-  );
-
-  const [widgets, setWidgets] = useState<WallWidget[]>(startingWidgets);
+  const [widgets, setWidgets] = useSavedWall(sim, stableCapabilities);
   const [picking, setPicking] = useState(false);
   const [notice, setNotice] = useState<ImportNotice | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  /*
-   * Saved on a trailing delay, not on every layout callback.
-   *
-   * The grid fires `onLayoutChange` continuously through a drag rather than once when it ends, so
-   * this effect used to serialise the whole view and write it to `localStorage` dozens of times a
-   * second while a tile was being moved. `localStorage` is synchronous and blocks the main thread —
-   * the same thread every chart's paint loop runs on — so the cost landed as the traces stuttering
-   * during a drag, which reads as "dragging is heavy" rather than as a storage write.
-   *
-   * A trailing delay rather than binding to a drag-stop event, because it covers every path that
-   * changes the wall — add, remove, channel toggle, import, reset — instead of the two gestures.
-   * The cleanup writes immediately, so a wall is never lost by leaving the session inside the
-   * window: unmount flushes what was pending.
-   */
-  const unsaved = useRef<WallView | null>(null);
-
-  useEffect(() => {
-    unsaved.current = { version: WALL_VIEW_VERSION, widgets };
-
-    const timer = setTimeout(() => {
-      if (unsaved.current !== null) {
-        saveWallView(gameKey, unsaved.current);
-        unsaved.current = null;
-      }
-    }, SAVE_DELAY_MS);
-
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [gameKey, widgets]);
-
-  // Flushed when the wall goes away rather than on every change, which is what keeps the delay
-  // above a delay. Run on unmount so leaving the session inside the window never costs an
-  // arrangement.
-  useEffect(
-    () => () => {
-      if (unsaved.current !== null) {
-        saveWallView(gameKey, unsaved.current);
-        unsaved.current = null;
-      }
-    },
-    [gameKey],
-  );
 
   /** What the picker offers: everything this room can actually feed. */
   const addable = useMemo(
@@ -257,12 +127,15 @@ export function PitWall({ capabilities, driverKey, displayName }: PitWallProps) 
       ]);
       setPicking(false);
     },
-    [sim],
+    [sim, setWidgets],
   );
 
-  const removeWidget = useCallback((instanceId: string) => {
-    setWidgets((current) => current.filter((widget) => widget.instanceId !== instanceId));
-  }, []);
+  const removeWidget = useCallback(
+    (instanceId: string) => {
+      setWidgets((current) => current.filter((widget) => widget.instanceId !== instanceId));
+    },
+    [setWidgets],
+  );
 
   /**
    * Turns one channel off, or back on, for one tile.
@@ -272,22 +145,25 @@ export function PitWall({ capabilities, driverKey, displayName }: PitWallProps) 
    * is also why this lives on the widget in the saved wall rather than anywhere central — there is
    * no such thing as "the" tyre-wear chart's channels.
    */
-  const toggleChannel = useCallback((instanceId: string, channelId: string) => {
-    setWidgets((current) =>
-      current.map((widget) => {
-        if (widget.instanceId !== instanceId) {
-          return widget;
-        }
+  const toggleChannel = useCallback(
+    (instanceId: string, channelId: string) => {
+      setWidgets((current) =>
+        current.map((widget) => {
+          if (widget.instanceId !== instanceId) {
+            return widget;
+          }
 
-        const hidden = widget.hiddenChannels ?? [];
-        const next = hidden.includes(channelId)
-          ? hidden.filter((id) => id !== channelId)
-          : [...hidden, channelId];
+          const hidden = widget.hiddenChannels ?? [];
+          const next = hidden.includes(channelId)
+            ? hidden.filter((id) => id !== channelId)
+            : [...hidden, channelId];
 
-        return { ...widget, hiddenChannels: next };
-      }),
-    );
-  }, []);
+          return { ...widget, hiddenChannels: next };
+        }),
+      );
+    },
+    [setWidgets],
+  );
 
   const exportView = useCallback(() => {
     downloadViewFile(gameKey, { version: WALL_VIEW_VERSION, widgets });
@@ -298,10 +174,9 @@ export function PitWall({ capabilities, driverKey, displayName }: PitWallProps) 
    *
    * The wall is otherwise a one-way door: `loadWallView` deliberately tells "never arranged" from
    * "arranged empty", so clearing every tile does not bring the default back, and there is no undo.
-   * That was survivable while every arrangement was reachable — and it stopped being so the moment
-   * a geometry the user did not choose could put a tile somewhere its Remove button cannot be
-   * clicked. Import already refuses to leave the wall in a state it cannot get out of; this is the
-   * same promise for every other route in.
+   * It is also the way out if a geometry the user did not choose puts a tile somewhere its Remove
+   * button cannot be clicked. Import already refuses to leave the wall in a state it cannot get out
+   * of; this is the same promise for every other route in.
    *
    * Says what it did, because a wall vanishing and being replaced is a large enough change that
    * silence would read as a fault.
@@ -310,54 +185,18 @@ export function PitWall({ capabilities, driverKey, displayName }: PitWallProps) 
     setWidgets(defaultWallFor(sim, stableCapabilities));
     setPicking(false);
     setNotice({ tone: 'info', text: 'Back to the starting wall for this simulator.' });
-  }, [sim, stableCapabilities]);
+  }, [sim, stableCapabilities, setWidgets]);
 
-  /**
-   * Reads a chosen file onto the wall.
-   *
-   * The wall is replaced only on a successful read. A refusal leaves the arrangement exactly as it
-   * was, which is the whole contract of this control: choosing the wrong file must never cost
-   * somebody the layout they already had, because there is no undo and the file they wanted may be
-   * the one they cannot find.
-   */
   const importView = useCallback(
     async (file: File) => {
-      const result = readViewFile(
-        await file.text(),
-        (widgetId) => findPanel(sim, widgetId) !== null,
-      );
-
-      if (!result.ok) {
-        setNotice({ tone: 'warn', text: result.reason });
-        return;
+      const imported = await importWall(file, sim);
+      if (imported.widgets !== null) {
+        setWidgets(imported.widgets);
       }
 
-      setWidgets(result.view.widgets.map((widget) => fitWidget(widget, sim)));
-
-      // Said in one breath, because they are one event. A wall can arrive from another simulator
-      // *and* carry a widget this build has never heard of, and two banners for one import would
-      // read as two problems.
-      const notes: string[] = [];
-
-      if (result.gameKey !== null && result.gameKey !== gameKey) {
-        notes.push(
-          `This wall was saved for ${result.gameKey}. Widgets this session cannot feed will say so.`,
-        );
-      }
-
-      if (result.dropped.length > 0) {
-        notes.push(
-          `Dropped ${result.dropped.length === 1 ? 'a widget' : 'widgets'} this build does not have: ${result.dropped.join(', ')}.`,
-        );
-      }
-
-      setNotice(
-        notes.length === 0
-          ? { tone: 'info', text: `Loaded ${result.name ?? 'the wall'}.` }
-          : { tone: 'warn', text: notes.join(' ') },
-      );
+      setNotice(imported.notice);
     },
-    [gameKey, sim],
+    [sim, setWidgets],
   );
 
   /**
@@ -376,14 +215,12 @@ export function PitWall({ capabilities, driverKey, displayName }: PitWallProps) 
    * carries geometry — the widget id lives here and would be lost by a rebuild.
    *
    * The breakpoint is the load-bearing part. This fires for the grid's own rescaling as well as for
-   * a gesture, so writing its numbers into the canonical fields meant that opening the wall on a
-   * narrower screen once rewrote the arrangement for every screen, permanently. Routed through
-   * `withGeometryAt`, a laptop's placements land in that breakpoint's side table and the numbers the
-   * 4K wall is written in are never touched.
+   * a gesture, so writing its numbers into the canonical fields would let opening the wall on a
+   * narrower screen rewrite the arrangement for every screen, permanently. Routed through
+   * `withGeometryAt`, a laptop's placements land in that breakpoint's side table and the numbers
+   * the 4K wall is written in are never touched.
    *
-   * The one merge point every write to the wall's geometry goes through, pointer or keyboard — see
-   * `stepArrange` below, which computes a `Layout` the same way the grid's own drag/resize handlers
-   * do and hands it here rather than writing `widgets` directly.
+   * Arranging by keyboard hands its layouts here too, so pointer and keyboard share one way in.
    */
   const applyLayout = useCallback(
     (layout: Layout) => {
@@ -405,232 +242,28 @@ export function PitWall({ capabilities, driverKey, displayName }: PitWallProps) 
         }),
       );
     },
-    [breakpoint],
+    [breakpoint, setWidgets],
   );
 
-  /**
-   * The tile currently being moved or resized by keyboard, if any.
-   *
-   * At most one at a time, the same as a pointer drag: starting to arrange a second tile while the
-   * first is still active would leave the question of what Escape on the second one is supposed to
-   * undo for the first.
-   */
-  const [arrangement, setArrangement] = useState<{
-    instanceId: string;
-    mode: 'move' | 'resize';
-    origin: WidgetGeometry;
-  } | null>(null);
+  const { arrangement, announcement, onKeyDown, onBlur } = useKeyboardArrange({
+    sim,
+    widgets,
+    setWidgets,
+    breakpoint,
+    applyLayout,
+  });
 
-  /**
-   * Enters an arrange mode from the grip (move) or the resize handle (resize), snapshotting the
-   * geometry to restore on Escape.
-   *
-   * The snapshot is the *stored* geometry (`geometryAt`), not the grid's fitted view of it, because
-   * that is what `cancelArrange` writes back through `withGeometryAt` — the same representation the
-   * wall already persists in.
-   */
-  const beginArrange = useCallback(
-    (instanceId: string, mode: 'move' | 'resize') => {
-      const widget = widgets.find((candidate) => candidate.instanceId === instanceId);
-      if (widget === undefined) {
-        return;
-      }
-
-      setArrangement({ instanceId, mode, origin: geometryAt(widget, breakpoint) });
-    },
-    [widgets, breakpoint],
-  );
-
-  /**
-   * Applies one arrow-key press to the tile currently being arranged.
-   *
-   * Reuses the grid's own collision and compaction primitives — `moveElement` for a move,
-   * `COMPACTOR.compact` for both — rather than a second implementation of what "does this land on
-   * top of another tile" means. Built from a freshly derived `layoutAt(...)`, never from the
-   * memoised `layouts[breakpoint]`: that array is reused across renders by identity, and mutating an
-   * item inside it (which is what `moveElement` and a resize both do) would leak into whatever the
-   * grid renders next, before `applyLayout` has had a chance to replace it.
-   */
-  const stepArrange = useCallback(
-    (dx: number, dy: number) => {
-      if (arrangement === null) {
-        return;
-      }
-
-      const widget = widgets.find((candidate) => candidate.instanceId === arrangement.instanceId);
-      if (widget === undefined) {
-        return;
-      }
-
-      const layout = layoutAt(widgets, sim, breakpoint);
-      const item = getLayoutItem(layout, arrangement.instanceId);
-      if (item === undefined) {
-        return;
-      }
-
-      const columns = COLUMNS[breakpoint];
-
-      if (arrangement.mode === 'resize') {
-        const fitted = fitToGrid(widget, sim, breakpoint, {
-          x: item.x,
-          y: item.y,
-          w: item.w + dx,
-          h: item.h + dy,
-        });
-        item.x = fitted.x;
-        item.w = fitted.w;
-        item.h = fitted.h;
-        applyLayout(COMPACTOR.compact(layout, columns));
-        return;
-      }
-
-      // Clamped before moveElement rather than after: fitToGrid is what keeps a nudge from putting
-      // the tile off the right edge or above the top row, the same floor a pointer drag gets for
-      // free from the grid's own bounds.
-      const fitted = fitToGrid(widget, sim, breakpoint, {
-        x: item.x + dx,
-        y: Math.max(0, item.y + dy),
-        w: item.w,
-        h: item.h,
-      });
-      const moved = moveElement(
-        layout,
-        item,
-        fitted.x,
-        fitted.y,
-        true,
-        false,
-        COMPACTOR.type,
-        columns,
-        COMPACTOR.allowOverlap,
-      );
-      applyLayout(COMPACTOR.compact(moved, columns));
-    },
-    [arrangement, widgets, sim, breakpoint, applyLayout],
-  );
-
-  /** Leaves the current arrange mode. The geometry is already live, so there is nothing to write. */
-  const commitArrange = useCallback(() => {
-    setArrangement(null);
-  }, []);
-
-  /** Leaves the current arrange mode and puts the tile back where it was when it started. */
-  const cancelArrange = useCallback(() => {
-    if (arrangement === null) {
-      return;
-    }
-
-    const { instanceId, origin } = arrangement;
-    setWidgets((current) =>
-      current.map((widget) =>
-        widget.instanceId === instanceId ? withGeometryAt(widget, breakpoint, origin) : widget,
-      ),
-    );
-    setArrangement(null);
-  }, [arrangement, breakpoint]);
-
-  /**
-   * Wired to both the grip and the resize handle. Enter/Space starts the matching mode; once
-   * active, arrow keys nudge, Enter commits, Escape reverts — mirroring mouse-down / drag / mouse-up
-   * for a control a pointer drag was never going to reach.
-   */
-  const handleArrangeKeyDown = useCallback(
-    (event: KeyboardEvent, instanceId: string, mode: 'move' | 'resize') => {
-      const isActive = arrangement?.instanceId === instanceId && arrangement.mode === mode;
-
-      if (!isActive) {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          beginArrange(instanceId, mode);
-        }
-        return;
-      }
-
-      const step = ARROW_STEP[event.key];
-      if (step !== undefined) {
-        event.preventDefault();
-        stepArrange(step.x, step.y);
-        return;
-      }
-
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        commitArrange();
-      } else if (event.key === 'Escape') {
-        event.preventDefault();
-        cancelArrange();
-      }
-    },
-    [arrangement, beginArrange, stepArrange, commitArrange, cancelArrange],
-  );
-
-  /**
-   * Losing focus mid-arrange commits rather than reverting, the same as a pointer drag's mouse-up:
-   * tabbing away is not a cancel gesture, and there is no focus trap holding a keyboard user inside
-   * whichever tile they started arranging.
-   */
-  const handleArrangeBlur = useCallback(
-    (instanceId: string, mode: 'move' | 'resize') => {
-      if (arrangement?.instanceId === instanceId && arrangement.mode === mode) {
-        commitArrange();
-      }
-    },
-    [arrangement, commitArrange],
-  );
-
-  /**
-   * Renders the tile's resize handle as a real, focusable button rather than `react-resizable`'s
-   * default unfocusable span — see `.wall__grid .react-grid-item > .react-resizable-handle` in
-   * `styles.css`, which already had a `:focus-visible` rule waiting for something that could
-   * receive focus. The className is kept identical to the library's default so that rule, and the
-   * library's own hit-testing of the handle, keep applying unchanged.
-   *
-   * `resizeConfig.handleComponent` is one function shared by every tile on the wall — it is not told
-   * which widget it is rendering for, only the axis and a ref `react-resizable` needs attached for
-   * pointer resize to keep working. The instance id is read from the tile's own wrapper at event
-   * time instead (`.wall__widget[data-widget-instance-id]`), which the button is always a DOM child
-   * of — confirmed against `react-resizable`'s `Resizable.renderResizeHandle`, which appends the
-   * handle inside the single child element it is given.
-   */
   const renderResizeHandle = useCallback(
     (axis: ResizeHandleAxis, ref: Ref<HTMLElement>) => (
-      <button
-        type="button"
-        ref={ref as Ref<HTMLButtonElement>}
-        className={`react-resizable-handle react-resizable-handle-${axis}`}
-        aria-label="Resize"
-        onKeyDown={(event) => {
-          const instanceId =
-            event.currentTarget.closest<HTMLElement>('.wall__widget')?.dataset.widgetInstanceId;
-          if (instanceId !== undefined) {
-            handleArrangeKeyDown(event, instanceId, 'resize');
-          }
-        }}
-        onBlur={(event) => {
-          const instanceId =
-            event.currentTarget.closest<HTMLElement>('.wall__widget')?.dataset.widgetInstanceId;
-          if (instanceId !== undefined) {
-            handleArrangeBlur(instanceId, 'resize');
-          }
-        }}
+      <ResizeHandle
+        axis={axis}
+        ref={ref}
+        onKeyDown={(event, instanceId) => onKeyDown(event, instanceId, 'resize')}
+        onBlur={(instanceId) => onBlur(instanceId, 'resize')}
       />
     ),
-    [handleArrangeKeyDown, handleArrangeBlur],
+    [onKeyDown, onBlur],
   );
-
-  /** What the live region announces while a keyboard arrange is in progress. */
-  const arrangeAnnouncement = useMemo(() => {
-    if (arrangement === null) {
-      return '';
-    }
-
-    const widget = widgets.find((candidate) => candidate.instanceId === arrangement.instanceId);
-    const title = findPanel(sim, widget?.widgetId ?? '')?.title ?? widget?.widgetId ?? 'widget';
-    const verb = arrangement.mode === 'move' ? 'Arranging' : 'Resizing';
-    const action = arrangement.mode === 'move' ? 'move' : 'resize';
-
-    return `${verb} ${title}. Arrow keys ${action}. Enter to place, Escape to cancel.`;
-  }, [arrangement, widgets, sim]);
 
   /**
    * The grid's own view of the wall, one layout per breakpoint, with each widget's floor attached.
@@ -666,62 +299,15 @@ export function PitWall({ capabilities, driverKey, displayName }: PitWallProps) 
 
   return (
     <section className="wall" aria-label="Pit wall">
-      <header className="wall__header">
-        {/*
-          The car is named once, here, rather than on every tile. Every widget on the wall is about
-          the same driver, so repeating it twelve times would be twelve pieces of furniture saying
-          something the heading already said.
-        */}
-        <h2 className="wall__title">{displayName(driverKey)}</h2>
-
-        <button
-          type="button"
-          className="link-button"
-          aria-expanded={picking}
-          onClick={() => setPicking((open) => !open)}
-        >
-          {picking ? 'Cancel' : '+ Add widget'}
-        </button>
-
-        <button
-          type="button"
-          className="link-button"
-          disabled={widgets.length === 0}
-          onClick={exportView}
-        >
-          Export
-        </button>
-
-        {/*
-          The input is the file picker; the button is what anyone can see. A bare file input cannot
-          be styled to match anything around it and reads as a foreign control in a dashboard, so it
-          stays hidden and the button clicks it.
-        */}
-        <button type="button" className="link-button" onClick={() => fileInputRef.current?.click()}>
-          Import
-        </button>
-
-        <button type="button" className="link-button" onClick={resetView}>
-          Reset
-        </button>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="application/json,.json"
-          className="wall__file-input"
-          aria-label="Import a wall"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            // Cleared so choosing the same file twice fires again. A picker that silently does
-            // nothing the second time reads as broken, and re-importing after a bad edit is exactly
-            // when somebody would try it.
-            event.target.value = '';
-            if (file !== undefined) {
-              void importView(file);
-            }
-          }}
-        />
-      </header>
+      <WallToolbar
+        title={displayName(driverKey)}
+        picking={picking}
+        isEmpty={widgets.length === 0}
+        onTogglePicking={() => setPicking((open) => !open)}
+        onExport={exportView}
+        onImport={(file) => void importView(file)}
+        onReset={resetView}
+      />
 
       {notice !== null && (
         <div className={`banner banner--${notice.tone}`} role="status">
@@ -739,7 +325,7 @@ export function PitWall({ capabilities, driverKey, displayName }: PitWallProps) 
         are on screen at once. `aria-live` alone still gets this announced without claiming the role.
       */}
       <div className="visually-hidden" aria-live="polite" aria-atomic="true">
-        {arrangeAnnouncement}
+        {announcement}
       </div>
 
       {picking && (
@@ -799,52 +385,20 @@ export function PitWall({ capabilities, driverKey, displayName }: PitWallProps) 
                 aria-labelledby={titleId}
                 data-widget-instance-id={widget.instanceId}
               >
-                <header className="wall__widget-head">
-                  <button
-                    type="button"
-                    className="wall__widget-grip"
-                    aria-label={`Move ${title}`}
-                    aria-pressed={arranging === 'move'}
-                    onKeyDown={(event) => handleArrangeKeyDown(event, widget.instanceId, 'move')}
-                    onBlur={() => handleArrangeBlur(widget.instanceId, 'move')}
-                  >
-                    ⠿
-                  </button>
-                  <h3 id={titleId} className="wall__widget-title">
-                    {title}
-                  </h3>
-                  <button
-                    type="button"
-                    className="link-button"
-                    aria-label={`Remove ${title}`}
-                    onClick={() => removeWidget(widget.instanceId)}
-                  >
-                    Remove
-                  </button>
-                </header>
-
-                <div className="wall__widget-body">
-                  {entry === null ? (
-                    <UnavailableWidget
-                      reason={`This build has no widget called “${widget.widgetId}”.`}
-                    />
-                  ) : !available.has(entry.id) ? (
-                    <UnavailableWidget
-                      reason={`No collector in this session reports ${entry.title.toLowerCase()}.`}
-                    />
-                  ) : !isDriverWidget(entry) ? (
-                    <entry.component store={store} />
-                  ) : hasChannels(entry) ? (
-                    <entry.component
-                      store={store}
-                      driverKey={driverKey}
-                      hiddenChannels={widget.hiddenChannels ?? NO_HIDDEN_CHANNELS}
-                      onToggleChannel={(channelId) => toggleChannel(widget.instanceId, channelId)}
-                    />
-                  ) : (
-                    <entry.component store={store} driverKey={driverKey} />
-                  )}
-                </div>
+                <WallTile
+                  widget={widget}
+                  entry={entry}
+                  title={title}
+                  titleId={titleId}
+                  isAvailable={available.has(widget.widgetId)}
+                  isMoving={arranging === 'move'}
+                  store={store}
+                  driverKey={driverKey}
+                  onMoveKeyDown={(event) => onKeyDown(event, widget.instanceId, 'move')}
+                  onMoveBlur={() => onBlur(widget.instanceId, 'move')}
+                  onRemove={() => removeWidget(widget.instanceId)}
+                  onToggleChannel={(channelId) => toggleChannel(widget.instanceId, channelId)}
+                />
               </div>
             );
           })}

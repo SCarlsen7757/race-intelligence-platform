@@ -6,13 +6,9 @@ import type { RaceRoomSample } from './channels.gen';
  *
  * A tyre asks a different question from a pedal. Throttle and brake are read a corner at a time, so
  * a minute of samples at full rate is the right window; pressure, wear and temperature move over a
- * stint, and sixty seconds of them is a flat line that says nothing. Sampling once a second and
- * keeping 900 slots gives the requested rolling fifteen-minute stint window.
- *
- * The decimation itself is no longer done here. It used to be — sixty samples a second arrived and
- * fifty-nine were dropped — which was the right thinning happening three processes too late, after
- * the hub had serialised them and the socket had carried them. The publisher sends the stint frame
- * at about this rate now, so one arrival is one sample.
+ * stint, and sixty seconds of them is a flat line that says nothing. The publisher sends the stint
+ * frame about once a second, so one arrival is one sample and 900 slots give a rolling
+ * fifteen-minute window.
  */
 export const TYRE_TRACE_CAPACITY = 900;
 
@@ -25,9 +21,7 @@ export type WheelTraces = readonly [TraceBuffer, TraceBuffer, TraceBuffer, Trace
  * They arrive at roughly 1 Hz on their own channel, which is the same cadence the tyre rings
  * decimate to, so they share a capacity and a window rather than inventing a third timebase.
  *
- * Held by the store rather than by the panels that draw them. They used to live in a ref inside
- * `BrakePanel`, which worked and was the only such exception on screen — every other channel is a
- * ring the store owns.
+ * Held by the store rather than by the panels that draw them, like every other channel.
  */
 export interface SlowTraces {
   // Per-wheel channels, FL/FR/RL/RR.
@@ -47,7 +41,7 @@ export interface SlowTraces {
 }
 
 /**
- * The tyre channels over a stint, sampled at {@link TYRE_SAMPLE_INTERVAL_MS}.
+ * The tyre channels over a stint, one sample per stint frame.
  *
  * Held apart from the input traces rather than alongside them because the two share no sample
  * index: plotting a 1 Hz series against a 60 Hz one on the same x axis would put a tyre reading

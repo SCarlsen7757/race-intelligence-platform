@@ -77,14 +77,12 @@ export const WIDGET_GRID_COLUMNS = 12;
 /**
  * The sizes a widget may open at, and the whole of that list.
  *
- * Nineteen entries used to nominate their own numbers, and between them they used widths of 2, 3,
- * 4, 6 and 8 and heights of 2 through 7. Every one of those was a reasonable judgement about one
- * widget alone, and together they were the reason the wall never packed: a three-wide beside a
- * four-wide leaves five columns, and five columns fits nothing.
+ * Sizes chosen one widget at a time never pack: a three-wide beside a four-wide leaves five
+ * columns, and five columns fits nothing.
  *
- * So a widget still says how much room it wants — that part of #52 was right, and only the widget
- * knows that a four-wheel stint chart is useless narrow — but it says it in a vocabulary that
- * tiles. {@link WIDGET_UNIT} is three across a twelve-column wall and four across sixteen.
+ * So a widget says how much room it wants — only the widget knows that a four-wheel stint chart is
+ * useless narrow — but it says it in a vocabulary that tiles. {@link WIDGET_UNIT} is three across a
+ * twelve-column wall and four across sixteen.
  *
  * **One height throughout**, and that is the part worth defending. A row of tiles that are all the
  * same height is a row the eye reads across; mixed heights leave the ragged gaps that the grid then
@@ -111,11 +109,9 @@ export const WIDGET_SIZES: readonly WidgetSize[] = [WIDGET_HALF, WIDGET_UNIT, WI
 /**
  * The floor below which a widget stops being worth reading, derived rather than declared.
  *
- * Half the size it opens at, and never below two cells by three. #54 made `minSize` the thing the
- * grid clamps a drag to and called it a judgement only the widget can make — which was true of the
- * *default* and never really true of the minimum. Nineteen separate opinions about how small is too
- * small produced no information the default did not already carry, and one rule is one thing to be
- * right about.
+ * Half the size it opens at, and never below two cells by three. One rule, because separate
+ * opinions about how small is too small carry no information the default size does not already
+ * carry.
  */
 export function minSizeFor(defaultSize: WidgetSize): WidgetSize {
   return {

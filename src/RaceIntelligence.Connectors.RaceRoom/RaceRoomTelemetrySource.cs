@@ -259,7 +259,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         }
     }
 
-    /// <summary>Connected/InSession: read one snapshot and advance the state machine from it.</summary>
+    /// <summary>Connected, InSession or SessionSuspended: read one snapshot and advance the state machine from it.</summary>
     private void ProcessConnectedTick(List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now)
     {
         var view = _run.View;
@@ -278,97 +278,100 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
 
         if (outcome == ReadOutcome.Failed)
         {
-            EndCurrentSessionIfAny(events, now);
-            _run.View?.Dispose();
-            _run.View = null;
-            SetState(ConnectionState.Disconnected, events, now, "lost connection to the RaceRoom shared memory block.");
+            Disconnect(events, now, "lost connection to the RaceRoom shared memory block.");
             return;
         }
 
-        // The driver is not driving: an in-session (ESC) menu, an outright pause, or a replay.
-        //
-        // Menus and pauses freeze the published frame, so neither its telemetry nor its session
-        // fields describe anything current. A replay is worse than stale — the block publishes the
-        // replayed car's inputs and lap times as if they were happening now, which is
-        // indistinguishable from live driving to everything downstream. Collecting it would file
-        // replay laps in the archive as real ones and put a race engineer in front of a timing
-        // tower showing a race that already finished.
-        bool suspended = raw.GameInMenus != 0 || raw.GamePaused != 0 || raw.GameInReplay != 0;
-        bool sessionAvailable = raw.SessionType != (int)R3ESessionType.Unavailable;
-        bool phasePastCheckered = raw.SessionPhase > (int)R3ESessionPhase.Checkered;
-        bool onTrackSessionFrame = !suspended && sessionAvailable && !phasePastCheckered;
-
-        var newKey = new SessionKey(
-            R3ETelemetryMapper.DecodeUtf8Name(raw.TrackName),
-            R3ETelemetryMapper.DecodeUtf8Name(raw.LayoutName),
-            raw.SessionType,
-            raw.SessionIteration);
-
+        var frame = FrameStatus.Of(in raw);
         if (_state == ConnectionState.Connected)
         {
-            // No session yet. Waiting for the key to settle discards the sub-second flicker the
-            // game publishes while loading the next session.
-            if (onTrackSessionFrame)
-            {
-                StartSessionOnceKeyIsStable(events, now, in raw, newKey);
-            }
-            else
-            {
-                _run.ClearPendingStart();
-            }
-
-            return;
+            ProcessFrameWithoutSession(events, now, in raw, frame);
         }
-
-        // InSession or SessionSuspended: a session is live and must survive this tick unless a
-        // genuine boundary says otherwise.
-        if (suspended)
+        else if (frame.IsSuspended)
         {
-            // The one boundary worth trusting from a menu frame: it names a different session that
-            // is unambiguously real. That is the game loading the next session while the loading
-            // screen still counts as "in menus", and it ends the previous session promptly instead
-            // of leaving it open until the suspend timeout.
-            //
-            // A session type of "unavailable" is deliberately NOT treated the same way. It is what
-            // the main menu reports, but it cannot be distinguished from a mid-session menu that
-            // simply stops publishing a session type, and guessing wrong there reinstates the bug
-            // this state exists to fix. Waiting costs a late ended_at on a session the driver
-            // abandoned; guessing costs every paused session in the database.
-            bool movedToAnotherSession = sessionAvailable && _run.CurrentKey is { } suspendedKey && suspendedKey != newKey;
+            ProcessSuspendedFrame(events, now, frame);
+        }
+        else
+        {
+            ProcessSessionFrame(events, now, in raw, frame);
+        }
+    }
 
-            if (movedToAnotherSession)
-            {
-                EndCurrentSessionIfAny(events, now);
-                SetState(ConnectionState.Connected, events, now, reason: null);
-                return;
-            }
+    /// <summary>Ends any session and lets go of the shared memory block, so that the next tick reconnects.</summary>
+    private void Disconnect(List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now, string reason)
+    {
+        EndCurrentSessionIfAny(events, now);
+        _run.View?.Dispose();
+        _run.View = null;
+        SetState(ConnectionState.Disconnected, events, now, reason);
+    }
 
-            if (_state == ConnectionState.InSession)
-            {
-                _run.SuspendedAtUtc = now;
-                SetState(ConnectionState.SessionSuspended, events, now, "the driver is in a menu or the game is paused; the session is suspended, not ended.");
-            }
-            else if (now - _run.SuspendedAtUtc >= _options.MaxSuspendDuration)
-            {
-                EndCurrentSessionIfAny(events, now);
-                SetState(ConnectionState.Connected, events, now, $"the session stayed suspended for longer than {_options.MaxSuspendDuration}; presuming it was abandoned.");
-            }
+    /// <summary>
+    /// Connected: no session yet. Waiting for the key to settle discards the sub-second flicker the
+    /// game publishes while loading the next session.
+    /// </summary>
+    private void ProcessFrameWithoutSession(
+        List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now, in R3ESharedRaw raw, FrameStatus frame)
+    {
+        if (frame.IsOnTrack)
+        {
+            StartSessionOnceKeyIsStable(events, now, in raw, frame.Key);
+        }
+        else
+        {
+            _run.ClearPendingStart();
+        }
+    }
 
-            // Deliberately no other checks. A menu frame reports the menu's session type and phase,
-            // not the suspended session's, so evaluating boundaries against it is what caused a
-            // menu visit to end the session in the first place.
+    /// <summary>
+    /// InSession or SessionSuspended, on a frame where the driver is not driving. The session
+    /// survives unless the frame names another one, or this has gone on for too long.
+    /// </summary>
+    /// <remarks>
+    /// Deliberately no other checks. A menu frame reports the menu's session type and phase, not the
+    /// suspended session's, so evaluating the other boundaries against it would end the session on
+    /// every menu visit.
+    /// </remarks>
+    private void ProcessSuspendedFrame(List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now, FrameStatus frame)
+    {
+        // The one boundary worth trusting from a menu frame: it names a different session that
+        // is unambiguously real. That is the game loading the next session while the loading
+        // screen still counts as "in menus", and it ends the previous session promptly instead
+        // of leaving it open until the suspend timeout.
+        //
+        // A session type of "unavailable" is deliberately NOT treated the same way. It is what
+        // the main menu reports, but it cannot be distinguished from a mid-session menu that
+        // simply stops publishing a session type. Waiting costs a late ended_at on a session the
+        // driver abandoned; guessing wrong would end every paused session.
+        bool movedToAnotherSession = frame.HasSession && _run.CurrentKey is { } suspendedKey && suspendedKey != frame.Key;
+
+        if (movedToAnotherSession)
+        {
+            EndCurrentSessionIfAny(events, now);
+            SetState(ConnectionState.Connected, events, now, reason: null);
             return;
         }
 
-        // Back on track — the frame can be trusted again, so re-evaluate the real end conditions.
-        bool keyChanged = _run.CurrentKey is { } currentKey && currentKey != newKey;
+        if (_state == ConnectionState.InSession)
+        {
+            _run.SuspendedAtUtc = now;
+            SetState(ConnectionState.SessionSuspended, events, now, "the driver is in a menu or the game is paused; the session is suspended, not ended.");
+        }
+        else if (now - _run.SuspendedAtUtc >= _options.MaxSuspendDuration)
+        {
+            EndCurrentSessionIfAny(events, now);
+            SetState(ConnectionState.Connected, events, now, $"the session stayed suspended for longer than {_options.MaxSuspendDuration}; presuming it was abandoned.");
+        }
+    }
 
-        // A restart from the in-session menu resumes with the tick counter re-based, which is the
-        // only thing distinguishing it from an ordinary resume. Checked on the resuming frame too,
-        // for exactly that reason.
-        bool ticksRegressed = !keyChanged && raw.Player.GameSimulationTicks < _run.LastTicks;
-
-        if (!sessionAvailable || phasePastCheckered || keyChanged || ticksRegressed)
+    /// <summary>
+    /// InSession or SessionSuspended, on a frame that can be trusted: end the session at a real
+    /// boundary, otherwise resume it if it was suspended and publish the frame.
+    /// </summary>
+    private void ProcessSessionFrame(
+        List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now, in R3ESharedRaw raw, FrameStatus frame)
+    {
+        if (IsSessionOver(in raw, frame))
         {
             EndCurrentSessionIfAny(events, now);
             SetState(ConnectionState.Connected, events, now, reason: null);
@@ -376,9 +379,9 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
             // The same frame may already describe the next session. Starting it here rather than on
             // a later tick is what makes a restart read as SessionEnded immediately followed by
             // SessionStarted, once the key has settled.
-            if (onTrackSessionFrame)
+            if (frame.IsOnTrack)
             {
-                StartSessionOnceKeyIsStable(events, now, in raw, newKey);
+                StartSessionOnceKeyIsStable(events, now, in raw, frame.Key);
             }
 
             return;
@@ -394,25 +397,12 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
             SetState(ConnectionState.InSession, events, now, reason: null);
         }
 
-        // InSession: a tick counter that has stopped advancing for longer than the configured
-        // timeout means RaceRoom is no longer writing to the block. Checked before publishing a
-        // sample because a dead game keeps serving the same frame indefinitely, and that frame is
-        // (by definition) still on-track, still the same session key, and has ticks that are equal
-        // rather than lower — so nothing else here would ever fire.
-        if (raw.Player.GameSimulationTicks != _run.LastTicks)
+        // Checked before publishing a sample because a dead game keeps serving the same frame
+        // indefinitely, and that frame is (by definition) still on-track, still the same session
+        // key, and has ticks that are equal rather than lower — so nothing else here would ever fire.
+        if (HasGameStoppedWriting(in raw, now))
         {
-            _run.LastTicksChangedAtUtc = now;
-        }
-        else if (now - _run.LastTicksChangedAtUtc >= _options.StaleFrameTimeout)
-        {
-            EndCurrentSessionIfAny(events, now);
-            _run.View?.Dispose();
-            _run.View = null;
-            SetState(
-                ConnectionState.Disconnected,
-                events,
-                now,
-                $"RaceRoom's simulation tick counter has not advanced for {_options.StaleFrameTimeout}; presuming the game exited.");
+            Disconnect(events, now, $"RaceRoom's simulation tick counter has not advanced for {_options.StaleFrameTimeout}; presuming the game exited.");
             return;
         }
 
@@ -420,6 +410,34 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         // a suspension, is every lap the driver completed before opening the menu on the out-lap as
         // well as any the game credited while it was open.
         EmitSample(events, now, in raw);
+    }
+
+    /// <summary>Whether a trustworthy frame shows that the current session has ended.</summary>
+    private bool IsSessionOver(in R3ESharedRaw raw, FrameStatus frame)
+    {
+        bool keyChanged = _run.CurrentKey is { } currentKey && currentKey != frame.Key;
+
+        // A restart from the in-session menu resumes with the tick counter re-based, which is the
+        // only thing distinguishing it from an ordinary resume. Checked on the resuming frame too,
+        // for exactly that reason.
+        bool ticksRegressed = !keyChanged && raw.Player.GameSimulationTicks < _run.LastTicks;
+
+        return !frame.HasSession || frame.IsPastCheckered || keyChanged || ticksRegressed;
+    }
+
+    /// <summary>
+    /// Whether the tick counter has stood still for <see cref="RaceRoomConnectorOptions.StaleFrameTimeout"/>,
+    /// noting the time whenever it has moved.
+    /// </summary>
+    private bool HasGameStoppedWriting(in R3ESharedRaw raw, DateTimeOffset now)
+    {
+        if (raw.Player.GameSimulationTicks != _run.LastTicks)
+        {
+            _run.LastTicksChangedAtUtc = now;
+            return false;
+        }
+
+        return now - _run.LastTicksChangedAtUtc >= _options.StaleFrameTimeout;
     }
 
     /// <summary>
@@ -447,11 +465,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     private void StartSession(List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now, in R3ESharedRaw raw)
     {
         _run.SessionId = Guid.NewGuid();
-        _run.CurrentKey = new SessionKey(
-            R3ETelemetryMapper.DecodeUtf8Name(raw.TrackName),
-            R3ETelemetryMapper.DecodeUtf8Name(raw.LayoutName),
-            raw.SessionType,
-            raw.SessionIteration);
+        _run.CurrentKey = SessionKey.Of(in raw);
         _run.LastCompletedLaps = raw.CompletedLaps;
         _run.LastTicks = raw.Player.GameSimulationTicks;
         _run.LastTicksChangedAtUtc = now;
@@ -799,6 +813,27 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         }
     }
 
+    /// <summary>What one snapshot says about the session, apart from its telemetry.</summary>
+    /// <param name="IsSuspended">
+    /// The driver is not driving: an in-session (ESC) menu, an outright pause, or a replay. Menus and
+    /// pauses freeze the published frame. A replay publishes the replayed car's inputs and lap times
+    /// as if they were happening now, so collecting it would archive its laps as real ones.
+    /// </param>
+    /// <param name="HasSession">The game reports a session type.</param>
+    /// <param name="IsPastCheckered">The session has run past its chequered flag.</param>
+    /// <param name="Key">Which session the frame names.</param>
+    private readonly record struct FrameStatus(bool IsSuspended, bool HasSession, bool IsPastCheckered, SessionKey Key)
+    {
+        /// <summary>The frame describes somebody driving in a session.</summary>
+        public bool IsOnTrack => !IsSuspended && HasSession && !IsPastCheckered;
+
+        public static FrameStatus Of(in R3ESharedRaw raw) => new(
+            IsSuspended: raw.GameInMenus != 0 || raw.GamePaused != 0 || raw.GameInReplay != 0,
+            HasSession: raw.SessionType != (int)R3ESessionType.Unavailable,
+            IsPastCheckered: raw.SessionPhase > (int)R3ESessionPhase.Checkered,
+            SessionKey.Of(in raw));
+    }
+
     /// <summary>
     /// The tuple that identifies one of the simulator's sessions. Deliberately does not include
     /// <see cref="RunState.LastTicks"/> — tick regression is checked separately so that an in-game
@@ -810,5 +845,12 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     /// could only tell them apart by watching for a trip through the menus — which is precisely the
     /// coupling that made an ordinary pause look like a new session.
     /// </remarks>
-    private readonly record struct SessionKey(string TrackName, string LayoutName, int RawSessionType, int RawSessionIteration);
+    private readonly record struct SessionKey(string TrackName, string LayoutName, int RawSessionType, int RawSessionIteration)
+    {
+        public static SessionKey Of(in R3ESharedRaw raw) => new(
+            R3ETelemetryMapper.DecodeUtf8Name(raw.TrackName),
+            R3ETelemetryMapper.DecodeUtf8Name(raw.LayoutName),
+            raw.SessionType,
+            raw.SessionIteration);
+    }
 }
