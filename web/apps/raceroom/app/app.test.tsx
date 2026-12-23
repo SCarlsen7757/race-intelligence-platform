@@ -5,6 +5,7 @@ import type {
   LiveViewMessage,
   TowerSnapshotMessage,
 } from '@race-intelligence/shared/live/contracts.ts';
+import { stubFetch, type FetchStub } from '@race-intelligence/shared/testing/stubFetch.ts';
 import { renderApp } from './testing/renderApp';
 
 /**
@@ -135,13 +136,17 @@ function allSent(): LiveViewCommand[] {
 }
 
 describe('the dashboard', () => {
+  let reads: FetchStub;
+
   beforeEach(() => {
     FakeWebSocket.instances = [];
     vi.stubGlobal('WebSocket', FakeWebSocket);
+    reads = stubFetch({ '/api/v1/sessions': { body: { sessions: [] } } });
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    reads.restore();
   });
 
   /**
@@ -163,7 +168,21 @@ describe('the dashboard', () => {
       socket().deliver(roomList);
     });
 
-    expect(screen.getByText('Spa')).toBeDefined();
+    expect(screen.getByText('Spa, Grand Prix')).toBeDefined();
+  });
+
+  /** Watching a race must not depend on the service that keeps the old ones. */
+  it('shows live sessions while the stored ones cannot be read', async () => {
+    reads.restore();
+    reads = stubFetch({ '/api/v1/sessions': { status: 503, body: {} } });
+
+    await renderApp();
+    await act(async () => {
+      socket().deliver(roomList);
+    });
+
+    expect(screen.getByText('Spa, Grand Prix')).toBeDefined();
+    expect(screen.getByText('The stored sessions could not be loaded.')).toBeDefined();
   });
 
   /** One hub serves every game, and this dashboard can only read RaceRoom's cars. */
@@ -177,8 +196,8 @@ describe('the dashboard', () => {
       socket().deliver(other);
     });
 
-    expect(screen.getByText('Spa')).toBeDefined();
-    expect(screen.queryByText('Monza')).toBeNull();
+    expect(screen.getByText('Spa, Grand Prix')).toBeDefined();
+    expect(screen.queryByText(/Monza/)).toBeNull();
     app.unmount();
 
     await renderApp('/rooms/room-1');
@@ -423,13 +442,13 @@ describe('the dashboard', () => {
       socket().deliver(roomList);
     });
 
-    expect(screen.getByText('Connected')).toBeDefined();
+    expect(screen.queryByText(/Connecting to live data/)).toBeNull();
 
     await act(async () => {
       socket().close();
     });
 
-    expect(screen.getByText('Reconnecting…')).toBeDefined();
+    expect(screen.getByText(/Connecting to live data/)).toBeDefined();
   });
 
   it("shows the hub's answer when a driver has no telemetry", async () => {

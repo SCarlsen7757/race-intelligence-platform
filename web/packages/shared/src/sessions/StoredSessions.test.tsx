@@ -1,0 +1,188 @@
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { StoredSession } from '../history/contracts';
+import { SimContext } from '../sim/sim';
+import { stubFetch, type FetchStub, type StubRoutes } from '../testing/stubFetch';
+import { testSim } from '../testing/testSim';
+import { StoredSessions } from './StoredSessions';
+
+let stub: FetchStub | null = null;
+
+afterEach(() => {
+  stub?.restore();
+  stub = null;
+});
+
+// A router, because every row holds a `Link`. Nothing here navigates.
+async function renderRoutes(routes: StubRoutes) {
+  stub = stubFetch(routes);
+  const router = createRouter({
+    routeTree: createRootRoute({
+      component: () => (
+        <SimContext value={testSim()}>
+          <StoredSessions />
+        </SimContext>
+      ),
+    }),
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+  });
+
+  await router.load();
+  render(<RouterProvider router={router} />);
+}
+
+const renderSessions = (...sessions: StoredSession[]) =>
+  renderRoutes({ '/api/v1/sessions': { body: { sessions } } });
+
+// Overrides allow an explicit `undefined`, which `Partial` does not under
+// `exactOptionalPropertyTypes`. "This session has no track name" is what several tests are about.
+type SessionOverrides = { [K in keyof StoredSession]?: StoredSession[K] | undefined };
+
+function session(overrides: SessionOverrides = {}): StoredSession {
+  return {
+    sessionId: '11111111-1111-1111-1111-111111111111',
+    startedAtUtc: '2026-08-24T12:00:00Z',
+    trackName: 'Suzuka',
+    layoutName: 'Grand Prix',
+    carName: 'Test GT3 Car',
+    playerName: 'Ayrton',
+    sessionType: 1,
+    driverMismatch: false,
+    lapCount: 12,
+    bestLapMs: 91_734,
+    sampleCount: 5000,
+    ...overrides,
+  } as StoredSession;
+}
+
+describe('StoredSessions', () => {
+  it('says so when there is nothing stored', async () => {
+    await renderSessions();
+
+    expect(await screen.findByText(/Nothing is stored yet/)).toBeDefined();
+  });
+
+  it('shows what was driven, by whom, and the best valid lap', async () => {
+    await renderSessions(session());
+
+    const row = (await screen.findByText('Suzuka, Grand Prix')).closest('tr')!;
+    expect(row.textContent).toContain('Test GT3 Car');
+    expect(row.textContent).toContain('Ayrton');
+    expect(row.textContent).toContain('12 laps');
+    expect(row.textContent).toContain('1:31.734');
+  });
+
+  it('names a layout once', async () => {
+    await renderSessions(session({ trackName: 'Brands Hatch Grand Prix' }));
+
+    expect(await screen.findByText('Brands Hatch Grand Prix')).toBeDefined();
+  });
+
+  it('groups sessions by the day they started', async () => {
+    await renderSessions(
+      session({ sessionId: 'a' }),
+      session({ sessionId: 'b', startedAtUtc: '2026-08-24T11:00:00Z' }),
+      session({ sessionId: 'c', startedAtUtc: '2026-08-22T12:00:00Z' }),
+    );
+
+    expect(await screen.findAllByRole('rowheader')).toHaveLength(2);
+    expect(screen.getByText(/^Monday,? 24 August 2026$/)).toBeDefined();
+    expect(screen.getByText(/^Saturday,? 22 August 2026$/)).toBeDefined();
+  });
+
+  it('puts sessions without a finished lap away, but keeps them within reach', async () => {
+    await renderSessions(
+      session({ sessionId: 'a' }),
+      session({ sessionId: 'b', lapCount: 0, bestLapMs: undefined }),
+    );
+
+    const summary = await screen.findByText('1 session without a finished lap');
+    const link = summary.closest('details')!.querySelector('a')!;
+    expect(link.getAttribute('href')).toBe('/sessions/b');
+  });
+
+  it('says when no lap was valid', async () => {
+    await renderSessions(session({ bestLapMs: undefined }));
+
+    expect(await screen.findByRole('cell', { name: 'None' })).toBeDefined();
+  });
+
+  it('warns when a session stored no telemetry', async () => {
+    // Laps were recorded and the upload never caught up, so opening it shows nothing.
+    await renderSessions(session({ sampleCount: 0 }));
+
+    expect(await screen.findByText(/No telemetry stored/)).toBeDefined();
+  });
+
+  it('marks a session driven with another account, and only that one', async () => {
+    await renderSessions(session({ driverMismatch: true }), session({ sessionId: 'b' }));
+
+    expect(await screen.findAllByText(/not linked to the uploader/)).toHaveLength(1);
+  });
+
+  it('links each session to its own page', async () => {
+    await renderSessions(session());
+
+    expect((await screen.findByRole('link')).getAttribute('href')).toBe(
+      '/sessions/11111111-1111-1111-1111-111111111111',
+    );
+  });
+
+  it('shows the name used in the session, and the current one when it has none', async () => {
+    await renderSessions(
+      session({ sessionId: 'a', playerName: 'Ayrton', driverName: 'Renamed later' }),
+      session({ sessionId: 'b', playerName: undefined, driverName: 'Known driver' }),
+    );
+
+    expect(await screen.findByText('Ayrton')).toBeDefined();
+    expect(screen.queryByText('Renamed later')).toBeNull();
+    expect(screen.getByText('Known driver')).toBeDefined();
+  });
+
+  it('survives a session whose track never resolved', async () => {
+    await renderSessions(session({ trackName: undefined, layoutName: undefined }));
+
+    expect(await screen.findByText('Unknown track')).toBeDefined();
+  });
+
+  it('fetches the next page and keeps the first', async () => {
+    await renderRoutes({
+      '/api/v1/sessions': {
+        body: {
+          sessions: [session({ sessionId: 'a', playerName: 'First' })],
+          nextBefore: '2026-08-24T12:00:00Z',
+          nextBeforeId: 'a',
+        },
+      },
+      '/api/v1/sessions?before=2026-08-24T12%3A00%3A00Z&beforeId=a': {
+        body: { sessions: [session({ sessionId: 'b', playerName: 'Second' })] },
+      },
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Show older sessions' }));
+
+    expect(await screen.findByText('Second')).toBeDefined();
+    expect(screen.getByText('First')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Show older sessions' })).toBeNull();
+  });
+
+  it('can be tried again after a failure', async () => {
+    const routes: Record<string, { status?: number; body: unknown }> = {
+      '/api/v1/sessions': { status: 503, body: {} },
+    };
+    await renderRoutes(routes);
+
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    routes['/api/v1/sessions'] = { body: { sessions: [session()] } };
+    fireEvent.click(retry);
+
+    expect(await screen.findByText('Suzuka, Grand Prix')).toBeDefined();
+    expect(screen.queryByText(/could not be loaded/)).toBeNull();
+  });
+});

@@ -8,7 +8,7 @@ internal static class Portal
 {
     // Only what the build produces: its own scripts, styles and requests. Nothing may frame it.
     private const string ContentSecurityPolicy =
-        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; " +
+        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; " +
         "form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 
     public static void UsePortal(this WebApplication app)

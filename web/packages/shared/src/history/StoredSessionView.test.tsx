@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 import * as client from './client';
 import { SimContext } from '../sim/sim';
 import { testSim } from '../testing/testSim';
-import { StoredSessionView } from './StoredSessionView';
+import { StoredLaps } from './StoredSessionView';
 
 const sim = testSim({
   lapChart: { channels: ['speed'], component: () => <div>Telemetry chart</div> },
@@ -19,7 +19,7 @@ it('shows the chart after retrying a failed lap selection', async () => {
   try {
     render(
       <SimContext value={sim}>
-        <StoredSessionView
+        <StoredLaps
           session={{
             sessionId: 'abc',
             startedAtUtc: '2026-01-01T00:00:00Z',

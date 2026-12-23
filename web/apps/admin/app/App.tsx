@@ -40,25 +40,27 @@ export function App() {
 
   return (
     <SignedOutContext value={() => setAccount(NOBODY)}>
-      <div className="app">
-        <header className="app__header">
-          <h1 className="app__title">Race Intelligence admin</h1>
-          <span className="account">{account.userName}</span>
-          <button
-            type="button"
-            className="button"
-            disabled={signingOut.busy}
-            onClick={() =>
-              signingOut.run(async () => {
-                await api.signOut();
-                setAccount(NOBODY);
-              })
-            }
-          >
-            Sign out
-          </button>
+      <div className="page">
+        <header className="page__header">
+          <h1 className="page__title">Race Intelligence admin</h1>
+          <div className="page__end">
+            <span className="page__details">{account.userName}</span>
+            <button
+              type="button"
+              className="button"
+              disabled={signingOut.busy}
+              onClick={() =>
+                signingOut.run(async () => {
+                  await api.signOut();
+                  setAccount(NOBODY);
+                })
+              }
+            >
+              Sign out
+            </button>
+          </div>
         </header>
-        <main className="app__main">
+        <main className="page__main">
           <ErrorText>{signingOut.error}</ErrorText>
           <Drivers />
         </main>

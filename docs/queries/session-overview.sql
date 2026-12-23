@@ -16,6 +16,8 @@ SELECT
     s.tyre_wear_rate,
     t.name                                               AS track,
     tl.name                                              AS layout,
+    s.track_layout_id,
+    nullif(greatest(tl.length_meters, 0), 0)             AS layout_length_meters,
     c.name                                               AS car,
     -- session_type is the sim's raw session-type value, untranslated (the collector performs no
     -- analysis and doesn't know the canonical mapping) — a later analysis pass, which does know
@@ -25,6 +27,7 @@ SELECT
     s.sim_car_class_id,
     s.sim_manufacturer_id,
     lap_counts.lap_count,
+    lap_counts.best_valid_lap,
     sample_counts.sample_count,
     sample_counts.latest_sample
 FROM sessions s
@@ -33,7 +36,7 @@ LEFT JOIN track_layouts tl ON tl.id = s.track_layout_id
 LEFT JOIN tracks t ON t.id = tl.track_id
 LEFT JOIN cars c ON c.id = s.car_id
 LEFT JOIN LATERAL (
-    SELECT count(*) AS lap_count
+    SELECT count(*) AS lap_count, min(l.lap_time) FILTER (WHERE l.is_valid) AS best_valid_lap
     FROM laps l
     WHERE l.session_id = s.id
 ) lap_counts ON true

@@ -4,8 +4,9 @@ import { describe, expect, it } from 'vitest';
 
 import { CHART_COLOURS } from './colours';
 
-const stylesheet = readFileSync(resolve(__dirname, '../ui/styles.css'), 'utf8');
-const rootBlock = stylesheet.match(/:root\s*{(?<body>[\s\S]*?)}/)?.groups?.body;
+const stylesheet = readFileSync(resolve(__dirname, '../ui/legacy.css'), 'utf8');
+const rootBlock = stylesheet.match(/:root:has\(\.page--legacy\)\s*{(?<body>[\s\S]*?)}/)?.groups
+  ?.body;
 const declarations = new Map(
   [...(rootBlock?.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g) ?? [])].map((match) => [
     match[1]!,

@@ -91,11 +91,17 @@ public sealed class SessionReadRepository(RaceRoomDbContext db) : ISessionReader
         PlayerName = s.PlayerName,
         TrackName = s.TrackLayout == null ? null : s.TrackLayout.Track!.Name,
         LayoutName = s.TrackLayout == null ? null : s.TrackLayout.Name,
+        LayoutId = s.TrackLayoutId,
+        // RaceRoom reports a length it does not know as zero or less.
+        LayoutLengthMeters = s.TrackLayout == null || s.TrackLayout.LengthMeters <= 0
+            ? null
+            : s.TrackLayout.LengthMeters,
         CarName = s.Car == null ? null : s.Car.Name,
         SessionType = s.SessionType,
         Details = s.Details,
         DriverMismatch = s.DriverMismatch,
         LapCount = s.Laps.Count,
+        BestLapTime = s.Laps.Where(l => l.IsValid).Min(l => l.LapTime),
         SampleCount = db.TelemetrySamples.Count(t => t.SessionId == s.Id),
     };
 }

@@ -94,11 +94,14 @@ public sealed class SessionWriterTests(PostgresFixture fixture)
             PlayerName = session.PlayerName,
             TrackName = session.TrackName,
             LayoutName = session.LayoutName,
+            LayoutId = found.LayoutId.ShouldNotBeNull(),
+            LayoutLengthMeters = 3934.5,
             CarName = session.CarName,
             SessionType = session.SessionType,
             // JsonElement compares by identity, so its content is checked below.
             Details = found.Details,
             LapCount = 1,
+            BestLapTime = lap.LapTime,
             SampleCount = 0,
         });
         RaceRoomDetails.FromJson<RaceRoomSessionDetails>(found.Details)
@@ -106,6 +109,54 @@ public sealed class SessionWriterTests(PostgresFixture fixture)
         var storedLap = (await reader.ListLapsAsync(session.SessionId, ct)).ShouldHaveSingleItem();
         storedLap.ShouldBe(lap with { Details = storedLap.Details });
         RaceRoomDetails.FromJson<RaceRoomLapDetails>(storedLap.Details).ShouldBe(new RaceRoomLapDetails(2.5f));
+    }
+
+    [Fact]
+    public async Task The_best_lap_is_the_fastest_valid_one()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        var ct = TestContext.Current.CancellationToken;
+        var session = NewSession();
+        await CreateAsync(session, ct);
+        await using var db = fixture.CreateContext();
+        var reader = new SessionReadRepository(db);
+
+        await AddLapAsync(1, seconds: 90, isValid: false);
+        await AddLapAsync(2, seconds: null, isValid: true);
+        (await reader.FindAsync(session.SessionId, ct)).ShouldNotBeNull().BestLapTime.ShouldBeNull();
+
+        await AddLapAsync(3, seconds: 93, isValid: true);
+        await AddLapAsync(4, seconds: 92, isValid: true);
+        (await reader.FindAsync(session.SessionId, ct)).ShouldNotBeNull().BestLapTime.ShouldBe(TimeSpan.FromSeconds(92));
+
+        async Task AddLapAsync(int number, double? seconds, bool isValid) =>
+            (await new LapWriter(db).UpsertAsync(
+                new LapInfo
+                {
+                    SessionId = session.SessionId,
+                    LapNumber = number,
+                    LapTime = seconds is { } value ? TimeSpan.FromSeconds(value) : null,
+                    IsValid = isValid,
+                },
+                ct)).Value.ShouldBeOfType<LapRecorded>();
+    }
+
+    [Fact]
+    public async Task Sessions_on_the_same_layout_share_its_id_and_an_unknown_length_is_absent()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        var ct = TestContext.Current.CancellationToken;
+        var first = NewSession() with { LayoutLengthMeters = -1 };
+        var second = NewSession() with { TrackName = first.TrackName, LayoutLengthMeters = -1 };
+        await CreateAsync(first, ct);
+        await CreateAsync(second, ct);
+
+        await using var db = fixture.CreateContext();
+        var reader = new SessionReadRepository(db);
+        var stored = (await reader.FindAsync(first.SessionId, ct)).ShouldNotBeNull();
+
+        stored.LayoutLengthMeters.ShouldBeNull();
+        (await reader.FindAsync(second.SessionId, ct)).ShouldNotBeNull().LayoutId.ShouldBe(stored.LayoutId.ShouldNotBeNull());
     }
 
     [Fact]
@@ -167,6 +218,7 @@ public sealed class SessionWriterTests(PostgresFixture fixture)
         Capabilities = SimCapabilities.TyreWear,
         TrackName = SampleFactory.Unique("track"),
         LayoutName = "Grand Prix",
+        LayoutLengthMeters = 3934.5f,
         SessionType = SessionType.Race,
         // Whole seconds, because Postgres keeps microseconds and .NET keeps more.
         StartedAtUtc = new DateTimeOffset(2026, 8, 20, 18, 0, 0, TimeSpan.Zero),

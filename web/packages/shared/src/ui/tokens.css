@@ -1,0 +1,25 @@
+/*
+ * The palette. docs/design.md says what each colour may be used for, and
+ * tokens.test.ts holds them to it.
+ */
+
+:root {
+  color-scheme: dark;
+
+  --ground: #151515;
+  --surface: #212121;
+  --grid: #2e2e2e;
+  --rule: #4a4a4a;
+  --ink: #f4f4f4;
+  --muted: #a9a9a9;
+
+  /* Racing colours. Each has one meaning, and always comes with a sign or a word. */
+  --reference: #a0a0a0;
+  --lost: #f5cf45;
+  --won: #4aa3ff;
+  --best: #c79fff;
+
+  --error: #ff9b8f;
+
+  --condensed: 82%;
+}

@@ -12,7 +12,7 @@ interface ResizeHandleProps extends Omit<ComponentProps<'button'>, 'ref' | 'onKe
 /**
  * The tile's resize handle as a real, focusable button rather than `react-resizable`'s default
  * unfocusable span. The class name is the library's own, so its hit-testing and
- * `.wall__grid .react-grid-item > .react-resizable-handle` in `styles.css` both still apply.
+ * `.wall__grid .react-grid-item > .react-resizable-handle` in `legacy.css` both still apply.
  *
  * One function renders the handle for every tile and is not told which tile it is for, so the
  * instance id is read at event time from the tile the button sits in

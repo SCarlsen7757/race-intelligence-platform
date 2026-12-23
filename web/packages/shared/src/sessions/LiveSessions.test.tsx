@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { LiveRoomSummary } from '../live/contracts';
 import { SimContext } from '../sim/sim';
 import { testSim } from '../testing/testSim';
-import { RoomList } from './RoomList';
+import { LiveSessions } from './LiveSessions';
 
 function room(overrides: Partial<LiveRoomSummary> = {}): LiveRoomSummary {
   return {
@@ -46,7 +46,7 @@ async function renderList(rooms: LiveRoomSummary[], connected = true) {
   const rootRoute = createRootRoute({
     component: () => (
       <SimContext value={testSim()}>
-        <RoomList rooms={rooms} connected={connected} />
+        <LiveSessions rooms={rooms} connected={connected} />
       </SimContext>
     ),
   });
@@ -67,14 +67,13 @@ async function renderList(rooms: LiveRoomSummary[], connected = true) {
   return render(<RouterProvider router={router} />);
 }
 
-describe('RoomList', () => {
+describe('LiveSessions', () => {
   it('lists a live session with its track, type and car count', async () => {
     await renderList([room()]);
 
-    expect(screen.getByText('Spa')).toBeDefined();
-    expect(screen.getByText('Grand Prix')).toBeDefined();
+    expect(screen.getByText('Spa, Grand Prix')).toBeDefined();
     expect(screen.getByText('Race')).toBeDefined();
-    expect(screen.getByText('12 cars')).toBeDefined();
+    expect(screen.getByRole('table').textContent).toContain('12 cars');
   });
 
   it('prefers the driver name over the machine name', async () => {
@@ -100,24 +99,24 @@ describe('RoomList', () => {
    * A room whose collectors have all dropped is kept briefly so a reconnect rejoins it rather than
    * starting a new session. Saying so beats an empty space that looks like a rendering bug.
    */
-  it('says when a session has no collector attached', async () => {
+  it('says when nobody sends data from a session', async () => {
     await renderList([room({ publishers: [] })]);
 
-    expect(screen.getByText(/No collector connected/)).toBeDefined();
+    expect(screen.getByText(/Nobody. It closes soon/)).toBeDefined();
   });
 
   it('distinguishes an empty hub from a disconnected dashboard', async () => {
     await renderList([], true);
-    expect(screen.getByText(/Start a collector/)).toBeDefined();
+    expect(screen.getByText(/Nobody is driving/)).toBeDefined();
 
     await renderList([], false);
-    expect(screen.getByText(/Waiting for the hub/)).toBeDefined();
+    expect(screen.getByText(/Waiting for the live service/)).toBeDefined();
   });
 
   it('uses the singular for a one-car session', async () => {
     await renderList([room({ driverCount: 1 })]);
 
-    expect(screen.getByText('1 car')).toBeDefined();
+    expect(screen.getByRole('table').textContent).toMatch(/1 car(?!s)/);
   });
 
   /**

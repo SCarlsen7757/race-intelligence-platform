@@ -1,0 +1,79 @@
+.page {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.page__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin: 0 20px;
+  padding: 12px 0 9px;
+  border-bottom: 2px solid var(--ink);
+}
+
+.page__title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.page__details {
+  margin: 0;
+  color: var(--muted);
+}
+
+.page__end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin-left: auto;
+}
+
+.page__main {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  padding: 16px 20px;
+}
+
+/* What the numbers on the page depend on, so it is the strongest thing the interface can say. */
+.page__connection {
+  margin: 0;
+  padding: 5px 13px;
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.page__notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 18px;
+  margin: 12px 20px 0;
+  padding: 8px 8px 8px 14px;
+  border: 2px solid var(--ink);
+}
+
+@media (width < 760px) {
+  .page__header {
+    margin: 0 12px;
+  }
+
+  .page__title {
+    font-size: 20px;
+  }
+
+  .page__main {
+    padding: 12px;
+  }
+
+  .button {
+    min-height: 44px;
+  }
+}

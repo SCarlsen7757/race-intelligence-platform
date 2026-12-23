@@ -28,6 +28,12 @@ public sealed record StoredSession
 
     public string? LayoutName { get; init; }
 
+    /// <summary>Sessions with the same id were driven on the same layout, so their laps can be compared.</summary>
+    public Guid? LayoutId { get; init; }
+
+    /// <summary><see langword="null"/> if the simulator did not report a length.</summary>
+    public double? LayoutLengthMeters { get; init; }
+
     public string? CarName { get; init; }
 
     /// <summary>The simulator's raw code. See <see cref="SessionInfo.SessionType"/>.</summary>
@@ -40,6 +46,9 @@ public sealed record StoredSession
     public bool DriverMismatch { get; init; }
 
     public required int LapCount { get; init; }
+
+    /// <summary>The fastest valid lap. <see langword="null"/> if no valid lap has a time.</summary>
+    public TimeSpan? BestLapTime { get; init; }
 
     public required int SampleCount { get; init; }
 }
