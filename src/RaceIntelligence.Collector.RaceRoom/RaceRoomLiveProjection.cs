@@ -32,7 +32,7 @@ public sealed class RaceRoomLiveProjection : ILiveProjection<RaceRoomReading>
             LiveRate.Fast => JsonSerializer.SerializeToUtf8Bytes(Fast(sample.Sample), Json),
             LiveRate.Medium => JsonSerializer.SerializeToUtf8Bytes(Medium(sample.Sample), Json),
             LiveRate.Slow => JsonSerializer.SerializeToUtf8Bytes(
-                new RaceRoomSlowPayload(sample.Sample, _operatingWindows), Json),
+                new RaceRoomSlowPayload(sample.Sample, _operatingWindows, sample.Clock), Json),
             _ => throw new ArgumentOutOfRangeException(nameof(rate), rate, null),
         };
     }

@@ -73,6 +73,8 @@ public sealed record TreadTemperatures(float? Inner, float? Middle, float? Outer
 /// </remarks>
 /// <param name="Sample">The sample as read.</param>
 /// <param name="OperatingWindows">The tyre and brake temperature bands in force, one per corner.</param>
+/// <param name="Clock">What is left of a session that ends on the clock.</param>
 public sealed record RaceRoomSlowPayload(
     RaceRoomTelemetrySample Sample,
-    IReadOnlyList<OperatingWindow> OperatingWindows);
+    IReadOnlyList<OperatingWindow> OperatingWindows,
+    SessionClock? Clock);
