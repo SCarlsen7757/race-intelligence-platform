@@ -18,13 +18,14 @@ public sealed class DatabaseLoginTests : IAsyncLifetime
 {
     private const string Password = "test";
 
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:19").Build();
+    private PostgreSqlContainer _postgres = null!;
     private string? _skipReason;
 
     public async ValueTask InitializeAsync()
     {
         try
         {
+            _postgres = new PostgreSqlBuilder("postgres:19").Build();
             await _postgres.StartAsync();
         }
         catch (Exception ex)
@@ -33,7 +34,13 @@ public sealed class DatabaseLoginTests : IAsyncLifetime
         }
     }
 
-    public ValueTask DisposeAsync() => _postgres.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        if (_postgres is not null)
+        {
+            await _postgres.DisposeAsync();
+        }
+    }
 
     [Fact]
     public async Task Each_login_can_do_its_own_work_and_no_more()
