@@ -105,6 +105,7 @@ describe('closing in', () => {
   });
   const race = (stintFrom: number | null, inPit = false) => ({
     at: 199,
+    flagged: false,
     byTime: true,
     stops: [],
     logs: new Map([

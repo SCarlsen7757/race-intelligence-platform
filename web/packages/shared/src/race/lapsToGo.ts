@@ -24,6 +24,10 @@ export function raceEnd(
   return length.laps == null || length.laps <= 0 ? null : { laps: length.laps };
 }
 
+/** What is left of the lap, which is all there is once the leader has finished. */
+export const lapsToLine = (car: RaceCar | null): number | null =>
+  car === null || car.laps === null ? null : Math.ceil(car.laps) - car.laps;
+
 /**
  * How far the driver still has to go, in laps with the part of this one.
  *

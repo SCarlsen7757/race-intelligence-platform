@@ -23,6 +23,8 @@ export interface RaceState {
   readonly at: number;
   /** In the order of the timing. Cars that have finished or retired are left out. */
   readonly cars: readonly RaceCar[];
+  /** Whether somebody has finished. Everybody else then does so the next time they cross the line. */
+  readonly flagged: boolean;
   /** Whether the circle is by time. Until a whole lap has been seen it is by distance. */
   readonly byTime: boolean;
   readonly stops: readonly MeasuredStop[];
@@ -31,6 +33,7 @@ export interface RaceState {
 
 const RUNNING = 0;
 const UNKNOWN = -1;
+const FINISHED = 1;
 
 export const isRunning = (row: TowerRow): boolean =>
   row.finishStatus === RUNNING || row.finishStatus === UNKNOWN;
@@ -58,6 +61,7 @@ export class RaceTracker {
     return {
       at,
       cars: running.map((row) => this.describe(row)),
+      flagged: drivers.some((row) => row.finishStatus === FINISHED),
       byTime: this.share !== null,
       stops: this.stops,
       logs: this.logs,

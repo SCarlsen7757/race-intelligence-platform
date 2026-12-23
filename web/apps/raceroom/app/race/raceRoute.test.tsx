@@ -348,6 +348,21 @@ describe('the Race screen', () => {
     expect(dimmed()).toBe('false');
   });
 
+  it('has no stop to plan once somebody has finished, and one line to cross', async () => {
+    await open();
+    await deliver(lengthOf(30));
+    await race(249);
+    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '6' } });
+    expect(screen.getByRole('img', { name: /After a stop/ })).toBeDefined();
+    expect(figure('Laps left')).toBe('26of 30');
+
+    await race(250, (row) => (row.driverKey === 'Ben Blue' ? { ...row, finishStatus: 1 } : row));
+    expect(screen.getByText('Race, finished')).toBeDefined();
+    expect(figure('Laps left')).toMatch(/^1/);
+    expect(screen.queryByRole('spinbutton')).toBeNull();
+    expect(screen.queryByRole('img', { name: /After a stop/ })).toBeNull();
+  });
+
   it('starts afresh in another session', async () => {
     const app = await open();
     await deliver(

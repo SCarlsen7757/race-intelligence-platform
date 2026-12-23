@@ -17,7 +17,7 @@ import { CircleOfDoom, RejoinList } from './CircleOfDoom';
 import { GapChart } from './GapChart';
 import { KeyFigures } from './KeyFigures';
 import { LapsDriven } from './LapsDriven';
-import { lapsToGo, raceEnd, type RaceEnd } from './lapsToGo';
+import { lapsToGo, lapsToLine, raceEnd, type RaceEnd } from './lapsToGo';
 import { LiveLap } from './LiveLap';
 import { carClasses, shortNames } from './names';
 import type { RaceState } from './RaceTracker';
@@ -71,7 +71,15 @@ function useSilent(message: unknown): boolean {
 }
 
 /** How far the race is, by the leader. */
-function progressText(rows: readonly TowerRow[], end: RaceEnd | null): string {
+function progressText(
+  rows: readonly TowerRow[],
+  race: RaceState | null,
+  end: RaceEnd | null,
+): string {
+  if (race?.flagged === true) {
+    return 'finished';
+  }
+
   const lap = (rows[0]?.completedLaps ?? 0) + 1;
   if (end === null) {
     return `lap ${lap}`;
@@ -141,7 +149,10 @@ function Room({ roomId }: { roomId: string }) {
       title={room === null ? 'Session' : trackLabel(room.trackName, room.layoutName)}
       details={
         room !== null &&
-        [sessionTypeName(sim, room.sessionType), isRace && rows !== null && progressText(rows, end)]
+        [
+          sessionTypeName(sim, room.sessionType),
+          isRace && rows !== null && progressText(rows, race, end),
+        ]
           .filter(Boolean)
           .join(', ')
       }
@@ -207,8 +218,14 @@ function Race(props: RaceProps) {
   const [typed, setTyped] = useState('');
   const measured = usualLoss(race.stops, driver?.row.simCarClassId ?? null);
   const loss = typed === '' ? (measured?.seconds ?? null) : Number(typed);
-  const exit = isRace && loss !== null ? rejoin(race.cars, selected, loss) : null;
-  const toGo = end === null ? null : lapsToGo(race.cars, selected, end);
+  // After the flag there is no stop to plan, and the finished cars are not there to compare with.
+  const canStop = isRace && !race.flagged;
+  const exit = canStop && loss !== null ? rejoin(race.cars, selected, loss) : null;
+  const toGo = race.flagged
+    ? lapsToLine(driver?.car ?? null)
+    : end === null
+      ? null
+      : lapsToGo(race.cars, selected, end);
   const unplaced = race.cars.filter((car) => car.share === null);
   const near = [exit?.ahead, exit?.behind].flatMap((next) =>
     next == null ? [] : [next.car.row.driverKey],
@@ -275,7 +292,7 @@ function Race(props: RaceProps) {
       </div>
 
       <div className="race__doom doom">
-        {isRace && (
+        {canStop && (
           <div className="doom__stop">
             <label>
               Lost in a stop{' '}

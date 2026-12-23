@@ -12,7 +12,7 @@ function Pace({ lapTimeMs, best }: { lapTimeMs: number | null | undefined; best:
 
   return (
     <td className="laps-driven__pace" aria-hidden="true">
-      {behind >= 0 && behind <= 1 && <i style={{ left: `${behind * 100}%` }} />}
+      <span>{behind >= 0 && behind <= 1 && <i style={{ left: `${behind * 100}%` }} />}</span>
     </td>
   );
 }
