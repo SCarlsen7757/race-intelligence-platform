@@ -11,24 +11,12 @@ public sealed class LiveHubOptions
     public const string SectionName = "Live";
 
     /// <summary>
-    /// The shared secret a collector must present as <c>X-Api-Key</c> to publish.
+    /// How often the key of an open publishing connection is checked again. Together with how long
+    /// an answer is remembered (<c>CollectorKeys.FreshFor</c>), this is how long a revoked key can
+    /// go on publishing. The admin portal promises less than a minute.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Publishing is gated and viewing is not, because the two carry opposite risks. A viewer can
-    /// only read what someone chose to publish; a publisher injects the data every race engineer
-    /// watching is making decisions from, and there is no way to tell a fabricated timing tower
-    /// from a real one by looking at it.
-    /// </para>
-    /// <para>
-    /// One static secret, no per-client identity, no rotation — now the only key in the platform
-    /// still shaped that way, since the ingest API moved to a labelled key per collector. There is
-    /// one publisher per room and the hub stores nothing, so a second key would name nothing here;
-    /// the comparison is constant-time regardless — see <c>LiveApiKeyGate</c>.
-    /// </para>
-    /// </remarks>
-    [Required(AllowEmptyStrings = false, ErrorMessage = "Live:ApiKey must be set; the publishing endpoint cannot be left unauthenticated.")]
-    public string ApiKey { get; init; } = string.Empty;
+    [Range(typeof(TimeSpan), "00:00:01", "00:00:25")]
+    public TimeSpan KeyCheckInterval { get; init; } = TimeSpan.FromSeconds(20);
 
     /// <summary>
     /// How long a room survives with no frames from any publisher before the hub forgets it.
@@ -69,12 +57,12 @@ public sealed class LiveHubOptions
     /// everything.</b> <see cref="Microsoft.AspNetCore.Builder.WebSocketOptions.AllowedOrigins"/>
     /// treats an empty list as "no origin check at all", so a hub that simply forgot to configure
     /// this would look configured and be open to every page on the internet. Failing to boot is
-    /// the honest outcome, and it is the same call already made for <see cref="ApiKey"/>.
+    /// the honest outcome.
     /// </para>
     /// <para>
     /// This constrains browsers only. A collector connects with a raw <c>ClientWebSocket</c> and
     /// sends no <c>Origin</c> header, so it is unaffected — which is correct, because publishing is
-    /// guarded by the API key rather than by where the request claims to come from. An origin
+    /// guarded by the collector key rather than by where the request claims to come from. An origin
     /// check is a defence against a page in someone's browser, not against a program.
     /// </para>
     /// </remarks>

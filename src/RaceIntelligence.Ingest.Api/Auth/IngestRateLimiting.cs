@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Threading.RateLimiting;
 using Microsoft.Extensions.DependencyInjection;
+using RaceIntelligence.Identity.Client;
 
 namespace RaceIntelligence.Ingest.Api.Auth;
 
@@ -24,9 +25,8 @@ namespace RaceIntelligence.Ingest.Api.Auth;
 /// must not be throttled — a 429 during recovery is precisely when one is least wanted.
 /// </para>
 /// <para>
-/// Partitioned on the digest of the presented key rather than the label
-/// <see cref="ApiKeyFilter"/> resolves, because this is middleware and runs before endpoint
-/// filters. The per-remote-address bucket is chained underneath to close the gap that would
+/// Partitioned on the digest of the presented key, because this runs before the key is checked:
+/// checking an unknown one costs a call to the identity service. The per-remote-address bucket is chained underneath to close the gap that would
 /// otherwise let a caller rotate fabricated keys for a fresh bucket each time.
 /// </para>
 /// <para>
@@ -118,7 +118,8 @@ public static class IngestRateLimiting
             return RateLimitPartition.GetNoLimiter(string.Empty);
         }
 
-        return partition(CollectorKeyGate.PartitionKey(
-            context.Request.Headers[CollectorKeyGate.HeaderName].ToString()));
+        // The digest, so that the limiter holds no usable key. Requests without a key share one limit.
+        var presented = context.Request.Headers[CollectorKeyFormat.HeaderName].ToString();
+        return partition(presented.Length == 0 ? string.Empty : Convert.ToHexString(CollectorKeyFormat.Digest(presented)));
     }
 }

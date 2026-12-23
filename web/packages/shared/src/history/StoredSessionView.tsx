@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { formatLapTime } from '../format/format';
 import { sessionTypeName, useSim } from '../sim/sim';
 import type { StoredLap, StoredLapSamples, StoredSession } from './contracts';
+import { DriverMismatchPill } from './DriverMismatchPill';
 import { fetchLapTelemetry, ReadApiError } from './client';
 
 interface StoredSessionViewProps {
@@ -115,6 +116,7 @@ export function StoredSessionView({ session, laps, sampledLapNumbers }: StoredSe
           {session.carName === undefined ? null : (
             <span className="pill pill--muted">{session.carName}</span>
           )}
+          <DriverMismatchPill session={session} />
           <span className="room__drivers">
             {session.playerName ?? session.driverName ?? 'Unknown driver'}
           </span>

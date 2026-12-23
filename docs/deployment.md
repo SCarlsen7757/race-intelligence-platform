@@ -31,14 +31,14 @@ Three things about this are deliberate and worth reading before changing anythin
 block that exists only while RaceRoom is running. It belongs on the gaming PC.
 
 **The ingest API is on the tunnel, and it took two things to get there.** Its key check is one key
-per collector now, compared in constant time, behind a rate limiter. The two blockers that remained
+per driver, behind a rate limiter. The two blockers that remained
 after that are both already answered in the code: TLS is terminated by the tunnel, and the batch
 body is capped at 8 MB by `UploadTelemetryBatchEndpoint.cs`, enforced on `Content-Length` and again by
 lowering the request-body limit for a chunked body, so an oversized POST is refused with a 413
 before anything is buffered or decoded. What it still does not have is an origin allowlist — its
 client is a console collector that sends no `Origin` header, so there is nothing to check, which
 means the key and the limiter are its whole guard. The live hub was always the service built for
-exposure — constant-time key comparison, an origin allowlist, and a WebSocket keep-alive that
+exposure — a key per driver, an origin allowlist, and a WebSocket keep-alive that
 survives proxy idle timeouts — and the read API is published for the opposite reason: it holds no
 key at all, writes nothing, applies no migrations, and serves only GETs behind its own allowlist.
 
@@ -69,6 +69,30 @@ Compose brings things up in the right order on its own: PostgreSQL becomes healt
 container applies the schema and exits, and only then do the ingest and read APIs start. The read
 API waits on the migration step even though it never migrates: it does not own the schema, so
 starting before one exists would fail on its first query rather than at startup.
+
+### Admin portal: who may upload
+
+Nobody can upload until you add them. The portal answers only on the server itself, because its login
+needs HTTPS or localhost. From another computer, open an SSH tunnel and leave it running:
+
+```bash
+ssh -L 5051:localhost:5051 <user>@<server>
+```
+
+Then open <http://localhost:5051>. The first visit asks for a setup code, which is in the log:
+
+```bash
+docker compose -f compose.test.yml logs identity
+```
+
+For each driver: add them, allow RaceRoom, and create a key. The key is shown once. Linking their
+RaceRoom account is optional, and marks sessions that were driven with another account.
+
+If you forget the password, this prints a new one:
+
+```bash
+docker compose -f compose.test.yml exec identity dotnet RaceIntelligence.Identity.Api.dll reset-password <name>
+```
 
 ### Three settings that are easy to get wrong
 
@@ -173,15 +197,15 @@ dotnet publish src/RaceIntelligence.Collector.RaceRoom -c Release -o C:\race-col
 
 Then run it with the server's addresses. Use the **published exe**, not `dotnet run`:
 `Properties/launchSettings.json` forces `DOTNET_ENVIRONMENT=Development`, which would load the
-committed `dev-local-only-key` values instead of the server's real ones.
+committed development values instead of the server's real ones.
 
 On the same LAN as the server:
 
 ```powershell
 $env:Collector__Ingest__BaseUrl = "http://<server-lan-ip>:5443/"
-$env:Collector__Ingest__ApiKey  = "<INGEST_API_KEY from the server .env>"
+$env:Collector__Ingest__ApiKey  = "<your key from the admin portal>"
 $env:Collector__Live__BaseUrl   = "http://<server-lan-ip>:5044/"
-$env:Collector__Live__ApiKey    = "<LIVE_API_KEY from the server .env>"
+$env:Collector__Live__ApiKey    = "<the same key>"
 
 C:\race-collector\RaceIntelligence.Collector.RaceRoom.exe --live
 ```
@@ -194,22 +218,20 @@ Same executable, public addresses instead of LAN ones:
 $env:Collector__Ingest__BaseUrl = "https://race-ingest.<domain>/"
 $env:Collector__Ingest__ApiKey  = "<this driver's own key>"
 $env:Collector__Live__BaseUrl   = "https://race-api.<domain>/"
-$env:Collector__Live__ApiKey    = "<LIVE_API_KEY from the server .env>"
+$env:Collector__Live__ApiKey    = "<the same key>"
 
 C:\race-collector\RaceIntelligence.Collector.RaceRoom.exe --live
 ```
 
 Three things differ, and each has bitten somebody:
 
-- **Each driver gets their own ingest key.** Add it on the server as another
-  `Ingest__ApiKeys__<label>` line beside the existing one and restart `ingest-api`. Deleting that
-  line later revokes that driver and leaves everyone else uploading. The hub key is still shared —
-  it is one key on one publishing socket, not a per-driver credential.
+- **Each driver gets their own key**, for uploading and publishing alike. Revoking it in the portal stops
+  that driver within a minute and leaves everyone else uploading.
 - **`Collector__Live__BaseUrl` must be a real, reachable address.** The socket scheme is derived
   from it, so `https://` gives `wss://` and `http://` silently gives `ws://`. Unlike the ingest URL
   it cannot be a service-discovery name: the collector dials the hub with a `ClientWebSocket`,
   which never passes through the `HttpClient` that resolves those names.
-- **`https://`, not `http://`.** The ingest key is sent on every request, so its confidentiality is
+- **`https://`, not `http://`.** The key is sent on every request, so its confidentiality is
   the transport's. Over plaintext across the internet it is worth nothing.
 
 Both base URLs **must end in a trailing slash**. They are `[ServiceUrl]`-validated and the collector
@@ -227,6 +249,8 @@ Worth knowing before a race rather than during one.
 |---|---|
 | **RaceRoom not running** | Logs it and polls every 2 seconds. Starting the game is picked up within about 2 seconds. Not an error. |
 | **Ingest API down** | The archive worker holds the current write and retries outages with delays from 1 to 30 seconds until recovery or shutdown. Later events queue in capture order. A permanent rejection or a sixth HTTP 500 from the HTTP retry policy logs an error and skips the write. A failed registration at that point skips the whole session. |
+| **Identity service down** | Collectors the server has seen since it started carry on. Others wait and keep their data, as when the ingest API is down. |
+| **Key revoked** | Uploading and the live view stop within a minute. What the collector still had queued for that session is dropped. |
 | **Live hub down** | Reconnects with 1s to 30s backoff, logging "Archiving is unaffected." |
 | **Buffer full** | The default `DropWrite` keeps polling. At 20,000 queued items it drops incoming samples and slow channel updates, counts failed writes and logs warnings. It reserves 64 more slots for session and lap events. Set `Collector:Ingest:BufferFullMode` to `Wait` to pause polling when full. This also pauses live updates. |
 | **The collector itself crashes** | It prints a stack trace and exits. There is no supervision and no auto-restart, deliberately: a wedged process retrying during a race is worse than a stopped one you debug afterwards. |

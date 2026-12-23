@@ -25,6 +25,7 @@ namespace RaceIntelligence.Read.Api.Shared;
 /// <param name="CarName">Car name, if the car resolved.</param>
 /// <param name="SessionType">The simulator's raw session-type code. See remarks.</param>
 /// <param name="Details">What this simulator reports about a session that others may not, as the collector sent it.</param>
+/// <param name="DriverMismatch">Driven with a simulator account that is known not to be the uploader's.</param>
 /// <param name="LapCount">How many laps were recorded.</param>
 /// <param name="SampleCount">How many telemetry samples were recorded. Zero means there is nothing to chart.</param>
 public sealed record SessionSummaryResponse(
@@ -38,6 +39,7 @@ public sealed record SessionSummaryResponse(
     string? CarName,
     SessionType SessionType,
     JsonElement? Details,
+    bool DriverMismatch,
     int LapCount,
     int SampleCount);
 
@@ -55,6 +57,7 @@ internal static class SessionMapping
         session.CarName,
         session.SessionType,
         session.Details,
+        session.DriverMismatch,
         session.LapCount,
         session.SampleCount);
 }

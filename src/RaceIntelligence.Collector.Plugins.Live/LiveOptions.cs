@@ -36,7 +36,7 @@ public sealed class LiveOptions
     [ServiceUrl]
     public string BaseUrl { get; init; } = "https://localhost:5444/";
 
-    /// <summary>Shared secret sent as the <c>X-Api-Key</c> header when opening the publishing socket.</summary>
+    /// <summary>The driver's collector key, the same one as for the ingest API.</summary>
     /// <remarks>
     /// Publishing is authenticated even though viewing the dashboard is not. The asymmetry is
     /// deliberate: anyone may watch, but only a known collector may claim to <i>be</i> a driver's

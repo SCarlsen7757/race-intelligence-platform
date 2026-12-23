@@ -29,7 +29,7 @@ namespace RaceIntelligence.Read.Api.Tests.Support;
 /// </remarks>
 public sealed class ReadAppFixture : IAsyncLifetime
 {
-    /// <summary>The API key configured for the <c>ingest-api-key</c> AppHost parameter in this test run.</summary>
+    /// <summary>The API key configured for the <c>collector-key</c> AppHost parameter in this test run.</summary>
     /// <remarks>
     /// Needed only to seed. The read API under test has no key at all — that is the point of it
     /// being a separate service — so nothing below sends one.
@@ -38,9 +38,6 @@ public sealed class ReadAppFixture : IAsyncLifetime
 
     /// <summary>The password configured for the <c>postgres-password</c> AppHost parameter in this test run.</summary>
     public const string PostgresPassword = "test-fixture-postgres-password";
-
-    /// <summary>The API key configured for the <c>live-api-key</c> AppHost parameter in this test run.</summary>
-    public const string LiveApiKey = "test-fixture-live-api-key";
 
     private DistributedApplication? _app;
 
@@ -70,11 +67,10 @@ public sealed class ReadAppFixture : IAsyncLifetime
             // attaching the real dev data volume.
             var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.RaceIntelligence_AppHost>(
                 args: ["--RaceIntelligence:IsIntegrationTest=true"]);
-            // Every secret parameter needs a value here. One left unset waits for an answer until the timeout.
-            appHost.Configuration["Parameters:ingest-api-key"] = IngestApiKey;
+            // Every secret parameter needs a value here, or the AppHost saves a generated one on this machine.
+            appHost.Configuration["Parameters:collector-key"] = IngestApiKey;
             appHost.Configuration["Parameters:postgres-password"] = PostgresPassword;
             appHost.Configuration["Parameters:identity-service-key"] = Guid.NewGuid().ToString("N");
-            appHost.Configuration["Parameters:live-api-key"] = LiveApiKey;
 
             appHost.Services.ConfigureHttpClientDefaults(http => http.AddStandardResilienceHandler());
 

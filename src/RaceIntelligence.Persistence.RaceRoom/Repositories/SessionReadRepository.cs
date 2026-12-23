@@ -94,6 +94,7 @@ public sealed class SessionReadRepository(RaceRoomDbContext db) : ISessionReader
         CarName = s.Car == null ? null : s.Car.Name,
         SessionType = s.SessionType,
         Details = s.Details,
+        DriverMismatch = s.DriverMismatch,
         LapCount = s.Laps.Count,
         SampleCount = db.TelemetrySamples.Count(t => t.SessionId == s.Id),
     };

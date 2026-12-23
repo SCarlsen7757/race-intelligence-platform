@@ -76,6 +76,8 @@ CREATE TABLE sessions (
     game_version_id uuid NOT NULL,
     driver_id uuid,
     player_name text,
+    uploader_id uuid NOT NULL,
+    driver_mismatch boolean NOT NULL,
     track_layout_id uuid,
     car_id uuid,
     sim_car_id text,

@@ -23,6 +23,7 @@ public sealed class SessionWriter(TelemetryDbContext db)
     /// <inheritdoc cref="ISessionWriter.CreateAsync"/>
     /// <param name="session">The session to store.</param>
     /// <param name="schemaVersion">The telemetry schema version its samples conform to.</param>
+    /// <param name="uploader">Who the session belongs to from now on.</param>
     /// <param name="setSimColumns">Sets the simulator's own columns on the row before it is inserted.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <remarks>
@@ -37,6 +38,7 @@ public sealed class SessionWriter(TelemetryDbContext db)
     public async Task<CreateSessionResult> CreateAsync(
         SessionInfo session,
         int schemaVersion,
+        SessionUploader uploader,
         Action<EntityEntry<Session>> setSimColumns,
         CancellationToken ct)
     {
@@ -47,9 +49,9 @@ public sealed class SessionWriter(TelemetryDbContext db)
             return outOfRange;
         }
 
-        if (await db.Sessions.AsNoTracking().AnyAsync(s => s.Id == session.SessionId, ct).ConfigureAwait(false))
+        if (await FindUploaderAsync(session.SessionId, ct).ConfigureAwait(false) is { } earlier)
         {
-            return new SessionAlreadyExists();
+            return AlreadyStored(earlier, uploader);
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
@@ -67,8 +69,10 @@ public sealed class SessionWriter(TelemetryDbContext db)
         var car = await _cars.ResolveOrCreateCarAsync(
             session.SimCarId, session.CarName, session.ManufacturerName, session.CarClassName, ct).ConfigureAwait(false);
 
-        setSimColumns(db.Sessions.Add(
-            SessionMapper.ToEntity(session, version.Id, driver?.Id, layout.Id, car?.Id, schemaVersion)));
+        var row = SessionMapper.ToEntity(session, version.Id, driver?.Id, layout.Id, car?.Id, schemaVersion);
+        row.UploaderId = uploader.PersonId;
+        row.DriverMismatch = uploader.DriverMismatch;
+        setSimColumns(db.Sessions.Add(row));
         try
         {
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
@@ -77,13 +81,27 @@ public sealed class SessionWriter(TelemetryDbContext db)
         }
         catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
-            // Lost a race with a concurrent identical create for the same session id. The winner
-            // resolved the same reference data on its way there, so discarding ours costs nothing
-            // and keeps the "all or nothing" guarantee intact.
+            // Another create for the same session id was first. Usually it is the same one, sent
+            // twice, but the id could also be somebody else's.
             await transaction.RollbackAsync(ct).ConfigureAwait(false);
-            return new SessionAlreadyExists();
+            if (await FindUploaderAsync(session.SessionId, ct).ConfigureAwait(false) is { } winner)
+            {
+                return AlreadyStored(winner, uploader);
+            }
+
+            throw;
         }
     }
+
+    /// <inheritdoc cref="ISessionWriter.FindUploaderAsync"/>
+    public Task<Guid?> FindUploaderAsync(Guid sessionId, CancellationToken ct) =>
+        db.Sessions.AsNoTracking()
+            .Where(s => s.Id == sessionId)
+            .Select(s => (Guid?)s.UploaderId)
+            .FirstOrDefaultAsync(ct);
+
+    private static CreateSessionResult AlreadyStored(Guid storedBy, SessionUploader uploader) =>
+        storedBy == uploader.PersonId ? new SessionAlreadyExists() : new SessionOfAnotherUploader();
 
     /// <inheritdoc cref="ISessionWriter.UpdateAsync"/>
     public async Task<bool> UpdateAsync(Guid sessionId, SessionUpdate update, CancellationToken ct)

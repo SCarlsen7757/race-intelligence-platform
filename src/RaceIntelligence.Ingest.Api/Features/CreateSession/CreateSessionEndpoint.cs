@@ -1,4 +1,5 @@
 using RaceIntelligence.Core.Storage;
+using RaceIntelligence.Ingest.Api.Auth;
 using RaceIntelligence.Ingest.Api.Shared;
 using RaceIntelligence.Ingest.Contracts;
 using RaceIntelligence.Ingest.Contracts.Mapping;
@@ -19,6 +20,8 @@ internal static class CreateSessionEndpoint
         SessionCreateRequest request,
         ISessionWriter sessions,
         IConfiguration configuration,
+        HttpContext context,
+        ILogger<SessionCreateRequest> logger,
         CancellationToken ct)
     {
         if (!SchemaVersion.IsSupported(request.SchemaVersion))
@@ -43,10 +46,22 @@ internal static class CreateSessionEndpoint
         }
 
         var session = SessionContractMapper.ToSessionInfo(request);
-        var result = await sessions.CreateAsync(session, request.SchemaVersion, ct).ConfigureAwait(false);
+        var driver = context.GetCollector();
+        var uploader = new SessionUploader(
+            driver.PersonId, driver.IsOtherAccount(gameVersion.GameKey, session.SimDriverId));
+
+        var result = await sessions.CreateAsync(session, request.SchemaVersion, uploader, ct).ConfigureAwait(false);
+        if (result is SessionCreated)
+        {
+            logger.LogInformation(
+                "{Driver} started session {SessionId} with the key {KeyLabel}. Driven with another account: {DriverMismatch}.",
+                driver.Name, request.SessionId, driver.KeyLabel, uploader.DriverMismatch);
+        }
+
         return result switch
         {
             SessionCreated or SessionAlreadyExists => Results.Ok(new { Id = request.SessionId }),
+            SessionOfAnotherUploader => ProblemResults.SessionOfAnotherDriver(request.SessionId),
             SessionValueOutOfRange refused => ValueOutOfRange(refused),
             InvalidDetails invalid => ProblemResults.InvalidDetails(invalid.Message),
         };

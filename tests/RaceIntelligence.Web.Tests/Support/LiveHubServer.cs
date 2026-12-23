@@ -8,10 +8,10 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using RaceIntelligence.Identity.Client;
 using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
 using RaceIntelligence.Web;
-using RaceIntelligence.Web.Features.PublishTelemetry;
 using RaceIntelligence.Web.Shared;
 using RaceIntelligence.Web.Shared.Transport;
 using Shouldly;
@@ -47,25 +47,24 @@ public sealed class LiveHubServer : IAsyncDisposable
     /// <summary>The address the server bound to, including the port the OS chose.</summary>
     public Uri BaseAddress { get; }
 
-    /// <summary>The publishing key this server was started with.</summary>
-    public const string ApiKey = "end-to-end-key";
-
     /// <summary>The only browser origin this server accepts.</summary>
     public const string AllowedOrigin = "http://dashboard.test";
 
     /// <summary>Starts the hub on a free loopback port.</summary>
     /// <param name="settings">
-    /// Overrides for the <c>Live</c> section. A null value removes a setting entirely, which is how
+    /// Overrides for the configuration. A null value removes a setting entirely, which is how
     /// the startup-validation tests provoke a missing one.
     /// </param>
-    public static async Task<LiveHubServer> StartAsync(IDictionary<string, string?>? settings = null)
+    /// <param name="keys">What the identity service answers. By default it knows one key.</param>
+    public static async Task<LiveHubServer> StartAsync(IDictionary<string, string?>? settings = null, FakeCollectorKeys? keys = null)
     {
         var builder = WebApplication.CreateSlimBuilder();
 
         var configuration = new Dictionary<string, string?>
         {
-            ["Live:ApiKey"] = ApiKey,
             ["Live:AllowedOrigins:0"] = AllowedOrigin,
+            ["Identity:BaseUrl"] = "http://identity.test",
+            ["Identity:ServiceKey"] = "test-service-key",
         };
 
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
@@ -87,11 +86,11 @@ public sealed class LiveHubServer : IAsyncDisposable
 
         // Port 0 lets the OS pick, so parallel test runs cannot collide on a fixed one.
         builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Services.AddSingleton<ICollectorKeys>(keys ?? new FakeCollectorKeys());
         builder.Services.AddLiveHub(builder.Configuration);
 
         var app = builder.Build();
-        app.UseCors();
-        app.UseLiveWebSockets();
+        app.UseLiveHub();
         app.MapLiveFeatures();
 
         await app.StartAsync();
@@ -104,12 +103,12 @@ public sealed class LiveHubServer : IAsyncDisposable
     }
 
     /// <summary>Opens a publishing socket, optionally with a wrong or missing key.</summary>
-    public async Task<ClientWebSocket> ConnectPublisherAsync(string? apiKey = ApiKey)
+    public async Task<ClientWebSocket> ConnectPublisherAsync(string? apiKey = FakeCollectorKeys.Key)
     {
         var socket = new ClientWebSocket();
         if (apiKey is not null)
         {
-            socket.Options.SetRequestHeader(LiveApiKeyGate.HeaderName, apiKey);
+            socket.Options.SetRequestHeader(CollectorKeyFormat.HeaderName, apiKey);
         }
 
         await socket.ConnectAsync(SocketUri("/live/publish"), TestContext.Current.CancellationToken);

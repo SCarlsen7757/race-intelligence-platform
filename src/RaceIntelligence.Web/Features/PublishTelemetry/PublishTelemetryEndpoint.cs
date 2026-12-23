@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using RaceIntelligence.Identity.Client;
 using RaceIntelligence.Web.Shared;
 using RaceIntelligence.Web.Shared.Transport;
 
@@ -7,31 +8,34 @@ namespace RaceIntelligence.Web.Features.PublishTelemetry;
 internal static class PublishTelemetryEndpoint
 {
     internal static void MapPublishTelemetry(this WebApplication app) =>
-        app.Map("/live/publish", PublishAsync);
+        app.Map("/live/publish", PublishAsync).RequireRateLimiting(LiveHubRegistration.PublishRateLimit);
 
     private static async Task PublishAsync(
         HttpContext context,
-        LiveApiKeyGate apiKeyGate,
+        ICollectorKeys keys,
         PublisherSession session,
         IOptions<LiveHubOptions> options)
     {
-        // Checked before the upgrade is accepted. Once the socket has been accepted the response is
-        // already committed and there is no longer a 401 to return.
-        if (!apiKeyGate.IsValid(context.Request.Headers[LiveApiKeyGate.HeaderName]))
-        {
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            return;
-        }
-
         if (!context.WebSockets.IsWebSocketRequest)
         {
             context.Response.StatusCode = StatusCodes.Status400BadRequest;
             return;
         }
 
+        // Checked before the socket is accepted, because afterwards there is no status left to answer with.
+        var key = context.Request.Headers[CollectorKeyFormat.HeaderName].ToString();
+        var check = await keys.CheckAsync(key, context.RequestAborted).ConfigureAwait(false);
+        if (check is not KeyAllowed { Owner: var owner })
+        {
+            context.Response.StatusCode = check is KeyRefused
+                ? StatusCodes.Status401Unauthorized
+                : StatusCodes.Status503ServiceUnavailable;
+            return;
+        }
+
         using var webSocket = await context.WebSockets.AcceptWebSocketAsync().ConfigureAwait(false);
         await using var socket = new WebSocketLiveSocket(webSocket, options.Value.MaxPublisherMessageBytes);
 
-        await session.RunAsync(socket, context.RequestAborted).ConfigureAwait(false);
+        await session.RunAsync(socket, key, owner, context.RequestAborted).ConfigureAwait(false);
     }
 }

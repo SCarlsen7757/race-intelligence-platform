@@ -74,18 +74,18 @@ key check as a Phase-1 compromise with a non-constant-time comparison and says p
 not be exposed beyond the LAN. It is therefore absent from the tunnel's ingress.*
 
 That sentence stopped describing the code before this amendment was written. `ApiKeyFilter.cs` no
-longer says any of it: the check is one key per collector, held under a label, compared in constant
-time over SHA-256 digests with no early exit, behind a chained rate limiter. `compose.test.yml` and
+longer says any of it: the check is one key per driver, looked up by its digest in the identity
+service, behind a chained rate limiter. `compose.test.yml` and
 `docs/deployment.md` were corrected when that landed; this file was not, and was for a while the only
 place in the repo still asserting the old rationale. Recording that is part of the point — the
 reversal is half correction.
 
 The reason the ADR gave was a checklist, so here it is discharged item by item:
 
-- *A non-constant-time comparison.* Gone. `CollectorKeyGate` digests both sides and compares with
-  `CryptographicOperations.FixedTimeEquals`, which is the posture the hub always had.
-- *One shared key, no per-client identity, no rotation.* Gone. Keys are per collector, and revoking
-  one is deleting its labelled line and restarting; the others keep working.
+- *A non-constant-time comparison.* Gone. A key is 256 random bits and only its SHA-256 digest is
+  looked up, so how long the lookup takes says nothing about any key.
+- *One shared key, no per-client identity, no rotation.* Gone. Keys belong to drivers and are issued
+  and revoked in the admin portal. The hub uses the same ones.
 - *No rate limiting.* Gone. A concurrency limiter bounds in-flight decode and database work, and
   token buckets bound arrival rate — chained, because a request here is either one lap result or an
   eight-megabyte batch, and counting requests alone would be the wrong unit.
@@ -100,7 +100,7 @@ What is **not** discharged, and is accepted knowingly: the ingest API has no ori
 is the one published service without that layer. See the hostname section above for why adding one
 would be theatre rather than defence.
 
-The hub was always the service built for exposure — constant-time key comparison, origin allowlist,
+The hub was always the service built for exposure — a key to publish, origin allowlist,
 WebSocket keep-alive — and the read API is built for it from the other direction: it holds no key to
 leak, writes nothing, and serves only GETs behind its own origin allowlist. All four are published
 now.

@@ -22,17 +22,10 @@ namespace RaceIntelligence.Ingest.Api.Tests.Support;
 public sealed class AspireAppFixture : IAsyncLifetime
 {
     /// <summary>
-    /// The collector key configured for the <c>ingest-api-key</c> AppHost parameter in this test
-    /// run. The AppHost binds it under a label, as <c>Ingest:ApiKeys["local-collector"]</c>, so the
-    /// ingest API sees a one-entry key set rather than a single shared secret.
-    /// AppHost parameters resolve from the <c>Parameters:&lt;name&gt;</c> configuration section, so
-    /// setting it before <c>BuildAsync</c> avoids the interactive "provide a value" prompt the real
-    /// (secret, un-defaulted) parameter would otherwise trigger outside a normal run.
+    /// The key of the driver the identity service creates for development. Set here, so that the
+    /// AppHost does not generate the secret and write it to the developer's own user secrets.
     /// </summary>
     public const string ApiKey = "test-fixture-api-key";
-
-    /// <summary>The password configured for the <c>postgres-password</c> AppHost parameter in this test run.</summary>
-    public const string PostgresPassword = "test-fixture-postgres-password";
 
     private DistributedApplication? _app;
 
@@ -78,11 +71,10 @@ public sealed class AspireAppFixture : IAsyncLifetime
             // dev data volume (and its incompatible password) instead of a throwaway one.
             var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.RaceIntelligence_AppHost>(
                 args: ["--RaceIntelligence:IsIntegrationTest=true"]);
-            // Every secret parameter needs a value here. One left unset waits for an answer until the timeout.
-            appHost.Configuration["Parameters:ingest-api-key"] = ApiKey;
-            appHost.Configuration["Parameters:postgres-password"] = PostgresPassword;
+            // Every secret parameter needs a value here, or the AppHost saves a generated one on this machine.
+            appHost.Configuration["Parameters:collector-key"] = ApiKey;
+            appHost.Configuration["Parameters:postgres-password"] = Guid.NewGuid().ToString("N");
             appHost.Configuration["Parameters:identity-service-key"] = Guid.NewGuid().ToString("N");
-            appHost.Configuration["Parameters:live-api-key"] = Guid.NewGuid().ToString("N");
 
             appHost.Services.ConfigureHttpClientDefaults(http => http.AddStandardResilienceHandler());
 

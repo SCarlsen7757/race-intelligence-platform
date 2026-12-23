@@ -24,6 +24,7 @@ it('shows the chart after retrying a failed lap selection', async () => {
             sessionId: 'abc',
             startedAtUtc: '2026-01-01T00:00:00Z',
             sessionType: 1,
+            driverMismatch: false,
             lapCount: 2,
             sampleCount: 2,
           }}

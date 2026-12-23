@@ -23,23 +23,14 @@ machine. Use this when you're developing the pipeline itself and want to see tel
 database.
 
 ```powershell
-# One-time: set the shared secret the collector and API both use.
-dotnet user-secrets set "Parameters:ingest-api-key" "dev-local-only-key" --project src/RaceIntelligence.AppHost
-
-# One-time: the secret the collector presents to the live hub when publishing. A separate key from
-# the ingest one on purpose — the two guard services with different exposure, and the hub is the one
-# meant to be reachable through a tunnel.
-dotnet user-secrets set "Parameters:live-api-key" "dev-local-only-key" --project src/RaceIntelligence.AppHost
-
-# One-time: what the ingest API and the hub look up collector keys with. The admin portal has its
-# own login instead.
-dotnet user-secrets set "Parameters:identity-service-key" "dev-local-only-key" --project src/RaceIntelligence.AppHost
-
-# One-time: fix the local Postgres password so it doesn't regenerate on every run — otherwise any
-# external tool (DataGrip, psql, ...) has to be reconfigured each time you restart AppHost.
-dotnet user-secrets set "Parameters:postgres-password" "dev-local-only-password" --project src/RaceIntelligence.AppHost
-
 dotnet run --project src/RaceIntelligence.AppHost
+```
+
+The first run generates the passwords and keys, so there is nothing to set up. Aspire keeps them in a
+file outside the repository. To see them:
+
+```powershell
+Get-Content ~/.aspire/secrets/0c7d49b7-54f9-428f-a25c-80816c22e7df/Development.json
 ```
 
 The Aspire dashboard opens in a browser with every resource, the race-engineer dashboard among
@@ -53,11 +44,12 @@ dashboard is given the hub's endpoint as `HUB_URL`, and the hub is given the das
 the dashboard resource.
 
 The `admin` resource is the admin portal, where drivers and their collector keys are managed. The
-first visit asks for a setup code, which is in the log of the `identity-api` resource. If you forget
-the password, this prints a new one while AppHost is running:
+first visit asks for a setup code, which is in the log of the `identity-api` resource. The collector
+that AppHost starts already has a key, from a driver called "Development". If you forget the portal
+password, this prints a new one while AppHost is running:
 
 ```powershell
-$env:ConnectionStrings__identity = "Host=localhost;Port=55432;Database=identity;Username=postgres;Password=dev-local-only-password"
+$env:ConnectionStrings__identity = "Host=localhost;Port=55432;Database=identity;Username=postgres;Password=<postgres-password from the secrets file>"
 dotnet run --project src/RaceIntelligence.Identity.Api -- reset-password <name>
 ```
 
@@ -67,7 +59,7 @@ PostgreSQL runs in a container
 with a persistent data volume, so telemetry survives restarts — deliberately, since losing a test
 session's data on every restart would make the "raw data is permanent" behaviour impossible to
 exercise. It's also reachable on a fixed host port (`55432`, chosen to avoid colliding with a
-locally installed Postgres on the default `5432`) with the fixed password set above, so an external
+locally installed Postgres on the default `5432`) with the password from the secrets file, so an external
 tool's connection settings — host `localhost`, port `55432`, user `postgres`, database
 `raceintel` — stay valid across restarts too.
 
@@ -87,7 +79,7 @@ Point it at the server by overriding two settings — environment variables are 
 
 ```powershell
 $env:Collector__Ingest__BaseUrl = "https://home-server:5443/"
-$env:Collector__Ingest__ApiKey  = "<this collector's key from the server's Ingest__ApiKeys__* set>"
+$env:Collector__Ingest__ApiKey  = "<your key from the admin portal>"
 dotnet run --project src/RaceIntelligence.Collector.RaceRoom
 ```
 
@@ -98,7 +90,7 @@ To also publish a live view for a race engineer to watch, add the hub and pass `
 
 ```powershell
 $env:Collector__Live__BaseUrl = "https://home-server:5444/"
-$env:Collector__Live__ApiKey  = "<the hub's publish key>"
+$env:Collector__Live__ApiKey  = "<the same key>"
 dotnet run --project src/RaceIntelligence.Collector.RaceRoom -- --live
 ```
 
@@ -109,13 +101,13 @@ a database, and the connection string pointing at it.
 
 Nothing in this repo starts a bare PostgreSQL for you, so use the one AppHost creates — start
 AppHost once as in Option A and leave its container running, then stop the AppHost-launched API and
-run it yourself. That container listens on `55432` with the fixed password you set in Option A.
+run it yourself. That container listens on `55432` with the password from the secrets file.
 
 Without a connection string the API throws `Connection string 'raceintel' is not configured.` at
 startup, so supply one:
 
 ```powershell
-$env:ConnectionStrings__raceintel = "Host=localhost;Port=55432;Database=raceintel;Username=postgres;Password=dev-local-only-password"
+$env:ConnectionStrings__raceintel = "Host=localhost;Port=55432;Database=raceintel;Username=postgres;Password=<postgres-password from the secrets file>"
 
 # Which simulator this database holds. Required: one database per simulator (ADR 0001), so the API
 # refuses to start without it and refuses any session claiming a different simulator.
@@ -123,11 +115,18 @@ $env:Ingest__GameKey = "raceroom"
 dotnet run --project src/RaceIntelligence.Ingest.RaceRoom --launch-profile https
 ```
 
+The ingest API and the hub ask the identity service about every collector key, so run that too. The
+three find each other through their `appsettings.Development.json`:
+
+```powershell
+$env:ConnectionStrings__identity = "Host=localhost;Port=55432;Database=identity;Username=postgres;Password=<postgres-password from the secrets file>"
+dotnet run --project src/RaceIntelligence.Identity.Api
+```
+
 Any other PostgreSQL works too — adjust host, port and password to match it.
 
-Then run the collector as in Option B. The API key lines up on its own — the API's
-`appsettings.Development.json` sets `Ingest:ApiKeys:dev-collector` to `dev-local-only-key` and the
-collector's sets the same key — but the base URL does not. Under Aspire the collector resolves the API through
+Then run the collector as in Option B with the key `dev-local-only-collector-key`, which the identity
+service creates in Development. The base URL does not line up by itself. Under Aspire the collector resolves the API through
 service discovery (`https+http://ingest-api/`, injected by AppHost), so no port is baked into
 `appsettings.Development.json`. Running without Aspire there is nothing to resolve, so point the
 collector at the API's `https` launch profile URL yourself — see
@@ -257,14 +256,14 @@ current. One interface spanning both would force one path into the other's failu
 | `PollInterval` | `00:00:00.0166667` | 60 Hz. Feeds both jobs |
 | `Ingest:Enabled` | `true` | Archive to the ingest API |
 | `Ingest:BaseUrl` | `https://localhost:5443/` | Trailing slash required |
-| `Ingest:ApiKey` | *(empty)* | Required when enabled. Sent as `X-Api-Key`. Must be one of the ingest API's configured `Ingest:ApiKeys` values |
+| `Ingest:ApiKey` | *(empty)* | Required when enabled. The driver's key from the admin portal |
 | `Ingest:BufferCapacity` | `20000` | Queued items before `BufferFullMode` applies to samples |
 | `Ingest:BufferFullMode` | `DropWrite` | Drop incoming samples and log overflow to keep polling. Set `Wait` to block polling when full. |
 | `Ingest:MaxBatchSize` | `500` | Flush trigger by size |
 | `Ingest:MaxBatchAge` | `00:00:02` | Flush trigger by age |
 | `Live:Enabled` | `false` | Publish to the dashboard hub |
 | `Live:BaseUrl` | `https://localhost:5444/` | `http`/`https`, not `ws` — the scheme is switched when the socket opens |
-| `Live:ApiKey` | *(empty)* | Required when enabled. Viewing the dashboard is open; publishing is not |
+| `Live:ApiKey` | *(empty)* | Required when enabled. The same key. Viewing the dashboard is open; publishing is not |
 | `Live:ClientId` | *(generated)* | Set once per machine so a restart isn't a new client |
 | `Live:ClientName` | *(machine name)* | Label shown in the dashboard's client list |
 | `Live:StandingsInterval` | `00:00:00.100` | 10 Hz timing tower. Must not be shorter than `PollInterval` |
@@ -277,26 +276,21 @@ Override any of them with `Collector__<Block>__<Name>` as an environment variabl
 `Collector__Live__ApiKey`), or via user secrets on the gaming PC. **Don't put a real API key in
 `appsettings.json`.**
 
-### Adding a second collector
+### Collector keys
 
-The ingest API holds a set of collector keys, not one shared secret: `Ingest:ApiKeys` maps a label
-to a key. Give a new driver their own entry rather than a copy of yours —
+Each driver has their own key. An admin creates the driver in the admin portal, allows them to upload
+from a simulator, and issues the key. It is shown once, and goes in both `Ingest:ApiKey` and
+`Live:ApiKey` of that driver's collector.
 
-```yaml
-Ingest__ApiKeys__local-collector: <your key>
-Ingest__ApiKeys__friend-gaming-pc: <their key>
-```
+- **A session belongs to the driver whose key created it.** Nobody else can add laps or telemetry to it.
+- **Revoking a key takes less than a minute** and does not affect other drivers. An open live
+  connection is closed too.
+- **A session driven with another account is stored, but marked.** That needs at least one simulator
+  account linked to the driver in the portal. Without one there is nothing to compare.
+- **If the identity service is down**, keys used since the ingest API or the hub last started keep
+  working. Other collectors are told to try again, and keep their data meanwhile.
 
-— and set that key as their collector's `Collector:Ingest:ApiKey`. The label is what shows up in
-the ingest API's logs, so name it after the machine or the person.
-
-Revoking one collector is deleting its line and restarting the ingest API; the other keys keep
-working. Rotation works the same way, and both take a restart on each side: the server digests its
-keys once at startup, and the collector bakes its key into the outgoing request headers once at
-registration.
-
-At least one key is required. An ingest API with none configured refuses to start, rather than
-rejecting every upload with a 401 that looks like a collector bug.
+### Command line switches
 
 Either job can also be switched from the command line, which is the quickest way to change your
 mind for one run:
@@ -331,11 +325,14 @@ The hub (`RaceIntelligence.Web`) binds its own settings from the `Live` section.
 
 | Setting | Default | Notes |
 |---|---|---|
-| `ApiKey` | *(empty)* | **Required.** The key a collector must present to publish. Startup fails without it |
 | `AllowedOrigins` | *(empty)* | **Required, and must list at least one origin.** The browser origins allowed to read the room list and open a viewing socket. Startup fails without it |
 | `RoomExpiry` | `00:00:30` | How long a session survives with no frames before the hub forgets it |
 | `RoomSweepInterval` | `00:00:05` | How often expired rooms are swept |
 | `MaxPublisherMessageBytes` | `524288` | Largest frame accepted from a collector |
+| `KeyCheckInterval` | `00:00:20` | How often the key of an open publishing connection is checked again |
+
+It also needs `Identity:BaseUrl` and `Identity:ServiceKey`, as the ingest API does: where the identity
+service is, and the key it accepts from other services.
 
 `AllowedOrigins` takes origins, not URLs — scheme, host and port with no trailing slash, exactly as
 a browser sends them:
@@ -352,8 +349,8 @@ to any page on the internet.
 
 Only browsers are constrained by it. A collector connects with a raw `ClientWebSocket` and sends no
 `Origin` header, which is still accepted: origin is a browser's self-report about which page opened
-the connection, and it means nothing coming from a program. Publishing is guarded by the API key
-instead.
+the connection, and it means nothing coming from a program. Publishing is guarded by the collector
+key instead.
 
 Two endpoints, with deliberately opposite auth:
 

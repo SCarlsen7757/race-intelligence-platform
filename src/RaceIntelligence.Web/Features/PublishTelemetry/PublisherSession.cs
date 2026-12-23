@@ -1,7 +1,11 @@
 using System.Net.WebSockets;
+using System.Security.Cryptography;
 using MessagePack;
+using Microsoft.Extensions.Options;
+using RaceIntelligence.Identity.Client;
 using RaceIntelligence.Live.Contracts;
 using RaceIntelligence.Live.Contracts.Publish;
+using RaceIntelligence.Web.Shared;
 using RaceIntelligence.Web.Shared.Rooms;
 using RaceIntelligence.Web.Shared.Transport;
 
@@ -26,31 +30,48 @@ namespace RaceIntelligence.Web.Features.PublishTelemetry;
 /// </remarks>
 public sealed class PublisherSession(
     LiveRoomRegistry rooms,
+    ICollectorKeys keys,
+    IOptions<LiveHubOptions> options,
     TimeProvider timeProvider,
     ILogger<PublisherSession> logger)
 {
     /// <summary>
-    /// Runs the connection until the collector disconnects or the host shuts down.
+    /// Runs the connection until the collector disconnects, its key is revoked or the host shuts down.
     /// </summary>
-    public async Task RunAsync(ILiveSocket socket, CancellationToken cancellationToken)
+    /// <param name="socket">The accepted connection.</param>
+    /// <param name="key">The collector key it was opened with, to check again while it is open.</param>
+    /// <param name="owner">The driver that key belongs to.</param>
+    /// <param name="cancellationToken">Cancelled when the request or the host ends.</param>
+    public async Task RunAsync(ILiveSocket socket, string key, CollectorOwner owner, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(socket);
+        ArgumentNullException.ThrowIfNull(owner);
 
         LivePublisherIdentity? identity = null;
+        using var allowed = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var recheck = Task.CompletedTask;
 
         try
         {
-            identity = await HandshakeAsync(socket, cancellationToken).ConfigureAwait(false);
-            if (identity is null)
+            var hello = await HandshakeAsync(socket, owner, cancellationToken).ConfigureAwait(false);
+            if (hello is null)
             {
                 return;
             }
 
-            logger.LogInformation(
-                "Publisher {ClientName} ({ClientId}) connected, running client version {ClientVersion}.",
-                identity.ClientName, identity.ClientId, identity.ClientVersion);
+            identity = new LivePublisherIdentity(
+                PublisherId(owner.PersonId, hello.ClientId),
+                hello.ClientName,
+                hello.ClientVersion,
+                timeProvider.GetUtcNow(),
+                hello.Capabilities);
 
-            await PumpAsync(socket, identity, cancellationToken).ConfigureAwait(false);
+            logger.LogInformation(
+                "Publisher {ClientName} ({ClientId}) of {Driver} connected, running client version {ClientVersion}.",
+                identity.ClientName, identity.ClientId, owner.Name, identity.ClientVersion);
+
+            recheck = CancelWhenRefusedAsync(key, hello.GameKey, owner.Name, allowed);
+            await PumpAsync(socket, identity, hello.GameKey, allowed.Token).ConfigureAwait(false);
         }
         catch (LiveSocketMessageTooLargeException ex)
         {
@@ -64,12 +85,16 @@ public sealed class PublisherSession(
             logger.LogWarning(ex, "A publisher sent a frame that could not be decoded; closing the connection.");
             await CloseQuietlyAsync(socket, WebSocketCloseStatus.InvalidPayloadData, "Malformed frame.").ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (allowed.IsCancellationRequested)
         {
-            // The host is shutting down.
+            // The host is shutting down, or the key was refused. Cancelling a read ends the
+            // connection. The collector then connects again and is told why it cannot.
         }
         finally
         {
+            await allowed.CancelAsync().ConfigureAwait(false);
+            await recheck.ConfigureAwait(false);
+
             if (identity is not null)
             {
                 rooms.RemovePublisher(identity.ClientId);
@@ -87,7 +112,7 @@ public sealed class PublisherSession(
     /// against a schema this hub does not understand is told so immediately and with a reason,
     /// instead of appearing to connect and then silently publishing nothing.
     /// </remarks>
-    private async Task<LivePublisherIdentity?> HandshakeAsync(ILiveSocket socket, CancellationToken cancellationToken)
+    private async Task<LiveHello?> HandshakeAsync(ILiveSocket socket, CollectorOwner owner, CancellationToken cancellationToken)
     {
         var payload = await socket.ReceiveAsync(cancellationToken).ConfigureAwait(false);
         if (payload is null)
@@ -118,15 +143,51 @@ public sealed class PublisherSession(
             return null;
         }
 
-        return new LivePublisherIdentity(
-            hello.ClientId,
-            hello.ClientName,
-            hello.ClientVersion,
-            timeProvider.GetUtcNow(),
-            hello.Capabilities);
+        if (!owner.MayUpload(hello.GameKey))
+        {
+            logger.LogWarning("{Driver} may not publish {GameKey}. Refusing.", owner.Name, hello.GameKey);
+            await CloseQuietlyAsync(
+                socket, WebSocketCloseStatus.PolicyViolation, "This driver may not publish this simulator.").ConfigureAwait(false);
+            return null;
+        }
+
+        return hello;
     }
 
-    private async Task PumpAsync(ILiveSocket socket, LivePublisherIdentity identity, CancellationToken cancellationToken)
+    /// <summary>
+    /// The client id is whatever the collector says it is. Mixed with the driver, it cannot be used
+    /// to take the place of another driver's connection.
+    /// </summary>
+    private static Guid PublisherId(Guid personId, Guid clientId) =>
+        new(SHA256.HashData([.. personId.ToByteArray(), .. clientId.ToByteArray()]).AsSpan(0, 16));
+
+    /// <summary>
+    /// Checks the key again and again while the connection is open, and cancels <paramref name="allowed"/>
+    /// once the driver may no longer publish. An identity service that does not answer changes nothing.
+    /// </summary>
+    private async Task CancelWhenRefusedAsync(string key, string gameKey, string driver, CancellationTokenSource allowed)
+    {
+        using var timer = new PeriodicTimer(options.Value.KeyCheckInterval, timeProvider);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(allowed.Token).ConfigureAwait(false))
+            {
+                var check = await keys.CheckAsync(key, allowed.Token).ConfigureAwait(false);
+                if (check is KeyRefused || (check is KeyAllowed { Owner: var owner } && !owner.MayUpload(gameKey)))
+                {
+                    logger.LogWarning("{Driver} may no longer publish {GameKey}. Closing the connection.", driver, gameKey);
+                    await allowed.CancelAsync().ConfigureAwait(false);
+                    return;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The connection ended first.
+        }
+    }
+
+    private async Task PumpAsync(ILiveSocket socket, LivePublisherIdentity identity, string gameKey, CancellationToken cancellationToken)
     {
         while (!cancellationToken.IsCancellationRequested)
         {
@@ -136,14 +197,18 @@ public sealed class PublisherSession(
                 return;
             }
 
-            Dispatch(identity, Deserialize(payload.Value));
+            Dispatch(identity, gameKey, Deserialize(payload.Value));
         }
     }
 
-    private void Dispatch(LivePublisherIdentity identity, LivePublisherMessage message)
+    private void Dispatch(LivePublisherIdentity identity, string gameKey, LivePublisherMessage message)
     {
         switch (message)
         {
+            // The permission was checked for the simulator in the hello, so a session has to be from that one.
+            case LiveSessionFrame session when !string.Equals(session.GameKey, gameKey, StringComparison.OrdinalIgnoreCase):
+                throw new InvalidDataException($"A '{gameKey}' connection announced a '{session.GameKey}' session.");
+
             case LiveSessionFrame session:
                 rooms.Announce(identity, session);
                 break;

@@ -27,6 +27,8 @@ export interface StoredSession {
   readonly sessionType: number;
   /** What this simulator reports about a session that others may not. Only its own code reads it. */
   readonly details?: unknown;
+  /** Driven with a simulator account that is known not to belong to whoever uploaded it. */
+  readonly driverMismatch: boolean;
   readonly lapCount: number;
   /** Zero means there is nothing to chart, however many laps were recorded. */
   readonly sampleCount: number;

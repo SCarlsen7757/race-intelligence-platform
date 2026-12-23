@@ -36,6 +36,9 @@ public sealed record StoredSession
     /// <summary>See <see cref="SessionInfo.Details"/>.</summary>
     public JsonElement? Details { get; init; }
 
+    /// <summary>See <see cref="SessionUploader.DriverMismatch"/>.</summary>
+    public bool DriverMismatch { get; init; }
+
     public required int LapCount { get; init; }
 
     public required int SampleCount { get; init; }

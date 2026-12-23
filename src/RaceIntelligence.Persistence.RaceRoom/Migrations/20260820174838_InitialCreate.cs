@@ -133,6 +133,8 @@ namespace RaceIntelligence.Persistence.RaceRoom.Migrations
                     game_version_id = table.Column<Guid>(type: "uuid", nullable: false),
                     driver_id = table.Column<Guid>(type: "uuid", nullable: true),
                     player_name = table.Column<string>(type: "text", nullable: true),
+                    uploader_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    driver_mismatch = table.Column<bool>(type: "boolean", nullable: false),
                     track_layout_id = table.Column<Guid>(type: "uuid", nullable: true),
                     car_id = table.Column<Guid>(type: "uuid", nullable: true),
                     sim_car_id = table.Column<string>(type: "text", nullable: true),

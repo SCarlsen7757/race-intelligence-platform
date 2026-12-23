@@ -7,7 +7,7 @@ namespace RaceIntelligence.Ingest.Api.Features.UpdateSession;
 internal static class UpdateSessionEndpoint
 {
     internal static void MapUpdateSession(this RouteGroupBuilder group) =>
-        group.MapPatch("/{id:guid}", UpdateSessionAsync);
+        group.MapPatch("/", UpdateSessionAsync);
 
     /// <summary>Applies partial updates (end time) to an existing session. 404 if unknown.</summary>
     private static async Task<IResult> UpdateSessionAsync(

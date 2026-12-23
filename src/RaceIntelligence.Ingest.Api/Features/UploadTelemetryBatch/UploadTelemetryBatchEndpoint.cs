@@ -12,12 +12,12 @@ internal static class UploadTelemetryBatchEndpoint
 {
     internal static void MapUploadTelemetryBatch<TSample>(this RouteGroupBuilder group)
         where TSample : class, ITelemetrySample =>
-        group.MapPost("/{id:guid}/telemetry:batch", HandleBatchAsync<TSample>);
+        group.MapPost("/telemetry:batch", HandleBatchAsync<TSample>);
 
     /// <summary>
     /// Largest telemetry batch body accepted, in bytes. A 60 Hz session uploading every few seconds
     /// produces batches three orders of magnitude smaller than this; the cap exists so a single
-    /// unauthenticated-at-the-network-edge POST cannot make the server buffer and decode an
+    /// request cannot make the server buffer and decode an
     /// arbitrarily large payload.
     /// </summary>
     private const long MaxBatchBodyBytes = 8 * 1024 * 1024;
@@ -25,7 +25,6 @@ internal static class UploadTelemetryBatchEndpoint
     private static async Task<IResult> HandleBatchAsync<TSample>(
         Guid id,
         HttpContext context,
-        ISessionReader sessions,
         ITelemetryWriter<TSample> writer,
         CancellationToken ct)
         where TSample : class, ITelemetrySample
@@ -74,11 +73,6 @@ internal static class UploadTelemetryBatchEndpoint
                 statusCode: StatusCodes.Status400BadRequest,
                 title: "Session id mismatch",
                 detail: $"Route session id '{id}' does not match batch session id '{batch.SessionId}'.");
-        }
-
-        if (!await sessions.ExistsAsync(id, ct).ConfigureAwait(false))
-        {
-            return ProblemResults.SessionNotFound(id);
         }
 
         if (batch.Samples is null)

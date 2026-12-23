@@ -1,6 +1,8 @@
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using RaceIntelligence.Identity.Client;
 using RaceIntelligence.Web.Features.ListRooms;
 using RaceIntelligence.Web.Features.PublishTelemetry;
 using RaceIntelligence.Web.Features.WatchSession;
@@ -34,9 +36,7 @@ public static class LiveHubRegistration
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        // Validated at startup rather than on first resolution: a hub that starts without a
-        // publishing key looks healthy and silently refuses every collector. ValidateOnStart turns
-        // that into a failure to boot, which is the honest outcome.
+        // Validated at startup, so a missing setting stops the hub instead of failing a request later.
         services.AddOptions<LiveHubOptions>()
             .Bind(configuration.GetSection(LiveHubOptions.SectionName))
             .ValidateDataAnnotations()
@@ -45,12 +45,13 @@ public static class LiveHubRegistration
         // TryAdd so a test can substitute a controllable clock before calling this.
         services.TryAddSingleton(TimeProvider.System);
 
+        services.AddCollectorKeys(configuration);
+
         // The hub is a singleton graph holding all live state in memory. Nothing is persisted: a
         // live frame is superseded within milliseconds, the archive path already stores what is
         // worth keeping, and a restart mid-race costs a reconnect rather than data.
         services.AddSingleton<LiveViewerRegistry>();
         services.AddSingleton<LiveRoomRegistry>();
-        services.AddSingleton<LiveApiKeyGate>();
         services.AddHostedService<LiveRoomJanitor>();
 
         // Neither session type holds per-connection state — that lives in LiveViewer and the room
@@ -73,14 +74,32 @@ public static class LiveHubRegistration
                 .WithMethods("GET")
                 .AllowAnyHeader()));
 
+        // A new connection with an unknown key costs a question to the identity service. A collector
+        // that lost its connection waits longer between tries than this allows.
+        services.AddRateLimiter(limits =>
+        {
+            limits.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            limits.AddPolicy(PublishRateLimit, context => RateLimitPartition.GetTokenBucketLimiter(
+                context.Connection.RemoteIpAddress?.ToString() ?? string.Empty,
+                _ => new TokenBucketRateLimiterOptions
+                {
+                    TokenLimit = 60,
+                    TokensPerPeriod = 10,
+                    ReplenishmentPeriod = TimeSpan.FromSeconds(10),
+                }));
+        });
+
         return services;
     }
+
+    /// <summary>The limit on new publishing connections.</summary>
+    internal const string PublishRateLimit = "publish";
 
     /// <summary>The CORS policy the room list is served under.</summary>
     public const string DashboardCorsPolicy = "dashboard";
 
     /// <summary>
-    /// Turns upgrade requests into WebSockets. Must run before the live endpoints are mapped.
+    /// Adds what the live endpoints need in front of them: CORS, the rate limit and WebSockets.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -102,9 +121,12 @@ public static class LiveHubRegistration
     /// all coming from a program.
     /// </para>
     /// </remarks>
-    public static void UseLiveWebSockets(this WebApplication app)
+    public static void UseLiveHub(this WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
+
+        app.UseCors();
+        app.UseRateLimiter();
 
         var options = new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(15) };
 

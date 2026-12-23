@@ -32,6 +32,19 @@ public sealed record CollectorOwner(
     string Name,
     string KeyLabel,
     IReadOnlyList<string> UploadSims,
-    IReadOnlyList<SimAccount> Accounts);
+    IReadOnlyList<SimAccount> Accounts)
+{
+    public bool MayUpload(string? simKey) => UploadSims.Contains(simKey, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether a simulator account is known not to be this driver's. That takes a reported account
+    /// and at least one linked one. Without either there is nothing to compare.
+    /// </summary>
+    public bool IsOtherAccount(string simKey, string? simDriverId)
+    {
+        var linked = Accounts.Where(account => string.Equals(account.SimKey, simKey, StringComparison.OrdinalIgnoreCase)).ToList();
+        return !string.IsNullOrEmpty(simDriverId) && linked.Count > 0 && linked.All(account => account.SimDriverId != simDriverId);
+    }
+}
 
 public sealed record SimAccount(string SimKey, string SimDriverId);

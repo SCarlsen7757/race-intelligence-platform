@@ -28,6 +28,7 @@ describe('the stored-session routes', () => {
     carName: 'Test GT3 Car',
     playerName: 'Ayrton',
     sessionType: 3,
+    driverMismatch: false,
     lapCount: 2,
     sampleCount: 6,
   };

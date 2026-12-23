@@ -22,6 +22,8 @@ public sealed class SessionConfiguration : IEntityTypeConfiguration<Session>
         builder.Property(s => s.GameVersionId).HasColumnName("game_version_id").IsRequired();
         builder.Property(s => s.DriverId).HasColumnName("driver_id");
         builder.Property(s => s.PlayerName).HasColumnName("player_name");
+        builder.Property(s => s.UploaderId).HasColumnName("uploader_id").IsRequired();
+        builder.Property(s => s.DriverMismatch).HasColumnName("driver_mismatch").IsRequired();
         builder.Property(s => s.TrackLayoutId).HasColumnName("track_layout_id");
         builder.Property(s => s.CarId).HasColumnName("car_id");
         builder.Property(s => s.SimCarId).HasColumnName("sim_car_id");

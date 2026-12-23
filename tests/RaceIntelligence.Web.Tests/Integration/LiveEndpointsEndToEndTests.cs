@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using RaceIntelligence.Collector.Plugins.Live;
 using RaceIntelligence.Collector.TestSupport;
+using RaceIntelligence.Identity.Client;
 using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
 using RaceIntelligence.Web.Tests.Support;
@@ -71,7 +72,7 @@ public sealed class LiveEndpointsEndToEndTests
 
         await using var server = await LiveHubServer.StartAsync();
         using var publisher = await server.ConnectPublisherAsync();
-        await LiveHubServer.SendAsync(publisher, LiveDtoFactory.Hello());
+        await LiveHubServer.SendAsync(publisher, LiveDtoFactory.Hello(gameKey: session.GameVersion.Game.Key));
         await observer.OnSessionStartedAsync(session, ct);
         await SendOutboxAsync();
 
@@ -140,6 +141,17 @@ public sealed class LiveEndpointsEndToEndTests
 
         var failure = await Should.ThrowAsync<WebSocketException>(connecting);
         failure.Message.ShouldContain("401");
+    }
+
+    /// <summary>Not a 401, which would tell the collector that its key is wrong.</summary>
+    [Fact]
+    public async Task Publishing_while_keys_cannot_be_checked_asks_the_collector_to_come_back()
+    {
+        await using var server = await LiveHubServer.StartAsync(keys: new() { Answer = new KeyCheckUnavailable() });
+
+        var failure = await Should.ThrowAsync<WebSocketException>(server.ConnectPublisherAsync());
+
+        failure.Message.ShouldContain("503");
     }
 
     /// <summary>Viewing needs no key at all — that is the whole point of the split.</summary>
@@ -234,7 +246,7 @@ public sealed class LiveEndpointsEndToEndTests
     /// <summary>
     /// An empty origin list means "accept every origin" as far as ASP.NET Core is concerned, so a
     /// hub that forgot the setting would look configured and be open to every page on the internet.
-    /// Refusing to start is the honest outcome, and the same call already made for the API key.
+    /// Refusing to start is the honest outcome.
     /// </summary>
     [Fact]
     public async Task The_hub_refuses_to_start_with_no_allowed_origins()
