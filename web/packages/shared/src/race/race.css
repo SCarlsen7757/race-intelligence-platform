@@ -1,0 +1,502 @@
+.race {
+  display: grid;
+  grid-template:
+    'timing figures doom' 'timing lap doom' 'timing lap laps' 1fr / 500px minmax(0, 1fr)
+    520px;
+  gap: 12px 28px;
+  align-items: start;
+}
+
+/* What was true when the connection was lost, and not now. */
+.race[data-stale='true'] {
+  opacity: 0.45;
+}
+
+.race h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.race__state {
+  margin: 0;
+  color: var(--muted);
+}
+
+.race__tabs {
+  display: none;
+}
+
+.race__timing {
+  grid-area: timing;
+}
+
+.race__figures {
+  grid-area: figures;
+}
+
+.race__lap {
+  grid-area: lap;
+  display: grid;
+  gap: 18px;
+}
+
+.race__doom {
+  grid-area: doom;
+}
+
+.race__laps {
+  grid-area: laps;
+}
+
+.race__warnings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.race__warnings:empty {
+  display: none;
+}
+
+.race__warnings li {
+  padding: 4px 12px;
+  background: var(--ink);
+  color: var(--ground);
+  font-weight: 650;
+}
+
+/* Timing */
+
+.timing,
+.laps-driven table {
+  width: 100%;
+  border-collapse: collapse;
+  font-stretch: var(--condensed);
+  line-height: 1.25;
+}
+
+:is(.timing, .laps-driven) :is(th, td) {
+  height: 29px;
+  padding: 0 7px;
+  text-align: right;
+  font-weight: inherit;
+  white-space: nowrap;
+}
+
+:is(.timing, .laps-driven) thead th {
+  color: var(--muted);
+}
+
+:is(.timing, .laps-driven) tbody tr {
+  border-top: 1px solid var(--grid);
+}
+
+.timing .timing__text {
+  text-align: left;
+}
+
+/* Takes what is left, and a long name is cut off rather than widening the table. */
+.timing .timing__driver {
+  width: 100%;
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.timing tbody tr {
+  cursor: pointer;
+}
+
+.timing tbody tr:hover {
+  background: var(--surface);
+}
+
+.timing button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-stretch: inherit;
+  cursor: inherit;
+}
+
+.timing b {
+  font-weight: 750;
+}
+
+.timing [data-out='true'] {
+  color: var(--muted);
+}
+
+.timing [data-near='true'] td:first-child {
+  box-shadow: inset 4px 0 var(--ink);
+}
+
+.timing tr[data-selected='true'] {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.timing [data-selected='true'] .best {
+  color: inherit;
+}
+
+/* The colours are for a dark ground. */
+.timing [data-selected='true'] .class-mark {
+  background: var(--ground);
+}
+
+.class-mark {
+  width: 16px;
+  height: 16px;
+  margin-right: 3px;
+  vertical-align: -3px;
+}
+
+/* Key numbers */
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 12px 18px;
+  margin: 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.figure dt {
+  font-weight: 600;
+}
+
+.figure dd {
+  margin: 0;
+}
+
+.figure b {
+  display: block;
+  margin: 3px 0;
+  font-size: 46px;
+  font-stretch: 78%;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.figure b small {
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.figure dd > small {
+  display: block;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 14px;
+  font-stretch: 86%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The lap in progress */
+
+.live-lap .lap-picker__line:not(:first-child) {
+  margin-left: 22px;
+}
+
+.live-lap__place {
+  position: absolute;
+  inset: 6px var(--value) 0 var(--name);
+  pointer-events: none;
+}
+
+.gaps {
+  display: block;
+  width: 100%;
+  height: 230px;
+}
+
+/* Circle of Doom */
+
+.doom__stop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.doom__stop input {
+  width: 76px;
+  min-height: 34px;
+  padding: 4px 6px;
+  border: 1px solid var(--muted);
+  border-radius: 0;
+  background: var(--ground);
+  color: inherit;
+  font: inherit;
+  text-align: right;
+}
+
+.doom__stop input::placeholder {
+  color: var(--ink);
+  opacity: 1;
+}
+
+.doom__stop span {
+  color: var(--muted);
+}
+
+.doom__circle {
+  display: block;
+  width: 100%;
+  max-width: 620px;
+  margin: 0 auto;
+}
+
+.doom__circle text {
+  fill: var(--ink);
+  font-size: 11px;
+  font-stretch: 86%;
+  text-anchor: middle;
+}
+
+.doom__track {
+  fill: none;
+  stroke: var(--rule);
+  stroke-width: 5;
+}
+
+.doom__line {
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+
+.doom__loss {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 5;
+}
+
+.doom__rejoin {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 13;
+}
+
+.doom__lead {
+  stroke: var(--muted);
+}
+
+.doom__lead[data-rejoin='true'] {
+  stroke: var(--ink);
+  stroke-dasharray: 4 3;
+  stroke-width: 1.5;
+}
+
+.doom__halo {
+  fill: var(--ground);
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+
+.doom__label rect {
+  fill: var(--ground);
+  stroke: currentcolor;
+  stroke-width: 1.5;
+}
+
+.doom__circle .doom__label :is(.doom__name, .doom__alone) {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.doom__circle .doom__label .doom__alone {
+  font-size: 15px;
+}
+
+.doom__label[data-kind='same'] rect {
+  fill: currentcolor;
+}
+
+.doom__circle .doom__label[data-kind='same'] text {
+  fill: var(--ground);
+}
+
+/* One class only, so filling the labels would say nothing. */
+.doom__label[data-plain='true']:not([data-kind='driver']) rect {
+  fill: var(--surface);
+  stroke: none;
+}
+
+.doom__circle .doom__label[data-plain='true'] text {
+  fill: var(--ink);
+}
+
+.doom__label[data-kind='driver'] rect {
+  fill: var(--ink);
+  stroke: var(--ink);
+}
+
+.doom__circle .doom__label[data-kind='driver'] text {
+  fill: var(--ground);
+}
+
+.doom__label[data-kind='rejoin'] rect {
+  stroke: var(--ink);
+  stroke-dasharray: 4 3;
+}
+
+.doom__label[data-near='true'] rect {
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+
+.doom__circle .doom__position {
+  font-size: 52px;
+  font-stretch: 78%;
+  font-weight: 700;
+}
+
+.doom__circle .doom__note {
+  fill: var(--muted);
+  font-size: 14px;
+}
+
+.doom__list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 24px;
+  margin: 0;
+  font-stretch: 88%;
+}
+
+.doom__list div {
+  display: flex;
+  gap: 10px;
+  padding: 4px 0;
+  border-top: 1px solid var(--grid);
+}
+
+.doom__list dt {
+  min-width: 58px;
+  color: var(--muted);
+}
+
+.doom__list dd {
+  margin: 0;
+}
+
+/* Laps driven */
+
+.laps-driven {
+  max-height: 290px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.laps-driven thead th {
+  position: sticky;
+  top: 0;
+  background: var(--ground);
+}
+
+.laps-driven :is(th, td):first-child {
+  text-align: left;
+}
+
+.laps-driven :is(th, td) {
+  height: 25px;
+}
+
+.laps-driven small,
+.laps-driven [data-old='true'] {
+  color: var(--muted);
+}
+
+/* The first lap after a stop: older laps are below the line. */
+.laps-driven tr[data-stint='true'] {
+  border-bottom: 2px solid var(--ink);
+}
+
+@media (width < 1700px) {
+  .race {
+    grid-template: 'timing figures' 'timing doom' 'timing lap' 'timing laps' 1fr / 460px minmax(
+        0,
+        1fr
+      );
+  }
+
+  .doom__circle {
+    max-width: 540px;
+  }
+}
+
+@media (width < 1100px) {
+  .race {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .race__figures {
+    order: -2;
+  }
+
+  .race__tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    order: -1;
+  }
+
+  .race__tabs [aria-pressed='true'] {
+    background: var(--ink);
+    color: var(--ground);
+  }
+
+  .race[data-tab='driver'] .race__timing,
+  .race[data-tab='timing'] :is(.race__lap, .race__doom, .race__laps) {
+    display: none;
+  }
+}
+
+@media (width < 760px) {
+  .figures {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .figure b {
+    font-size: 34px;
+  }
+
+  .race__timing {
+    overflow-x: auto;
+  }
+
+  .timing :is(th, td) {
+    height: 40px;
+    padding: 0 5px;
+  }
+
+  .timing .timing__driver {
+    min-width: 96px;
+  }
+
+  .doom__list {
+    grid-template-columns: 1fr;
+  }
+
+  /* The circle is half as wide here, so its labels carry only the name. */
+  .doom__circle .doom__gap {
+    display: none;
+  }
+
+  .doom__circle .doom__label .doom__name {
+    font-size: 17px;
+    transform: translateY(6px);
+  }
+}

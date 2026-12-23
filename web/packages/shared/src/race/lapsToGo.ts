@@ -1,8 +1,28 @@
+import type { RaceLengthState } from '../live/contracts';
 import type { RaceCar } from './RaceTracker';
 
-/** What ends the race: a number of laps, or a clock and perhaps one more lap. */
-export type RaceEnd =
-  { readonly laps: number } | { readonly secondsRemaining: number; readonly extraLap: boolean };
+/** What is left of a session that ends on the clock. */
+export interface RaceClock {
+  /** Below zero once the time is up, so that it still says where the leader was then. */
+  readonly secondsRemaining: number;
+  /** Everybody drives one more lap after the leader has crossed the line. */
+  readonly extraLap: boolean;
+}
+
+/** What ends the race: a number of laps, or a clock. */
+export type RaceEnd = { readonly laps: number } | RaceClock;
+
+/** Null when the simulator does not say what ends the race. */
+export function raceEnd(
+  length: RaceLengthState | null | undefined,
+  clock: RaceClock | null,
+): RaceEnd | null {
+  if (length?.unit !== 'Laps') {
+    return clock;
+  }
+
+  return length.laps == null || length.laps <= 0 ? null : { laps: length.laps };
+}
 
 /**
  * How far the driver still has to go, in laps with the part of this one.

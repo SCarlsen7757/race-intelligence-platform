@@ -1,4 +1,5 @@
 import { EDGE_SAMPLES, lapEdges } from '@race-intelligence/shared/compare/lapTrace.ts';
+import type { RecordedLap, RecordedLaps } from '@race-intelligence/shared/compare/simLaps.ts';
 import type { StoredLapSamples } from '@race-intelligence/shared/history/contracts.ts';
 import { lapCurve, MAX_GAP_SECONDS } from '@race-intelligence/shared/lap/lapCurve.ts';
 import type { LapRecord } from '@race-intelligence/shared/live/contracts.ts';
@@ -23,13 +24,6 @@ const CHANNELS = {
 } as const satisfies Partial<
   Record<keyof RaceRoomSample, (frame: FocusFrame) => Value | undefined>
 >;
-
-/** One lap, with enough of its neighbours to see the car cross the line. */
-export interface RecordedLap {
-  readonly lap: StoredLapSamples;
-  readonly before: StoredLapSamples | undefined;
-  readonly after: StoredLapSamples | undefined;
-}
 
 /** Ten minutes at 60 a second. A lap with more than this in it was spent standing still. */
 const MAX_SAMPLES = 36_000;
@@ -70,7 +64,7 @@ function isWhole({ before, lap, after }: RecordedLap): boolean {
  * Whether a lap counts is only known a little after it ended, so the last one waits for that. Nothing
  * older is kept, which is the limit on how much memory a driver takes.
  */
-export class LapRecorder {
+export class LapRecorder implements RecordedLaps {
   private current: OpenLap | null = null;
   private before: StoredLapSamples | undefined;
   private waiting: {
@@ -81,7 +75,6 @@ export class LapRecorder {
   private bestLap: { readonly recorded: RecordedLap; readonly timeMs: number } | null = null;
   private pushed = 0;
 
-  /** Changes with every sample. */
   get version(): number {
     return this.pushed;
   }
@@ -90,7 +83,6 @@ export class LapRecorder {
     return this.bestLap;
   }
 
-  /** The lap in progress. What it returns grows, so read it now and do not keep it. */
   get running(): RecordedLap | null {
     return this.current === null
       ? null

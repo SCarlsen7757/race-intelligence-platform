@@ -1,0 +1,334 @@
+import type { LiveViewMessage, TowerRow } from '@race-intelligence/shared/live/contracts.ts';
+import { drive } from '@race-intelligence/shared/testing/drive.ts';
+import {
+  LANE_SECONDS,
+  simulateRace,
+  type SimulatedCar,
+} from '@race-intelligence/shared/testing/simulatedRace.ts';
+import { stubFetch, type FetchStub } from '@race-intelligence/shared/testing/stubFetch.ts';
+import { act, fireEvent, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SlowFrame } from '../telemetry/contracts';
+import { carFrame } from '../testing/carFrame';
+import { allSent, FakeWebSocket, socket } from '../testing/fakeWebSocket';
+import { renderApp } from '../testing/renderApp';
+
+const PACE = 60;
+const CAPTURED = { capturedAtUtc: '2026-01-01T12:00:00Z' };
+
+const room = (sessionType: number): LiveViewMessage => ({
+  type: 'roomList',
+  rooms: [
+    {
+      roomId: 'room',
+      gameKey: 'raceroom',
+      trackName: 'Spa',
+      layoutName: 'Grand Prix',
+      sessionType,
+      driverCount: 4,
+      publishers: [],
+      lastUpdatedAtUtc: CAPTURED.capturedAtUtc,
+    },
+  ],
+});
+
+const car = (key: string, grid: number, more: Partial<SimulatedCar> = {}): SimulatedCar => ({
+  key,
+  classId: 'fast',
+  pace: PACE,
+  grid,
+  ...more,
+});
+
+/** Ada has a collector. Ben stops once, and Cleo is in another class and gets lapped. */
+const CARS = [
+  car('Ben Blue', 1, { stops: [{ lap: 5, seconds: 10 }] }),
+  car('Ada Ash', 4),
+  car('Dan Drum', 9),
+  car('Cleo Cole', 12, { classId: 'slow', pace: 75 }),
+];
+
+/** Every timing update until then. The screen is only drawn at the end, which is all a test looks at. */
+async function race(until: number, change: (row: TowerRow) => TowerRow = (row) => row) {
+  await act(async () => {
+    for (const { snapshot } of simulateRace({ cars: CARS, until })) {
+      socket().deliver({
+        ...snapshot,
+        drivers: snapshot.drivers.map((row) =>
+          change(row.driverKey === 'Ada Ash' ? { ...row, tier: 'Self' } : row),
+        ),
+      });
+    }
+  });
+}
+
+const deliver = (...messages: LiveViewMessage[]) =>
+  act(async () => messages.forEach((message) => socket().deliver(message)));
+
+const laps = (driverKey: string, count: number): LiveViewMessage => ({
+  type: 'lapHistory',
+  roomId: 'room',
+  driverKey,
+  truncated: false,
+  laps: Array.from({ length: count }, (_, i) => ({
+    lapNumber: i + 1,
+    lapTimeMs: (PACE + i) * 1000,
+    sectorMs: [],
+    valid: i !== 1,
+  })),
+});
+
+const lengthOf = (laps: number): LiveViewMessage => ({
+  type: 'sessionState',
+  roomId: 'room',
+  layoutLengthMeters: 4000,
+  raceLength: { laps, unit: 'Laps' },
+});
+
+const slow = (more: Partial<SlowFrame>) =>
+  carFrame('Slow', {
+    driverKey: 'Ada Ash',
+    ...CAPTURED,
+    sample: {},
+    operatingWindows: [],
+    ...more,
+  });
+
+const figure = (name: string) =>
+  screen.getByText(name, { selector: 'dt' }).parentElement!.querySelector('dd')!.textContent;
+
+const select = (name: string) =>
+  act(async () => screen.getByRole('button', { name: new RegExp(name) }).click());
+
+const cells = (name: RegExp) =>
+  [...screen.getByRole('row', { name }).querySelectorAll('td, th')].map((cell) => cell.textContent);
+
+describe('the Race screen', () => {
+  let reads: FetchStub;
+
+  beforeEach(() => {
+    FakeWebSocket.instances = [];
+    vi.stubGlobal('WebSocket', FakeWebSocket);
+    reads = stubFetch({ '/api/v1/sessions': { body: { sessions: [] } } });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    reads.restore();
+  });
+
+  const open = async (sessionType = 2) => {
+    const app = await renderApp('/rooms/room');
+    await deliver(room(sessionType));
+    return app;
+  };
+
+  it('opens on the driver with a collector, and follows only cars that have one', async () => {
+    await open();
+    expect(screen.getByText('No timing yet')).toBeDefined();
+    await race(200);
+
+    expect(figure('Position')).toBe('2of 4');
+    expect(allSent()).toContainEqual({ type: 'focusDriver', driverKey: 'Ada Ash' });
+    expect(allSent()).toContainEqual({ type: 'subscribeLapHistory', driverKey: 'Ada Ash' });
+
+    await select('Ben Blue');
+    expect(figure('Position')).toBe('1of 4');
+    expect(allSent()).toContainEqual({ type: 'unfocusDriver', driverKey: 'Ada Ash' });
+    expect(allSent()).toContainEqual({ type: 'subscribeLapHistory', driverKey: 'Ben Blue' });
+    expect(allSent()).not.toContainEqual({ type: 'focusDriver', driverKey: 'Ben Blue' });
+  });
+
+  it('shows the gaps, and the laps that a car is down', async () => {
+    await open();
+    await race(280);
+
+    expect(figure('Car ahead')).toMatch(/^3\.0Ben Blue/);
+    expect(figure('Car behind')).toMatch(/^5\.0Dan Drum/);
+    expect(cells(/Dan Drum/).slice(0, 5)).toEqual([
+      '3',
+      expect.anything(),
+      'Dan Drum',
+      '8.0',
+      '5.0',
+    ]);
+    expect(cells(/Cleo Cole/)[3]).toBe('1 lap');
+  });
+
+  it('counts the laps left, and how many the fuel lasts beyond them', async () => {
+    await open();
+    await deliver(lengthOf(30));
+    await race(250);
+    expect(screen.getByText('Race, lap 5 of 30')).toBeDefined();
+    expect(figure('Laps left')).toBe('26of 30');
+
+    const fuel = (lapNumber: number, fuelLeftLiters: number) =>
+      carFrame('Fast', {
+        driverKey: 'Ada Ash',
+        ...CAPTURED,
+        simulationTime: lapNumber * PACE,
+        lapNumber,
+        sector: 1,
+        speedMetersPerSecond: 50,
+        steering: 0,
+        engineRpm: 7000,
+        fuelLeftLiters,
+        brakePressureKiloNewtons: [],
+      });
+    await deliver(laps('Ada Ash', 3), fuel(2, 66), fuel(3, 64), fuel(4, 60));
+
+    // 30 laps of fuel for the 25.9 that are left.
+    expect(figure('Spare fuel')).toMatch(/^\+4\.1 laps60\.0 L2\.00 L a lap$/);
+  });
+
+  it('estimates the laps left when the race ends on the clock, also for a car that sends none', async () => {
+    await open();
+    await race(250);
+    await deliver(slow({ clock: { secondsRemaining: 600, extraLap: false } }));
+    await race(250.1);
+    expect(figure('Laps left')).toBe('11estimate');
+    expect(screen.getByText(/^Race, lap 5, 10:00 left$/)).toBeDefined();
+
+    await select('Ben Blue');
+    expect(figure('Laps left')).toBe('11estimate');
+  });
+
+  it('shows where a stop ends up, from a typed or a measured loss', async () => {
+    await open();
+    await race(250);
+    const loss = screen.getByRole<HTMLInputElement>('spinbutton', { name: /Lost in a stop/ });
+    expect(loss.placeholder).toBe('');
+    expect(screen.getByText('no stop measured')).toBeDefined();
+    expect(screen.queryByRole('img', { name: /After a stop/ })).toBeNull();
+
+    fireEvent.change(loss, { target: { value: '4' } });
+    expect(screen.getByRole('img', { name: 'After a stop: position 2' })).toBeDefined();
+    fireEvent.change(loss, { target: { value: '6' } });
+    expect(screen.getByRole('img', { name: 'After a stop: position 3' })).toBeDefined();
+    expect(screen.getByText('typed in')).toBeDefined();
+
+    fireEvent.change(loss, { target: { value: '' } });
+    await race(420);
+    expect(screen.getByText('1 stop measured')).toBeDefined();
+    expect(Number(loss.placeholder)).toBeCloseTo(LANE_SECONDS + 10, 0);
+    expect(screen.getByRole('img', { name: 'After a stop: position 3' })).toBeDefined();
+  });
+
+  it('shows the lap in progress against the best, once there is a best', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    await open();
+    await deliver(lengthOf(30));
+    await race(200);
+
+    const frames = drive([{ seconds: 10 }, { seconds: 11 }, { seconds: 10 }], (clock, place) => ({
+      clock,
+      place,
+    })).flatMap(({ lapNumber, channels }) =>
+      channels.clock!.map((clock, i) =>
+        carFrame('Fast', {
+          driverKey: 'Ada Ash',
+          ...CAPTURED,
+          simulationTime: clock as number,
+          trackPositionFraction: channels.place![i] as number,
+          lapNumber,
+          sector: 1,
+          speedMetersPerSecond: 50,
+          steering: 0,
+          engineRpm: 7000,
+          fuelLeftLiters: 40,
+          brakePressureKiloNewtons: [],
+        }),
+      ),
+    );
+    await deliver(...frames.slice(0, 700));
+    await act(async () => vi.advanceTimersByTime(200));
+    expect(screen.getByRole('heading', { name: 'Lap 2' })).toBeDefined();
+    expect(screen.queryByText(/Time lost/)).toBeNull();
+
+    await deliver(...frames.slice(700));
+    await deliver({
+      ...(laps('Ada Ash', 2) as LiveViewMessage & { type: 'lapHistory' }),
+      laps: [{ lapNumber: 2, lapTimeMs: 11_000, sectorMs: [], valid: true }],
+    });
+    await deliver(frames.at(-1)!);
+    await act(async () => vi.advanceTimersByTime(200));
+    expect(screen.getByRole('heading', { name: /^Lap 3 ?Lap 2, 11\.000$/ })).toBeDefined();
+    expect(screen.getByText(/Time lost/)).toBeDefined();
+    expect(screen.getByText(/^\u2212(0\.99|1\.00)\d$/)).toBeDefined();
+  });
+
+  it('lists the laps with fuel and tyres for a car with telemetry, and the times for any other', async () => {
+    await open();
+    await race(200);
+    await deliver(laps('Ada Ash', 3), laps('Ben Blue', 3));
+    expect(screen.getByRole('columnheader', { name: 'Most worn' })).toBeDefined();
+    expect(screen.getByRole('row', { name: /^2 1:01\.000 not valid/ })).toBeDefined();
+
+    await select('Ben Blue');
+    await deliver(laps('Ben Blue', 3));
+    expect(screen.queryByRole('columnheader', { name: 'Most worn' })).toBeNull();
+    expect(screen.getByRole('row', { name: '3 1:02.000' })).toBeDefined();
+  });
+
+  it('only mentions what is out of the ordinary', async () => {
+    await open();
+    await race(100);
+    const said = () => screen.getAllByRole('listitem').map((item) => item.textContent);
+    await deliver(slow({ sample: { flagYellow: 0, damageEngine: 1 } }));
+    expect(screen.queryAllByRole('listitem')).toEqual([]);
+
+    await deliver(
+      slow({
+        sample: {
+          flagYellow: 1,
+          damageSuspension: 0.63,
+          incidentPoints: 30,
+          maxIncidentPoints: 40,
+        },
+      }),
+      {
+        ...(lengthOf(30) as LiveViewMessage & { type: 'sessionState' }),
+        pitWindow: { status: 'Open', start: 12, end: 20, unit: 'Laps' },
+      },
+    );
+    expect(said()).toEqual([
+      'Pit window open, lap 12 to lap 20',
+      'Yellow flag',
+      'Suspension 63 %',
+      'Incidents 30 of 40',
+    ]);
+  });
+
+  it('is about lap times outside a race', async () => {
+    await open(1);
+    await race(200, (row) => ({
+      ...row,
+      bestLapMs: row.driverKey === 'Ada Ash' ? 60_000 : 60_250,
+    }));
+
+    expect(figure('Best lap')).toBe('1:00.000');
+    expect(cells(/Dan Drum/)).toContain('0.250');
+    expect(screen.queryByText('Laps left')).toBeNull();
+    expect(screen.queryByRole('spinbutton')).toBeNull();
+    expect(screen.getByRole('img', { name: 'The field round the lap' })).toBeDefined();
+  });
+
+  it('keeps the driver when the car leaves the timing, and says so', async () => {
+    await open();
+    await race(100);
+    const [last] = simulateRace({ cars: CARS.slice(2), until: 0 });
+    await deliver(last!.snapshot);
+
+    expect(screen.getByText('Not in the timing')).toBeDefined();
+    await select('Dan Drum');
+    expect(figure('Position')).toBe('1of 2');
+  });
+
+  it('leads to the pit wall', async () => {
+    const app = await open();
+    await act(async () => screen.getByRole('link', { name: 'Pit wall' }).click());
+
+    expect(app.currentPath()).toBe('/rooms/room/wall');
+  });
+});

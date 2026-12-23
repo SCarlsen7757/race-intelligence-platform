@@ -1,6 +1,7 @@
 import type { SimDefinition } from '@race-intelligence/shared/sim/sim.ts';
 import { DEFAULT_WALL, PANELS } from './catalogue';
 import { STORED_LAPS } from './laps/storedLaps';
+import { RACE_SCREEN } from './race/raceScreen';
 
 /** RaceRoom, as the shared code sees it. */
 export const RACEROOM: SimDefinition = {
@@ -12,4 +13,5 @@ export const RACEROOM: SimDefinition = {
   sessionTypeNames: ['Practice', 'Qualifying', 'Race', 'Warmup'],
   raceSessionType: 2,
   laps: STORED_LAPS,
+  race: RACE_SCREEN,
 };

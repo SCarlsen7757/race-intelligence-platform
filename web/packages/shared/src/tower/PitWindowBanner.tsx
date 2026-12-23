@@ -35,6 +35,21 @@ function formatRange(window: PitWindowState): string | null {
   return start ?? end;
 }
 
+/** The window in one line, or null when the session has none. */
+export function formatPitWindow(window: PitWindowState | null): string | null {
+  if (window === null || window.status === 'Unavailable' || window.status === 'Disabled') {
+    return null;
+  }
+
+  const range = formatRange(window);
+  const words =
+    window.status === 'Completed'
+      ? 'Mandatory stop served'
+      : `Pit window ${window.status === 'Closed' ? 'closed' : 'open'}`;
+
+  return range === null || window.status === 'Completed' ? words : `${words}, ${range}`;
+}
+
 /**
  * Whether the session's mandatory pit stop can be taken, across the top of the room.
  *

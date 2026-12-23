@@ -1,9 +1,10 @@
 import { createTrack } from '@race-intelligence/shared/compare/track.ts';
 import { lapTrace } from '@race-intelligence/shared/compare/lapTrace.ts';
+import type { RecordedLap } from '@race-intelligence/shared/compare/simLaps.ts';
 import { drive, type DrivenLap } from '@race-intelligence/shared/testing/drive.ts';
 import { describe, expect, it } from 'vitest';
 import type { FocusFrame } from '../telemetry/contracts';
-import { LapRecorder, type RecordedLap } from './LapRecorder';
+import { LapRecorder } from './LapRecorder';
 import { STORED_LAPS } from './storedLaps';
 
 const track = createTrack(2000);

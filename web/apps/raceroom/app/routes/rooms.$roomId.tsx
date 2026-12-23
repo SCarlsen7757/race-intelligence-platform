@@ -1,8 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { SessionView } from '@race-intelligence/shared/tower/SessionView.tsx';
+import { RaceView } from '@race-intelligence/shared/race/RaceView.tsx';
 
-/** One session's timing tower, with the focus panel nested underneath it. */
-export const Route = createFileRoute('/rooms/$roomId')({
-  ssr: false,
-  component: SessionView,
-});
+/** One live session. */
+export const Route = createFileRoute('/rooms/$roomId')({ ssr: false, component: RaceView });

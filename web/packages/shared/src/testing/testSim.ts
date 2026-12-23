@@ -17,6 +17,13 @@ export function testSim(overrides: Partial<SimDefinition> = {}): SimDefinition {
       sectors: () => [],
       corners: () => [],
     },
+    race: {
+      Figures: () => null,
+      Warnings: () => null,
+      lapColumns: [],
+      LapCells: () => null,
+      about: [],
+    },
     ...overrides,
   };
 }

@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { SimLaps } from '../compare/simLaps';
+import type { SimRace } from '../race/simRace';
 import type { SimPanel } from '../wall/catalogue';
 
 /**
@@ -27,6 +28,8 @@ export interface SimDefinition {
   raceSessionType: number;
   /** What its laps are made of, for the screen that compares them. */
   laps: SimLaps;
+  /** What only its own cars report, for the Race screen. */
+  race: SimRace;
 }
 
 export const SimContext = createContext<SimDefinition | null>(null);

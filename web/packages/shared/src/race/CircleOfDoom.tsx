@@ -1,0 +1,233 @@
+import { ClassShape, classColour } from './ClassMark';
+import { LABEL_HEIGHT, LABEL_WIDTH, labelAt, pointAt, spreadLabels } from './labels';
+import type { RaceCar } from './RaceTracker';
+import { secondsBehind, wrap, type Neighbour, type Rejoin } from './rejoin';
+
+const TRACK = 165;
+const PITS = 122;
+/** How wide the place after a stop is drawn: this many seconds to each side. */
+const UNSURE_SECONDS = 1;
+
+interface CircleOfDoomProps {
+  cars: readonly RaceCar[];
+  driverKey: string;
+  names: ReadonlyMap<string, string>;
+  classes: ReadonlyMap<string, number>;
+  /** Null without a stop to work it out for. */
+  rejoin: Rejoin | null;
+  lossSeconds: number | null;
+  byTime: boolean;
+}
+
+/** Part of a circle, clockwise. */
+function arc(from: number, to: number, radius: number): string {
+  const [x, y] = pointAt(from, radius);
+  const [u, v] = pointAt(to, radius);
+  return `M${x} ${y}A${radius} ${radius} 0 ${to - from > 0.5 ? 1 : 0} 1 ${u} ${v}`;
+}
+
+/** The field round the lap, and where the driver would be in it after a stop. */
+export function CircleOfDoom(props: CircleOfDoomProps) {
+  const { cars, driverKey, names, classes, rejoin, lossSeconds, byTime } = props;
+  const driver = cars.find((car) => car.row.driverKey === driverKey) ?? null;
+  const from = driver?.share ?? 0;
+  const placed = cars.filter((car) => car.share !== null);
+
+  // In order from the driver's car, so that nothing jumps when a car crosses the line.
+  const labelled = [
+    ...placed.filter((car) => !car.inPit).map((car) => ({ car, share: car.share! })),
+    ...(rejoin === null ? [] : [{ car: null, share: rejoin.share }]),
+  ]
+    .map(({ car, share }) => ({ car, share: from + wrap(share - from) }))
+    .sort((a, b) => a.share - b.share);
+  const spread = spreadLabels(labelled.map(({ share }) => share));
+  const near = [rejoin?.ahead?.car, rejoin?.behind?.car];
+  const classOf = (car: RaceCar) => classes.get(car.row.simCarClassId ?? '');
+  const pace = driver?.pace ?? null;
+
+  return (
+    <svg
+      className="doom__circle"
+      viewBox="-236 -218 472 436"
+      role="img"
+      aria-label={
+        rejoin === null ? 'The field round the lap' : `After a stop: position ${rejoin.position}`
+      }
+    >
+      <circle className="doom__track" r={TRACK} />
+      <line className="doom__line" x1={0} x2={0} y1={-TRACK - 9} y2={-TRACK + 9} />
+
+      {rejoin !== null && pace !== null && lossSeconds !== null && (
+        <>
+          <path
+            className="doom__loss"
+            d={arc(rejoin.share, rejoin.share + Math.min(0.999, lossSeconds / pace), TRACK)}
+          />
+          <path
+            className="doom__rejoin"
+            d={arc(
+              rejoin.share - UNSURE_SECONDS / pace,
+              rejoin.share + UNSURE_SECONDS / pace,
+              TRACK,
+            )}
+          />
+        </>
+      )}
+
+      {labelled.map(({ car, share }, i) => {
+        const [x, y] = pointAt(share, TRACK);
+        const [u, v] = labelAt(spread[i]!);
+        return (
+          <line
+            key={car?.row.driverKey ?? 'rejoin'}
+            className="doom__lead"
+            data-rejoin={car === null}
+            x1={x}
+            y1={y}
+            x2={u}
+            y2={v}
+          />
+        );
+      })}
+
+      {placed.map((car) => {
+        const isDriver = car === driver;
+        const [x, y] = pointAt(car.share!, car.inPit ? PITS : TRACK);
+        const [u, v] = pointAt(car.share!, PITS - 17);
+        return (
+          <g key={car.row.driverKey}>
+            {isDriver && <circle className="doom__halo" cx={x} cy={y} r={15} />}
+            <ClassShape index={classOf(car)} x={x} y={y} size={isDriver ? 9 : 6} />
+            {car.inPit && (
+              <text className="doom__pit" x={u} y={v + 4}>
+                {names.get(car.row.driverKey)}
+              </text>
+            )}
+          </g>
+        );
+      })}
+
+      {labelled.map(({ car }, i) => {
+        const [x, y] = labelAt(spread[i]!);
+        const box = {
+          x: x - LABEL_WIDTH / 2,
+          y: y - LABEL_HEIGHT / 2,
+          width: LABEL_WIDTH,
+          height: LABEL_HEIGHT,
+        };
+
+        if (car === null) {
+          return (
+            <g key="rejoin" className="doom__label" data-kind="rejoin">
+              <rect {...box} />
+              <text className="doom__alone" x={x} y={y + 5}>
+                P{rejoin!.position}
+              </text>
+            </g>
+          );
+        }
+
+        const isDriver = car === driver;
+        const index = classOf(car);
+        const same = driver === null || index === classOf(driver);
+        const behind = driver === null ? null : secondsBehind(car, driver);
+        const down =
+          driver?.laps == null || car.laps === null ? 0 : Math.floor(driver.laps - car.laps);
+
+        return (
+          <g
+            key={car.row.driverKey}
+            className="doom__label"
+            data-kind={isDriver ? 'driver' : same ? 'same' : 'other'}
+            data-plain={index === undefined}
+            data-near={near.includes(car)}
+            style={{ color: classColour(index) }}
+          >
+            <title>{car.row.displayName}</title>
+            <rect {...box} />
+            <text
+              className={isDriver || behind === null ? 'doom__alone' : 'doom__name'}
+              x={x}
+              y={isDriver || behind === null ? y + 5 : y - 1}
+            >
+              {names.get(car.row.driverKey)}
+            </text>
+            {!isDriver && behind !== null && (
+              <text className="doom__gap" x={x} y={y + 10.5}>
+                {down > 0 && `${down}L `}+{behind.toFixed(1)}
+              </text>
+            )}
+          </g>
+        );
+      })}
+
+      {rejoin !== null ? (
+        <>
+          <text className="doom__position" y={14}>
+            P{rejoin.position}
+          </text>
+          <text className="doom__note" y={36}>
+            now P{driver?.row.position}
+          </text>
+        </>
+      ) : (
+        driver?.row.position != null && (
+          <text className="doom__position" y={14}>
+            P{driver.row.position}
+          </text>
+        )
+      )}
+      {!byTime && (
+        <text className="doom__note" y={62}>
+          By distance
+        </text>
+      )}
+    </svg>
+  );
+}
+
+const laps = (count: number) => `${count} ${count === 1 ? 'lap' : 'laps'}`;
+
+function lapWords({ lapsDown }: Neighbour): string {
+  return lapsDown > 0 ? `, ${laps(lapsDown)} down` : lapsDown < 0 ? `, ${laps(-lapsDown)} up` : '';
+}
+
+/** The same in words: who the driver comes out between, and what would change it. */
+export function RejoinList({ rejoin }: { rejoin: Rejoin }) {
+  const { ahead, behind, change, position, worst } = rejoin;
+
+  return (
+    <dl className="doom__list">
+      {ahead !== null && (
+        <div>
+          <dt>Behind</dt>
+          <dd>
+            <b>{ahead.car.row.displayName}</b> {ahead.seconds.toFixed(1)} s{lapWords(ahead)}
+          </dd>
+        </div>
+      )}
+      {behind !== null && (
+        <div>
+          <dt>Ahead of</dt>
+          <dd>
+            <b>{behind.car.row.displayName}</b> {behind.seconds.toFixed(1)} s{lapWords(behind)}
+          </dd>
+        </div>
+      )}
+      {change !== null && (
+        <div>
+          <dt>P{change.position}</dt>
+          <dd>
+            {Math.abs(change.seconds).toFixed(1)} s {change.seconds < 0 ? 'shorter' : 'longer'} stop
+          </dd>
+        </div>
+      )}
+      {worst !== position && (
+        <div>
+          <dt>P{worst}</dt>
+          <dd>behind the cars now in the pits</dd>
+        </div>
+      )}
+    </dl>
+  );
+}

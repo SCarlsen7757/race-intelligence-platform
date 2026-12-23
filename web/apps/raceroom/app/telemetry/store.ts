@@ -76,6 +76,9 @@ const FLAG_EVENTS = [
   ['flagGreen', 'Green flag'],
 ] as const satisfies readonly (readonly [keyof RaceRoomSample, string])[];
 
+/** The flags that say something for as long as they are out. Green only marks that another one ended. */
+export const STANDING_FLAGS = FLAG_EVENTS.filter(([key]) => key !== 'flagGreen');
+
 /** One slow frame, as a panel reads it. */
 export interface SlowSnapshot {
   /** The message as it arrived, still carrying its capture time. */
@@ -222,8 +225,7 @@ export class RaceRoomStore extends LiveStore {
     return this.ensureFocus(driverKey).traces;
   }
 
-  /** One driver's lap in progress and best lap. */
-  recorderFor(driverKey: string): LapRecorder {
+  override lapsFor(driverKey: string): LapRecorder {
     let recorder = this.recorders.get(driverKey);
     if (recorder === undefined) {
       recorder = new LapRecorder();
@@ -403,7 +405,7 @@ export class RaceRoomStore extends LiveStore {
    * this recomputes from it rather than accumulating, and cannot drift out of step with it.
    */
   protected override applyLapHistory(message: LapHistoryMessage): void {
-    this.recorderFor(message.driverKey).settle(message.laps);
+    this.lapsFor(message.driverKey).settle(message.laps);
     this.summarise(message);
   }
 
@@ -487,7 +489,7 @@ export class RaceRoomStore extends LiveStore {
     }
 
     this.pushLapSample(entry, frame);
-    this.recorderFor(frame.driverKey).push(frame);
+    this.lapsFor(frame.driverKey).push(frame);
   }
 
   /**
@@ -603,6 +605,7 @@ export class RaceRoomStore extends LiveStore {
 
     this.pushSlowSample(this.ensureFocus(message.driverKey), message);
     this.recordEvents(message);
+    this.noteClock(message.clock ?? null);
     this.emit();
   }
 

@@ -13,13 +13,24 @@ interface PageProps {
   back?: boolean;
   /** The section of the guide that explains the page. Every page has one but the guide itself. */
   guide?: string;
+  /** Ways to the other screens about the same thing. */
+  links?: ReactNode;
   /** Drawn with the old panels and their colours. */
   legacy?: boolean;
   children: ReactNode;
 }
 
 /** The frame around every screen: what it is about, the way back, and what is wrong if anything is. */
-export function Page({ title, details, live, back = true, guide, legacy, children }: PageProps) {
+export function Page({
+  title,
+  details,
+  live,
+  back = true,
+  guide,
+  links,
+  legacy,
+  children,
+}: PageProps) {
   return (
     <div className={legacy === true ? 'page page--legacy' : 'page'}>
       <header className="page__header">
@@ -32,6 +43,7 @@ export function Page({ title, details, live, back = true, guide, legacy, childre
         {details !== undefined && <p className="page__details">{details}</p>}
         <div className="page__end">
           {live === true && <Connection />}
+          {links}
           {guide !== undefined && (
             <Link to="/guide" hash={guide} className="button">
               Guide

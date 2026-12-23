@@ -8,7 +8,7 @@ import type { SimPanelProps } from './props';
  * Engine and transmission first because they end a race; aerodynamics and suspension after,
  * because they cost lap time and can be driven around.
  */
-const PARTS = [
+export const DAMAGE_PARTS = [
   { key: 'damageEngine', label: 'Engine' },
   { key: 'damageTransmission', label: 'Gearbox' },
   { key: 'damageAerodynamics', label: 'Aero' },
@@ -46,7 +46,7 @@ export function DamagePanel({ driverKey }: SimPanelProps) {
 
   return (
     <div className="damage">
-      {PARTS.map((part) => {
+      {DAMAGE_PARTS.map((part) => {
         const condition = toCondition(sample?.[part.key]);
 
         return (
