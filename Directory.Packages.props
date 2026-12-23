@@ -26,6 +26,8 @@
   </ItemGroup>
   <ItemGroup Label="Serialization">
     <PackageVersion Include="MessagePack" Version="4.1.1" />
+    <!-- Aspire.Hosting resolves 18.1.0 without this transitive pin. -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
   <!-- EF design-time tools use these centrally pinned Roslyn packages. Their workspace
        packages require matching compiler and workspace versions. -->
