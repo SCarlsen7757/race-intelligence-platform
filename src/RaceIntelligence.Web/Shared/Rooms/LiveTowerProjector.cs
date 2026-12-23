@@ -13,13 +13,11 @@ namespace RaceIntelligence.Web.Shared.Rooms;
 /// decides whether a row can be opened into a telemetry panel.
 /// </para>
 /// <para>
-/// <b>Step 4 projects a single publisher's view; it does not merge several.</b> When two clients
-/// are in one room the hub picks the more complete snapshot rather than combining them field by
-/// field. That is honest about what is implemented: everyone in the session still appears, and
-/// every driver running a client is still marked <see cref="LiveDataTier.Self"/> and still gets a
-/// focus stream — what is missing is only preferring one publisher's timing over another's for a
-/// car both can see, which is what the authority ladder in step 6 adds. Doing it that way round
-/// keeps this projection a pure function of one snapshot, which is what makes it testable at all.
+/// <b>It projects a single publisher's view; it does not merge several.</b> When two clients are in
+/// one room the hub picks one snapshot rather than combining them field by field. Everyone in that
+/// snapshot appears, and every driver running a client is still marked
+/// <see cref="LiveDataTier.Self"/> and still gets a focus stream. That keeps this projection a pure
+/// function of one snapshot, which is what makes it testable.
 /// </para>
 /// </remarks>
 public static class LiveTowerProjector
@@ -75,8 +73,7 @@ public static class LiveTowerProjector
 
     /// <summary>The key a driver is known by within a room. See <see cref="LiveRosterFingerprint.KeyFor"/>.</summary>
     /// <remarks>
-    /// Reused rather than reinvented so the identity the merge joins on in step 6 is the identity
-    /// viewers already subscribe with — a focus subscription must not stop resolving the moment two
+    /// The same key viewers subscribe with, so a focus subscription keeps resolving when two
     /// clients are in one room.
     /// </remarks>
     public static string DriverKeyFor(DriverStanding driver) => LiveRosterFingerprint.KeyFor(driver);
@@ -93,11 +90,10 @@ public static class LiveTowerProjector
     /// because a key derived any other way is a key that resolves to no row.
     /// </para>
     /// <para>
-    /// It used to stop after the identity, which held for as long as every session had one. A
-    /// simulator that issues account ids only online — RaceRoom does — has none offline, and the
-    /// row it produced fell through to <c>slot:</c> while this returned null, so every car
-    /// frame was dropped for want of a row to attach it to. The dashboard showed a working timing
-    /// tower with no telemetry on it.
+    /// Stopping after the identity would not be enough. A simulator that issues account ids only
+    /// online — RaceRoom does — has none offline, where the row falls through to <c>slot:</c>. A
+    /// null here would then drop every car frame for want of a row to attach it to: a working
+    /// timing tower with no telemetry on it.
     /// </para>
     /// <para>
     /// Null still means "do not guess": a publisher that identifies its car no way at all leaves

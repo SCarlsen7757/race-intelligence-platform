@@ -223,7 +223,7 @@ export class RaceRoomStore extends LiveStore {
   /**
    * Writes the outage into every ring instead of clearing them.
    *
-   * A two-second hiccup rejoins the same room, and used to restart a pedal trace from empty with
+   * A two-second hiccup rejoins the same room, so a pedal trace should not restart from empty with
    * nothing on screen to explain the blank. {@link resetFocus} is the answer for a room switch.
    */
   override interruptFocus(): void {
@@ -464,11 +464,8 @@ export class RaceRoomStore extends LiveStore {
   /**
    * Adds one sample to the tyre rings, from the frame that carries them.
    *
-   * **No decimation here any more.** The stint frame arrives at about 1 Hz because the publisher
-   * sends it at that rate, which is where the thinning belongs: this used to drop fifty-nine of
-   * every sixty samples *after* the hub had serialised them, the socket had carried them and the
-   * browser had decoded them. The window and the ring capacity are unchanged — a tyre is still read
-   * over fifteen minutes; only the waste is gone.
+   * **No decimation here.** The stint frame arrives at about 1 Hz because the publisher sends it at
+   * that rate, so one arrival is one sample.
    *
    * The same NaN discipline the pedals follow, and for the same reason: tyre arrays are nullable on
    * the wire, and a wheel the simulator did not report must leave a hole rather than being bridged

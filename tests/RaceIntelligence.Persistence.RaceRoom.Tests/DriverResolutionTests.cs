@@ -142,10 +142,8 @@ public sealed class DriverResolutionTests(PostgresFixture fixture)
             Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
         }
 
-        // This replaces a test that asserted the opposite: that one sim driver id in two games was
-        // two drivers, scoped by game_id. Sim driver ids do still share a numeric namespace across
-        // simulators — that fact has not changed — but there is no longer a second simulator inside
-        // this database for one to collide with, which is exactly what ADR 0001 traded away.
+        // Sim driver ids share a numeric namespace across simulators, but this database holds one
+        // simulator (ADR 0001), so there is no other one here to collide with.
         //
         // Recognising one human across simulators is a different question with a different answer,
         // and deliberately not this row's job: it belongs to the identity registry in ADR 0002,

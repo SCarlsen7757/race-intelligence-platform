@@ -40,9 +40,8 @@ export interface WallWidget extends WidgetGeometry {
    * **The `x`/`y`/`w`/`h` above are the canonical arrangement**, in the twelve columns every
    * catalogue `defaultSize` is expressed in. A narrower wall has fewer columns, so the same
    * arrangement cannot be the same numbers — and the grid, left to itself, rescales them and then
-   * hands the rescaled version back, which used to be written straight over the canonical ones.
-   * Opening the wall on a laptop once permanently squashed it into two thirds of the 4K screen it
-   * was arranged on, with no way back.
+   * hands the rescaled version back. Written over the canonical ones, that would permanently squash
+   * a wall arranged on a 4K screen the first time it was opened on a laptop.
    *
    * Keyed by breakpoint name, and absent until the user has actually arranged something at that
    * width — an untouched breakpoint is derived by the grid, which is the better first answer than

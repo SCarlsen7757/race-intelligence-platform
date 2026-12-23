@@ -29,9 +29,9 @@ function renderIncidents(sample: RaceRoomSample) {
 
 describe('toIncidentCount', () => {
   /**
-   * An absent count is the simulator saying it has no reading, not the driver having none. The `-1`
-   * it used to arrive as is translated by the connector now; the guard stays because a defensive
-   * check that costs nothing is worth keeping on a number a panel renders.
+   * An absent count is the simulator saying it has no reading, not the driver having none. The
+   * connector already turns `-1` into an absence; the guard stays because it costs nothing on a
+   * number a panel renders.
    */
   it('reads an unreported count as no reading', () => {
     expect(toIncidentCount(undefined)).toBeNull();

@@ -22,7 +22,7 @@ function frame(tread: TreadTemperatures[]): CarFrameMessage {
   });
 }
 
-/** One corner's three tread readings. The window no longer rides here — see {@link WINDOW}. */
+/** One corner's three tread readings. The window comes separately — see {@link WINDOW}. */
 function corner(inner: number, middle: number, outer: number): TreadTemperatures {
   return { inner, middle, outer };
 }

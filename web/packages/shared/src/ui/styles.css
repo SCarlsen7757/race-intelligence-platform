@@ -481,10 +481,8 @@ body {
 /*
  * The timing region: the tower takes the slack, the map is pinned under it.
  *
- * Rows rather than the wrapping flex row this used to be. Side by side never happened — the tower
- * asked for 520px inside a column capped at 560, so the map always wrapped underneath anyway — and
- * wrapping put the map at the *bottom of the tower* rather than at the bottom of the column, which
- * meant a thirty-car field pushed it off the screen. Pinned, it is always there.
+ * Rows rather than a wrapping flex row, which would put the map at the *bottom of the tower* rather
+ * than at the bottom of the column, where a thirty-car field pushes it off the screen.
  */
 .session__left {
   display: grid;
@@ -613,10 +611,7 @@ body {
 
 /* Track map */
 
-/* The panel spans the timing column, so its edges line up with the tower's above it. It used to be
-   `flex: 0 0 auto` at `clamp(180px, 20vw, 360px)` — a *viewport* measurement standing in for a
-   container measurement, which was wrong at every width and especially inside a column capped at
-   560px. */
+/* The panel spans the timing column, so its edges line up with the tower's above it. */
 .track-map {
   margin: 0;
   width: 100%;
@@ -795,10 +790,8 @@ th.tower__driver {
   max-width: 155px;
 }
 
-/* Wide enough for the mark and nothing else. This used to be sized for the word "Telemetry" in the
-   header and SHOW / SHOWN / OPENING… in the cells — seventy-four pixels on every row, which was the
-   widest column in the tower for the least of what it says. The heading is still there for a screen
-   reader; it is simply not in the flow. */
+/* Wide enough for the mark and nothing else. The heading is still there for a screen reader; it is
+   simply not in the flow. */
 .tower__telemetry,
 th.tower__telemetry {
   width: 26px;
@@ -807,8 +800,7 @@ th.tower__telemetry {
 
 /* Deliberately not `display: flex`. A `td` laid out as a flex container stops generating a table
    cell, so the browser wraps it in an anonymous one that sits outside the column the header
-   measured — which is what used to knock this column a few pixels out of line. The pills are laid
-   out by the span inside instead. */
+   measured, a few pixels out of line. The pills are laid out by the span inside instead. */
 .tower__state,
 th.tower__state {
   width: 1%;
@@ -833,8 +825,8 @@ th.tower__state {
 /* Last of the row states, so pit wins over focus and expansion: a car in the box is being read for
    a different reason than the one it was opened for. Winning means being the louder wash too — at
    0.12 this is 1.21:1 against the raised ground, above the 1.14:1 of a focused row. A tint and not
-   the `opacity: 0.65` this used to be, because a blanket fade took IN BOX and 2T LEFT down with the
-   timing, at exactly the moment a strategist is looking for them. */
+   a lower `opacity`, because a blanket fade would take IN BOX and 2T LEFT down with the timing, at
+   exactly the moment a strategist is looking for them. */
 .tower__row--pit {
   background: rgba(90, 169, 255, 0.12);
 }
@@ -1087,9 +1079,8 @@ th.tower__state {
   width: 100%;
 }
 
-/* The chart's current values, which is what the four-number grid this replaced used to be on its
-   own. Beside the line rather than in a panel of their own: the number says where a tyre is and the
-   line says where it is going, and they are the same reading. */
+/* The chart's current values, beside the line rather than in a panel of their own: the number says
+   where a tyre is and the line says where it is going, and they are the same reading. */
 .wheel-chart__values {
   display: flex;
   flex-wrap: wrap;
@@ -1230,9 +1221,8 @@ th.tower__state {
 
 /* Sits above the grid rather than floating over it: a menu that covered the wall would hide the
    arrangement the user is deciding where to add to. */
-/* Every widget this session can feed, as one flat list of names. It used to be a row per widget
-   with a button per car, because a tile had to be told which car it was about; a widget is about
-   whoever is selected now, so adding one is a single click on its name. */
+/* Every widget this session can feed, as one flat list of names. A widget is about whoever is
+   selected, so adding one is a single click on its name. */
 .wall__picker {
   display: flex;
   flex-wrap: wrap;
@@ -1343,11 +1333,9 @@ th.tower__state {
 /* `min-height: 0` so a chart inside a flex column can be shorter than its content wants, which is
    what lets a tile resize down at all rather than growing to fit.
 
-   `overflow: hidden` rather than `auto`, which used to hide the problem this rule now prevents: a
-   widget taller than its tile grew a scrollbar, and the scrollbar sat exactly on top of the resize
-   handle. Nothing here should overflow now that every widget fills what it is given — and the two
-   that genuinely have a list to scroll do it inside themselves, where the scrollbar belongs to the
-   list rather than to the tile. */
+   `overflow: hidden` rather than `auto`, because a scrollbar on the tile would sit exactly on top
+   of the resize handle. The two widgets that genuinely have a list to scroll do it inside
+   themselves, where the scrollbar belongs to the list rather than to the tile. */
 .wall__widget-body {
   flex: 1 1 auto;
   min-height: 0;

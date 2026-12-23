@@ -267,8 +267,7 @@ internal static class R3ETelemetryMapper
             RearRollAngle = ToReal(player.RearRollAngle),
             FrontWingHeight = ToReal(player.FrontWingHeight),
 
-            // Vehicle dynamics. The struct has been declared in this project since the connector was
-            // written and nothing read it until now (#104).
+            // Vehicle dynamics.
             WorldPositionX = player.Position.X,
             WorldPositionY = player.Position.Y,
             WorldPositionZ = player.Position.Z,

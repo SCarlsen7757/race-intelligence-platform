@@ -6,12 +6,9 @@ import type { OperatingWindow, OperatingWindowRow } from './contracts';
  * `TraceBuffer` is a `Float32Array`, so it cannot hold `undefined` — NaN is how a hole is written,
  * and `toNullableArray` turns it back into the `null` uPlot needs to break a line.
  *
- * **This is all that is left of the sentinel handling this module used to do.** Every channel on the
- * slow wire was a raw simulator number, so a reader had to know that RaceRoom writes `-1` for "not
- * available" and that a brake at −1 °C is not a cold brake, a pressure at −1 is not a flat tyre and
- * a damage value at −1 is not a destroyed engine. The connector translates all of it now, once, at
- * the only place that knows what a negative means — so a negative reaching here is a real reading
- * and passing it through is correct.
+ * A negative is passed through, because it is a real reading: the connector already turns
+ * RaceRoom's `-1` for "not available" into a null, at the only place that knows what a negative
+ * means.
  */
 export function orNaN(value: number | null | undefined): number {
   if (value === undefined || value === null || !Number.isFinite(value)) {

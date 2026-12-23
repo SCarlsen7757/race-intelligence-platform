@@ -18,15 +18,13 @@ const PARTS = [
 /**
  * Turns one RaceRoom damage value into a condition fraction, or null.
  *
- * The sentinel judgement this used to make is gone entirely: the connector turns RaceRoom's `-1`
- * into a null before the sample leaves the collector, so an unreported channel is simply absent
- * rather than a number that reads as "destroyed" and would tell a race engineer the opposite of the
- * truth twice over.
+ * The connector turns RaceRoom's `-1` into a null before the sample leaves the collector, so an
+ * unreported channel is simply absent rather than a number that reads as "destroyed".
  *
- * What remains is the part specific to damage. RaceRoom's scale runs the other way from the word:
- * 1.0 is a pristine component and 0.0 is a broken one. This keeps the simulator's direction and
- * calls it condition, rather than inverting into a "damage" number that would then have to be
- * inverted back to read a bar.
+ * What is left is specific to damage. RaceRoom's scale runs the other way from the word: 1.0 is a
+ * pristine component and 0.0 is a broken one. This keeps the simulator's direction and calls it
+ * condition, rather than inverting into a "damage" number that would then have to be inverted back
+ * to read a bar.
  */
 export function toCondition(value: number | undefined): number | null {
   return value === undefined ? null : Math.min(1, value);

@@ -160,8 +160,6 @@ public sealed class NpgsqlTelemetryWriter(NpgsqlDataSource dataSource) : ITeleme
             $"COPY {TempTableName} ({ColumnList}) FROM STDIN (FORMAT BINARY)",
             ct).ConfigureAwait(false))
         {
-            // No per-row scratch buffers any more. The four `real[]` columns that needed them are
-            // four columns each now, so every value is written straight out of the row.
             foreach (var sample in samples)
             {
                 await TelemetrySample.FromDto(sample.Sample).CopyRowAsync(importer, ct).ConfigureAwait(false);

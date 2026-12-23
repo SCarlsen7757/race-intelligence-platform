@@ -4,17 +4,16 @@
  * Kept in its own module because it is imported by `vite.config.ts` and `vitest.config.ts`, which
  * run in Node before any application code exists. Nothing here may import from the app.
  *
- * **This used to be the whole mechanism, and is now only the development half.** The browser has
- * no environment to read, so the address has to reach it somehow: either baked into the bundle or
- * shipped down with the document. It was baked in, which made a built image carry one deployment's
- * hostnames and be useless to anyone else. Production now ships it down — see
+ * **This is only the development half.** The browser has no environment to read, so the address has
+ * to reach it somehow. Baked into the bundle, a built image would carry one deployment's hostnames
+ * and be useless to anyone else, so production ships it down with the document — see
  * `packages/shared/src/config/runtimeConfig.ts` and `server.mjs`.
  *
- * What is left here is normalisation, and the default that makes `npm run dev` work with no
- * configuration at all. Vite still substitutes the result, and that substituted value is what the
- * accessors fall back to when nothing was injected — which is exactly the dev server, since
- * `server.mjs` is a production entry point. AppHost's injected `HUB_URL` therefore keeps reaching a
- * `npm run dev` session for free.
+ * Here is the normalisation, and the default that makes `npm run dev` work with no configuration at
+ * all. Vite still substitutes the result, and that substituted value is what the accessors fall
+ * back to when nothing was injected — which is exactly the dev server, since `server.mjs` is a
+ * production entry point. AppHost's injected `HUB_URL` therefore keeps reaching a `npm run dev`
+ * session for free.
  */
 
 /**

@@ -183,11 +183,10 @@ export function PedalBars({ store, driverKey, minHeight = 64 }: PedalBarsProps) 
     resize();
     frame = requestAnimationFrame(paint);
 
-    // A `ResizeObserver` rather than the `window.resize` listener this had, and rather than the
-    // `clientWidth` check the paint loop used to open with. Both were wrong in their own way: the
-    // window listener never fires when a widget is dragged wider on the pit wall, and reading
-    // `clientWidth` every frame forces the browser to flush layout sixty times a second to answer a
-    // question whose answer almost never changes. The observer is told.
+    // A `ResizeObserver` rather than a `window.resize` listener, which never fires when a widget is
+    // dragged wider on the pit wall. Reading `clientWidth` every frame instead would force the
+    // browser to flush layout sixty times a second to answer a question whose answer almost never
+    // changes.
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
 

@@ -51,9 +51,8 @@
     <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.2" />
     <PackageVersion Include="Aspire.Hosting.Testing" Version="17.0.2" />
   </ItemGroup>
-  <!-- These deliberately run AHEAD of what the Aspire 13.4.6 servicedefaults template pins
-       (ServiceDiscovery 10.6.0, OpenTelemetry 1.15.x), which is a change of policy: they used to
-       track the template's tested combination exactly. If service discovery stops resolving
+  <!-- These deliberately run ahead of what the Aspire servicedefaults template pins, so the
+       combination is not one the template has tested. If service discovery stops resolving
        "https+http://ingest-api/" from the collector, or traces stop reaching the dashboard, this
        group is the first place to look. -->
   <ItemGroup Label="Service defaults / OpenTelemetry">

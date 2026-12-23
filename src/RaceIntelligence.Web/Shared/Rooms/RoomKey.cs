@@ -14,10 +14,8 @@ namespace RaceIntelligence.Web.Shared.Rooms;
 /// <para>
 /// <b>A key, not an identity.</b> Two people qualifying at the same track at the same time in
 /// different servers produce exactly the same key. What separates them is who they can see, which
-/// is what <c>LiveRosterFingerprint</c> captures — and confirming the key against the roster before
-/// merging two publishers is step 6 of the build order. Until then a shared key is taken at face
-/// value, which is correct for the single-publisher case that step 4 covers and is the reason the
-/// merge is scheduled immediately after.
+/// is what <c>LiveRosterFingerprint</c> captures. The hub does not check that: it takes a shared
+/// key at face value, so two such servers would end up in one room.
 /// </para>
 /// </remarks>
 /// <param name="GameKey">Which simulator.</param>

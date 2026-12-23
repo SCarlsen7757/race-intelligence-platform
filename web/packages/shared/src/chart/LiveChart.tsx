@@ -236,9 +236,8 @@ interface LiveChartProps {
 /**
  * How tall to draw, given a container.
  *
- * `clientHeight` rather than a prop, which is the whole of #88: every chart used to take a fixed
- * number of pixels chosen at its call site, so a tile dragged taller grew a band of empty space
- * under the legend instead of a taller trace.
+ * `clientHeight` rather than a prop, so a tile dragged taller gets a taller trace instead of a band
+ * of empty space under the legend (#88).
  */
 function plotHeight(container: HTMLElement, minHeight: number): number {
   return Math.max(minHeight, container.clientHeight);
@@ -260,15 +259,10 @@ function plotHeight(container: HTMLElement, minHeight: number): number {
  *
  * ### Why the spec is held in a ref
  *
- * Every chart before this one was built in an effect keyed on the caller's own functions and
- * arrays, which meant a caller passing an inline arrow function tore the chart down and rebuilt it
- * on every render of its parent. That was survivable only because a comment told every caller to
- * hoist those functions to module scope — a rule enforced by nothing, which three separate
- * components then had to remember.
- *
- * Holding the spec in a ref and keying the effect on the stream alone removes the rule rather than
- * restating it. The spec is read when the chart is built and never compared, so an inline object
- * literal is as safe as a hoisted constant, and a caller cannot get this wrong any more.
+ * An effect keyed on the caller's own functions and arrays would tear the chart down and rebuild it
+ * on every render of a parent that passes an inline arrow function. So the spec is kept in a ref
+ * and the effect is keyed on the stream alone: the spec is read when the chart is built and never
+ * compared, and an inline object literal is as safe as a hoisted constant.
  *
  * The cost is that changing the *shape* of a chart in place does not restyle it: a spec whose
  * series or scales differ takes effect the next time the chart is built. That is the right trade

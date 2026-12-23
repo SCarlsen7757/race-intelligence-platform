@@ -52,9 +52,9 @@ public sealed class CreateSessionTests(AspireAppFixture fixture)
     /// The check the per-simulator split turns on.
     /// </summary>
     /// <remarks>
-    /// This database holds one simulator's telemetry and its unique keys no longer scope by game,
-    /// so accepting a session from another simulator would merge two simulators' cars and drivers
-    /// into shared rows — silently, and unrecoverably once telemetry hangs off them. A misconfigured
+    /// This database holds one simulator's telemetry and its unique keys do not scope by game, so
+    /// accepting a session from another simulator would merge two simulators' cars and drivers into
+    /// shared rows — silently, and unrecoverably once telemetry hangs off them. A misconfigured
     /// collector pointed at the wrong ingest API is the way that actually happens.
     /// </remarks>
     [Fact]
@@ -164,15 +164,11 @@ public sealed class CreateSessionTests(AspireAppFixture fixture)
     }
 
     /// <summary>
-    /// The counterpart of the persistence-layer test of the same name, updated for the same reason:
-    /// this database is one simulator, so one sim driver id is one driver.
+    /// This database is one simulator, so one sim driver id is one driver.
     /// </summary>
     /// <remarks>
-    /// It used to assert the opposite — two sessions from two different game keys producing two
-    /// driver rows scoped by <c>game_id</c>. That could not happen now even in principle, because a
-    /// session claiming a second simulator is refused at the door. Sim driver ids do still share a
-    /// numeric namespace across simulators; recognising one human across them is the identity
-    /// registry's job (ADR 0002), not this row's.
+    /// Sim driver ids do share a numeric namespace across simulators; recognising one human across
+    /// them is the identity registry's job (ADR 0002), not this row's.
     /// </remarks>
     [Fact]
     public async Task The_same_sim_driver_id_across_two_sessions_is_one_driver()
@@ -334,8 +330,8 @@ public sealed class CreateSessionTests(AspireAppFixture fixture)
 
         // PostgreSQL text cannot hold U+0000, so a car name containing one fails at the car insert —
         // by which point the game, its version, the driver, the track and the layout have each
-        // already been committed by their own SaveChanges. This is the shape of the failure that
-        // used to leave orphan rows behind.
+        // already been written. Without one transaction around them, those rows would be left
+        // behind.
         var gameVersion = DtoFactory.UniqueGameVersion();
         var playerName = $"Orphan Check Driver {Guid.NewGuid():N}";
         var trackName = $"Orphan Check Track {Guid.NewGuid():N}";

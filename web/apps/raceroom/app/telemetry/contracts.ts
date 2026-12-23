@@ -38,12 +38,10 @@ export interface OperatingWindow {
  * Three readings rather than one because the spread across the tread is the question a temperature
  * is usually being asked: **inner against outer is the camber and pressure story**, and a front left
  * twenty degrees hotter on its inner shoulder is a setup that is wrong in a nameable way. The middle
- * reading alone — which is all this wire used to carry — says only "warm".
+ * reading alone says only "warm".
  *
- * **The window used to be here and is not any more.** It never changed between frames, so sending
- * it per tyre per frame was five constants riding a 1 Hz message; it comes on
- * {@link SlowFrame} now, keyed by compound, which is also what makes it stay correct across a
- * stop onto a different tyre.
+ * **The window is not here.** It never changes between frames, so it comes on {@link SlowFrame},
+ * keyed by compound, which is also what keeps it correct across a stop onto a different tyre.
  *
  * A null shoulder is a hole in the chart, never a zero.
  */
@@ -70,8 +68,8 @@ export interface FocusFrame {
   tractionControlActive?: boolean | null;
   brakeBias?: number | null;
   /**
-   * Absent on a simulator that does not report a clutch, and on any collector older than the
-   * schema version that added it. Not zero — an unreported clutch is not a released one.
+   * Absent on a simulator that does not report a clutch, which is not zero — an unreported clutch
+   * is not a released one.
    */
   clutch?: number | null;
   steering: number;
@@ -92,10 +90,8 @@ export interface FocusFrame {
 /**
  * The focused driver's tyre channels, at roughly 1 Hz.
  *
- * These used to ride `FocusFrame` at the collector's full poll rate and were the majority of
- * it — twelve values a corner, sixty times a second, for readings the store then thinned straight
- * back to about this rate. The decimation was right and was simply happening three processes too
- * late; the wire does it now.
+ * Not on `FocusFrame`, where these would be most of the message: twelve values a corner, sixty
+ * times a second, for readings nobody needs faster than this.
  *
  * Shares its cadence with {@link SlowFrame}, and stays a separate channel: a tyre is read
  * across a stint where damage is read the moment it happens, and the two want different tiles.
@@ -111,11 +107,8 @@ export interface StintFrame {
 /**
  * The low-rate channel: every slow-moving channel for the focused driver, typed.
  *
- * Roughly 1 Hz by design. It used to be an opaque JSON string the store parsed once a frame, with a
- * hand-written mirror of the document's shape that nothing checked and a warning attached that the
- * simulator's `-1` sentinels were untranslated — so a panel that trusted a number reported a brake
- * at minus one degree. The channels are named and nullable now, and the connector turned every
- * sentinel into a `null` before the sample left the collector.
+ * Roughly 1 Hz by design. The connector turns every one of the simulator's sentinels into a `null`
+ * before the sample leaves the collector.
  *
  * **The sample is sent whole.** At 1 Hz, with nulls omitted, that costs a few hundred bytes and
  * removes the judgement about which channels count as slow — a judgement that failed silently when

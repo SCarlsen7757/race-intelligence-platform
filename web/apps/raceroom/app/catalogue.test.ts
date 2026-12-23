@@ -123,10 +123,9 @@ describe('the RaceRoom widgets', () => {
   /**
    * The vocabulary, enforced.
    *
-   * Nineteen entries used to nominate their own numbers and between them used five widths and six
-   * heights, which is why the wall never packed. A rule nothing checks is how the twentieth widget
-   * invents a twentieth size, so this is the check — and it is deliberately about *every registered
-   * widget* rather than a list kept in step by hand.
+   * A wall of widgets that each chose their own size never packs. A rule nothing checks is how the
+   * twentieth widget invents a twentieth size, so this is the check — and it is deliberately about
+   * *every registered widget* rather than a list kept in step by hand.
    */
   it('opens every RaceRoom widget at one of the sizes the catalogue has', () => {
     const widgets = panelsFor(RACEROOM, [

@@ -61,7 +61,7 @@ public sealed class ResolveOrCreateTests(PostgresFixture fixture)
 
         await using var db = fixture.CreateContext();
         var trackRepo = new TrackRepository(db);
-        // Unique because tracks are no longer scoped by game, so two tests both resolving "Suzuka"
+        // Unique because tracks are not scoped by game, so two tests both resolving "Suzuka"
         // would legitimately share one row — which is correct behaviour and useless for counting.
         var trackName = SampleFactory.Unique("Suzuka");
 

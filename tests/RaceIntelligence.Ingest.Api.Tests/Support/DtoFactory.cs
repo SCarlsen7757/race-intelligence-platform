@@ -12,11 +12,9 @@ internal static class DtoFactory
     /// tests never share a <c>game_versions</c> row.
     /// </summary>
     /// <remarks>
-    /// The game key has to be the real one now. It used to be a per-test invention, because the key
-    /// only had to be unique within a <c>games</c> table that no longer exists; the ingest API now
-    /// checks it against the simulator it is configured for and refuses anything else (ADR 0001).
-    /// Uniqueness therefore moves to the connector version, which is part of what actually keys a
-    /// version row.
+    /// The game key has to be the real one: the ingest API checks it against the simulator it is
+    /// configured for and refuses anything else (ADR 0001). Uniqueness therefore comes from the
+    /// connector version, which is part of what keys a version row.
     /// </remarks>
     public static GameVersionDto UniqueGameVersion(string? connectorVersion = null)
     {

@@ -68,12 +68,11 @@ public sealed class IngestPlugin<TSample> : ITelemetryPlugin
             client.DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrLower;
         });
 
-        // Until now every resilience number this client used was an invisible framework default —
-        // 10s per attempt, 30s in total — chosen by nobody and never examined against anything but
-        // a LAN. They are too tight for a collector on a home uplink: a 500-sample batch during a
-        // backlog drain is the largest payload this client sends, and it is sent exactly when the
-        // uplink is already the bottleneck, so a 10s attempt can expire on the body write and three
-        // retries of a doomed upload then burn the 30s total before anything lands.
+        // The framework defaults — 10s per attempt, 30s in total — are too tight for a collector on
+        // a home uplink: a 500-sample batch during a backlog drain is the largest payload this
+        // client sends, and it is sent exactly when the uplink is already the bottleneck, so a 10s
+        // attempt can expire on the body write and three retries of a doomed upload then burn the
+        // 30s total before anything lands.
         //
         // Configured through the standard handler's named options rather than by calling
         // AddStandardResilienceHandler again — AddServiceDefaults already attached it to every

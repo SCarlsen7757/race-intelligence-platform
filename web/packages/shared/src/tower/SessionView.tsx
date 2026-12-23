@@ -226,10 +226,9 @@ export function SessionView() {
       */}
       <div className={`session ${selectedDriverKey === null ? '' : 'session--split'}`}>
         {/*
-          The tower takes the height and the map is pinned under it — two rows, not the wrapping row
-          this used to be. The map reads the same snapshot the tower does, so the two can never
-          disagree about where a car is, and keeping it always visible is the point of pinning it:
-          it used to travel down the page with the bottom of a thirty-car field.
+          The tower takes the height and the map is pinned under it, so it stays visible under a
+          thirty-car field. The map reads the same snapshot the tower does, so the two can never
+          disagree about where a car is.
         */}
         <div className="session__left">
           {/*

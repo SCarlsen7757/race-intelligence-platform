@@ -69,7 +69,7 @@ public sealed class LiveTowerProjectorTests
 
     /// <summary>
     /// The identity ladder is shared with the roster fingerprint so that a viewer's focus
-    /// subscription keeps resolving once step 6 merges two clients on the same keys.
+    /// subscription keeps resolving when two clients describe the same cars.
     /// </summary>
     [Theory]
     [InlineData("4242", null, "Mark", "id:4242")]

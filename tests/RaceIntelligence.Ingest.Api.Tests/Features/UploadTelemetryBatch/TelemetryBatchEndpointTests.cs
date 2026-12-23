@@ -144,8 +144,7 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
     /// <summary>
     /// The one nil a sample can still arrive as. Every channel on it is a value type or a nullable
     /// one, so a <c>nil</c> in the payload lands as the null that already means "not reported" —
-    /// there is no required reference member left to omit, and no JSON string to validate, which is
-    /// what the four tests that used to sit here were guarding.
+    /// there is no required reference member left to omit.
     /// </summary>
     [Fact]
     public async Task Batch_with_a_nil_sample_returns_400_naming_the_index()

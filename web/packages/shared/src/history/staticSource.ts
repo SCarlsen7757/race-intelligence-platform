@@ -3,11 +3,10 @@ import type { LiveChartSource } from '../chart/LiveChart';
 /**
  * A {@link LiveChartSource} over numbers that are already all there.
  *
- * **This is the seam issue #69 was betting on.** `LiveChart` asks a source for three things — a
- * version, a length, and a way to read the values into a reused array — and names that interface
- * structural on purpose, so the lap-delta chart (whose numbers are computed rather than pushed)
- * could drive an identical chart. A stored lap is the same situation one step further out: the
- * numbers were fixed before the page loaded.
+ * `LiveChart` asks a source for three things — a version, a length, and a way to read the values
+ * into a reused array — and names that interface structural on purpose, so the lap-delta chart
+ * (whose numbers are computed rather than pushed) can drive an identical chart. A stored lap is the
+ * same situation one step further out: the numbers were fixed before the page loaded.
  *
  * So a history chart is not a second charting stack. It is this class and a spec.
  *

@@ -110,6 +110,6 @@ public sealed class Session
     /// <summary>Per-lap summary statistics recorded for this session.</summary>
     public ICollection<Lap> Laps { get; set; } = new List<Lap>();
 
-    // No telemetry navigation. The sample is RaceRoom's type in RaceRoom's assembly since #109,
-    // and this one is shared; the foreign key is configured from that side instead.
+    // No telemetry navigation. The sample is the simulator's own type in the simulator's own
+    // assembly, and this one is shared; the foreign key is configured from that side instead.
 }

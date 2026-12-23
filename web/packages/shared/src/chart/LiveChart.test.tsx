@@ -82,9 +82,8 @@ beforeAll(() => {
 const DRIVER = 'id:2';
 
 /**
- * A chart whose spec is rebuilt on every render, which is exactly the shape the old components
- * forbade by convention. `unused` exists only to force a re-render without changing anything the
- * chart is pointed at.
+ * A chart whose spec is rebuilt on every render. `unused` exists only to force a re-render without
+ * changing anything the chart is pointed at.
  */
 function Harness({
   store,
@@ -152,9 +151,7 @@ describe('LiveChart', () => {
   /**
    * A tile is dragged, and the trace has to follow it — in both directions.
    *
-   * Every chart used to take a fixed pixel height chosen at its call site, and the observer passed
-   * that frozen number straight back to `setSize`, so the only axis that ever responded was width.
-   * Dragging the inputs tile taller added a band of empty space under the legend and nothing else.
+   * A height fixed at the call site would leave a band of empty space under the legend instead.
    */
   describe('the size of the tile it is in', () => {
     it('opens at the size of its container', () => {
@@ -211,10 +208,8 @@ describe('LiveChart', () => {
   });
 
   /**
-   * The point of the whole component. Three separate chart components used to key their effect on
-   * the caller's own functions, which meant an inline arrow destroyed and rebuilt the chart on
-   * every render of the parent — survivable only because a comment told every caller to hoist them
-   * to module scope, a rule enforced by nothing. Holding the spec in a ref removes the rule.
+   * The point of the whole component. An inline arrow function in the spec must not destroy and
+   * rebuild the chart on every render of the parent.
    */
   it('does not rebuild the chart when the caller passes a fresh spec object', async () => {
     const store = following();

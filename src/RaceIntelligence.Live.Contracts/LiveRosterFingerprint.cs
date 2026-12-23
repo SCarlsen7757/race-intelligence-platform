@@ -59,14 +59,11 @@ public static class LiveRosterFingerprint
     /// </summary>
     /// <remarks>
     /// <para>
-    /// <b>The whole chain, not just the first step.</b> This overload exists because the hub used
-    /// to derive the local car's key from its simulator identity alone while tower rows came
-    /// through <see cref="KeyFor(DriverStanding)"/> above with two fallbacks behind it. The two
-    /// agreed for as long as the simulator issued identities and silently stopped agreeing when it
-    /// did not, which is every offline RaceRoom session — and a key that resolves to nothing means
-    /// its car frames are dropped, so the driver's own car loses its pedals, tyre
-    /// data and damage while the tower carries on. Both paths now format keys here, so the two can
-    /// no longer drift apart.
+    /// <b>The whole chain, not just the first step.</b> Tower rows come through
+    /// <see cref="KeyFor(DriverStanding)"/> above, with its two fallbacks. A simulator that issues
+    /// no identity offline — RaceRoom does not — leaves only those fallbacks, so a key made from
+    /// the identity alone would match no row, and the driver's own car would lose its pedals, tyre
+    /// data and damage while the tower carries on.
     /// </para>
     /// </remarks>
     /// <returns>

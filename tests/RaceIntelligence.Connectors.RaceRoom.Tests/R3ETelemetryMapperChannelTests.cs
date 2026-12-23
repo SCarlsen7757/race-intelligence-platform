@@ -6,21 +6,14 @@ using Shouldly;
 namespace RaceIntelligence.Connectors.RaceRoom.Tests;
 
 /// <summary>
-/// Covers the channels that used to travel inside a JSON <c>Extras</c> string and are now typed
-/// fields on the sample.
+/// Covers what the connector does to each raw field on its way to a channel.
 /// </summary>
 /// <remarks>
 /// <para>
-/// The old tests asserted the shape of a hand-written document: that its groups appeared exactly
-/// once, that its per-wheel arrays had four entries in the right order, that a duplicated property
-/// name had not crept in. None of those failures are expressible any more — the members are
-/// generated from one manifest and the compiler checks the names.
-/// </para>
-/// <para>
-/// What is still worth asserting is the part no generator can check: <b>which raw field each channel
-/// reads, and what the connector does to it on the way</b>. Every value below is asymmetric across
-/// the four corners, so a transposed index or a field wired to the wrong source cannot pass. And the
-/// sentinel rule has moved here from the storage boundary, so the tests for it belong here too.
+/// The compiler checks the names, because the members are generated from one manifest. This checks
+/// the part no generator can: <b>which raw field each channel reads, and what the connector does to
+/// it on the way</b>. Every value below is asymmetric across the four corners, so a transposed
+/// index or a field wired to the wrong source cannot pass.
 /// </para>
 /// </remarks>
 public class R3ETelemetryMapperChannelTests
@@ -364,9 +357,7 @@ public class R3ETelemetryMapperChannelTests
     }
 
     /// <summary>
-    /// The struct these come from has been declared in this project since the connector was written
-    /// and nothing read it until #109 — an entire block of what RaceRoom exposes, described and left
-    /// on the floor (#104).
+    /// The vehicle dynamics come from a struct of their own inside the shared memory block.
     /// </summary>
     [Fact]
     public void TheVehicleDynamicsChannelsAreReadAtAll()
@@ -417,9 +408,7 @@ public class R3ETelemetryMapperChannelTests
     }
 
     /// <summary>
-    /// Six channels the connector has always populated, the live wire has always carried, and the
-    /// archive silently dropped: the old wire DTO had no members for them, so they reached a race
-    /// engineer's screen and never reached a database (#109).
+    /// Six channels the dashboard shows live, which the archive has to carry too (#109).
     /// </summary>
     [Fact]
     public void TheAidChannelsTheArchiveUsedToLoseAreOnTheSample()

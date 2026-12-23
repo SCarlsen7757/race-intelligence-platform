@@ -3,10 +3,9 @@ import { runtimeOrigin } from '../config/runtimeConfig';
 /**
  * Where the hub is, from the browser's point of view.
  *
- * The dashboard and the hub are two origins now — a Node process serving this app, an ASP.NET
- * process holding the live state — so nothing can be inferred from `window.location` any more.
- * See `runtimeConfig.ts` for how the address gets here, and `hubUrlBuild.ts` for how it is
- * normalised.
+ * The dashboard and the hub are two origins — a Node process serving this app, an ASP.NET process
+ * holding the live state — so nothing can be inferred from `window.location`. See
+ * `runtimeConfig.ts` for how the address gets here, and `hubUrlBuild.ts` for how it is normalised.
  */
 
 /** The hub's origin, without a trailing slash. */

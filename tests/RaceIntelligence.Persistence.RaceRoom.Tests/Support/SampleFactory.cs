@@ -15,10 +15,9 @@ internal static class SampleFactory
     /// A name nothing else in the shared container will have claimed.
     /// </summary>
     /// <remarks>
-    /// These tests used to isolate themselves by giving each one its own <i>game</i>, because every
-    /// unique key was scoped by <c>game_id</c>. The database is the simulator now (ADR 0001), so
-    /// that scoping is gone and two tests both resolving "Suzuka" would legitimately get the same
-    /// row. Isolation therefore comes from the names themselves.
+    /// No unique key is scoped by game, because the database is the simulator (ADR 0001). Two tests
+    /// both resolving "Suzuka" would legitimately get the same row, so isolation comes from the
+    /// names themselves.
     /// </remarks>
     public static string Unique(string prefix) => $"{prefix}-{Guid.NewGuid():N}";
 
@@ -26,9 +25,9 @@ internal static class SampleFactory
     /// Builds a <see cref="GameVersionIdentity"/> no other test will resolve to the same row.
     /// </summary>
     /// <remarks>
-    /// Uniqueness now rides on the connector version, since <c>game_versions</c> is keyed on
-    /// <c>(game_version, api_version_major, api_version_minor, connector_version)</c> and no longer
-    /// on the game. <see cref="GameVersionIdentity.Game"/> is still populated because the canonical
+    /// Uniqueness rides on the connector version, since <c>game_versions</c> is keyed on
+    /// <c>(game_version, api_version_major, api_version_minor, connector_version)</c> and not on
+    /// the game. <see cref="GameVersionIdentity.Game"/> is still populated because the canonical
     /// type requires it and the ingest API checks it — storage simply ignores it.
     /// </remarks>
     public static GameVersionIdentity UniqueGameVersion(string? connectorVersion = null) =>

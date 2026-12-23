@@ -32,7 +32,7 @@ internal static class CreateSessionEndpoint
         // This database holds one simulator's telemetry and nothing else (ADR 0001), so a post from
         // another one is not a row to store — it is a misconfigured collector, and the only useful
         // thing to do with it is say so. Accepting it would put two simulators' cars and drivers in
-        // a schema whose unique keys no longer scope by game, which silently merges them.
+        // a schema whose unique keys do not scope by game, which silently merges them.
         var expectedGameKey = configuration["Ingest:GameKey"];
         var gameVersion = request.GameVersion;
 

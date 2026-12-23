@@ -174,10 +174,9 @@ export function PitWall({ capabilities, driverKey, displayName }: PitWallProps) 
    *
    * The wall is otherwise a one-way door: `loadWallView` deliberately tells "never arranged" from
    * "arranged empty", so clearing every tile does not bring the default back, and there is no undo.
-   * That was survivable while every arrangement was reachable — and it stopped being so the moment
-   * a geometry the user did not choose could put a tile somewhere its Remove button cannot be
-   * clicked. Import already refuses to leave the wall in a state it cannot get out of; this is the
-   * same promise for every other route in.
+   * It is also the way out if a geometry the user did not choose puts a tile somewhere its Remove
+   * button cannot be clicked. Import already refuses to leave the wall in a state it cannot get out
+   * of; this is the same promise for every other route in.
    *
    * Says what it did, because a wall vanishing and being replaced is a large enough change that
    * silence would read as a fault.
@@ -216,10 +215,10 @@ export function PitWall({ capabilities, driverKey, displayName }: PitWallProps) 
    * carries geometry — the widget id lives here and would be lost by a rebuild.
    *
    * The breakpoint is the load-bearing part. This fires for the grid's own rescaling as well as for
-   * a gesture, so writing its numbers into the canonical fields meant that opening the wall on a
-   * narrower screen once rewrote the arrangement for every screen, permanently. Routed through
-   * `withGeometryAt`, a laptop's placements land in that breakpoint's side table and the numbers the
-   * 4K wall is written in are never touched.
+   * a gesture, so writing its numbers into the canonical fields would let opening the wall on a
+   * narrower screen rewrite the arrangement for every screen, permanently. Routed through
+   * `withGeometryAt`, a laptop's placements land in that breakpoint's side table and the numbers
+   * the 4K wall is written in are never touched.
    *
    * Arranging by keyboard hands its layouts here too, so pointer and keyboard share one way in.
    */

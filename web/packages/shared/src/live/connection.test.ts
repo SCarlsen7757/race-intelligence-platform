@@ -138,9 +138,9 @@ describe('LiveConnection', () => {
   });
 
   /**
-   * The room-wide lap feed and an expanded tower row can both want the same driver's lap history
-   * at once — two independent owners, where the old plain-Set bookkeeping only ever expected one.
-   * Refcounted so neither owner's unsubscribe can silence a subscription the other still needs.
+   * The room-wide lap feed and an expanded tower row can both want the same driver's lap history at
+   * once — two independent owners. Refcounted so neither owner's unsubscribe can silence a
+   * subscription the other still needs.
    */
   describe('lap history refcounting', () => {
     it('sends subscribeLapHistory only once when two owners subscribe the same driver', () => {

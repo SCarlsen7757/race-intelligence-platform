@@ -200,11 +200,9 @@ export function TimingTower({
                     /*
                       Which rows have telemetry behind them, and which one is open.
 
-                      A broadcast mark rather than the SHOW / SHOWN / OPENING… words this used to
-                      spell out. Those cost the widest column in the tower for three states that a
-                      shape and a colour carry at a glance, and the tower has eleven columns to fit
-                      beside the wall — the words were being read once and then skipped over for
-                      the rest of the session.
+                      A broadcast mark rather than words. Words would need the widest column in the
+                      tower for three states that a shape and a colour carry at a glance, and the
+                      tower has eleven columns to fit beside the wall.
 
                       **The absence is a state too, and it is the one that costs nothing.** A driver
                       with no collector gets no mark at all, which is not a broken row: there is
@@ -213,8 +211,8 @@ export function TimingTower({
                       Colour is not the only signal, for the reason #42 stopped throttle and brake
                       being told apart by hue: the mark also fills in when it is open and is drawn
                       as an outline when it is not, so the state survives being read by someone who
-                      cannot separate the grey from the green. The name a screen reader gets is
-                      unchanged from when this was a word — see `aria-label` and `aria-pressed`.
+                      cannot separate the grey from the green. For a screen reader, see `aria-label`
+                      and `aria-pressed`.
                     */
                     <button
                       type="button"
@@ -298,9 +296,8 @@ export function TimingTower({
                 {/*
                   The pills live in a span rather than being laid out by the cell itself. A `td`
                   given `display: flex` stops being a table cell, so the browser wraps it in an
-                  anonymous one — which is why this column used to sit a few pixels adrift of its
-                  own header and of the row border. Laying out a child instead leaves the cell a
-                  cell.
+                  anonymous one, a few pixels adrift of its own header and of the row border. Laying
+                  out a child instead leaves the cell a cell.
                 */}
                 <td className="tower__state">
                   <span className="tower__pills">

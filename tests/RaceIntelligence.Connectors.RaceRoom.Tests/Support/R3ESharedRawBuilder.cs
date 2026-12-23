@@ -190,9 +190,8 @@ internal sealed class R3ESharedRawBuilder
 
         // A clean on-track session: prev_lap_valid = 1 ("the lap that just completed was valid").
         // The all-sentinels default leaves this at -1 (N/A), which ToLapInfo correctly reports as
-        // invalid -- so every lap produced by a state-machine test used to be an invalid lap, and
-        // no assertion noticed. Tests that specifically want an N/A or invalid previous lap set it
-        // themselves via WithPreviousLap.
+        // invalid. Tests that specifically want an N/A or invalid previous lap set it themselves
+        // via WithPreviousLap.
         _raw.PrevLapValid = 1;
         return this;
     }

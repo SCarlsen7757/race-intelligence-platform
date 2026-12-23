@@ -11,13 +11,11 @@ namespace RaceIntelligence.Persistence.RaceRoom.Tests;
 /// </summary>
 /// <remarks>
 /// <para>
-/// This used to be a hand-kept table of twelve promoted columns, restating their names, CLR types
-/// and store types beside the configuration that already declared them. Both come from
-/// <c>channels/raceroom-telemetry.channels</c> now, so restating them would be copying the manifest
-/// and calling the copy a test.
+/// Names, CLR types and store types all come from <c>channels/raceroom-telemetry.channels</c>, so
+/// restating them here would be copying the manifest and calling the copy a test.
 /// </para>
 /// <para>
-/// What is still worth asserting is that the generated configuration <b>reached the model</b>: a
+/// What is worth asserting is that the generated configuration <b>reached the model</b>: a
 /// generator that emitted a <c>ConfigureChannels</c> nobody called, or an entity registered under a
 /// different table, compiles and passes everything else. Needs no database.
 /// </para>
