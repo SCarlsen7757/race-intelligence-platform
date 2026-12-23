@@ -79,7 +79,7 @@ public sealed class FeatureBoundaryTests
             var project = Path.Combine(Source, assembly);
             var calls = Calls(Parse(Path.Combine(project, registration))).ToList();
             var tests = assembly == "RaceIntelligence.Identity.Api"
-                ? Path.Combine("RaceIntelligence.Ingest.Api.Tests", "Features", "Identity")
+                ? Path.Combine("RaceIntelligence.Identity.Tests", "Features")
                 : Path.Combine(assembly + ".Tests", "Features");
             var endpoints = Directory.GetFiles(Path.Combine(project, "Features"), "*Endpoint.cs", SearchOption.AllDirectories);
             endpoints.ShouldNotBeEmpty();

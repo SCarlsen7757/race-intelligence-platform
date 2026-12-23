@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using RaceIntelligence.Identity.Entities;
 
@@ -15,8 +16,8 @@ namespace RaceIntelligence.Identity;
 /// </para>
 /// <para>
 /// It is also the only hand-curated state in the platform. Everything else here is either raw
-/// telemetry the collector produced or something derived from it and rebuildable; these two tables
-/// are the record of a human saying "these are the same person", and nothing can regenerate them.
+/// telemetry the collector produced or something derived from it and rebuildable; these tables are
+/// the record of who a person is and what they may do, and nothing can regenerate them.
 /// Back them up accordingly.
 /// </para>
 /// <para>
@@ -26,14 +27,19 @@ namespace RaceIntelligence.Identity;
 /// </remarks>
 /// <param name="options">The configured <see cref="DbContextOptions{TContext}"/>, typically built via <c>UseNpgsql</c>.</param>
 public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> options)
-    : DbContext(options)
+    : IdentityUserContext<Admin, Guid>(options)
 {
     public DbSet<Person> People => Set<Person>();
 
     public DbSet<PersonSimAlias> PersonSimAliases => Set<PersonSimAlias>();
 
+    public DbSet<CollectorKey> CollectorKeys => Set<CollectorKey>();
+
+    public DbSet<UploadPermission> UploadPermissions => Set<UploadPermission>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(IdentityDbContext).Assembly);
     }
 }

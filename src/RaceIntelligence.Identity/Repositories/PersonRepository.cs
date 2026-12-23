@@ -16,7 +16,7 @@ namespace RaceIntelligence.Identity.Repositories;
 /// <param name="db">The identity store.</param>
 public sealed class PersonRepository(IdentityDbContext db)
 {
-    /// <summary>Every person, with their aliases, ordered by name.</summary>
+    /// <summary>Every person with their accounts, permissions and keys, ordered by name.</summary>
     /// <remarks>
     /// Unpaged on purpose. This is a hand-curated table of the humans someone cares to compare, not
     /// a driver list — it is measured in tens, and paging it would be machinery for a size it is not
@@ -25,17 +25,23 @@ public sealed class PersonRepository(IdentityDbContext db)
     public async Task<IReadOnlyList<Person>> ListAsync(CancellationToken ct = default) =>
         await db.People
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(p => p.Aliases)
+            .Include(p => p.UploadPermissions)
+            .Include(p => p.Keys)
             .OrderBy(p => p.DisplayName)
             .ThenBy(p => p.Id)
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
-    /// <summary>One person and their aliases, or <see langword="null"/> if no such person exists.</summary>
+    /// <summary>One person with the same details, or <see langword="null"/> if no such person exists.</summary>
     public async Task<Person?> FindAsync(Guid id, CancellationToken ct = default) =>
         await db.People
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(p => p.Aliases)
+            .Include(p => p.UploadPermissions)
+            .Include(p => p.Keys)
             .FirstOrDefaultAsync(p => p.Id == id, ct)
             .ConfigureAwait(false);
 
@@ -56,6 +62,19 @@ public sealed class PersonRepository(IdentityDbContext db)
 
         db.People.Add(person);
         return person;
+    }
+
+    /// <summary>Changes a person's label. Returns false if there is no such person. Does not save.</summary>
+    public async Task<bool> RenameAsync(Guid id, string displayName, CancellationToken ct = default)
+    {
+        var person = await db.People.FirstOrDefaultAsync(p => p.Id == id, ct).ConfigureAwait(false);
+        if (person is null)
+        {
+            return false;
+        }
+
+        person.DisplayName = displayName;
+        return true;
     }
 
     /// <summary>Claims one simulator identity for a person. Does not save.</summary>

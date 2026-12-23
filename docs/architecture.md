@@ -473,7 +473,7 @@ and mapping together. The host calls one registration method for the service.
 | --- | --- | --- |
 | Ingest.Api | MapIngestFeatures | CreateSession, UpdateSession, RecordLap, UploadTelemetryBatch |
 | Read.Api | MapReadFeatures | ListSessions, GetSession, ListLaps, ListSampledLaps, GetLapTelemetry |
-| Identity.Api | MapIdentityFeatures | ListPeople, GetPerson, CreatePerson, CreateAlias, DeleteAlias, ListAliases |
+| Identity.Api | MapIdentityFeatures | GetAccount, CreateFirstAdmin, SignIn, SignOut, ListSims, ListPeople, GetPerson, CreatePerson, UpdatePerson, CreateAlias, DeleteAlias, ListAliases, SetUploadPermission, IssueKey, RevokeKey, ResolveKey |
 | Web | MapLiveFeatures | PublishTelemetry, WatchSession, ListRooms |
 | Analysis | Library | EstimateLapTimeTrend |
 
@@ -503,8 +503,7 @@ A timestamp alone still filters to sessions strictly older than that time. The f
 both cursor fields.
 
 Mirror the feature path in the test project. Integration tests spanning multiple routes stay in
-`Integration/`. Identity HTTP tests live under `RaceIntelligence.Ingest.Api.Tests/Features/Identity/`
-to share one Aspire application with ingest. The identity database tests remain in
+`Integration/`. The identity service's tests, HTTP and database, are in
 `RaceIntelligence.Identity.Tests`. The `RaceIntelligence.Architecture.Tests` suite checks route
 placement, registrations, feature namespaces, imports, matching test folders and project references in CI.
 
