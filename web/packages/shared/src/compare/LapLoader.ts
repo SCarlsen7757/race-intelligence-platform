@@ -1,0 +1,168 @@
+import { fetchLapsTelemetry, ReadApiError } from '../history/client';
+import type { StoredLapSamples } from '../history/contracts';
+import { lapEdges, lapTrace } from './lapTrace';
+import type { LapTrace, SimLaps } from './simLaps';
+import type { Track } from './track';
+
+/** What the read service accepts in one request. */
+const LAPS_PER_REQUEST = 8;
+
+export interface LoadedLaps {
+  /** Null for a lap that has samples but no positions. */
+  readonly traces: ReadonlyMap<number, LapTrace | null>;
+  /** Laps the read service refused, and why. */
+  readonly refused: ReadonlyMap<number, string>;
+  /** The service could not be reached. Nothing more is loaded until someone asks again. */
+  readonly failed: boolean;
+}
+
+export const NOTHING_LOADED: LoadedLaps = { traces: new Map(), refused: new Map(), failed: false };
+
+/**
+ * Loads the laps of one session: the ones on screen first, then the others.
+ *
+ * A lap is only ready when the laps before and after it have been read too, because the car crosses
+ * the line between two of them.
+ */
+export class LapLoader {
+  private readonly laps: readonly number[];
+  private readonly recorded: ReadonlySet<number>;
+  private readonly traces = new Map<number, LapTrace | null>();
+  private readonly refused = new Map<number, string>();
+  private readonly edges = new Map<number, ReturnType<typeof lapEdges>>();
+  /** Read, but still waiting for a neighbour. */
+  private readonly waiting = new Map<number, StoredLapSamples>();
+  /** Laps from a refused request. One of them is to blame, so each is asked for alone. */
+  private readonly alone = new Set<number>();
+  private readonly listeners = new Set<() => void>();
+  private wanted: readonly number[] = [];
+  private request: AbortController | null = null;
+  private snapshot: LoadedLaps = NOTHING_LOADED;
+
+  constructor(
+    private readonly sessionId: string,
+    recorded: readonly number[],
+    private readonly sim: SimLaps,
+    private readonly track: Track,
+    /** Also load laps nobody has asked for yet. */
+    private readonly everything: boolean,
+  ) {
+    this.laps = recorded;
+    this.recorded = new Set(recorded);
+  }
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  readonly current = (): LoadedLaps => this.snapshot;
+
+  /** Loads these before any others. */
+  want(laps: readonly number[]): void {
+    this.wanted = laps;
+    if (this.request === null) {
+      void this.run();
+    }
+  }
+
+  stop(): void {
+    this.request?.abort();
+    this.request = null;
+  }
+
+  private next(): readonly number[] {
+    const missing = (lap: number) =>
+      this.recorded.has(lap) && !this.edges.has(lap) && !this.refused.has(lap);
+    const first = [
+      ...new Set([...this.wanted, ...this.wanted.flatMap((lap) => [lap - 1, lap + 1])]),
+    ].filter(missing);
+    const queue = first.length > 0 || !this.everything ? first : this.laps.filter(missing);
+    const alone = queue.find((lap) => this.alone.has(lap));
+
+    return alone === undefined ? queue.slice(0, LAPS_PER_REQUEST) : [alone];
+  }
+
+  private async run(): Promise<void> {
+    const request = new AbortController();
+    this.request = request;
+    if (this.snapshot.failed) {
+      this.publish(false);
+    }
+
+    for (let laps = this.next(); laps.length > 0; laps = this.next()) {
+      let failed = false;
+      try {
+        const answer = await fetchLapsTelemetry(
+          this.sessionId,
+          laps,
+          this.sim.channels,
+          request.signal,
+        );
+        if (request.signal.aborted) {
+          return;
+        }
+
+        this.accept(laps, answer.laps);
+      } catch (cause) {
+        if (request.signal.aborted) {
+          return;
+        }
+
+        if (!(cause instanceof ReadApiError) || cause.status >= 500) {
+          failed = true;
+        } else if (laps.length > 1) {
+          laps.forEach((lap) => this.alone.add(lap));
+          continue;
+        } else {
+          this.refused.set(laps[0]!, cause.message);
+        }
+      }
+
+      this.build();
+      this.publish(failed);
+      if (failed) {
+        break;
+      }
+    }
+
+    this.request = null;
+  }
+
+  private accept(asked: readonly number[], laps: readonly StoredLapSamples[]): void {
+    for (const lap of laps) {
+      this.edges.set(lap.lapNumber, lapEdges(lap));
+      this.waiting.set(lap.lapNumber, lap);
+    }
+
+    // Asking again would never end.
+    for (const lap of asked) {
+      if (!this.edges.has(lap)) {
+        this.refused.set(lap, 'The read service did not answer with this lap.');
+      }
+    }
+  }
+
+  private build(): void {
+    const settled = (lap: number) =>
+      !this.recorded.has(lap) || this.edges.has(lap) || this.refused.has(lap);
+
+    for (const [number, lap] of this.waiting) {
+      if (settled(number - 1) && settled(number + 1)) {
+        const before = this.edges.get(number - 1)?.tail;
+        const after = this.edges.get(number + 1)?.head;
+        this.traces.set(number, lapTrace(this.sim, this.track, lap, before, after));
+        this.waiting.delete(number);
+      }
+    }
+  }
+
+  private publish(failed: boolean): void {
+    this.snapshot = {
+      traces: new Map(this.traces),
+      refused: new Map(this.refused),
+      failed,
+    };
+    this.listeners.forEach((listener) => listener());
+  }
+}

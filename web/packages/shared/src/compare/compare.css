@@ -1,0 +1,520 @@
+.compare {
+  --strip: 290px;
+
+  display: grid;
+  grid-template: 'laps picker' 'laps state' 'laps traces' 'laps details' 1fr / 570px minmax(0, 1fr);
+  gap: 12px 28px;
+  align-items: start;
+}
+
+.lost {
+  color: var(--lost);
+}
+
+.won {
+  color: var(--won);
+}
+
+.best {
+  color: var(--best);
+}
+
+.compare__state {
+  grid-area: state;
+  margin: 0;
+  color: var(--muted);
+}
+
+.compare__state p {
+  margin: 0 0 8px;
+}
+
+.compare__state:empty {
+  display: none;
+}
+
+.compare__traces {
+  grid-area: traces;
+}
+
+.compare__details {
+  grid-area: details;
+  display: grid;
+  grid-template-columns: 300px minmax(0, 760px);
+  gap: 28px;
+  padding-left: 92px;
+}
+
+.compare__details .button {
+  margin-top: 10px;
+}
+
+.lap-picker {
+  grid-area: picker;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.lap-picker__line {
+  display: inline-block;
+  width: 26px;
+  margin-right: 8px;
+  border-top: 2px solid var(--ink);
+  vertical-align: middle;
+}
+
+.lap-picker__line--reference {
+  border-top: 2px dashed var(--reference);
+}
+
+.lap-picker select {
+  max-width: 100%;
+  min-height: 34px;
+  padding: 5px 6px;
+  border: 1px solid var(--muted);
+  border-radius: 0;
+  background: var(--ground);
+  color: inherit;
+  font: inherit;
+}
+
+.lap-picker__total {
+  margin-left: 10px;
+}
+
+.lap-list {
+  grid-area: laps;
+  position: relative;
+}
+
+.lap-list__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-stretch: var(--condensed);
+  line-height: 1.25;
+}
+
+.lap-list__table :is(th, td) {
+  height: 26px;
+  padding: 0 8px;
+  text-align: right;
+  font-weight: inherit;
+  white-space: nowrap;
+}
+
+.lap-list__table thead th {
+  color: var(--muted);
+}
+
+.lap-list__table :is(th, td):first-child {
+  padding-left: 6px;
+  text-align: left;
+}
+
+.lap-list__table tbody tr {
+  border-top: 1px solid var(--grid);
+}
+
+.lap-list__table tbody tr:has(button:enabled) {
+  cursor: pointer;
+}
+
+.lap-list__table [data-invalid='true'] {
+  color: var(--muted);
+}
+
+.lap-list__table [data-selected='true'] :is(th, td):not(.lap-list__strip) {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.lap-list__table button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-stretch: inherit;
+  cursor: inherit;
+}
+
+.lap-list__table .best {
+  color: var(--best);
+}
+
+.lap-list__table [data-selected='true'] .best {
+  color: inherit;
+}
+
+.lap-list__table .lap-list__strip {
+  box-sizing: content-box;
+  width: var(--strip);
+  padding: 0 0 0 14px;
+  text-align: left;
+  color: var(--muted);
+}
+
+.lap-list canvas {
+  display: block;
+  width: 100%;
+  height: 17px;
+}
+
+/* The marked part, over every strip at once. */
+.lap-list__part {
+  position: absolute;
+  top: 26px;
+  right: 0;
+  bottom: 0;
+  width: var(--strip);
+  pointer-events: none;
+}
+
+.lap-list__part div {
+  position: absolute;
+  inset-block: 0;
+  left: var(--from);
+  right: calc(100% - var(--to));
+  border-inline: 1.5px solid var(--ink);
+}
+
+.traces {
+  --name: 92px;
+  --value: 82px;
+}
+
+.traces__ruler,
+.traces__row,
+.traces__axis {
+  display: grid;
+  grid-template-columns: var(--name) minmax(0, 1fr) var(--value);
+}
+
+.traces__row {
+  margin-top: 6px;
+}
+
+.traces__name {
+  font-weight: 600;
+}
+
+.traces__name small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.traces__plot {
+  position: relative;
+  min-width: 0;
+}
+
+.traces__row .traces__plot {
+  border-inline: 1px solid var(--rule);
+}
+
+.traces canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.traces__value {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-left: 10px;
+  font-size: 17px;
+  font-stretch: var(--condensed);
+  line-height: 1.25;
+}
+
+.traces__value span {
+  color: var(--reference);
+}
+
+.traces__ruler {
+  height: 66px;
+}
+
+.traces__ruler .traces__value {
+  justify-content: start;
+  font-size: 15px;
+}
+
+.traces__sector {
+  position: absolute;
+  top: 0;
+  height: 22px;
+  padding-left: 6px;
+  border-left: 1px solid var(--rule);
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.traces__sector span {
+  margin-left: 8px;
+  font-stretch: var(--condensed);
+}
+
+.traces__loss {
+  position: absolute;
+  top: 26px;
+  height: 12px;
+  min-width: 6px;
+  padding: 0;
+  border: 0;
+  background: var(--lost);
+  cursor: pointer;
+}
+
+/* Easier to hit than it is to see. */
+.traces__loss::after {
+  content: '';
+  position: absolute;
+  inset: -6px -3px;
+}
+
+/* In the ruler and not over the rows, where it would hide what it is about. */
+.traces__part-label {
+  position: absolute;
+  bottom: 0;
+  translate: -50% 0;
+  font-size: 20px;
+  font-stretch: var(--condensed);
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.traces__part-label[data-side='start'] {
+  translate: 0 0;
+}
+
+.traces__part-label[data-side='end'] {
+  translate: -100% 0;
+}
+
+.traces__rows {
+  position: relative;
+}
+
+.traces__marks {
+  position: absolute;
+  inset: 6px var(--value) 0 var(--name);
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.traces__part {
+  position: absolute;
+  inset-block: 0;
+  border-inline: 1.5px solid var(--ink);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+
+.traces__cursor {
+  position: absolute;
+  inset-block: 0;
+  width: 1px;
+  background: var(--ink);
+}
+
+.traces__axis {
+  height: 24px;
+}
+
+.traces__axis .traces__plot span {
+  position: absolute;
+  top: 4px;
+  translate: -50% 0;
+  color: var(--muted);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.traces__axis .traces__plot span[data-first='true'] {
+  translate: 0 0;
+}
+
+.traces__axis .traces__value {
+  justify-content: start;
+  padding-top: 2px;
+}
+
+.compare h2,
+.measures caption {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.3;
+  text-align: left;
+}
+
+.losses :is(ol, p) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.losses button {
+  display: flex;
+  gap: 14px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-top: 1px solid var(--grid);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-stretch: var(--condensed);
+  cursor: pointer;
+}
+
+.losses [aria-pressed='true'],
+.losses [aria-pressed='true'] .lost {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.measures {
+  width: 100%;
+  border-collapse: collapse;
+  font-stretch: var(--condensed);
+}
+
+.measures :is(th, td) {
+  padding: 3px 8px;
+  text-align: right;
+  font-weight: inherit;
+}
+
+.measures td {
+  white-space: nowrap;
+}
+
+.measures thead {
+  color: var(--muted);
+}
+
+.measures tbody tr {
+  border-top: 1px solid var(--grid);
+}
+
+.measures :is(th, td):first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+@media (width < 1500px) {
+  .compare {
+    --strip: 170px;
+
+    grid-template-columns: 400px minmax(0, 1fr);
+    column-gap: 20px;
+  }
+
+  .compare__details {
+    grid-template-columns: 230px minmax(0, 1fr);
+    padding-left: 0;
+  }
+}
+
+@media (width < 1000px) {
+  .compare {
+    --strip: 50vw;
+
+    grid-template: 'picker' 'state' 'traces' 'details' 'laps' / minmax(0, 1fr);
+  }
+}
+
+@media (width < 760px) {
+  .compare__details {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .lap-picker label {
+    display: flex;
+    align-items: center;
+    width: 100%;
+  }
+
+  .lap-picker select {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+  }
+
+  .lap-picker__total {
+    margin-left: 0;
+  }
+
+  /* Names and values on a line of their own above each plot, so that nothing covers it. */
+  .traces {
+    --name: 0px;
+    --value: 0px;
+  }
+
+  .traces__row,
+  .traces__ruler,
+  .traces__axis {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .traces__row .traces__plot,
+  .traces__ruler .traces__plot,
+  .traces__axis .traces__plot {
+    grid-column: 1 / -1;
+  }
+
+  .traces__row .traces__plot {
+    grid-row: 2;
+  }
+
+  .traces__row :is(.traces__name, .traces__value) {
+    position: relative;
+    z-index: 1;
+    background: var(--ground);
+    pointer-events: none;
+  }
+
+  .traces__name small {
+    display: inline;
+  }
+
+  .traces__value {
+    flex-direction: row;
+    gap: 12px;
+    font-size: 15px;
+  }
+
+  .traces__ruler :is(.traces__name, .traces__value),
+  .traces__axis :is(.traces__name, .traces__value) {
+    display: none;
+  }
+
+  .measures :is(th, td) {
+    padding-inline: 5px;
+  }
+
+  .losses button {
+    padding-block: 11px;
+  }
+
+  .lap-list__gap {
+    display: none;
+  }
+
+  .lap-list__table :is(th, td) {
+    height: 40px;
+  }
+
+  .lap-list__part {
+    top: 40px;
+  }
+}

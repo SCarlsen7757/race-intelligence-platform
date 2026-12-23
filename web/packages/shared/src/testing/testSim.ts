@@ -9,7 +9,14 @@ export function testSim(overrides: Partial<SimDefinition> = {}): SimDefinition {
     defaultWall: [],
     sessionTypeNames: ['Practice', 'Race'],
     raceSessionType: 1,
-    lapChart: { channels: [], component: () => null },
+    laps: {
+      channels: [],
+      read: () => ({ time: [], fraction: [], lines: {}, steps: {} }),
+      rows: [],
+      measures: [],
+      sectors: () => [],
+      corners: () => [],
+    },
     ...overrides,
   };
 }

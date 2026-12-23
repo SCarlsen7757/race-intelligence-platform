@@ -11,13 +11,15 @@ interface PageProps {
   live?: boolean;
   /** The way back to the list of sessions. Every page has it but the list itself. */
   back?: boolean;
+  /** The section of the guide that explains the page. Every page has one but the guide itself. */
+  guide?: string;
   /** Drawn with the old panels and their colours. */
   legacy?: boolean;
   children: ReactNode;
 }
 
 /** The frame around every screen: what it is about, the way back, and what is wrong if anything is. */
-export function Page({ title, details, live, back = true, legacy, children }: PageProps) {
+export function Page({ title, details, live, back = true, guide, legacy, children }: PageProps) {
   return (
     <div className={legacy === true ? 'page page--legacy' : 'page'}>
       <header className="page__header">
@@ -28,7 +30,14 @@ export function Page({ title, details, live, back = true, legacy, children }: Pa
         )}
         <h1 className="page__title">{title}</h1>
         {details !== undefined && <p className="page__details">{details}</p>}
-        {live === true && <Connection />}
+        <div className="page__end">
+          {live === true && <Connection />}
+          {guide !== undefined && (
+            <Link to="/guide" hash={guide} className="button">
+              Guide
+            </Link>
+          )}
+        </div>
       </header>
 
       <ErrorBanner />
@@ -46,7 +55,7 @@ function Connection() {
   const connected = useConnected();
 
   return (
-    <div className="page__end" role="status">
+    <div role="status">
       {!connected && <p className="page__connection">Connecting to live data…</p>}
     </div>
   );

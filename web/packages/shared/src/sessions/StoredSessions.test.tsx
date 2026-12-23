@@ -65,7 +65,7 @@ describe('StoredSessions', () => {
   it('says so when there is nothing stored', async () => {
     await renderSessions();
 
-    expect(await screen.findByText(/Nothing is stored yet/)).toBeDefined();
+    expect(await screen.findByText('None')).toBeDefined();
   });
 
   it('shows what was driven, by whom, and the best valid lap', async () => {

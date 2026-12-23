@@ -331,9 +331,7 @@ export function PitWall({ capabilities, driverKey, displayName }: PitWallProps) 
       {picking && (
         <div className="wall__picker">
           {addable.length === 0 ? (
-            <p className="wall__note">
-              This session reports no channels that can be put on the wall.
-            </p>
+            <p className="wall__note">No charts for this session</p>
           ) : (
             addable.map((panel) => (
               <button
@@ -350,12 +348,7 @@ export function PitWall({ capabilities, driverKey, displayName }: PitWallProps) 
       )}
 
       <div ref={containerRef} className="wall__grid">
-        {widgets.length === 0 && (
-          <p className="wall__note">
-            Nothing on the wall. Add the charts you want in front of you and they will be here next
-            time.
-          </p>
-        )}
+        {widgets.length === 0 && <p className="wall__note">Nothing on the wall</p>}
 
         <Responsive
           width={width}

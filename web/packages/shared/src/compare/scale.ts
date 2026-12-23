@@ -1,0 +1,35 @@
+/** Round numbers to put on an axis: at least `step` apart, from one end to the other. */
+export function ticks(low: number, high: number, step: number): readonly number[] {
+  const size = 10 ** Math.floor(Math.log10(step));
+  const round = [1, 2, 5, 10]
+    .map((times) => times * size)
+    .find((option) => option >= step * 0.999)!;
+  const first = Math.ceil(low / round - 1e-6);
+  const last = Math.floor(high / round + 1e-6);
+
+  return Array.from({ length: Math.max(0, last - first + 1) }, (_, i) =>
+    Number(((first + i) * round).toPrecision(12)),
+  );
+}
+
+/** The lowest and highest value, over one or more series. Null when there are none. */
+export function extent(
+  series: readonly ArrayLike<number>[],
+  from: number,
+  to: number,
+): readonly [number, number] | null {
+  let low = Infinity;
+  let high = -Infinity;
+  for (const values of series) {
+    for (let i = from; i <= to; i++) {
+      if (values[i]! < low) {
+        low = values[i]!;
+      }
+      if (values[i]! > high) {
+        high = values[i]!;
+      }
+    }
+  }
+
+  return low > high ? null : [low, high];
+}

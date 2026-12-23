@@ -109,9 +109,7 @@ export function LapDelta({ store, driverKey }: LapDeltaProps) {
     return (
       // The same voice a tile uses when this session cannot feed it: the widget is placed and
       // working, and is saying what it is waiting for.
-      <p className="wall__unavailable">
-        No clean lap to compare against yet. The delta appears once a full lap has been completed.
-      </p>
+      <p className="wall__unavailable">No clean lap yet</p>
     );
   }
 
@@ -141,9 +139,7 @@ export function LapDelta({ store, driverKey }: LapDeltaProps) {
   return (
     <div className="wheel-chart">
       <LiveChart store={store} driverKey={driverKey} spec={spec} className="wheel-chart__plot" />
-      <p className="chart-caption">
-        Against lap {reference.lapNumber} · above the line is time lost
-      </p>
+      <p className="chart-caption">Against lap {reference.lapNumber}</p>
     </div>
   );
 }

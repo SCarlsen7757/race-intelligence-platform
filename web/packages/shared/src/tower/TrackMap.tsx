@@ -175,12 +175,11 @@ export function TrackMap({ rows, focusedDriverKeys, expandedDriverKeys, onSelect
         })}
       </svg>
 
-      <figcaption className="track-map__caption">
-        Leader at the top, running clockwise.
-        {/* Said rather than silently dropped: a field that looks two cars short is a bug report
-            waiting to happen, and the honest answer is that those cars reported no lap fraction. */}
-        {missing > 0 && ` ${missing} not shown — no lap position reported.`}
-      </figcaption>
+      {/* Said rather than silently dropped: a field that looks two cars short is a bug report
+          waiting to happen, and the honest answer is that those cars reported no lap fraction. */}
+      {missing > 0 && (
+        <figcaption className="track-map__caption">{missing} not shown, no position</figcaption>
+      )}
     </figure>
   );
 }

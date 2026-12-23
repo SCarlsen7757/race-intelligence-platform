@@ -57,21 +57,16 @@ export interface StoredLap {
 }
 
 /**
- * One telemetry sample.
+ * The samples recorded for one lap, in capture order.
  *
- * `channels` holds what the request named, and nothing else: which channels exist is up to the
- * simulator. One it did not report is absent.
+ * `channels` holds what the request named, one list each: which channels exist is up to the simulator.
+ * One it never reported on this lap is absent, and a single missing value is null.
  */
-export interface StoredSample {
-  readonly sequenceNumber: number;
-  readonly timestampUtc: string;
-  readonly channels: Readonly<Record<string, number | boolean | string>>;
-}
-
-/** The samples recorded for one lap, in capture order. */
 export interface StoredLapSamples {
   readonly lapNumber: number;
-  readonly samples: readonly StoredSample[];
+  /** The length of every list. */
+  readonly sampleCount: number;
+  readonly channels: Readonly<Record<string, readonly (number | boolean | string | null)[]>>;
 }
 
 /** One entry per distinct requested lap, sorted by lap number. */

@@ -200,6 +200,7 @@ export function SessionView() {
     <Page
       title={room === null ? 'Session' : trackLabel(room.trackName, room.layoutName)}
       details={room === null ? undefined : sessionTypeName(sim, room.sessionType)}
+      guide="live"
       live
       legacy
     >

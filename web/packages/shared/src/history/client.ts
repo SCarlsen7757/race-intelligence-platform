@@ -11,13 +11,7 @@
  * least. Adding one would be a sixth runtime dependency for behaviour the router already has.
  */
 
-import type {
-  StoredLap,
-  StoredLapSamples,
-  StoredTelemetry,
-  StoredSessionPage,
-  StoredSession,
-} from './contracts';
+import type { StoredLap, StoredTelemetry, StoredSessionPage, StoredSession } from './contracts';
 import { readUrl } from './readUrl';
 
 /**
@@ -88,6 +82,8 @@ export interface FetchSessionsOptions {
   readonly before?: string;
   /** Include the previous page's last id to continue through tied start times. */
   readonly beforeId?: string;
+  /** Only sessions on this layout. */
+  readonly layoutId?: string;
   readonly signal?: AbortSignal;
 }
 
@@ -102,6 +98,9 @@ export function fetchSessions(options: FetchSessionsOptions = {}): Promise<Store
   }
   if (options.beforeId !== undefined) {
     query.set('beforeId', options.beforeId);
+  }
+  if (options.layoutId !== undefined) {
+    query.set('layoutId', options.layoutId);
   }
 
   const suffix = query.size > 0 ? `?${query.toString()}` : '';
@@ -139,25 +138,4 @@ export function fetchLapsTelemetry(
     `/api/v1/sessions/${sessionId}/telemetry?lap=${lapNumbers.join(',')}&channels=${channels.join(',')}`,
     signal,
   );
-}
-
-/** The chart must never label a different lap with the selected number. */
-export async function fetchLapTelemetry(
-  sessionId: string,
-  lapNumber: number,
-  channels: readonly string[],
-  signal?: AbortSignal,
-): Promise<StoredLapSamples> {
-  const result = await fetchLapsTelemetry(sessionId, [lapNumber], channels, signal);
-  const lap = result?.laps?.[0];
-  if (
-    result?.sessionId?.toLowerCase() !== sessionId.toLowerCase() ||
-    !Array.isArray(result.laps) ||
-    result.laps.length !== 1 ||
-    lap?.lapNumber !== lapNumber ||
-    !Array.isArray(lap.samples)
-  ) {
-    throw new Error('Unexpected telemetry response for the selected lap.');
-  }
-  return lap;
 }

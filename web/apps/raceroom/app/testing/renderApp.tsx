@@ -5,28 +5,15 @@ import {
   createRouter,
   Outlet,
   RouterProvider,
-  useLoaderData,
 } from '@tanstack/react-router';
 import { act, render } from '@testing-library/react';
 import { SimContext } from '@race-intelligence/shared/sim/sim.ts';
 import { ROUTER_DEFAULTS } from '../router';
 import { RACEROOM } from '../sim';
 import { RaceRoomStore } from '../telemetry/store';
+import { COMPARE_ROUTE } from '@race-intelligence/shared/compare/CompareRoute.tsx';
+import { GuideView } from '@race-intelligence/shared/guide/GuideView.tsx';
 import { SessionsView } from '@race-intelligence/shared/sessions/SessionsView.tsx';
-import { StoredSessionView } from '@race-intelligence/shared/history/StoredSessionView.tsx';
-import {
-  fetchLaps,
-  fetchSampledLapNumbers,
-  fetchSession,
-} from '@race-intelligence/shared/history/client.ts';
-import type { StoredLap, StoredSession } from '@race-intelligence/shared/history/contracts.ts';
-
-/** What the stored-session route's loader returns, named so the component can state it back. */
-interface StoredSessionData {
-  session: StoredSession;
-  laps: StoredLap[];
-  sampledLapNumbers: number[];
-}
 import { SessionView } from '@race-intelligence/shared/tower/SessionView.tsx';
 import { LiveProvider } from '@race-intelligence/shared/live/LiveProvider.tsx';
 
@@ -62,38 +49,19 @@ function buildRouteTree() {
     component: SessionView,
   });
 
-  // This route has a real loader, unlike the ones above. Mirrored here, because a test of the
-  // stored-session page without it would be testing a component, not the page.
-  //
-  // It reads its data through `useLoaderData({ strict: false })` rather than off the route
-  // object. A component declared inside `createRoute` that reads the route it is being declared on
-  // is circular to infer, and TypeScript resolves that circle to `never` rather than to an error
-  // that says so. The loose hook breaks the circle; the annotations below put the types back.
   const storedSessionRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/sessions/$sessionId',
-    loader: async ({ params }): Promise<StoredSessionData> => {
-      const [session, laps, sampledLapNumbers] = await Promise.all([
-        fetchSession(params.sessionId),
-        fetchLaps(params.sessionId),
-        fetchSampledLapNumbers(params.sessionId),
-      ]);
-
-      return { session, laps, sampledLapNumbers };
-    },
-    component: function StoredSession() {
-      const { session, laps, sampledLapNumbers } = useLoaderData({
-        strict: false,
-        select: (data) => data as StoredSessionData,
-      });
-
-      return (
-        <StoredSessionView session={session} laps={laps} sampledLapNumbers={sampledLapNumbers} />
-      );
-    },
+    ...COMPARE_ROUTE,
   });
 
-  return rootRoute.addChildren([indexRoute, sessionRoute, storedSessionRoute]);
+  const guideRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/guide',
+    component: GuideView,
+  });
+
+  return rootRoute.addChildren([indexRoute, sessionRoute, storedSessionRoute, guideRoute]);
 }
 
 /**

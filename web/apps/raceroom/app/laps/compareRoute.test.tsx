@@ -1,0 +1,297 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { drive, durationOf, type DrivenLap } from '@race-intelligence/shared/testing/drive.ts';
+import { renderApp } from '../testing/renderApp';
+
+const HERE = '11111111-1111-1111-1111-111111111111';
+const THERE = '22222222-2222-2222-2222-222222222222';
+const LENGTH = 2000;
+
+/** Lap 2 is the fastest, and lap 3 loses 0.3 s between 800 and 900 m. */
+const DRIVEN: readonly DrivenLap[] = [
+  { seconds: 41 },
+  { seconds: 40 },
+  { seconds: 40, loss: { from: 0.4, to: 0.45, seconds: 0.3 } },
+  { seconds: 45 },
+];
+
+interface FakeSession {
+  type: number;
+  laps: readonly DrivenLap[];
+  /** Laps that were finished. The others only have samples. */
+  finished: number;
+  sampled: readonly number[];
+  layoutId?: string;
+}
+
+const summary = (sessionId: string, { type, laps, layoutId = 'layout' }: FakeSession) => ({
+  sessionId,
+  startedAtUtc: '2026-08-24T18:15:00Z',
+  trackName: 'Suzuka',
+  layoutName: 'Grand Prix',
+  layoutId,
+  layoutLengthMeters: LENGTH,
+  playerName: 'Ayrton',
+  sessionType: type,
+  driverMismatch: false,
+  lapCount: laps.length,
+  bestLapMs: Math.min(...laps.map(durationOf)) * 1000,
+  sampleCount: 1,
+});
+
+/** Everything the read service says about these sessions. `refuse` answers a lap request with an error. */
+function serve(
+  sessions: Record<string, FakeSession>,
+  refuse: (laps: readonly number[]) => { status: number; detail: string } | null = () => null,
+): string[] {
+  const requests: string[] = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+    const url = new URL(input as string);
+    const [, id, rest] = /sessions\/?([^/]*)\/?(.*)$/.exec(url.pathname)!;
+    requests.push(url.pathname + url.search);
+    const session = sessions[id!];
+    let status = 200;
+    let body: unknown;
+
+    if (id === '') {
+      body = { sessions: Object.entries(sessions).map(([key, value]) => summary(key, value)) };
+    } else if (session === undefined) {
+      [status, body] = [404, { detail: 'No such session.' }];
+    } else if (rest === '') {
+      body = summary(id!, session);
+    } else if (rest === 'laps') {
+      body = session.laps.slice(0, session.finished).map((lap, i) => ({
+        lapNumber: i + 1,
+        lapTimeMs: durationOf(lap) * 1000,
+        isValid: true,
+      }));
+    } else if (rest === 'telemetry/laps') {
+      body = session.sampled;
+    } else {
+      const asked = url.searchParams.get('lap')!.split(',').map(Number);
+      const refusal = refuse(asked);
+      const samples = drive(session.laps, (time, place) => ({
+        simulationTime: time,
+        trackPositionFraction: place,
+        speed: 50,
+        brake: 0,
+        throttle: 1,
+        steering: 0,
+        gear: 4,
+        sector: 1,
+      }));
+      [status, body] =
+        refusal === null
+          ? [200, { sessionId: id, laps: samples.filter((lap) => asked.includes(lap.lapNumber)) }]
+          : [refusal.status, { detail: refusal.detail }];
+    }
+
+    return Promise.resolve(new Response(JSON.stringify(body), { status }));
+  });
+
+  return requests;
+}
+
+const SESSION: FakeSession = { type: 2, laps: DRIVEN, finished: 3, sampled: [1, 2, 3, 4] };
+const lapSelect = () => screen.getByLabelText<HTMLSelectElement>('Lap');
+const referenceSelect = () => screen.getByLabelText<HTMLSelectElement>('Reference');
+const place = () => screen.getByRole('slider', { name: 'Place on the lap' });
+const losses = () => within(screen.getByRole('region', { name: 'Largest losses' }));
+const marked = async () =>
+  (await screen.findByRole('table', { name: / m$/ })).querySelector('caption')!.textContent;
+
+describe('comparing the laps of a stored session', () => {
+  beforeEach(() => {
+    // jsdom lays nothing out, and a mouse position only means something on a surface with a width.
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1000);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 1000, 500),
+    );
+    HTMLElement.prototype.setPointerCapture = () => {};
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('opens with the latest valid lap against the fastest, and marks the largest loss', async () => {
+    serve({ [HERE]: SESSION });
+    await renderApp(`/sessions/${HERE}`);
+
+    expect(screen.getByRole('heading', { name: 'Suzuka, Grand Prix' })).toBeDefined();
+    const loss = await screen.findByRole('button', { name: /^\+0\.\d+ \d+ to \d+ m$/ });
+    expect(lapSelect().value).toBe('3');
+    expect(referenceSelect().value).toBe('2');
+    expect(loss.getAttribute('aria-pressed')).toBe('true');
+
+    const [, seconds, from, to] = /\+(0\.\d+) (\d+) to (\d+) m/.exec(loss.textContent)!;
+    expect(Number(seconds)).toBeCloseTo(0.3, 1);
+    expect(Number(from)).toBeGreaterThan(780);
+    expect(Number(to)).toBeLessThan(920);
+  });
+
+  it('puts another lap on screen and in the address, without loading the session again', async () => {
+    const requests = serve({ [HERE]: SESSION });
+    const { router } = await renderApp(`/sessions/${HERE}`);
+    await marked();
+    const before = requests.length;
+
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /^Lap 1,/ })));
+
+    await waitFor(() => expect(lapSelect().value).toBe('1'));
+    expect(router.state.location.search).toEqual({ lap: 1 });
+    expect(requests).toHaveLength(before);
+  });
+
+  it('shows what a link says', async () => {
+    serve({ [HERE]: SESSION });
+    await renderApp(`/sessions/${HERE}?lap=1&ref=3&part=0.10000-0.20000`);
+
+    expect(await marked()).toBe('200 to 400 m');
+    expect(lapSelect().value).toBe('1');
+    expect(referenceSelect().value).toBe('3');
+  });
+
+  it('falls back to the defaults when a link names what does not exist', async () => {
+    serve({ [HERE]: SESSION });
+    await renderApp(`/sessions/${HERE}?lap=99&ref=3&part=nonsense`);
+
+    await marked();
+    expect(lapSelect().value).toBe('3');
+    expect(referenceSelect().value).toBe('2');
+  });
+
+  it('marks a part with the mouse, and writes it in the address when the button is let go', async () => {
+    serve({ [HERE]: SESSION });
+    const { router } = await renderApp(`/sessions/${HERE}`);
+    await marked();
+
+    fireEvent.pointerDown(place(), { button: 0, clientX: 100, pointerId: 1 });
+    fireEvent.pointerMove(place(), { clientX: 250, pointerId: 1 });
+    expect(await marked()).toBe('200 to 500 m');
+    expect(router.state.location.search).toEqual({});
+
+    await act(async () => fireEvent.pointerUp(place(), { clientX: 250, pointerId: 1 }));
+    expect(router.state.location.search).toEqual({ lap: 3, ref: 2, part: '0.10000-0.25000' });
+    expect(await marked()).toBe('200 to 500 m');
+  });
+
+  it('drags an edge of the marked part, also past the other one', async () => {
+    serve({ [HERE]: SESSION });
+    await renderApp(`/sessions/${HERE}?part=0.10000-0.20000`);
+    await marked();
+
+    fireEvent.pointerDown(place(), { button: 0, clientX: 201, pointerId: 1 });
+    fireEvent.pointerMove(place(), { clientX: 300, pointerId: 1 });
+    expect(await marked()).toBe('200 to 600 m');
+    fireEvent.pointerMove(place(), { clientX: 50, pointerId: 1 });
+    expect(await marked()).toBe('100 to 200 m');
+  });
+
+  it('does all of it with the keyboard too', async () => {
+    serve({ [HERE]: SESSION });
+    const { router } = await renderApp(`/sessions/${HERE}?part=0.10000-0.20000`);
+    await marked();
+    const press = (key: string, options = {}) => fireEvent.keyDown(place(), { key, ...options });
+
+    press('ArrowRight');
+    expect(place().getAttribute('aria-valuetext')).toMatch(/^410 m, [+\u2212]\d\.\d{3} seconds$/);
+
+    // Away from the ends of the part, so this starts a new one.
+    press('ArrowRight', { shiftKey: true, ctrlKey: true });
+    press('ArrowRight', { shiftKey: true });
+    expect(await marked()).toBe('410 to 500 m');
+    await act(async () => fireEvent.keyUp(place(), { key: 'Shift' }));
+    expect(router.state.location.search).toMatchObject({ part: '0.20500-0.25000' });
+
+    press('Enter');
+    expect(await screen.findByRole('button', { name: 'Whole lap' })).toBeDefined();
+    press('Escape');
+    expect(await screen.findByRole('button', { name: 'Zoom' })).toBeDefined();
+  });
+
+  it('compares with a lap of another session on the same layout', async () => {
+    const requests = serve({
+      [HERE]: SESSION,
+      [THERE]: { type: 1, laps: [{ seconds: 42 }, { seconds: 39 }], finished: 2, sampled: [1, 2] },
+    });
+    const { router } = await renderApp(`/sessions/${HERE}`);
+    await marked();
+    await within(referenceSelect()).findByRole('option', { name: /^Qualifying/ });
+    expect(requests.some((request) => request.includes('layoutId=layout'))).toBe(true);
+
+    await act(async () => fireEvent.change(referenceSelect(), { target: { value: THERE } }));
+
+    expect(await screen.findByRole('columnheader', { name: 'Qualifying lap 2' })).toBeDefined();
+    expect(router.state.location.search).toEqual({ refSession: THERE });
+    expect(screen.getByText('+1.300')).toBeDefined();
+
+    await act(async () => fireEvent.change(referenceSelect(), { target: { value: 'this' } }));
+    expect(await screen.findByRole('columnheader', { name: 'Lap 2' })).toBeDefined();
+    expect(router.state.location.search).toEqual({});
+  });
+
+  it('refuses a reference from another layout', async () => {
+    serve({ [HERE]: SESSION, [THERE]: { ...SESSION, layoutId: 'elsewhere' } });
+    await renderApp(`/sessions/${HERE}?refSession=${THERE}`);
+
+    expect(
+      await screen.findByText('The session of the reference could not be loaded.'),
+    ).toBeDefined();
+  });
+
+  it('shows a lap alone when there is nothing to compare it with', async () => {
+    serve({ [HERE]: { ...SESSION, laps: DRIVEN.slice(0, 1), finished: 1, sampled: [1] } });
+    await renderApp(`/sessions/${HERE}`);
+
+    expect(await screen.findByText('Speed')).toBeDefined();
+    expect(screen.queryByText('Time lost')).toBeNull();
+    expect(referenceSelect().selectedOptions[0]!.textContent).toBe('None');
+  });
+
+  it('says so when a session has no telemetry', async () => {
+    serve({ [HERE]: { ...SESSION, sampled: [] } });
+    await renderApp(`/sessions/${HERE}`);
+
+    expect(screen.getByText('No telemetry stored')).toBeDefined();
+  });
+
+  it('says why a lap was refused, and still shows the others', async () => {
+    const detail = 'Lap 4 holds 41000 samples.';
+    serve({ [HERE]: SESSION }, (laps) => (laps.includes(4) ? { status: 400, detail } : null));
+    await renderApp(`/sessions/${HERE}?lap=4`);
+
+    expect(await screen.findByText(detail)).toBeDefined();
+    expect(screen.getByText('Cannot be compared')).toBeDefined();
+
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /^Lap 3,/ })));
+    await marked();
+    expect(screen.queryByText(detail)).toBeNull();
+    expect(losses().getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('can try again after the service was down', async () => {
+    let down = true;
+    serve({ [HERE]: SESSION }, () => (down ? { status: 503, detail: 'Down.' } : null));
+    await renderApp(`/sessions/${HERE}`);
+    expect(await screen.findByText('The laps could not be loaded.')).toBeDefined();
+
+    down = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await marked();
+    expect(screen.queryByText('The laps could not be loaded.')).toBeNull();
+  });
+});
+
+describe('the guide', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('is one click away, and explains every row and measurement', async () => {
+    serve({ [HERE]: SESSION });
+    const { router } = await renderApp(`/sessions/${HERE}`);
+    await act(async () => fireEvent.click(screen.getByRole('link', { name: 'Guide' })));
+
+    expect(await screen.findByRole('heading', { name: 'Guide' })).toBeDefined();
+    expect(router.state.location.hash).toBe('compare');
+    for (const term of ['Time lost', 'Brake', 'Gear', 'Braking starts at', 'Lap delta', 'Stored']) {
+      expect(screen.getAllByText(term, { exact: false }).length).toBeGreaterThan(0);
+    }
+  });
+});

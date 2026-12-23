@@ -1,0 +1,97 @@
+.guide {
+  max-width: 900px;
+}
+
+.guide nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+}
+
+.guide nav a {
+  padding: 6px 0;
+  color: inherit;
+}
+
+.guide section {
+  scroll-margin-top: 12px;
+}
+
+.guide h2 {
+  margin: 32px 0 8px;
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.guide h3 {
+  margin: 24px 0 4px;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.guide :is(dl, dd, p) {
+  margin: 0;
+}
+
+.guide p {
+  max-width: 70ch;
+  margin-top: 10px;
+}
+
+.guide dl > div {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 65ch);
+  gap: 24px;
+  padding: 6px 0;
+  border-top: 1px solid var(--grid);
+}
+
+.guide dt {
+  font-weight: 600;
+}
+
+.guide small {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.guide dd {
+  color: var(--ink);
+}
+
+.guide__strip {
+  display: block;
+  width: 160px;
+  height: 17px;
+  margin-top: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent 12%,
+    var(--lost) 12% 22%,
+    color-mix(in srgb, var(--lost) 40%, transparent) 22% 30%,
+    transparent 30% 55%,
+    color-mix(in srgb, var(--won) 50%, transparent) 55% 62%,
+    var(--won) 62% 68%,
+    transparent 68%
+  );
+}
+
+.guide__loss {
+  display: inline-block;
+  width: 44px;
+  height: 12px;
+  background: var(--lost);
+}
+
+@media (width < 760px) {
+  .guide dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    padding: 9px 0;
+  }
+
+  .guide nav a {
+    padding: 12px 0;
+  }
+}

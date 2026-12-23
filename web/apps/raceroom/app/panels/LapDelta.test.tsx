@@ -68,7 +68,7 @@ describe('the lap delta', () => {
   it('explains itself rather than drawing an empty plot before any lap is complete', () => {
     const view = renderDelta(following());
 
-    expect(view.getByText(/No clean lap to compare against/)).toBeTruthy();
+    expect(view.getByText(/No clean lap yet/)).toBeTruthy();
   });
 
   it('compares against a completed clean lap once there is one', () => {
@@ -80,7 +80,7 @@ describe('the lap delta', () => {
 
     const view = renderDelta(store);
 
-    expect(view.queryByText(/No clean lap to compare against/)).toBeNull();
+    expect(view.queryByText(/No clean lap yet/)).toBeNull();
     expect(view.getByText(/Against lap 1/)).toBeTruthy();
   });
 
@@ -92,7 +92,7 @@ describe('the lap delta', () => {
 
     const view = renderDelta(store);
 
-    expect(view.getByText(/No clean lap to compare against/)).toBeTruthy();
+    expect(view.getByText(/No clean lap yet/)).toBeTruthy();
   });
 
   it('measures against a lap of unknown validity', () => {

@@ -87,7 +87,7 @@ describe('LapHistory', () => {
   it('says so when the hub has dropped the earliest laps', () => {
     renderLaps({ truncated: true });
 
-    expect(screen.getByText(/Earliest laps dropped/)).toBeDefined();
+    expect(screen.getByText(/Older laps not shown/)).toBeDefined();
   });
 
   it('distinguishes a driver with no laps yet from a history that has not arrived', () => {
@@ -162,7 +162,7 @@ describe('LapHistory', () => {
     });
 
     expect(screen.getAllByText('INV')).toHaveLength(2);
-    expect(screen.getByText(/2 of 3 laps invalidated/)).toBeDefined();
+    expect(screen.getByText(/2 of 3 not valid/)).toBeDefined();
   });
 
   /**

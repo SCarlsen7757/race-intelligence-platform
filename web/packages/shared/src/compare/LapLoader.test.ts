@@ -1,0 +1,109 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { StoredLapSamples } from '../history/contracts';
+import { driveTestLaps, TEST_LAPS } from '../testing/testLaps';
+import { LapLoader } from './LapLoader';
+import { createTrack } from './track';
+
+const LAPS = driveTestLaps(Array.from({ length: 20 }, () => ({ seconds: 4 })));
+const track = createTrack(2000);
+
+/** Answers like the read service. `answer` may refuse, by status. */
+function serve(answer: (laps: number[]) => number | undefined = () => undefined) {
+  const asked: number[][] = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+    const laps = /lap=([\d,]+)/
+      .exec(input as string)![1]!
+      .split(',')
+      .map(Number);
+    asked.push(laps);
+    const status = answer(laps) ?? 200;
+    const body =
+      status === 200
+        ? { sessionId: 's', laps: laps.map((lap): StoredLapSamples => LAPS[lap - 1]!) }
+        : { detail: `Refused ${laps.join()}.` };
+
+    return Promise.resolve(new Response(JSON.stringify(body), { status }));
+  });
+
+  return asked;
+}
+
+function load(recorded: number[], wanted: number[], everything = true) {
+  const loader = new LapLoader('s', recorded, TEST_LAPS, track, everything);
+  loader.want(wanted);
+  return loader;
+}
+
+const loaded = (loader: LapLoader) => [...loader.current().traces.keys()].sort((a, b) => a - b);
+const upTo = (count: number) => Array.from({ length: count }, (_, i) => i + 1);
+
+describe('loading laps', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('asks for the chosen laps and their neighbours first, then for the rest', async () => {
+    const asked = serve();
+    const loader = load(upTo(20), [12, 3]);
+
+    await vi.waitFor(() => expect(loaded(loader)).toEqual(upTo(20)));
+    expect(asked[0]).toEqual([12, 3, 11, 13, 2, 4]);
+    expect(asked.flat().sort((a, b) => a - b)).toEqual(upTo(20));
+    expect(Math.max(...asked.map((laps) => laps.length))).toBe(8);
+  });
+
+  it('knows both crossings of a lap, also when its neighbour came in another request', async () => {
+    serve();
+    const loader = load(upTo(20), [1]);
+
+    await vi.waitFor(() => expect(loaded(loader)).toHaveLength(20));
+    const complete = [...loader.current().traces].filter(([, trace]) => trace!.complete);
+    expect(complete.map(([lap]) => lap).sort((a, b) => a - b)).toEqual(upTo(20).slice(1, -1));
+  });
+
+  it('never asks for a lap that was not recorded', async () => {
+    const asked = serve();
+    const loader = load([2, 5, 6], [5]);
+
+    await vi.waitFor(() => expect(loaded(loader)).toEqual([2, 5, 6]));
+    expect(asked).toEqual([[5, 6], [2]]);
+  });
+
+  it('only loads what is wanted from another session', async () => {
+    const asked = serve();
+    const loader = load(upTo(20), [7], false);
+
+    await vi.waitFor(() => expect(loaded(loader)).toEqual([7]));
+    expect(asked).toEqual([[7, 6, 8]]);
+  });
+
+  it('lets one refused lap spoil nothing but itself', async () => {
+    serve((laps) => (laps.includes(4) ? 400 : undefined));
+    const loader = load(upTo(6), [3]);
+
+    await vi.waitFor(() => expect(loaded(loader)).toEqual([1, 2, 3, 5, 6]));
+    expect([...loader.current().refused]).toEqual([[4, 'Refused 4.']]);
+    expect(loader.current().failed).toBe(false);
+  });
+
+  it('stops when the service is down, and goes on when asked again', async () => {
+    let down = true;
+    const asked = serve(() => (down ? 503 : undefined));
+    const loader = load(upTo(3), [2]);
+
+    await vi.waitFor(() => expect(loader.current().failed).toBe(true));
+    expect(asked).toHaveLength(1);
+
+    down = false;
+    loader.want([2]);
+    await vi.waitFor(() => expect(loaded(loader)).toEqual([1, 2, 3]));
+    expect(loader.current().failed).toBe(false);
+  });
+
+  it('can be stopped and started again', async () => {
+    serve();
+    const loader = load(upTo(3), [2]);
+    loader.stop();
+    loader.want([2]);
+
+    await vi.waitFor(() => expect(loaded(loader)).toEqual([1, 2, 3]));
+  });
+});
