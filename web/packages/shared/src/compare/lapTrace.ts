@@ -70,6 +70,19 @@ export function lapTrace(
   };
 }
 
-/** Seconds that `lap` is behind `reference` at each place. NaN where either is unknown. */
-export const timeLost = (lap: LapTrace, reference: LapTrace): Float64Array =>
-  lap.elapsed.map((seconds, at) => seconds - reference.elapsed[at]!);
+/**
+ * Seconds that `lap` is behind `reference` at each place. NaN where either is unknown.
+ *
+ * A recording can start part-way round the lap, and then nobody knows how far behind the car already
+ * was. The difference then counts from the first place both laps have.
+ */
+export function timeLost(lap: LapTrace, reference: LapTrace): Float64Array {
+  const lost = lap.elapsed.map((seconds, at) => seconds - reference.elapsed[at]!);
+  if (lap.complete && reference.complete) {
+    return lost;
+  }
+
+  const start = lost.find((seconds) => !Number.isNaN(seconds)) ?? 0;
+
+  return lost.map((seconds) => seconds - start);
+}

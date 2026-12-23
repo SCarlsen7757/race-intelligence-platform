@@ -62,6 +62,25 @@ describe('one lap on the grid', () => {
   });
 });
 
+describe('a lap that was only recorded from part-way round', () => {
+  it('starts level where the recording starts', () => {
+    const whole = LAPS[2]!;
+    const skipped = Math.round(whole.sampleCount * 0.3);
+    const late = lapTrace(TEST_LAPS, track, {
+      ...whole,
+      sampleCount: whole.sampleCount - skipped,
+      channels: Object.fromEntries(
+        Object.entries(whole.channels).map(([name, values]) => [name, values.slice(skipped)]),
+      ),
+    })!;
+    const lost = timeLost(late, read(1));
+
+    expect(lost[Math.round(0.2 * track.end)]).toBeNaN();
+    expect(lost[Math.round(0.35 * track.end)]).toBeCloseTo(0, 3);
+    expect(lost[Math.round(0.9 * track.end)]).toBeCloseTo(0.3, 2);
+  });
+});
+
 describe('a place on the track', () => {
   it('is in metres when the length is known', () => {
     expect(formatPlace(track, track.end / 4)).toBe('500 m');
