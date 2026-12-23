@@ -25,7 +25,7 @@
     <PackageVersion Include="Serilog.Sinks.File" Version="8.0.0" />
   </ItemGroup>
   <ItemGroup Label="Serialization">
-    <PackageVersion Include="MessagePack" Version="4.1.1" />
+    <PackageVersion Include="MessagePack" Version="4.1.2" />
     <!-- Aspire.Hosting resolves 18.1.0 without this transitive pin. -->
     <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
