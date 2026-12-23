@@ -20,8 +20,8 @@ artifacts/
 *.nupkg
 *.snupkg
 .nuget/
-packages/
-!packages/build/
+/packages/
+!/packages/build/
 
 ## Test results
 [Tt]est[Rr]esult*/
