@@ -55,13 +55,14 @@ dotnet run --project src/RaceIntelligence.Identity.Api -- reset-password <name>
 
 The hub's own room list is readable at `<web>/api/v1/live/rooms` for a curl-level check.
 
-PostgreSQL runs in a container
-with a persistent data volume, so telemetry survives restarts — deliberately, since losing a test
-session's data on every restart would make the "raw data is permanent" behaviour impossible to
-exercise. It's also reachable on a fixed host port (`55432`, chosen to avoid colliding with a
-locally installed Postgres on the default `5432`) with the password from the secrets file, so an external
-tool's connection settings — host `localhost`, port `55432`, user `postgres`, database
-`raceintel` — stay valid across restarts too.
+PostgreSQL runs in a container with a persistent data volume named after its major version, so
+telemetry survives restarts — deliberately, since losing a test session's data on every restart
+would make the "raw data is permanent" behaviour impossible to exercise. It's also reachable on a
+fixed host port (`55432`, chosen to avoid colliding with a locally installed Postgres on the default
+`5432`) with the password from the secrets file, so an external tool's connection settings — host
+`localhost`, port `55432`, user `postgres`, database `raceintel` — stay valid across restarts too. A
+new major version gets a new, empty volume and leaves the old one alone, because PostgreSQL cannot
+open another major version's data.
 
 **Database migrations apply automatically here.** That only happens in Development
 (`Program.cs`); production applies them out-of-band as an explicit step.
