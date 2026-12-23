@@ -1,5 +1,5 @@
 using RaceIntelligence.Core.Sessions;
-using RaceIntelligence.Persistence.Core.Repositories;
+using RaceIntelligence.Core.Storage;
 
 namespace RaceIntelligence.Read.Api.Shared;
 
@@ -49,18 +49,18 @@ public sealed record SessionSummaryResponse(
 internal static class SessionMapping
 {
     /// <summary>One session summary.</summary>
-    public static SessionSummaryResponse ToResponse(this SessionListRow row) => new(
-        row.Session.Id,
-        row.Session.StartedAt,
-        row.Session.EndedAt,
-        row.DriverName,
-        row.Session.PlayerName,
-        row.TrackName,
-        row.LayoutName,
-        row.CarName,
-        row.Session.SessionType,
-        row.Session.FuelUsageRate,
-        row.Session.TyreWearRate,
-        row.LapCount,
-        row.SampleCount);
+    public static SessionSummaryResponse ToResponse(this StoredSession session) => new(
+        session.SessionId,
+        session.StartedAtUtc,
+        session.EndedAtUtc,
+        session.DriverName,
+        session.PlayerName,
+        session.TrackName,
+        session.LayoutName,
+        session.CarName,
+        session.SessionType,
+        session.FuelUsageRate,
+        session.TyreWearRate,
+        session.LapCount,
+        session.SampleCount);
 }

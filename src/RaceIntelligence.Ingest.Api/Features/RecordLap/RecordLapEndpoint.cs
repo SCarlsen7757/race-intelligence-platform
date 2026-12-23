@@ -1,7 +1,7 @@
+using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Ingest.Api.Shared;
 using RaceIntelligence.Ingest.Contracts;
 using RaceIntelligence.Ingest.Contracts.Mapping;
-using RaceIntelligence.Persistence.Core.Repositories;
 
 namespace RaceIntelligence.Ingest.Api.Features.RecordLap;
 

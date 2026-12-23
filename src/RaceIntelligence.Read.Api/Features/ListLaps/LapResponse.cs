@@ -1,4 +1,4 @@
-using RaceIntelligence.Persistence.Core.Entities;
+using RaceIntelligence.Core.Sessions;
 
 namespace RaceIntelligence.Read.Api.Features.ListLaps;
 
@@ -25,16 +25,15 @@ internal static class LapMapping
 {
     /// <summary>One lap summary.</summary>
     /// <remarks>
-    /// <see cref="Lap.LapTime"/> is a <see cref="TimeSpan"/> in an <c>interval</c> column and
-    /// becomes milliseconds here, matching the <c>...Ms</c> convention the live contracts already
+    /// <see cref="LapInfo.LapTime"/> is a <see cref="TimeSpan"/> and becomes milliseconds here, matching the <c>...Ms</c> convention the live contracts already
     /// use. A JSON duration has no agreed representation, and the dashboard already has exactly one
     /// habit for reading them.
     /// </remarks>
-    public static LapResponse ToResponse(this Lap lap) => new(
+    public static LapResponse ToResponse(this LapInfo lap) => new(
         lap.LapNumber,
         lap.LapTime?.TotalMilliseconds,
         lap.FuelUsed,
-        lap.AvgSpeed,
+        lap.AverageSpeed,
         lap.MaxSpeed,
         lap.IsValid);
 }

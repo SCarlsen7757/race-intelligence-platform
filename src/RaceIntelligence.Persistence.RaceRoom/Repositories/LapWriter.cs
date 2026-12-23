@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RaceIntelligence.Core.Sessions;
-using RaceIntelligence.Persistence.Core.Repositories;
+using RaceIntelligence.Core.Storage;
 
 namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 

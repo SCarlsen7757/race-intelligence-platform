@@ -1,6 +1,6 @@
 using RaceIntelligence.Core.Sessions;
 
-namespace RaceIntelligence.Persistence.Core.Repositories;
+namespace RaceIntelligence.Core.Storage;
 
 public interface ILapWriter
 {

@@ -1,4 +1,4 @@
-using RaceIntelligence.Persistence.Core.Repositories;
+using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Read.Api.Shared;
 
 namespace RaceIntelligence.Read.Api.Features.GetSession;

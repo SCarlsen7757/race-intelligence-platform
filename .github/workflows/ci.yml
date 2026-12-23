@@ -49,7 +49,7 @@ jobs:
       # this writes on a Windows developer's machine does not register as a difference.
       - name: Verify the schema dumps match their migrations
         run: |
-          dotnet tool install --global dotnet-ef
+          dotnet tool restore
           stores=(
             "src/RaceIntelligence.Persistence.RaceRoom:RaceRoomDbContext:docs/raceroom-schema.sql"
             "src/RaceIntelligence.Identity:IdentityDbContext:docs/identity-schema.sql"
@@ -233,6 +233,12 @@ jobs:
             dockerfile: src/RaceIntelligence.Web/Dockerfile
           - service: ingest-api
             dockerfile: src/RaceIntelligence.Ingest.RaceRoom/Dockerfile
+            target: app
+          # The same Dockerfile's other target. Building only the last stage would leave the image
+          # that prepares the database as the one thing a deploy builds and CI never has.
+          - service: migrate
+            dockerfile: src/RaceIntelligence.Ingest.RaceRoom/Dockerfile
+            target: migrate
           - service: read-api
             dockerfile: src/RaceIntelligence.Read.RaceRoom/Dockerfile
           - service: dashboard
@@ -250,6 +256,7 @@ jobs:
         with:
           context: .
           file: ${{ matrix.dockerfile }}
+          target: ${{ matrix.target }}
           push: false
           load: ${{ matrix.service == 'dashboard' }}
           tags: ci-${{ matrix.service }}:test

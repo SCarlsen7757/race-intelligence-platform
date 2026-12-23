@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Persistence.Core.Repositories;
 using RaceIntelligence.Read.Api.Shared;
 

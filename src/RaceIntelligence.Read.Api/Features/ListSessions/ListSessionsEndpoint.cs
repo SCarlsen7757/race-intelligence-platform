@@ -1,4 +1,4 @@
-using RaceIntelligence.Persistence.Core.Repositories;
+using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Read.Api.Shared;
 
 namespace RaceIntelligence.Read.Api.Features.ListSessions;
@@ -35,9 +35,9 @@ internal static class ListSessionsEndpoint
         SessionCursor? cursor = before is { } time ? new(time.ToUniversalTime(), beforeId) : null;
         int take = limit ?? DefaultLimit;
         var rows = await sessions.ListAsync(take + 1, cursor, ct).ConfigureAwait(false);
-        var last = rows.Count > take ? rows[take - 1].Session : null;
+        var last = rows.Count > take ? rows[take - 1] : null;
 
         return Results.Ok(new SessionPageResponse(
-            [.. rows.Take(take).Select(r => r.ToResponse())], last?.StartedAt, last?.Id));
+            [.. rows.Take(take).Select(r => r.ToResponse())], last?.StartedAtUtc, last?.SessionId));
     }
 }

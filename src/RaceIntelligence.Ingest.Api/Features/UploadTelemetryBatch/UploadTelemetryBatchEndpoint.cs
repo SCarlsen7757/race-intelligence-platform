@@ -1,10 +1,9 @@
 using MessagePack;
 using Microsoft.AspNetCore.Http.Features;
-using Microsoft.EntityFrameworkCore;
+using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Ingest.Api.Shared;
 using RaceIntelligence.Ingest.Contracts;
 using RaceIntelligence.Ingest.Contracts.Telemetry;
-using RaceIntelligence.Persistence.Core;
 using RaceIntelligence.Persistence.Core.Bulk;
 
 namespace RaceIntelligence.Ingest.Api.Features.UploadTelemetryBatch;
@@ -25,7 +24,7 @@ internal static class UploadTelemetryBatchEndpoint
     private static async Task<IResult> HandleBatchAsync(
         Guid id,
         HttpContext context,
-        TelemetryDbContext db,
+        ISessionReader sessions,
         ITelemetryWriter writer,
         CancellationToken ct)
     {
@@ -75,8 +74,7 @@ internal static class UploadTelemetryBatchEndpoint
                 detail: $"Route session id '{id}' does not match batch session id '{batch.SessionId}'.");
         }
 
-        var sessionExists = await db.Sessions.AnyAsync(s => s.Id == id, ct).ConfigureAwait(false);
-        if (!sessionExists)
+        if (!await sessions.ExistsAsync(id, ct).ConfigureAwait(false))
         {
             return ProblemResults.SessionNotFound(id);
         }
