@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { largestLosses, type LossOptions } from './losses';
 
-const OPTIONS: LossOptions = { count: 3, minimumSeconds: 0.03, rate: 0.5, smoothing: 11 };
+const OPTIONS: LossOptions = {
+  count: 3,
+  minimumSeconds: 0.03,
+  rate: 0.5,
+  longest: 0.2,
+  smoothing: 11,
+};
 const POINTS = 1001;
 
 /** A delta curve that loses the given seconds evenly between two grid positions. */
@@ -48,6 +54,16 @@ describe('largestLosses', () => {
     for (const loss of losses) {
       expect(loss.to < 440 || loss.from >= 460).toBe(true);
     }
+  });
+
+  it('finds the worst part of a lap that is slow nearly everywhere', () => {
+    const losses = largestLosses(delta([100, 900, 1], [500, 560, 0.3]), OPTIONS);
+
+    for (const loss of losses) {
+      expect(loss.to - loss.from).toBeLessThanOrEqual(200);
+    }
+    expect(losses[0]!.from).toBeLessThanOrEqual(505);
+    expect(losses[0]!.to).toBeGreaterThanOrEqual(555);
   });
 
   it('ignores noise the size of the sampling', () => {

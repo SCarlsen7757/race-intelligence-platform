@@ -11,6 +11,8 @@ export interface LossOptions {
   readonly minimumSeconds: number;
   /** How much a stretch has to lose per lap fraction before it is worth including more of it. */
   readonly rate: number;
+  /** The longest stretch to mark, as a lap fraction. A lap that is slow everywhere has no one place. */
+  readonly longest: number;
   /** Width of the smoothing, in grid steps. */
   readonly smoothing: number;
 }
@@ -42,7 +44,8 @@ function smooth(values: Float64Array, width: number): Float64Array {
  * The stretches where the most time was lost, largest first.
  *
  * Each is the stretch with the largest loss after charging `rate` for its length, which is what keeps
- * it from growing over parts where nothing happens. They never overlap and never cross missing data.
+ * it from growing over parts where nothing happens. They never overlap, never cross missing data and are
+ * never longer than `longest`.
  */
 export function largestLosses(delta: Float64Array, options: LossOptions): Loss[] {
   const smoothed = smooth(delta, options.smoothing);
@@ -51,30 +54,28 @@ export function largestLosses(delta: Float64Array, options: LossOptions): Loss[]
     { length: steps },
     (_, i) => smoothed[i + 1]! - smoothed[i]! - options.rate / steps,
   );
+  const longest = Math.max(1, Math.round(options.longest * steps));
   const losses: Loss[] = [];
 
   while (losses.length < options.count) {
     let best = 0;
     let from = -1;
     let to = -1;
-    let sum = 0;
-    let start = 0;
 
-    for (let i = 0; i < steps; i++) {
-      if (Number.isNaN(gain[i]!)) {
-        sum = 0;
-        start = i + 1;
-        continue;
-      }
+    for (let start = 0; start < steps; start++) {
+      let sum = 0;
+      for (let i = start; i < Math.min(steps, start + longest); i++) {
+        sum += gain[i]!;
+        // Also stops at missing data. A stretch that has won time back starts better further on.
+        if (!(sum > 0)) {
+          break;
+        }
 
-      sum += gain[i]!;
-      if (sum <= 0) {
-        sum = 0;
-        start = i + 1;
-      } else if (sum > best) {
-        best = sum;
-        from = start;
-        to = i + 1;
+        if (sum > best) {
+          best = sum;
+          from = start;
+          to = i + 1;
+        }
       }
     }
 
