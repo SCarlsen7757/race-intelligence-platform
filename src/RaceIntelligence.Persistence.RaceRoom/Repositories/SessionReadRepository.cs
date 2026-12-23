@@ -15,9 +15,15 @@ public sealed class SessionReadRepository(RaceRoomDbContext db) : ISessionReader
     public async Task<IReadOnlyList<StoredSession>> ListAsync(
         int limit,
         SessionCursor? before,
+        Guid? layoutId,
         CancellationToken ct)
     {
         var query = db.Sessions.AsNoTracking();
+
+        if (layoutId is { } layout)
+        {
+            query = query.Where(s => s.TrackLayoutId == layout);
+        }
 
         if (before is { } cursor)
         {

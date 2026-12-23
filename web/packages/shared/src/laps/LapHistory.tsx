@@ -93,7 +93,7 @@ export function LapHistory({ laps, truncated, sessionBests, layoutLengthMeters }
       {truncated && (
         // Said out loud rather than shown as a shorter list, because a race engineer counting
         // stints off this table would otherwise silently miscount the opening one.
-        <p className="laps__note">Earliest laps dropped — showing the most recent only.</p>
+        <p className="laps__note">Older laps not shown</p>
       )}
 
       {invalidCount > 0 && (
@@ -101,8 +101,7 @@ export function LapHistory({ laps, truncated, sessionBests, layoutLengthMeters }
         // question asked of a stint constantly, and answering it by eye means counting strikethroughs
         // down a table that may be forty rows long.
         <p className="laps__note">
-          {invalidCount} of {laps.length} lap{laps.length === 1 ? '' : 's'} invalidated by the
-          simulator.
+          {invalidCount} of {laps.length} not valid
         </p>
       )}
 

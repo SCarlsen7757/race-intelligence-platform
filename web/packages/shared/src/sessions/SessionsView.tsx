@@ -26,7 +26,7 @@ export function SessionsView() {
   }, [connection]);
 
   return (
-    <Page title="Sessions" details={name} back={false} live>
+    <Page title="Sessions" details={name} back={false} guide="sessions" live>
       <div className="sessions">
         <LiveSessions rooms={rooms} connected={connected} />
         <StoredSessions />

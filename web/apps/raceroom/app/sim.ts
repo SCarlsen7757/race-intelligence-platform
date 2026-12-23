@@ -1,6 +1,6 @@
 import type { SimDefinition } from '@race-intelligence/shared/sim/sim.ts';
 import { DEFAULT_WALL, PANELS } from './catalogue';
-import { LAP_CHART_CHANNELS, StoredLapChart } from './history/StoredLapChart';
+import { STORED_LAPS } from './laps/storedLaps';
 
 /** RaceRoom, as the shared code sees it. */
 export const RACEROOM: SimDefinition = {
@@ -11,5 +11,5 @@ export const RACEROOM: SimDefinition = {
   // RaceRoom's own `session_type` codes, where 0 is practice.
   sessionTypeNames: ['Practice', 'Qualifying', 'Race', 'Warmup'],
   raceSessionType: 2,
-  lapChart: { channels: LAP_CHART_CHANNELS, component: StoredLapChart },
+  laps: STORED_LAPS,
 };

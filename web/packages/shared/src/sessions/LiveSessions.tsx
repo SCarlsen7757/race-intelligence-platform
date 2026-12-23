@@ -22,11 +22,7 @@ export function LiveSessions({ rooms, connected }: LiveSessionsProps) {
     <section aria-labelledby="live-sessions">
       <h2 id="live-sessions">Live now</h2>
       {rooms.length === 0 ? (
-        <p>
-          {connected
-            ? 'Nobody is driving. A session appears here when a driver starts the collector.'
-            : 'Waiting for the live service.'}
-        </p>
+        <p>{connected ? 'Nobody is driving' : 'Waiting for the live service'}</p>
       ) : (
         <table className="sessions__table">
           <thead>
@@ -59,7 +55,7 @@ export function LiveSessions({ rooms, connected }: LiveSessionsProps) {
                 <td>
                   {/* The hub keeps the session for a moment, so that a driver can come back to it. */}
                   {room.publishers.length === 0
-                    ? 'Nobody. It closes soon.'
+                    ? 'Nobody'
                     : room.publishers
                         .map((publisher) => publisher.driverName ?? publisher.clientName)
                         .join(', ')}

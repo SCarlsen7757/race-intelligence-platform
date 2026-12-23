@@ -102,7 +102,7 @@ describe('LiveSessions', () => {
   it('says when nobody sends data from a session', async () => {
     await renderList([room({ publishers: [] })]);
 
-    expect(screen.getByText(/Nobody. It closes soon/)).toBeDefined();
+    expect(screen.getByText('Nobody')).toBeDefined();
   });
 
   it('distinguishes an empty hub from a disconnected dashboard', async () => {

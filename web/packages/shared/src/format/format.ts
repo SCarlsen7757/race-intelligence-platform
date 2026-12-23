@@ -36,6 +36,12 @@ export function formatGap(ms: number | null | undefined): string {
   return `${seconds >= 0 ? '+' : ''}${seconds.toFixed(3)}`;
 }
 
+/** A difference with its sign, which the colour beside it must never be alone in saying. */
+export function formatSigned(value: number, decimals: number): string {
+  const size = Math.abs(value).toFixed(decimals);
+  return `${value < 0 && Number(size) !== 0 ? '\u2212' : '+'}${size}`;
+}
+
 /** A sector split, shown in seconds — nobody reads a sector as minutes. */
 export function formatSector(ms: number | null | undefined): string {
   return isMissing(ms) || ms < 0 ? NOT_REPORTED : (ms / 1000).toFixed(3);

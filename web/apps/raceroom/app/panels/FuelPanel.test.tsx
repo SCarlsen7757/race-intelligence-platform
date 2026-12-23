@@ -144,7 +144,7 @@ describe('the fuel panel', () => {
   it('says so before any lap has reported fuel use', () => {
     const view = renderFuel([]);
 
-    expect(view.getByText(/No completed lap has reported fuel use/)).toBeTruthy();
+    expect(view.getByText(/No fuel use yet/)).toBeTruthy();
   });
 
   it('shows the burn rate the stint has actually run at', () => {
@@ -161,7 +161,7 @@ describe('the fuel panel', () => {
   it('states the assumption behind the rate', () => {
     const view = renderFuel([60, 57, 54]);
 
-    expect(view.getByText(/Assumes the next laps burn what the last 2 did/)).toBeTruthy();
+    expect(view.getByText(/Average of 2 laps/)).toBeTruthy();
   });
 
   /**
@@ -178,7 +178,7 @@ describe('the fuel panel', () => {
     });
 
     expect(await view.findByText('+8.0')).toBeTruthy();
-    expect(view.getByText(/10 laps left to run/)).toBeTruthy();
+    expect(view.getByText(/10 left to run/)).toBeTruthy();
   });
 
   /** The sign is the decision: 18 laps in the tank against 25 still to run is a stop, planned or not. */
@@ -195,14 +195,14 @@ describe('the fuel panel', () => {
    * A timed race has no knowable lap count from this wire, and inventing one is exactly the guess
    * this panel refuses to make.
    */
-  it('shows no margin in a timed race, and says why', () => {
+  it('shows no margin in a timed race', () => {
     const view = renderFuel([60, 57, 54], {
       raceLength: { durationSeconds: 3_600, unit: 'Time' },
       completedLaps: 2,
     });
 
     expect(view.queryByText('laps margin')).toBeNull();
-    expect(view.getByText(/only known in a lap race/)).toBeTruthy();
+    expect(view.queryByText(/left to run/)).toBeNull();
   });
 });
 

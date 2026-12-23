@@ -1,4 +1,12 @@
 @import '@race-intelligence/shared/ui/styles.css';
 @import '@race-intelligence/shared/sessions/sessions.css';
+@import '@race-intelligence/shared/compare/compare.css';
+@import '@race-intelligence/shared/guide/guide.css';
 @import '@race-intelligence/shared/ui/legacy.css';
 @import './panels/panels.css';
+
+/* RaceRoom's channels. Each colour is only used in the channel's own row. */
+:root {
+  --brake: #e5405a;
+  --throttle: #4cc38a;
+}

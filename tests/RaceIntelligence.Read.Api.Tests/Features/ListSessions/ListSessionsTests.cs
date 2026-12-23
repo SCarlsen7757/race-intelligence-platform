@@ -81,6 +81,23 @@ public sealed class ListSessionsTests(ReadAppFixture fixture)
     }
 
     [Fact]
+    public async Task a_layout_leaves_out_sessions_driven_elsewhere()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
+
+        var here = await new Seed(fixture).SessionAsync();
+        var all = await fixture.ReadClient.GetFromJsonAsync<SessionPageResponse>("/api/v1/sessions?limit=200");
+        var layout = all.ShouldNotBeNull().Sessions.Single(s => s.SessionId == here).LayoutId.ShouldNotBeNull();
+
+        var same = await fixture.ReadClient.GetFromJsonAsync<SessionPageResponse>($"/api/v1/sessions?limit=200&layoutId={layout}");
+        same.ShouldNotBeNull().Sessions.Select(s => s.SessionId).ShouldContain(here);
+        same.Sessions.ShouldAllBe(s => s.LayoutId == layout);
+
+        var other = await fixture.ReadClient.GetFromJsonAsync<SessionPageResponse>($"/api/v1/sessions?layoutId={Guid.CreateVersion7()}");
+        other.ShouldNotBeNull().Sessions.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task a_cursor_id_requires_a_timestamp()
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");

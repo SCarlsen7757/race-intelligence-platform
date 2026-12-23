@@ -16,6 +16,10 @@ chart.
 - **One font, Archivo**, narrower in tables. Its digits are equally wide, so numbers that change do
   not move. It is served by the app itself.
 - **Dark only.** One set of colours to keep right, and one to extend.
+- **No helper text.** The screens are for a trained race engineer, so they show data and nothing else.
+  What needs explaining is explained on the guide page, which every screen links to. A game's own rows,
+  measurements and panels bring their explanation with them as `about`. What went wrong and what is
+  missing still belong on the screen, in as few words as possible.
 - **It says what is wrong, not that all is well.** A lost connection is written on the page. A working
   one has no mark.
 
@@ -35,6 +39,15 @@ chart.
 - The selected lap is a solid line and the reference is dashed. Both are labelled with their lap.
 - Missing data is a gap, never zero. Old data is marked as old.
 - No generated advice. The screen shows measurements, and people decide why.
+
+## Comparing laps
+
+- Laps are compared at the same place on the track, never at the same time or sample.
+- Distance goes across, from the start line to the finish, in every row and every strip. One cursor and one
+  marked part go through all of them.
+- At most three losses are marked, and only what is large enough to look into.
+- The address says which laps and which part are shown, so a link shows the same to somebody else.
+- Everything the mouse can do, the keyboard can do.
 
 ## Until the pit wall is gone
 

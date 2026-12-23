@@ -104,7 +104,7 @@ export function StoredSessions() {
 
 function StoredTables({ sessions }: { sessions: readonly StoredSession[] }) {
   if (sessions.length === 0) {
-    return <p>Nothing is stored yet. A session appears here when a collector has uploaded it.</p>;
+    return <p>None</p>;
   }
 
   const driven = sessions.filter((session) => session.lapCount > 0);
@@ -236,7 +236,7 @@ function DriverName({ session }: { session: StoredSession }) {
       {/* The name used in that session, and not one the driver has changed to since. */}
       {session.playerName ?? session.driverName ?? 'Unknown driver'}
       {session.driverMismatch && (
-        <span className="sessions__note"> with an account that is not linked to the uploader</span>
+        <span className="sessions__note"> (account not linked to the uploader)</span>
       )}
     </>
   );

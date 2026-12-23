@@ -243,6 +243,7 @@ export const PANELS = definePanels([
     // simulator had to remember to set for a chart that needs nothing special.
     id: 'lap-delta',
     title: 'Lap delta',
+    about: 'Seconds behind the best lap seen so far. Above the line is time lost.',
     scope: 'driver',
     requires: [],
     component: withStore(LapDelta),
@@ -262,6 +263,8 @@ export const PANELS = definePanels([
     // question every simulator can answer on a flag every future connector had to remember.
     id: 'fuel',
     title: 'Fuel',
+    about:
+      'Laps left if the car keeps using what it did on average. The margin is laps left minus laps to run, which is only known in a race over a number of laps.',
     scope: 'driver',
     requires: [],
     component: withStore(FuelPanel),

@@ -20,7 +20,8 @@ internal static class ListSessionsEndpoint
         CancellationToken ct,
         int? limit = null,
         DateTimeOffset? before = null,
-        Guid? beforeId = null)
+        Guid? beforeId = null,
+        Guid? layoutId = null)
     {
         if (limit is { } requested && (requested < 1 || requested > MaxLimit))
         {
@@ -34,7 +35,7 @@ internal static class ListSessionsEndpoint
 
         SessionCursor? cursor = before is { } time ? new(time.ToUniversalTime(), beforeId) : null;
         int take = limit ?? DefaultLimit;
-        var rows = await sessions.ListAsync(take + 1, cursor, ct).ConfigureAwait(false);
+        var rows = await sessions.ListAsync(take + 1, cursor, layoutId, ct).ConfigureAwait(false);
         var last = rows.Count > take ? rows[take - 1] : null;
 
         return Results.Ok(new SessionPageResponse(

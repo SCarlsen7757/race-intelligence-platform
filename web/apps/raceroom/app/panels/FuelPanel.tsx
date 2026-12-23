@@ -228,11 +228,9 @@ export function FuelPanel({ store, driverKey }: SimPanelProps) {
 
       <p className="fuel__basis">
         {derived.lapsMeasured === 0
-          ? 'No completed lap has reported fuel use yet.'
-          : `Assumes the next laps burn what the last ${derived.lapsMeasured} did.${
-              lapsRemaining === null
-                ? ' No margin: the laps left to run are only known in a lap race.'
-                : ` ${lapsRemaining} ${lapsRemaining === 1 ? 'lap' : 'laps'} left to run.`
+          ? 'No fuel use yet'
+          : `Average of ${derived.lapsMeasured} ${derived.lapsMeasured === 1 ? 'lap' : 'laps'}${
+              lapsRemaining === null ? '' : `, ${lapsRemaining} left to run`
             }`}
       </p>
     </div>

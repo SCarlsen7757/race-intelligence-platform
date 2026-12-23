@@ -1,5 +1,5 @@
-import { createContext, useContext, type ComponentType } from 'react';
-import type { StoredSample } from '../history/contracts';
+import { createContext, useContext } from 'react';
+import type { SimLaps } from '../compare/simLaps';
 import type { SimPanel } from '../wall/catalogue';
 
 /**
@@ -25,11 +25,8 @@ export interface SimDefinition {
   sessionTypeNames: readonly string[];
   /** The raw session type that is a race. */
   raceSessionType: number;
-  /** The chart of one stored lap, and the channels whoever loads its samples has to ask for. */
-  lapChart: {
-    channels: readonly string[];
-    component: ComponentType<{ samples: readonly StoredSample[] }>;
-  };
+  /** What its laps are made of, for the screen that compares them. */
+  laps: SimLaps;
 }
 
 export const SimContext = createContext<SimDefinition | null>(null);

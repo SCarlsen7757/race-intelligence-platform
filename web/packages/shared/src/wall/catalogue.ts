@@ -124,6 +124,8 @@ export function minSizeFor(defaultSize: WidgetSize): WidgetSize {
 interface WidgetBase {
   id: string;
   title: string;
+  /** For the guide, when the title does not say it all. */
+  about?: string;
   /** Optional visual stack shared with related panels (for example tyre channels). */
   group?: {
     id: string;

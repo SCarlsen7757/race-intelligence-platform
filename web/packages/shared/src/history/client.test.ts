@@ -1,12 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_READ_URL } from './readUrlBuild';
-import {
-  fetchLapTelemetry,
-  fetchLapsTelemetry,
-  fetchSession,
-  fetchSessions,
-  ReadApiError,
-} from './client';
+import { fetchLapsTelemetry, fetchSession, fetchSessions, ReadApiError } from './client';
 import { stubFetch, type FetchStub } from '../testing/stubFetch';
 
 const CHANNELS = ['throttle', 'brake'];
@@ -26,6 +20,14 @@ describe('the read API client', () => {
 
     // The two origins are genuinely different services; a history fetch aimed at the hub gets a 404.
     expect(stub.requested).toEqual(['/api/v1/sessions']);
+  });
+
+  it('can ask for one layout only', async () => {
+    stub = stubFetch({ '/api/v1/sessions?limit=5&layoutId=xyz': { body: { sessions: [] } } });
+
+    await fetchSessions({ limit: 5, layoutId: 'xyz' });
+
+    expect(stub.requested).toEqual(['/api/v1/sessions?limit=5&layoutId=xyz']);
   });
 
   it('sends limit and before only when asked for them', async () => {
@@ -62,37 +64,7 @@ describe('the read API client', () => {
     expect(stub.requested).toEqual(['/api/v1/sessions', next]);
   });
 
-  it('asks for the laps it was given, keyed back by lap', async () => {
-    stub = stubFetch({
-      '/api/v1/sessions/abc/telemetry?lap=3&channels=throttle,brake': {
-        body: { sessionId: 'abc', laps: [{ lapNumber: 3, samples: [] }] },
-      },
-    });
-
-    const telemetry = await fetchLapTelemetry('abc', 3, CHANNELS);
-
-    expect(telemetry).toEqual({ lapNumber: 3, samples: [] });
-  });
-
-  it.each([
-    { sessionId: 'other', laps: [{ lapNumber: 3, samples: [] }] },
-    { sessionId: 'abc', laps: [] },
-    { sessionId: 'abc', laps: [{ lapNumber: 4, samples: [] }] },
-    {
-      sessionId: 'abc',
-      laps: [
-        { lapNumber: 3, samples: [] },
-        { lapNumber: 4, samples: [] },
-      ],
-    },
-    { sessionId: 'abc', laps: [{ lapNumber: 3 }] },
-  ])('rejects mismatched telemetry %o', async (body) => {
-    stub = stubFetch({ '/api/v1/sessions/abc/telemetry?lap=3&channels=throttle,brake': { body } });
-
-    await expect(fetchLapTelemetry('abc', 3, CHANNELS)).rejects.toThrow(/telemetry/i);
-  });
-
-  it('passes cancellation through the single-lap wrapper', async () => {
+  it('can be cancelled', async () => {
     const controller = new AbortController();
     controller.abort();
     const request = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_, init) => {
@@ -100,7 +72,9 @@ describe('the read API client', () => {
       throw new Error('Missing cancellation');
     });
     try {
-      await expect(fetchLapTelemetry('abc', 3, CHANNELS, controller.signal)).rejects.toMatchObject({
+      await expect(
+        fetchLapsTelemetry('abc', [3], CHANNELS, controller.signal),
+      ).rejects.toMatchObject({
         name: 'AbortError',
       });
     } finally {
@@ -114,8 +88,8 @@ describe('the read API client', () => {
         body: {
           sessionId: 'abc',
           laps: [
-            { lapNumber: 3, samples: [] },
-            { lapNumber: 5, samples: [] },
+            { lapNumber: 3, sampleCount: 0, channels: {} },
+            { lapNumber: 5, sampleCount: 0, channels: {} },
           ],
         },
       },
@@ -142,7 +116,7 @@ describe('the read API client', () => {
 
     // The server writes these to be shown. Replacing them with "request failed" throws away the
     // only sentence that explains what to do next.
-    await expect(fetchLapTelemetry('abc', 3, CHANNELS)).rejects.toThrow(/41000 samples/);
+    await expect(fetchLapsTelemetry('abc', [3], CHANNELS)).rejects.toThrow(/41000 samples/);
   });
 
   it('marks a 404 so a caller can tell "no such session" from "service down"', async () => {
