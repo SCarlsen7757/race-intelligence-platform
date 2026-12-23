@@ -120,6 +120,8 @@ export interface SlowFrame {
   sample: RaceRoomSample;
   /** The tyre and brake bands in force, one per corner. Constant for a compound, hence not on the sample. */
   operatingWindows: OperatingWindowRow[];
+  /** What is left of a session that ends on the clock. Absent when it ends on laps. */
+  clock?: { secondsRemaining: number; extraLap: boolean };
 }
 
 /**

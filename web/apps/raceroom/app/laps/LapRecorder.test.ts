@@ -1,0 +1,147 @@
+import { createTrack } from '@race-intelligence/shared/compare/track.ts';
+import { lapTrace } from '@race-intelligence/shared/compare/lapTrace.ts';
+import { drive, type DrivenLap } from '@race-intelligence/shared/testing/drive.ts';
+import { describe, expect, it } from 'vitest';
+import type { FocusFrame } from '../telemetry/contracts';
+import { LapRecorder, type RecordedLap } from './LapRecorder';
+import { STORED_LAPS } from './storedLaps';
+
+const track = createTrack(2000);
+
+/** What a collector sends while these laps are driven. The first is lap 1. */
+function frames(laps: readonly DrivenLap[]): FocusFrame[] {
+  return drive(laps, (clock, place) => ({ clock, place })).flatMap(({ lapNumber, channels }) =>
+    channels.clock!.map((clock, i) => ({
+      driverKey: 'id:1',
+      capturedAtUtc: '2026-01-01T12:00:00Z',
+      simulationTime: clock as number,
+      trackPositionFraction: channels.place![i] as number,
+      lapNumber,
+      sector: 1,
+      speedMetersPerSecond: 50,
+      brake: 0.5,
+      steering: 0,
+      engineRpm: 7000,
+      fuelLeftLiters: 40,
+      brakePressureKiloNewtons: [],
+    })),
+  );
+}
+
+const records = (...laps: readonly (readonly [number, number, boolean?])[]) =>
+  laps.map(([lapNumber, seconds, valid = true]) => ({
+    lapNumber,
+    lapTimeMs: seconds * 1000,
+    sectorMs: [],
+    valid,
+  }));
+
+const trace = (recorded: RecordedLap) =>
+  lapTrace(STORED_LAPS, track, recorded.lap, recorded.before, recorded.after)!;
+
+const drivenBy = (recorder: LapRecorder, sent: readonly FocusFrame[]) =>
+  sent.forEach((frame) => recorder.push(frame));
+
+describe('LapRecorder', () => {
+  const laps = [{ seconds: 10 }, { seconds: 12 }, { seconds: 11 }, { seconds: 11.5 }];
+  const times = records([1, 10], [2, 12], [3, 11]);
+
+  it('keeps the fastest lap that was seen from line to line', () => {
+    const recorder = new LapRecorder();
+    for (const frame of frames(laps)) {
+      recorder.push(frame);
+      recorder.settle(times.filter(({ lapNumber }) => lapNumber < frame.lapNumber));
+    }
+
+    // Lap 1 was faster, but nobody saw it cross the line.
+    expect(recorder.best!.recorded.lap.lapNumber).toBe(3);
+    const best = trace(recorder.best!.recorded);
+    expect(best.complete).toBe(true);
+    expect(best.elapsed.at(-1)).toBeCloseTo(11, 2);
+    expect(best.values.speed![500]).toBeCloseTo(180);
+    expect(best.values.brake![500]).toBeCloseTo(50);
+  });
+
+  it('waits for the lap time when the samples come first', () => {
+    const recorder = new LapRecorder();
+    const sent = frames(laps.slice(0, 3));
+    drivenBy(recorder, sent);
+    expect(recorder.best).toBeNull();
+
+    recorder.settle(times);
+    expect(recorder.best!.recorded.lap.lapNumber).toBe(2);
+  });
+
+  it('leaves out a lap that was not valid, but not one nobody judged', () => {
+    const invalid = new LapRecorder();
+    drivenBy(invalid, frames(laps.slice(0, 3)));
+    invalid.settle(records([2, 12, false]));
+    expect(invalid.best).toBeNull();
+
+    const unknown = new LapRecorder();
+    drivenBy(unknown, frames(laps.slice(0, 3)));
+    unknown.settle([{ lapNumber: 2, lapTimeMs: 12_000, sectorMs: [] }]);
+    expect(unknown.best).not.toBeNull();
+  });
+
+  it('leaves out a lap with a hole in it', () => {
+    const recorder = new LapRecorder();
+    const all = frames(laps.slice(0, 3));
+    drivenBy(
+      recorder,
+      all.filter(
+        ({ lapNumber, trackPositionFraction: at }) => lapNumber !== 2 || at! < 0.4 || at! > 0.5,
+      ),
+    );
+    recorder.settle(times);
+
+    expect(recorder.best).toBeNull();
+  });
+
+  it('shows the running lap from the line, and says when it was joined part-way', () => {
+    const recorder = new LapRecorder();
+    const sent = frames(laps.slice(0, 2)).filter(
+      ({ lapNumber, trackPositionFraction: at }) => lapNumber === 1 || at! < 0.5,
+    );
+    drivenBy(recorder, sent.slice(100, 300));
+    expect(trace(recorder.running!).started).toBe(false);
+
+    drivenBy(recorder, sent.slice(300));
+    const running = trace(recorder.running!);
+    expect(running.started).toBe(true);
+    expect(running.elapsed[0]).toBe(0);
+    expect(running.elapsed[250]).toBeCloseTo(3, 1);
+    expect(running.elapsed[700]).toBeNaN();
+  });
+
+  it('keeps the best lap when the stream stops, and starts the running lap again', () => {
+    const recorder = new LapRecorder();
+    drivenBy(recorder, frames(laps.slice(0, 3)));
+    recorder.settle(times);
+    recorder.stop();
+
+    expect(recorder.running).toBeNull();
+    expect(recorder.best).not.toBeNull();
+  });
+
+  it('does not give a lap the time of the same lap in an earlier run', () => {
+    const recorder = new LapRecorder();
+    drivenBy(recorder, frames(laps.slice(0, 3)));
+    recorder.settle(records([2, 12]));
+    const { best } = recorder;
+
+    drivenBy(recorder, frames([{ seconds: 14 }, { seconds: 14 }, { seconds: 14 }]));
+    recorder.settle(records([2, 14]));
+    expect(recorder.best).toBe(best);
+  });
+
+  it('stops growing when a car is parked', () => {
+    const recorder = new LapRecorder();
+    const [frame] = frames([{ seconds: 1 }]);
+    for (let i = 0; i < 40_000; i++) {
+      recorder.push({ ...frame!, simulationTime: i / 60 });
+    }
+
+    expect(recorder.running!.lap.sampleCount).toBe(36_000);
+  });
+});

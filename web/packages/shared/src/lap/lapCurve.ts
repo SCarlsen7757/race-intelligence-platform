@@ -19,6 +19,8 @@ export interface LapCurve {
   readonly elapsed: Float64Array;
   /** Where each point is in the samples it came from, so a channel can be read at the same place. */
   readonly sample: Int32Array;
+  /** Whether the moment on the start line is known, so that `elapsed` counts from there. */
+  readonly started: boolean;
   /** Line to line, or null when either crossing is unknown. */
   readonly duration: number | null;
 }
@@ -123,6 +125,7 @@ export function lapCurve(samples: LapSamples): LapCurve | null {
     fraction: Float64Array.from(kept, (i) => fraction[i]!),
     elapsed: Float64Array.from(kept, (i) => time[i]! - origin),
     sample: Int32Array.from(kept),
+    started: start !== null,
     duration: start === null || finish === null ? null : finish - start,
   };
 }
@@ -178,19 +181,21 @@ export function valueAt(
 
 /** Seconds since the start line at any point of the lap. Exact at the line itself, when it is known. */
 export function elapsedAt(curve: LapCurve, fraction: number): number {
-  if (curve.duration !== null) {
+  // Between the line and the nearest sample, the line is the other end.
+  if (curve.started) {
+    const first = curve.fraction[0]!;
     if (fraction <= 0) {
       return 0;
     }
 
-    if (fraction >= 1) {
-      return curve.duration;
-    }
-
-    // Between the line and the nearest sample, the line is the other end.
-    const first = curve.fraction[0]!;
     if (fraction < first) {
       return (curve.elapsed[0]! * fraction) / first;
+    }
+  }
+
+  if (curve.duration !== null) {
+    if (fraction >= 1) {
+      return curve.duration;
     }
 
     const end = curve.fraction.length - 1;

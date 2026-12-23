@@ -1,35 +1,41 @@
 import { useEffect, useRef } from 'react';
 
+type Draw = (context: CanvasRenderingContext2D, width: number, height: number) => void;
+
+function paint(element: HTMLCanvasElement, draw: Draw): void {
+  const { clientWidth: width, clientHeight: height } = element;
+  const context = element.getContext('2d');
+  if (context === null || width === 0) {
+    return;
+  }
+
+  const scale = window.devicePixelRatio;
+  element.width = Math.round(width * scale);
+  element.height = Math.round(height * scale);
+  context.scale(scale, scale);
+  draw(context, width, height);
+}
+
 /** Draws a canvas again whenever `draw` or its size changes. Keep `draw` the same between renders. */
-export function useCanvas(
-  draw: (context: CanvasRenderingContext2D, width: number, height: number) => void,
-) {
+export function useCanvas(draw: Draw) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const latest = useRef(draw);
+
+  useEffect(() => {
+    latest.current = draw;
+    paint(canvas.current!, draw);
+  }, [draw]);
 
   useEffect(() => {
     const element = canvas.current!;
-    const paint = () => {
-      const { clientWidth: width, clientHeight: height } = element;
-      const context = element.getContext('2d');
-      if (context === null || width === 0) {
-        return;
-      }
-
-      const scale = window.devicePixelRatio;
-      element.width = Math.round(width * scale);
-      element.height = Math.round(height * scale);
-      context.scale(scale, scale);
-      draw(context, width, height);
-    };
-
-    // Also reports the size it starts with.
-    const observer = new ResizeObserver(paint);
+    const again = () => paint(element, latest.current);
+    const observer = new ResizeObserver(again);
     observer.observe(element);
-    // The labels are measured and drawn, so they cannot change font by themselves.
-    void document.fonts?.ready.then(paint);
+    // The labels are drawn, so they cannot change font by themselves.
+    void document.fonts?.ready.then(again);
 
     return () => observer.disconnect();
-  }, [draw]);
+  }, []);
 
   return canvas;
 }

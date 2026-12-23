@@ -7,6 +7,7 @@ import type {
   SessionStateMessage,
   TowerSnapshotMessage,
 } from './contracts';
+import { RaceTracker, type RaceState } from '../race/RaceTracker';
 import { TraceBuffer } from './traceBuffer';
 
 /**
@@ -95,6 +96,10 @@ export class LiveStore {
   private rooms: LiveRoomSummary[] = [];
   private tower: TowerSnapshotMessage | null = null;
   private sessionState: SessionStateMessage | null = null;
+
+  private readonly raceTracker = new RaceTracker();
+  private race: RaceState | null = null;
+
   private lastError: LiveErrorMessage | null = null;
   private connected = false;
 
@@ -150,6 +155,8 @@ export class LiveStore {
   // returns the same object until something actually replaces it.
   getRooms = (): LiveRoomSummary[] => this.rooms;
   getTower = (): TowerSnapshotMessage | null => this.tower;
+  /** Who is where, worked out from the timing. */
+  getRace = (): RaceState | null => this.race;
   getSessionState = (): SessionStateMessage | null => this.sessionState;
   getLastError = (): LiveErrorMessage | null => this.lastError;
   getLapHistories = (): Readonly<Record<string, LapHistoryMessage>> => this.lapHistories;
@@ -213,6 +220,7 @@ export class LiveStore {
 
       case 'towerSnapshot':
         this.tower = message;
+        this.race = this.raceTracker.push(message);
         this.pushRaceSample(message);
         this.emit();
         break;
@@ -273,6 +281,8 @@ export class LiveStore {
     // A gap chart carrying the previous race's order into this one would be worse than an empty
     // chart, because nothing on it would look wrong.
     this.raceTraces.clear();
+    this.raceTracker.reset();
+    this.race = null;
     this.lastRaceSampleAtMs = Number.NEGATIVE_INFINITY;
 
     if (this.forgetVisible()) {

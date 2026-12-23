@@ -53,7 +53,10 @@ export function lapTrace(
   const first = curve.fraction[0]!;
   const last = curve.fraction[curve.fraction.length - 1]!;
   // The nearest sample to the line is a fraction of a metre away, so it stands for the line itself.
-  const known = (at: number): number => (complete ? Math.min(Math.max(at, first), last) : at);
+  const known = (at: number): number => {
+    const from = curve.started ? Math.max(at, first) : at;
+    return complete ? Math.min(from, last) : from;
+  };
   const read = (series: Readonly<Record<string, ArrayLike<number>>>, step: boolean) =>
     Object.entries(series).map(([name, values]) => {
       const points = Float64Array.from(curve.sample, (sample) => values[sample]!);
@@ -65,6 +68,7 @@ export function lapTrace(
 
   return {
     elapsed: Float64Array.from(track.grid, (at) => elapsedAt(curve, at)),
+    started: curve.started,
     complete,
     values: Object.fromEntries([...read(reading.lines, false), ...read(reading.steps, true)]),
   };
@@ -78,7 +82,7 @@ export function lapTrace(
  */
 export function timeLost(lap: LapTrace, reference: LapTrace): Float64Array {
   const lost = lap.elapsed.map((seconds, at) => seconds - reference.elapsed[at]!);
-  if (lap.complete && reference.complete) {
+  if (lap.started && reference.started) {
     return lost;
   }
 

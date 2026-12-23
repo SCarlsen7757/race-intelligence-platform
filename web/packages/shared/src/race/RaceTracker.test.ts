@@ -104,8 +104,8 @@ describe('gaps', () => {
     const [{ state } = { state: null! }] = follow(race);
 
     expect(secondsBehind(find(state, 'b'), find(state, 'a'))).toBeCloseTo(3, 1);
-    expect(gapAt(state.logs.get('a')!, state.logs.get('b')!, state.at - 2)).toBeCloseTo(3, 1);
-    expect(gapAt(state.logs.get('b')!, state.logs.get('a')!, state.at - 2)).toBeCloseTo(-3, 1);
+    expect(gapAt(state.logs.get('a')!, state.logs.get('b')!, state.at)).toBeCloseTo(3, 1);
+    expect(gapAt(state.logs.get('b')!, state.logs.get('a')!, state.at)).toBeCloseTo(-3, 1);
   });
 
   it('go on past a whole lap', () => {

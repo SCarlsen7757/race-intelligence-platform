@@ -15,7 +15,7 @@ import { carFrame } from '../testing/carFrame';
 const DRIVER = 'id:9';
 
 function summary(lapNumber: number, fuelUsedLiters: number | null): LapSummary {
-  return { lapNumber, fuelLeftLiters: null, fuelUsedLiters, lapTimeMs: 90_000 };
+  return { lapNumber, fuelLeftLiters: null, fuelUsedLiters, tyreWear: null, lapTimeMs: 90_000 };
 }
 
 function frame(lapNumber: number, fuelLeftLiters: number): CarFrameMessage {

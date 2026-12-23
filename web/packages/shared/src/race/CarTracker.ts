@@ -208,8 +208,14 @@ export class CarTracker {
   private write(): void {
     const { progress } = this;
     const { at, progress: places } = this.log;
-    if (progress === null || this.at - (at.at(-1) ?? -Infinity) < LOG_SECONDS) {
+    if (progress === null) {
       return;
+    }
+
+    // The newest place is always there, and takes the place of the one before it until a second has gone.
+    if (at.length > 1 && at.at(-1)! - at.at(-2)! < LOG_SECONDS) {
+      at.pop();
+      places.pop();
     }
 
     at.push(this.at);

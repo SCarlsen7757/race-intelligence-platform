@@ -17,6 +17,8 @@ export interface LapReading extends LapSamples {
 export interface LapTrace {
   /** Seconds since the start line. */
   readonly elapsed: Float64Array;
+  /** Whether the start line crossing is known, so that `elapsed` counts from there. */
+  readonly started: boolean;
   /** Whether both line crossings are known, so that the whole lap can be compared. */
   readonly complete: boolean;
   readonly values: Readonly<Record<string, Float32Array>>;
