@@ -138,7 +138,7 @@ services:
   dashboard:
     build:
       context: .
-      dockerfile: src/RaceIntelligence.Dashboard/Dockerfile
+      dockerfile: web/apps/raceroom/Dockerfile
     restart: unless-stopped
     environment:
       # Runtime, not build arguments: server.mjs reads these at startup and injects them into the

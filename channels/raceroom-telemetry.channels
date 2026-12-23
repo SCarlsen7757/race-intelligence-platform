@@ -2,10 +2,11 @@
 #
 # Everything downstream is generated from this file: the MessagePack DTO on the ingest wire, the
 # storage entity, its EF Core configuration, the bulk writer's column list AND the positional order
-# it writes them in, and the read API's channel allowlist. That last pair is the reason this file
-# exists. A binary COPY whose column list and write order disagree does not throw — it writes every
-# value into the wrong column and reports success. Generating both from one loop over one list makes
-# that mismatch unexpressible rather than merely tested for.
+# it writes them in, the read API's channel allowlist and the dashboard's TypeScript types. The bulk
+# writer's pair is the reason this file exists. A binary COPY whose column list and write order
+# disagree does not throw — it writes every value into the wrong column and reports success.
+# Generating both from one loop over one list makes that mismatch unexpressible rather than merely
+# tested for.
 #
 # Format, whitespace-separated:
 #

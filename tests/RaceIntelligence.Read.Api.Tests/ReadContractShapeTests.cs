@@ -27,8 +27,8 @@ namespace RaceIntelligence.Read.Api.Tests;
 /// </remarks>
 public sealed class ReadContractShapeTests
 {
-    /// <summary>The dashboard's hand-written mirror of these records.</summary>
-    private static string ContractsTypeScript()
+    /// <summary>One file of the RaceRoom app's telemetry folder.</summary>
+    private static string TypeScript(string fileName)
     {
         // Up from tests/<suite>/bin/<config>/<tfm> to the repository root. Brittle-looking and
         // deliberately not made clever: the alternative is copying the file into the build output,
@@ -36,9 +36,9 @@ public sealed class ReadContractShapeTests
         var path = Path.GetFullPath(Path.Combine(
             AppContext.BaseDirectory,
             "..", "..", "..", "..", "..",
-            "src", "RaceIntelligence.Dashboard", "app", "shared", "live", "contracts.ts"));
+            "web", "apps", "raceroom", "app", "telemetry", fileName));
 
-        File.Exists(path).ShouldBeTrue($"the dashboard's live contracts should be at {path}");
+        File.Exists(path).ShouldBeTrue($"the RaceRoom app should have {path}");
         return File.ReadAllText(path);
     }
 
@@ -97,18 +97,16 @@ public sealed class ReadContractShapeTests
     }
 
     /// <summary>
-    /// Every channel the dashboard types is one the manifest declares.
+    /// The dashboard's channel types are exactly the manifest's channels.
     /// </summary>
     /// <remarks>
-    /// The dashboard mirrors a subset of the manifest by hand — a wall does not draw a hundred and
-    /// seventy-five channels — so the check runs one way: a name typed there must exist here. A
-    /// rename in the manifest then fails this test rather than blanking a tile, which is the failure
-    /// this whole file exists to convert.
+    /// Two generators read the manifest, one for each language. CI checks that the TypeScript one has
+    /// been run; this checks that the two agree on how a per-wheel or per-tread line becomes names.
     /// </remarks>
     [Fact]
-    public void Every_channel_the_dashboard_names_is_one_the_manifest_declares()
+    public void The_dashboards_channels_are_the_manifests()
     {
-        var source = ContractsTypeScript();
+        var source = TypeScript("channels.gen.ts");
 
         var body = source[source.IndexOf("export interface RaceRoomSample {", StringComparison.Ordinal)..];
         body = body[..body.IndexOf("\n}", StringComparison.Ordinal)];
@@ -117,14 +115,7 @@ public sealed class ReadContractShapeTests
             .Select(match => match.Groups[1].Value)
             .ToList();
 
-        declared.Count.ShouldBeGreaterThan(40, "the dashboard should be typing the channels its widgets read");
-
-        foreach (var name in declared)
-        {
-            RaceRoomChannels.ByName.ShouldContainKey(
-                name,
-                $"'{name}' is typed in the dashboard but is not a channel the manifest declares");
-        }
+        declared.ShouldBe([.. RaceRoomChannels.All.Select(channel => channel.Name)]);
     }
 
     /// <summary>
@@ -145,6 +136,6 @@ public sealed class ReadContractShapeTests
 
         grip.ShouldBe(["tyre_grip_fl", "tyre_grip_fr", "tyre_grip_rl", "tyre_grip_rr"]);
 
-        ContractsTypeScript().ShouldContain("export const WHEELS = ['FL', 'FR', 'RL', 'RR'] as const;");
+        TypeScript("contracts.ts").ShouldContain("export const WHEELS = ['FL', 'FR', 'RL', 'RR'] as const;");
     }
 }

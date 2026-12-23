@@ -1,0 +1,1686 @@
+/*
+ * A dark palette, because this is read on a second monitor beside a running game and a white page
+ * beside a night race is genuinely unpleasant.
+ */
+
+:root {
+  /* GROUND is the near-neutral graphite ramp everything else is read against. It is neutral so that
+     no flag competes with it: the old blue-black ground sat a few degrees from --flag-pit, which is
+     why a car in the box read more weakly than a car with a penalty. Rule is for quiet hairlines;
+     edge is for structural outlines whose contrast must survive a future ground change. */
+  --bg: #0b0b0e;
+  --bg-raised: #16161c;
+  --bg-hover: #1e1e24;
+  --rule: #232a38;
+  --edge: #5b637c;
+  --text: #e6e9ef;
+  --text-muted: #8b93a7;
+
+  /* FLAGS are locked by sim-racing convention: purple for a session best and green for a personal
+     best let a race engineer read them without thinking. The --flag- prefix makes that lock hard
+     to miss; do not recolour one without renaming the meaning. */
+  --flag-session-best: #b388ff;
+  --flag-personal-best: #3ddc84;
+  --flag-invalid: #ff8a5c;
+  --flag-penalty: #ff5c5c;
+  --flag-pit: #5aa9ff;
+
+  /* CHROME belongs to the application rather than racing semantics, so restyling a control cannot
+     silently repaint a flag or telemetry channel. */
+  --accent: #a37bff;
+  --accent-fill: rgba(163, 123, 255, 0.1);
+  --status-live: #35c9d6;
+  /* Green for a control that is on — the telemetry mark on the row feeding the wall. Its own token
+     rather than --flag-personal-best, which is the same family and a different meaning: a flag is
+     the simulator telling you something about a lap, and this is the application telling you what
+     it is doing. Held a few degrees cooler than the flag so the two never read as one signal. */
+  --chrome-live: #34d17a;
+
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family:
+    'Segoe UI',
+    system-ui,
+    -apple-system,
+    sans-serif;
+  font-size: 14px;
+}
+
+/* Tabular figures everywhere a number changes in place — without them a lap time jitters
+   horizontally as digits change width, which is maddening to watch. */
+.time,
+.metric__value,
+.wheel-chart__number,
+.pedal-value__number,
+.damage__value,
+.incidents__count,
+.incidents__limit,
+.laps__number,
+.tower__laps,
+.tower__pos {
+  font-variant-numeric: tabular-nums;
+}
+
+/* One ring for every control on the page. The semantics were already right — rows are native
+   buttons carrying aria-expanded and aria-controls, not clickable divs — but a sighted keyboard
+   user tabbing a twenty-car tower saw whatever the browser defaults to on a near-black ground,
+   which is close to nothing. :where() so this carries no specificity and any component that needs
+   its own treatment simply states it.
+
+   Offset outwards, not inset. .driver-button and .link-button are padding: 0, so a negative offset
+   draws the ring across the glyphs it is supposed to be framing. The reason to reach for an inset
+   ring would be `overflow: hidden` on .tower clipping it, and measured against this stylesheet it
+   does not: the driver button's ring spans 46.0 to 77.0 inside a tower clipped at 16.0 to 79.0,
+   and the last column's ring ends 6px short of the right edge. The row's own 5px cell padding is
+   what leaves the room.
+
+   Track map cars keep their bespoke rules below. They are SVG, and the focus target a user sees is
+   the dot, not the <g> that actually receives focus — which is why that group sets outline: none
+   on purpose. */
+:where(.link-button, .room, .driver-button, .focus-button, .wall__widget-grip):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.app__header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--bg-raised);
+}
+
+.app__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.app__breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.app__session {
+  color: var(--text-muted);
+}
+
+/* Capped and centred. The header stays full-bleed — it is chrome and belongs to the window — but
+   on a 3440px monitor an uncapped main spreads eleven timing columns across three thousand pixels,
+   joined by a row hairline that is deliberately near-invisible, and the eye cannot carry a row from
+   position to sector time. `.session__tower` scrolls the table inside its own box, so narrowing
+   this never gives the document a horizontal scrollbar. */
+.app__main {
+  flex: 1;
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 16px 20px;
+  /* Lets a route that fills the glass actually do so — without it a flex child refuses to shrink
+     below its content and `height: 100%` inside has nothing definite to resolve against. */
+  min-height: 0;
+}
+
+/*
+ * The cap comes off once the page has split.
+ *
+ * The 1600px above is there for the tower's sake, and the argument is sound: eleven timing columns
+ * spread across three thousand pixels, joined by a deliberately near-invisible row hairline, cannot
+ * be read across. But once a car is open the tower is confined to its own 560px column, so the
+ * thing the cap protects is already protected — and the cap is then only starving the wall, which
+ * is the one region that can always use more glass. It was capping it below the 2000px breakpoint
+ * the wall defines, so on an ultrawide the widest column count was unreachable.
+ *
+ * A browser without `:has()` keeps the cap, which is the safe way to be wrong.
+ */
+.app__main:has(.session--split) {
+  max-width: none;
+}
+
+/*
+ * A wall that fits the glass, rather than a document that scrolls.
+ *
+ * The pit wall is the page a race engineer does not look away from, and a page that scrolls as a
+ * whole cannot keep two things in front of them: reading down to P24 in the tower takes the wall
+ * with it. So once the page has split, the *page* stops scrolling and the regions inside it start —
+ * the tower scrolls its rows, the wall scrolls its tiles, and the chrome stays where it was put.
+ *
+ * Only above the split breakpoint. Below it `.session--split` is still one column with the wall
+ * stacked under the tower, and that genuinely is a document you read downwards; bounding it there
+ * would put the wall somewhere the user cannot reach.
+ *
+ * `100dvh` rather than `100vh` because a mobile browser's chrome counts, and a page that is exactly
+ * as tall as the viewport minus a toolbar that is not there is a page with a scrollbar for nothing.
+ */
+@media (min-width: 1400px) {
+  .app:has(.session--split) {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* A flex column rather than a plain block, so the session can be given *what is left* after the
+     breadcrumb above it rather than the whole of `.app__main`. `height: 100%` on the session was
+     the obvious way to write this and was wrong by exactly the height of that one line, which is
+     enough to push the track map off the bottom of the screen.
+
+     `min-height: 0` because a flex child's default `min-height: auto` refuses to shrink below its
+     content, which is the whole reason a bounded ancestor is otherwise ignored. */
+  .app:has(.session--split) .app__main {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+}
+
+.status {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.status::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.status--live::before {
+  background: var(--status-live);
+}
+
+.status--offline::before {
+  background: var(--flag-invalid);
+}
+
+.link-button {
+  background: none;
+  border: none;
+  color: var(--accent);
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+  text-decoration: none;
+}
+
+.link-button:hover {
+  text-decoration: underline;
+}
+
+/* Room list */
+
+.rooms {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  max-width: 900px;
+}
+
+.room {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 2fr 1.5fr 2fr auto;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  background: var(--bg-raised);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.room:hover {
+  background: var(--bg-hover);
+}
+
+.room__track {
+  display: flex;
+  flex-direction: column;
+}
+
+.room__name {
+  font-weight: 600;
+}
+
+.room__layout,
+.room__age,
+.room__drivers,
+.room__idle {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.room__meta,
+.room__publishers {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.publisher {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.publisher__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--status-live);
+}
+
+.pill {
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: var(--bg-hover);
+  border: 1px solid var(--rule);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.pill--muted {
+  color: var(--text-muted);
+}
+
+.pill--warn {
+  color: var(--flag-invalid);
+  border-color: var(--flag-invalid);
+}
+
+.pill--pit {
+  color: var(--flag-pit);
+  border-color: var(--flag-pit);
+}
+
+.pill--penalty {
+  color: var(--flag-penalty);
+  border-color: var(--flag-penalty);
+}
+
+/*
+ * A pill sitting inside a timing cell rather than in the state column: the INV marker beside a lap
+ * time. Smaller and quieter than a standalone pill — it is an annotation on the number next to it,
+ * not a column of its own — and never struck through, because the strikethrough belongs to the time
+ * and a struck "INV" is close to unreadable.
+ */
+.time .pill,
+.laps__table .pill {
+  margin-left: 6px;
+  padding: 1px 4px;
+  font-size: 10px;
+  text-decoration: none;
+  vertical-align: middle;
+}
+
+/*
+ * Present for a screen reader, absent on screen. Used for a column heading whose cells are empty on
+ * every ordinary row: the table still needs the header to be navigable, and showing it would put a
+ * permanent title over a permanently blank column.
+ */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/*
+ * The pit window banner.
+ *
+ * Full width above the tower, because the window applies to the whole field at once. The three
+ * states differ in their wording first — see `PitWindowBanner` — and the colour here only reinforces
+ * what the text already says.
+ */
+.pit-window {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 8px 14px;
+  border-radius: 5px;
+  border: 1px solid var(--edge);
+  background: var(--bg-raised);
+  font-size: 13px;
+}
+
+.pit-window__label {
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.pit-window__range {
+  color: var(--text-muted);
+}
+
+/* The one state worth interrupting a glance for: a stop taken now counts.
+
+   Filled, not merely outlined, because `.banner--warn` speaks in washes and can sit directly above
+   this — an outline loses to a fill every time, so the state claiming to be worth interrupting a
+   glance for was being out-shouted by an error message. At 12% it reads 1.26:1 against its panel
+   where the banner reads 1.13:1 against the page, which is the two systems finally agreeing on what
+   "this matters" looks like. Green text stays legible on it at 8.0:1. */
+.pit-window--open {
+  border-color: var(--flag-personal-best);
+  background: color-mix(in srgb, var(--flag-personal-best) 12%, var(--bg-raised));
+  color: var(--flag-personal-best);
+}
+
+.pit-window--closed {
+  border-color: var(--edge);
+  color: var(--text-muted);
+}
+
+.pit-window--done {
+  border-color: var(--flag-pit);
+  color: var(--flag-pit);
+}
+
+.empty {
+  text-align: center;
+  padding: 64px 20px;
+  color: var(--text-muted);
+}
+
+.empty h2 {
+  color: var(--text);
+  font-size: 16px;
+}
+
+.empty--inline {
+  padding: 32px;
+}
+
+/* Session view */
+
+/* Tower first, focus panel underneath it — see the remarks on `FocusPanel` for why it is not a
+   sidebar. One column at every width, so nothing about the layout depends on a breakpoint. */
+/*
+ * Timing on the left, the pit wall on the right.
+ *
+ * One column until roughly 1400px, then two. This is the second media query in this file and the
+ * first that is about having *more* room rather than less, which is the whole premise of the wall:
+ * below this width there is no second region worth having, and a wall squeezed beside a tower is
+ * worse than a wall underneath it.
+ *
+ * The left column is floored and capped rather than fractional. A timing tower has a width it wants
+ * — eleven columns of numbers — and giving it a share of the viewport means it grows into dead space
+ * on an ultrawide while the wall, which can always use more, gets proportionally less. `min(...)` in
+ * the floor for the reason every floor in this file has it: min-width beats max-width, so a bare
+ * 420px floor would hold on a 390px viewport and push the document sideways.
+ */
+.session {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+/*
+ * The split happens only when a car is open, and only when there is room for it.
+ *
+ * Two conditions, not one, and the modifier is what carries the first. A 4K screen showing nobody's
+ * telemetry should be a full-width timing tower, not a tower squeezed into 560 pixels beside an
+ * empty half — the viewport says whether a second region *fits*, and only the selection says
+ * whether there is anything to put in it.
+ */
+@media (min-width: 1400px) {
+  .session--split {
+    /* 600 rather than the 560 this was: the tower is eleven columns of numbers and at 560 it could
+       not fit them, so it carried a horizontal scrollbar of its own. The forty pixels come out of a
+       wall that has upwards of a thousand and does not miss them. */
+    grid-template-columns: minmax(min(420px, 100%), 600px) minmax(0, 1fr);
+    /* Takes what is left of the bounded ancestor and hands it to the two regions. Stretch rather
+       than the `align-items: start` above, which would leave both columns content-tall inside a
+       full-height grid and defeat the whole arrangement. */
+    flex: 1 1 auto;
+    min-height: 0;
+    align-items: stretch;
+  }
+}
+
+/*
+ * The timing region: the tower takes the slack, the map is pinned under it.
+ *
+ * Rows rather than the wrapping flex row this used to be. Side by side never happened — the tower
+ * asked for 520px inside a column capped at 560, so the map always wrapped underneath anyway — and
+ * wrapping put the map at the *bottom of the tower* rather than at the bottom of the column, which
+ * meant a thirty-car field pushed it off the screen. Pinned, it is always there.
+ */
+.session__left {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  /* Tabs, then whichever view is active. The trailing `auto` only ever holds the pinned track map —
+     the lap feed view places nothing in it, and an empty grid row takes no space. */
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 16px;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The left column's view switch — timing (tower + track map) versus the room-wide lap feed. See
+   #70: both views describe the room rather than one car, which is why neither ever became a wall
+   widget; they swap here instead of splitting into two fixed regions. */
+.session__left-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.session__left-tab {
+  padding: 4px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--bg-raised);
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.session__left-tab:hover {
+  background: var(--bg-hover);
+}
+
+.session__left-tab--active {
+  border-color: var(--accent);
+  background: var(--accent-fill);
+  color: var(--text);
+}
+
+/* The lap feed scrolls independently, same reasoning as `.session__tower-scroll`: a long session's
+   feed must not grow the page underneath it. */
+.lap-feed {
+  min-height: 0;
+  overflow: auto;
+}
+
+.lap-feed__table {
+  border-collapse: collapse;
+  font-size: 12px;
+  width: 100%;
+}
+
+.lap-feed__table th,
+.lap-feed__table td {
+  padding: 3px 14px 3px 0;
+  text-align: right;
+  border: none;
+}
+
+.lap-feed__table th {
+  color: var(--text-muted);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 500;
+}
+
+.lap-feed__driver {
+  text-align: left;
+  color: var(--text);
+}
+
+/* The stamp above, the scrolling table below. A flex column so the one line explaining why the
+   tower is dim cannot scroll away from the tower it is explaining. */
+.session__tower {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Where the rows actually scroll.
+   `overflow-x` for the reason it has always been here: eleven columns have a floor below which they
+   cannot be squeezed, and without it the whole document gets a horizontal scrollbar, which moves
+   the map and the wall out from under the pointer too. `overflow-y` is the same argument on the
+   other axis, and was missing — a full field simply grew the page. */
+.session__tower-scroll {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* Two signals, never one. Opacity alone would read as a rendering glitch and colour alone would be
+   invisible to a third of the people reading it — the same argument the INV pill exists for. The
+   dimming says "not current" at a glance from a metre away; the stamp above says how long for.
+
+   Desaturation as well as opacity because the flag colours are the point: a purple sector that has
+   stopped updating must stop looking like a purple sector that just happened. */
+.session__tower--stale {
+  opacity: 0.55;
+  filter: saturate(0.35);
+}
+
+/* Deliberately outside the dimming above: the one line that explains why everything else is dim
+   has to stay legible while it is dim. */
+.session__tower--stale .tower__stamp {
+  opacity: 1;
+  filter: none;
+}
+
+.tower__stamp {
+  margin: 0 0 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.tower__stamp-age {
+  font-variant-numeric: tabular-nums;
+}
+
+.session__tower--stale .tower__stamp {
+  color: var(--flag-invalid);
+}
+
+/* Track map */
+
+/* The panel spans the timing column, so its edges line up with the tower's above it. It used to be
+   `flex: 0 0 auto` at `clamp(180px, 20vw, 360px)` — a *viewport* measurement standing in for a
+   container measurement, which was wrong at every width and especially inside a column capped at
+   560px. */
+.track-map {
+  margin: 0;
+  width: 100%;
+  background: var(--bg-raised);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  padding: 12px;
+}
+
+/* The ring is capped rather than the panel: the viewBox is square, so a figure spanning 560px would
+   be 560px tall and eat half the column. Past about 300px the ring stops being a glance and starts
+   being a diagram, which is the same judgement the old clamp's upper bound was making. */
+.track-map svg {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  height: auto;
+  margin: 0 auto;
+}
+
+/* Stroke widths on this figure are in pixels, not user units: the viewBox is 0..1, so a bare `2`
+   would be twice the width of the whole map. `vector-effect` on the elements is what makes the
+   pixel reading the right one. */
+.track-map__ring {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 2;
+}
+
+.track-map__start {
+  stroke: var(--text-muted);
+  stroke-width: 2;
+}
+
+.track-map__car {
+  cursor: pointer;
+}
+
+.track-map__dot {
+  fill: var(--bg-hover);
+  stroke: var(--text-muted);
+  stroke-width: 0.004;
+}
+
+.track-map__number {
+  font-size: 0.038px;
+  fill: var(--text);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* A car whose own machine is publishing — the only ones whose telemetry can be opened at all. */
+.track-map__car--self .track-map__dot {
+  fill: color-mix(in srgb, var(--status-live) 20%, transparent);
+  stroke: var(--status-live);
+}
+
+/* In the pit lane: hollow and dashed, on the inner ring. A car in the pits is not racing anyone,
+   and it should not read as though it were. */
+.track-map__car--pit .track-map__dot {
+  fill: none;
+  stroke: var(--flag-pit);
+  stroke-dasharray: 0.02 0.012;
+}
+
+.track-map__car--pit .track-map__number {
+  fill: var(--flag-pit);
+}
+
+.track-map__car--expanded .track-map__dot {
+  stroke: var(--text);
+}
+
+/* Open telemetry, matching `.tower__row--focused` so the two views say the same thing. Mixed from
+   --accent rather than sharing --accent-fill: a dot is a fraction of the area of a row and needs a
+   heavier fill to read as the same strength. */
+.track-map__car--focused .track-map__dot {
+  fill: color-mix(in srgb, var(--accent) 35%, transparent);
+  stroke: var(--accent);
+  stroke-width: 0.008;
+}
+
+.track-map__car:focus-visible {
+  outline: none;
+}
+
+.track-map__car:focus-visible .track-map__dot,
+.track-map__car:hover .track-map__dot {
+  stroke: var(--text);
+  stroke-width: 0.008;
+}
+
+.track-map__caption {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+/* Timing tower */
+
+/*
+ * Rows are tight on purpose. A full field is twenty-odd cars and the focus panel sits underneath
+ * them, so four pixels of padding per row is eighty pixels of the window — the difference between
+ * reading the whole screen at a glance and scrolling down to find the traces.
+ */
+.tower {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--bg-raised);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+/* Cells are tight because there are eleven of them and the column they live in is 560px at its
+   widest. Every pixel of padding here is spent eleven times per row, and the thing being padded is
+   a four-character lap time. */
+.tower th {
+  text-align: right;
+  padding: 6px 4px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--rule);
+  font-weight: 500;
+}
+
+.tower td {
+  padding: 4px 4px;
+  text-align: right;
+  border-bottom: 1px solid var(--rule);
+  /* Two notches under the body's 14px. The timing columns are tabular numerals whose legibility
+     does not fall off the way prose does, and it is what buys the last of the width — eleven
+     columns of lap times do not otherwise fit a column narrow enough to leave the wall its glass. */
+  font-size: 12px;
+}
+
+.tower tr:last-child td {
+  border-bottom: none;
+}
+
+/*
+ * The two columns that are identity rather than timing, left-aligned.
+ *
+ * `td.` and `th.` rather than the bare classes, and that is the fix rather than a style: `.tower td`
+ * above is a class *and* a type, which outranks a lone class — so the bare selectors only ever won
+ * on the headers, where `th.tower__driver` matched the same weight as `.tower th` and came later.
+ * The result was a header aligned one way and its column the other, with short driver names pushed
+ * out to the right where the lap times are and the eye having to hunt for the start of each one.
+ */
+td.tower__pos,
+td.tower__driver,
+th.tower__pos,
+th.tower__driver {
+  text-align: left;
+}
+
+.tower__pos {
+  width: 28px;
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* A floor rather than a width, and low enough that a long name truncates instead of pushing the
+   timing columns off the edge. The name is the one thing on this row that can afford to be cut: it
+   is recognised from its first few characters, and a lap time is not.
+
+   The truncation is on the name itself rather than here, which is the correction: `text-overflow`
+   acts on a block's own inline content, and this cell's content is an inline-flex button — so an
+   ellipsis set here did nothing but clip the button mid-glyph, taking the car number with it. */
+.tower__driver {
+  min-width: 96px;
+  /* Measured, not guessed: at 170 the eleven columns came to 591px inside a 585px box and the
+     tower carried a six-pixel horizontal scrollbar of its own. */
+  max-width: 155px;
+}
+
+/* Wide enough for the mark and nothing else. This used to be sized for the word "Telemetry" in the
+   header and SHOW / SHOWN / OPENING… in the cells — seventy-four pixels on every row, which was the
+   widest column in the tower for the least of what it says. The heading is still there for a screen
+   reader; it is simply not in the flow. */
+.tower__telemetry,
+th.tower__telemetry {
+  width: 26px;
+  text-align: center;
+}
+
+/* Deliberately not `display: flex`. A `td` laid out as a flex container stops generating a table
+   cell, so the browser wraps it in an anonymous one that sits outside the column the header
+   measured — which is what used to knock this column a few pixels out of line. The pills are laid
+   out by the span inside instead. */
+.tower__state,
+th.tower__state {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.tower__pills {
+  display: inline-flex;
+  gap: 4px;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.tower__row--focused {
+  background: var(--accent-fill);
+}
+
+.tower__row--expanded {
+  background: var(--bg-hover);
+}
+
+/* Last of the row states, so pit wins over focus and expansion: a car in the box is being read for
+   a different reason than the one it was opened for. Winning means being the louder wash too — at
+   0.12 this is 1.21:1 against the raised ground, above the 1.14:1 of a focused row. A tint and not
+   the `opacity: 0.65` this used to be, because a blanket fade took IN BOX and 2T LEFT down with the
+   timing, at exactly the moment a strategist is looking for them. */
+.tower__row--pit {
+  background: rgba(90, 169, 255, 0.12);
+}
+
+.tower__detail > td {
+  padding: 0 10px 12px 34px;
+  text-align: left;
+  background: var(--bg);
+}
+
+.driver-button {
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0;
+  /* Bounded by the cell, so the name inside it has something to shrink against. */
+  max-width: 100%;
+  text-align: left;
+}
+
+.driver-button:hover {
+  color: var(--accent);
+}
+
+.driver-button__chevron {
+  color: var(--text-muted);
+  width: 10px;
+  flex-shrink: 0;
+}
+
+/*
+ * The mark saying a row has telemetry behind it, and whether it is open.
+ *
+ * It was a SHOW / SHOWN / OPENING… word in a bordered pill, which was the right answer to the 8px
+ * dot before it and the wrong answer once the tower had to fit eleven columns beside the wall: it
+ * was the widest column on the row, spelling out three states that a shape and a colour carry at a
+ * glance and that nobody re-reads after the first minute of a session.
+ *
+ * No border and no pill. The mark is the control — a target the size of the row's line height,
+ * which is a comfortable click and costs the column nothing but the glyph.
+ */
+.focus-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  border-radius: 3px;
+  color: var(--text-muted);
+  padding: 1px;
+  font: inherit;
+  line-height: 0;
+  cursor: pointer;
+}
+
+.focus-button:hover {
+  color: var(--text);
+}
+
+/* Open. Green because it is the one row feeding the wall, and this is the only place on the tower
+   that says which. Deliberately `--chrome-live` and not `--flag-personal-best`: they are close
+   greens on purpose-built ramps that must be able to move apart, and a control borrowing a flag is
+   exactly the coupling the token split exists to prevent. */
+.focus-button--open,
+.focus-button--open:hover {
+  color: var(--chrome-live);
+}
+
+/* Subscribed, nothing arriving yet. Quieter than --open rather than louder: this is a state on the
+   way to somewhere, and a control that shouted during the wait would make a fast connection flicker
+   every time a row was opened. Reads as "not yet", which is what it means. */
+.focus-button--pending,
+.focus-button--pending:hover {
+  color: var(--text-muted);
+  cursor: progress;
+  opacity: 0.6;
+}
+
+/* Arcs are strokes, the dot is a fill — see `TelemetryMark` for why the dot fills only when open.
+   `currentColor` throughout, so the three states above are the only place colour is decided. */
+.telemetry-mark {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.telemetry-mark circle {
+  stroke-width: 1.2;
+}
+
+/* First, and never the part that gets cut. The number is how a car is called over the radio and
+   how it is picked out of a field of thirty; the name is what confirms it. `flex-shrink: 0` is what
+   makes that ordering mean something when the column runs out of room. */
+.car-number {
+  color: var(--text-muted);
+  font-size: 11px;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The only elastic part of the row's identity. `min-width: 0` because a flex item will not shrink
+   below its content without it, which is what turns the ellipsis into a clip. */
+.driver-button__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Timing is the decision-making surface; names identify the car once the numbers have found it.
+   600 and 700 rather than 500 and 600, because the Segoe UI this stack asks for first has no 500
+   face — only 300, 350, 400, 600, 700, 900 — and what a resolver does with the gap is its own
+   business. Chrome here snaps 500 to Semibold, which would have rendered an ordinary lap time at
+   exactly the weight of a session best; a resolver following the spec's fallback order instead
+   drops it to Regular, which would have rendered it at exactly the weight of a driver's name. Both
+   readings erase a distinction this rule exists to draw, so the weights name real faces. */
+.time {
+  font-weight: 600;
+}
+
+.time--session-best {
+  color: var(--flag-session-best);
+  font-weight: 700;
+}
+
+/* The only animation in this file, and it has to stay the only one. Taking a purple sector is the
+   best moment this product has, and it was rendered as a number quietly changing colour between two
+   frames — if you were looking elsewhere it did not happen. A flash fixes that precisely because
+   nothing else here moves; once hovers fade and panels slide and rows settle, this stops meaning
+   anything and becomes one more thing twitching on a screen someone is trying to read a race off.
+
+   Scoped to `.tower` on purpose. `bestClass()` is shared with LapHistory, and unscoped this would
+   set every session best in a driver's lap history flashing the moment the panel was expanded — a
+   burst of motion for laps that happened minutes ago.
+
+   Fires on mount, and the tower keys a winning cell by its winning value, so React remounts it when
+   a new best arrives and not on the snapshots that merely keep it. That also catches the holder
+   improving their own time, which watching the class alone would miss: the class was already there.
+   The cost is that a genuine mount flashes too, so the leader's best lap flashes once when the
+   dashboard is opened. That is the accepted trade, not an oversight. */
+.tower .time--session-best {
+  animation: tower-session-best-flash 700ms ease-out;
+}
+
+@keyframes tower-session-best-flash {
+  from {
+    background: color-mix(in srgb, var(--flag-session-best) 32%, transparent);
+  }
+
+  to {
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tower .time--session-best {
+    animation: none;
+  }
+}
+
+.time--personal-best {
+  color: var(--flag-personal-best);
+}
+
+.time--invalid {
+  color: var(--flag-invalid);
+  text-decoration: line-through;
+}
+
+/* Lap history */
+
+.laps__note {
+  color: var(--text-muted);
+  font-size: 12px;
+  margin: 8px 0;
+}
+
+.laps__table {
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.laps__table th,
+.laps__table td {
+  padding: 3px 14px 3px 0;
+  text-align: right;
+  border: none;
+}
+
+.laps__table th {
+  color: var(--text-muted);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 500;
+}
+
+.laps__number {
+  color: var(--text-muted);
+}
+
+.laps__row--invalid {
+  opacity: 0.7;
+}
+
+/* Charts */
+
+.wheel-chart__wheel,
+.wheel-chart__unit {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+/*
+ * A plot takes whatever height is left once the readouts under it have had theirs.
+ *
+ * `min-height: 0` is what makes "whatever is left" able to be *less* than the canvas currently is —
+ * without it a flex item refuses to shrink below its content and the tile grows instead of the
+ * plot shrinking. `LiveChart` measures this box and sizes uPlot to it, so this rule is the whole
+ * mechanism by which dragging a tile taller draws a taller trace.
+ */
+.trace,
+.wheel-chart__plot,
+.race-timeline__plot,
+.lap-trend__plot {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+}
+
+/* A plot with a legend or a row of readouts under it. The two together are the widget; only the
+   plot is elastic. */
+.wheel-chart {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.wheel-chart__plot {
+  width: 100%;
+}
+
+/* The chart's current values, which is what the four-number grid this replaced used to be on its
+   own. Beside the line rather than in a panel of their own: the number says where a tyre is and the
+   line says where it is going, and they are the same reading. */
+.wheel-chart__values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin-top: 4px;
+}
+
+.wheel-chart__value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+/* The line's colour, so a number and its line are never read as two different measurements. */
+.wheel-chart__key {
+  width: 8px;
+  height: 2px;
+  border-radius: 1px;
+  align-self: center;
+}
+
+.wheel-chart__number {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/*
+ * The legend is also the switch panel, so each entry is a button that has to look like it was
+ * always one — no border, no background, inheriting its type. The affordance is the pointer and the
+ * hover, because a dozen tiles each growing four outlined buttons would be more chrome than chart.
+ */
+.channel-toggle {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 3px;
+}
+
+.channel-toggle:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+/* Off is stated twice — dimmed and struck — because the swatch is the only other cue and colour
+   alone is not one every reader has. Same argument as the INV pill beside a struck lap time. */
+.channel-toggle--off {
+  opacity: 0.45;
+}
+
+.channel-toggle--off .wheel-chart__wheel {
+  text-decoration: line-through;
+}
+
+/* The last channel still drawn. Not hidden — it has to stay visible to be turned back off once
+   something else is on — but plainly not a control at that moment. */
+.channel-toggle:disabled {
+  cursor: default;
+}
+
+.wheel-chart__unit {
+  margin-left: auto;
+}
+
+/* Banner */
+
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--edge);
+}
+
+.banner--warn {
+  background: rgba(255, 92, 92, 0.12);
+}
+
+.banner--info {
+  background: rgba(90, 169, 255, 0.12);
+}
+
+/* Pit wall */
+
+/*
+ * The wall: whatever the user put there, wherever they put it.
+ *
+ * Deliberately plain. Every tile on it is a chart or a meter that already carries its own visual
+ * weight, and a wall of twenty framed boxes each with its own border and heading is a wall you read
+ * the furniture of rather than the data. The frame here is one hairline and a heading small enough
+ * to ignore once you know where things are.
+ */
+.wall {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Fixed, so the controls stay reachable however far down the grid is scrolled. `flex-shrink: 0`
+   rather than the default 1, which would squeeze the heading out before the grid gave up a pixel. */
+.wall__header {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  flex: 0 0 auto;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+/* The heading pushes the controls to the far edge, rather than `space-between` spreading them out.
+   With one button those were the same layout; with three they are not, and the controls belong
+   together as a group because they are all things you do to the wall. */
+.wall__title {
+  margin: 0 auto 0 0;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+/* The file input is the picker; `.wall__header`'s Import button is what is seen. Hidden with
+   clip-path rather than `display: none`, which would take it out of the accessibility tree and
+   leave the button clicking nothing for anyone driving this from a screen reader. */
+.wall__file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Sits above the grid rather than floating over it: a menu that covered the wall would hide the
+   arrangement the user is deciding where to add to. */
+/* Every widget this session can feed, as one flat list of names. It used to be a row per widget
+   with a button per car, because a tile had to be told which car it was about; a widget is about
+   whoever is selected now, so adding one is a single click on its name. */
+.wall__picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-bottom: 12px;
+  padding: 12px;
+  background: var(--bg-raised);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+
+.wall__picker-item {
+  font-size: 13px;
+}
+
+.wall__note {
+  margin: 0;
+  padding: 8px 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* The one part of the wall that scrolls. Everything above it — the heading, the picker, an import
+   complaint — is chrome that belongs to the wall as a whole and stays put; the tiles are the
+   content. */
+.wall__grid {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.wall__widget {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-raised);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+/*
+ * A tile currently being moved or resized from the keyboard.
+ *
+ * A cue on the tile itself, not only on whichever button has focus, for the same reason #42 stopped
+ * throttle and brake being told apart by hue alone: the state that matters here is "this tile is
+ * about to move if you press an arrow key", and that should not depend on noticing which of two
+ * small buttons in the header currently has a ring around it. Dashed and inset rather than the
+ * ordinary solid outward ring, so it reads as "in progress" rather than as another focus indicator.
+ */
+.wall__widget--arranging {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+}
+
+.wall__widget-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--rule);
+}
+
+/*
+ * The drag handle, and the only part of a tile that starts a drag — and, now that it is a real
+ * button rather than an aria-hidden span, the way a keyboard user moves a tile at all. Button
+ * chrome reset to match .link-button, since visually this is still meant to read as a glyph rather
+ * than a button.
+ *
+ * A tile is mostly canvas, and a uPlot chart swallowing a pointer-down is exactly what makes a
+ * whole-tile drag feel broken. Confining it to the heading also means a chart can grow its own
+ * pointer interactions later without fighting the grid for the gesture.
+ */
+.wall__widget-grip {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  cursor: grab;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1;
+  user-select: none;
+}
+
+.wall__widget-grip:active {
+  cursor: grabbing;
+}
+
+.wall__widget-title {
+  flex: 1 1 auto;
+  margin: 0;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Quieter than the widget's own name: which car it is matters, but the widget is what you are
+   looking for when scanning the wall. */
+.wall__widget-driver {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+/* `min-height: 0` so a chart inside a flex column can be shorter than its content wants, which is
+   what lets a tile resize down at all rather than growing to fit.
+
+   `overflow: hidden` rather than `auto`, which used to hide the problem this rule now prevents: a
+   widget taller than its tile grew a scrollbar, and the scrollbar sat exactly on top of the resize
+   handle. Nothing here should overflow now that every widget fills what it is given — and the two
+   that genuinely have a list to scroll do it inside themselves, where the scrollbar belongs to the
+   list rather than to the tile. */
+.wall__widget-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 10px;
+  overflow: hidden;
+}
+
+/*
+ * Every widget fills the tile it was put in.
+ *
+ * Stated once here rather than on each of the nineteen roots, because it is a fact about being on
+ * the wall rather than about any one widget: the user chose that size by dragging it, and a widget
+ * that ignored it and drew at some number chosen at its call site was the reason dragging a tile
+ * taller produced a band of empty space. The widget's own rule then says how it divides the height
+ * up — which part is the plot and which is the legend under it.
+ */
+.wall__widget-body > * {
+  height: 100%;
+  min-height: 0;
+}
+
+/*
+ * A widget this session cannot feed.
+ *
+ * Stated, not hidden. A wall is saved per simulator and opened against rooms whose collectors
+ * differ, so this is routine — and a tile that quietly disappeared would have the user hunting for
+ * a chart they know they placed.
+ */
+.wall__unavailable {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/*
+ * A line of context under a chart — what it is measured against, which way is which.
+ *
+ * Quiet on purpose. A delta chart is unreadable without knowing its sign convention and which lap
+ * it is comparing to, and equally unreadable if that sentence competes with the line itself.
+ */
+.chart-caption {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/*
+ * The lap-time trend: a spread band, a mean through it, and a dot per lap.
+ *
+ * `preserveAspectRatio: none` on the SVG, so the plot stretches to whatever cell the widget was
+ * dragged to rather than letterboxing inside it. That distorts the shape, which for this chart is
+ * fine — nothing is being read off an angle here, only whether the band narrows and where the dots
+ * sit relative to it.
+ */
+.lap-trend {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.lap-trend__band {
+  opacity: 0.16;
+}
+
+.lap-trend__mean {
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.lap-trend__lap {
+  fill: var(--text);
+  vector-effect: non-scaling-stroke;
+}
+
+/* Hollow rather than merely recoloured, for the reason a deleted lap is struck through in the
+   tower: the state matters too much to be carried by hue alone. */
+.lap-trend__lap--invalid {
+  fill: none;
+  stroke: var(--invalid);
+  stroke-width: 1.5;
+}
+
+.lap-trend__scale {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.lap-trend__scale-label {
+  text-align: center;
+}
+
+/*
+ * The grid's own chrome, restyled — and scoped under `.wall__grid` so that it wins.
+ *
+ * `react-grid-layout/css/styles.css` is imported by `PitWall` and lands in the route's own chunk,
+ * while this file is linked by the root document. Two separate stylesheets, so equal specificity is
+ * decided by which link the browser saw last — which is not something this file should be betting
+ * on. One extra class puts these rules above the library's regardless of load order.
+ */
+
+/* The placeholder shown under a tile being dragged. Its default is a translucent red that reads as
+   an error here; the accent says "this is where it lands". */
+.wall__grid .react-grid-item.react-grid-placeholder {
+  background: var(--accent);
+  opacity: 0.18;
+  border-radius: 6px;
+}
+
+/*
+ * The resize handle, which the library ships invisible.
+ *
+ * Every tile has been resizable since the grid landed — `minW`/`minH` come off the catalogue and
+ * the drag stops where the widget says it should — and none of it was discoverable, because the
+ * library sets the handle to `opacity: 0` until hover and then draws it as a `rgba(0, 0, 0, 0.4)`
+ * chevron. A near-black mark on `--bg-raised` is a control nobody can find, which made the whole
+ * wall read as fixed.
+ *
+ * Quietly present at rest so the affordance exists before the pointer arrives, and the accent once
+ * it does. Stacked over the widget body, which otherwise paints across the corner it lives in.
+ */
+.wall__grid .react-grid-item > .react-resizable-handle {
+  /* It is a button, so that the keyboard can reach it. */
+  border: 0;
+  background: none;
+  opacity: 1;
+  z-index: 1;
+  /* Larger than the 20px default. This is a corner grabbed by aim rather than by reading, and the
+     bigger target costs nothing — the body under it has no interaction of its own. */
+  width: 24px;
+  height: 24px;
+}
+
+.wall__grid .react-grid-item > .react-resizable-handle::after {
+  right: 5px;
+  bottom: 5px;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid var(--edge);
+  border-bottom: 2px solid var(--edge);
+  transition: border-color 120ms ease;
+}
+
+/* Focus as well as hover, for the reason #43 gave every other control in this app a visible ring:
+   a control you cannot see focus on is a control you cannot use. */
+.wall__grid .react-grid-item:hover > .react-resizable-handle::after,
+.wall__grid .react-grid-item > .react-resizable-handle:focus-visible::after {
+  border-right-color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wall__grid .react-grid-item > .react-resizable-handle::after {
+    transition: none;
+  }
+}
+
+/*
+ * The race timeline: the plot above, and the field below as a row of switches.
+ *
+ * The car list is the widget's own control rather than the wall's channel toggles, because the
+ * things being switched are drivers and a driver is not a channel — a channel id has to survive
+ * being saved to a wall and reopened next session, and `id:4242` names a different car every time.
+ * Which cars are shown is therefore live state and deliberately not persisted.
+ */
+.race-timeline {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 8px;
+}
+
+.race-timeline__cars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.race-timeline__car {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 2px 6px;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: var(--bg);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+/* On is carried by border and text weight as well as colour, for the reason every other state in
+   this stylesheet is: hue alone is not a signal everybody receives. */
+.race-timeline__car--on {
+  border-color: var(--edge);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.race-timeline__pos {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.race-timeline__name {
+  max-width: 12ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.race-timeline__pit {
+  color: var(--flag-pit);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.race-timeline__stops {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- History: stored sessions ------------------------------------------------------------- */
+
+/* The two tenses, in the header. `app__title` keeps the visual weight — this is navigation between
+   two views of the same data, not a top-level mode switch, so it reads quieter than the title. */
+.app__nav {
+  display: flex;
+  gap: 4px;
+}
+
+.app__nav-link {
+  padding: 4px 10px;
+  border-radius: 5px;
+  color: var(--text-muted);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.app__nav-link:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+/* TanStack Router marks the matched link, so the current view is stated rather than inferred from
+   the URL bar. */
+.app__nav-link.active {
+  background: var(--accent-fill);
+  color: var(--accent);
+}
+
+.app__title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/*
+ * The stored-session page is a column that fills the glass, so the chart can take what is left.
+ *
+ * `.trace` is `flex: 1 1 auto` — it takes whatever height its flex parent has spare, which is how a
+ * dragged pit-wall tile draws a taller trace. On this page the parent has to be told to be that
+ * tall, or the chart falls back to its 96px floor and a lap of telemetry is drawn in a strip. Same
+ * mechanism as the wall, not a hardcoded height.
+ */
+.stored-session {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+
+.session__header {
+  flex: 0 0 auto;
+  margin-bottom: 16px;
+}
+
+.session__header h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* A row of laps rather than a dropdown: which laps exist, and which one is being read, are both
+   worth seeing at once — comparing lap times is most of why anyone opens a stored session. Wraps
+   because an endurance stint has more laps than a line. */
+.lap-picker {
+  /* Fixed size in the column, so the chart below is what absorbs the spare height. */
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.lap-picker__lap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--bg-raised);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lap-picker__lap:hover {
+  background: var(--bg-hover);
+}
+
+.lap-picker__lap--selected {
+  border-color: var(--accent);
+  background: var(--accent-fill);
+}
+
+.lap-picker__number {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* Tabular figures so a column of lap times compares digit against digit rather than drifting. */
+.lap-picker__time {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}

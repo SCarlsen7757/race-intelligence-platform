@@ -110,7 +110,6 @@ src/
   RaceIntelligence.Ingest.Contracts      Collector-to-API wire, generic over the simulator's sample
   RaceIntelligence.Live.Contracts        RaceRoom's collector-hub-dashboard wires
   RaceIntelligence.Web                   Live hub — rooms, viewer fan-out, tower projection
-  RaceIntelligence.Dashboard             TanStack Start dashboard (TypeScript, runs on Node)
   RaceIntelligence.Persistence.Core      Shared EF Core entities and repositories (no schema)
   RaceIntelligence.Persistence.RaceRoom  RaceRoom's tables, migrations and bulk writer
   RaceIntelligence.Analysis              Analysis engine          (started)
@@ -119,6 +118,10 @@ src/
   RaceIntelligence.AI.RaceEngineer       AI race engineer         (interfaces only)
   RaceIntelligence.AppHost               Aspire orchestration for local development only
   RaceIntelligence.ServiceDefaults       Shared telemetry, health checks, resilience
+web/
+  packages/shared                        What every game's dashboard has in common
+  apps/raceroom                          RaceRoom's dashboard (TanStack Start, runs on Node)
+channels/                                Each game's telemetry channels, declared once
 tests/                                   One test project per component
 docs/                                    Architecture and development guides
 ```
@@ -143,13 +146,11 @@ too, typed end to end.
 
 So a simulator now brings a connector, a channel manifest, an ingest contract, a schema and a read
 API — and the manifest generates most of the middle three. The collector's plugin host, the live
-hub's own job (rooms, viewers, fan-out) and the dashboard's standard views — timing tower, lap
-history, driver focus — stay simulator-agnostic; an accurate `SimCapabilities` set still lights them
-up.
+hub's own job (rooms, viewers, fan-out) and the shared frontend package — timing tower, lap history,
+pit wall grid — stay simulator-agnostic.
 
-What a new simulator *may* want is its own focus panels, for readouts that are genuinely specific in
-presentation rather than in data. Those register in `app/sims/registry.ts`, keyed by game, and each
-declares the capabilities it needs — see [docs/architecture.md](docs/architecture.md).
+Each simulator also has its own dashboard app in `web/apps/`, with its own telemetry store and
+widgets. A widget declares the capabilities it needs — see [docs/architecture.md](docs/architecture.md).
 
 ---
 
@@ -157,7 +158,7 @@ declares the capabilities it needs — see [docs/architecture.md](docs/architect
 
 - **[docs/development.md](docs/development.md)** — running it, configuration, tests, migrations
 - **[docs/architecture.md](docs/architecture.md)** — design rationale, data model, roadmap
-- **[src/RaceIntelligence.Dashboard/README.md](src/RaceIntelligence.Dashboard/README.md)** — the
+- **[web/README.md](web/README.md)** — the
   dashboard's own commands, and where it expects the hub to be
 
 ---

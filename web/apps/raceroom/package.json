@@ -1,0 +1,21 @@
+{
+  "name": "@race-intelligence/raceroom",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "npm run typecheck && vite build",
+    "start": "node server.mjs",
+    "channels": "node scripts/generate-channels.mjs",
+    "typecheck": "node ../../node_modules/typescript-compiler/bin/tsc --noEmit"
+  },
+  "dependencies": {
+    "@race-intelligence/shared": "*",
+    "@tanstack/react-router": "^1.171.0",
+    "@tanstack/react-start": "^1.170.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "srvx": "^1.0.11"
+  }
+}

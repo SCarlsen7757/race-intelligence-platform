@@ -21,11 +21,11 @@ artifacts/
 TestResults/
 **/*.trx
 
-# Dashboard — node_modules is reinstalled from package-lock.json by `npm ci`, and dist/ is rebuilt.
+# Web — node_modules is reinstalled from package-lock.json by `npm ci`, and dist/ is rebuilt.
 **/node_modules/
-src/RaceIntelligence.Dashboard/dist/
-src/RaceIntelligence.Dashboard/.tanstack/
-src/RaceIntelligence.Dashboard/.nitro/
+web/**/dist/
+web/**/.tanstack/
+web/**/.nitro/
 **/.vite/
 
 # Derived entirely from the sources it indexes, and megabytes of it.

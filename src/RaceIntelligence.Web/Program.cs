@@ -26,9 +26,8 @@ app.UseLiveWebSockets();
 app.MapDefaultEndpoints();
 app.MapLiveFeatures();
 
-// This host serves no UI. The dashboard is its own Node service on its own origin
-// (src/RaceIntelligence.Dashboard), and the browser opens its socket straight at this hub rather
-// than being proxied through it — a proxy would add a second connection and force that event loop
+// This host serves no UI. Each game's dashboard is its own Node service on its own
+// origin (web/apps), and the browser opens its socket straight at this hub rather than being proxied through it — a proxy would add a second connection and force that event loop
 // to re-emit every focus frame sixty times a second, which is latency and jitter bought for
 // nothing.
 //
