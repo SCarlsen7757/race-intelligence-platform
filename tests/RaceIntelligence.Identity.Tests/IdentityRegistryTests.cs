@@ -212,32 +212,6 @@ public sealed class IdentityRegistryTests(IdentityPostgresFixture fixture)
     }
 
     /// <summary>
-    /// The half of the unmapped worklist this service can answer: which ids in one simulator are
-    /// spoken for. Scoped to that simulator, or the diff on the other side would be against the
-    /// wrong set.
-    /// </summary>
-    [Fact]
-    public async Task Claimed_identities_are_listed_per_simulator()
-    {
-        SkipWithoutPostgres();
-
-        await using var db = fixture.CreateContext();
-        var people = new PersonRepository(db);
-        var suffix = Unique();
-        var raceroom = $"raceroom-{suffix}";
-
-        var person = people.Add($"Listed {suffix}", Now);
-        people.AddAlias(person.Id, raceroom, "4242", Now);
-        people.AddAlias(person.Id, raceroom, "17", Now);
-        people.AddAlias(person.Id, $"iracing-{suffix}", "881109", Now);
-        await db.SaveChangesAsync();
-
-        var claimed = await people.ListAliasesAsync(raceroom);
-
-        claimed.Select(a => a.SimDriverId).ShouldBe(["17", "4242"]);
-    }
-
-    /// <summary>
     /// Ids are identifiers, never quantities. <c>"07"</c> and <c>"7"</c> are different strings and
     /// must stay two claims — parsing them would merge two accounts on a formatting difference.
     /// </summary>
@@ -255,6 +229,6 @@ public sealed class IdentityRegistryTests(IdentityPostgresFixture fixture)
         people.AddAlias(person.Id, sim, "07", Now);
 
         await Should.NotThrowAsync(() => db.SaveChangesAsync());
-        (await people.ListAliasesAsync(sim)).Count.ShouldBe(2);
+        (await db.PersonSimAliases.CountAsync(a => a.SimKey == sim)).ShouldBe(2);
     }
 }

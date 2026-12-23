@@ -224,8 +224,7 @@ public sealed class TelemetryUploadService<TSample>(
             return;
         }
 
-        var request = new TelemetryBatchRequest<TSample>(
-            SchemaVersion.Current, id, _samples[0].SequenceNumber, _samples[^1].SequenceNumber, [.. _samples]);
+        var request = new TelemetryBatchRequest<TSample>(SchemaVersion.Current, id, [.. _samples]);
 
         var write = new PendingWrite("telemetry batch", id, request.Samples.Count);
         await SendAsync(write, async () =>

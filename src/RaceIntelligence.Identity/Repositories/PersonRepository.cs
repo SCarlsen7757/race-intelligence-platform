@@ -117,21 +117,4 @@ public sealed class PersonRepository(IdentityDbContext db)
         db.PersonSimAliases.Remove(alias);
         return true;
     }
-
-    /// <summary>
-    /// Every simulator identity already claimed in one simulator.
-    /// </summary>
-    /// <remarks>
-    /// The half of the unmapped-driver worklist this service can honestly answer. Working out which
-    /// of a simulator's drivers nobody has claimed is a diff against that simulator's own
-    /// <c>drivers</c> table — which this service cannot reach, by the same argument that gives the
-    /// registry its own database. Whoever holds that table can ask for this set and do the diff.
-    /// </remarks>
-    public async Task<IReadOnlyList<PersonSimAlias>> ListAliasesAsync(string simKey, CancellationToken ct = default) =>
-        await db.PersonSimAliases
-            .AsNoTracking()
-            .Where(a => a.SimKey == simKey)
-            .OrderBy(a => a.SimDriverId)
-            .ToListAsync(ct)
-            .ConfigureAwait(false);
 }

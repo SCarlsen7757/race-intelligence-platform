@@ -6,7 +6,6 @@ using RaceIntelligence.Identity.Api.Features.DeleteAlias;
 using RaceIntelligence.Identity.Api.Features.GetAccount;
 using RaceIntelligence.Identity.Api.Features.GetPerson;
 using RaceIntelligence.Identity.Api.Features.IssueKey;
-using RaceIntelligence.Identity.Api.Features.ListAliases;
 using RaceIntelligence.Identity.Api.Features.ListPeople;
 using RaceIntelligence.Identity.Api.Features.ListSims;
 using RaceIntelligence.Identity.Api.Features.ResolveKey;
@@ -40,7 +39,6 @@ public static class IdentityFeatures
         admins.MapUpdatePerson();
         admins.MapCreateAlias();
         admins.MapDeleteAlias();
-        admins.MapListAliases();
         admins.MapSetUploadPermission();
         admins.MapIssueKey();
         admins.MapRevokeKey();

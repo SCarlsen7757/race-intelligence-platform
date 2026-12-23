@@ -92,7 +92,7 @@ public class IngestClientTests
         var client = CreateClient(handler, out var httpClient);
         var sessionId = Guid.NewGuid();
         var sample = FakeSample.Create(sessionId, 0);
-        var batch = new TelemetryBatchRequest<FakeSample>(SchemaVersion.Current, sessionId, 0, 0, [sample]);
+        var batch = new TelemetryBatchRequest<FakeSample>(SchemaVersion.Current, sessionId, [sample]);
 
         var response = await client.UploadTelemetryBatchAsync(sessionId, batch, TestContext.Current.CancellationToken);
 

@@ -29,7 +29,7 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
         (await PostJsonAsync("/api/v1/sessions", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
         var samples = DtoFactory.TelemetryBatch(session.SessionId, count: 20);
-        var batch = new TelemetryBatchRequest<RaceRoomReading>(SchemaVersion.Current, session.SessionId, samples[0].SequenceNumber, samples[^1].SequenceNumber, samples);
+        var batch = new TelemetryBatchRequest<RaceRoomReading>(SchemaVersion.Current, session.SessionId, samples);
 
         var first = await PostBatchAsync(session.SessionId, batch);
         first.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -57,7 +57,7 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
 
         var sessionId = Guid.CreateVersion7();
         var samples = DtoFactory.TelemetryBatch(sessionId, count: 5);
-        var batch = new TelemetryBatchRequest<RaceRoomReading>(SchemaVersion.Current, sessionId, samples[0].SequenceNumber, samples[^1].SequenceNumber, samples);
+        var batch = new TelemetryBatchRequest<RaceRoomReading>(SchemaVersion.Current, sessionId, samples);
 
         var response = await PostBatchAsync(sessionId, batch);
 
@@ -76,7 +76,7 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
         (await PostJsonAsync("/api/v1/sessions", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
         var samples = DtoFactory.TelemetryBatch(session.SessionId, count: 3);
-        var batch = new TelemetryBatchRequest<RaceRoomReading>(SchemaVersion.Current + 1, session.SessionId, samples[0].SequenceNumber, samples[^1].SequenceNumber, samples);
+        var batch = new TelemetryBatchRequest<RaceRoomReading>(SchemaVersion.Current + 1, session.SessionId, samples);
 
         var response = await PostBatchAsync(session.SessionId, batch);
 
@@ -93,7 +93,7 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
 
         var sessionId = Guid.CreateVersion7();
         var samples = DtoFactory.TelemetryBatch(sessionId, count: 1);
-        var batch = new TelemetryBatchRequest<RaceRoomReading>(SchemaVersion.Current, sessionId, samples[0].SequenceNumber, samples[^1].SequenceNumber, samples);
+        var batch = new TelemetryBatchRequest<RaceRoomReading>(SchemaVersion.Current, sessionId, samples);
         var bytes = MessagePackSerializer.Serialize(batch, TelemetryMessagePackOptions.Default);
 
         using var message = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/sessions/{sessionId}/telemetry:batch")
@@ -130,9 +130,9 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
         var session = DtoFactory.SessionCreateRequest();
         (await PostJsonAsync("/api/v1/sessions", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        // MessagePack 4 validates non-nullable members when writing. Send the five wire fields
+        // MessagePack 4 validates non-nullable members when writing. Send the three wire fields
         // directly so the server still receives a nil Samples field from a malformed client.
-        var fields = (SchemaVersion.Current, session.SessionId, 0L, 0L, (int[]?)null);
+        var fields = (SchemaVersion.Current, session.SessionId, (int[]?)null);
         var bytes = MessagePackSerializer.Serialize(fields, TelemetryMessagePackOptions.Default);
 
         using var response = await PostBytesAsync(session.SessionId, bytes);
@@ -159,7 +159,7 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
         (await PostJsonAsync("/api/v1/sessions", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
         var samples = new[] { DtoFactory.TelemetrySample(session.SessionId, 0), null! };
-        var batch = new TelemetryBatchRequest<RaceRoomReading>(SchemaVersion.Current, session.SessionId, 0, 1, samples);
+        var batch = new TelemetryBatchRequest<RaceRoomReading>(SchemaVersion.Current, session.SessionId, samples);
 
         using var response = await PostBatchAsync(session.SessionId, batch);
 
@@ -193,8 +193,7 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
         {
             var samples = DtoFactory.TelemetryBatch(session.SessionId, count: 2, startSequence: batchIndex * 2).ToArray();
             samples[1] = samples[1] with { OperatingWindows = [.. windows] };
-            var batch = new TelemetryBatchRequest<RaceRoomReading>(
-                SchemaVersion.Current, session.SessionId, samples[0].SequenceNumber, samples[^1].SequenceNumber, samples);
+            var batch = new TelemetryBatchRequest<RaceRoomReading>(SchemaVersion.Current, session.SessionId, samples);
 
             using var response = await PostBatchAsync(session.SessionId, batch);
             response.StatusCode.ShouldBe(HttpStatusCode.OK);
