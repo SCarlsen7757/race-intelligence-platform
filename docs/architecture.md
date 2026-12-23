@@ -79,10 +79,9 @@ while the race happens.
                                                    +----------------------+
 ```
 
-The collector publishes the car at three rates, and the simulator decides what goes in each. The tower runs at a tenth of
-the focus stream's rate because positions and gaps do not change between two 60 Hz frames. The slow
-channels — damage, flags, tyre compounds, the pit window, incident points — run slower again, because
-they move on the scale of a race. In both the collector's outbox and each viewer's queue, the slow
+The collector publishes the car at three rates, and the simulator decides what goes in each. The tower
+runs at a tenth of the fastest rate because positions and gaps do not change between two 60 Hz frames.
+Slow values, such as damage and flags for RaceRoom, move on the scale of a race. In both the collector's outbox and each viewer's queue, the slow
 frame sits at the *bottom* of the priority ladder: a once-a-second message must never interrupt the
 traces a race engineer is reading.
 
@@ -630,7 +629,8 @@ work can start before multi-simulator support is finished, and probably will.
 ### Built
 
 - RaceRoom connector
-- Canonical telemetry model
+- Telemetry channels declared once per simulator
+- Admin portal with a collector key per driver
 - PostgreSQL storage
 - Background upload and session storage
 
