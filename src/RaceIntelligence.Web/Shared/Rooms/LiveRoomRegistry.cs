@@ -151,7 +151,8 @@ public sealed class LiveRoomRegistry(
     }
 
     /// <summary>
-    /// Forgets rooms that have received nothing for longer than the configured expiry.
+    /// Forgets rooms that have received nothing for longer than the configured expiry, and tells every
+    /// viewer how the ones that are left are doing.
     /// </summary>
     /// <returns>How many rooms were removed.</returns>
     /// <remarks>
@@ -159,6 +160,10 @@ public sealed class LiveRoomRegistry(
     /// what gives a reconnecting collector a window to rejoin the room it was already in. Viewers
     /// watching keep their subscription across that reconnect and never see the session flicker
     /// out of the list.
+    /// <para>
+    /// The list says how many cars a session has and when it last sent something. Both change without
+    /// anyone joining or leaving, so it is sent on every sweep for as long as there is a room.
+    /// </para>
     /// </remarks>
     public int RemoveExpiredRooms()
     {
@@ -185,7 +190,7 @@ public sealed class LiveRoomRegistry(
                 room.RoomId, key.TrackName, key.LayoutName, _options.RoomExpiry);
         }
 
-        if (removed > 0)
+        if (removed > 0 || !_rooms.IsEmpty)
         {
             viewers.BroadcastRoomList(BuildRoomList());
         }

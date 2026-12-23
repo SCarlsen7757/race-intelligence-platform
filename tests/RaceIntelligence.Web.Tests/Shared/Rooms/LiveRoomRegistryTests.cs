@@ -381,6 +381,32 @@ public sealed class LiveRoomRegistryTests
         viewer.Queue.TryRead().ShouldBeOfType<LiveErrorMessage>().Code.ShouldBe(LiveErrorCodes.RoomClosed);
     }
 
+    /// <summary>
+    /// A session is announced before its first standings, so without this the list would go on saying
+    /// that it has no cars and last sent something when it began.
+    /// </summary>
+    [Fact]
+    public void The_room_list_keeps_up_with_a_session_that_nobody_joins_or_leaves()
+    {
+        var hub = new LiveHubFixture();
+        var identity = LiveDtoFactory.Identity();
+        hub.AnnounceRoom(identity);
+        var viewer = hub.AddViewer();
+        while (viewer.Queue.TryRead() is not null)
+        {
+        }
+
+        hub.Time.Advance(TimeSpan.FromSeconds(5));
+        hub.Rooms.ApplyStandings(
+            identity.ClientId,
+            LiveDtoFactory.StandingsFrameOf(Guid.NewGuid(), LiveDtoFactory.Driver(simDriverId: "77")));
+        hub.Rooms.RemoveExpiredRooms().ShouldBe(0);
+
+        var room = viewer.Queue.TryRead().ShouldBeOfType<RoomListMessage>().Rooms.ShouldHaveSingleItem();
+        room.DriverCount.ShouldBe(1);
+        room.LastUpdatedAtUtc.ShouldBe(hub.Time.GetUtcNow());
+    }
+
     [Fact]
     public void The_room_list_reaches_every_viewer_when_a_session_starts()
     {

@@ -6,8 +6,10 @@ far.
 
 # The dashboard
 
-The race engineer's view: the session list, the timing tower, and a **pit wall** the engineer
-arranges themselves — a grid of widgets showing the selected car at the collector's full poll rate.
+The race engineer's view: the session list, the **Race** screen for a live session, **Compare** for
+stored laps, and a guide. The older **pit wall**, a grid of widgets that the engineer arranges, is
+still there and goes away when the new screens cover it. How the screens look and why is in
+[docs/design.md](../docs/design.md).
 
 A [TanStack Start](https://tanstack.com/start) app on Node, served on **its own origin**. It is not
 served by the hub — the browser opens its WebSocket straight at
@@ -51,12 +53,14 @@ The hub must list this app's origin in `Live:AllowedOrigins`, or the WebSocket u
 ```
 packages/shared/src/
   live/        socket, session store and messages
+  race/        the Race screen: gaps, stop loss, the place after a stop, the Circle of Doom
+  compare/     two laps against each other
   rooms/ tower/ laps/ history/
   wall/        the grid, the saved wall and what a widget is
   chart/       LiveChart, the one uPlot lifecycle
   sim/         SimDefinition, what an app tells the shared code about its game
 apps/raceroom/app/
-  routes/      the URL surface: /, /rooms/$roomId and /sessions
+  routes/      the URL surface: /, /rooms/$roomId (Race), its /wall, and /sessions
   sim.ts       RaceRoom's SimDefinition
   catalogue.tsx  its widgets, and panels/ with their bodies
   telemetry/   its store, its messages and the generated channel types
@@ -66,11 +70,25 @@ apps/raceroom/app/
 **`packages/shared` holds only what shared code itself reads**, and never names a game. ESLint refuses
 an import from it into an app. An app's store extends `LiveStore` and reads the car frames there.
 
+## The Race screen
+
+Everything on it comes from the timing, which covers every car in the session, except for the lap in
+progress, the fuel and the tyres. Those need the driver to run a collector, and are left out for a
+driver who does not.
+
+- `RaceTracker` turns ten timing updates a second into where every car is, by time and not by metres.
+- `rejoin` works out the place after a stop, from the time that `stopLoss` has measured or that the
+  engineer has typed. Without either there is no answer.
+- RaceRoom's app records whole laps in `laps/LapRecorder.ts`, and `race/raceScreen.tsx` adds what only
+  RaceRoom reports.
+
+## The pit wall
+
 The URL names the room and nothing else. Which car is selected and how the wall is arranged are not
 in the path — the wall is a document, and it is shared by exporting it rather than by copying a
 link. That is a deliberate trade: "watch this car with me" used to be a URL and is now a file.
 
-## The two page states
+### The two page states
 
 **Nothing selected** — the timing tower fills the screen. That is the whole interface in that state,
 and it is meant to be good at being that rather than a wall with a hole in it.
