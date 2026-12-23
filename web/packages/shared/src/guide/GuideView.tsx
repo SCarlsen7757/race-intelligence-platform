@@ -190,9 +190,10 @@ export function GuideView() {
             </Term>
             <Term name="Lost in a stop">
               What a stop costs against driving on. Measured from the laps in and out of cars of the
-              same class, or of any class until one has stopped. The middle one counts.
-              Drive-throughs, and stops while everybody was slow, are left out. A typed number is
-              used until it is taken away.
+              same class, or of any class until one has stopped. The middle one counts, so type a
+              number when your stop will be longer or shorter than most. Only stops since this page
+              was opened are measured, without drive-throughs and stops while everybody was slow. A
+              typed number is used until it is taken away.
             </Term>
             <Term name="P7, 1.2 s shorter stop">
               The smallest change to the stop that gives another position. Shown up to 3 s.
@@ -204,6 +205,10 @@ export function GuideView() {
 
           <h3>Laps</h3>
           <Terms>
+            <Term name="Pace">
+              How far each lap is behind the best one, up to 4 %. Laps with a stop and laps that are
+              not valid are not drawn.
+            </Term>
             {sim.race.lapColumns.map(({ name, about }) => (
               <Term key={name} name={name}>
                 {about}

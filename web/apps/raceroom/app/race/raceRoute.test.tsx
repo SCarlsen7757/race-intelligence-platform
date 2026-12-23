@@ -348,6 +348,44 @@ describe('the Race screen', () => {
     expect(dimmed()).toBe('false');
   });
 
+  it('starts afresh in another session', async () => {
+    const app = await open();
+    await deliver(
+      slow({ clock: { secondsRemaining: 600, extraLap: false }, sample: { flagYellow: 1 } }),
+      laps('Ada Ash', 3),
+    );
+    await race(420);
+    await select('Ben Blue');
+    await deliver(laps('Ben Blue', 6));
+    expect(screen.getByText('1 stop measured')).toBeDefined();
+
+    const [first] = (room(2) as LiveViewMessage & { type: 'roomList' }).rooms;
+    await deliver({
+      type: 'roomList',
+      rooms: [first!, { ...first!, roomId: 'next', trackName: 'Monza' }],
+    });
+    await act(() => app.router.navigate({ to: '/rooms/$roomId', params: { roomId: 'next' } }));
+    expect(screen.getByRole('heading', { name: 'Monza, Grand Prix' })).toBeDefined();
+    expect(screen.getByText('No timing yet')).toBeDefined();
+
+    const [start] = simulateRace({ cars: CARS, until: 0 });
+    const { snapshot } = start!;
+    await deliver({
+      ...snapshot,
+      roomId: 'next',
+      drivers: snapshot.drivers.map((row) =>
+        row.driverKey === 'Ada Ash' ? { ...row, tier: 'Self' } : row,
+      ),
+    });
+    expect(allSent().filter((command) => command.type === 'focusDriver')).toHaveLength(2);
+    expect(screen.getByText('no stop measured')).toBeDefined();
+    expect(screen.getByText('By distance')).toBeDefined();
+    expect(screen.getByText('Race, lap 1')).toBeDefined();
+    expect(figure('Laps left')).toBe('—');
+    expect(screen.queryByRole('columnheader', { name: 'Time' })).toBeNull();
+    expect(screen.queryAllByRole('listitem')).toEqual([]);
+  });
+
   it('leads to the pit wall', async () => {
     const app = await open();
     await act(async () => screen.getByRole('link', { name: 'Pit wall' }).click());

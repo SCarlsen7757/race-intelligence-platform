@@ -42,6 +42,13 @@ describe('the palette', () => {
     }
   });
 
+  // They are on the same screen, and purple means the best lap wherever it is.
+  it.each(classes)('keeps %s apart from the colours that mean something else', (name) => {
+    for (const other of ['lost', 'won', 'best']) {
+      expect(difference(token(name), token(other), 'normal'), other).toBeGreaterThan(12);
+    }
+  });
+
   // Time lost and time won share one plot, and nothing but the side of zero backs the colour up.
   it.each(['normal', 'protan', 'deutan'] as const)(
     'keeps lost and won apart with %s vision',

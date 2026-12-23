@@ -412,6 +412,35 @@
   height: 25px;
 }
 
+/* Dots under each other, so a stint that gets slower leans to the right. */
+.laps-driven .laps-driven__pace {
+  position: relative;
+  width: 110px;
+  padding: 0;
+  text-align: left;
+}
+
+.laps-driven th.laps-driven__pace {
+  position: sticky;
+  padding-left: 22px;
+}
+
+.laps-driven td.laps-driven__pace {
+  border-right: 12px solid transparent;
+  border-left: 22px solid transparent;
+  background: linear-gradient(var(--grid), var(--grid)) left / 1px 100% no-repeat padding-box;
+}
+
+.laps-driven__pace i {
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin: -4px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
 .laps-driven small,
 .laps-driven [data-old='true'] {
   color: var(--muted);
