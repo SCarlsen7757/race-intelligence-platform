@@ -91,8 +91,8 @@ export function GuideView() {
             <Term name="Shift, left and right">Mark a part from the cursor.</Term>
           </Terms>
           <p>
-            The address in the browser always says which laps and which part are shown. Send it to
-            somebody, and they see the same.
+            Send the address in the browser to somebody, and they see the same laps and the same
+            part.
           </p>
         </section>
 

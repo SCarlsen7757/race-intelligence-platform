@@ -133,7 +133,7 @@ function Comparison({ session, laps, sampledLapNumbers, search, onSearch }: Comp
 
   const { delta, losses, sectors } = useDifference(sim.laps, track, trace ?? null, referenceTrace);
 
-  /** The part while it is being dragged. The address only gets the final one. */
+  /** The last part marked here. The address gets it a moment later, when it is final. */
   const [draft, setDraft] = useState<Part | null>(null);
   const [zoom, setZoom] = useState<Part | null>(null);
   const marked = readPart(track, search.part);
@@ -146,13 +146,13 @@ function Comparison({ session, laps, sampledLapNumbers, search, onSearch }: Comp
     onSearch({ lap: lap?.number, ref: reference?.number, part: writePart(track, next) });
 
   const finishPart = () => {
-    if (draft !== null) {
+    if (draft !== null && writePart(track, draft) !== search.part) {
       markPart(draft);
-      setDraft(null);
     }
   };
   const selectLoss = (loss: Loss) => {
     const next: Part = [loss.from, loss.to];
+    setDraft(next);
     markPart(next);
     if (zoom !== null && (loss.from < zoom[0] || loss.to > zoom[1])) {
       setZoom(around(track, next));
@@ -221,6 +221,7 @@ function Comparison({ session, laps, sampledLapNumbers, search, onSearch }: Comp
         lapName={nameOf}
         referenceLapName={nameOfReference}
         onReference={(number) => onSearch({ ref: number })}
+        fromOtherSession={isOther}
         referenceSession={other?.session ?? null}
         otherSessions={otherSessions}
         onReferenceSession={(id) => onSearch({ refSession: id ?? undefined, ref: undefined })}

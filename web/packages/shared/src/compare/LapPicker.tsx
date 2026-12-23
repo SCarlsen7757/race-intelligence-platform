@@ -14,7 +14,9 @@ interface LapPickerProps {
   lapName: (lap: LapEntry) => string;
   referenceLapName: (lap: LapEntry) => string;
   onReference: (lap: number) => void;
-  /** The session the reference is from, when it is another one. */
+  /** The reference is from another session, also when that one could not be read. */
+  fromOtherSession: boolean;
+  /** That session, once it is loaded. */
   referenceSession: StoredSession | null;
   /** Null when they could not be read. */
   otherSessions: readonly StoredSession[] | null;
@@ -31,6 +33,7 @@ const tone = (seconds: number) => (seconds > 0 ? 'lost' : 'won');
 /** Which lap is compared with which, and the difference between them. */
 export function LapPicker(props: LapPickerProps) {
   const { laps, lap, reference, referenceLaps, referenceSession, otherSessions } = props;
+  const { fromOtherSession } = props;
   const { total, sampled } = props;
   const sim = useSim();
   const label = (session: StoredSession) =>
@@ -65,16 +68,18 @@ export function LapPicker(props: LapPickerProps) {
               None
             </option>
           )}
-          <optgroup label={referenceSession === null ? 'This session' : label(referenceSession)}>
-            <Laps
-              laps={referenceLaps}
-              without={referenceSession === null ? (lap?.number ?? null) : null}
-              name={props.referenceLapName}
-            />
-          </optgroup>
-          {(referenceSession !== null || otherSessions === null || otherSessions.length > 0) && (
+          {(!fromOtherSession || referenceSession !== null) && (
+            <optgroup label={referenceSession === null ? 'This session' : label(referenceSession)}>
+              <Laps
+                laps={referenceLaps}
+                without={fromOtherSession ? null : (lap?.number ?? null)}
+                name={props.referenceLapName}
+              />
+            </optgroup>
+          )}
+          {(fromOtherSession || otherSessions === null || otherSessions.length > 0) && (
             <optgroup label="Fastest lap of">
-              {referenceSession !== null && <option value={THIS_SESSION}>This session</option>}
+              {fromOtherSession && <option value={THIS_SESSION}>This session</option>}
               {otherSessions === null && (
                 <option disabled>Other sessions could not be loaded</option>
               )}

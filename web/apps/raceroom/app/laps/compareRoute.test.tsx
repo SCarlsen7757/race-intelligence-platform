@@ -228,13 +228,18 @@ describe('comparing the laps of a stored session', () => {
     expect(router.state.location.search).toEqual({});
   });
 
-  it('refuses a reference from another layout', async () => {
+  it('refuses a reference from another layout, and offers the way back', async () => {
     serve({ [HERE]: SESSION, [THERE]: { ...SESSION, layoutId: 'elsewhere' } });
     await renderApp(`/sessions/${HERE}?refSession=${THERE}`);
 
     expect(
       await screen.findByText('The session of the reference could not be loaded.'),
     ).toBeDefined();
+
+    await act(async () => fireEvent.change(referenceSelect(), { target: { value: 'this' } }));
+    await marked();
+    expect(referenceSelect().value).toBe('2');
+    expect(screen.queryByText('The session of the reference could not be loaded.')).toBeNull();
   });
 
   it('shows a lap alone when there is nothing to compare it with', async () => {
