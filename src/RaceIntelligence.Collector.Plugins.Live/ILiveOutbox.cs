@@ -1,6 +1,5 @@
 using RaceIntelligence.Core.Sessions;
-using RaceIntelligence.Collector.Abstractions.Telemetry;
-using RaceIntelligence.RaceRoom.Telemetry;
+using RaceIntelligence.Live.Contracts.Publish;
 
 namespace RaceIntelligence.Collector.Plugins.Live;
 
@@ -15,11 +14,6 @@ namespace RaceIntelligence.Collector.Plugins.Live;
 /// this one must never block the producer and should always drop the older frame, because a live
 /// value is worthless the moment a newer one exists. Sharing one channel would force one policy on
 /// both.
-/// </para>
-/// <para>
-/// Every method takes canonical model types rather than wire DTOs, so the no-op implementation used
-/// when publishing is switched off costs nothing at all — the mapping happens inside, on the far
-/// side of the decision.
 /// </para>
 /// <para>
 /// Implementations must be safe to call from the collect loop without ever blocking it.
@@ -48,43 +42,10 @@ public interface ILiveOutbox
     void PublishStandings(SessionStandings standings);
 
     /// <summary>
-    /// Publishes the rich channels for the local car. Conflated: only the newest survives.
+    /// Publishes the local car's own telemetry. Conflated per <see cref="LiveCarFrame.Rate"/>: only
+    /// the newest frame at each rate survives.
     /// </summary>
-    /// <param name="sample">The sample to publish.</param>
-    /// <param name="simDriverId">
-    /// The local driver's simulator identity, which a <see cref="RaceRoomTelemetrySample"/> does not carry —
-    /// it describes a car, and only the session knows whose.
-    /// </param>
-    void PublishSelf(RaceRoomTelemetrySample sample, string? simDriverId);
-
-    /// <summary>
-    /// Publishes the local car's stint channels — the tyres. Conflated: only the newest survives.
-    /// </summary>
-    /// <remarks>
-    /// Separate from <see cref="PublishSelf"/> because the caller decides how often to send it, and
-    /// that is the whole point of the split: these are read over a stint, and sending them at the
-    /// poll rate spends the high-rate channel's budget on the low-rate channel's data.
-    /// </remarks>
-    /// <param name="sample">The sample to take the tyre channels from.</param>
-    /// <param name="simDriverId">The local driver's simulator identity, as on <see cref="PublishSelf"/>.</param>
-    void PublishStint(RaceRoomTelemetrySample sample, string? simDriverId);
-
-    /// <summary>
-    /// Publishes the local car's simulator-specific document. Conflated: only the newest survives.
-    /// </summary>
-    /// <param name="sessionId">The session the values were captured in.</param>
-    /// <param name="sample">The sample the slow channels were read from.</param>
-    /// <param name="operatingWindows">The tyre and brake bands in force, one per corner.</param>
-    /// <param name="capturedAtUtc">Capture time on this machine.</param>
-    /// <param name="simDriverId">
-    /// The local driver's simulator identity, carried for the same reason it is on
-    /// <see cref="PublishSelf"/>: the document describes a car, and only the session knows whose.
-    /// </param>
-    void PublishSlowChannels(
-        RaceRoomTelemetrySample sample,
-        IReadOnlyList<OperatingWindow> operatingWindows,
-        DateTimeOffset capturedAtUtc,
-        string? simDriverId);
+    void PublishCar(LiveCarFrame frame);
 
     /// <summary>Announces that this collector has stopped publishing a session, so the hub need not wait for a timeout.</summary>
     void PublishSessionEnded(Guid sessionId, string? reason);

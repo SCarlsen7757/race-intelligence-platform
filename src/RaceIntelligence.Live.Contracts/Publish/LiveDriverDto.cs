@@ -72,24 +72,20 @@ public sealed record LiveDriverDto
     [Key(11)]
     public int? Sector { get; init; }
 
-    /// <summary>Speed in meters per second.</summary>
-    [Key(12)]
-    public float? Speed { get; init; }
-
     /// <summary>Elapsed time on the lap in progress.</summary>
-    [Key(13)]
+    [Key(12)]
     public TimeSpan? CurrentLapTime { get; init; }
 
     /// <summary>The most recently completed lap's time.</summary>
-    [Key(14)]
+    [Key(13)]
     public TimeSpan? PreviousLapTime { get; init; }
 
     /// <summary>Best lap time so far this session.</summary>
-    [Key(15)]
+    [Key(14)]
     public TimeSpan? BestLapTime { get; init; }
 
     /// <summary>Whether the lap in progress is still valid.</summary>
-    [Key(16)]
+    [Key(15)]
     public bool? CurrentLapValid { get; init; }
 
     /// <summary>Cumulative splits for the lap in progress. <see langword="null"/> when not carried.</summary>
@@ -100,34 +96,34 @@ public sealed record LiveDriverDto
     /// really a null reference waiting to be indexed. Declaring the absence honestly and coalescing
     /// once, in <c>LiveStandingsContractMapper</c>, is the version that cannot surprise anyone.
     /// </remarks>
-    [Key(17)]
+    [Key(16)]
     public IReadOnlyList<TimeSpan?>? CurrentSectorTimes { get; init; }
 
     /// <summary>Cumulative splits for the most recently completed lap. See <see cref="CurrentSectorTimes"/>.</summary>
-    [Key(18)]
+    [Key(17)]
     public IReadOnlyList<TimeSpan?>? PreviousSectorTimes { get; init; }
 
     /// <summary>Cumulative splits for the best lap this session. See <see cref="CurrentSectorTimes"/>.</summary>
-    [Key(19)]
+    [Key(18)]
     public IReadOnlyList<TimeSpan?>? BestSectorTimes { get; init; }
 
     /// <summary>Gap to the car ahead on track.</summary>
-    [Key(20)]
+    [Key(19)]
     public TimeSpan? GapToCarAhead { get; init; }
 
     /// <summary>Gap to the car behind on track.</summary>
-    [Key(21)]
+    [Key(20)]
     public TimeSpan? GapToCarBehind { get; init; }
 
     /// <summary>Whether the car is in the pit lane.</summary>
-    [Key(22)]
+    [Key(21)]
     public bool? InPitLane { get; init; }
 
     /// <summary>
     /// Where the car is in the act of pitting, as
     /// <see cref="RaceIntelligence.Core.Sessions.PitLaneState"/>.
     /// </summary>
-    [Key(27)]
+    [Key(22)]
     public required int PitLaneState { get; init; }
 
     /// <summary>Pit stop progress, as <see cref="RaceIntelligence.Core.Sessions.PitStopStatus"/>.</summary>

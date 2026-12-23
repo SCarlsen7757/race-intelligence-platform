@@ -1,8 +1,5 @@
-import type {
-  OperatingWindowRow,
-  RaceRoomSample,
-  SlowFrameMessage,
-} from '../shared/live/contracts';
+import type { CarFrameMessage, OperatingWindowRow, RaceRoomSample } from '../shared/live/contracts';
+import { carFrame } from './carFrame';
 
 /**
  * A slow-channel frame carrying only the channels a test cares about.
@@ -18,18 +15,15 @@ export function slowFrame(
   sample: RaceRoomSample,
   options: {
     capturedAtUtc?: string;
-    roomId?: string;
     operatingWindows?: OperatingWindowRow[];
   } = {},
-): SlowFrameMessage {
-  return {
-    type: 'slowFrame',
-    roomId: options.roomId ?? 'room',
+): CarFrameMessage {
+  return carFrame('Slow', {
     driverKey,
     capturedAtUtc: options.capturedAtUtc ?? '2026-08-16T12:00:00Z',
     sample,
     operatingWindows: options.operatingWindows ?? [],
-  };
+  });
 }
 
 /** One window per corner with the same bounds, which is what a real car reports. */

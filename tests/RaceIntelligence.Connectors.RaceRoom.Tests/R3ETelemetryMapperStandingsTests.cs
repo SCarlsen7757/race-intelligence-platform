@@ -42,7 +42,6 @@ public sealed class R3ETelemetryMapperStandingsTests
         standing.CompletedLaps.ShouldBe(12);
         standing.TrackPositionFraction.ShouldBe(0.42f);
         standing.Sector.ShouldBe(2);
-        standing.Speed.ShouldBe(58.5f);
     }
 
     [Fact]
@@ -84,7 +83,6 @@ public sealed class R3ETelemetryMapperStandingsTests
         standing.PositionInClass.ShouldBeNull();
         standing.TrackPositionFraction.ShouldBeNull();
         standing.Sector.ShouldBeNull();
-        standing.Speed.ShouldBeNull();
         standing.CurrentLapTime.ShouldBeNull();
         standing.PreviousLapTime.ShouldBeNull();
         standing.BestLapTime.ShouldBeNull();

@@ -260,7 +260,8 @@ current. One interface spanning both would force one path into the other's failu
 | `Live:ClientId` | *(generated)* | Set once per machine so a restart isn't a new client |
 | `Live:ClientName` | *(machine name)* | Label shown in the dashboard's client list |
 | `Live:StandingsInterval` | `00:00:00.100` | 10 Hz timing tower. Must not be shorter than `PollInterval` |
-| `Live:SlowChannelInterval` | `00:00:01` | 1 Hz channels that change slowly, such as car damage. Must not be shorter than `PollInterval` |
+| `Live:MediumInterval` | `00:00:01` | Values read over a stint, for RaceRoom the tyres. Must not be shorter than `PollInterval` |
+| `Live:SlowInterval` | `00:00:01` | Everything else about the car, such as damage. Must not be shorter than `PollInterval` |
 | `Live:ReconnectDelay` | `00:00:01` | First backoff after the socket drops |
 | `Live:MaxReconnectDelay` | `00:00:30` | Backoff ceiling |
 
@@ -312,9 +313,9 @@ With `Live:Enabled` off, nothing consumes standings, and the connector is told n
 simulator's driver array. That decision is made from the registered plugins rather than by naming
 the live plugin, so a future plugin that wants standings gets them without a change to the collector.
 
-`Live:SlowChannelInterval` is deliberately much slower than the poll rate: it limits how often the
-dashboard redraws a damage value that changes when someone hits a wall. Turn it down for a more
-responsive damage panel; there is no reason to take it below `Live:StandingsInterval`.
+Every value a driver uses through a corner is sent at the poll rate; `Live:MediumInterval` and
+`Live:SlowInterval` cover the rest. What goes at which rate is the simulator's choice, made in its
+`ILiveProjection` (`RaceRoomLiveProjection` for RaceRoom).
 
 ### Live hub settings
 
@@ -386,7 +387,7 @@ The hub keeps no viewer memory across connections, so a reconnecting dashboard r
 `watchRoom`, `focusDriver` and `subscribeLapHistory` commands.
 
 Messages back carry the same discriminator: `roomList`, `sessionState`, `towerSnapshot`,
-`focusFrame`, `lapHistory`, `extrasFrame`, `error`. Durations are **milliseconds as JSON numbers**,
+`carFrame`, `lapHistory`, `error`. Durations are **milliseconds as JSON numbers**,
 never `TimeSpan` strings, and nulls are omitted — a value the simulator did not report must never
 arrive as `0`.
 
@@ -404,11 +405,11 @@ sentinel-free — the connector turns RaceRoom's `-1` into null, so a banner can
 opening on lap −1 — and `unit` must be honoured rather than guessed: the same `25` is lap 25 in a lap
 race and the 25-minute mark in a timed one.
 
-`extrasFrame` carries the simulator's own document as an opaque JSON **string**; the hub never parses
-it. For RaceRoom that is where car damage lives (`damage.engine`, `damage.transmission`,
-`damage.aerodynamics`, `damage.suspension`). **Treat `-1` as unavailable, not as zero** — extras are
-written raw and the sentinel is not translated anywhere upstream, so a panel rendering `-1` as
-undamaged says the car is fine when the truth is that nobody knows.
+`carFrame` is a followed driver's own telemetry: `driverKey`, `capturedAtUtc`, a `rate` (`Fast`,
+`Medium` or `Slow`) and a `payload`. The hub checks that the payload is a JSON object and otherwise
+never reads it, so its shape is an agreement between one simulator's collector and that simulator's
+dashboard. The newest frame at each rate replaces the one before it, never one at another rate, and
+the last medium and slow frames are sent straight away to a viewer that starts following a driver.
 
 Publishers declare a `LiveSchemaVersion` in their hello and the hub refuses a version it does not
 speak, naming both. **It is pinned at 1 and does not move before the first release tag** — nothing
@@ -519,11 +520,11 @@ The focus stream runs at the collector's full poll rate, and **that data never g
 state**. The socket writes into a plain store — plain fields and `Float32Array` ring buffers — and
 the focus panel reads it from `requestAnimationFrame` loops that paint the pedal bars to canvas and
 the trace through uPlot. React state holds only the slow-changing half: the room list, the tower,
-lap history, extras, errors. A `setState` per focus frame would mean a render cycle 60 times a
+lap history, slow frames, errors. A `setState` per focus frame would mean a render cycle 60 times a
 second, which drops frames on a laptop well before it does on a desktop.
 
-Damage has its own channel at roughly 1 Hz precisely so it can go through React like the rest: it
-changes on contact, not per frame, and parsing its JSON sixty times a second would be pure waste.
+Damage is sent at roughly 1 Hz precisely so it can go through React like the rest: it changes on
+contact, not per frame.
 
 ### Testing without RaceRoom
 

@@ -1,8 +1,9 @@
 import { act, render } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FocusFrameMessage } from '../../shared/live/contracts';
+import type { CarFrameMessage, FocusFrame } from '../../shared/live/contracts';
 import { LiveStore, TRACE_CAPACITY } from '../../shared/live/store';
 import { LiveChart, type LiveChartSpec } from './LiveChart';
+import { carFrame } from '../../testing/carFrame';
 
 /**
  * uPlot is replaced rather than driven, because what this component promises is about *when* it
@@ -81,10 +82,8 @@ beforeAll(() => {
 
 const DRIVER = 'id:2';
 
-function focusFrame(overrides: Partial<FocusFrameMessage> = {}): FocusFrameMessage {
-  return {
-    type: 'focusFrame',
-    roomId: 'room',
+function focusFrame(overrides: Partial<FocusFrame> = {}): CarFrameMessage {
+  return carFrame('Fast', {
     driverKey: DRIVER,
     capturedAtUtc: '2026-08-16T12:00:00Z',
     simulationTime: 0,
@@ -98,7 +97,7 @@ function focusFrame(overrides: Partial<FocusFrameMessage> = {}): FocusFrameMessa
     fuelLeftLiters: 40,
     brakePressureKiloNewtons: [],
     ...overrides,
-  };
+  });
 }
 
 /**

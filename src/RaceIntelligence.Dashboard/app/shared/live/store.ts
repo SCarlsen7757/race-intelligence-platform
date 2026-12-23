@@ -1,13 +1,14 @@
 import type {
-  SlowFrameMessage,
-  FocusFrameMessage,
+  CarFrameMessage,
+  FocusFrame,
   LapHistoryMessage,
   LiveErrorMessage,
   LiveRoomSummary,
   LiveViewMessage,
   RaceRoomSample,
   SessionStateMessage,
-  StintFrameMessage,
+  SlowFrame,
+  StintFrame,
   TowerSnapshotMessage,
 } from './contracts';
 import { orNaN } from './slowChannels';
@@ -380,12 +381,12 @@ const FLAG_EVENTS = [
  *
  * There is nothing to decode any more. This used to hold a parsed copy of a JSON document beside
  * the message, because every panel calling `JSON.parse` on the same string meant a wall of
- * extras-fed tiles decoded it three times a second to produce three identical objects. The channels
+ * slow-channel tiles decoded it three times a second to produce three identical objects. The channels
  * are typed on the wire now, so the message is the whole answer.
  */
 export interface SlowSnapshot {
   /** The message as it arrived, still carrying its capture time. */
-  message: SlowFrameMessage;
+  message: SlowFrame;
 }
 
 /**
@@ -523,11 +524,11 @@ const SLOW_SCALAR_CHANNELS = [
 
 /** Everything held for one followed driver. Plain fields — none of this goes through React. */
 interface DriverFocus {
-  frame: FocusFrameMessage | null;
+  frame: FocusFrame | null;
   traces: FocusTraces;
   framesReceived: number;
   /** The last tyre readings, for widgets reading the tread spread and the operating window. */
-  stint: StintFrameMessage | null;
+  stint: StintFrame | null;
   /**
    * The capture time of the slow frame last pushed into the rings.
    *
@@ -763,7 +764,7 @@ export class LiveStore {
    * throwing for a driver nobody is following, because a panel can outlive its subscription by a
    * frame while React catches up with the URL.
    */
-  frameFor(driverKey: string): FocusFrameMessage | null {
+  frameFor(driverKey: string): FocusFrame | null {
     return this.focus.get(driverKey)?.frame ?? null;
   }
 
@@ -774,7 +775,7 @@ export class LiveStore {
    * store emits when it does, so the widgets that want the tread spread or the operating window read
    * it as ordinary React state rather than from a paint loop.
    */
-  stintFor(driverKey: string): StintFrameMessage | null {
+  stintFor(driverKey: string): StintFrame | null {
     return this.focus.get(driverKey)?.stint ?? null;
   }
 
@@ -827,7 +828,7 @@ export class LiveStore {
       announce = true;
     }
 
-    // Extras and readiness are the only parts of the focus stream React can see, so losing either
+    // Slow frames and readiness are the only parts of the focus stream React can see, so losing either
     // is the only part of this that has to be announced — and only when something actually went,
     // or every subscription change would emit for nothing.
     if (announce) {
@@ -861,8 +862,8 @@ export class LiveStore {
         this.emit();
         break;
 
-      case 'focusFrame':
-        this.applyFocus(message);
+      case 'carFrame':
+        this.applyCar(message);
         break;
 
       case 'lapHistory':
@@ -870,16 +871,6 @@ export class LiveStore {
         this.summariseLaps(message);
         this.updateLapFeed(message);
         this.emit();
-        break;
-
-      case 'stintFrame':
-        this.applyStint(message);
-        break;
-
-      case 'slowFrame':
-        // Roughly 1 Hz, so this one *does* go through React. The whole reason extras have their own
-        // channel is that they change slowly enough for that to be free.
-        this.applySlowFrame(message);
         break;
 
       case 'error':
@@ -951,7 +942,7 @@ export class LiveStore {
       // outage would swallow the first frame back instead of sampling it.
       entry.stint = null;
 
-      // Cleared for the same reason, from the other direction: the hub re-sends extras on re-focus,
+      // Cleared for the same reason, from the other direction: the hub re-sends slow frames on re-focus,
       // and a repeated capture time would otherwise be mistaken for the duplicate this guards
       // against and dropped — leaving the first document back out of the rings entirely.
       entry.lastSlowCapturedAtUtc = null;
@@ -981,8 +972,8 @@ export class LiveStore {
   /**
    * Forgets everything about the focus stream React can see, announcing it only if there was any.
    *
-   * That is two things: the extras documents, and which drivers are holding a frame. Both are
-   * dropped on a disconnect as well as on a room switch — an extras frame is a snapshot with an
+   * That is two things: the slow frames, and which drivers are holding a frame. Both are
+   * dropped on a disconnect as well as on a room switch — a slow frame is a snapshot with an
    * age, and a damage panel held through an outage claims to describe a car it has not heard from,
    * while a driver whose stream has stopped is not one whose panel should still read as live. The
    * hub re-answers both on re-focus, so nothing is lost by asking again.
@@ -1069,7 +1060,26 @@ export class LiveStore {
     return entry;
   }
 
-  private applyFocus(frame: FocusFrameMessage): void {
+  /** Reads a car frame's payload as the shape the RaceRoom collector sends at that rate. */
+  private applyCar({ driverKey, capturedAtUtc, rate, payload }: CarFrameMessage): void {
+    const frame = { ...(payload as object), driverKey, capturedAtUtc };
+
+    switch (rate) {
+      case 'Fast':
+        this.applyFocus(frame as FocusFrame);
+        break;
+
+      case 'Medium':
+        this.applyStint(frame as StintFrame);
+        break;
+
+      case 'Slow':
+        this.applySlowFrame(frame as SlowFrame);
+        break;
+    }
+  }
+
+  private applyFocus(frame: FocusFrame): void {
     // A frame for a driver we are no longer following can still be in flight when the subscription
     // changes. Dropping it here keeps one sample of a car nobody asked for off the screen — and,
     // more importantly, stops it creating a whole set of rings that never advance again.
@@ -1139,7 +1149,7 @@ export class LiveStore {
    * the wire, and a wheel the simulator did not report must leave a hole rather than being bridged
    * into a confident line — or, worse, drawn at zero, which for a pressure reads as a flat tyre.
    */
-  private applyStint(message: StintFrameMessage): void {
+  private applyStint(message: StintFrame): void {
     // Dropped for a driver nobody is following, exactly as a focus frame is and for the same
     // reason: one in flight when the subscription changes must not start a set of rings that then
     // never advance again.
@@ -1169,7 +1179,7 @@ export class LiveStore {
       );
     }
 
-    // Through React, like extras and for the same reason: at roughly 1 Hz the render cost is
+    // Through React, like slow frames and for the same reason: at roughly 1 Hz the render cost is
     // irrelevant, and the widgets reading the tread spread and the operating window want a value
     // rather than a ring.
     this.emit();
@@ -1310,7 +1320,7 @@ export class LiveStore {
    * which is what `LapTrace.push` refuses a backwards fraction for. Here the counter is trusted
    * over the fraction: a lap ends when the simulator says it did.
    */
-  private pushLapSample(entry: DriverFocus, frame: FocusFrameMessage): void {
+  private pushLapSample(entry: DriverFocus, frame: FocusFrame): void {
     const fraction = frame.trackPositionFraction;
 
     if (entry.currentLap === null || entry.currentLap.lapNumber !== frame.lapNumber) {
@@ -1418,7 +1428,7 @@ export class LiveStore {
    * Frames for a driver nobody follows are dropped, as focus frames are, and for the same reason:
    * admitting one leaves a car on screen that nothing will ever update again.
    */
-  private applySlowFrame(message: SlowFrameMessage): void {
+  private applySlowFrame(message: SlowFrame): void {
     if (!this.followedDriverKeys.has(message.driverKey)) {
       return;
     }
@@ -1443,7 +1453,7 @@ export class LiveStore {
    * joining a session under a yellow should not be told the flag has just come out; the first frame
    * says what is already true, and only what changes afterwards is news.
    */
-  private recordEvents(message: SlowFrameMessage): void {
+  private recordEvents(message: SlowFrame): void {
     const sample = message.sample;
 
     let previous = this.lastEventState.get(message.driverKey);
@@ -1507,7 +1517,7 @@ export class LiveStore {
    * gap in the trace and draw a line through the outage, which is the same lie `spanGaps: false` is
    * set everywhere to prevent — the reading genuinely was not taken, and the chart should say so.
    */
-  private pushSlowSample(entry: DriverFocus, message: SlowFrameMessage): void {
+  private pushSlowSample(entry: DriverFocus, message: SlowFrame): void {
     if (entry.lastSlowCapturedAtUtc === message.capturedAtUtc) {
       return;
     }

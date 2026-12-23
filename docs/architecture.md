@@ -745,8 +745,8 @@ work can start before multi-simulator support is finished, and probably will.
   per-lap rows *(built)*
 - The pit wall: one page the engineer arranges, out of a capability-gated widget catalogue, saved
   per simulator and exportable as a file *(built)*
-- Three rate classes on the wire — the focus frame, a stint frame, and a slow frame — each typed and
-  carrying what changes at its rate *(built)*
+- Three rate classes on the wire — fast, medium and slow — in one car frame whose payload belongs to
+  the simulator, so the hub never needs to know what a car reports *(built)*
 - Charts whose channels can be toggled per tile, so one widget can be narrowed to a single corner
   *(built)*
 - Merging several collectors in one session into one enriched view

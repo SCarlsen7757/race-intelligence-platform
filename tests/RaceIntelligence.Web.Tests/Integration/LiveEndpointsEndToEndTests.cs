@@ -1,6 +1,12 @@
-using System.Net;
 using System.Net.WebSockets;
+using System.Net;
+using System.Text.Json;
+using System.Text;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using RaceIntelligence.Collector.Plugins.Live;
+using RaceIntelligence.Collector.TestSupport;
+using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
 using RaceIntelligence.Web.Tests.Support;
 using Shouldly;
@@ -51,56 +57,71 @@ public sealed class LiveEndpointsEndToEndTests
     }
 
     /// <summary>
-    /// The rich channels no observer can see, arriving at the publisher's full rate for the one
-    /// driver a viewer selected.
+    /// A simulator with no speed, engine speed, pedals or tyres goes from its sample to a browser
+    /// without anything on the way needing a value it does not have.
     /// </summary>
     [Fact]
-    public async Task Focusing_a_publishing_driver_streams_their_pedals_and_tyres()
+    public async Task Another_simulators_car_goes_from_its_sample_to_a_viewer()
     {
-        await using var server = await LiveHubServer.StartAsync();
+        var ct = TestContext.Current.CancellationToken;
+        var session = SessionInfoFactory.Create();
+        var outbox = new LiveOutbox(NullLogger<LiveOutbox>.Instance);
+        var observer = new LiveObserver<FakeSample>(
+            outbox, new HeadingProjection(), Options.Create(new LiveOptions()), TimeProvider.System);
 
+        await using var server = await LiveHubServer.StartAsync();
         using var publisher = await server.ConnectPublisherAsync();
         await LiveHubServer.SendAsync(publisher, LiveDtoFactory.Hello());
-        await LiveHubServer.SendAsync(publisher, LiveDtoFactory.SessionFrame(localSimDriverId: "2"));
-        await LiveHubServer.SendAsync(publisher, LiveDtoFactory.StandingsFrame(driverCount: 3));
+        await observer.OnSessionStartedAsync(session, ct);
+        await SendOutboxAsync();
 
         using var viewer = await server.ConnectViewerAsync();
-        var rooms = await LiveHubServer.ReceiveUntilAsync<RoomListMessage>(
-            viewer, message => message.Rooms.Count > 0);
-
+        var rooms = await LiveHubServer.ReceiveUntilAsync<RoomListMessage>(viewer, message => message.Rooms.Count > 0);
+        rooms.Rooms[0].GameKey.ShouldBe("fake");
         await LiveHubServer.SendAsync(viewer, new WatchRoomCommand(rooms.Rooms[0].RoomId));
-        await LiveHubServer.ReceiveUntilAsync<TowerSnapshotMessage>(viewer);
-        await LiveHubServer.SendAsync(viewer, new FocusDriverCommand("id:2"));
+        await LiveHubServer.SendAsync(viewer, new FocusDriverCommand($"id:{session.SimDriverId}"));
 
-        // Published continuously in the background, the way a collector does, because the focus
-        // command and the frames race: only frames sent after the subscription lands are routed,
-        // and a single frame sent at the wrong moment is simply dropped. At 60 Hz a real collector
-        // loses nothing but 16 ms to that; a test that published once would lose the whole run.
-        using var publishing = CancellationTokenSource.CreateLinkedTokenSource(
-            TestContext.Current.CancellationToken);
-
+        // Published over and over, the way a collector does: a frame sent before the hub has handled
+        // the focus command is not routed to this viewer.
+        using var publishing = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var pump = Task.Run(
             async () =>
             {
-                while (!publishing.IsCancellationRequested)
+                for (long sequence = 0; !publishing.IsCancellationRequested; sequence++)
                 {
-                    await LiveHubServer.SendAsync(publisher, LiveDtoFactory.SelfFrame(simDriverId: "2"));
+                    observer.OnSample(FakeSample.Create(session.SessionId, sequence), ct);
+                    await SendOutboxAsync();
                     await Task.Delay(16, publishing.Token);
                 }
             },
             publishing.Token);
 
-        var focus = await LiveHubServer.ReceiveUntilAsync<FocusFrameMessage>(viewer);
+        var frame = await LiveHubServer.ReceiveUntilAsync<CarFrameMessage>(
+            viewer, message => message.Rate is LiveRate.Fast);
 
         await publishing.CancelAsync();
-        await pump.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)
-            .ContinueWith(_ => { }, TaskScheduler.Default);
+        await pump.WaitAsync(TimeSpan.FromSeconds(5), ct).ContinueWith(_ => { }, TaskScheduler.Default);
 
-        focus.ShouldNotBeNull();
-        focus.DriverKey.ShouldBe("id:2");
-        focus.Throttle.ShouldBe(1f);
-        focus.BrakePressureKiloNewtons.Count.ShouldBe(4);
-        focus.BrakePressureKiloNewtons[0].ShouldBe(3.1f);
+        frame.DriverKey.ShouldBe($"id:{session.SimDriverId}");
+        Encoding.UTF8.GetString(frame.Payload.Span).ShouldBe("""{"headingDegrees":90.5}""");
+
+        async Task SendOutboxAsync()
+        {
+            while (outbox.TryRead() is { } message)
+            {
+                await LiveHubServer.SendAsync(publisher, message);
+            }
+        }
+    }
+
+    private sealed class HeadingProjection : ILiveProjection<FakeSample>
+    {
+        public void Reset()
+        {
+        }
+
+        public byte[]? Project(FakeSample sample, LiveRate rate) =>
+            JsonSerializer.SerializeToUtf8Bytes(new { headingDegrees = sample.HeadingDegrees });
     }
 
     /// <summary>

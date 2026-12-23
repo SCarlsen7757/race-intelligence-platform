@@ -1,5 +1,4 @@
 using RaceIntelligence.Core.Sessions;
-using RaceIntelligence.RaceRoom.Telemetry;
 using RaceIntelligence.Live.Contracts.Publish;
 
 namespace RaceIntelligence.Live.Contracts.Mapping;
@@ -33,7 +32,6 @@ public static class LiveStandingsContractMapper
         CompletedLaps = standing.CompletedLaps,
         TrackPositionFraction = standing.TrackPositionFraction,
         Sector = standing.Sector,
-        Speed = standing.Speed,
         CurrentLapTime = standing.CurrentLapTime,
         PreviousLapTime = standing.PreviousLapTime,
         BestLapTime = standing.BestLapTime,
@@ -73,7 +71,6 @@ public static class LiveStandingsContractMapper
         CompletedLaps = dto.CompletedLaps,
         TrackPositionFraction = dto.TrackPositionFraction,
         Sector = dto.Sector,
-        Speed = dto.Speed,
         CurrentLapTime = dto.CurrentLapTime,
         PreviousLapTime = dto.PreviousLapTime,
         BestLapTime = dto.BestLapTime,
@@ -202,86 +199,4 @@ public static class LiveStandingsContractMapper
             RaceLength = frame.RaceLength is { } length ? ToCore(length) : null,
         };
     }
-
-    /// <summary>
-    /// Builds the rich local-car frame from a canonical telemetry sample.
-    /// </summary>
-    /// <param name="sample">The sample to publish.</param>
-    /// <param name="simDriverId">
-    /// The local driver's simulator identity, carried alongside because a
-    /// <see cref="RaceRoomTelemetrySample"/> does not know whose car it describes — the session does.
-    /// </param>
-    /// <remarks>
-    /// A deliberate subset of the sample, not all of it. Wheel speed, suspension travel and the
-    /// per-wheel inner/middle/outer temperature breakdown are dropped: none of them is readable on
-    /// a live dashboard, and carrying them would roughly double a frame sent at the full poll rate.
-    /// The archive path still stores every one of them.
-    /// </remarks>
-    public static LiveSelfFrame ToSelfFrame(RaceRoomTelemetrySample sample, string? simDriverId)
-    {
-        ArgumentNullException.ThrowIfNull(sample);
-
-        return new LiveSelfFrame(
-            sample.SessionId,
-            simDriverId,
-            sample.SequenceNumber,
-            sample.Timestamp,
-            sample.SimulationTime,
-            sample.LapNumber,
-            sample.Sector,
-            sample.TrackPositionFraction,
-            sample.Speed,
-            sample.Throttle,
-            sample.Brake,
-            sample.Steering,
-            sample.Gear,
-            sample.EngineRpm,
-            sample.FuelLeft,
-            new LiveWheelValues(
-                sample.BrakePressureFl,
-                sample.BrakePressureFr,
-                sample.BrakePressureRl,
-                sample.BrakePressureRr),
-            sample.Clutch,
-            sample.AbsSetting,
-            sample.AbsActive,
-            sample.TractionControlSetting,
-            sample.TractionControlActive,
-            sample.BrakeBias);
-    }
-
-    /// <summary>
-    /// Builds the stint frame — the tyre channels, at their own slower rate.
-    /// </summary>
-    /// <remarks>
-    /// Takes the same <see cref="RaceRoomTelemetrySample"/> the self frame does, and the publisher decides
-    /// how often to call it. Nothing about the sample says which of its channels are fast and which
-    /// are slow; that judgement lives in the two mapping functions and in the interval the outbox
-    /// applies, which is the only place it can be changed once rather than in every consumer.
-    /// </remarks>
-    public static LiveStintFrame ToStintFrame(RaceRoomTelemetrySample sample, string? simDriverId)
-    {
-        ArgumentNullException.ThrowIfNull(sample);
-
-        return new LiveStintFrame(
-            sample.SessionId,
-            simDriverId,
-            sample.Timestamp,
-            new LiveWheelValues(
-                sample.TyrePressureFl,
-                sample.TyrePressureFr,
-                sample.TyrePressureRl,
-                sample.TyrePressureRr),
-            new LiveWheelValues(
-                sample.TyreWearFl,
-                sample.TyreWearFr,
-                sample.TyreWearRl,
-                sample.TyreWearRr),
-            new LiveTyreTemperatures(
-                new LiveTreadTemperatures(sample.TyreTempFlInner, sample.TyreTempFlMiddle, sample.TyreTempFlOuter),
-                new LiveTreadTemperatures(sample.TyreTempFrInner, sample.TyreTempFrMiddle, sample.TyreTempFrOuter),
-                new LiveTreadTemperatures(sample.TyreTempRlInner, sample.TyreTempRlMiddle, sample.TyreTempRlOuter),
-                new LiveTreadTemperatures(sample.TyreTempRrInner, sample.TyreTempRrMiddle, sample.TyreTempRrOuter)));
-    }
-
 }

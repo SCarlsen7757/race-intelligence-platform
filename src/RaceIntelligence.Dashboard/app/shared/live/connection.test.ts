@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LiveConnection } from './connection';
-import type { FocusFrameMessage, LiveViewCommand, LiveViewMessage } from './contracts';
+import type { CarFrameMessage, FocusFrame, LiveViewCommand, LiveViewMessage } from './contracts';
 import { LiveStore } from './store';
+import { carFrame } from '../../testing/carFrame';
 
 /**
  * A scriptable stand-in for the browser's WebSocket, as `app.test.tsx` uses.
@@ -57,10 +58,8 @@ function socket(): FakeWebSocket {
  * reading the wrong one would fail rather than pass by coincidence.
  */
 
-function focusFrame(overrides: Partial<FocusFrameMessage> = {}): FocusFrameMessage {
-  return {
-    type: 'focusFrame',
-    roomId: 'room-1',
+function focusFrame(overrides: Partial<FocusFrame> = {}): CarFrameMessage {
+  return carFrame('Fast', {
     driverKey: 'id:2',
     capturedAtUtc: '2026-08-16T12:00:00Z',
     simulationTime: 0,
@@ -76,7 +75,7 @@ function focusFrame(overrides: Partial<FocusFrameMessage> = {}): FocusFrameMessa
     fuelLeftLiters: 40,
     brakePressureKiloNewtons: [],
     ...overrides,
-  };
+  });
 }
 
 /** A connection already watching a room and following one driver, with a frame in its rings. */

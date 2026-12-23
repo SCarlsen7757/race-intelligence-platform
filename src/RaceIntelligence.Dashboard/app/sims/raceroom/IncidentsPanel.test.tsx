@@ -71,7 +71,12 @@ describe('toIncidentLimit', () => {
 describe('IncidentsPanel', () => {
   it('uses the panel rendering rule when deciding whether its frame is empty', () => {
     const snapshot = (sample: RaceRoomSample): SlowSnapshot => ({
-      message: slowFrame(DRIVER, sample),
+      message: {
+        driverKey: DRIVER,
+        capturedAtUtc: '2026-08-16T12:00:00Z',
+        sample,
+        operatingWindows: [],
+      },
     });
 
     expect(incidentsPanelIsEmpty(snapshot({}))).toBe(true);

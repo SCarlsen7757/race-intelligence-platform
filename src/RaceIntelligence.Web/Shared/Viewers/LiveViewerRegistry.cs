@@ -66,36 +66,14 @@ public sealed class LiveViewerRegistry
         }
     }
 
-    /// <summary>Offers a focus frame to every viewer following that driver in that room.</summary>
-    public void BroadcastFocus(FocusFrameMessage frame)
+    /// <summary>Offers a car frame to every viewer following that driver in that room.</summary>
+    public void BroadcastCar(CarFrameMessage frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
 
         foreach (var viewer in _viewers.Keys)
         {
-            viewer.OfferFocus(frame);
-        }
-    }
-
-    /// <summary>Offers a stint frame to every viewer following that driver in that room.</summary>
-    public void BroadcastStint(StintFrameMessage frame)
-    {
-        ArgumentNullException.ThrowIfNull(frame);
-
-        foreach (var viewer in _viewers.Keys)
-        {
-            viewer.OfferStint(frame);
-        }
-    }
-
-    /// <summary>Offers an extras document to every viewer following that driver in that room.</summary>
-    public void BroadcastSlowFrame(SlowFrameMessage frame)
-    {
-        ArgumentNullException.ThrowIfNull(frame);
-
-        foreach (var viewer in _viewers.Keys)
-        {
-            viewer.OfferSlowFrame(frame);
+            viewer.OfferCar(frame);
         }
     }
 

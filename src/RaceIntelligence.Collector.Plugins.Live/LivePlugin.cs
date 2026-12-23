@@ -3,7 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RaceIntelligence.Collector.Abstractions;
-using RaceIntelligence.RaceRoom.Telemetry;
+using RaceIntelligence.Core.Telemetry;
 
 namespace RaceIntelligence.Collector.Plugins.Live;
 
@@ -17,11 +17,10 @@ namespace RaceIntelligence.Collector.Plugins.Live;
 /// replaying where the cars used to be. Nothing here is buffered, because a live value is worthless
 /// the moment a fresher one exists.
 /// </remarks>
-public sealed class LivePlugin : ITelemetryPlugin
+/// <typeparam name="TSample">The simulator's own reading.</typeparam>
+public sealed class LivePlugin<TSample> : ITelemetryPlugin
+    where TSample : class, ITelemetrySample
 {
-    /// <summary>The plugin's id, and the name of its configuration block under <c>Collector</c>.</summary>
-    public const string PluginId = "Live";
-
     /// <summary>
     /// The simulator this collector is reading, sent in the hub handshake so the dashboard can pick
     /// sim-specific panels.
@@ -31,8 +30,11 @@ public sealed class LivePlugin : ITelemetryPlugin
     /// <summary>The connector's declared <c>SimCapabilities</c>, sent in the same handshake.</summary>
     public required ulong Capabilities { get; init; }
 
+    /// <summary>What this simulator shows live, and how often each part of it is sent.</summary>
+    public required ILiveProjection<TSample> Projection { get; init; }
+
     /// <inheritdoc />
-    public string Id => PluginId;
+    public string Id => LiveOptions.PluginId;
 
     /// <inheritdoc />
     public void Register(IHostApplicationBuilder builder)
@@ -60,10 +62,11 @@ public sealed class LivePlugin : ITelemetryPlugin
             Capabilities = capabilities,
         });
 
-        builder.Services.AddSingleton<LiveObserver>();
-        builder.Services.AddSingleton<ISessionObserver>(sp => sp.GetRequiredService<LiveObserver>());
-        builder.Services.AddSingleton<ISampleObserver<RaceRoomReading>>(sp => sp.GetRequiredService<LiveObserver>());
-        builder.Services.AddSingleton<IStandingsObserver>(sp => sp.GetRequiredService<LiveObserver>());
+        builder.Services.AddSingleton(Projection);
+        builder.Services.AddSingleton<LiveObserver<TSample>>();
+        builder.Services.AddSingleton<ISessionObserver>(sp => sp.GetRequiredService<LiveObserver<TSample>>());
+        builder.Services.AddSingleton<ISampleObserver<TSample>>(sp => sp.GetRequiredService<LiveObserver<TSample>>());
+        builder.Services.AddSingleton<IStandingsObserver>(sp => sp.GetRequiredService<LiveObserver<TSample>>());
 
         builder.Services.AddHostedService<LivePublishService>();
     }

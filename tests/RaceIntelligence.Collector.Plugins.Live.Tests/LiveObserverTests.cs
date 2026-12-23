@@ -1,112 +1,124 @@
+using System.Text;
+using System.Text.Json;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
-using RaceIntelligence.Collector.Plugins.Live;
 using RaceIntelligence.Collector.Plugins.Live.Tests.Support;
 using RaceIntelligence.Collector.TestSupport;
-using RaceIntelligence.RaceRoom.Telemetry;
+using RaceIntelligence.Live.Contracts.Publish;
 using Shouldly;
 
 namespace RaceIntelligence.Collector.Plugins.Live.Tests;
 
 /// <summary>
-/// The observer's own job: carrying the session state the live wire needs but the canonical model
-/// does not. A telemetry sample, and an operating window, describe a car — only the session knows
-/// whose car it is.
+/// The observer's own job: when each rate is due, and whose car it is. A sample describes a car, and
+/// only the session knows the driver in it.
 /// </summary>
 public sealed class LiveObserverTests
 {
     private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-08-17T10:00:00Z", null);
 
-    private static (LiveObserver Observer, RecordingLiveOutbox Outbox) Create(TimeProvider? clock = null)
-    {
-        var outbox = new RecordingLiveOutbox();
-        var options = Options.Create(new LiveOptions
+    private readonly FakeTimeProvider _clock = new(Now);
+    private readonly RecordingLiveOutbox _outbox = new();
+    private readonly FakeProjection _projection = new();
+    private readonly LiveObserver<FakeSample> _observer;
+
+    public LiveObserverTests() => _observer = new(
+        _outbox,
+        _projection,
+        Options.Create(new LiveOptions
         {
             BaseUrl = "https://home-server:5444/",
             ApiKey = "key",
-            SlowChannelInterval = TimeSpan.FromSeconds(1),
-        });
+            MediumInterval = TimeSpan.FromSeconds(1),
+            SlowInterval = TimeSpan.FromSeconds(2),
+        }),
+        _clock);
 
-        return (new LiveObserver(outbox, options, clock ?? new FakeTimeProvider(Now)), outbox);
-    }
+    private IEnumerable<LiveRate> PublishedRates => _outbox.PublishedCarFrames.Select(frame => frame.Rate);
 
-    /// <summary>Most readings carry no windows, so a slow frame has to use the last ones seen.</summary>
     [Fact]
-    public async Task Slow_channels_go_out_at_their_own_rate_with_the_last_windows_seen()
+    public async Task Each_rate_goes_out_when_it_is_due()
     {
-        var clock = new FakeTimeProvider(Now);
-        var (observer, outbox) = Create(clock);
         var ct = TestContext.Current.CancellationToken;
         var session = SessionInfoFactory.Create();
-        RaceRoomReading Reading(long sequence, bool withWindows) => new(
-            TelemetrySampleFactory.Create(session.SessionId, sequence),
-            withWindows ? OperatingWindowFactory.Create() : null);
+        await _observer.OnSessionStartedAsync(session, ct);
 
-        await observer.OnSessionStartedAsync(session, ct);
-        observer.OnSample(Reading(0, withWindows: true), ct);
-        observer.OnSample(Reading(1, withWindows: false), ct);
-        clock.Advance(TimeSpan.FromSeconds(1));
-        observer.OnSample(Reading(2, withWindows: false), ct);
+        _observer.OnSample(FakeSample.Create(session.SessionId, 0), ct);
+        PublishedRates.ShouldBe([LiveRate.Fast, LiveRate.Medium, LiveRate.Slow], "a new session shows everything at once");
 
-        outbox.PublishedSlowFrames.Select(frame => frame.Sample.SequenceNumber).ShouldBe([0L, 2L]);
-        outbox.PublishedSlowFrames[1].OperatingWindows.Count.ShouldBe(4);
+        _observer.OnSample(FakeSample.Create(session.SessionId, 1), ct);
+        PublishedRates.Skip(3).ShouldBe([LiveRate.Fast]);
 
-        await observer.OnSessionStartedAsync(SessionInfoFactory.Create(), ct);
-        observer.OnSample(Reading(3, withWindows: false), ct);
-        outbox.PublishedSlowFrames[^1].OperatingWindows.ShouldBeEmpty("windows belong to the session they were read in");
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        _observer.OnSample(FakeSample.Create(session.SessionId, 2), ct);
+        PublishedRates.Skip(4).ShouldBe([LiveRate.Fast, LiveRate.Medium]);
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        _observer.OnSample(FakeSample.Create(session.SessionId, 3), ct);
+        PublishedRates.Skip(6).ShouldBe([LiveRate.Fast, LiveRate.Medium, LiveRate.Slow]);
     }
 
     [Fact]
-    public async Task Slow_channels_are_published_with_the_session_driver_identity()
+    public async Task A_frame_carries_the_sessions_driver_and_the_samples_own_time()
     {
-        var (observer, outbox) = Create();
+        var ct = TestContext.Current.CancellationToken;
         var session = SessionInfoFactory.Create();
-        var sample = TelemetrySampleFactory.Create(session.SessionId) with { DamageEngine = null };
+        var sample = FakeSample.Create(session.SessionId);
 
-        await observer.OnSessionStartedAsync(session, TestContext.Current.CancellationToken);
-        observer.OnSample(new RaceRoomReading(sample, OperatingWindowFactory.Create()), TestContext.Current.CancellationToken);
+        await _observer.OnSessionStartedAsync(session, ct);
+        _observer.OnSample(sample, ct);
 
-        var published = outbox.PublishedSlowFrames.ShouldHaveSingleItem();
-        published.Sample.SessionId.ShouldBe(session.SessionId);
-        published.SimDriverId.ShouldBe(session.SimDriverId);
-
-        // A channel the simulator did not report arrives as null, not as the -1 it used to. A damage
-        // panel can no longer say "undamaged" when the truth is "unknown", because there is no
-        // number there to misread.
-        published.Sample.DamageEngine.ShouldBeNull();
-        published.OperatingWindows.Count.ShouldBe(4);
+        var frame = _outbox.PublishedCarFrames[0];
+        frame.SessionId.ShouldBe(session.SessionId);
+        frame.SimDriverId.ShouldBe(session.SimDriverId);
+        frame.CapturedAtUtc.ShouldBe(sample.Timestamp);
+        Encoding.UTF8.GetString(frame.Payload.Span).ShouldBe("""{"headingDegrees":90.5}""");
     }
 
     /// <summary>
-    /// Stamped on the publishing machine's own clock — the same clock every other frame this
-    /// collector sends carries, which is what makes the hub's latency readout mean anything.
+    /// Between sessions there is no driver to name, and using the previous session's would put one
+    /// driver's car on another driver's row.
     /// </summary>
     [Fact]
-    public async Task Slow_channels_are_stamped_with_this_machines_capture_time()
+    public async Task A_frame_after_the_session_ended_names_no_driver()
     {
-        var (observer, outbox) = Create();
+        var ct = TestContext.Current.CancellationToken;
         var session = SessionInfoFactory.Create();
 
-        await observer.OnSessionStartedAsync(session, TestContext.Current.CancellationToken);
-        observer.OnSample(new RaceRoomReading(TelemetrySampleFactory.Create(session.SessionId)), TestContext.Current.CancellationToken);
+        await _observer.OnSessionStartedAsync(session, ct);
+        await _observer.OnSessionEndedAsync(session.SessionId, Now, ct);
+        _observer.OnSample(FakeSample.Create(session.SessionId), ct);
 
-        outbox.PublishedSlowFrames.ShouldHaveSingleItem().CapturedAtUtc.ShouldBe(Now);
+        _outbox.PublishedCarFrames.ShouldAllBe(frame => frame.SimDriverId == null);
     }
 
-    /// <summary>
-    /// Between sessions there is no driver identity to attach, and inventing the previous session's
-    /// would put one driver's damage on another driver's row.
-    /// </summary>
     [Fact]
-    public async Task Slow_channels_after_a_session_ends_carry_no_driver_identity()
+    public async Task A_new_session_resets_the_projection()
     {
-        var (observer, outbox) = Create();
-        var session = SessionInfoFactory.Create();
+        await _observer.OnSessionStartedAsync(SessionInfoFactory.Create(), TestContext.Current.CancellationToken);
 
-        await observer.OnSessionStartedAsync(session, TestContext.Current.CancellationToken);
-        await observer.OnSessionEndedAsync(session.SessionId, Now, TestContext.Current.CancellationToken);
-        observer.OnSample(new RaceRoomReading(TelemetrySampleFactory.Create(session.SessionId)), TestContext.Current.CancellationToken);
+        _projection.Resets.ShouldBe(1);
+    }
 
-        outbox.PublishedSlowFrames.ShouldHaveSingleItem().SimDriverId.ShouldBeNull();
+    [Fact]
+    public void A_projection_with_nothing_to_say_sends_nothing()
+    {
+        _projection.IsSilent = true;
+
+        _observer.OnSample(FakeSample.Create(Guid.NewGuid()), TestContext.Current.CancellationToken);
+
+        _outbox.PublishedCarFrames.ShouldBeEmpty();
+    }
+
+    private sealed class FakeProjection : ILiveProjection<FakeSample>
+    {
+        public int Resets { get; private set; }
+
+        public bool IsSilent { get; set; }
+
+        public void Reset() => Resets++;
+
+        public byte[]? Project(FakeSample sample, LiveRate rate) =>
+            IsSilent ? null : JsonSerializer.SerializeToUtf8Bytes(new { headingDegrees = sample.HeadingDegrees });
     }
 }

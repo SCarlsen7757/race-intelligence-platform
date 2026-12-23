@@ -1,8 +1,6 @@
-using RaceIntelligence.Collector.Plugins.Live.Tests.Support;
 using System.Text.Json;
-using RaceIntelligence.Collector.TestSupport;
+using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
-using RaceIntelligence.RaceRoom.Telemetry;
 using RaceIntelligence.Web.Shared;
 using RaceIntelligence.Web.Shared.Rooms;
 using RaceIntelligence.Web.Tests.Support;
@@ -251,127 +249,21 @@ public sealed class LiveViewContractShapeTests
         Serialize(message).GetProperty("drivers")[0].GetProperty("tier").GetString().ShouldBe("Self");
     }
 
-    [Fact]
-    public void A_focus_frame_carries_the_names_the_dashboard_reads()
-    {
-        var message = new FocusFrameMessage(
-            "room-1", "id:1", DateTimeOffset.UnixEpoch, 1.0, 2, 1, 0.25f, 55f,
-            1f, 0f, 0.5f, 0.1f, 4, 7200f, 40f, [3.1f, 3.2f, 1.4f, null],
-            3, true, 4, false, 0.43f);
-
-        var json = Serialize(message);
-        json.GetProperty("type").GetString().ShouldBe("focusFrame");
-
-        PropertyNames(json).ShouldBe(
-            [
-                "type", "roomId", "driverKey", "capturedAtUtc", "simulationTime", "lapNumber",
-                "sector", "trackPositionFraction", "speedMetersPerSecond", "throttle", "brake",
-                "clutch", "steering", "gear", "engineRpm", "fuelLeftLiters",
-                "brakePressureKiloNewtons", "absSetting", "absActive",
-                "tractionControlSetting", "tractionControlActive", "brakeBias",
-            ],
-            ignoreOrder: true);
-
-        // FL, FR, RL, RR — the platform's wheel order, which the dashboard indexes positionally.
-        var pressure = json.GetProperty("brakePressureKiloNewtons");
-        pressure.GetArrayLength().ShouldBe(4);
-        pressure[0].GetSingle().ShouldBe(3.1f);
-
-        // An unreported corner is null, never zero: a brake drawn at zero reads as one that did
-        // nothing, which is a different and much more alarming fact.
-        pressure[3].ValueKind.ShouldBe(JsonValueKind.Null);
-    }
-
     /// <summary>
-    /// The tyre channels have their own message now, at their own rate. On the focus frame they were
-    /// the majority of a payload sent sixty times a second, for readings the dashboard thinned back
-    /// to about 1 Hz the moment they arrived.
+    /// The envelope only. What is inside the payload is between a simulator's collector and its
+    /// frontend, and is tested with that collector.
     /// </summary>
     [Fact]
-    public void A_stint_frame_carries_the_tyre_names_the_dashboard_reads()
+    public void A_car_frame_wraps_the_payload_without_changing_it()
     {
-        var message = new StintFrameMessage(
-            "room-1", "id:1", DateTimeOffset.UnixEpoch,
-            [180f, 181f, 175f, 176f],
-            [0.1f, 0.1f, 0.1f, 0.1f],
-            [
-                new TreadTemperatures(84f, 85f, 86f),
-                new TreadTemperatures(85f, 86f, 87f),
-                new TreadTemperatures(81f, 82f, 83f),
-                new TreadTemperatures(82f, 83f, null),
-            ]);
+        var json = Serialize(new CarFrameMessage(
+            "room-1", "id:1", DateTimeOffset.UnixEpoch, LiveRate.Medium, """{"heel":null,"sails":[1,2]}"""u8.ToArray()));
 
-        var json = Serialize(message);
-        json.GetProperty("type").GetString().ShouldBe("stintFrame");
-
+        json.GetProperty("type").GetString().ShouldBe("carFrame");
         PropertyNames(json).ShouldBe(
-            [
-                "type", "roomId", "driverKey", "capturedAtUtc",
-                "tyrePressureKpa", "tyreWear", "tyreTemperatureCelsius",
-            ],
-            ignoreOrder: true);
-
-        json.GetProperty("tyrePressureKpa").GetArrayLength().ShouldBe(4);
-
-        // A tyre temperature is an object per corner, not a number: three tread readings. The live
-        // path used to send only the middle one, which left the dashboard unable to draw the
-        // shoulder spread at all. The operating window used to be here too and is now on the slow
-        // frame, keyed by compound — it never changed between frames, so sending it per tyre per
-        // frame was five constants riding a 1 Hz message.
-        var frontLeft = json.GetProperty("tyreTemperatureCelsius")[0];
-        PropertyNames(frontLeft).ShouldBe(["inner", "middle", "outer"], ignoreOrder: true);
-        frontLeft.GetProperty("inner").GetSingle().ShouldBe(84f);
-
-        // A reading the simulator did not report is absent rather than zero — the same rule as
-        // everywhere else here. A tread at 0 °C would read as a tyre that had never been driven.
-        PropertyNames(json.GetProperty("tyreTemperatureCelsius")[3]).ShouldNotContain("outer");
-    }
-
-    /// <summary>
-    /// The slow channels, typed. This used to be an opaque JSON string the hub carried through
-    /// without parsing, with a warning that its <c>-1</c> sentinels were untranslated; the channels
-    /// are named and nullable now, so an absent reading is absent rather than alarming.
-    /// </summary>
-    [Fact]
-    public void A_slow_frame_carries_the_names_the_dashboard_reads()
-    {
-        var message = new SlowFrameMessage(
-            "room-1",
-            "id:1",
-            DateTimeOffset.UnixEpoch,
-            TelemetrySampleFactory.Create(Guid.Empty) with
-            {
-                DamageEngine = 0.5f,
-                DamageTransmission = null,
-            },
-            OperatingWindowFactory.Create());
-
-        var json = Serialize(message);
-        json.GetProperty("type").GetString().ShouldBe("slowFrame");
-
-        PropertyNames(json).ShouldBe(
-            ["type", "roomId", "driverKey", "capturedAtUtc", "sample", "operatingWindows"],
-            ignoreOrder: true);
-
-        var sample = json.GetProperty("sample");
-        sample.GetProperty("damageEngine").GetSingle().ShouldBe(0.5f);
-
-        // Nulls are omitted by design, so a channel the simulator did not report is an absent
-        // property. That is what makes it impossible for a damage panel to say "undamaged" when the
-        // truth is "not known" — there is no number there to misread.
-        PropertyNames(sample).ShouldNotContain("damageTransmission");
-
-        // The bands, one per corner, keyed by the compound they belong to.
-        var windows = json.GetProperty("operatingWindows");
-        windows.GetArrayLength().ShouldBe(4);
-        PropertyNames(windows[0]).ShouldContain("corner");
-        PropertyNames(windows[0]).ShouldContain("compound");
-        PropertyNames(windows[0]).ShouldContain("tyreOptimalCelsius");
-        PropertyNames(windows[0]).ShouldContain("brakeOptimalCelsius");
-
-        // The rear right reports no ceiling, and an absent bound stays absent: a hot threshold of
-        // 0 °C would put every tyre on the car permanently over its limit.
-        PropertyNames(windows[3]).ShouldNotContain("tyreHotCelsius");
+            ["type", "roomId", "driverKey", "capturedAtUtc", "rate", "payload"], ignoreOrder: true);
+        json.GetProperty("rate").GetString().ShouldBe("Medium");
+        json.GetProperty("payload").GetRawText().ShouldBe("""{"heel":null,"sails":[1,2]}""");
     }
 
     [Fact]

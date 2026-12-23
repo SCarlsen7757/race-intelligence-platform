@@ -1,8 +1,6 @@
-using RaceIntelligence.RaceRoom.Telemetry;
 using Microsoft.Extensions.Logging.Abstractions;
 using RaceIntelligence.Collector.Plugins.Live;
 using RaceIntelligence.Core.Sessions;
-using RaceIntelligence.Collector.Plugins.Live.Tests.Support;
 using RaceIntelligence.Collector.TestSupport;
 using RaceIntelligence.Live.Contracts.Publish;
 using Shouldly;
@@ -31,6 +29,12 @@ public sealed class LiveOutboxTests
             SimDriverId = (i + 1).ToString(),
         })],
     };
+
+    /// <summary>A car frame, told apart from others by the number in its payload.</summary>
+    private static LiveCarFrame Car(LiveRate rate, int number = 1) =>
+        new(Guid.Empty, "4242", DateTimeOffset.UnixEpoch, rate, new[] { (byte)number });
+
+    private static int NumberOf(LivePublisherMessage? message) => message.ShouldBeOfType<LiveCarFrame>().Payload.Span[0];
 
     [Fact]
     public void A_session_announcement_is_delivered()
@@ -67,17 +71,20 @@ public sealed class LiveOutboxTests
         outbox.DroppedFrames.Standings.ShouldBe(2);
     }
 
-    [Fact]
-    public void Self_frames_conflate_the_same_way()
+    [Theory]
+    [InlineData(LiveRate.Fast)]
+    [InlineData(LiveRate.Medium)]
+    [InlineData(LiveRate.Slow)]
+    public void Only_the_newest_car_frame_at_each_rate_survives(LiveRate rate)
     {
         var outbox = CreateOutbox();
 
-        outbox.PublishSelf(TelemetrySampleFactory.Create(Guid.NewGuid(), sequenceNumber: 1), "4242");
-        outbox.PublishSelf(TelemetrySampleFactory.Create(Guid.NewGuid(), sequenceNumber: 2), "4242");
+        outbox.PublishCar(Car(rate, number: 1));
+        outbox.PublishCar(Car(rate, number: 2));
 
-        outbox.TryRead().ShouldBeOfType<LiveSelfFrame>().SequenceNumber.ShouldBe(2);
+        NumberOf(outbox.TryRead()).ShouldBe(2);
         outbox.TryRead().ShouldBeNull();
-        outbox.DroppedFrames.Self.ShouldBe(1);
+        outbox.DroppedFrames.Fast.ShouldBe(rate is LiveRate.Fast ? 1 : 0);
     }
 
     /// <summary>
@@ -135,7 +142,7 @@ public sealed class LiveOutboxTests
         var outbox = CreateOutbox();
         var sessionId = Guid.NewGuid();
 
-        outbox.PublishSelf(TelemetrySampleFactory.Create(Guid.NewGuid(), sequenceNumber: 1), "4242");
+        outbox.PublishCar(Car(LiveRate.Fast));
         outbox.PublishStandings(Standings(sessionId, driverCount: 2));
         outbox.PublishSessionStarted(Session(sessionId), "a", 2);
 
@@ -143,81 +150,42 @@ public sealed class LiveOutboxTests
     }
 
     /// <summary>
-    /// Standings ahead of the local car's channels. Self frames arrive at ten times the rate, so
+    /// Standings ahead of the local car's channels. Fast frames arrive far more often, so
     /// preferring them would let a backed-up socket starve the timing tower entirely — whereas a
-    /// self frame skipped now is replaced within milliseconds.
+    /// fast frame skipped now is replaced within milliseconds.
     /// </summary>
     [Fact]
     public void Standings_are_delivered_ahead_of_the_local_cars_channels()
     {
         var outbox = CreateOutbox();
 
-        outbox.PublishSelf(TelemetrySampleFactory.Create(Guid.NewGuid(), sequenceNumber: 1), "4242");
+        outbox.PublishCar(Car(LiveRate.Fast));
         outbox.PublishStandings(Standings(Guid.NewGuid(), driverCount: 2));
 
         outbox.TryRead().ShouldBeOfType<LiveStandingsFrame>();
-        outbox.TryRead().ShouldBeOfType<LiveSelfFrame>();
-    }
-
-    [Fact]
-    public void Slow_frames_conflate_into_one_slot_like_the_other_data_frames()
-    {
-        var outbox = CreateOutbox();
-        var sessionId = Guid.NewGuid();
-
-        outbox.PublishSlowChannels(SlowSample(sessionId, damageEngine: 1.0f), OperatingWindowFactory.Create(), DateTimeOffset.UnixEpoch, "4242");
-        outbox.PublishSlowChannels(SlowSample(sessionId, damageEngine: 0.5f), OperatingWindowFactory.Create(), DateTimeOffset.UnixEpoch, "4242");
-
-        outbox.TryRead().ShouldBeOfType<LiveSlowFrame>().Sample.DamageEngine.ShouldBe(0.5f);
-        outbox.TryRead().ShouldBeNull();
-    }
-
-    /// <summary>A sample carrying one recognisable slow channel, so a conflated frame can be identified.</summary>
-    private static RaceRoomTelemetrySample SlowSample(Guid sessionId, float damageEngine) =>
-        TelemetrySampleFactory.Create(sessionId) with { DamageEngine = damageEngine };
-
-    /// <summary>
-    /// The acceptance criterion for the slow channel: switching it on must not cost the focus
-    /// stream anything. Slow frames sit below self in the ladder, so a self frame is never held back
-    /// behind a once-a-second one — and because both are single slots, a slow frame cannot displace
-    /// a self frame either.
-    /// </summary>
-    [Fact]
-    public void Slow_frames_are_delivered_last_so_the_focus_stream_keeps_its_rate()
-    {
-        var outbox = CreateOutbox();
-        var sessionId = Guid.NewGuid();
-
-        outbox.PublishSlowChannels(SlowSample(sessionId, damageEngine: 1.0f), OperatingWindowFactory.Create(), DateTimeOffset.UnixEpoch, "4242");
-        outbox.PublishSelf(TelemetrySampleFactory.Create(sessionId, sequenceNumber: 1), "4242");
-        outbox.PublishStandings(Standings(sessionId, driverCount: 2));
-
-        outbox.TryRead().ShouldBeOfType<LiveStandingsFrame>();
-        outbox.TryRead().ShouldBeOfType<LiveSelfFrame>();
-        outbox.TryRead().ShouldBeOfType<LiveSlowFrame>();
+        outbox.TryRead().ShouldBeOfType<LiveCarFrame>();
     }
 
     /// <summary>
-    /// Every self frame published between two reads still arrives — one per read — with a slow
-    /// frame outstanding the whole time. A slow frame being outstanding must not cost the focus
-    /// stream a single frame, which is what "the rate is unaffected" means concretely.
+    /// A slow frame is not repeated for a second, so a fast one must neither replace it nor wait
+    /// behind it.
     /// </summary>
     [Fact]
-    public void An_outstanding_slow_frame_never_displaces_a_self_frame()
+    public void Slower_frames_wait_behind_the_fast_stream_without_being_lost()
     {
         var outbox = CreateOutbox();
-        var sessionId = Guid.NewGuid();
+        outbox.PublishCar(Car(LiveRate.Slow, number: 100));
+        outbox.PublishCar(Car(LiveRate.Medium, number: 50));
 
-        outbox.PublishSlowChannels(SlowSample(sessionId, damageEngine: 1.0f), OperatingWindowFactory.Create(), DateTimeOffset.UnixEpoch, "4242");
-
-        for (long sequence = 1; sequence <= 5; sequence++)
+        for (int number = 1; number <= 5; number++)
         {
-            outbox.PublishSelf(TelemetrySampleFactory.Create(sessionId, sequence), "4242");
-            outbox.TryRead().ShouldBeOfType<LiveSelfFrame>().SequenceNumber.ShouldBe(sequence);
+            outbox.PublishCar(Car(LiveRate.Fast, number));
+            NumberOf(outbox.TryRead()).ShouldBe(number);
         }
 
-        outbox.DroppedFrames.Self.ShouldBe(0, "nothing about the slow channel causes a self frame to be superseded");
-        outbox.TryRead().ShouldBeOfType<LiveSlowFrame>();
+        NumberOf(outbox.TryRead()).ShouldBe(50);
+        NumberOf(outbox.TryRead()).ShouldBe(100);
+        outbox.DroppedFrames.Fast.ShouldBe(0);
     }
 
     /// <summary>
@@ -234,8 +202,8 @@ public sealed class LiveOutboxTests
         outbox.TryRead().ShouldBeOfType<LiveSessionFrame>();
 
         outbox.PublishStandings(Standings(sessionId, driverCount: 2));
-        outbox.PublishSelf(TelemetrySampleFactory.Create(Guid.NewGuid(), sequenceNumber: 1), "4242");
-        outbox.PublishSlowChannels(SlowSample(sessionId, damageEngine: 1.0f), OperatingWindowFactory.Create(), DateTimeOffset.UnixEpoch, "4242");
+        outbox.PublishCar(Car(LiveRate.Fast));
+        outbox.PublishCar(Car(LiveRate.Slow));
         outbox.PublishSessionEnded(sessionId, "session ended");
 
         outbox.TryRead().ShouldBeOfType<LiveGoodbye>();
@@ -355,7 +323,7 @@ public sealed class LiveOutboxTests
         {
             outbox.PublishSessionStarted(Session(sessionId), "a", 1);
             outbox.PublishStandings(Standings(sessionId, driverCount: 2));
-            outbox.PublishSelf(TelemetrySampleFactory.Create(Guid.NewGuid(), sequenceNumber: i), "4242");
+            outbox.PublishCar(Car(LiveRate.Fast));
         }
 
         // Reaching here at all is the assertion; it returned rather than parking the caller.

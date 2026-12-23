@@ -1,4 +1,4 @@
-using RaceIntelligence.Collector.Plugins.Live.Tests.Support;
+using System.Text;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -212,71 +212,19 @@ public static class LiveDtoFactory
             PitWindow = new LivePitWindowDto((int)status, start, end, (int)unit),
         };
 
-    public static LiveSelfFrame SelfFrame(
-        Guid? sessionId = null,
-        string? simDriverId = null,
-        long sequenceNumber = 1,
-        float? clutch = null,
-        int? absSetting = null,
-        bool? absActive = null,
-        int? tractionControlSetting = null,
-        bool? tractionControlActive = null,
-        float? brakeBias = null) =>
-        new(
-            sessionId ?? Guid.NewGuid(),
-            simDriverId,
-            sequenceNumber,
-            DateTimeOffset.Parse("2026-08-16T12:00:00Z", null),
-            SimulationTime: 42.0,
-            LapNumber: 2,
-            Sector: 1,
-            TrackPositionFraction: 0.25f,
-            Speed: 55f,
-            Throttle: 1f,
-            Brake: 0f,
-            Steering: 0.1f,
-            Gear: 4,
-            EngineRpm: 7200f,
-            FuelLeft: 40f,
-            new LiveWheelValues(3.1f, 3.2f, 1.4f, 1.5f),
-            clutch,
-            absSetting,
-            absActive,
-            tractionControlSetting,
-            tractionControlActive,
-            brakeBias);
-
-    /// <summary>The tyre channels, on the slower frame they travel on.</summary>
-    public static LiveStintFrame StintFrame(
-        Guid? sessionId = null,
-        string? simDriverId = null) =>
-        new(
-            sessionId ?? Guid.NewGuid(),
-            simDriverId,
-            DateTimeOffset.Parse("2026-08-16T12:00:00Z", null),
-            new LiveWheelValues(180f, 181f, 175f, 176f),
-            new LiveWheelValues(0.1f, 0.11f, 0.09f, 0.12f),
-            new LiveTyreTemperatures(
-                new LiveTreadTemperatures(84f, 85f, 86f),
-                new LiveTreadTemperatures(85f, 86f, 87f),
-                new LiveTreadTemperatures(81f, 82f, 83f),
-                new LiveTreadTemperatures(82f, 83f, 84f)));
-
     /// <summary>
-    /// A slow-channel frame. <paramref name="damageEngine"/> is what a test identifies it by, and
-    /// leaving it null is the "the simulator did not report this" case that used to be a <c>-1</c>
-    /// inside a JSON string nothing typed.
+    /// A car frame from a simulator the hub has never heard of, which is how it sees all of them.
     /// </summary>
-    public static LiveSlowFrame SlowFrame(
-        Guid? sessionId = null,
+    public static LiveCarFrame CarFrame(
         string? simDriverId = null,
-        float? damageEngine = 0.5f) =>
+        LiveRate rate = LiveRate.Fast,
+        string payload = """{"headingDegrees":90.5}""") =>
         new(
-            sessionId ?? Guid.NewGuid(),
+            Guid.NewGuid(),
             simDriverId,
             DateTimeOffset.Parse("2026-08-16T12:00:00Z", null),
-            TelemetrySampleFactory.Create(sessionId ?? Guid.NewGuid()) with { DamageEngine = damageEngine },
-            OperatingWindowFactory.Create());
+            rate,
+            Encoding.UTF8.GetBytes(payload));
 
     /// <summary>A canonical standing, for tests of the projection rather than of the wire.</summary>
     public static DriverStanding Standing(

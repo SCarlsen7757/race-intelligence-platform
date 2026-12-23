@@ -87,17 +87,17 @@ public static class LiveTowerProjector
     /// </summary>
     /// <remarks>
     /// <para>
-    /// This is how a publisher's announced local driver, and the <c>SimDriverId</c> on its self and
-    /// extras frames, are matched to a tower row. It runs the <b>same</b> chain
+    /// This is how a publisher's announced local driver, and the <c>SimDriverId</c> on its
+    /// car frames, are matched to a tower row. It runs the <b>same</b> chain
     /// <see cref="DriverKeyFor"/> puts a row through — identity, then slot, then display name —
     /// because a key derived any other way is a key that resolves to no row.
     /// </para>
     /// <para>
     /// It used to stop after the identity, which held for as long as every session had one. A
     /// simulator that issues account ids only online — RaceRoom does — has none offline, and the
-    /// row it produced fell through to <c>slot:</c> while this returned null, so every focus and
-    /// extras frame was dropped for want of a row to attach it to. The dashboard showed a working
-    /// timing tower with no pedals, no tyre data and no damage on it.
+    /// row it produced fell through to <c>slot:</c> while this returned null, so every car
+    /// frame was dropped for want of a row to attach it to. The dashboard showed a working timing
+    /// tower with no telemetry on it.
     /// </para>
     /// <para>
     /// Null still means "do not guess": a publisher that identifies its car no way at all leaves
@@ -122,7 +122,6 @@ public static class LiveTowerProjector
         driver.CompletedLaps,
         driver.TrackPositionFraction,
         driver.Sector,
-        driver.Speed,
         ToMilliseconds(driver.CurrentLapTime),
         ToMilliseconds(driver.PreviousLapTime),
         ToMilliseconds(driver.BestLapTime),

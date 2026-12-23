@@ -68,44 +68,27 @@ public sealed class LiveWireRoundTripTests
     }
 
     /// <summary>
-    /// The extras document crosses as an opaque string, so it must arrive byte for byte — including
-    /// the <c>-1</c> a simulator writes for a channel it does not report. Anything that "helpfully"
-    /// normalised that in transit would turn "not reported" into "undamaged".
-    /// </summary>
-    /// <summary>
-    /// The slow frame carries the whole sample and the operating windows, so the round trip has to
-    /// carry a hundred and seventy-five channels and four window rows — including their nulls, which
-    /// is the half that used to be a <c>-1</c> in a JSON string nothing typed.
+    /// The hub reuses its receive buffer, so a payload that still pointed into it would turn into
+    /// the next message's bytes while viewers were being sent it.
     /// </summary>
     [Fact]
-    public void SlowFrame_survives_the_round_trip_with_its_nulls_intact()
+    public void A_car_frames_payload_survives_the_round_trip_as_its_own_copy()
     {
-        var frame = new LiveSlowFrame(
-            SessionId: Guid.Parse("11111111-2222-3333-4444-555555555555"),
-            SimDriverId: "4242",
-            CapturedAtUtc: new DateTimeOffset(2026, 8, 16, 12, 0, 0, TimeSpan.Zero),
-            Sample: LiveDtoFactory.FullyPopulatedSample() with
-            {
-                DamageEngine = 0.5f,
-                DamageTransmission = null,
-                DamageAerodynamics = 1.0f,
-                DamageSuspension = null,
-            },
-            OperatingWindows: LiveDtoFactory.OperatingWindows());
+        var frame = new LiveCarFrame(
+            Guid.NewGuid(), "4242", new DateTimeOffset(2026, 8, 16, 12, 0, 0, TimeSpan.Zero), LiveRate.Slow,
+            """{"headingDegrees":90.5}"""u8.ToArray());
+        byte[] bytes = MessagePackSerializer.Serialize<LivePublisherMessage>(frame, LiveMessagePackOptions.Default);
 
-        var decoded = RoundTrip(frame);
+        var decoded = MessagePackSerializer.Deserialize<LivePublisherMessage>(bytes, LiveMessagePackOptions.Default)
+            .ShouldBeOfType<LiveCarFrame>();
+        Array.Clear(bytes);
 
-        decoded.Sample.DamageEngine.ShouldBe(0.5f);
-        decoded.Sample.DamageTransmission.ShouldBeNull();
-        decoded.Sample.DamageAerodynamics.ShouldBe(1.0f);
-        decoded.Sample.DamageSuspension.ShouldBeNull();
-        decoded.OperatingWindows.Count.ShouldBe(4);
-        decoded.OperatingWindows[0].ShouldBe(frame.OperatingWindows[0]);
-        decoded.OperatingWindows[3].TyreHotCelsius.ShouldBeNull();
+        decoded.Payload.ToArray().ShouldBe(frame.Payload.ToArray());
+        (decoded with { Payload = frame.Payload }).ShouldBe(frame);
     }
 
     /// <summary>
-    /// The union is what makes a single socket carry five message shapes, and its keys are
+    /// The union is what makes a single socket carry several message shapes, and its keys are
     /// permanent — reusing one would decode an old client's frames as the wrong type instead of
     /// failing. This pins that each type still arrives as itself.
     /// </summary>
@@ -117,9 +100,8 @@ public sealed class LiveWireRoundTripTests
             new LiveHello(LiveSchemaVersion.Current, Guid.NewGuid(), "rig", "0.1.0", "raceroom", 0),
             new LiveSessionFrame(Guid.NewGuid(), "raceroom", "Spa", "GP", null, 3, 1, DateTimeOffset.UnixEpoch, null, null, "", 0, null),
             LiveStandingsContractMapper.ToFrame(LiveDtoFactory.FullyPopulatedStandings()),
-            LiveStandingsContractMapper.ToSelfFrame(LiveDtoFactory.FullyPopulatedSample(), "4242"),
+            new LiveCarFrame(Guid.NewGuid(), "4242", DateTimeOffset.UnixEpoch, LiveRate.Fast, "{}"u8.ToArray()),
             new LiveGoodbye(Guid.NewGuid(), null),
-            new LiveSlowFrame(Guid.NewGuid(), "4242", DateTimeOffset.UnixEpoch, LiveDtoFactory.FullyPopulatedSample(), LiveDtoFactory.OperatingWindows()),
         ];
 
         foreach (var message in messages)
@@ -190,7 +172,6 @@ public sealed class LiveWireRoundTripTests
         driver.SimDriverId.ShouldBeNull();
         driver.SlotId.ShouldBeNull();
         driver.Position.ShouldBeNull();
-        driver.Speed.ShouldBeNull();
         driver.BestLapTime.ShouldBeNull();
         driver.GapToCarAhead.ShouldBeNull();
         driver.GapToCarBehind.ShouldBeNull();
@@ -309,62 +290,5 @@ public sealed class LiveWireRoundTripTests
             RoundTrip(LiveStandingsContractMapper.ToFrame(original)));
 
         restored.RaceLength.ShouldBeNull();
-    }
-
-    [Fact]
-    public void The_self_frame_carries_every_channel_a_focus_panel_renders()
-    {
-        var sample = LiveDtoFactory.FullyPopulatedSample();
-
-        var frame = RoundTrip(LiveStandingsContractMapper.ToSelfFrame(sample, "4242"));
-
-        frame.SessionId.ShouldBe(sample.SessionId);
-        frame.SimDriverId.ShouldBe("4242");
-        frame.SequenceNumber.ShouldBe(sample.SequenceNumber);
-        frame.CapturedAtUtc.ShouldBe(sample.Timestamp);
-        frame.SimulationTime.ShouldBe(sample.SimulationTime);
-        frame.LapNumber.ShouldBe(sample.LapNumber);
-        frame.Sector.ShouldBe(sample.Sector);
-        frame.TrackPositionFraction.ShouldBe(sample.TrackPositionFraction);
-        frame.Speed.ShouldBe(sample.Speed);
-        frame.Throttle.ShouldBe(sample.Throttle);
-        frame.Brake.ShouldBe(sample.Brake);
-        frame.Steering.ShouldBe(sample.Steering);
-        frame.Gear.ShouldBe(sample.Gear);
-        frame.EngineRpm.ShouldBe(sample.EngineRpm);
-        frame.FuelLeft.ShouldBe(sample.FuelLeft);
-
-        // Brake pressure rides the fast frame, beside the pedal it is the consequence of. The
-        // unreported rear right stays null rather than reading as a corner that did no braking.
-        frame.BrakePressure.ShouldBe(new LiveWheelValues(3.1f, 3.2f, 1.4f, null));
-    }
-
-    /// <summary>
-    /// The tyre channels travel on their own slower frame now. This is the test that would fail if
-    /// they were ever folded back onto the 60 Hz stream — where twelve values a corner made up the
-    /// majority of it, for readings every consumer then thinned back to about 1 Hz.
-    /// </summary>
-    [Fact]
-    public void The_stint_frame_carries_the_tyre_channels_the_self_frame_no_longer_does()
-    {
-        var sample = LiveDtoFactory.FullyPopulatedSample();
-
-        var frame = RoundTrip(LiveStandingsContractMapper.ToStintFrame(sample, "4242"));
-
-        frame.SessionId.ShouldBe(sample.SessionId);
-        frame.SimDriverId.ShouldBe("4242");
-        frame.CapturedAtUtc.ShouldBe(sample.Timestamp);
-
-        frame.TyrePressure.ShouldBe(new LiveWheelValues(180f, 181f, 182f, 183f));
-
-        // The unreported rear-right wheel stays null rather than reading as a brand-new tyre.
-        frame.TyreWear.ShouldBe(new LiveWheelValues(0.1f, 0.2f, 0.3f, null));
-
-        // All three tread readings survive the live path. The front left is enough to pin it: if the
-        // record were being flattened to one number again, the shoulders would be the members that
-        // vanished. The band that used to ride here now travels on the slow frame, keyed by
-        // compound, because it never moved between frames.
-        frame.TyreTemperature.FrontLeft.ShouldBe(new LiveTreadTemperatures(80f, 81f, 82f));
-        frame.TyreTemperature.RearRight.ShouldBe(new LiveTreadTemperatures(89f, 90f, 91f));
     }
 }

@@ -2,6 +2,7 @@ using RaceIntelligence.Collector;
 using RaceIntelligence.Collector.Plugins;
 using RaceIntelligence.Collector.Plugins.Ingest;
 using RaceIntelligence.Collector.Plugins.Live;
+using RaceIntelligence.Collector.RaceRoom;
 using RaceIntelligence.Connectors.RaceRoom;
 using RaceIntelligence.RaceRoom.Telemetry;
 
@@ -12,10 +13,11 @@ CollectorHost.Run<RaceRoomReading>(
     args,
     [
         new PluginCandidate(IngestOptions.PluginId, EnabledByDefault: true, () => new IngestPlugin<RaceRoomReading>()),
-        new PluginCandidate(LivePlugin.PluginId, EnabledByDefault: false, () => new LivePlugin
+        new PluginCandidate(LiveOptions.PluginId, EnabledByDefault: false, () => new LivePlugin<RaceRoomReading>
         {
             GameKey = RaceRoomGame.Identity.Key,
             Capabilities = (ulong)RaceRoomTelemetrySource.DeclaredCapabilities,
+            Projection = new RaceRoomLiveProjection(),
         }),
     ],
     (options, standingsInterval) => new RaceRoomTelemetrySource(new RaceRoomConnectorOptions

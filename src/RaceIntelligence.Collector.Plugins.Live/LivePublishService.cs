@@ -82,12 +82,12 @@ public sealed class LivePublishService(
                 : _live.MaxReconnectDelay;
         }
 
-        var (standings, self) = outbox.DroppedFrames;
-        if (standings > 0 || self > 0)
+        var (standings, fast) = outbox.DroppedFrames;
+        if (standings > 0 || fast > 0)
         {
             logger.LogInformation(
-                "Live publishing stopped. {Standings} standings and {Self} telemetry frames were superseded before they could be sent.",
-                standings, self);
+                "Live publishing stopped. {Standings} standings and {Fast} fast telemetry frames were superseded before they could be sent.",
+                standings, fast);
         }
     }
 

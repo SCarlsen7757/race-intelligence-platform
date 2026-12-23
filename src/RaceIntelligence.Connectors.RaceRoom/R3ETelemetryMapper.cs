@@ -639,9 +639,6 @@ internal static class R3ETelemetryMapper
             // side is the one that can change freely; the sample side feeds a permanent archive, so
             // reconciling them is a deliberate decision rather than a cleanup.
             Sector = NullIfNotPositive(driver.TrackSector),
-            // car_speed carries no documented sentinel, unlike most of the block. Filtered anyway
-            // because it is a magnitude and a negative reading could only be an unreported value.
-            Speed = NullIfNegative(driver.CarSpeed),
             CurrentLapTime = SecondsToTimeSpan(driver.LapTimeCurrentSelf),
             // The driver array has no lap_time_previous_self or lap_time_best_self field. A lap's
             // total is its final cumulative split, which MapSectorTimes has already normalised.

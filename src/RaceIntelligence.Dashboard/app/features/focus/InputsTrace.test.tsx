@@ -1,15 +1,14 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import type { FocusFrameMessage } from '../../shared/live/contracts';
+import type { CarFrameMessage, FocusFrame } from '../../shared/live/contracts';
 import { LiveStore } from '../../shared/live/store';
 import { INPUT_CHANNELS, InputsTrace } from './InputsTrace';
+import { carFrame } from '../../testing/carFrame';
 
 const DRIVER = 'id:7';
 
-function frame(overrides: Partial<FocusFrameMessage> = {}): FocusFrameMessage {
-  return {
-    type: 'focusFrame',
-    roomId: 'room-1',
+function frame(overrides: Partial<FocusFrame> = {}): CarFrameMessage {
+  return carFrame('Fast', {
     driverKey: DRIVER,
     capturedAtUtc: '2026-08-19T08:00:00Z',
     simulationTime: 1,
@@ -21,7 +20,7 @@ function frame(overrides: Partial<FocusFrameMessage> = {}): FocusFrameMessage {
     fuelLeftLiters: 40,
     brakePressureKiloNewtons: [],
     ...overrides,
-  };
+  });
 }
 
 function following(): LiveStore {

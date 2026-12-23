@@ -2,7 +2,7 @@ import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { LiveConnection } from '../../shared/live/connection';
 import type {
-  FocusFrameMessage,
+  CarFrameMessage,
   LapRecord,
   RaceLengthState,
   TowerRow,
@@ -10,6 +10,7 @@ import type {
 import { LiveStore, type LapSummary } from '../../shared/live/store';
 import { LiveContext } from '../../shared/live/useLive';
 import { FuelPanel, lapsRemainingIn, modelFrom } from './FuelPanel';
+import { carFrame } from '../../testing/carFrame';
 
 const DRIVER = 'id:9';
 
@@ -17,10 +18,8 @@ function summary(lapNumber: number, fuelUsedLiters: number | null): LapSummary {
   return { lapNumber, fuelLeftLiters: null, fuelUsedLiters, lapTimeMs: 90_000 };
 }
 
-function frame(lapNumber: number, fuelLeftLiters: number): FocusFrameMessage {
-  return {
-    type: 'focusFrame',
-    roomId: 'room-1',
+function frame(lapNumber: number, fuelLeftLiters: number): CarFrameMessage {
+  return carFrame('Fast', {
     driverKey: DRIVER,
     capturedAtUtc: '2026-08-19T12:00:00Z',
     simulationTime: lapNumber * 90,
@@ -32,7 +31,7 @@ function frame(lapNumber: number, fuelLeftLiters: number): FocusFrameMessage {
     engineRpm: 8000,
     fuelLeftLiters,
     brakePressureKiloNewtons: [],
-  };
+  });
 }
 
 function lap(lapNumber: number): LapRecord {

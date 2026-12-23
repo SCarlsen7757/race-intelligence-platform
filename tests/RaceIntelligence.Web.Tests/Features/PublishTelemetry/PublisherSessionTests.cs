@@ -98,6 +98,43 @@ public sealed class PublisherSessionTests
         socket.ClosedWith.ShouldBe(WebSocketCloseStatus.InvalidPayloadData);
     }
 
+    /// <summary>
+    /// A payload is written into viewers' messages as it stands, so one that is not a whole JSON
+    /// object would break the message around it, and one that is not UTF-8 would make browsers drop
+    /// their connection.
+    /// </summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("90.5")]
+    [InlineData("[1,2]")]
+    [InlineData("{\"headingDegrees\":")]
+    [InlineData("{},\"roomId\":\"another\"")]
+    [InlineData("{}{}")]
+    public Task A_payload_that_is_not_one_json_object_closes_the_connection(string payload) =>
+        ShouldCloseOnAsync(LiveDtoFactory.CarFrame(payload: payload));
+
+    [Fact]
+    public Task A_payload_that_is_not_utf8_closes_the_connection() =>
+        ShouldCloseOnAsync(LiveDtoFactory.CarFrame() with { Payload = new byte[] { (byte)'{', (byte)'"', 0xFF, (byte)'"', (byte)':', (byte)'1', (byte)'}' } });
+
+    [Fact]
+    public Task An_unknown_rate_closes_the_connection() =>
+        ShouldCloseOnAsync(LiveDtoFactory.CarFrame(rate: (LiveRate)7));
+
+    private static async Task ShouldCloseOnAsync(LiveCarFrame frame)
+    {
+        var hub = new LiveHubFixture();
+        var socket = new FakeLiveSocket();
+
+        socket.Push(LiveDtoFactory.Hello());
+        socket.Push(LiveDtoFactory.SessionFrame());
+        socket.Push(frame);
+
+        await hub.CreatePublisherSession().RunAsync(socket, TestContext.Current.CancellationToken);
+
+        socket.ClosedWith.ShouldBe(WebSocketCloseStatus.InvalidPayloadData);
+    }
+
     [Fact]
     public async Task An_oversized_message_closes_the_connection()
     {
@@ -199,7 +236,7 @@ public sealed class PublisherSessionTests
         var viewer = hub.AddViewer(hub.Rooms.BuildRoomList().Rooms.Single().RoomId);
 
         socket.Push(LiveDtoFactory.StandingsFrame(driverCount: 3));
-        socket.Push(LiveDtoFactory.SelfFrame(simDriverId: "2"));
+        socket.Push(LiveDtoFactory.CarFrame(simDriverId: "2"));
 
         TowerSnapshotMessage? tower = null;
         for (int i = 0; i < 200 && tower is null; i++)

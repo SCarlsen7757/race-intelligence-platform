@@ -1,3 +1,5 @@
+using System.Text;
+using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
 using RaceIntelligence.Web.Shared;
 using RaceIntelligence.Web.Tests.Support;
@@ -145,111 +147,57 @@ public sealed class LiveRoomRegistryTests
         var room = hub.AnnounceRoom(identity, localSimDriverId: "4242");
         var viewer = hub.AddViewer(room.RoomId, focusDriverKey: "id:4242");
 
-        hub.Rooms.ApplySelf(identity.ClientId, LiveDtoFactory.SelfFrame(simDriverId: "4242"));
+        hub.Rooms.ApplyCar(identity.ClientId, LiveDtoFactory.CarFrame(simDriverId: "4242"));
 
-        viewer.Queue.TryRead().ShouldBeOfType<FocusFrameMessage>().DriverKey.ShouldBe("id:4242");
+        viewer.Queue.TryRead().ShouldBeOfType<CarFrameMessage>().DriverKey.ShouldBe("id:4242");
     }
 
+    /// <summary>The hub does not know what is inside, so what comes out has to be what went in.</summary>
     [Fact]
-    public void Clutch_crosses_the_hub_onto_the_focus_frame()
-    {
-        var hub = new LiveHubFixture();
-        var identity = LiveDtoFactory.Identity();
-        var room = hub.AnnounceRoom(identity, localSimDriverId: "4242");
-        var viewer = hub.AddViewer(room.RoomId, focusDriverKey: "id:4242");
-
-        hub.Rooms.ApplySelf(identity.ClientId, LiveDtoFactory.SelfFrame(simDriverId: "4242", clutch: 0.75f));
-
-        viewer.Queue.TryRead().ShouldBeOfType<FocusFrameMessage>().Clutch.ShouldBe(0.75f);
-    }
-
-    [Fact]
-    public void Driver_aids_and_brake_bias_cross_the_hub_at_focus_rate()
-    {
-        var hub = new LiveHubFixture();
-        var identity = LiveDtoFactory.Identity();
-        var room = hub.AnnounceRoom(identity, localSimDriverId: "4242");
-        var viewer = hub.AddViewer(room.RoomId, focusDriverKey: "id:4242");
-
-        hub.Rooms.ApplySelf(identity.ClientId, LiveDtoFactory.SelfFrame(
-            simDriverId: "4242",
-            absSetting: 3,
-            absActive: true,
-            tractionControlSetting: 4,
-            tractionControlActive: true,
-            brakeBias: 0.43f));
-
-        var frame = viewer.Queue.TryRead().ShouldBeOfType<FocusFrameMessage>();
-        frame.AbsSetting.ShouldBe(3);
-        frame.AbsActive.ShouldBe(true);
-        frame.TractionControlSetting.ShouldBe(4);
-        frame.TractionControlActive.ShouldBe(true);
-        frame.BrakeBias.ShouldBe(0.43f);
-    }
-
-    /// <summary>
-    /// A car with an automatic clutch reports nothing, and "nothing" must not reach a race engineer
-    /// as a clutch pedal sitting fully up — that is a different and confident claim.
-    /// </summary>
-    [Fact]
-    public void A_sim_reporting_no_clutch_leaves_the_focus_frame_null_not_zero()
-    {
-        var hub = new LiveHubFixture();
-        var identity = LiveDtoFactory.Identity();
-        var room = hub.AnnounceRoom(identity, localSimDriverId: "4242");
-        var viewer = hub.AddViewer(room.RoomId, focusDriverKey: "id:4242");
-
-        hub.Rooms.ApplySelf(identity.ClientId, LiveDtoFactory.SelfFrame(simDriverId: "4242", clutch: null));
-
-        viewer.Queue.TryRead().ShouldBeOfType<FocusFrameMessage>().Clutch.ShouldBeNull();
-    }
-
-    /// <summary>
-    /// The channel that finally makes <c>SimCapabilities.Damage</c> mean something: it has always
-    /// been advertised in the hello while no damage value ever crossed the wire.
-    /// </summary>
-    [Fact]
-    public void An_extras_document_reaches_a_viewer_focused_on_that_driver()
+    public void A_payload_crosses_the_hub_untouched()
     {
         var hub = new LiveHubFixture();
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity, localSimDriverId: "4242");
         var focused = hub.AddViewer(room.RoomId, focusDriverKey: "id:4242");
         var elsewhere = hub.AddViewer(room.RoomId, focusDriverKey: "id:9999");
+        var frame = LiveDtoFactory.CarFrame(simDriverId: "4242", LiveRate.Slow, """{"sails":{"main":-1},"heel":null}""");
 
-        hub.Rooms.ApplySlowChannels(identity.ClientId, LiveDtoFactory.SlowFrame(simDriverId: "4242"));
+        hub.Rooms.ApplyCar(identity.ClientId, frame);
 
-        var message = focused.Queue.TryRead().ShouldBeOfType<SlowFrameMessage>();
-        message.DriverKey.ShouldBe("id:4242");
-
-        // Carried through as the typed sample the connector produced. The hub reads nothing inside
-        // it; what it used to carry was a JSON string whose -1 an unwary panel rendered as zero.
-        message.Sample.DamageEngine.ShouldBe(0.5f);
-        message.OperatingWindows.Count.ShouldBe(4);
-
+        var message = focused.Queue.TryRead().ShouldBeOfType<CarFrameMessage>();
+        message.Rate.ShouldBe(LiveRate.Slow);
+        message.CapturedAtUtc.ShouldBe(frame.CapturedAtUtc);
+        message.Payload.ToArray().ShouldBe(frame.Payload.ToArray());
         elsewhere.Queue.TryRead().ShouldBeNull();
     }
 
     /// <summary>
-    /// Slow frames arrive about once a second, so a viewer focusing a driver between two of them
-    /// would otherwise sit in front of an empty damage panel — which reads as "no damage" rather
-    /// than "not known yet".
+    /// Medium and slow frames arrive about once a second, so a viewer focusing a driver between two
+    /// of them would otherwise look at empty panels, which read as "no damage" rather than "not
+    /// known yet".
     /// </summary>
     [Fact]
-    public void The_latest_slow_frame_is_retained_for_a_viewer_that_focuses_later()
+    public void The_last_medium_and_slow_frames_are_kept_for_a_viewer_that_focuses_later()
     {
         var hub = new LiveHubFixture();
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity, localSimDriverId: "4242");
 
-        hub.Rooms.ApplySlowChannels(identity.ClientId, LiveDtoFactory.SlowFrame(simDriverId: "4242"));
+        foreach (var rate in Enum.GetValues<LiveRate>())
+        {
+            hub.Rooms.ApplyCar(identity.ClientId, LiveDtoFactory.CarFrame("4242", rate, """{"n":1}"""));
+            hub.Rooms.ApplyCar(identity.ClientId, LiveDtoFactory.CarFrame("4242", rate, """{"n":2}"""));
+        }
 
-        room.LatestSlowFrameFor("id:4242").ShouldNotBeNull().Sample.DamageEngine.ShouldBe(0.5f);
-        room.LatestSlowFrameFor("id:9999").ShouldBeNull();
+        var kept = room.LatestCarFramesFor("id:4242");
+        kept.Select(frame => frame.Rate).ShouldBe([LiveRate.Medium, LiveRate.Slow], ignoreOrder: true);
+        kept.Select(frame => Encoding.UTF8.GetString(frame.Payload.Span)).ShouldBe(["""{"n":2}""", """{"n":2}"""]);
+        room.LatestCarFramesFor("id:9999").ShouldBeEmpty();
     }
 
     /// <summary>
-    /// The self frame's own id is preferred, but the session announcement answers the same question
+    /// The frame's own id is preferred, but the session announcement answers the same question
     /// and is available when a frame omits it.
     /// </summary>
     [Fact]
@@ -260,9 +208,9 @@ public sealed class LiveRoomRegistryTests
         var room = hub.AnnounceRoom(identity, localSimDriverId: "4242");
         var viewer = hub.AddViewer(room.RoomId, focusDriverKey: "id:4242");
 
-        hub.Rooms.ApplySelf(identity.ClientId, LiveDtoFactory.SelfFrame(simDriverId: null));
+        hub.Rooms.ApplyCar(identity.ClientId, LiveDtoFactory.CarFrame(simDriverId: null));
 
-        viewer.Queue.TryRead().ShouldBeOfType<FocusFrameMessage>().DriverKey.ShouldBe("id:4242");
+        viewer.Queue.TryRead().ShouldBeOfType<CarFrameMessage>().DriverKey.ShouldBe("id:4242");
     }
 
     /// <summary>
@@ -279,7 +227,7 @@ public sealed class LiveRoomRegistryTests
             identity, localSimDriverId: null, localSlotId: null, playerName: null);
         var viewer = hub.AddViewer(room.RoomId, focusDriverKey: "id:4242");
 
-        hub.Rooms.ApplySelf(identity.ClientId, LiveDtoFactory.SelfFrame(simDriverId: null));
+        hub.Rooms.ApplyCar(identity.ClientId, LiveDtoFactory.CarFrame(simDriverId: null));
 
         viewer.Queue.TryRead().ShouldBeNull();
     }
@@ -308,23 +256,9 @@ public sealed class LiveRoomRegistryTests
         var room = hub.AnnounceRoom(identity, localSimDriverId: null, localSlotId: 3);
         var viewer = hub.AddViewer(room.RoomId, focusDriverKey: "slot:3");
 
-        hub.Rooms.ApplySelf(identity.ClientId, LiveDtoFactory.SelfFrame(simDriverId: null));
+        hub.Rooms.ApplyCar(identity.ClientId, LiveDtoFactory.CarFrame(simDriverId: null));
 
-        viewer.Queue.TryRead().ShouldBeOfType<FocusFrameMessage>().DriverKey.ShouldBe("slot:3");
-    }
-
-    /// <summary>Damage rides the same key resolution, so it comes back with the focus stream.</summary>
-    [Fact]
-    public void An_extras_document_from_a_car_with_no_identity_is_matched_by_slot()
-    {
-        var hub = new LiveHubFixture();
-        var identity = LiveDtoFactory.Identity();
-        var room = hub.AnnounceRoom(identity, localSimDriverId: null, localSlotId: 3);
-        var viewer = hub.AddViewer(room.RoomId, focusDriverKey: "slot:3");
-
-        hub.Rooms.ApplySlowChannels(identity.ClientId, LiveDtoFactory.SlowFrame(simDriverId: null));
-
-        viewer.Queue.TryRead().ShouldBeOfType<SlowFrameMessage>().DriverKey.ShouldBe("slot:3");
+        viewer.Queue.TryRead().ShouldBeOfType<CarFrameMessage>().DriverKey.ShouldBe("slot:3");
     }
 
     /// <summary>

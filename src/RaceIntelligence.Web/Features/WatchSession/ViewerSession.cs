@@ -73,12 +73,12 @@ public sealed class ViewerSession(
         {
             viewers.Remove(viewer);
 
-            var (tower, focus) = viewer.Queue.DroppedFrames;
-            if (tower > 0 || focus > 0)
+            var (tower, fast) = viewer.Queue.DroppedFrames;
+            if (tower > 0 || fast > 0)
             {
                 logger.LogDebug(
-                    "A viewer disconnected having missed {Tower} tower and {Focus} focus frames it could not keep up with.",
-                    tower, focus);
+                    "A viewer disconnected having missed {Tower} tower and {Fast} fast car frames it could not keep up with.",
+                    tower, fast);
             }
         }
     }
@@ -224,20 +224,9 @@ public sealed class ViewerSession(
             case DriverFocusAvailability.Available:
                 viewer.Focus(driverKey);
 
-                // Answered from what the hub already holds rather than waiting out an extras
-                // interval. At roughly 1 Hz that is a second of an empty damage panel, which a race
-                // engineer reads as "no damage" rather than as "not known yet".
-                if (room.LatestSlowFrameFor(driverKey) is { } extras)
+                foreach (var frame in room.LatestCarFramesFor(driverKey))
                 {
-                    viewer.Queue.OfferSlowFrame(extras);
-                }
-
-                // Same argument, and it bites harder: tyre charts plot a fifteen-minute stint, so a
-                // viewer waiting out an interval sees an empty chart for a car that has been running
-                // on those tyres for half an hour.
-                if (room.LatestStintFor(driverKey) is { } stint)
-                {
-                    viewer.Queue.OfferStint(stint);
+                    viewer.Queue.OfferCar(frame);
                 }
 
                 break;

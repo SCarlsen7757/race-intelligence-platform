@@ -111,7 +111,7 @@ public sealed class LiveTowerProjectorTests
     /// </summary>
     /// <remarks>
     /// A publisher's local car has to resolve to the key its own tower row was built with, or the
-    /// focus and extras channels are dropped for want of a row to attach them to — the dashboard
+    /// car frames are dropped for want of a row to attach them to — the dashboard
     /// then shows a healthy timing tower with no pedals, no tyre data and no damage on it. RaceRoom
     /// issues account ids only to authenticated online sessions, so every offline race arrives with
     /// no identity and lands on the <c>slot:</c> fallback, which is the case that used to break.

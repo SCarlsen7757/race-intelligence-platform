@@ -1,6 +1,7 @@
+using System.Text;
+using System.Text.Json;
 using System.Text.Json.Serialization;
-
-using RaceIntelligence.RaceRoom.Telemetry;
+using RaceIntelligence.Live.Contracts.Publish;
 
 namespace RaceIntelligence.Live.Contracts.View;
 
@@ -33,10 +34,8 @@ namespace RaceIntelligence.Live.Contracts.View;
 [JsonDerivedType(typeof(RoomListMessage), "roomList")]
 [JsonDerivedType(typeof(SessionStateMessage), "sessionState")]
 [JsonDerivedType(typeof(TowerSnapshotMessage), "towerSnapshot")]
-[JsonDerivedType(typeof(FocusFrameMessage), "focusFrame")]
+[JsonDerivedType(typeof(CarFrameMessage), "carFrame")]
 [JsonDerivedType(typeof(LapHistoryMessage), "lapHistory")]
-[JsonDerivedType(typeof(StintFrameMessage), "stintFrame")]
-[JsonDerivedType(typeof(SlowFrameMessage), "slowFrame")]
 [JsonDerivedType(typeof(LiveErrorMessage), "error")]
 public abstract record LiveViewMessage;
 
@@ -58,8 +57,8 @@ public enum LiveDataTier
     Observed = 0,
 
     /// <summary>
-    /// Reported by this driver's own machine. Adds the channels no observer can see: pedal inputs,
-    /// tyre pressure, tyre wear, fuel.
+    /// Reported by this driver's own machine. Adds the car's own telemetry, which no
+    /// observer can see.
     /// </summary>
     Self = 1,
 }
@@ -280,7 +279,6 @@ public sealed record TowerSnapshotMessage(
 /// <param name="CompletedLaps">Laps fully completed, or null when unreported.</param>
 /// <param name="TrackPositionFraction">Progress around the current lap, 0..1.</param>
 /// <param name="Sector">Current sector, 1-based.</param>
-/// <param name="SpeedMetersPerSecond">Current speed.</param>
 /// <param name="CurrentLapMs">Elapsed time on the lap in progress, in milliseconds.</param>
 /// <param name="PreviousLapMs">Most recently completed lap, in milliseconds.</param>
 /// <param name="BestLapMs">Best lap this session, in milliseconds.</param>
@@ -334,7 +332,6 @@ public sealed record TowerRow(
     int? CompletedLaps,
     float? TrackPositionFraction,
     int? Sector,
-    float? SpeedMetersPerSecond,
     double? CurrentLapMs,
     double? PreviousLapMs,
     double? BestLapMs,
@@ -354,159 +351,37 @@ public sealed record TowerRow(
     LiveDataTier Tier);
 
 /// <summary>
-/// The rich channels for one driver, at the publishing collector's full poll rate.
+/// One followed driver's telemetry, passed on exactly as their simulator's collector wrote it.
 /// </summary>
-/// <remarks>
-/// Only ever produced for a driver whose own machine is publishing — the tier that has pedal and
-/// tyre data at all. Sent only to viewers who have explicitly subscribed to that driver, since at
-/// this rate broadcasting it for every car in a full field to every viewer is exactly the cost the
-/// two-rate design exists to avoid.
-/// </remarks>
-/// <param name="RoomId">The room this belongs to.</param>
-/// <param name="DriverKey">Which driver, matching <see cref="TowerRow.DriverKey"/>.</param>
-/// <param name="CapturedAtUtc">Capture time on the publishing machine, for a latency readout.</param>
-/// <param name="SimulationTime">The simulator's clock at capture.</param>
-/// <param name="LapNumber">Current lap.</param>
-/// <param name="Sector">Current sector.</param>
-/// <param name="TrackPositionFraction">Progress around the lap, 0..1.</param>
-/// <param name="SpeedMetersPerSecond">Speed.</param>
-/// <param name="Throttle">0..1.</param>
-/// <param name="Brake">0..1.</param>
-/// <param name="Clutch">
-/// 0 (engaged) to 1 (fully disengaged), and absent from the JSON entirely when the simulator does
-/// not report it — a car with an automatic clutch. The dashboard must distinguish "no clutch
-/// channel" from "clutch fully up", which is why this is nullable rather than defaulted to 0.
+/// <param name="RoomId">The room the driver is in.</param>
+/// <param name="DriverKey">Matches a <see cref="TowerRow.DriverKey"/>.</param>
+/// <param name="CapturedAtUtc">When the simulator was read, on the publishing machine's clock.</param>
+/// <param name="Rate">Which of the car's three streams this is.</param>
+/// <param name="Payload">
+/// The simulator's own JSON object. Written into the message as it stands, so it must have been
+/// checked before it got here; see <c>LiveCarPayload</c> in the hub.
 /// </param>
-/// <param name="Steering">-1 (full left) to 1 (full right).</param>
-/// <param name="Gear">-1 reverse, 0 neutral, positive forward gear.</param>
-/// <param name="EngineRpm">Revolutions per minute.</param>
-/// <param name="FuelLeftLiters">Fuel remaining.</param>
-/// <param name="BrakePressureKiloNewtons">
-/// Kilonewtons at each corner, FL/FR/RL/RR. Null members are unreported, never zero — a corner
-/// drawn at zero reads as a brake that did nothing.
-/// </param>
-public sealed record FocusFrameMessage(
+public sealed record CarFrameMessage(
     string RoomId,
     string DriverKey,
     DateTimeOffset CapturedAtUtc,
-    double SimulationTime,
-    int LapNumber,
-    int Sector,
-    float? TrackPositionFraction,
-    float SpeedMetersPerSecond,
-    float? Throttle,
-    float? Brake,
-    float? Clutch,
-    float Steering,
-    int? Gear,
-    float EngineRpm,
-    float FuelLeftLiters,
-    IReadOnlyList<float?> BrakePressureKiloNewtons,
-    int? AbsSetting = null,
-    bool? AbsActive = null,
-    int? TractionControlSetting = null,
-    bool? TractionControlActive = null,
-    float? BrakeBias = null) : LiveViewMessage;
+    LiveRate Rate,
+    [property: JsonConverter(typeof(RawJsonConverter))] ReadOnlyMemory<byte> Payload) : LiveViewMessage;
 
-/// <summary>
-/// One tyre's tread temperatures and the operating window the simulator says they belong in, °C.
-/// </summary>
-/// <remarks>
-/// <para>
-/// The viewer-facing mirror of <see cref="Publish.LiveTreadTemperatures"/>; see that type for why a
-/// tyre's temperature is three readings and a band rather than one number.
-/// </para>
-/// <para>
-/// <b>A null is not a reading and must never be drawn as one.</b> An unreported shoulder leaves a
-/// hole in the chart; an unreported window means the simulator named no band, and the dashboard
-/// draws none rather than inventing one from a nominal value. The same rule the rest of this
-/// contract states for throttle, pressure and wear.
-/// </para>
-/// <para>
-/// <paramref name="Optimal"/>, <paramref name="Cold"/> and <paramref name="Hot"/> are the three
-/// members a brake temperature carries too, under the same names in the extras document. That is
-/// deliberate: an operating window is one idea, and a reader who has learned it here should not have
-/// to learn it again for brakes.
-/// </para>
-/// </remarks>
-/// <param name="Inner">Inner tread temperature. Null when not reported.</param>
-/// <param name="Middle">Middle tread temperature. Null when not reported.</param>
-/// <param name="Outer">Outer tread temperature. Null when not reported.</param>
-/// <param name="Optimal">Where the simulator says this compound wants to be. Null when not reported.</param>
-/// <param name="Cold">Below this, the simulator considers the tyre cold. Null when not reported.</param>
-/// <param name="Hot">Above this, the simulator considers the tyre overheating. Null when not reported.</param>
-public sealed record TreadTemperatures(
-    float? Inner,
-    float? Middle,
-    float? Outer);
+/// <summary>Writes JSON that is already JSON, rather than parsing it to serialize it again.</summary>
+internal sealed class RawJsonConverter : JsonConverter<ReadOnlyMemory<byte>>
+{
+    /// <inheritdoc />
+    public override ReadOnlyMemory<byte> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        using var document = JsonDocument.ParseValue(ref reader);
+        return Encoding.UTF8.GetBytes(document.RootElement.GetRawText());
+    }
 
-/// <summary>
-/// The slow-moving channels for the focused driver, at roughly 1 Hz.
-/// </summary>
-/// <remarks>
-/// <para>
-/// This is what makes <c>SimCapabilities.Damage</c> mean something: the collector had always
-/// advertised it in its hello while no damage value ever crossed the wire.
-/// </para>
-/// <para>
-/// <b>It used to be an opaque JSON string</b> the hub carried through without parsing, on the
-/// argument that a simulator exposing a field nobody anticipated should cost a connector and a
-/// dashboard panel rather than a contract change. It cost the dashboard more than that: a parse per
-/// frame, a hand-written mirror of the document's shape with nothing checking it, and a warning that
-/// the simulator's <c>-1</c> sentinels were untranslated, so a panel rendering
-/// <c>damage.engine == -1</c> as an undamaged engine would say the car was fine when the truth was
-/// that nobody knew. Every channel is named and typed now, and the connector has already turned
-/// every sentinel into a null, so an absent reading is absent rather than alarming (#109).
-/// </para>
-/// </remarks>
-/// <param name="RoomId">The room this belongs to.</param>
-/// <param name="DriverKey">Which driver, matching <see cref="TowerRow.DriverKey"/>.</param>
-/// <param name="CapturedAtUtc">Capture time on the publishing machine.</param>
-/// <param name="Sample">
-/// The sample the slow channels were read from — the whole thing. At about 1 Hz, with nulls omitted,
-/// sending it whole is cheaper than the machinery to decide which channels count as slow, and it
-/// removes a judgement that fails silently when it is made wrong.
-/// </param>
-/// <param name="OperatingWindows">
-/// The tyre and brake temperature bands in force, one per corner. Constant for a compound, so they
-/// are here rather than on every tyre reading of every frame.
-/// </param>
-public sealed record SlowFrameMessage(
-    string RoomId,
-    string DriverKey,
-    DateTimeOffset CapturedAtUtc,
-    RaceRoomTelemetrySample Sample,
-    IReadOnlyList<OperatingWindow> OperatingWindows) : LiveViewMessage;
-
-/// <summary>
-/// The focused driver's tyre channels, at roughly 1 Hz.
-/// </summary>
-/// <remarks>
-/// <para>
-/// These used to ride <see cref="FocusFrameMessage"/> at the collector's full poll rate, and they
-/// were the majority of it: twelve values a corner once the tread and its window travel whole.
-/// A tyre is read over a stint, so the dashboard thinned them straight back to about this rate on
-/// arrival — having already paid to receive fifty-nine samples out of sixty it then dropped.
-/// </para>
-/// <para>
-/// Typed and canonical, unlike <see cref="ExtrasFrameMessage"/>, which shares this cadence but is
-/// the connector's own untranslated document. A null here is a reading the simulator did not report
-/// and must never be drawn as a value — a pressure at zero reads as a flat tyre.
-/// </para>
-/// </remarks>
-/// <param name="RoomId">The room this belongs to.</param>
-/// <param name="DriverKey">Which driver, matching <see cref="TowerRow.DriverKey"/>.</param>
-/// <param name="CapturedAtUtc">Capture time on the publishing machine.</param>
-/// <param name="TyrePressureKpa">Kilopascals, FL/FR/RL/RR.</param>
-/// <param name="TyreWear">0 (new) to 1 (fully worn), FL/FR/RL/RR.</param>
-/// <param name="TyreTemperatureCelsius">Tread temperatures and the simulator's window, FL/FR/RL/RR.</param>
-public sealed record StintFrameMessage(
-    string RoomId,
-    string DriverKey,
-    DateTimeOffset CapturedAtUtc,
-    IReadOnlyList<float?> TyrePressureKpa,
-    IReadOnlyList<float?> TyreWear,
-    IReadOnlyList<TreadTemperatures> TyreTemperatureCelsius) : LiveViewMessage;
+    /// <inheritdoc />
+    public override void Write(Utf8JsonWriter writer, ReadOnlyMemory<byte> value, JsonSerializerOptions options) =>
+        writer.WriteRawValue(value.Span, skipInputValidation: true);
+}
 
 /// <summary>
 /// Every completed lap the hub has watched one driver finish.

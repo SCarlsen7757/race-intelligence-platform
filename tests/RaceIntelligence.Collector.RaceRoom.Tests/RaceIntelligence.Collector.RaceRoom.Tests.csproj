@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\RaceIntelligence.Collector.RaceRoom\RaceIntelligence.Collector.RaceRoom.csproj" />
+  </ItemGroup>
+
+</Project>

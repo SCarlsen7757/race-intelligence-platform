@@ -130,13 +130,13 @@ public sealed class ViewerSessionTests
         // Room list, then the tower answering the watch. Once both have arrived the focus command
         // has necessarily been processed too, since commands are handled in order.
         await socket.WaitForSendsAsync(2);
-        hub.Rooms.ApplySelf(identity.ClientId, LiveDtoFactory.SelfFrame(simDriverId: "2"));
+        hub.Rooms.ApplyCar(identity.ClientId, LiveDtoFactory.CarFrame(simDriverId: "2"));
 
         await socket.WaitForSendsAsync(3);
         socket.PushClose();
         await running;
 
-        socket.DrainViewMessages().OfType<FocusFrameMessage>()
+        socket.DrainViewMessages().OfType<CarFrameMessage>()
             .ShouldHaveSingleItem().DriverKey.ShouldBe("id:2");
     }
 
@@ -214,14 +214,14 @@ public sealed class ViewerSessionTests
         // focus commands have necessarily been processed by the time those two have arrived.
         await socket.WaitForSendsAsync(2);
 
-        hub.Rooms.ApplySelf(first.ClientId, LiveDtoFactory.SelfFrame(simDriverId: "1"));
-        hub.Rooms.ApplySelf(second.ClientId, LiveDtoFactory.SelfFrame(simDriverId: "2"));
+        hub.Rooms.ApplyCar(first.ClientId, LiveDtoFactory.CarFrame(simDriverId: "1"));
+        hub.Rooms.ApplyCar(second.ClientId, LiveDtoFactory.CarFrame(simDriverId: "2"));
 
         await socket.WaitForSendsAsync(4);
         socket.PushClose();
         await running;
 
-        socket.DrainViewMessages().OfType<FocusFrameMessage>().Select(frame => frame.DriverKey)
+        socket.DrainViewMessages().OfType<CarFrameMessage>().Select(frame => frame.DriverKey)
             .ShouldBe(["id:1", "id:2"], ignoreOrder: true);
     }
 
@@ -262,7 +262,7 @@ public sealed class ViewerSessionTests
 
         for (int i = 1; i <= DriverCount; i++)
         {
-            hub.Rooms.ApplySelf(identities[i - 1].ClientId, LiveDtoFactory.SelfFrame(simDriverId: i.ToString()));
+            hub.Rooms.ApplyCar(identities[i - 1].ClientId, LiveDtoFactory.CarFrame(simDriverId: i.ToString()));
         }
 
         await socket.WaitForSendsAsync(2 + DriverCount);
@@ -271,7 +271,7 @@ public sealed class ViewerSessionTests
 
         var messages = socket.DrainViewMessages();
         messages.OfType<LiveErrorMessage>().ShouldBeEmpty();
-        messages.OfType<FocusFrameMessage>().Select(frame => frame.DriverKey)
+        messages.OfType<CarFrameMessage>().Select(frame => frame.DriverKey)
             .ShouldBe(Enumerable.Range(1, DriverCount).Select(i => $"id:{i}"), ignoreOrder: true);
     }
 
@@ -302,14 +302,14 @@ public sealed class ViewerSessionTests
         var running = hub.CreateViewerSession().RunAsync(socket, TestContext.Current.CancellationToken);
         await socket.WaitForSendsAsync(2);
 
-        hub.Rooms.ApplySelf(first.ClientId, LiveDtoFactory.SelfFrame(simDriverId: "1"));
-        hub.Rooms.ApplySelf(second.ClientId, LiveDtoFactory.SelfFrame(simDriverId: "2"));
+        hub.Rooms.ApplyCar(first.ClientId, LiveDtoFactory.CarFrame(simDriverId: "1"));
+        hub.Rooms.ApplyCar(second.ClientId, LiveDtoFactory.CarFrame(simDriverId: "2"));
 
         await socket.WaitForSendsAsync(3);
         socket.PushClose();
         await running;
 
-        var frames = socket.DrainViewMessages().OfType<FocusFrameMessage>().ToList();
+        var frames = socket.DrainViewMessages().OfType<CarFrameMessage>().ToList();
 
         frames.ShouldNotBeEmpty();
         frames.ShouldAllBe(frame => frame.DriverKey == "id:2");
@@ -445,7 +445,7 @@ public sealed class ViewerSessionTests
         var collected = await socket.CollectUntilAsync(message =>
             message is TowerSnapshotMessage tower && tower.RoomId == secondRoom.RoomId);
 
-        hub.Rooms.ApplySelf(second.ClientId, LiveDtoFactory.SelfFrame(simDriverId: "2"));
+        hub.Rooms.ApplyCar(second.ClientId, LiveDtoFactory.CarFrame(simDriverId: "2"));
         await Task.Delay(50, TestContext.Current.CancellationToken);
 
         socket.PushClose();
@@ -454,7 +454,7 @@ public sealed class ViewerSessionTests
 
         // The viewer is watching the room this telemetry belongs to and the key matches — the only
         // thing keeping it out is that the focus was cleared on the switch.
-        collected.OfType<FocusFrameMessage>().ShouldBeEmpty();
+        collected.OfType<CarFrameMessage>().ShouldBeEmpty();
     }
 
     /// <summary>
