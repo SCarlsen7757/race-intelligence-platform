@@ -66,6 +66,15 @@ describe('largestLosses', () => {
     expect(losses[0]!.to).toBeGreaterThanOrEqual(555);
   });
 
+  it('stops at a break', () => {
+    const losses = largestLosses(delta([400, 500, 0.4]), { ...OPTIONS, breaks: [450] });
+
+    expect(losses).toHaveLength(2);
+    for (const loss of losses) {
+      expect(loss.to <= 450 || loss.from >= 450).toBe(true);
+    }
+  });
+
   it('ignores noise the size of the sampling', () => {
     let seed = 1;
     const noise = (): number => {
