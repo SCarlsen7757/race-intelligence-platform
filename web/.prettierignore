@@ -1,0 +1,10 @@
+# Generated. Formatting these would produce a diff that the next run of their generator undoes.
+*.gen.ts
+
+# Build output.
+dist/
+.output/
+.nitro/
+.tanstack/
+node_modules/
+package-lock.json

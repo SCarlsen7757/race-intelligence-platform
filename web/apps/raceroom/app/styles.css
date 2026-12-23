@@ -1,0 +1,362 @@
+/*
+ * Styles for the panels only this app has. The shared stylesheet is linked first and holds the
+ * colours, the page and the charts.
+ */
+
+/* Car, pedal and assist widgets */
+
+/*
+ * What the car is doing, in five numbers.
+ *
+ * Three columns with speed spanning two of them, so the five fill the grid exactly rather than
+ * wrapping four and one and leaving three-quarters of a row empty under the lap number. It fills
+ * whatever tile it is given, because the widget's own minimum size is what stops it being made too
+ * small to read — that judgement belongs to the catalogue entry, not here.
+ */
+.car-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  align-content: start;
+}
+
+/*
+ * The same three-column grid the car metrics use, so a fuel tile beside a car tile lines its
+ * numbers up rather than nearly lining them up. The basis line spans the row underneath, because a
+ * calculation that does not say what it assumed is a number pretending to be a measurement.
+ */
+.fuel {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  align-content: start;
+}
+
+.fuel__basis {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+/*
+ * The event timeline: a clock column and a label column, newest at the top.
+ *
+ * Scrolls inside the tile rather than growing it. A race produces a few dozen entries and the tile
+ * is whatever height the user dragged it to — a list that pushed the tile taller would rearrange
+ * somebody's wall every time a flag came out.
+ */
+.event-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  min-height: 0;
+  font-size: 12px;
+}
+
+.event-timeline__row {
+  display: grid;
+  grid-template-columns: minmax(0, 3.5em) minmax(0, 1fr);
+  gap: 8px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.event-timeline__at {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Flags and penalties borrow the colours the tower already uses for them, so the same event does
+   not have two identities depending on which tile you read it in. */
+.event-timeline__row--flag .event-timeline__label {
+  color: var(--flag-invalid);
+}
+
+.event-timeline__row--incident .event-timeline__label {
+  color: var(--flag-penalty);
+}
+
+.event-timeline__row--drs .event-timeline__label,
+.event-timeline__row--pushToPass .event-timeline__label {
+  color: var(--flag-pit);
+}
+
+/* Bars above, percentages below, both filling the tile. */
+.pedal-inputs {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.assists {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.assist {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+}
+
+.assist__label {
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+
+.assist__value {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes assist-intervention {
+  0%,
+  100% {
+    background: rgba(255, 195, 92, 0.12);
+  }
+  50% {
+    background: rgba(255, 195, 92, 0.62);
+  }
+}
+
+.assist--active {
+  border-color: #ffc35c;
+  color: #ffc35c;
+  animation: assist-intervention 300ms steps(2, jump-none) infinite;
+}
+
+/* Speed across two columns, so five metrics fill three columns exactly rather than wrapping 4 + 1
+   and leaving three-quarters of a row empty under the lap number. */
+.metric--wide {
+  grid-column: span 2;
+}
+
+.metric {
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+}
+
+.metric__value {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.metric--large .metric__value {
+  font-size: 22px;
+}
+
+.metric__unit,
+.pedal-value__label,
+.damage__label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+/* Pedal bars */
+
+.pedals {
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: block;
+}
+
+.pedal-values {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 4px 0 0;
+  text-align: center;
+}
+
+.pedal-value {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pedal-value__number {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Tread heatmap */
+
+/*
+ * The car, from above.
+ *
+ * Two columns and two rows, matching where the wheels actually are, because that is the whole
+ * argument for this widget over four separate readouts: a hot inner shoulder on both left tyres is
+ * a pattern you see in a diagram and calculate from a table.
+ *
+ * The grid fills its tile rather than sitting at a fixed size — a tread map is a picture, and a
+ * picture with room reads better than one squeezed into a corner of the space it was given.
+ */
+.tyre-heatmap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.tyre-heatmap__car {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 28px;
+  flex: 1;
+  /* The gap between the columns is the car: wide enough to read as two sides rather than four
+     adjacent tyres, which is what the extra column gap above is doing. */
+  align-content: center;
+}
+
+.tyre-heatmap__corner {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+/* A corner the user has switched off. Dimmed rather than removed, so the car keeps its shape and
+   the empty place is obviously a choice — a missing quarter would read as a missing reading. */
+.tyre-heatmap__corner--off {
+  opacity: 0.25;
+}
+
+.tyre-heatmap__corner-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+}
+
+.tyre-heatmap__tread {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+}
+
+/*
+ * One tread reading.
+ *
+ * The background is written from the paint loop, never from CSS — see `TyreHeatmap`. What is here
+ * is only what does not change per frame: the shape, the border that keeps a transparent cell
+ * visible when no window has been reported, and the type.
+ */
+.tyre-heatmap__cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: transparent;
+}
+
+.tyre-heatmap__value {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  font-weight: 600;
+  /* Dark, because it sits on the heat colours rather than on the panel. Those run from a mid blue
+     to a mid red and all five are light enough to carry dark type; light type would vanish on the
+     green in the middle of the scale, which is the band a tyre spends most of its life in. */
+  color: #10121a;
+  /* Until a window arrives the cell is transparent and this sits on the panel instead, where a dark
+     ink would be invisible. The shadow is what keeps it legible in both states without the colour
+     having to be decided in two places. */
+  text-shadow: 0 0 3px var(--bg-raised);
+}
+
+/* Damage */
+
+/*
+ * The bar is a fixed width rather than the panel's.
+ *
+ * The `1fr` that used to be here was sized for a 380px sidebar; in a full-width strip it stretched
+ * every bar across the whole window — about 1400px of green to say "100%". A damage meter is a
+ * glanceable state, not a measurement: it needs enough width to tell "fine" from "hurt" from "about
+ * to end your race", and no more.
+ *
+ * Four short rows rather than a 2x2, because two of these side by side is 340px and the strip has
+ * about 200 to spare once the trace and the three tyre charts have what they need. The vertical
+ * space costs nothing: every section on the line is as tall as the trace regardless, and four
+ * damage rows do not come close to filling that.
+ */
+.damage {
+  display: grid;
+  gap: 4px;
+  justify-content: start;
+}
+
+.damage__part {
+  display: grid;
+  grid-template-columns: 62px 56px 34px;
+  align-items: center;
+  gap: 6px;
+}
+
+.damage__track {
+  height: 8px;
+  border-radius: 2px;
+  background: var(--bg);
+  border: 1px solid var(--edge);
+  overflow: hidden;
+}
+
+.damage__fill {
+  height: 100%;
+  background: var(--status-live);
+}
+
+.damage__fill--critical {
+  background: var(--flag-penalty);
+}
+
+.damage__value {
+  font-size: 12px;
+  text-align: right;
+  color: var(--text-muted);
+}
+
+/* Incident points. One number, or one number against a limit — sized to be read from a glance away,
+   because the question it answers is whether the race is still finishable. */
+.incidents {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.incidents__count {
+  font-size: 22px;
+  color: var(--text);
+}
+
+/* The limit is context for the count, not a second reading, so it stays quiet beside it. */
+.incidents__limit {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* Only ever applied where a limit is actually reported — see `IncidentsPanel`. */
+.incidents--critical .incidents__count {
+  color: var(--flag-penalty);
+}

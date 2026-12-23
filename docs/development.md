@@ -421,8 +421,22 @@ names both versions rather than a decode error mid-race. See the versioning rule
 
 ## The dashboard
 
-The dashboard lives in `src/RaceIntelligence.Dashboard/` — a [TanStack Start](https://tanstack.com/start)
-app on Node, **its own service on its own origin**. The hub no longer serves it, and the browser
+The frontends live in `web/`, as npm workspaces with one lockfile:
+
+| Folder | Holds |
+|---|---|
+| `web/packages/shared` | Everything that is the same for every game: the hub connection, rooms, timing tower, laps, wall grid and charts |
+| `web/apps/raceroom` | RaceRoom's dashboard: its telemetry store, its widgets and its own image |
+
+Shared code never names a game. An app describes its own in a `SimDefinition`, and ESLint refuses an
+import from `packages/shared` into an app. A dashboard lists only its own game's sessions and reads
+history from its own game's read API.
+
+RaceRoom's channel types (`app/telemetry/channels.gen.ts`) are generated from
+`channels/raceroom-telemetry.channels`. After changing the manifest, run `npm run channels` in `web/`
+and commit the result; CI checks that it is current.
+
+A dashboard is a [TanStack Start](https://tanstack.com/start) app on Node, **its own service on its own origin**. The hub no longer serves it, and the browser
 opens its WebSocket straight at the hub rather than being proxied through Node.
 
 Direct rather than proxied because it is both the more modular arrangement and the lower-latency
@@ -434,8 +448,8 @@ That costs two things, and both are settings rather than assumptions:
 - the dashboard has to be told where the hub is — **`HUB_URL`**;
 - the hub has to be told which origin to accept — **`Live:AllowedOrigins`**, above.
 
-Room and driver are in the URL (`/`, `/rooms/$roomId`, `/rooms/$roomId/$driverKey`), so a refresh
-or a link restores the view.
+The room is in the URL (`/`, `/rooms/$roomId`), so a refresh or a link opens the same session. The
+selected car is not.
 
 ### TypeScript is held at 6, deliberately
 
@@ -466,8 +480,9 @@ and wires both directions itself. Standalone, it is two terminals:
 dotnet run --project src/RaceIntelligence.Web --launch-profile http
 
 # Terminal 2 — the dashboard, with hot reload.
-cd src/RaceIntelligence.Dashboard
+cd web
 npm install
+cd apps/raceroom
 npm run dev      # http://localhost:3000
 ```
 
@@ -485,22 +500,30 @@ built dashboard is told both origins by `server.mjs`, which injects them into th
 image is deployment-agnostic and repointing it is a restart. `npm run dev` runs Vite's dev server
 rather than `server.mjs`, so nothing injects anything and the value Vite substituted at config time
 is what dev uses. That is why AppHost's `HUB_URL` reaches a dev session with no configuration. See
-`app/shared/config/runtimeConfig.ts`.
+`web/packages/shared/src/config/runtimeConfig.ts`.
+
+In `web/apps/raceroom`:
 
 | Command | Purpose |
 |---|---|
 | `npm run dev` | Vite dev server with hot reload |
 | `npm run build` | Typecheck, then build the client and server bundles into `dist/` |
 | `npm start` | Run the built server |
+
+In `web`, for every package and app at once:
+
+| Command | Purpose |
+|---|---|
+| `npm run channels` | Regenerate the channel types |
 | `npm run typecheck` | Types only |
 | `npm run lint` | ESLint, then a Prettier formatting check |
 | `npm run format` | Rewrite files to Prettier's formatting |
 | `npm test` | Vitest |
 
 `dist/` and `node_modules/` are generated and gitignored. **`dotnet publish` no longer builds the
-dashboard** — it is deployed as a Node service of its own, so `npm ci && npm run build && npm start`
-on the host that serves it, or a container built from the same three commands
-(`src/RaceIntelligence.Dashboard/Dockerfile`; see `docs/deployment.md`).
+dashboard** — it is deployed as a Node service of its own, so `npm ci`, `npm run build` and
+`npm start` on the host that serves it, or a container built from the same three commands
+(`web/apps/raceroom/Dockerfile`; see `docs/deployment.md`).
 
 `npm start` runs **`server.mjs`**, not the build output directly. `vite build` emits
 `dist/server/server.js`, but that file is not a server — it exports a `fetch` handler and nothing

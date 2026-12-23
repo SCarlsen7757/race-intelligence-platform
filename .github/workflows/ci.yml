@@ -125,21 +125,20 @@ jobs:
             dotnet test "$suite" --configuration Release
           done
 
-  # The dashboard. Separate from the .NET jobs because it needs Node rather than the SDK, and
+  # The web frontends. Separate from the .NET jobs because it needs Node rather than the SDK, and
   # because a TypeScript error should read as a frontend failure rather than as part of a build log
   # for six C# projects.
   #
-  # It is its own deployable now — a Node process on its own origin, no longer built into the hub's
-  # wwwroot by `dotnet publish` — so nothing else in this workflow would notice it breaking.
-  # Without this job a dashboard that does not typecheck, lint, test or build reaches main.
-  dashboard:
-    name: Build and test (dashboard)
+  # Each is its own deployable, so nothing else in this workflow would notice one breaking. Without
+  # this job a frontend that does not typecheck, lint, test or build reaches main.
+  web:
+    name: Build and test (web)
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
     defaults:
       run:
-        working-directory: src/RaceIntelligence.Dashboard
+        working-directory: web
 
     steps:
       - name: Checkout
@@ -150,7 +149,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: src/RaceIntelligence.Dashboard/package-lock.json
+          cache-dependency-path: web/package-lock.json
 
       # `ci` rather than `install`: it installs exactly what the lock file pins and fails if the
       # lock file and package.json disagree, so CI cannot pass against dependencies a developer's
@@ -172,16 +171,24 @@ jobs:
       # Builds both halves — the client bundle and the Node server — because a TanStack Start app
       # that compiles in the browser environment can still fail in the SSR one.
       - name: Build
-        run: npx vite build
+        run: npx vite build apps/raceroom
 
-      # app/routeTree.gen.ts is generated from app/routes/ by the Start plugin and committed, so
+      # Each app's routeTree.gen.ts is generated from app/routes/ by the Start plugin and committed, so
       # `npm run typecheck` works without a build step first. The build above has just regenerated
       # it, so a difference here means a route was added or renamed without committing the result —
       # which typechecks locally against the stale file and fails for the next person to build.
       - name: Verify the generated route tree is current
         run: |
-          git diff --exit-code -- app/routeTree.gen.ts \
-            || { echo "::error file=src/RaceIntelligence.Dashboard/app/routeTree.gen.ts::Out of date. Run npm run build and commit the result."; exit 1; }
+          git diff --exit-code -- '*routeTree.gen.ts' \
+            || { echo "::error::A route tree is out of date. Run npm run build in web/ and commit the result."; exit 1; }
+
+      # The TypeScript copy of the channel manifest. Out of date, a renamed channel would still type
+      # check here and show up as a blank tile.
+      - name: Verify the generated channels are current
+        run: |
+          npm run channels
+          git diff --exit-code -- '*channels.gen.ts' \
+            || { echo "::error::The channel types are out of date. Run npm run channels in web/ and commit the result."; exit 1; }
 
   # The RaceRoom connector reads the sim's shared memory through a *named* memory-mapped file
   # (MemoryMappedFile.OpenExisting(name, ...)), and named maps are a Windows-only feature — on Unix
@@ -243,7 +250,7 @@ jobs:
           - service: read-api
             dockerfile: src/RaceIntelligence.Read.RaceRoom/Dockerfile
           - service: dashboard
-            dockerfile: src/RaceIntelligence.Dashboard/Dockerfile
+            dockerfile: web/apps/raceroom/Dockerfile
 
     steps:
       - name: Checkout
@@ -295,7 +302,7 @@ jobs:
               # environment above rather than from anything baked in at build time. Checking the
               # served document is the only place that is true end to end.
               if ! grep -q 'https://race-api.example.com' /tmp/dashboard.html; then
-                echo "::error file=src/RaceIntelligence.Dashboard/server.mjs::The served document does not carry the configured HUB_URL, so the runtime config was not injected."
+                echo "::error file=web/apps/raceroom/server.mjs::The served document does not carry the configured HUB_URL, so the runtime config was not injected."
                 head -c 2000 /tmp/dashboard.html
                 docker rm -f dashboard-smoke >/dev/null
                 exit 1
@@ -307,13 +314,13 @@ jobs:
             fi
             # A container that has already died will never answer, so stop waiting for it.
             if [ "$(docker inspect -f '{{.State.Running}}' dashboard-smoke)" != "true" ]; then
-              echo "::error file=src/RaceIntelligence.Dashboard/Dockerfile::The dashboard container exited instead of serving."
+              echo "::error file=web/apps/raceroom/Dockerfile::The dashboard container exited instead of serving."
               docker logs dashboard-smoke
               exit 1
             fi
             sleep 2
           done
 
-          echo "::error file=src/RaceIntelligence.Dashboard/Dockerfile::The dashboard image never served a response."
+          echo "::error file=web/apps/raceroom/Dockerfile::The dashboard image never served a response."
           docker logs dashboard-smoke
           exit 1

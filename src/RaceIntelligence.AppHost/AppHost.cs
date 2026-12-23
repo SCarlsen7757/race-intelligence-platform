@@ -106,7 +106,7 @@ builder.AddDotnetProject("identity-api", "../RaceIntelligence.Identity.Api/RaceI
 var web = builder.AddDotnetProject("web", "../RaceIntelligence.Web/RaceIntelligence.Web.csproj")
     .WithEnvironment("Live__ApiKey", liveApiKey);
 
-// The dashboard, as its own Node process on its own origin. It is no longer served by the hub: the
+// The RaceRoom dashboard, as its own Node process on its own origin. It is no longer served by the hub: the
 // browser opens its WebSocket straight at the hub, which is both the more modular arrangement and
 // the lower-latency one — proxying through Node would add a connection and force that event loop to
 // re-emit every focus frame sixty times a second.
@@ -121,7 +121,7 @@ var web = builder.AddDotnetProject("web", "../RaceIntelligence.Web/RaceIntellige
 // server.mjs in front of it, so the config-time value is what a `npm run dev` session uses.
 // The http endpoint rather than https for the same reason as the collector below: it is the one
 // that exists under either launch profile.
-var dashboard = builder.AddViteApp("dashboard", "../RaceIntelligence.Dashboard")
+var dashboard = builder.AddViteApp("dashboard", "../../web/apps/raceroom")
     .WithEnvironment("HUB_URL", web.GetEndpoint("http"))
     // READ_URL is the second origin, and it arrives the same way HUB_URL does. Two URLs because
     // history and live genuinely come from two services — the hub holds no database and the read

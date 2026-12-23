@@ -80,7 +80,7 @@ and takes no build arguments at all. Two consequences:
 - Changing either means `docker compose -f compose.test.yml up -d dashboard`, **not** a rebuild.
 - Setting neither is not an option: the dashboard refuses to start without both, rather than falling
   back to localhost and serving a page whose every visitor opens a socket to their own machine.
-- `HUB_ORIGIN` must be the public `https://` origin of the **hub**. `app/shared/live/hubUrl.ts`
+- `HUB_ORIGIN` must be the public `https://` origin of the **hub**. `web/packages/shared/src/live/hubUrl.ts`
   derives the socket scheme from this value rather than from the page, so an `http://` origin
   produces a `ws://` URL that browsers block as mixed content on an https page.
 
