@@ -12,6 +12,7 @@ using RaceIntelligence.Collector.Tests.Support;
 using RaceIntelligence.Collector.TestSupport;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
+using RaceIntelligence.Identity.Client;
 using RaceIntelligence.Ingest.Api;
 using RaceIntelligence.Ingest.Api.Auth;
 using Shouldly;
@@ -76,13 +77,12 @@ public sealed class OtherSimulatorTests
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Configuration["Ingest:GameKey"] = SessionInfoFactory.Create().GameVersion.Game.Key;
-        builder.Services.Configure<IngestAuthOptions>(options => options.ApiKeys["test"] = "test-key");
-        builder.Services.AddSingleton<CollectorKeyGate>();
+        builder.Services.AddSingleton<ICollectorKeys, AnyKey>();
         builder.Services.AddSingleton<ISessionWriter>(store);
-        builder.Services.AddSingleton<ISessionReader>(store);
         builder.Services.AddSingleton<ILapWriter>(store);
         builder.Services.AddSingleton<ITelemetryWriter<FakeSample>>(store);
         var app = builder.Build();
+        app.UseCollectorKeys();
         app.MapIngestFeatures<FakeSample>();
         await app.StartAsync(ct);
         return app;
@@ -101,14 +101,22 @@ public sealed class OtherSimulatorTests
         return builder.Build();
     }
 
-    private sealed class MemoryStore : ISessionWriter, ISessionReader, ILapWriter, ITelemetryWriter<FakeSample>
+    private sealed class AnyKey : ICollectorKeys
+    {
+        public static readonly CollectorOwner Owner =
+            new(Guid.NewGuid(), Guid.NewGuid(), "Driver", "Test", [SessionInfoFactory.Create().GameVersion.Game.Key], []);
+
+        public ValueTask<KeyCheck> CheckAsync(string? key, CancellationToken ct) => new(new KeyAllowed(Owner));
+    }
+
+    private sealed class MemoryStore : ISessionWriter, ILapWriter, ITelemetryWriter<FakeSample>
     {
         public ConcurrentQueue<SessionInfo> Sessions { get; } = [];
         public ConcurrentQueue<LapInfo> Laps { get; } = [];
         public ConcurrentQueue<FakeSample> Samples { get; } = [];
         public TaskCompletionSource Ended { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public Task<CreateSessionResult> CreateAsync(SessionInfo session, int schemaVersion, CancellationToken ct)
+        public Task<CreateSessionResult> CreateAsync(SessionInfo session, int schemaVersion, SessionUploader uploader, CancellationToken ct)
         {
             Sessions.Enqueue(session);
             return Task.FromResult<CreateSessionResult>(new SessionCreated());
@@ -136,12 +144,7 @@ public sealed class OtherSimulatorTests
             return Task.FromResult(new TelemetryWriteResult(samples.Count, 0));
         }
 
-        public Task<bool> ExistsAsync(Guid id, CancellationToken ct) => Task.FromResult(Sessions.Any(s => s.SessionId == id));
-
-        public Task<IReadOnlyList<StoredSession>> ListAsync(int limit, SessionCursor? before, CancellationToken ct) => throw new NotSupportedException();
-
-        public Task<StoredSession?> FindAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
-
-        public Task<IReadOnlyList<LapInfo>> ListLapsAsync(Guid sessionId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Guid?> FindUploaderAsync(Guid sessionId, CancellationToken ct) =>
+            Task.FromResult<Guid?>(Sessions.Any(s => s.SessionId == sessionId) ? AnyKey.Owner.PersonId : null);
     }
 }

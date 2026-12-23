@@ -26,6 +26,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\RaceIntelligence.Identity.Client\RaceIntelligence.Identity.Client.csproj" />
     <ProjectReference Include="..\RaceIntelligence.Ingest.Contracts\RaceIntelligence.Ingest.Contracts.csproj" />
   </ItemGroup>
 

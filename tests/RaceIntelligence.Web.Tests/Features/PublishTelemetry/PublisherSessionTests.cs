@@ -1,4 +1,5 @@
 using System.Net.WebSockets;
+using RaceIntelligence.Identity.Client;
 using RaceIntelligence.Live.Contracts;
 using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
@@ -25,7 +26,7 @@ public sealed class PublisherSessionTests
         socket.Push(LiveDtoFactory.StandingsFrame(driverCount: 5));
         socket.PushClose();
 
-        await hub.CreatePublisherSession().RunAsync(socket, TestContext.Current.CancellationToken);
+        await hub.PublishAsync(socket);
 
         // The publisher has disconnected, so the room has no publishers — but it survives its
         // publisher leaving, which is what a reconnect depends on.
@@ -54,7 +55,7 @@ public sealed class PublisherSessionTests
 
         socket.Push(LiveDtoFactory.Hello(schemaVersion: 99));
 
-        await hub.CreatePublisherSession().RunAsync(socket, TestContext.Current.CancellationToken);
+        await hub.PublishAsync(socket);
 
         socket.ClosedWith.ShouldBe(WebSocketCloseStatus.PolicyViolation);
         socket.CloseDescription.ShouldNotBeNull()
@@ -74,7 +75,7 @@ public sealed class PublisherSessionTests
 
         socket.Push(LiveDtoFactory.SessionFrame());
 
-        await hub.CreatePublisherSession().RunAsync(socket, TestContext.Current.CancellationToken);
+        await hub.PublishAsync(socket);
 
         socket.ClosedWith.ShouldBe(WebSocketCloseStatus.PolicyViolation);
         hub.Rooms.Count.ShouldBe(0);
@@ -93,7 +94,7 @@ public sealed class PublisherSessionTests
         socket.Push(LiveDtoFactory.Hello());
         socket.Push([0xC1, 0xC1, 0xC1]);
 
-        await hub.CreatePublisherSession().RunAsync(socket, TestContext.Current.CancellationToken);
+        await hub.PublishAsync(socket);
 
         socket.ClosedWith.ShouldBe(WebSocketCloseStatus.InvalidPayloadData);
     }
@@ -130,9 +131,110 @@ public sealed class PublisherSessionTests
         socket.Push(LiveDtoFactory.SessionFrame());
         socket.Push(frame);
 
-        await hub.CreatePublisherSession().RunAsync(socket, TestContext.Current.CancellationToken);
+        await hub.PublishAsync(socket);
 
         socket.ClosedWith.ShouldBe(WebSocketCloseStatus.InvalidPayloadData);
+    }
+
+    [Fact]
+    public async Task A_driver_without_permission_for_the_simulator_is_refused()
+    {
+        var hub = new LiveHubFixture();
+        var socket = new FakeLiveSocket();
+        socket.Push(LiveDtoFactory.Hello(gameKey: "another-sim"));
+
+        await hub.PublishAsync(socket);
+
+        socket.ClosedWith.ShouldBe(WebSocketCloseStatus.PolicyViolation);
+    }
+
+    /// <summary>Otherwise the hello would be a way around the permission.</summary>
+    [Fact]
+    public async Task A_session_from_another_simulator_than_the_hello_closes_the_connection()
+    {
+        var hub = new LiveHubFixture();
+        var socket = new FakeLiveSocket();
+        socket.Push(LiveDtoFactory.Hello());
+        socket.Push(LiveDtoFactory.SessionFrame(gameKey: "another-sim"));
+
+        await hub.PublishAsync(socket);
+
+        socket.ClosedWith.ShouldBe(WebSocketCloseStatus.InvalidPayloadData);
+        hub.Rooms.Count.ShouldBe(0);
+    }
+
+    /// <summary>A collector chooses its own client id, so another driver could send the same one.</summary>
+    [Fact]
+    public async Task A_copied_client_id_does_not_replace_another_drivers_connection()
+    {
+        var hub = new LiveHubFixture();
+        var clientId = Guid.NewGuid();
+        var (victim, intruder) = (new FakeLiveSocket(), new FakeLiveSocket());
+        victim.Push(LiveDtoFactory.Hello(clientId));
+        victim.Push(LiveDtoFactory.SessionFrame());
+        var publishing = hub.PublishAsync(victim);
+        await UntilAsync(() => hub.Rooms.Count == 1);
+
+        intruder.Push(LiveDtoFactory.Hello(clientId));
+        intruder.Push(LiveDtoFactory.SessionFrame());
+        intruder.PushClose();
+        await hub.PublishAsync(intruder, FakeCollectorKeys.Owner with { PersonId = Guid.NewGuid() });
+
+        hub.Rooms.BuildRoomList().Rooms.ShouldHaveSingleItem().Publishers.ShouldHaveSingleItem();
+        victim.PushClose();
+        await publishing;
+    }
+
+    /// <summary>Whether the key was revoked or only the permission, the open connection must end.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_open_connection_ends_once_its_driver_may_no_longer_publish(bool keepsKey)
+    {
+        var hub = new LiveHubFixture();
+        var socket = new FakeLiveSocket();
+        socket.Push(LiveDtoFactory.Hello());
+        socket.Push(LiveDtoFactory.SessionFrame());
+        var publishing = hub.PublishAsync(socket);
+        await UntilAsync(() => hub.Rooms.Count == 1);
+
+        hub.Keys.Answer = keepsKey ? new KeyAllowed(FakeCollectorKeys.Owner with { UploadSims = [] }) : new KeyRefused();
+        hub.Time.Advance(hub.Options.Value.KeyCheckInterval);
+
+        await publishing.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        hub.Rooms.BuildRoomList().Rooms.ShouldHaveSingleItem().Publishers.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task An_open_connection_survives_an_identity_service_that_is_down()
+    {
+        var hub = new LiveHubFixture();
+        var socket = new FakeLiveSocket();
+        socket.Push(LiveDtoFactory.Hello());
+        socket.Push(LiveDtoFactory.SessionFrame());
+        var publishing = hub.PublishAsync(socket);
+        await UntilAsync(() => hub.Rooms.Count == 1);
+
+        hub.Keys.Answer = new KeyCheckUnavailable();
+        for (var i = 1; i <= 3; i++)
+        {
+            hub.Time.Advance(hub.Options.Value.KeyCheckInterval);
+            await UntilAsync(() => hub.Keys.Checks == i);
+        }
+
+        publishing.IsCompleted.ShouldBeFalse();
+        socket.PushClose();
+        await publishing;
+    }
+
+    private static async Task UntilAsync(Func<bool> reached)
+    {
+        for (var i = 0; i < 1000 && !reached(); i++)
+        {
+            await Task.Delay(5, TestContext.Current.CancellationToken);
+        }
+
+        reached().ShouldBeTrue();
     }
 
     [Fact]
@@ -144,7 +246,7 @@ public sealed class PublisherSessionTests
         socket.Push(LiveDtoFactory.Hello());
         socket.FailNextReceiveAsTooLarge = true;
 
-        await hub.CreatePublisherSession().RunAsync(socket, TestContext.Current.CancellationToken);
+        await hub.PublishAsync(socket);
 
         socket.ClosedWith.ShouldBe(WebSocketCloseStatus.MessageTooBig);
     }
@@ -167,7 +269,7 @@ public sealed class PublisherSessionTests
         socket.Push(LiveDtoFactory.SessionFrame(sessionType: 3));
         socket.PushClose();
 
-        await hub.CreatePublisherSession().RunAsync(socket, TestContext.Current.CancellationToken);
+        await hub.PublishAsync(socket);
 
         // Both sessions were seen on the one connection.
         hub.Rooms.BuildRoomList().Rooms.Select(room => room.SessionType).ShouldBe([2, 3], ignoreOrder: true);
@@ -188,7 +290,7 @@ public sealed class PublisherSessionTests
         socket.Push(LiveDtoFactory.SessionFrame());
         socket.PushClose();
 
-        await hub.CreatePublisherSession().RunAsync(socket, TestContext.Current.CancellationToken);
+        await hub.PublishAsync(socket);
 
         socket.ClosedWith.ShouldBeNull();
         hub.Rooms.Count.ShouldBe(1);
@@ -204,7 +306,7 @@ public sealed class PublisherSessionTests
         socket.Push(LiveDtoFactory.SessionFrame());
         socket.PushClose();
 
-        await hub.CreatePublisherSession().RunAsync(socket, TestContext.Current.CancellationToken);
+        await hub.PublishAsync(socket);
 
         hub.Rooms.BuildRoomList().Rooms.ShouldHaveSingleItem().Publishers.ShouldBeEmpty();
     }
@@ -224,8 +326,7 @@ public sealed class PublisherSessionTests
         socket.Push(LiveDtoFactory.SessionFrame(localSimDriverId: "2"));
 
         // Announce first, so the viewer can subscribe to a room that exists before standings arrive.
-        var publisher = hub.CreatePublisherSession();
-        var running = publisher.RunAsync(socket, TestContext.Current.CancellationToken);
+        var running = hub.PublishAsync(socket);
 
         for (int i = 0; i < 200 && hub.Rooms.Count == 0; i++)
         {

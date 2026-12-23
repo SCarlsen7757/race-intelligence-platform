@@ -75,7 +75,6 @@ connector, and Docker Desktop if you want the full local stack.
 
 ```powershell
 # Everything locally — PostgreSQL, ingest API, live hub, dashboard and collector
-dotnet user-secrets set "Parameters:ingest-api-key" "dev-local-only-key" --project src/RaceIntelligence.AppHost
 dotnet run --project src/RaceIntelligence.AppHost
 ```
 

@@ -58,6 +58,7 @@ if (app.Environment.IsDevelopment())
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
     await db.Database.MigrateAsync();
+    await DevelopmentCollector.CreateAsync(scope.ServiceProvider, app.Configuration);
 }
 
 app.UsePortal();

@@ -35,8 +35,7 @@ EXPOSE 8080
 
 USER $APP_UID
 
-# Live:ApiKey and Live:AllowedOrigins are [Required] and validated with ValidateOnStart, so this
-# container refuses to boot without Live__ApiKey and Live__AllowedOrigins__0 in its environment.
+# Refuses to boot without Live__AllowedOrigins__0, Identity__BaseUrl and Identity__ServiceKey.
 # That is deliberate — a hub that accepted every origin because a setting was forgotten would defeat
 # the setting's entire purpose. See compose.test.yml.
 ENTRYPOINT ["dotnet", "RaceIntelligence.Web.dll"]

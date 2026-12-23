@@ -14,10 +14,12 @@ public static class IngestFeatures
         where TSample : class, ITelemetrySample
     {
         ArgumentNullException.ThrowIfNull(app);
-        var group = app.MapGroup("/api/v1/sessions").AddEndpointFilter<ApiKeyFilter>();
+        var group = app.MapGroup("/api/v1/sessions").WithMetadata(new CollectorKeyRequired());
         group.MapCreateSession();
-        group.MapUpdateSession();
-        group.MapRecordLap();
-        group.MapUploadTelemetryBatch<TSample>();
+
+        var session = group.MapGroup("/{id:guid}").AddEndpointFilter<OwnSessionFilter>();
+        session.MapUpdateSession();
+        session.MapRecordLap();
+        session.MapUploadTelemetryBatch<TSample>();
     }
 }

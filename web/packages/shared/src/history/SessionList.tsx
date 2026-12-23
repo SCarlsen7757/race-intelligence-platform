@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useAge } from '../format/useAge';
 import { sessionTypeName, useSim } from '../sim/sim';
 import type { StoredSession } from './contracts';
+import { DriverMismatchPill } from './DriverMismatchPill';
 
 interface SessionListProps {
   sessions: readonly StoredSession[];
@@ -57,6 +58,7 @@ export function SessionList({ sessions }: SessionListProps) {
               {session.carName === undefined ? null : (
                 <span className="pill pill--muted">{session.carName}</span>
               )}
+              <DriverMismatchPill session={session} />
               <span className="room__drivers">
                 {session.lapCount} {session.lapCount === 1 ? 'lap' : 'laps'}
               </span>

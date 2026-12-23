@@ -48,6 +48,7 @@ function session(overrides: SessionOverrides = {}): StoredSession {
     carName: 'Test GT3 Car',
     playerName: 'Ayrton',
     sessionType: 3,
+    driverMismatch: false,
     lapCount: 12,
     sampleCount: 5000,
     ...overrides,
@@ -82,6 +83,15 @@ describe('SessionList', () => {
     await renderList([session({ sampleCount: 0 })]);
 
     expect(screen.getByText('No telemetry stored')).toBeDefined();
+  });
+
+  it('marks a session driven with another account, and only that one', async () => {
+    await renderList([
+      session({ driverMismatch: true }),
+      session({ sessionId: '22222222-2222-2222-2222-222222222222' }),
+    ]);
+
+    expect(screen.getAllByText('Other account')).toHaveLength(1);
   });
 
   it('links each session to its own page', async () => {

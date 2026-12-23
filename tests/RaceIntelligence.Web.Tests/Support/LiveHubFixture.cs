@@ -4,11 +4,13 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using RaceIntelligence.Collector.TestSupport;
 using RaceIntelligence.Core.Sessions;
+using RaceIntelligence.Identity.Client;
 using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Web.Features.PublishTelemetry;
 using RaceIntelligence.Web.Features.WatchSession;
 using RaceIntelligence.Web.Shared;
 using RaceIntelligence.Web.Shared.Rooms;
+using RaceIntelligence.Web.Shared.Transport;
 using RaceIntelligence.Web.Shared.Viewers;
 
 namespace RaceIntelligence.Web.Tests.Support;
@@ -27,7 +29,6 @@ public sealed class LiveHubFixture
     {
         Options = Microsoft.Extensions.Options.Options.Create(new LiveHubOptions
         {
-            ApiKey = "test-key",
             AllowedOrigins = ["http://dashboard.test"],
             RoomExpiry = roomExpiry ?? TimeSpan.FromSeconds(30),
         });
@@ -45,8 +46,11 @@ public sealed class LiveHubFixture
 
     public LiveRoomRegistry Rooms { get; }
 
-    public PublisherSession CreatePublisherSession() =>
-        new(Rooms, Time, NullLogger<PublisherSession>.Instance);
+    public FakeCollectorKeys Keys { get; } = new();
+
+    public Task PublishAsync(ILiveSocket socket, CollectorOwner? owner = null) =>
+        new PublisherSession(Rooms, Keys, Options, Time, NullLogger<PublisherSession>.Instance)
+            .RunAsync(socket, FakeCollectorKeys.Key, owner ?? FakeCollectorKeys.Owner, TestContext.Current.CancellationToken);
 
     public ViewerSession CreateViewerSession() =>
         new(Rooms, Viewers, Time, NullLogger<ViewerSession>.Instance);
@@ -111,13 +115,13 @@ public static class LiveDtoFactory
             "1.0.0",
             connectedAtUtc ?? DateTimeOffset.Parse("2026-08-16T12:00:00Z", null));
 
-    public static LiveHello Hello(Guid? clientId = null, int? schemaVersion = null) =>
+    public static LiveHello Hello(Guid? clientId = null, int? schemaVersion = null, string gameKey = "raceroom") =>
         new(
             schemaVersion ?? RaceIntelligence.Live.Contracts.LiveSchemaVersion.Current,
             clientId ?? Guid.NewGuid(),
             "Gaming PC",
             "1.0.0",
-            "raceroom",
+            gameKey,
             Capabilities: 0);
 
     public static LiveSessionFrame SessionFrame(
@@ -130,10 +134,11 @@ public static class LiveDtoFactory
         string rosterFingerprint = "fingerprint",
         int rosterSize = 2,
         int? localSlotId = null,
-        string? playerName = "Mark") =>
+        string? playerName = "Mark",
+        string gameKey = "raceroom") =>
         new(
             sessionId ?? Guid.NewGuid(),
-            "raceroom",
+            gameKey,
             track,
             layout,
             LayoutLengthMeters: 7004f,

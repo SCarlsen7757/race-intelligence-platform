@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Net;
-using System.Net.Http.Json;
 using RaceIntelligence.Ingest.Api.Tests.Support;
 using RaceIntelligence.Ingest.Contracts;
 using Shouldly;
@@ -45,13 +44,6 @@ public sealed class UpdateSessionTests(AspireAppFixture fixture)
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
-    private async Task<HttpResponseMessage> PatchAsync(Guid id, SessionUpdateRequest update)
-    {
-        using var message = new HttpRequestMessage(HttpMethod.Patch, $"/api/v1/sessions/{id}")
-        {
-            Content = JsonContent.Create(update),
-        };
-        message.Headers.Add("X-Api-Key", AspireAppFixture.ApiKey);
-        return await fixture.ApiClient.SendAsync(message, TestContext.Current.CancellationToken);
-    }
+    private Task<HttpResponseMessage> PatchAsync(Guid id, SessionUpdateRequest update) =>
+        fixture.SendAsync(HttpMethod.Patch, $"/api/v1/sessions/{id}", update, AspireAppFixture.ApiKey);
 }

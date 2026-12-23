@@ -42,6 +42,15 @@ public sealed class Session
     /// </summary>
     public string? PlayerName { get; set; }
 
+    /// <summary>
+    /// The person whose collector key uploaded this session, and the only one who may add to it.
+    /// An id from the identity service, which has its own database, so there is no foreign key.
+    /// </summary>
+    public Guid UploaderId { get; set; }
+
+    /// <summary>The session was driven with a simulator account known not to be the uploader's.</summary>
+    public bool DriverMismatch { get; set; }
+
     /// <summary>The track layout used, if known.</summary>
     public Guid? TrackLayoutId { get; set; }
 

@@ -111,7 +111,10 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable.");
 
-        using var response = await PostBytesAsync(Guid.CreateVersion7(), [0xc0]); // MessagePack nil
+        var session = DtoFactory.SessionCreateRequest();
+        (await PostJsonAsync("/api/v1/sessions", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        using var response = await PostBytesAsync(session.SessionId, [0xc0]); // MessagePack nil
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
@@ -219,9 +222,10 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
             Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
         }
 
-        var sessionId = Guid.CreateVersion7();
+        var session = DtoFactory.SessionCreateRequest();
+        (await PostJsonAsync("/api/v1/sessions", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        using var message = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/sessions/{sessionId}/telemetry:batch")
+        using var message = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/sessions/{session.SessionId}/telemetry:batch")
         {
             Content = new ByteArrayContent(new byte[(9 * 1024 * 1024) + 1]),
         };

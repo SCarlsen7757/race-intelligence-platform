@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using RaceIntelligence.Identity.Client;
 
 namespace RaceIntelligence.Identity.Api.Auth;
 
@@ -9,7 +10,7 @@ namespace RaceIntelligence.Identity.Api.Auth;
 /// </summary>
 internal sealed class ServiceKeyFilter(IConfiguration configuration) : IEndpointFilter
 {
-    public const string HeaderName = "X-Service-Key";
+    public const string HeaderName = CollectorKeysRegistration.ServiceKeyHeader;
 
     public const string SettingName = "Identity:ServiceKey";
 

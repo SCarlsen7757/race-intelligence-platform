@@ -209,7 +209,7 @@ telemetry is one question in every simulator, because it is asked of the canonic
 **It is a separate service from the ingest host, and that is forced rather than tidy.** The two have
 opposite exposure. [0003](0003-deployment-topology.md) keeps the ingest API off the tunnel; a dashboard on its own
 origin has to reach *something*, and it cannot be that. (The original reason — a non-constant-time
-Phase-1 key check — no longer holds: the check is now per-collector, constant-time and rate-limited.
+Phase-1 key check — no longer holds: the check is now per driver and rate-limited.
 Publishing the ingest API remains a decision 0003 has not been amended to make, and it would not
 serve a browser in any case.) The other
 candidate was the live hub, which is already exposed — but the hub holds no database credentials by

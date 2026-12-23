@@ -56,6 +56,43 @@ services:
         condition: service_healthy
     restart: 'no'
 
+  # Creates the identity database on its first run, then applies its migrations.
+  migrate-identity:
+    build:
+      context: .
+      dockerfile: src/RaceIntelligence.Identity.Api/Dockerfile
+      target: migrate
+    command:
+      - --connection
+      - Host=postgres;Port=5432;Database=identity;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  # The drivers, their collector keys, and the admin portal to manage them in.
+  identity:
+    build:
+      context: .
+      dockerfile: src/RaceIntelligence.Identity.Api/Dockerfile
+      target: app
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__identity: Host=postgres;Port=5432;Database=identity;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}
+      Identity__ServiceKey: ${IDENTITY_SERVICE_KEY:?set IDENTITY_SERVICE_KEY in .env}
+      # The simulators the portal offers, as <game key>: <name>.
+      Identity__Sims__raceroom: RaceRoom
+    volumes:
+      - login-keys:/login-keys
+    ports:
+      # Only from the server itself, and not through the tunnel. The login needs HTTPS or
+      # localhost, and docs/deployment.md shows how to reach it from another computer.
+      - '127.0.0.1:5051:8080'
+    depends_on:
+      migrate-identity:
+        condition: service_completed_successfully
+
   ingest-api:
     build:
       context: .
@@ -65,10 +102,8 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__raceintel: Host=postgres;Port=5432;Database=raceintel;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}
-      # One key per collector, keyed by a label. Add a second line with a different label to let
-      # another driver's collector upload; deleting one revokes that collector and leaves the
-      # others working. At least one is required or the API refuses to start.
-      Ingest__ApiKeys__local-collector: ${INGEST_API_KEY:?set INGEST_API_KEY in .env}
+      Identity__BaseUrl: http://identity:8080
+      Identity__ServiceKey: ${IDENTITY_SERVICE_KEY:?set IDENTITY_SERVICE_KEY in .env}
       # Which simulator this database holds. One database per simulator (ADR 0001), so the API
       # refuses to start without this and refuses any session claiming a different one.
       Ingest__GameKey: raceroom
@@ -83,6 +118,8 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      identity:
+        condition: service_started
 
   # The read API: RaceRoom's stored sessions, read-only.
   #
@@ -114,7 +151,7 @@ services:
         condition: service_completed_successfully
 
   # The live hub. The only .NET service meant to be reachable from outside the LAN, and the one
-  # built for it: a constant-time key comparison on the publish socket, an origin allowlist, and a
+  # built for it: a collector key on the publish socket, an origin allowlist, and a
   # 15-second WebSocket keep-alive that exists to survive proxy idle timeouts.
   web:
     build:
@@ -123,7 +160,8 @@ services:
     restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Production
-      Live__ApiKey: ${LIVE_API_KEY:?set LIVE_API_KEY in .env}
+      Identity__BaseUrl: http://identity:8080
+      Identity__ServiceKey: ${IDENTITY_SERVICE_KEY:?set IDENTITY_SERVICE_KEY in .env}
       # The PUBLIC dashboard origin, not an internal address: this is compared against the Origin
       # header a browser sends, and a browser sends the address in its URL bar. __0 is the
       # configuration binder's array syntax — the setting is a list, and this is its first entry.
@@ -134,6 +172,8 @@ services:
       # round trip out through the tunnel and back. Browsers reach this same service through
       # cloudflared instead.
       - '5044:8080'
+    depends_on:
+      - identity
 
   dashboard:
     build:
@@ -160,8 +200,7 @@ services:
   # the fourth is not a browser address at all, it is how a collector on someone else's network
   # uploads.
   #
-  # The ingest API joined the tunnel once its key check became one constant-time-compared key per
-  # collector behind a rate limiter (ADR 0003, amended). It is still the only published service with
+  # The ingest API is guarded by a key per driver behind a rate limiter (ADR 0003, amended). It is the only published service with
   # no origin allowlist — correctly, since its client is a console app that sends no Origin header,
   # but that means the key and the limiter are its whole guard.
   #
@@ -182,3 +221,4 @@ services:
 
 volumes:
   postgres-data:
+  login-keys:

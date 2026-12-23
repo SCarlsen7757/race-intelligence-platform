@@ -23,4 +23,10 @@ internal static class ProblemResults
         statusCode: StatusCodes.Status404NotFound,
         title: "Session not found",
         detail: $"No session with id '{id}'.");
+
+    /// <summary>403: another driver uploaded the session, and only they may add to it.</summary>
+    public static IResult SessionOfAnotherDriver(Guid id) => Results.Problem(
+        statusCode: StatusCodes.Status403Forbidden,
+        title: "Session of another driver",
+        detail: $"Session '{id}' was uploaded with another driver's key.");
 }

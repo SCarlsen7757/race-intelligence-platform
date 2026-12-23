@@ -13,7 +13,7 @@ public sealed class RaceRoomSessionWriter(RaceRoomDbContext db) : ISessionWriter
 {
     private readonly SessionWriter _sessions = new(db);
 
-    public async Task<CreateSessionResult> CreateAsync(SessionInfo session, int schemaVersion, CancellationToken ct)
+    public async Task<CreateSessionResult> CreateAsync(SessionInfo session, int schemaVersion, SessionUploader uploader, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(session);
 
@@ -37,6 +37,7 @@ public sealed class RaceRoomSessionWriter(RaceRoomDbContext db) : ISessionWriter
         return await _sessions.CreateAsync(
             session,
             schemaVersion,
+            uploader,
             row =>
             {
                 row.Property<int?>(SessionConfiguration.FuelUsageRate).CurrentValue = details?.FuelUsageRate;
@@ -44,6 +45,8 @@ public sealed class RaceRoomSessionWriter(RaceRoomDbContext db) : ISessionWriter
             },
             ct).ConfigureAwait(false);
     }
+
+    public Task<Guid?> FindUploaderAsync(Guid sessionId, CancellationToken ct) => _sessions.FindUploaderAsync(sessionId, ct);
 
     public Task<bool> UpdateAsync(Guid sessionId, SessionUpdate update, CancellationToken ct) =>
         _sessions.UpdateAsync(sessionId, update, ct);

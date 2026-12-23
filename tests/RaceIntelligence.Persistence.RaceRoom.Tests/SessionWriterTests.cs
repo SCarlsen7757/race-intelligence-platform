@@ -108,10 +108,56 @@ public sealed class SessionWriterTests(PostgresFixture fixture)
         RaceRoomDetails.FromJson<RaceRoomLapDetails>(storedLap.Details).ShouldBe(new RaceRoomLapDetails(2.5f));
     }
 
-    private async Task<object?> CreateAsync(SessionInfo session, CancellationToken ct)
+    [Fact]
+    public async Task Someone_elses_session_id_is_refused_and_their_session_is_unchanged()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        var ct = TestContext.Current.CancellationToken;
+        var session = NewSession();
+        var other = new SessionUploader(Guid.CreateVersion7(), DriverMismatch: false);
+        await CreateAsync(session, ct);
+
+        (await CreateAsync(session, ct, other)).ShouldBeOfType<SessionOfAnotherUploader>();
+
+        await using var db = fixture.CreateContext();
+        (await new RaceRoomSessionWriter(db).FindUploaderAsync(session.SessionId, ct)).ShouldBe(Uploader.PersonId);
+        (await new RaceRoomSessionWriter(db).FindUploaderAsync(Guid.CreateVersion7(), ct)).ShouldBeNull();
+    }
+
+    /// <summary>Two people cannot both get a session by sending the same id at the same moment.</summary>
+    [Fact]
+    public async Task Concurrent_creates_by_different_people_give_the_session_to_one_of_them()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        var ct = TestContext.Current.CancellationToken;
+        var session = NewSession();
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 8)
+            .Select(_ => CreateAsync(session, ct, new SessionUploader(Guid.CreateVersion7(), DriverMismatch: false))));
+
+        results.Count(result => result is SessionCreated).ShouldBe(1);
+        results.Count(result => result is SessionOfAnotherUploader).ShouldBe(7);
+    }
+
+    [Fact]
+    public async Task A_session_driven_with_another_account_is_stored_and_marked()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        var ct = TestContext.Current.CancellationToken;
+        var session = NewSession();
+
+        (await CreateAsync(session, ct, Uploader with { DriverMismatch = true })).ShouldBeOfType<SessionCreated>();
+
+        await using var db = fixture.CreateContext();
+        (await new SessionReadRepository(db).FindAsync(session.SessionId, ct)).ShouldNotBeNull().DriverMismatch.ShouldBeTrue();
+    }
+
+    private static readonly SessionUploader Uploader = new(Guid.CreateVersion7(), DriverMismatch: false);
+
+    private async Task<object?> CreateAsync(SessionInfo session, CancellationToken ct, SessionUploader? uploader = null)
     {
         await using var db = fixture.CreateContext();
-        return (await new RaceRoomSessionWriter(db).CreateAsync(session, schemaVersion: 1, ct)).Value;
+        return (await new RaceRoomSessionWriter(db).CreateAsync(session, schemaVersion: 1, uploader ?? Uploader, ct)).Value;
     }
 
     private static SessionInfo NewSession() => new()

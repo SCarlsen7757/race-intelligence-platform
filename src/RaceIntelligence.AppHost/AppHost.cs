@@ -17,26 +17,18 @@ var builder = DistributedApplication.CreateBuilder(args);
 // Postgres resource never shares a port or data volume with a real dev run.
 bool isIntegrationTest = builder.Configuration.GetValue<bool>("RaceIntelligence:IsIntegrationTest");
 
-// This machine's collector key, presented to the ingest API. Prompted once and stored in user
-// secrets, so it never lands in source control.
+// All generated on the first run and kept by Aspire outside the repository, so a fresh clone needs no
+// setup. docs/development.md shows where they are.
 //
-// The ingest API holds a set of these, one per collector, keyed by a label — a second driver on
-// another network gets their own, and revoking either leaves the other working. Aspire runs one
-// collector, so it configures one label.
-var ingestApiKey = builder.AddParameter("ingest-api-key", secret: true);
-
-// Shared secret between collector and live hub. A separate parameter from the ingest key on
-// purpose: the two guard different services, and one key for both would mean a leak of either
-// compromises both.
-var liveApiKey = builder.AddParameter("live-api-key", secret: true);
+// The key of the collector started below. The identity service creates its driver.
+var collectorKey = AddSecret("collector-key");
 
 // What the ingest API and the hub look up collector keys with. It opens nothing else: people use
 // the identity service through the admin portal, with a login of their own.
-var identityServiceKey = builder.AddParameter("identity-service-key", secret: true);
+var identityServiceKey = AddSecret("identity-service-key");
 
-// Fixed the same way as ingest-api-key, so external tools (DataGrip, psql, ...) don't need
-// reconfiguring on every AppHost run.
-var postgresPassword = builder.AddParameter("postgres-password", secret: true);
+// Kept, because a database volume only opens with the password it was created with.
+var postgresPassword = AddSecret("postgres-password");
 
 var postgres = builder.AddPostgres("postgres", password: postgresPassword, port: isIntegrationTest ? null : 55432);
 
@@ -57,13 +49,24 @@ var database = postgres.AddDatabase("raceintel");
 // of them, so restoring RaceRoom's database must not take iRacing's mapping with it. See ADR 0002.
 var identityDatabase = postgres.AddDatabase("identity");
 
+// The drivers and their collector keys. The only other service with database credentials, and only
+// for its own database.
+var identityApi = builder.AddDotnetProject("identity-api", "../RaceIntelligence.Identity.Api/RaceIntelligence.Identity.Api.csproj")
+    .WithReference(identityDatabase)
+    .WaitFor(identityDatabase)
+    .WithEnvironment("Identity__ServiceKey", identityServiceKey)
+    // The simulators the admin portal offers to choose from.
+    .WithEnvironment("Identity__Sims__raceroom", "RaceRoom")
+    .WithEnvironment("Identity__DevelopmentKey", collectorKey)
+    // Over http, because https only answers where the .NET development certificate is trusted.
+    .WithHttpHealthCheck("/health", endpointName: "http");
+
 var ingestApi = builder.AddDotnetProject("ingest-api", "../RaceIntelligence.Ingest.RaceRoom/RaceIntelligence.Ingest.RaceRoom.csproj")
     .WithReference(database)
     .WaitFor(database)
-    // One labelled collector key. The label names which collector, and appears in the ingest
-    // API's logs; the double underscore is configuration binding's separator, so this lands as
-    // Ingest:ApiKeys["local-collector"].
-    .WithEnvironment("Ingest__ApiKeys__local-collector", ingestApiKey)
+    .WithEnvironment("Identity__BaseUrl", identityApi.GetEndpoint("http"))
+    .WithEnvironment("Identity__ServiceKey", identityServiceKey)
+    .WaitFor(identityApi)
     // Which simulator this database holds. One per simulator now (ADR 0001), so the ingest API
     // refuses a session claiming any other — and refuses to start at all without this, because an
     // ingest API that accepts anything is the silent mixing the split exists to prevent.
@@ -86,16 +89,6 @@ var readApi = builder.AddDotnetProject("read-api", "../RaceIntelligence.Read.Rac
     // on the first query instead of quietly creating tables it does not own.
     .WaitFor(ingestApi);
 
-// The cross-simulator identity registry. The only other service allowed to hold database
-// credentials, and only ever its own — it is never given a reference to the telemetry store, which
-// is what keeps the separation above true in code rather than only in a diagram.
-var identityApi = builder.AddDotnetProject("identity-api", "../RaceIntelligence.Identity.Api/RaceIntelligence.Identity.Api.csproj")
-    .WithReference(identityDatabase)
-    .WaitFor(identityDatabase)
-    .WithEnvironment("Identity__ServiceKey", identityServiceKey)
-    // The simulators the admin portal offers to choose from.
-    .WithEnvironment("Identity__Sims__raceroom", "RaceRoom");
-
 // The live dashboard hub. It holds no database credentials either — everything it serves is in
 // memory and arrives over the publishing socket — so unlike the ingest API it gets no reference to
 // the database.
@@ -104,7 +97,9 @@ var identityApi = builder.AddDotnetProject("identity-api", "../RaceIntelligence.
 // against resources already added to the builder, so the reverse order would not compile away
 // cleanly — it would simply fail to wire the collector to a hub it could not yet name.
 var web = builder.AddDotnetProject("web", "../RaceIntelligence.Web/RaceIntelligence.Web.csproj")
-    .WithEnvironment("Live__ApiKey", liveApiKey);
+    .WithEnvironment("Identity__BaseUrl", identityApi.GetEndpoint("http"))
+    .WithEnvironment("Identity__ServiceKey", identityServiceKey)
+    .WaitFor(identityApi);
 
 // The RaceRoom dashboard, as its own Node process on its own origin. It is no longer served by the hub: the
 // browser opens its WebSocket straight at the hub, which is both the more modular arrangement and
@@ -189,12 +184,15 @@ builder.AddDotnetProject("collector", "../RaceIntelligence.Collector.RaceRoom/Ra
     .WithReference(ingestApi)
     .WaitFor(ingestApi)
     .WaitFor(web)
-    .WithEnvironment("Collector__Ingest__ApiKey", ingestApiKey)
+    .WithEnvironment("Collector__Ingest__ApiKey", collectorKey)
     .WithEnvironment("Collector__Ingest__BaseUrl", "https+http://ingest-api/")
     .WithEnvironment("Collector__Live__Enabled", "true")
-    .WithEnvironment("Collector__Live__ApiKey", liveApiKey)
+    .WithEnvironment("Collector__Live__ApiKey", collectorKey)
     .WithEnvironment(
         "Collector__Live__BaseUrl",
         ReferenceExpression.Create($"{web.GetEndpoint("http")}/"));
 
 builder.Build().Run();
+
+IResourceBuilder<ParameterResource> AddSecret(string name) =>
+    builder.AddParameter(name, new GenerateParameterDefault { MinLength = 32, Special = false }, secret: true, persist: true);

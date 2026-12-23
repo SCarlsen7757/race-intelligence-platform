@@ -20,8 +20,7 @@ var app = builder.Build();
 
 app.UseSerilogRequestLogging();
 
-app.UseCors();
-app.UseLiveWebSockets();
+app.UseLiveHub();
 
 app.MapDefaultEndpoints();
 app.MapLiveFeatures();

@@ -218,6 +218,10 @@ namespace RaceIntelligence.Persistence.RaceRoom.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("driver_id");
 
+                    b.Property<bool>("DriverMismatch")
+                        .HasColumnType("boolean")
+                        .HasColumnName("driver_mismatch");
+
                     b.Property<DateTimeOffset?>("EndedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ended_at");
@@ -265,6 +269,10 @@ namespace RaceIntelligence.Persistence.RaceRoom.Migrations
                     b.Property<short?>("TyreWearRate")
                         .HasColumnType("smallint")
                         .HasColumnName("tyre_wear_rate");
+
+                    b.Property<Guid>("UploaderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("uploader_id");
 
                     b.HasKey("Id");
 
