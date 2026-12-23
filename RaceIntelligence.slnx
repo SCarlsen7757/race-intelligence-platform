@@ -29,6 +29,7 @@
   <Folder Name="/Shared/">
     <Project Path="src/RaceIntelligence.Collector/RaceIntelligence.Collector.csproj" />
     <Project Path="src/RaceIntelligence.Collector.Abstractions/RaceIntelligence.Collector.Abstractions.csproj" />
+    <Project Path="src/RaceIntelligence.Identity.Client/RaceIntelligence.Identity.Client.csproj" />
     <Project Path="src/RaceIntelligence.Ingest.Contracts/RaceIntelligence.Ingest.Contracts.csproj" />
     <Project Path="src/RaceIntelligence.Live.Contracts/RaceIntelligence.Live.Contracts.csproj" />
     <Project Path="src/RaceIntelligence.RaceRoom.Channels.Generator/RaceIntelligence.RaceRoom.Channels.Generator.csproj" />

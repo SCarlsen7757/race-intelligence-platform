@@ -31,10 +31,9 @@ dotnet user-secrets set "Parameters:ingest-api-key" "dev-local-only-key" --proje
 # meant to be reachable through a tunnel.
 dotnet user-secrets set "Parameters:live-api-key" "dev-local-only-key" --project src/RaceIntelligence.AppHost
 
-# One-time: the secret guarding the cross-simulator identity registry. A third key, on the same
-# argument as the second: it guards the only hand-curated state in the platform, which is a reason
-# to keep it apart rather than to economise on keys.
-dotnet user-secrets set "Parameters:identity-api-key" "dev-local-only-key" --project src/RaceIntelligence.AppHost
+# One-time: what the ingest API and the hub look up collector keys with. The admin portal has its
+# own login instead.
+dotnet user-secrets set "Parameters:identity-service-key" "dev-local-only-key" --project src/RaceIntelligence.AppHost
 
 # One-time: fix the local Postgres password so it doesn't regenerate on every run — otherwise any
 # external tool (DataGrip, psql, ...) has to be reconfigured each time you restart AppHost.

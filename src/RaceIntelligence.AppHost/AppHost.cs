@@ -30,11 +30,9 @@ var ingestApiKey = builder.AddParameter("ingest-api-key", secret: true);
 // compromises both.
 var liveApiKey = builder.AddParameter("live-api-key", secret: true);
 
-// Shared secret guarding the identity registry. A third parameter rather than a reuse of either
-// above, on the same argument that separated the first two: these guard different services with
-// different exposure. This one guards the only hand-curated, unrebuildable state in the platform,
-// which is a reason to keep its key apart rather than to economise on keys.
-var identityApiKey = builder.AddParameter("identity-api-key", secret: true);
+// What the ingest API and the hub look up collector keys with. It opens nothing else: people use
+// the identity service through the admin portal, with a login of their own.
+var identityServiceKey = builder.AddParameter("identity-service-key", secret: true);
 
 // Fixed the same way as ingest-api-key, so external tools (DataGrip, psql, ...) don't need
 // reconfiguring on every AppHost run.
@@ -94,7 +92,7 @@ var readApi = builder.AddDotnetProject("read-api", "../RaceIntelligence.Read.Rac
 builder.AddDotnetProject("identity-api", "../RaceIntelligence.Identity.Api/RaceIntelligence.Identity.Api.csproj")
     .WithReference(identityDatabase)
     .WaitFor(identityDatabase)
-    .WithEnvironment("Identity__ApiKey", identityApiKey);
+    .WithEnvironment("Identity__ServiceKey", identityServiceKey);
 
 // The live dashboard hub. It holds no database credentials either — everything it serves is in
 // memory and arrives over the publishing socket — so unlike the ingest API it gets no reference to

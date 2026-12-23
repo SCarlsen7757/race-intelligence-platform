@@ -8,11 +8,14 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Npgsql" />
     <PackageReference Include="Testcontainers.PostgreSql" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\RaceIntelligence.Identity.Api\RaceIntelligence.Identity.Api.csproj" />
+    <ProjectReference Include="..\..\src\RaceIntelligence.Identity.Client\RaceIntelligence.Identity.Client.csproj" />
     <ProjectReference Include="..\..\src\RaceIntelligence.Identity\RaceIntelligence.Identity.csproj" />
   </ItemGroup>
 

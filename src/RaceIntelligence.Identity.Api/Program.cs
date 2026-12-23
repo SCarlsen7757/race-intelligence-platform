@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using RaceIntelligence.Identity;
 using RaceIntelligence.Identity.Api;
+using RaceIntelligence.Identity.Api.Auth;
 using RaceIntelligence.Identity.Repositories;
 using Serilog;
 
@@ -26,13 +27,25 @@ var connectionString = builder.Configuration.GetConnectionString("identity")
 
 builder.Services.AddDbContext<IdentityDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddScoped<PersonRepository>();
+builder.Services.AddScoped<CollectorKeyRepository>();
 
 // Injected rather than reached for statically, so a test can assert on the timestamps a claim was
 // written with instead of on "roughly now".
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddSingleton<RaceIntelligence.Identity.Api.Auth.IdentityApiKeyGate>();
+builder.Services.AddAdminAuthentication(builder.Configuration);
+
+// Checked here so a missing key stops the service, rather than failing every lookup later.
+if (string.IsNullOrEmpty(builder.Configuration[ServiceKeyFilter.SettingName]))
+{
+    throw new InvalidOperationException($"'{ServiceKeyFilter.SettingName}' is not configured.");
+}
 
 var app = builder.Build();
+
+if (args is [ResetPasswordCommand.Name, var userName])
+{
+    return await ResetPasswordCommand.RunAsync(app.Services, userName, Console.Out);
+}
 
 app.UseSerilogRequestLogging();
 
@@ -47,9 +60,16 @@ if (app.Environment.IsDevelopment())
     await db.Database.MigrateAsync();
 }
 
+app.UseAuthentication();
+app.UseRateLimiter();
+app.UseAuthorization();
+
 app.MapIdentityFeatures();
 
-app.Run();
+await app.Services.GetRequiredService<FirstAdmin>().AnnounceAsync(CancellationToken.None);
+
+await app.RunAsync();
+return 0;
 
 /// <summary>Entry point partial, exposed so test hosts can reference this assembly's <c>Program</c>.</summary>
 public partial class Program;

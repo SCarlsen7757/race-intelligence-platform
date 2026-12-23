@@ -28,4 +28,10 @@ public sealed class Person
 
     /// <summary>Every simulator this person is known in. May be empty — see <see cref="PersonSimAlias"/>.</summary>
     public ICollection<PersonSimAlias> Aliases { get; set; } = new List<PersonSimAlias>();
+
+    /// <summary>The simulators this person may upload from.</summary>
+    public ICollection<UploadPermission> UploadPermissions { get; set; } = new List<UploadPermission>();
+
+    /// <summary>Every key ever issued to this person, revoked ones included.</summary>
+    public ICollection<CollectorKey> Keys { get; set; } = new List<CollectorKey>();
 }

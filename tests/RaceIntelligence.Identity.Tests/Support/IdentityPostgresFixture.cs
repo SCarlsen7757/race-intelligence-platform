@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Testcontainers.PostgreSql;
 
 namespace RaceIntelligence.Identity.Tests.Support;
@@ -22,6 +23,8 @@ namespace RaceIntelligence.Identity.Tests.Support;
 public sealed class IdentityPostgresFixture : IAsyncLifetime
 {
     private PostgreSqlContainer? _container;
+    private IdentityApp? _app;
+    private AdminClient? _admin;
 
     /// <summary><see langword="true"/> once the container started and migrations applied successfully.</summary>
     public bool IsAvailable { get; private set; }
@@ -45,6 +48,9 @@ public sealed class IdentityPostgresFixture : IAsyncLifetime
             await using var db = CreateContext();
             await db.Database.MigrateAsync().ConfigureAwait(false);
 
+            _app = await StartAppAsync().ConfigureAwait(false);
+            _admin = new AdminClient(await _app.CreateFirstAdminAsync().ConfigureAwait(false));
+
             IsAvailable = true;
         }
         catch (Exception ex)
@@ -57,6 +63,11 @@ public sealed class IdentityPostgresFixture : IAsyncLifetime
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
+        if (_app is not null)
+        {
+            await _app.DisposeAsync().ConfigureAwait(false);
+        }
+
         if (_container is not null)
         {
             await _container.DisposeAsync().ConfigureAwait(false);
@@ -64,14 +75,47 @@ public sealed class IdentityPostgresFixture : IAsyncLifetime
     }
 
     /// <summary>Creates a new <see cref="IdentityDbContext"/> against the running container.</summary>
-    public IdentityDbContext CreateContext()
+    public IdentityDbContext CreateContext(string? connectionString = null)
     {
         var options = new DbContextOptionsBuilder<IdentityDbContext>()
-            .UseNpgsql(ConnectionString)
+            .UseNpgsql(connectionString ?? ConnectionString)
             .Options;
 
         return new IdentityDbContext(options);
     }
+
+    /// <summary>A signed-in admin on the app every test shares. Skips the test without Docker.</summary>
+    internal AdminClient Admin()
+    {
+        SkipIfUnavailable();
+        return _admin!;
+    }
+
+    /// <summary>The app every test shares. Skips the test without Docker.</summary>
+    internal IdentityApp App()
+    {
+        SkipIfUnavailable();
+        return _app!;
+    }
+
+    /// <summary>An app with an empty database, for a test about logins. The caller disposes it.</summary>
+    internal async Task<IdentityApp> StartAppAsync()
+    {
+        var connection = new NpgsqlConnectionStringBuilder(ConnectionString) { Database = $"identity_{Guid.NewGuid():N}" };
+
+        // Migrating creates the database, as it does when the migration container runs.
+        await using (var db = CreateContext(connection.ConnectionString))
+        {
+            await db.Database.MigrateAsync().ConfigureAwait(false);
+        }
+
+        var app = new IdentityApp(connection.ConnectionString);
+        app.StartServer();
+        return app;
+    }
+
+    internal void SkipIfUnavailable() =>
+        Assert.SkipUnless(IsAvailable, SkipReason ?? "Postgres container unavailable.");
 }
 
 /// <summary>xunit collection wiring a single shared <see cref="IdentityPostgresFixture"/> across this assembly.</summary>

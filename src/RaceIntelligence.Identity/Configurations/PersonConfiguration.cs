@@ -21,12 +21,22 @@ public sealed class PersonConfiguration : IEntityTypeConfiguration<Person>
         // whoever is seeding it to invent distinguishing suffixes for real humans.
         builder.HasIndex(p => p.DisplayName);
 
-        // Cascade, and it is the one place in this schema that does. An alias has no meaning without
+        // Cascade, because an alias has no meaning without
         // the person it points at, so deleting a person that was asserted by mistake should take the
         // claims with it rather than leaving rows that block the sim ids being claimed again.
         builder.HasMany(p => p.Aliases)
             .WithOne(a => a.Person)
             .HasForeignKey(a => a.PersonId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasMany(p => p.UploadPermissions)
+            .WithOne()
+            .HasForeignKey(u => u.PersonId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasMany(p => p.Keys)
+            .WithOne(k => k.Person)
+            .HasForeignKey(k => k.PersonId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

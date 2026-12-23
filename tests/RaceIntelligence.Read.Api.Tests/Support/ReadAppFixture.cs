@@ -42,17 +42,6 @@ public sealed class ReadAppFixture : IAsyncLifetime
     /// <summary>The API key configured for the <c>live-api-key</c> AppHost parameter in this test run.</summary>
     public const string LiveApiKey = "test-fixture-live-api-key";
 
-    /// <summary>
-    /// The API key configured for the <c>identity-api-key</c> AppHost parameter in this test run.
-    /// </summary>
-    /// <remarks>
-    /// Every secret parameter the AppHost declares has to be answered here, including the ones this
-    /// assembly never calls. A parameter left unset does not fail loudly — it prompts for a value,
-    /// which in a test run means hanging until the timeout and then reporting something that looks
-    /// nothing like "you added a parameter".
-    /// </remarks>
-    public const string IdentityApiKey = "test-fixture-identity-api-key";
-
     private DistributedApplication? _app;
 
     /// <summary><see langword="true"/> once the AppHost graph started successfully.</summary>
@@ -81,10 +70,10 @@ public sealed class ReadAppFixture : IAsyncLifetime
             // attaching the real dev data volume.
             var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.RaceIntelligence_AppHost>(
                 args: ["--RaceIntelligence:IsIntegrationTest=true"]);
+            // Every secret parameter needs a value here. One left unset waits for an answer until the timeout.
             appHost.Configuration["Parameters:ingest-api-key"] = IngestApiKey;
             appHost.Configuration["Parameters:postgres-password"] = PostgresPassword;
-            appHost.Configuration["Parameters:identity-api-key"] = IdentityApiKey;
-            appHost.Configuration["Parameters:live-api-key"] = Guid.NewGuid().ToString("N");
+            appHost.Configuration["Parameters:identity-service-key"] = Guid.NewGuid().ToString("N");
             appHost.Configuration["Parameters:live-api-key"] = LiveApiKey;
 
             appHost.Services.ConfigureHttpClientDefaults(http => http.AddStandardResilienceHandler());
