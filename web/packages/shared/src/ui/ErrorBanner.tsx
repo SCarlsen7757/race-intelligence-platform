@@ -3,9 +3,7 @@ import { useLastError, useLive } from '../live/useLive';
 /**
  * Shows the hub's answer when a viewer asks for something it cannot have.
  *
- * These exist because silence is ambiguous. A driver with no collector running looks identical in
- * the tower to one whose telemetry has not arrived yet, and a viewer who clicked a row deserves to
- * be told which it is rather than watching an empty panel and wondering.
+ * Without it, a driver with no collector looks the same as one whose telemetry has not arrived yet.
  */
 export function ErrorBanner() {
   const { store } = useLive();
@@ -16,12 +14,9 @@ export function ErrorBanner() {
   }
 
   return (
-    <div
-      className={`banner banner--${error.code === 'roomClosed' ? 'info' : 'warn'}`}
-      role="status"
-    >
+    <div className="page__notice" role="status">
       <span>{error.message}</span>
-      <button type="button" className="link-button" onClick={() => store.clearError()}>
+      <button type="button" className="button" onClick={() => store.clearError()}>
         Dismiss
       </button>
     </div>

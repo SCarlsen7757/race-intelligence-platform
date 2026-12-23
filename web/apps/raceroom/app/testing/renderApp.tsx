@@ -12,20 +12,14 @@ import { SimContext } from '@race-intelligence/shared/sim/sim.ts';
 import { ROUTER_DEFAULTS } from '../router';
 import { RACEROOM } from '../sim';
 import { RaceRoomStore } from '../telemetry/store';
-import { RoomsView } from '@race-intelligence/shared/rooms/RoomsView.tsx';
-import { SessionList } from '@race-intelligence/shared/history/SessionList.tsx';
+import { SessionsView } from '@race-intelligence/shared/sessions/SessionsView.tsx';
 import { StoredSessionView } from '@race-intelligence/shared/history/StoredSessionView.tsx';
 import {
   fetchLaps,
   fetchSampledLapNumbers,
   fetchSession,
-  fetchSessions,
 } from '@race-intelligence/shared/history/client.ts';
-import type {
-  StoredLap,
-  StoredSession,
-  StoredSessionPage,
-} from '@race-intelligence/shared/history/contracts.ts';
+import type { StoredLap, StoredSession } from '@race-intelligence/shared/history/contracts.ts';
 
 /** What the stored-session route's loader returns, named so the component can state it back. */
 interface StoredSessionData {
@@ -35,7 +29,6 @@ interface StoredSessionData {
 }
 import { SessionView } from '@race-intelligence/shared/tower/SessionView.tsx';
 import { LiveProvider } from '@race-intelligence/shared/live/LiveProvider.tsx';
-import { AppShell } from '@race-intelligence/shared/ui/AppShell.tsx';
 
 /**
  * Mounts the app at a given URL, on an in-memory history.
@@ -51,9 +44,7 @@ function buildRouteTree() {
     component: () => (
       <SimContext value={RACEROOM}>
         <LiveProvider createStore={() => new RaceRoomStore()}>
-          <AppShell>
-            <Outlet />
-          </AppShell>
+          <Outlet />
         </LiveProvider>
       </SimContext>
     ),
@@ -62,7 +53,7 @@ function buildRouteTree() {
   const indexRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/',
-    component: RoomsView,
+    component: SessionsView,
   });
 
   const sessionRoute = createRoute({
@@ -71,26 +62,13 @@ function buildRouteTree() {
     component: SessionView,
   });
 
-  // The history routes carry real loaders, unlike every route above them. Mirrored here with the
-  // same loaders the route files declare, because a test of the stored-session page that skipped
-  // them would be testing a component, not the page.
+  // This route has a real loader, unlike the ones above. Mirrored here, because a test of the
+  // stored-session page without it would be testing a component, not the page.
   //
-  // Both read their data through `useLoaderData({ strict: false })` rather than off the route
+  // It reads its data through `useLoaderData({ strict: false })` rather than off the route
   // object. A component declared inside `createRoute` that reads the route it is being declared on
   // is circular to infer, and TypeScript resolves that circle to `never` rather than to an error
   // that says so. The loose hook breaks the circle; the annotations below put the types back.
-  const storedSessionsRoute = createRoute({
-    getParentRoute: () => rootRoute,
-    path: '/sessions',
-    loader: (): Promise<StoredSessionPage> => fetchSessions(),
-    component: function StoredSessions() {
-      // Narrowed inside `select` rather than asserted over the hook's result: the loose hook
-      // returns every loader's shape merged, so this says which one this route's is.
-      const page = useLoaderData({ strict: false, select: (data) => data as StoredSessionPage });
-      return <SessionList sessions={page.sessions} />;
-    },
-  });
-
   const storedSessionRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/sessions/$sessionId',
@@ -115,7 +93,7 @@ function buildRouteTree() {
     },
   });
 
-  return rootRoute.addChildren([indexRoute, sessionRoute, storedSessionsRoute, storedSessionRoute]);
+  return rootRoute.addChildren([indexRoute, sessionRoute, storedSessionRoute]);
 }
 
 /**

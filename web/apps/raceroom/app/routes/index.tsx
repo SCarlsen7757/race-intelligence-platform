@@ -1,14 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { RoomsView } from '@race-intelligence/shared/rooms/RoomsView.tsx';
+import { SessionsView } from '@race-intelligence/shared/sessions/SessionsView.tsx';
 
-/**
- * Every session the hub currently knows about.
- *
- * `ssr: false`, like every route here. The room list is whatever the socket says it is a
- * millisecond from now; rendering it on the server would ship a snapshot that is already stale by
- * the time it arrives, and pay a render to do it.
- */
+/** Every session, live and stored. Client only: what is live has changed before a server could send it. */
 export const Route = createFileRoute('/')({
   ssr: false,
-  component: RoomsView,
+  component: SessionsView,
 });

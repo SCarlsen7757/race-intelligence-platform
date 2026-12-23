@@ -21,7 +21,9 @@ public sealed class PortalTests(IdentityPostgresFixture fixture) : IDisposable
 
         using var page = await browser.GetAsync("/", TestContext.Current.CancellationToken);
         (await page.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldBe("the portal");
-        page.Headers.GetValues("Content-Security-Policy").Single().ShouldContain("default-src 'none'");
+        page.Headers.GetValues("Content-Security-Policy").Single().ShouldBe(
+            "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; " +
+            "form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
         page.Headers.CacheControl!.NoCache.ShouldBeTrue();
 
         using var script = await browser.GetAsync("/assets/app-1a2b.js", TestContext.Current.CancellationToken);

@@ -16,8 +16,8 @@ export const ROUTER_DEFAULTS = {};
  * The router TanStack Start boots, on the server and in the browser.
  *
  * `defaultPreload: 'intent'` costs the live routes nothing: their data arrives over the socket
- * rather than from a loader. The `/sessions` routes read history over HTTP, so preloading them does
- * issue a request, and those are the routes where starting the fetch on hover is worth something.
+ * rather than from a loader. A stored session is read over HTTP, so there the fetch starts when the
+ * pointer reaches the link.
  */
 export function getRouter() {
   return createRouter({

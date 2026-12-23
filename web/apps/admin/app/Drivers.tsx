@@ -79,7 +79,7 @@ export function Drivers() {
       </section>
 
       {selected === undefined ? (
-        <p className="empty">
+        <p>
           {roster.drivers.length === 0
             ? 'Add the first driver. Then give them a key for their collector.'
             : 'Choose a driver to change what they may upload or to manage their keys.'}
@@ -103,7 +103,7 @@ function UploadState({ driver, sims }: { driver: Driver; sims: readonly Sim[] })
   }
 
   const names = driver.uploadSims.map((key) => simName(key, sims)).join(', ');
-  return <span className="roster__state roster__state--ready">Can upload {names}</span>;
+  return <span className="roster__state">Can upload {names}</span>;
 }
 
 export function simName(key: string, sims: readonly Sim[]): string {

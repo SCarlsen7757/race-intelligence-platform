@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { formatLapTime } from '../format/format';
+import { trackLabel } from '../sessions/trackLabel';
 import { sessionTypeName, useSim } from '../sim/sim';
+import { Page } from '../ui/Page';
 import type { StoredLap, StoredLapSamples, StoredSession } from './contracts';
 import { DriverMismatchPill } from './DriverMismatchPill';
 import { fetchLapTelemetry, ReadApiError } from './client';
@@ -47,9 +49,31 @@ function defaultLap(
   return fastest?.lapNumber ?? sampledLapNumbers[0] ?? null;
 }
 
-export function StoredSessionView({ session, laps, sampledLapNumbers }: StoredSessionViewProps) {
+export function StoredSessionView(props: StoredSessionViewProps) {
   const sim = useSim();
-  const { channels, component: LapChart } = sim.lapChart;
+  const { session } = props;
+
+  return (
+    <Page
+      title={trackLabel(session.trackName, session.layoutName)}
+      details={[
+        sessionTypeName(sim, session.sessionType),
+        session.carName,
+        session.playerName ?? session.driverName ?? 'Unknown driver',
+      ]
+        .filter((part) => part !== undefined)
+        .join(', ')}
+      legacy
+    >
+      <DriverMismatchPill session={session} />
+      <StoredLaps {...props} />
+    </Page>
+  );
+}
+
+/** The laps to choose from, and the chart of the chosen one. */
+export function StoredLaps({ session, laps, sampledLapNumbers }: StoredSessionViewProps) {
+  const { channels, component: LapChart } = useSim().lapChart;
 
   const [selected, setSelected] = useState<number | null>(() =>
     defaultLap(laps, sampledLapNumbers),
@@ -106,23 +130,6 @@ export function StoredSessionView({ session, laps, sampledLapNumbers }: StoredSe
 
   return (
     <div className="stored-session">
-      <header className="session__header">
-        <h2>
-          {session.trackName ?? 'Unknown track'}
-          {session.layoutName === undefined ? '' : ` — ${session.layoutName}`}
-        </h2>
-        <div className="room__meta">
-          <span className="pill">{sessionTypeName(sim, session.sessionType)}</span>
-          {session.carName === undefined ? null : (
-            <span className="pill pill--muted">{session.carName}</span>
-          )}
-          <DriverMismatchPill session={session} />
-          <span className="room__drivers">
-            {session.playerName ?? session.driverName ?? 'Unknown driver'}
-          </span>
-        </div>
-      </header>
-
       {sampledLapNumbers.length === 0 ? (
         <div className="empty">
           <h2>No telemetry stored</h2>

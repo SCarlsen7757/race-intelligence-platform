@@ -1,11 +1,10 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { LiveProvider } from '@race-intelligence/shared/live/LiveProvider.tsx';
-import { AppShell } from '@race-intelligence/shared/ui/AppShell.tsx';
+import { THEME_SCRIPT } from '@race-intelligence/shared/ui/theme.ts';
 import { SimContext } from '@race-intelligence/shared/sim/sim.ts';
-import sharedCss from '@race-intelligence/shared/ui/styles.css?url';
 import { RACEROOM } from '../sim';
-import raceRoomCss from '../styles.css?url';
+import css from '../styles.css?url';
 import { RaceRoomStore } from '../telemetry/store';
 
 /**
@@ -24,10 +23,7 @@ export const Route = createRootRoute({
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
       { title: 'Race Intelligence — RaceRoom' },
     ],
-    links: [
-      { rel: 'stylesheet', href: sharedCss },
-      { rel: 'stylesheet', href: raceRoomCss },
-    ],
+    links: [{ rel: 'stylesheet', href: css }],
   }),
   shellComponent: RootDocument,
   component: RootComponent,
@@ -35,8 +31,10 @@ export const Route = createRootRoute({
 
 function RootDocument({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    // The script sets an attribute here before React starts.
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <HeadContent />
       </head>
       <body>
@@ -51,9 +49,7 @@ function RootComponent() {
   return (
     <SimContext value={RACEROOM}>
       <LiveProvider createStore={() => new RaceRoomStore()}>
-        <AppShell>
-          <Outlet />
-        </AppShell>
+        <Outlet />
       </LiveProvider>
     </SimContext>
   );

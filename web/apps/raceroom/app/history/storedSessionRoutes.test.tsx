@@ -49,25 +49,6 @@ describe('the stored-session routes', () => {
     };
   }
 
-  it('lists stored sessions on /sessions', async () => {
-    stub = stubFetch({
-      '/api/v1/sessions': { body: { sessions: [storedSession] } },
-    });
-
-    await renderApp('/sessions');
-
-    expect(screen.getByText('Suzuka')).toBeDefined();
-    expect(screen.getByText('2 laps')).toBeDefined();
-  });
-
-  it('shows the empty state when nothing is stored', async () => {
-    stub = stubFetch({ '/api/v1/sessions': { body: { sessions: [] } } });
-
-    await renderApp('/sessions');
-
-    expect(screen.getByText('No stored sessions')).toBeDefined();
-  });
-
   it('opens a session with its laps and charts the first sampled one', async () => {
     stub = stubFetch({
       [`/api/v1/sessions/${sessionId}`]: { body: storedSession },
@@ -85,7 +66,7 @@ describe('the stored-session routes', () => {
 
     await renderApp(`/sessions/${sessionId}`);
 
-    expect(screen.getByText('Suzuka — Grand Prix')).toBeDefined();
+    expect(screen.getByText('Suzuka, Grand Prix')).toBeDefined();
     expect(screen.getByText('Lap 1')).toBeDefined();
     expect(screen.getByText('Lap 2')).toBeDefined();
 

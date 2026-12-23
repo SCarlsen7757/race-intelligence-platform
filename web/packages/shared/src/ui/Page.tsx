@@ -1,0 +1,57 @@
+import { Link } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import { useConnected } from '../live/useLive';
+import { ErrorBanner } from './ErrorBanner';
+import { ThemeButton } from './ThemeButton';
+
+interface PageProps {
+  title: string;
+  /** What the title alone does not say, such as the type of session. */
+  details?: ReactNode;
+  /** The page shows live data, so it must tell when that stops arriving. */
+  live?: boolean;
+  /** The way back to the list of sessions. Every page has it but the list itself. */
+  back?: boolean;
+  /** Drawn with the old panels, which only have a dark theme. */
+  legacy?: boolean;
+  children: ReactNode;
+}
+
+/** The frame around every screen: what it is about, the way back, and what is wrong if anything is. */
+export function Page({ title, details, live, back = true, legacy, children }: PageProps) {
+  return (
+    <div className={legacy === true ? 'page page--legacy' : 'page'}>
+      <header className="page__header">
+        {back && (
+          <Link to="/" className="button">
+            Sessions
+          </Link>
+        )}
+        <h1 className="page__title">{title}</h1>
+        {details !== undefined && <p className="page__details">{details}</p>}
+        <div className="page__end">
+          {live === true && <Connection />}
+          {legacy !== true && <ThemeButton />}
+        </div>
+      </header>
+
+      <ErrorBanner />
+
+      <main className="page__main">{children}</main>
+    </div>
+  );
+}
+
+/**
+ * Numbers that have stopped look like numbers nobody is improving, so a lost connection is said out
+ * loud. A working one needs no mark.
+ */
+function Connection() {
+  const connected = useConnected();
+
+  return (
+    <div role="status">
+      {!connected && <p className="page__connection">Connecting to live data…</p>}
+    </div>
+  );
+}

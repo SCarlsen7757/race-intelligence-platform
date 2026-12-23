@@ -1,4 +1,4 @@
-import { Link, useParams, type AnyRouter } from '@tanstack/react-router';
+import { useParams, type AnyRouter } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { TowerRow } from '../live/contracts';
 import { LapFeedPanel } from '../laps/LapFeedPanel';
@@ -13,6 +13,8 @@ import {
   useTower,
 } from '../live/useLive';
 import { sessionTypeName, useSim } from '../sim/sim';
+import { trackLabel } from '../sessions/trackLabel';
+import { Page } from '../ui/Page';
 import { PitWall } from '../wall/PitWall';
 import { PitWindowBanner } from './PitWindowBanner';
 import { TimingTower } from './TimingTower';
@@ -188,28 +190,19 @@ export function SessionView() {
   // Its cars could be named but not read, so it says so rather than drawing an empty wall.
   if (room !== null && room.gameKey !== sim.gameKey) {
     return (
-      <div className="empty">
-        <h2>Not a {sim.name} session</h2>
-        <p>
-          <Link to="/">See the {sim.name} sessions</Link>
-        </p>
-      </div>
+      <Page title={`Not a ${sim.name} session`}>
+        <p>This address belongs to another simulator&apos;s dashboard.</p>
+      </Page>
     );
   }
 
   return (
-    <>
-      <nav className="app__breadcrumb">
-        <Link className="link-button" to="/">
-          ← All sessions
-        </Link>
-        {room !== null && (
-          <span className="app__session">
-            {room.trackName} · {room.layoutName} · {sessionTypeName(sim, room.sessionType)}
-          </span>
-        )}
-      </nav>
-
+    <Page
+      title={room === null ? 'Session' : trackLabel(room.trackName, room.layoutName)}
+      details={room === null ? undefined : sessionTypeName(sim, room.sessionType)}
+      live
+      legacy
+    >
       {/*
         Above the tower rather than inside it: the window applies to every row at once, and a
         strategist looking for it should not have to find it among thirty cars. Renders nothing
@@ -337,6 +330,6 @@ export function SessionView() {
           />
         )}
       </div>
-    </>
+    </Page>
   );
 }

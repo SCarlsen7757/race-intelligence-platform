@@ -23,6 +23,9 @@ export interface StoredSession {
   readonly playerName?: string;
   readonly trackName?: string;
   readonly layoutName?: string;
+  /** The same for every session on one layout, whose laps can be compared. */
+  readonly layoutId?: string;
+  readonly layoutLengthMeters?: number;
   readonly carName?: string;
   readonly sessionType: number;
   /** What this simulator reports about a session that others may not. Only its own code reads it. */
@@ -30,6 +33,8 @@ export interface StoredSession {
   /** Driven with a simulator account that is known not to belong to whoever uploaded it. */
   readonly driverMismatch: boolean;
   readonly lapCount: number;
+  /** The fastest valid lap. Absent when no valid lap has a time. */
+  readonly bestLapMs?: number;
   /** Zero means there is nothing to chart, however many laps were recorded. */
   readonly sampleCount: number;
 }
