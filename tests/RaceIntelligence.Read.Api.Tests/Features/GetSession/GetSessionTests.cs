@@ -22,6 +22,8 @@ public sealed class GetSessionTests(ReadAppFixture fixture)
         session.SessionId.ShouldBe(id);
         session.TrackName.ShouldBe("Suzuka");
         session.LayoutName.ShouldBe("Grand Prix");
+        session.LayoutId.ShouldNotBeNull();
+        session.LayoutLengthMeters.ShouldBe(5807);
         session.CarName.ShouldBe("Test GT3 Car");
         session.PlayerName.ShouldBe("Ayrton");
     }
@@ -37,7 +39,7 @@ public sealed class GetSessionTests(ReadAppFixture fixture)
     }
 
     [Fact]
-    public async Task a_session_reports_how_many_laps_and_samples_it_holds()
+    public async Task a_session_reports_its_laps_samples_and_fastest_valid_lap()
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
 
@@ -45,12 +47,14 @@ public sealed class GetSessionTests(ReadAppFixture fixture)
         var id = await seed.SessionAsync();
         await seed.LapAsync(id, 1);
         await seed.LapAsync(id, 2);
+        await seed.LapAsync(id, 3, TimeSpan.FromSeconds(80), isValid: false);
         await seed.TelemetryAsync(id, lapNumber: 1, count: 5);
 
         var session = await fixture.ReadClient.GetFromJsonAsync<SessionSummaryResponse>($"/api/v1/sessions/{id}");
 
         session.ShouldNotBeNull();
-        session.LapCount.ShouldBe(2);
+        session.LapCount.ShouldBe(3);
+        session.BestLapMs.ShouldBe(93_500);
         // The number that decides whether a session is worth opening: laps without samples chart
         // nothing.
         session.SampleCount.ShouldBe(5);
