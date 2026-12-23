@@ -2,6 +2,7 @@ using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using RaceIntelligence.Containers.TestSupport;
 
 namespace RaceIntelligence.Ingest.Api.Tests.Support;
 
@@ -11,10 +12,9 @@ namespace RaceIntelligence.Ingest.Api.Tests.Support;
 /// <see cref="DistributedApplicationTestingBuilder"/>.
 /// </summary>
 /// <remarks>
-/// If Docker is not available in the environment this fixture runs in, <see cref="InitializeAsync"/>
-/// swallows the startup failure and records it in <see cref="SkipReason"/> instead of throwing —
-/// exactly the pattern <c>RaceIntelligence.Persistence.RaceRoom.Tests.Support.PostgresFixture</c> uses. Tests
-/// that depend on the running app must guard with
+/// Without Docker, <see cref="InitializeAsync"/> records that in <see cref="SkipReason"/> instead of
+/// throwing. Any other failure, or any failure at all on a build server, fails the tests. Tests that
+/// depend on the running app must guard with
 /// <c>Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable")</c> so
 /// the suite reports honest skips rather than failures (or a faked pass) when there is no container
 /// runtime to test against.
@@ -79,7 +79,7 @@ public sealed class AspireAppFixture : IAsyncLifetime
             appHost.Services.ConfigureHttpClientDefaults(http => http.AddStandardResilienceHandler());
 
             _app = await appHost.BuildAsync();
-            await _app.StartAsync();
+            await _app.StartAsync().WaitAsync(TimeSpan.FromMinutes(3));
 
             var notifications = _app.Services.GetRequiredService<ResourceNotificationService>();
             await notifications
@@ -108,10 +108,10 @@ public sealed class AspireAppFixture : IAsyncLifetime
             ApiClient = _app.CreateHttpClient("ingest-api", "http");
             IsAvailable = true;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ContainerRuntime.IsMissing())
         {
             IsAvailable = false;
-            SkipReason = $"Docker/Aspire unavailable in this environment: {ex.GetType().Name}: {ex.Message}";
+            SkipReason = $"Docker is not running: {ex.Message}";
         }
     }
 

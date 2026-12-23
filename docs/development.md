@@ -572,10 +572,9 @@ The integration suites each start an Aspire graph. Running one test module at a 
 two Vite instances competing for the dashboard directory. With Docker running the whole suite
 should pass, with nothing skipped.
 
-Without a container runtime the Aspire and PostgreSQL integration suites detect its absence and
-**skip** rather than fail. A run with skips but no failures is therefore still healthy — it just
-means those suites didn't execute. That is the only thing that causes a skip in this repo, so a
-skip you can't explain by Docker being down is worth investigating.
+Without a running Docker, the Aspire and PostgreSQL integration suites **skip**. That is the only
+thing that causes a skip in this repo. If Docker runs and something else goes wrong while starting,
+those tests fail. On a build server, where `CI` is set, they never skip.
 
 ## Adding a database migration
 

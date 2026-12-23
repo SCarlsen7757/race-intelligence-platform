@@ -1,6 +1,7 @@
 using DotNet.Testcontainers.Containers;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using RaceIntelligence.Containers.TestSupport;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Persistence.RaceRoom.Bulk;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
@@ -28,9 +29,9 @@ public sealed class DatabaseLoginTests : IAsyncLifetime
             _postgres = new PostgreSqlBuilder("postgres:19").Build();
             await _postgres.StartAsync();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ContainerRuntime.IsMissing())
         {
-            _skipReason = $"Docker unavailable: {ex.Message}";
+            _skipReason = $"Docker is not running: {ex.Message}";
         }
     }
 

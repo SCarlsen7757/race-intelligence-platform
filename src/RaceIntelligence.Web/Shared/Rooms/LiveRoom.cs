@@ -24,6 +24,13 @@ namespace RaceIntelligence.Web.Shared.Rooms;
 /// </remarks>
 public sealed class LiveRoom
 {
+    /// <summary>
+    /// How far a publisher's standings may lag behind the newest ones and still be chosen for seeing
+    /// more cars. Long enough for a short network hiccup, as standings normally arrive ten times a
+    /// second.
+    /// </summary>
+    internal static readonly TimeSpan StandingsFreshFor = TimeSpan.FromSeconds(3);
+
     private readonly Lock _gate = new();
     private readonly Dictionary<Guid, LivePublisherState> _publishers = [];
     private readonly LapHistoryAccumulator _lapHistory = new();
@@ -480,42 +487,27 @@ public sealed class LiveRoom
     /// Picks the snapshot the tower is projected from.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// The most complete view wins, breaking ties on the freshest. With one publisher — the case
-    /// step 4 is built for — this is simply "that publisher's latest". With two it is a deliberate
-    /// placeholder for the per-field authority merge in step 6: choosing the client that can see
-    /// more cars means nobody disappears from the tower, which is the failure that would actually
-    /// be noticed.
-    /// </para>
-    /// <para>
-    /// What it does <i>not</i> do is combine timing from both, so a car the chosen publisher sees
-    /// stale data for stays stale even when the other client has something fresher. That is the gap
-    /// step 6 closes, and it is why the merge is the next item in the build order rather than a
-    /// later refinement.
-    /// </para>
+    /// The one with the most cars, so that nobody disappears from the tower, and the newest of those.
+    /// Only among publishers that are keeping up: one whose driver is in a menu stays connected
+    /// without sending standings, and its old view would otherwise win as soon as a car left. With
+    /// nothing newer, the last standings stay. Timing is not combined from several publishers.
     /// </remarks>
     private SessionStandings? SelectSnapshotLocked()
     {
-        SessionStandings? best = null;
-        var bestReceivedAt = DateTimeOffset.MinValue;
-
-        foreach (var state in _publishers.Values)
+        var reporting = _publishers.Values.Where(state => state.Standings is not null).ToArray();
+        if (reporting.Length == 0)
         {
-            if (state.Standings is not { } candidate)
-            {
-                continue;
-            }
-
-            if (best is null
-                || candidate.Drivers.Count > best.Drivers.Count
-                || (candidate.Drivers.Count == best.Drivers.Count && state.StandingsReceivedAtUtc > bestReceivedAt))
-            {
-                best = candidate;
-                bestReceivedAt = state.StandingsReceivedAtUtc;
-            }
+            return null;
         }
 
-        return best;
+        var oldestAllowed = reporting.Max(state => state.StandingsReceivedAtUtc) - StandingsFreshFor;
+
+        return reporting
+            .Where(state => state.StandingsReceivedAtUtc >= oldestAllowed)
+            .OrderByDescending(state => state.Standings!.Drivers.Count)
+            .ThenByDescending(state => state.StandingsReceivedAtUtc)
+            .First()
+            .Standings;
     }
 
     /// <summary>

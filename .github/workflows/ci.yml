@@ -11,9 +11,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Everything that needs a Linux container runtime. The Testcontainers (Persistence) and Aspire
-  # (Ingest.Api) suites skip themselves when no container runtime is present, so a runner without
-  # Docker would report green while silently testing nothing — ubuntu-latest ships a running daemon.
+  # Everything that needs a Linux container runtime, which ubuntu-latest has. The suites that use it
+  # skip themselves without Docker, but never where CI is set: there they fail.
   linux:
     name: Build and test (Linux)
     runs-on: ubuntu-latest

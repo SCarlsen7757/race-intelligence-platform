@@ -7,7 +7,13 @@ import type { RaceRoomSample } from './channels.gen';
 import type { FocusFrame, SlowFrame, StintFrame } from './contracts';
 import { LapTrace } from './lapTrace';
 import { orNaN } from './slowChannels';
-import { newTraces, SLOW_SCALAR_CHANNELS, SLOW_WHEEL_CHANNELS, type FocusTraces } from './traces';
+import {
+  newTraces,
+  pushGap,
+  SLOW_SCALAR_CHANNELS,
+  SLOW_WHEEL_CHANNELS,
+  type FocusTraces,
+} from './traces';
 
 /**
  * One assist flag as a ring holds it: 1 intervening, 0 watched and quiet, NaN never reported.
@@ -222,33 +228,7 @@ export class RaceRoomStore extends LiveStore {
    */
   override interruptFocus(): void {
     for (const entry of this.focus.values()) {
-      // The same discipline `applyFocus` follows for a pedal the simulator did not report: absent
-      // is not zero. Resuming without this would bridge the outage with a straight line through
-      // data that was never captured, which is the same lie in a different costume — and every
-      // series sets `spanGaps: false` precisely so the hole stays a hole.
-      entry.traces.throttle.push(Number.NaN);
-      entry.traces.brake.push(Number.NaN);
-      entry.traces.clutch.push(Number.NaN);
-      entry.traces.steering.push(Number.NaN);
-      entry.traces.speed.push(Number.NaN);
-      entry.traces.gear.push(Number.NaN);
-      entry.traces.engineRpm.push(Number.NaN);
-      entry.traces.absActive.push(Number.NaN);
-      entry.traces.tractionControlActive.push(Number.NaN);
-
-      for (let wheel = 0; wheel < 4; wheel++) {
-        entry.traces.tyres.pressureKpa[wheel]!.push(Number.NaN);
-        entry.traces.tyres.wear[wheel]!.push(Number.NaN);
-        entry.traces.tyres.temperatureCelsius[wheel]!.push(Number.NaN);
-
-        for (const [ring] of SLOW_WHEEL_CHANNELS) {
-          entry.traces.slow[ring][wheel]!.push(Number.NaN);
-        }
-      }
-
-      for (const ring of SLOW_SCALAR_CHANNELS) {
-        entry.traces.slow[ring].push(Number.NaN);
-      }
+      pushGap(entry.traces);
 
       // Dropped rather than held. `LiveReadout` paints the last frame forever, so keeping it would
       // leave the speed sitting at 217 km/h through an outage — a held value presented as current.
@@ -268,11 +248,20 @@ export class RaceRoomStore extends LiveStore {
     super.interruptFocus();
   }
 
-  /** Clears every followed driver's traces, on leaving a room. */
+  /** Clears everything about the followed drivers, on leaving a room. */
   override resetFocus(): void {
     this.focus.clear();
     this.fuelByLap.clear();
+    // With the counts, or the next session's first flag would be compared with this one's.
+    this.lastEventState.clear();
+    const hadEvents = Object.keys(this.events).length > 0;
+    this.events = {};
+
     super.resetFocus();
+
+    if (hadEvents) {
+      this.emit();
+    }
   }
 
   override dropLapHistory(driverKey: string): void {

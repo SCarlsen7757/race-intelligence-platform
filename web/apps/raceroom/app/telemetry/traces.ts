@@ -148,6 +148,22 @@ export function newTraces(): FocusTraces {
 }
 
 /**
+ * Marks a hole in every channel, so that no chart draws a line through an outage.
+ *
+ * Found by walking the object rather than from a list, because a channel missing from a list would
+ * be bridged without anybody noticing.
+ */
+export function pushGap(traces: object): void {
+  for (const value of Object.values(traces) as (TraceBuffer | object)[]) {
+    if (value instanceof TraceBuffer) {
+      value.push(Number.NaN);
+    } else {
+      pushGap(value);
+    }
+  }
+}
+
+/**
  * Every per-wheel slow channel, paired with the four field names one per corner.
  *
  * Field names rather than reader functions, because every channel is four flat fields. That keeps
