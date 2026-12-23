@@ -1,8 +1,7 @@
 using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
+using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Ingest.Api.Shared;
 using RaceIntelligence.Ingest.Contracts;
-using RaceIntelligence.Persistence.Core;
 
 namespace RaceIntelligence.Ingest.Api.Features.UpdateSession;
 
@@ -15,7 +14,7 @@ internal static class UpdateSessionEndpoint
     private static async Task<IResult> UpdateSessionAsync(
         Guid id,
         SessionUpdateRequest request,
-        TelemetryDbContext db,
+        ISessionWriter sessions,
         CancellationToken ct)
     {
         if (!SchemaVersion.IsSupported(request.SchemaVersion))
@@ -23,30 +22,18 @@ internal static class UpdateSessionEndpoint
             return ProblemResults.SchemaVersionUnsupported(request.SchemaVersion);
         }
 
-        var session = await db.Sessions.FirstOrDefaultAsync(s => s.Id == id, ct).ConfigureAwait(false);
-        if (session is null)
+        JsonElement? extras;
+        try
         {
-            return ProblemResults.SessionNotFound(id);
+            extras = request.ExtrasJson is { } json ? JsonElement.Parse(json) : null;
+        }
+        catch (JsonException ex)
+        {
+            return ProblemResults.MalformedJson(nameof(request.ExtrasJson), ex.Message);
         }
 
-        if (request.EndedAtUtc is { } endedAt)
-        {
-            session.EndedAt = endedAt;
-        }
-
-        if (request.ExtrasJson is not null)
-        {
-            try
-            {
-                session.Extras = JsonElement.Parse(request.ExtrasJson);
-            }
-            catch (JsonException ex)
-            {
-                return ProblemResults.MalformedJson(nameof(request.ExtrasJson), ex.Message);
-            }
-        }
-
-        await db.SaveChangesAsync(ct).ConfigureAwait(false);
-        return Results.Ok(new { session.Id });
+        return await sessions.UpdateAsync(id, new SessionUpdate(request.EndedAtUtc, extras), ct).ConfigureAwait(false)
+            ? Results.Ok(new { Id = id })
+            : ProblemResults.SessionNotFound(id);
     }
 }

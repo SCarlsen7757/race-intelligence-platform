@@ -1,6 +1,8 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using RaceIntelligence.Core.Sessions;
+using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Persistence.Core.Entities;
-using RaceIntelligence.Persistence.Core.Repositories;
 
 namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 
@@ -8,7 +10,7 @@ namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 public sealed class SessionReadRepository(RaceRoomDbContext db) : ISessionReader
 {
     /// <summary>Continue in descending start time and id order, including ties across pages.</summary>
-    public async Task<IReadOnlyList<SessionListRow>> ListAsync(
+    public async Task<IReadOnlyList<StoredSession>> ListAsync(
         int limit,
         SessionCursor? before,
         CancellationToken ct)
@@ -27,31 +29,17 @@ public sealed class SessionReadRepository(RaceRoomDbContext db) : ISessionReader
             .OrderByDescending(s => s.StartedAt)
             .ThenByDescending(s => s.Id)
             .Take(limit)
-            .Select(s => new SessionListRow(
-                s,
-                s.Driver == null ? null : s.Driver.DisplayName,
-                s.TrackLayout == null ? null : s.TrackLayout.Track!.Name,
-                s.TrackLayout == null ? null : s.TrackLayout.Name,
-                s.Car == null ? null : s.Car.Name,
-                s.Laps.Count,
-                db.TelemetrySamples.Count(t => t.SessionId == s.Id)))
+            .Select(Projection())
             .ToListAsync(ct)
             .ConfigureAwait(false);
     }
 
     /// <summary>One session with its names resolved, or <see langword="null"/> if no such session exists.</summary>
-    public async Task<SessionListRow?> FindAsync(Guid id, CancellationToken ct = default) =>
+    public async Task<StoredSession?> FindAsync(Guid id, CancellationToken ct = default) =>
         await db.Sessions
             .AsNoTracking()
             .Where(s => s.Id == id)
-            .Select(s => new SessionListRow(
-                s,
-                s.Driver == null ? null : s.Driver.DisplayName,
-                s.TrackLayout == null ? null : s.TrackLayout.Track!.Name,
-                s.TrackLayout == null ? null : s.TrackLayout.Name,
-                s.Car == null ? null : s.Car.Name,
-                s.Laps.Count,
-                db.TelemetrySamples.Count(t => t.SessionId == s.Id)))
+            .Select(Projection())
             .FirstOrDefaultAsync(ct)
             .ConfigureAwait(false);
 
@@ -68,11 +56,39 @@ public sealed class SessionReadRepository(RaceRoomDbContext db) : ISessionReader
     /// of an endurance stint — and the row is a handful of numbers. Paging it would be machinery for
     /// a size it does not reach.
     /// </remarks>
-    public async Task<IReadOnlyList<Lap>> ListLapsAsync(Guid sessionId, CancellationToken ct = default) =>
+    public async Task<IReadOnlyList<LapInfo>> ListLapsAsync(Guid sessionId, CancellationToken ct = default) =>
         await db.Laps
             .AsNoTracking()
             .Where(l => l.SessionId == sessionId)
             .OrderBy(l => l.LapNumber)
+            .Select(l => new LapInfo
+            {
+                SessionId = l.SessionId,
+                LapNumber = l.LapNumber,
+                LapTime = l.LapTime,
+                FuelUsed = l.FuelUsed,
+                AverageSpeed = l.AvgSpeed,
+                MaxSpeed = l.MaxSpeed,
+                QualityScore = l.QualityScore,
+                IsValid = l.IsValid,
+            })
             .ToListAsync(ct)
             .ConfigureAwait(false);
+
+    private Expression<Func<Session, StoredSession>> Projection() => s => new StoredSession
+    {
+        SessionId = s.Id,
+        StartedAtUtc = s.StartedAt,
+        EndedAtUtc = s.EndedAt,
+        DriverName = s.Driver == null ? null : s.Driver.DisplayName,
+        PlayerName = s.PlayerName,
+        TrackName = s.TrackLayout == null ? null : s.TrackLayout.Track!.Name,
+        LayoutName = s.TrackLayout == null ? null : s.TrackLayout.Name,
+        CarName = s.Car == null ? null : s.Car.Name,
+        SessionType = s.SessionType,
+        FuelUsageRate = s.FuelUsageRate,
+        TyreWearRate = s.TyreWearRate,
+        LapCount = s.Laps.Count,
+        SampleCount = db.TelemetrySamples.Count(t => t.SessionId == s.Id),
+    };
 }

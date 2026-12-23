@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Ingest.Api;
 using RaceIntelligence.Ingest.Api.Auth;
 using RaceIntelligence.Persistence.Core;
@@ -66,10 +67,8 @@ builder.Services.AddSingleton<CollectorKeyGate>();
 
 builder.Services.AddIngestRateLimiter();
 
-builder.Services.AddScoped<GameVersionRepository>();
-builder.Services.AddScoped<TrackRepository>();
-builder.Services.AddScoped<CarRepository>();
-builder.Services.AddScoped<DriverRepository>();
+builder.Services.AddScoped<ISessionReader, SessionReadRepository>();
+builder.Services.AddScoped<ISessionWriter, SessionWriter>();
 builder.Services.AddScoped<ILapWriter, LapWriter>();
 
 var app = builder.Build();

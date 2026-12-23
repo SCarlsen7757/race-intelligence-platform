@@ -506,11 +506,12 @@ the live room registry and common response types. Features do not import sibling
 Cross-process contracts stay in the contracts projects. Shared analysis outputs belong in
 `Core.Analysis` so Strategy can consume `LapTimeTrend` without referencing the model.
 
-The read host supplies `ISessionReader` and `ITelemetryReader` from `Persistence.Core`.
-The RaceRoom implementations own SQL, channel lookup and projection. `GetLapTelemetry`
-counts and fetches samples in one read snapshot. On the ingest side the host supplies an
-`ILapWriter`. RaceRoom upserts collector fields in one statement and preserves any quality
-score the analysis engine assigned.
+Endpoints reach session and lap storage through the interfaces in `Core.Storage`: `ISessionReader`,
+`ISessionWriter` and `ILapWriter`. They take and return plain records, so no endpoint sees an EF
+entity or context, and each host registers the implementations. `ISessionWriter` stores a session
+and its driver, car and track in one transaction. RaceRoom's `ILapWriter` upserts collector fields
+in one statement and preserves any quality score the analysis engine assigned. `ITelemetryReader`
+is still in `Persistence.Core`; `GetLapTelemetry` counts and fetches samples in one read snapshot.
 
 `ListSessions` sorts by start time and session id, both descending. When a page includes
 `nextBefore` and `nextBeforeId`, send them together as `before` and `beforeId` for the next page.

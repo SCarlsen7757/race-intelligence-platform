@@ -555,14 +555,15 @@ skip you can't explain by Docker being down is worth investigating.
 ## Adding a database migration
 
 ```powershell
+dotnet tool restore
 dotnet ef migrations add <Name> --project src/RaceIntelligence.Persistence.RaceRoom
 dotnet ef migrations script --project src/RaceIntelligence.Persistence.RaceRoom --output docs/raceroom-schema.sql
 ```
 
-A design-time factory (`RaceIntelligenceDbContextFactory`) exists so this works without starting the
+A design-time factory (`RaceRoomDbContextFactory`) exists so this works without starting the
 API.
 
-The second command matters. `docs/schema.sql` is a generated DDL dump of the migrations, committed
+The last command matters. `docs/raceroom-schema.sql` is a generated DDL dump of the migrations, committed
 so the schema is reviewable as a schema rather than inferred from entity classes and fluent
 configuration spread across a dozen files — a migration shows up in review as the table it actually
 creates. It is also what puts the tables and their foreign keys into the knowledge graph, which is
