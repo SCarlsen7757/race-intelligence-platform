@@ -224,6 +224,8 @@ describe('the dashboard', () => {
     });
 
     expect(allSent()).toContainEqual({ type: 'focusDriver', driverKey: 'id:4242' });
+    // The wall's lap widgets read its laps, which the hub sends only when asked.
+    expect(allSent()).toContainEqual({ type: 'subscribeLapHistory', driverKey: 'id:4242' });
 
     // Opening a car opens the wall, headed by that car. There is no fixed per-driver region left
     // on the page: what the car is doing, what the driver is doing and what it is set to are all

@@ -126,6 +126,16 @@ export function SessionView() {
     connection.focusDrivers(followedDriverKeys);
   }, [connection, roomId, followedDriverKeys]);
 
+  // The wall's lap widgets read the open car's laps, and the hub sends those only when asked.
+  useEffect(() => {
+    if (selectedDriverKey === null) {
+      return;
+    }
+
+    connection.subscribeLapHistory(selectedDriverKey);
+    return () => connection.unsubscribeLapHistory(selectedDriverKey);
+  }, [connection, roomId, selectedDriverKey]);
+
   const toggleExpand = useCallback((driverKey: string) => {
     setExpandedDriverKeys((current) => {
       const next = new Set(current);

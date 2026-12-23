@@ -1474,6 +1474,9 @@ th.tower__state {
  * it does. Stacked over the widget body, which otherwise paints across the corner it lives in.
  */
 .wall__grid .react-grid-item > .react-resizable-handle {
+  /* It is a button, so that the keyboard can reach it. */
+  border: 0;
+  background: none;
   opacity: 1;
   z-index: 1;
   /* Larger than the 20px default. This is a corner grabbed by aim rather than by reading, and the
