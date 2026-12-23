@@ -12,7 +12,7 @@ reads a Windows named shared-memory block that only exists while the game is run
 | Windows | the RaceRoom connector — it is marked `[SupportedOSPlatform("windows")]` |
 | RaceRoom, running | actual telemetry. The collector starts fine without it and waits |
 | Docker Desktop | Options A and C below, and the full test suite. Not needed for Option B |
-| Node 24 | the dashboard — its own service now, so also Option A, which launches it |
+| Node 26 | the dashboard — its own service now, so also Option A, which launches it |
 
 ---
 
