@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using RaceIntelligence.Containers.TestSupport;
 using RaceIntelligence.Persistence.Core;
 using Testcontainers.PostgreSql;
 
@@ -10,9 +11,9 @@ namespace RaceIntelligence.Persistence.RaceRoom.Tests.Support;
 /// <see cref="PostgresCollection"/>) and applies migrations to it once.
 /// </summary>
 /// <remarks>
-/// If Docker is not available in the environment this fixture runs in, <see cref="InitializeAsync"/>
-/// swallows the startup failure and records it in <see cref="SkipReason"/> instead of throwing.
-/// Tests that depend on Postgres must start with a guard like:
+/// Without Docker, <see cref="InitializeAsync"/> records that in <see cref="SkipReason"/> instead of
+/// throwing. Any other failure, or any failure at all on a build server, fails the tests. Tests that
+/// depend on Postgres must start with a guard like:
 /// <code>Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres unavailable");</code>
 /// so the suite reports honest skips rather than failures (or a faked pass) when there is no
 /// container runtime to test against.
@@ -52,10 +53,10 @@ public sealed class PostgresFixture : IAsyncLifetime
 
             IsAvailable = true;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ContainerRuntime.IsMissing())
         {
             IsAvailable = false;
-            SkipReason = $"Docker/Testcontainers unavailable in this environment: {ex.GetType().Name}: {ex.Message}";
+            SkipReason = $"Docker is not running: {ex.Message}";
         }
     }
 

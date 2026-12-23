@@ -2,6 +2,7 @@ using System.Text;
 using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
 using RaceIntelligence.Web.Shared;
+using RaceIntelligence.Web.Shared.Rooms;
 using RaceIntelligence.Web.Tests.Support;
 using Shouldly;
 
@@ -412,9 +413,8 @@ public sealed class LiveRoomRegistryTests
     }
 
     /// <summary>
-    /// Step 4 does not merge fields across publishers, but it must not lose cars either: the more
-    /// complete view is what the tower is projected from, so nobody disappears when a second client
-    /// joins with a partial roster.
+    /// The more complete view is what the tower is projected from, so nobody disappears when a second
+    /// client joins with a partial roster.
     /// </summary>
     [Fact]
     public void With_two_publishers_the_more_complete_view_drives_the_tower()
@@ -437,5 +437,40 @@ public sealed class LiveRoomRegistryTests
         hub.Rooms.ApplyStandings(partial.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 10));
 
         viewer.Queue.TryRead().ShouldBeOfType<TowerSnapshotMessage>().Drivers.Count.ShouldBe(20);
+    }
+
+    /// <summary>
+    /// A collector sends no standings while its driver is in a menu, but it stays connected. If a car
+    /// then leaves the session, the old view is the one with the most cars.
+    /// </summary>
+    [Fact]
+    public void A_paused_publishers_old_standings_do_not_freeze_the_tower()
+    {
+        var hub = new LiveHubFixture();
+        var paused = LiveDtoFactory.Identity();
+        var driving = LiveDtoFactory.Identity();
+        hub.AnnounceRoom(paused);
+        hub.AnnounceRoom(driving);
+        hub.Rooms.ApplyStandings(paused.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 20));
+        var viewer = hub.AddViewer(hub.Rooms.BuildRoomList().Rooms.Single().RoomId);
+
+        hub.Time.Advance(LiveRoom.StandingsFreshFor + TimeSpan.FromSeconds(1));
+        hub.Rooms.ApplyStandings(driving.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 19));
+
+        viewer.Queue.TryRead().ShouldBeOfType<TowerSnapshotMessage>().Drivers.Count.ShouldBe(19);
+    }
+
+    /// <summary>Old standings are still better than none, for as long as the room exists.</summary>
+    [Fact]
+    public void A_lone_publishers_standings_stay_while_it_is_paused()
+    {
+        var hub = new LiveHubFixture();
+        var paused = LiveDtoFactory.Identity();
+        hub.AnnounceRoom(paused);
+        hub.Rooms.ApplyStandings(paused.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 20));
+
+        hub.Time.Advance(TimeSpan.FromMinutes(5));
+
+        hub.Rooms.BuildRoomList().Rooms.ShouldHaveSingleItem().DriverCount.ShouldBe(20);
     }
 }

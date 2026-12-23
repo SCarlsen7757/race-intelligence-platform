@@ -4,6 +4,7 @@ import type {
   TowerRow,
   TowerSnapshotMessage,
 } from '@race-intelligence/shared/live/contracts.ts';
+import { TraceBuffer } from '@race-intelligence/shared/live/traceBuffer.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { carFrame } from '../testing/carFrame';
 import type { FocusFrame, SlowFrame, StintFrame, TreadTemperatures } from './contracts';
@@ -81,6 +82,15 @@ function slowFrame(overrides: Partial<SlowFrame> = {}): CarFrameMessage {
     operatingWindows: [],
     ...overrides,
   });
+}
+
+/** Every trace and where it sits, found by walking the object so that a new channel is included. */
+function tracesByPath(node: object, prefix = ''): [string, TraceBuffer][] {
+  return Object.entries(node).flatMap(([key, value]: [string, TraceBuffer | object]) =>
+    value instanceof TraceBuffer
+      ? [[prefix + key, value] as [string, TraceBuffer]]
+      : tracesByPath(value, `${prefix}${key}.`),
+  );
 }
 
 const tower: TowerSnapshotMessage = {
@@ -267,16 +277,56 @@ describe('RaceRoomStore', () => {
 
     store.interruptFocus();
 
-    const { throttle, brake, clutch, steering, speed, tyres } = store.tracesFor('id:2');
-    for (const trace of [throttle, brake, clutch, steering, speed]) {
-      expect(trace.last()).toBeNaN();
+    const channels = tracesByPath(store.tracesFor('id:2'));
+    expect(channels.map(([path]) => path)).toContain('brakePressureKiloNewtons.0');
+    for (const [path, trace] of channels) {
+      expect(trace.last(), path).toBeNaN();
     }
+  });
 
-    for (let wheel = 0; wheel < 4; wheel++) {
-      expect(tyres.pressureKpa[wheel]!.last()).toBeNaN();
-      expect(tyres.wear[wheel]!.last()).toBeNaN();
-      expect(tyres.temperatureCelsius[wheel]!.last()).toBeNaN();
-    }
+  /** They share one sample index, so a gap in only one of them would shift it against the other. */
+  it('keeps brake pressure in step with the brake pedal through an outage', () => {
+    const store = following(['id:2']);
+    store.apply(focusFrame());
+
+    store.interruptFocus();
+    store.apply(focusFrame());
+
+    const { brake, brakePressureKiloNewtons } = store.tracesFor('id:2');
+    expect(brakePressureKiloNewtons.map((trace) => trace.length)).toEqual(
+      Array(4).fill(brake.length),
+    );
+  });
+
+  /** Two rooms are two sessions, so flags from qualifying are not events in the race. */
+  it('starts an empty timeline in the next room', () => {
+    const store = following(['id:2']);
+    store.apply(slowFrame({ sample: { flagYellow: 0 } }));
+    store.apply(slowFrame({ sample: { flagYellow: 1 } }));
+    expect(store.getEvents()['id:2']).toHaveLength(1);
+    const changed = vi.fn();
+    store.subscribe(changed);
+
+    store.resetFocus();
+
+    expect(store.getEvents()).toEqual({});
+    expect(changed).toHaveBeenCalled();
+
+    // Already out when the viewer arrives, so not something that just happened.
+    store.setFollowedDrivers(['id:2']);
+    store.apply(slowFrame({ sample: { flagYellow: 2 } }));
+    expect(store.getEvents()).toEqual({});
+  });
+
+  /** A short outage is the same session, so its events stay. */
+  it('keeps the timeline through an outage', () => {
+    const store = following(['id:2']);
+    store.apply(slowFrame({ sample: { flagYellow: 0 } }));
+    store.apply(slowFrame({ sample: { flagYellow: 1 } }));
+
+    store.interruptFocus();
+
+    expect(store.getEvents()['id:2']).toHaveLength(1);
   });
 
   /** `LiveReadout` paints the last frame forever, so a held one would sit there claiming to be now. */

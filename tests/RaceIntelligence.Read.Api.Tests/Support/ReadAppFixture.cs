@@ -2,6 +2,7 @@ using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using RaceIntelligence.Containers.TestSupport;
 
 namespace RaceIntelligence.Read.Api.Tests.Support;
 
@@ -23,8 +24,8 @@ namespace RaceIntelligence.Read.Api.Tests.Support;
 /// row.
 /// </para>
 /// <para>
-/// If Docker is unavailable, <see cref="InitializeAsync"/> records the failure in
-/// <see cref="SkipReason"/> rather than throwing, so the suite reports honest skips instead of red.
+/// Without Docker, <see cref="InitializeAsync"/> records that in <see cref="SkipReason"/> instead of
+/// throwing. Any other failure fails the tests.
 /// </para>
 /// </remarks>
 public sealed class ReadAppFixture : IAsyncLifetime
@@ -75,7 +76,7 @@ public sealed class ReadAppFixture : IAsyncLifetime
             appHost.Services.ConfigureHttpClientDefaults(http => http.AddStandardResilienceHandler());
 
             _app = await appHost.BuildAsync();
-            await _app.StartAsync();
+            await _app.StartAsync().WaitAsync(TimeSpan.FromMinutes(3));
 
             var notifications = _app.Services.GetRequiredService<ResourceNotificationService>();
 
@@ -101,10 +102,10 @@ public sealed class ReadAppFixture : IAsyncLifetime
 
             IsAvailable = true;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ContainerRuntime.IsMissing())
         {
             IsAvailable = false;
-            SkipReason = $"Docker/Aspire unavailable in this environment: {ex.GetType().Name}: {ex.Message}";
+            SkipReason = $"Docker is not running: {ex.Message}";
         }
     }
 

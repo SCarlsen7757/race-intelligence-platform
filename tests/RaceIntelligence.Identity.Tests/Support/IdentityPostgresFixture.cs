@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using RaceIntelligence.Containers.TestSupport;
 using Testcontainers.PostgreSql;
 
 namespace RaceIntelligence.Identity.Tests.Support;
@@ -14,9 +15,8 @@ namespace RaceIntelligence.Identity.Tests.Support;
 /// and a test fixture that put both schemas in one database would be testing an arrangement the
 /// platform does not have.
 /// <para>
-/// If Docker is unavailable, <see cref="InitializeAsync"/> records the reason in
-/// <see cref="SkipReason"/> rather than throwing, so the suite reports honest skips instead of
-/// failures. Guard with
+/// Without Docker, <see cref="InitializeAsync"/> records that in <see cref="SkipReason"/> instead of
+/// throwing. Any other failure fails the tests. Guard with
 /// <c>Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres unavailable");</c>.
 /// </para>
 /// </remarks>
@@ -53,10 +53,10 @@ public sealed class IdentityPostgresFixture : IAsyncLifetime
 
             IsAvailable = true;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ContainerRuntime.IsMissing())
         {
             IsAvailable = false;
-            SkipReason = $"Docker/Testcontainers unavailable in this environment: {ex.GetType().Name}: {ex.Message}";
+            SkipReason = $"Docker is not running: {ex.Message}";
         }
     }
 

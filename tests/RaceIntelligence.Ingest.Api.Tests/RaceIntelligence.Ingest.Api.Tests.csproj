@@ -12,6 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\RaceIntelligence.Containers.TestSupport\RaceIntelligence.Containers.TestSupport.csproj" />
     <ProjectReference Include="..\..\src\RaceIntelligence.Ingest.RaceRoom\RaceIntelligence.Ingest.RaceRoom.csproj" />
     <ProjectReference Include="..\..\src\RaceIntelligence.AppHost\RaceIntelligence.AppHost.csproj" />
   </ItemGroup>

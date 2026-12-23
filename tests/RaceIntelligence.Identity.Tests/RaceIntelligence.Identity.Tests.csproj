@@ -15,6 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\RaceIntelligence.Containers.TestSupport\RaceIntelligence.Containers.TestSupport.csproj" />
     <ProjectReference Include="..\..\src\RaceIntelligence.Identity.Api\RaceIntelligence.Identity.Api.csproj" />
     <ProjectReference Include="..\..\src\RaceIntelligence.Identity.Client\RaceIntelligence.Identity.Client.csproj" />
     <ProjectReference Include="..\..\src\RaceIntelligence.Identity\RaceIntelligence.Identity.csproj" />
