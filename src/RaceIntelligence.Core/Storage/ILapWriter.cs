@@ -4,6 +4,12 @@ namespace RaceIntelligence.Core.Storage;
 
 public interface ILapWriter
 {
-    /// <summary>Atomically records the collector fields. Returns false if the session is missing.</summary>
-    Task<bool> UpsertAsync(LapInfo lap, CancellationToken ct);
+    /// <summary>Records what the collector reported about a lap, replacing any earlier report of it.</summary>
+    Task<RecordLapResult> UpsertAsync(LapInfo lap, CancellationToken ct);
 }
+
+public sealed record LapRecorded;
+
+public sealed record LapSessionMissing;
+
+public union RecordLapResult(LapRecorded, LapSessionMissing, InvalidDetails);

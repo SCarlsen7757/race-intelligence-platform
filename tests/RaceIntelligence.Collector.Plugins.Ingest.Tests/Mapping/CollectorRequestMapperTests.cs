@@ -105,16 +105,16 @@ public class CollectorRequestMapperTests
     }
 
     [Fact]
-    public void ToSessionCreateRequest_serializes_populated_extras_and_leaves_an_unset_element_null()
+    public void Details_are_passed_on_unread_and_stay_null_when_there_are_none()
     {
-        using var document = JsonDocument.Parse("""{"gameMode":3}""");
+        var details = JsonElement.Parse("""{"gameMode":3}""");
+        var session = SessionInfoFactory.Create();
+        var lap = new LapInfo { SessionId = session.SessionId, LapNumber = 1 };
 
-        CollectorRequestMapper.ToSessionCreateRequest(SessionInfoFactory.Create() with { Extras = document.RootElement })
-            .ExtrasJson.ShouldBe("""{"gameMode":3}""");
-
-        // default(JsonElement) is Undefined, not an empty object -- serializing it would throw.
-        CollectorRequestMapper.ToSessionCreateRequest(SessionInfoFactory.Create() with { Extras = default })
-            .ExtrasJson.ShouldBeNull();
+        CollectorRequestMapper.ToSessionCreateRequest(session with { Details = details }).Details.ShouldBe(details);
+        CollectorRequestMapper.ToSessionCreateRequest(session with { Details = null }).Details.ShouldBeNull();
+        CollectorRequestMapper.ToLapCompletedRequest(lap with { Details = details }).Details.ShouldBe(details);
+        CollectorRequestMapper.ToLapCompletedRequest(lap).Details.ShouldBeNull();
     }
 
     [Fact]
@@ -125,9 +125,6 @@ public class CollectorRequestMapperTests
             SessionId = Guid.NewGuid(),
             LapNumber = 5,
             LapTime = TimeSpan.FromSeconds(91),
-            FuelUsed = 2.5f,
-            AverageSpeed = 40f,
-            MaxSpeed = 70f,
             IsValid = true,
         };
 
@@ -135,9 +132,6 @@ public class CollectorRequestMapperTests
 
         request.LapNumber.ShouldBe(5);
         request.LapTime.ShouldBe(TimeSpan.FromSeconds(91));
-        request.FuelUsed.ShouldBe(2.5f);
-        request.AverageSpeed.ShouldBe(40f);
-        request.MaxSpeed.ShouldBe(70f);
         request.IsValid.ShouldBeTrue();
     }
 
@@ -149,28 +143,21 @@ public class CollectorRequestMapperTests
         var request = CollectorRequestMapper.ToLapCompletedRequest(lap);
 
         request.LapTime.ShouldBeNull();
-        request.FuelUsed.ShouldBeNull();
-        request.AverageSpeed.ShouldBeNull();
-        request.MaxSpeed.ShouldBeNull();
         request.IsValid.ShouldBeFalse();
     }
 
     [Fact]
-    public void ToSessionEndedRequest_sets_only_the_end_time()
+    public void ToSessionEndedRequest_sets_the_end_time()
     {
         var endedAt = DateTimeOffset.UtcNow;
 
         var request = CollectorRequestMapper.ToSessionEndedRequest(endedAt);
 
         request.EndedAtUtc.ShouldBe(endedAt);
-
-        // Everything else must stay null: on a PATCH, null means "leave unchanged", and the
-        // collector performs no analysis so it has nothing else to say about a finished session.
-        request.ExtrasJson.ShouldBeNull();
     }
 
     [Fact]
-    public void ToSessionCreateRequest_carries_driver_identity_and_rate_codes()
+    public void ToSessionCreateRequest_carries_driver_identity()
     {
         var session = SessionInfoFactory.Create();
 
@@ -178,43 +165,6 @@ public class CollectorRequestMapperTests
 
         request.SimDriverId.ShouldBe(session.SimDriverId);
         request.PlayerName.ShouldBe(session.PlayerName);
-        request.FuelUsageRate.ShouldBe(session.FuelUsageRate);
-        request.TyreWearRate.ShouldBe(session.TyreWearRate);
-    }
-
-    [Fact]
-    public void ToSessionCreateRequest_does_not_transpose_the_two_rate_codes()
-    {
-        // Deliberately asymmetric: if the two arguments were swapped in the mapper, equal values
-        // would hide it. 0 also has to survive as 0 rather than collapsing into null — it means
-        // "the rate was switched off", which is a real setting and not an absence of information.
-        var session = SessionInfoFactory.Create() with { FuelUsageRate = 0, TyreWearRate = 4 };
-
-        var request = CollectorRequestMapper.ToSessionCreateRequest(session);
-
-        request.FuelUsageRate.ShouldBe(0);
-        request.TyreWearRate.ShouldBe(4);
-    }
-
-    [Theory]
-    [InlineData(-1, -1)]
-    [InlineData(0, 0)]
-    [InlineData(-1, 3)]
-    [InlineData(4, 0)]
-    public void ToSessionCreateRequest_carries_raw_rate_codes_verbatim(int fuelUsageRate, int tyreWearRate)
-    {
-        // The sim's raw codes travel untranslated: -1 = not available, 0 = off, 1-4 = 1x-4x for
-        // RaceRoom. The collector performs no analysis, so nothing here may normalize a sentinel.
-        var session = SessionInfoFactory.Create() with
-        {
-            FuelUsageRate = fuelUsageRate,
-            TyreWearRate = tyreWearRate,
-        };
-
-        var request = CollectorRequestMapper.ToSessionCreateRequest(session);
-
-        request.FuelUsageRate.ShouldBe(fuelUsageRate);
-        request.TyreWearRate.ShouldBe(tyreWearRate);
     }
 
     [Fact]
@@ -224,16 +174,12 @@ public class CollectorRequestMapperTests
         {
             SimDriverId = null,
             PlayerName = null,
-            FuelUsageRate = null,
-            TyreWearRate = null,
         };
 
         var request = CollectorRequestMapper.ToSessionCreateRequest(session);
 
         request.SimDriverId.ShouldBeNull();
         request.PlayerName.ShouldBeNull();
-        request.FuelUsageRate.ShouldBeNull();
-        request.TyreWearRate.ShouldBeNull();
     }
 
     [Fact]

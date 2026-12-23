@@ -1,3 +1,4 @@
+using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Persistence.RaceRoom.Bulk;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
 using RaceIntelligence.Persistence.RaceRoom.Tests.Support;
@@ -9,33 +10,44 @@ namespace RaceIntelligence.Persistence.RaceRoom.Tests;
 public sealed class TelemetryReadRepositoryTests(PostgresFixture fixture)
 {
     [Fact]
-    public async Task count_and_projection_share_a_snapshot_during_ingestion()
+    public async Task A_sample_holds_the_channels_asked_for_and_leaves_out_what_was_not_reported()
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
-
         await using var db = fixture.CreateContext();
         var id = await SampleFactory.CreateSessionAsync(db);
-        var writer = new NpgsqlTelemetryWriter(fixture.DataSource);
-        var repository = new TelemetryReadRepository(db);
-        var channels = repository.ResolveChannelNames("camberFl").ShouldNotBeNull();
-        await writer.WriteAsync(id, SampleFactory.TelemetryBatch(id, 1), []);
+        await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(id, SampleFactory.TelemetryBatch(id, 2));
 
-        await using (var snapshot = await repository.BeginReadAsync())
-        {
-            var counts = await repository.CountForLapsAsync(id, [1]);
-            counts[1].ShouldBe(1);
+        var laps = (await ReadAsync(db, id, [1], ["camberFl", "tyreWearRr"])).ShouldBeOfType<LapsRead>().Laps;
 
-            // COPY commits on a different connection after the snapshot is established.
-            await writer.WriteAsync(id, SampleFactory.TelemetryBatch(id, 1, startSequence: 1), []);
-            var rows = await repository.ListForLapsAsync(id, [1], channels);
-            var row = rows.ShouldHaveSingleItem();
-            row.Sample.SequenceNumber.ShouldBe(0);
-            row.Channels.ShouldNotBeNull()["camberFl"].ShouldBe(-0.06f);
-            await snapshot.CommitAsync();
-        }
-
-        var current = await repository.ListForLapsAsync(id, [1], []);
-        current.Select(row => row.Sample.SequenceNumber).ShouldBe([0L, 1L]);
-        current.ShouldAllBe(row => row.Channels == null);
+        var samples = laps.ShouldHaveSingleItem().Samples;
+        samples.Select(s => s.SequenceNumber).ShouldBe([0L, 1L]);
+        samples[0].Channels.ShouldBe(new Dictionary<string, object> { ["camberFl"] = -0.06f });
     }
+
+    [Fact]
+    public async Task Missing_and_oversized_laps_are_reported_instead_of_read()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        await using var db = fixture.CreateContext();
+        var id = await SampleFactory.CreateSessionAsync(db);
+        await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(id, SampleFactory.TelemetryBatch(id, 3));
+
+        (await ReadAsync(db, id, [1, 7, 8], [])).ShouldBeOfType<LapsNotSampled>().LapNumbers.ShouldBe([7, 8]);
+        (await ReadAsync(db, id, [1], [], maxSamplesPerLap: 2)).ShouldBe(new LapTooLarge(1, 3));
+    }
+
+    [Fact]
+    public void A_name_is_a_channel_a_group_or_unknown()
+    {
+        var reader = new TelemetryReadRepository(null!);
+
+        reader.ResolveChannelNames("camberFl").ShouldBe(["camberFl"]);
+        reader.ResolveChannelNames("suspension").ShouldNotBeNull().ShouldContain("camberFl");
+        reader.ResolveChannelNames("camber_fl").ShouldBeNull("a column name is not a channel name");
+    }
+
+    private static async Task<object?> ReadAsync(
+        RaceRoomDbContext db, Guid id, int[] laps, string[] channels, int maxSamplesPerLap = 100) =>
+        (await new TelemetryReadRepository(db).ReadLapsAsync(
+            id, laps, channels, maxSamplesPerLap, TestContext.Current.CancellationToken)).Value;
 }

@@ -3,38 +3,57 @@ using Microsoft.Extensions.Time.Testing;
 using RaceIntelligence.Collector.Plugins.Live;
 using RaceIntelligence.Collector.Plugins.Live.Tests.Support;
 using RaceIntelligence.Collector.TestSupport;
+using RaceIntelligence.RaceRoom.Telemetry;
 using Shouldly;
 
 namespace RaceIntelligence.Collector.Plugins.Live.Tests;
 
 /// <summary>
 /// The observer's own job: carrying the session state the live wire needs but the canonical model
-/// does not. A telemetry sample, and an extras document, describe a car — only the session knows
+/// does not. A telemetry sample, and an operating window, describe a car — only the session knows
 /// whose car it is.
 /// </summary>
 public sealed class LiveObserverTests
 {
     private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-08-17T10:00:00Z", null);
 
-    private static (LiveObserver Observer, RecordingLiveOutbox Outbox) Create(TimeSpan? slowChannelInterval = null)
+    private static (LiveObserver Observer, RecordingLiveOutbox Outbox) Create(TimeProvider? clock = null)
     {
         var outbox = new RecordingLiveOutbox();
         var options = Options.Create(new LiveOptions
         {
             BaseUrl = "https://home-server:5444/",
             ApiKey = "key",
-            SlowChannelInterval = slowChannelInterval ?? TimeSpan.FromSeconds(1),
+            SlowChannelInterval = TimeSpan.FromSeconds(1),
         });
 
-        return (new LiveObserver(outbox, options, new FakeTimeProvider(Now)), outbox);
+        return (new LiveObserver(outbox, options, clock ?? new FakeTimeProvider(Now)), outbox);
     }
 
+    /// <summary>Most readings carry no windows, so a slow frame has to use the last ones seen.</summary>
     [Fact]
-    public void The_requested_slow_channel_rate_is_the_configured_one()
+    public async Task Slow_channels_go_out_at_their_own_rate_with_the_last_windows_seen()
     {
-        var (observer, _) = Create(slowChannelInterval: TimeSpan.FromSeconds(2));
+        var clock = new FakeTimeProvider(Now);
+        var (observer, outbox) = Create(clock);
+        var ct = TestContext.Current.CancellationToken;
+        var session = SessionInfoFactory.Create();
+        RaceRoomReading Reading(long sequence, bool withWindows) => new(
+            TelemetrySampleFactory.Create(session.SessionId, sequence),
+            withWindows ? OperatingWindowFactory.Create() : null);
 
-        observer.SlowChannelInterval.ShouldBe(TimeSpan.FromSeconds(2));
+        await observer.OnSessionStartedAsync(session, ct);
+        observer.OnSample(Reading(0, withWindows: true), ct);
+        observer.OnSample(Reading(1, withWindows: false), ct);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        observer.OnSample(Reading(2, withWindows: false), ct);
+
+        outbox.PublishedSlowFrames.Select(frame => frame.Sample.SequenceNumber).ShouldBe([0L, 2L]);
+        outbox.PublishedSlowFrames[1].OperatingWindows.Count.ShouldBe(4);
+
+        await observer.OnSessionStartedAsync(SessionInfoFactory.Create(), ct);
+        observer.OnSample(Reading(3, withWindows: false), ct);
+        outbox.PublishedSlowFrames[^1].OperatingWindows.ShouldBeEmpty("windows belong to the session they were read in");
     }
 
     [Fact]
@@ -45,7 +64,7 @@ public sealed class LiveObserverTests
         var sample = TelemetrySampleFactory.Create(session.SessionId) with { DamageEngine = null };
 
         await observer.OnSessionStartedAsync(session, TestContext.Current.CancellationToken);
-        observer.OnSlowChannels(sample, OperatingWindowFactory.Create());
+        observer.OnSample(new RaceRoomReading(sample, OperatingWindowFactory.Create()), TestContext.Current.CancellationToken);
 
         var published = outbox.PublishedSlowFrames.ShouldHaveSingleItem();
         published.Sample.SessionId.ShouldBe(session.SessionId);
@@ -69,7 +88,7 @@ public sealed class LiveObserverTests
         var session = SessionInfoFactory.Create();
 
         await observer.OnSessionStartedAsync(session, TestContext.Current.CancellationToken);
-        observer.OnSlowChannels(TelemetrySampleFactory.Create(session.SessionId), OperatingWindowFactory.Create());
+        observer.OnSample(new RaceRoomReading(TelemetrySampleFactory.Create(session.SessionId)), TestContext.Current.CancellationToken);
 
         outbox.PublishedSlowFrames.ShouldHaveSingleItem().CapturedAtUtc.ShouldBe(Now);
     }
@@ -86,7 +105,7 @@ public sealed class LiveObserverTests
 
         await observer.OnSessionStartedAsync(session, TestContext.Current.CancellationToken);
         await observer.OnSessionEndedAsync(session.SessionId, Now, TestContext.Current.CancellationToken);
-        observer.OnSlowChannels(TelemetrySampleFactory.Create(session.SessionId), OperatingWindowFactory.Create());
+        observer.OnSample(new RaceRoomReading(TelemetrySampleFactory.Create(session.SessionId)), TestContext.Current.CancellationToken);
 
         outbox.PublishedSlowFrames.ShouldHaveSingleItem().SimDriverId.ShouldBeNull();
     }

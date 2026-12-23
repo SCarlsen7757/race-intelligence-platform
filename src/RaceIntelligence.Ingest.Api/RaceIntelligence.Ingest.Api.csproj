@@ -27,7 +27,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\RaceIntelligence.Ingest.Contracts\RaceIntelligence.Ingest.Contracts.csproj" />
-    <ProjectReference Include="..\RaceIntelligence.Persistence.Core\RaceIntelligence.Persistence.Core.csproj" />
   </ItemGroup>
 
 </Project>

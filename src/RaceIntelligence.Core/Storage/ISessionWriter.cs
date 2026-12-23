@@ -1,4 +1,3 @@
-using System.Text.Json;
 using RaceIntelligence.Core.Sessions;
 
 namespace RaceIntelligence.Core.Storage;
@@ -19,7 +18,7 @@ public interface ISessionWriter
 }
 
 /// <summary>Changes to a stored session. A <see langword="null"/> value leaves the stored one alone.</summary>
-public sealed record SessionUpdate(DateTimeOffset? EndedAtUtc, JsonElement? Extras);
+public sealed record SessionUpdate(DateTimeOffset? EndedAtUtc);
 
 /// <summary>The session was stored by this call.</summary>
 public sealed record SessionCreated;
@@ -36,4 +35,7 @@ public sealed record SessionAlreadyExists;
 /// </remarks>
 public sealed record SessionValueOutOfRange(string Field, int Value, int Minimum, int Maximum);
 
-public union CreateSessionResult(SessionCreated, SessionAlreadyExists, SessionValueOutOfRange);
+/// <summary>Nothing was stored, because this simulator's storage could not read the details.</summary>
+public sealed record InvalidDetails(string Message);
+
+public union CreateSessionResult(SessionCreated, SessionAlreadyExists, SessionValueOutOfRange, InvalidDetails);

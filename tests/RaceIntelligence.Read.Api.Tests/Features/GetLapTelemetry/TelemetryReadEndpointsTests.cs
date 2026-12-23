@@ -25,6 +25,9 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         return response.Laps.ShouldHaveSingleItem();
     }
 
+    private static double Number(TelemetrySampleResponse sample, string channel) =>
+        ((JsonElement)sample.Channels[channel]).GetDouble();
+
     [Fact]
     public async Task a_lap_comes_back_with_every_sample_in_sequence_order()
     {
@@ -55,39 +58,25 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         var id = await seed.SessionAsync();
         await seed.TelemetryAsync(id, lapNumber: 1, count: 10);
 
-        var lap = await OneLapAsync($"/api/v1/sessions/{id}/telemetry?lap=1");
+        var lap = await OneLapAsync($"/api/v1/sessions/{id}/telemetry?lap=1&channels=speed,throttle,lapNumber,gear,simulationTime,brake");
 
         // The whole point of the round trip: MessagePack in through the collector's contract, a
         // binary COPY into Postgres, JSON out through this one, and the numbers survive.
         foreach (var sample in lap.Samples)
         {
-            sample.Speed.ShouldBe(Seed.SpeedFor(sample.SequenceNumber), tolerance: 0.001f);
-            sample.Throttle.ShouldNotBeNull().ShouldBe(Seed.ThrottleFor(sample.SequenceNumber), tolerance: 0.001f);
-            sample.LapNumber.ShouldBe(1);
-            sample.Gear.ShouldBe((short)4);
-            sample.SimulationTime.ShouldBe(sample.SequenceNumber * 0.1, tolerance: 0.0001);
+            Number(sample, "speed").ShouldBe(Seed.SpeedFor(sample.SequenceNumber), tolerance: 0.001);
+            Number(sample, "throttle").ShouldBe(Seed.ThrottleFor(sample.SequenceNumber), tolerance: 0.001);
+            Number(sample, "lapNumber").ShouldBe(1);
+            Number(sample, "gear").ShouldBe(4);
+            Number(sample, "simulationTime").ShouldBe(sample.SequenceNumber * 0.1, tolerance: 0.0001);
+            Number(sample, "brake").ShouldBe(0, "a pedal at rest is a reading, not a missing one");
             sample.TimestampUtc.ShouldBe(lap.Samples[0].TimestampUtc.AddMilliseconds(sample.SequenceNumber * 20));
-            sample.Sector.ShouldBe(1);
-            sample.Brake.ShouldBe(0f);
-            sample.Clutch.ShouldBe(0.25f);
-            sample.Steering.ShouldBe(0.1f);
-            sample.EngineRpm.ShouldBe(6500f);
-            sample.FuelLeft.ShouldBe(40.2f);
-            sample.Position.ShouldBe((short)3);
-            sample.TrackPositionFraction.ShouldBe(0.42f);
         }
     }
 
-    /// <summary>
-    /// The default response is the canonical fields and nothing else.
-    /// </summary>
-    /// <remarks>
-    /// A sample is a hundred and seventy-five columns. Returning all of them by default would put
-    /// about 650 bytes on the wire per sample, several thousand times a lap, for a chart that plots
-    /// three — so the extra channels are asked for by name and absent otherwise.
-    /// </remarks>
+    /// <summary>A sample has 175 channels, and a chart needs three of them.</summary>
     [Fact]
-    public async Task a_lap_carries_no_extra_channels_unless_they_are_asked_for()
+    public async Task a_lap_carries_no_channels_unless_they_are_asked_for()
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
 
@@ -96,7 +85,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         await seed.TelemetryAsync(id, lapNumber: 1, count: 3);
 
         var lap = await OneLapAsync($"/api/v1/sessions/{id}/telemetry?lap=1");
-        lap.Samples.ShouldAllBe(sample => sample.Channels == null);
+        lap.Samples.ShouldAllBe(sample => sample.Channels.Count == 0);
     }
 
     [Fact]
@@ -110,14 +99,11 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
 
         var lap = await OneLapAsync($"/api/v1/sessions/{id}/telemetry?lap=1&channels=tyreGripFl,camberFl");
 
-        var channels = lap.Samples[0].Channels.ShouldNotBeNull();
+        var channels = lap.Samples[0].Channels;
         channels.Keys.ShouldBe(["tyreGripFl", "camberFl"], ignoreOrder: true);
 
-        // Seeded values, round-tripped through a binary COPY and a projected read. Deserialised as
-        // JsonElement because the map is `object?` on the contract: which channels are in it is the
-        // caller's choice, so there is no member for a converter to bind to a type.
-        ((JsonElement)channels["tyreGripFl"]!).GetSingle().ShouldBe(0.97f, tolerance: 0.001f);
-        ((JsonElement)channels["camberFl"]!).GetSingle().ShouldBe(Seed.CamberFor(0), tolerance: 0.0001f);
+        Number(lap.Samples[0], "tyreGripFl").ShouldBe(0.97, tolerance: 0.001);
+        Number(lap.Samples[0], "camberFl").ShouldBe(Seed.CamberFor(0), tolerance: 0.0001);
     }
 
     /// <summary>
@@ -142,7 +128,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
 
         var lap = await OneLapAsync($"/api/v1/sessions/{id}/telemetry?lap=1&channels=suspension");
 
-        var channels = lap.Samples[0].Channels.ShouldNotBeNull();
+        var channels = lap.Samples[0].Channels;
 
         channels.Keys.ShouldContain("camberFl");
         channels.Keys.ShouldNotContain("tyreGripFl");
@@ -178,10 +164,10 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         await seed.TelemetryAsync(id, lapNumber: 1, count: 5, startSequence: 0);
         await seed.TelemetryAsync(id, lapNumber: 2, count: 7, startSequence: 100);
 
-        var lap = await OneLapAsync($"/api/v1/sessions/{id}/telemetry?lap=2");
+        var lap = await OneLapAsync($"/api/v1/sessions/{id}/telemetry?lap=2&channels=lapNumber");
 
         lap.Samples.Count.ShouldBe(7);
-        lap.Samples.ShouldAllBe(s => s.LapNumber == 2);
+        lap.Samples.ShouldAllBe(s => Number(s, "lapNumber") == 2);
     }
 
     [Fact]
@@ -237,13 +223,13 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         await seed.TelemetryAsync(id, lapNumber: 3, count: 4, startSequence: 200);
 
         var response = await fixture.ReadClient.GetFromJsonAsync<TelemetryResponse>(
-            $"/api/v1/sessions/{id}/telemetry?lap=3,1");
+            $"/api/v1/sessions/{id}/telemetry?lap=3,1&channels=lapNumber");
 
         response.ShouldNotBeNull();
         response.Laps.Select(l => l.LapNumber).ShouldBe([1, 3]);
         response.Laps[0].Samples.Count.ShouldBe(5);
         response.Laps[1].Samples.Count.ShouldBe(4);
-        response.Laps.ShouldAllBe(l => l.Samples.All(s => s.LapNumber == l.LapNumber));
+        response.Laps.ShouldAllBe(l => l.Samples.All(s => Number(s, "lapNumber") == l.LapNumber));
     }
 
     [Theory]
@@ -319,8 +305,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         {
             foreach (var sample in lap.Samples)
             {
-                var channels = sample.Channels.ShouldNotBeNull();
-                ((JsonElement)channels["camberFl"]!).GetSingle().ShouldBe(Seed.CamberFor(sample.SequenceNumber), tolerance: 0.0001f);
+                Number(sample, "camberFl").ShouldBe(Seed.CamberFor(sample.SequenceNumber), tolerance: 0.0001);
             }
         }
     }

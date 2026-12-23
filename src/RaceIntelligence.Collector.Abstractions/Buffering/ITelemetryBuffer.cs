@@ -1,14 +1,15 @@
 using RaceIntelligence.Core.Sessions;
-using RaceIntelligence.RaceRoom.Telemetry;
 using RaceIntelligence.Collector.Abstractions.Telemetry;
+using RaceIntelligence.Core.Telemetry;
 
 namespace RaceIntelligence.Collector.Abstractions.Buffering;
 
 /// <summary>One ordered archive stream. Samples pass through without another allocation.</summary>
-public union ArchiveItem(SessionInfo, LapInfo, RaceRoomTelemetrySample, SessionEnded, SlowChannelsUpdated);
+public union ArchiveItem<TSample>(SessionInfo, LapInfo, TSample, SessionEnded)
+    where TSample : class, ITelemetrySample;
 
 /// <summary>
-/// A local queue that sits between an <see cref="ITelemetrySource"/> (or the collector consuming
+/// A local queue that sits between an <see cref="ITelemetrySource{TSample}"/> (or the collector consuming
 /// it) and the background uploader, absorbing bursts and short network outages.
 /// </summary>
 /// <remarks>
@@ -23,7 +24,8 @@ public union ArchiveItem(SessionInfo, LapInfo, RaceRoomTelemetrySample, SessionE
 /// producers or consumers.
 /// </para>
 /// </remarks>
-public interface ITelemetryBuffer : IAsyncDisposable
+public interface ITelemetryBuffer<TSample> : IAsyncDisposable
+    where TSample : class, ITelemetrySample
 {
     /// <summary>
     /// Attempts to enqueue an item. Returns <see langword="false"/> if the item was dropped, in
@@ -40,7 +42,7 @@ public interface ITelemetryBuffer : IAsyncDisposable
     /// pass their stopping token — without it, a blocking implementation cannot be unparked by
     /// anything other than <see cref="Complete"/>.
     /// </remarks>
-    bool TryWrite(ArchiveItem item, CancellationToken cancellationToken = default);
+    bool TryWrite(ArchiveItem<TSample> item, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Waits until an item is available to read, the buffer completes, or
@@ -50,7 +52,7 @@ public interface ITelemetryBuffer : IAsyncDisposable
     ValueTask<bool> WaitToReadAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Attempts to dequeue an item without blocking.</summary>
-    bool TryRead(out ArchiveItem item);
+    bool TryRead(out ArchiveItem<TSample> item);
 
     /// <summary>Signals that no further samples will be written. Readers drain remaining samples and then stop.</summary>
     void Complete();

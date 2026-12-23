@@ -42,11 +42,11 @@ public sealed class ArchiveIsolationTests
             ["Collector:Ingest:BaseUrl"] = "http://localhost/",
         });
         builder.Services.AddSingleton(TimeProvider.System);
-        new IngestPlugin().Register(builder);
+        new IngestPlugin<FakeSample>().Register(builder);
         using var handler = new SlowLapHandler();
         builder.Services.AddHttpClient(nameof(IIngestClient)).ConfigurePrimaryHttpMessageHandler(() => handler);
         using var host = builder.Build();
-        var archive = host.Services.GetRequiredService<IngestObserver>();
+        var archive = host.Services.GetRequiredService<IngestObserver<FakeSample>>();
         var live = new RecordingObserver("live");
         var session = SessionInfoFactory.Create();
         var now = DateTimeOffset.UtcNow;
@@ -58,14 +58,14 @@ public sealed class ArchiveIsolationTests
                 Lap = new LapInfo { SessionId = session.SessionId, LapNumber = 1 },
                 OccurredAtUtc = now,
             },
-            new TelemetrySampleReceived
+            new TelemetrySampleReceived<FakeSample>
             {
-                Sample = TelemetrySampleFactory.Create(session.SessionId, 42),
+                Sample = FakeSample.Create(session.SessionId, 42),
                 OccurredAtUtc = now,
             },
         ]);
-        using var collector = new TelemetryCollectorService(source, [archive], [archive, live], [], [],
-            NullLogger<TelemetryCollectorService>.Instance);
+        using var collector = new TelemetryCollectorService<FakeSample>(source, [archive], [archive, live], [],
+            NullLogger<TelemetryCollectorService<FakeSample>>.Instance);
         await host.StartAsync(ct);
         await collector.StartAsync(ct);
         try

@@ -10,10 +10,8 @@
 /**
  * One stored session, as the picker needs it.
  *
- * `sessionType`, `fuelUsageRate` and `tyreWearRate` are the **simulator's own raw codes**,
- * untranslated — exactly as they arrive over the live socket, and for the same reason. For RaceRoom
- * the rates encode `-1` not available, `0` off, `1`–`4` for 1x–4x. Note `-1` sorts below `0`: "the
- * rate was on" is `> 0`, never "non-zero".
+ * `sessionType` is the **simulator's own raw code**, untranslated — exactly as it arrives over the
+ * live socket, and for the same reason.
  */
 export interface StoredSession {
   readonly sessionId: string;
@@ -27,8 +25,8 @@ export interface StoredSession {
   readonly layoutName?: string;
   readonly carName?: string;
   readonly sessionType: number;
-  readonly fuelUsageRate?: number;
-  readonly tyreWearRate?: number;
+  /** What this simulator reports about a session that others may not. Only its own code reads it. */
+  readonly details?: unknown;
   readonly lapCount: number;
   /** Zero means there is nothing to chart, however many laps were recorded. */
   readonly sampleCount: number;
@@ -42,39 +40,25 @@ export interface StoredSessionPage {
   readonly nextBeforeId?: string;
 }
 
-/** One lap's summary statistics. Speeds are metres per second, as stored. */
+/** One lap's summary. */
 export interface StoredLap {
   readonly lapNumber: number;
   readonly lapTimeMs?: number;
-  readonly fuelUsed?: number;
-  readonly avgSpeed?: number;
-  readonly maxSpeed?: number;
   readonly isValid: boolean;
+  /** As {@link StoredSession.details}, for a lap. */
+  readonly details?: unknown;
 }
 
 /**
  * One telemetry sample.
  *
- * Canonical channels only — a simulator's promoted columns are not on this wire. See the C#
- * contract for why that is structural rather than an omission.
+ * `channels` holds what the request named, and nothing else: which channels exist is up to the
+ * simulator. One it did not report is absent.
  */
 export interface StoredSample {
   readonly sequenceNumber: number;
   readonly timestampUtc: string;
-  readonly simulationTime: number;
-  readonly lapNumber: number;
-  readonly sector: number;
-  /** Metres per second. */
-  readonly speed: number;
-  readonly throttle?: number;
-  readonly brake?: number;
-  readonly clutch?: number;
-  readonly steering: number;
-  readonly gear?: number;
-  readonly engineRpm: number;
-  readonly fuelLeft: number;
-  readonly position?: number;
-  readonly trackPositionFraction?: number;
+  readonly channels: Readonly<Record<string, number | boolean | string>>;
 }
 
 /** The samples recorded for one lap, in capture order. */

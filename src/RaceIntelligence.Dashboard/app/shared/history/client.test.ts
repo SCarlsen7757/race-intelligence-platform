@@ -9,6 +9,8 @@ import {
 } from './client';
 import { stubFetch, type FetchStub } from '../../testing/stubFetch';
 
+const CHANNELS = ['throttle', 'brake'];
+
 describe('the read API client', () => {
   let stub: FetchStub | null = null;
 
@@ -62,12 +64,12 @@ describe('the read API client', () => {
 
   it('asks for the laps it was given, keyed back by lap', async () => {
     stub = stubFetch({
-      '/api/v1/sessions/abc/telemetry?lap=3': {
+      '/api/v1/sessions/abc/telemetry?lap=3&channels=throttle,brake': {
         body: { sessionId: 'abc', laps: [{ lapNumber: 3, samples: [] }] },
       },
     });
 
-    const telemetry = await fetchLapTelemetry('abc', 3);
+    const telemetry = await fetchLapTelemetry('abc', 3, CHANNELS);
 
     expect(telemetry).toEqual({ lapNumber: 3, samples: [] });
   });
@@ -85,9 +87,9 @@ describe('the read API client', () => {
     },
     { sessionId: 'abc', laps: [{ lapNumber: 3 }] },
   ])('rejects mismatched telemetry %o', async (body) => {
-    stub = stubFetch({ '/api/v1/sessions/abc/telemetry?lap=3': { body } });
+    stub = stubFetch({ '/api/v1/sessions/abc/telemetry?lap=3&channels=throttle,brake': { body } });
 
-    await expect(fetchLapTelemetry('abc', 3)).rejects.toThrow(/telemetry/i);
+    await expect(fetchLapTelemetry('abc', 3, CHANNELS)).rejects.toThrow(/telemetry/i);
   });
 
   it('passes cancellation through the single-lap wrapper', async () => {
@@ -98,7 +100,7 @@ describe('the read API client', () => {
       throw new Error('Missing cancellation');
     });
     try {
-      await expect(fetchLapTelemetry('abc', 3, controller.signal)).rejects.toMatchObject({
+      await expect(fetchLapTelemetry('abc', 3, CHANNELS, controller.signal)).rejects.toMatchObject({
         name: 'AbortError',
       });
     } finally {
@@ -108,7 +110,7 @@ describe('the read API client', () => {
 
   it('spells several laps as one comma-separated request', async () => {
     stub = stubFetch({
-      '/api/v1/sessions/abc/telemetry?lap=3,5': {
+      '/api/v1/sessions/abc/telemetry?lap=3,5&channels=throttle,brake': {
         body: {
           sessionId: 'abc',
           laps: [
@@ -120,15 +122,17 @@ describe('the read API client', () => {
     });
 
     // One round trip, so an overlay cannot have its laps arrive out of step.
-    const telemetry = await fetchLapsTelemetry('abc', [3, 5]);
+    const telemetry = await fetchLapsTelemetry('abc', [3, 5], CHANNELS);
 
-    expect(stub.requested).toEqual(['/api/v1/sessions/abc/telemetry?lap=3,5']);
+    expect(stub.requested).toEqual([
+      '/api/v1/sessions/abc/telemetry?lap=3,5&channels=throttle,brake',
+    ]);
     expect(telemetry.laps.map((lap) => lap.lapNumber)).toEqual([3, 5]);
   });
 
   it('surfaces the problem detail rather than a generic failure', async () => {
     stub = stubFetch({
-      '/api/v1/sessions/abc/telemetry?lap=3': {
+      '/api/v1/sessions/abc/telemetry?lap=3&channels=throttle,brake': {
         status: 400,
         body: {
           detail: 'Lap 3 holds 41000 samples; this endpoint serves at most 36000 for one lap.',
@@ -138,7 +142,7 @@ describe('the read API client', () => {
 
     // The server writes these to be shown. Replacing them with "request failed" throws away the
     // only sentence that explains what to do next.
-    await expect(fetchLapTelemetry('abc', 3)).rejects.toThrow(/41000 samples/);
+    await expect(fetchLapTelemetry('abc', 3, CHANNELS)).rejects.toThrow(/41000 samples/);
   });
 
   it('marks a 404 so a caller can tell "no such session" from "service down"', async () => {

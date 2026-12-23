@@ -26,10 +26,6 @@ public class RaceRoomTelemetrySourceStandingsTests
         // Read the field on every poll, so a test does not have to wait out a rate limit to see
         // the next snapshot. The default rate is a bandwidth decision, not a behavioural one.
         StandingsInterval = TimeSpan.Zero,
-
-        // Off: this suite is about when standings are and are not emitted, and its walk over the
-        // stream tolerates only samples in between. Extras have their own suite.
-        SlowChannelInterval = Timeout.InfiniteTimeSpan,
     };
 
     private static R3EDriverData[] Field() =>
@@ -58,12 +54,12 @@ public class RaceRoomTelemetrySourceStandingsTests
             .BuildBytes();
 
     /// <summary>Advances until the next event of the requested type, tolerating samples in between.</summary>
-    private static async Task<TEvent> NextSkippingSamplesAsync<TEvent>(IAsyncEnumerator<TelemetryEvent> enumerator)
-        where TEvent : TelemetryEvent
+    private static async Task<TEvent> NextSkippingSamplesAsync<TEvent>(IAsyncEnumerator<TelemetryEvent<RaceRoomReading>> enumerator)
+        where TEvent : class
     {
         while (await enumerator.MoveNextAsync())
         {
-            if (enumerator.Current is TEvent match)
+            if (enumerator.Current.Value is TEvent match)
             {
                 return match;
             }
@@ -129,11 +125,11 @@ public class RaceRoomTelemetrySourceStandingsTests
         {
             (await enumerator.MoveNextAsync()).ShouldBeTrue("the stream ended before the session resumed.");
 
-            enumerator.Current.ShouldNotBeOfType<StandingsUpdated>(
+            enumerator.Current.Value.ShouldNotBeOfType<StandingsUpdated>(
                 "no standings may be published while the session is suspended — a frozen menu frame "
                 + "describes the moment the driver pressed escape, not the moment it was read.");
 
-            if (enumerator.Current is ConnectionStateChanged transition)
+            if (enumerator.Current.Value is ConnectionStateChanged transition)
             {
                 resumed = transition;
                 break;
@@ -207,12 +203,12 @@ public class RaceRoomTelemetrySourceStandingsTests
     /// way. A completed lap is the marker for "the state machine has run a good many ticks", which
     /// is what makes the absence of standings meaningful rather than merely early.
     /// </summary>
-    private static async Task AssertNoStandingsBeforeLapCompletesAsync(IAsyncEnumerator<TelemetryEvent> enumerator)
+    private static async Task AssertNoStandingsBeforeLapCompletesAsync(IAsyncEnumerator<TelemetryEvent<RaceRoomReading>> enumerator)
     {
         while (await enumerator.MoveNextAsync())
         {
-            enumerator.Current.ShouldNotBeOfType<StandingsUpdated>();
-            if (enumerator.Current is LapCompleted)
+            enumerator.Current.Value.ShouldNotBeOfType<StandingsUpdated>();
+            if (enumerator.Current.Value is LapCompleted)
             {
                 return;
             }

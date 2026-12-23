@@ -128,15 +128,51 @@ public sealed class FeatureBoundaryTests
             call.ArgumentList.Arguments is [{ Expression: LiteralExpressionSyntax }, _, ..]);
 
     [Theory]
-    [InlineData("Read.Api", "Persistence.RaceRoom")]
-    [InlineData("Ingest.Api", "Persistence.RaceRoom")]
+    [InlineData("Read.Api", "Persistence.Core")]
+    [InlineData("Ingest.Api", "Persistence.Core")]
     [InlineData("Strategy", "Analysis")]
-    public void Consumers_depend_on_contracts_instead_of_implementations(string consumer, string implementation)
+    public void Consumers_depend_on_contracts_instead_of_implementations(string consumer, string implementation) =>
+        ReferencesOf($"RaceIntelligence.{consumer}").ShouldNotContain($"RaceIntelligence.{implementation}");
+
+    /// <summary>
+    /// A project that serves every simulator may not reach one of them, not even through another
+    /// project. Otherwise that simulator's telemetry turns into something every other one has to fake.
+    /// </summary>
+    [Fact]
+    public void Only_a_simulators_own_projects_reference_it()
     {
-        var name = $"RaceIntelligence.{consumer}";
-        var project = XDocument.Load(Path.Combine(Source, name, $"{name}.csproj"));
-        var references = project.Descendants("ProjectReference")
-            .Select(reference => (string)reference.Attribute("Include")!);
-        references.ShouldNotContain(path => path.EndsWith($"RaceIntelligence.{implementation}.csproj", StringComparison.Ordinal));
+        // The live path still carries RaceRoom's types.
+        string[] pending = ["RaceIntelligence.Collector.Plugins.Live", "RaceIntelligence.Live.Contracts", "RaceIntelligence.Web"];
+
+        var offenders = Directory.EnumerateDirectories(Source, "RaceIntelligence.*")
+            .Select(directory => Path.GetFileName(directory)!)
+            .Where(project => File.Exists(ProjectFile(project)))
+            // AppHost starts every simulator's services, so it is the one shared project that names them.
+            .Where(project => !project.Contains("RaceRoom", StringComparison.Ordinal) && project != "RaceIntelligence.AppHost")
+            .Where(project => ReferencesOf(project).Any(reference => reference.Contains("RaceRoom", StringComparison.Ordinal)));
+
+        offenders.ShouldBe(pending, ignoreOrder: true);
     }
+
+    /// <summary>Everything a project references, directly or through another project.</summary>
+    private static HashSet<string> ReferencesOf(string project)
+    {
+        HashSet<string> found = [];
+        Queue<string> unread = new([project]);
+        while (unread.TryDequeue(out var next))
+        {
+            foreach (var reference in XDocument.Load(ProjectFile(next)).Descendants("ProjectReference"))
+            {
+                var name = Path.GetFileNameWithoutExtension(((string)reference.Attribute("Include")!).Replace('\\', '/'));
+                if (found.Add(name))
+                {
+                    unread.Enqueue(name);
+                }
+            }
+        }
+
+        return found;
+    }
+
+    private static string ProjectFile(string project) => Path.Combine(Source, project, $"{project}.csproj");
 }

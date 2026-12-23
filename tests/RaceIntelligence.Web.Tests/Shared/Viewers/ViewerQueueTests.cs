@@ -1,3 +1,4 @@
+using RaceIntelligence.Collector.Plugins.Live.Tests.Support;
 using RaceIntelligence.Collector.TestSupport;
 using RaceIntelligence.Live.Contracts.View;
 using RaceIntelligence.Web.Shared;

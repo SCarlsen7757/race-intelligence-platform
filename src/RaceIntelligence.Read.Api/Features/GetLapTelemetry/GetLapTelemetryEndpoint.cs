@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
 using RaceIntelligence.Core.Storage;
-using RaceIntelligence.Persistence.Core.Repositories;
 using RaceIntelligence.Read.Api.Shared;
 
 namespace RaceIntelligence.Read.Api.Features.GetLapTelemetry;
@@ -43,12 +42,14 @@ internal static class GetLapTelemetryEndpoint
             return ProblemResults.SessionNotFound(id);
         }
 
-        var result = await new TelemetryReadService(telemetry).ReadAsync(id, laps, requested, ct).ConfigureAwait(false);
+        var result = await telemetry
+            .ReadLapsAsync(id, laps, requested, TelemetryLimits.MaxSamplesPerLap, ct)
+            .ConfigureAwait(false);
         return result switch
         {
-            TelemetryReadResult.Missing missing => LapsNotFound(id, missing.Laps),
-            TelemetryReadResult.Oversized large => LapTooLarge(large.Lap, large.Count, TelemetryLimits.MaxSamplesPerLap),
-            TelemetryReadResult.Success success => Results.Ok(success.Response),
+            LapsNotSampled missing => LapsNotFound(id, missing.LapNumbers),
+            LapTooLarge large => LapTooLargeToRead(large.LapNumber, large.SampleCount, TelemetryLimits.MaxSamplesPerLap),
+            LapsRead read => Results.Ok(TelemetryResponse.From(id, read.Laps)),
         };
     }
 
@@ -69,7 +70,7 @@ internal static class GetLapTelemetryEndpoint
     /// silently returning the first N would put a chart on screen that is missing its end with
     /// nothing to say so.
     /// </remarks>
-    private static IResult LapTooLarge(int lapNumber, int count, int maximum) => Results.Problem(
+    private static IResult LapTooLargeToRead(int lapNumber, int count, int maximum) => Results.Problem(
         statusCode: StatusCodes.Status400BadRequest,
         title: "Lap too large to read",
         detail: $"Lap {lapNumber} holds {count} samples; this endpoint serves at most {maximum} for one lap.");

@@ -153,10 +153,6 @@ namespace RaceIntelligence.Persistence.RaceRoom.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("lap_number");
 
-                    b.Property<float?>("AvgSpeed")
-                        .HasColumnType("real")
-                        .HasColumnName("avg_speed");
-
                     b.Property<float?>("FuelUsed")
                         .HasColumnType("real")
                         .HasColumnName("fuel_used");
@@ -168,10 +164,6 @@ namespace RaceIntelligence.Persistence.RaceRoom.Migrations
                     b.Property<TimeSpan?>("LapTime")
                         .HasColumnType("interval")
                         .HasColumnName("lap_time");
-
-                    b.Property<float?>("MaxSpeed")
-                        .HasColumnType("real")
-                        .HasColumnName("max_speed");
 
                     b.Property<float?>("QualityScore")
                         .HasColumnType("real")
@@ -215,6 +207,10 @@ namespace RaceIntelligence.Persistence.RaceRoom.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("car_id");
 
+                    b.Property<string>("Details")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("details");
+
                     b.Property<Guid?>("DriverId")
                         .HasColumnType("uuid")
                         .HasColumnName("driver_id");
@@ -222,11 +218,6 @@ namespace RaceIntelligence.Persistence.RaceRoom.Migrations
                     b.Property<DateTimeOffset?>("EndedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ended_at");
-
-                    b.Property<string>("Extras")
-                        .IsRequired()
-                        .HasColumnType("jsonb")
-                        .HasColumnName("extras");
 
                     b.Property<short?>("FuelUsageRate")
                         .HasColumnType("smallint")

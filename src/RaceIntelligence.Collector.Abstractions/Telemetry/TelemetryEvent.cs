@@ -1,9 +1,9 @@
-using RaceIntelligence.RaceRoom.Telemetry;
 using RaceIntelligence.Core.Sessions;
+using RaceIntelligence.Core.Telemetry;
 
 namespace RaceIntelligence.Collector.Abstractions.Telemetry;
 
-/// <summary>The connectivity state of an <see cref="ITelemetrySource"/>.</summary>
+/// <summary>The connectivity state of an <see cref="ITelemetrySource{TSample}"/>.</summary>
 public enum ConnectionState
 {
     /// <summary>No connection has been attempted, or a previous connection was cleanly closed.</summary>
@@ -31,7 +31,7 @@ public enum ConnectionState
     /// was open.
     /// </para>
     /// <para>
-    /// No <see cref="TelemetrySampleReceived"/> is emitted while suspended. A paused simulator
+    /// No <see cref="TelemetrySampleReceived{TSample}"/> is emitted while suspended. A paused simulator
     /// republishes the same frame indefinitely, so sampling it would store thousands of identical
     /// rows describing a car that is not moving.
     /// </para>
@@ -49,82 +49,70 @@ public enum ConnectionState
     Faulted,
 }
 
-/// <summary>
-/// Base type for every event an <see cref="ITelemetrySource"/> can emit.
-/// </summary>
-public closed record TelemetryEvent
-{
-    /// <summary>UTC time the event occurred, as observed by the source/connector.</summary>
-    public required DateTimeOffset OccurredAtUtc { get; init; }
-}
+/// <summary>Everything an <see cref="ITelemetrySource{TSample}"/> can emit.</summary>
+/// <remarks>Each case carries <c>OccurredAtUtc</c>, the time the source observed it.</remarks>
+public union TelemetryEvent<TSample>(
+    SessionStarted,
+    TelemetrySampleReceived<TSample>,
+    StandingsUpdated,
+    LapCompleted,
+    SessionEnded,
+    ConnectionStateChanged)
+    where TSample : class, ITelemetrySample;
 
 /// <summary>Raised when a new session begins.</summary>
-public sealed record SessionStarted : TelemetryEvent
+public sealed record SessionStarted
 {
+    public required DateTimeOffset OccurredAtUtc { get; init; }
+
     public required SessionInfo Session { get; init; }
 }
 
 /// <summary>Raised for every telemetry sample captured during a session.</summary>
-public sealed record TelemetrySampleReceived : TelemetryEvent
+public sealed record TelemetrySampleReceived<TSample>
+    where TSample : class, ITelemetrySample
 {
-    public required RaceRoomTelemetrySample Sample { get; init; }
+    public required DateTimeOffset OccurredAtUtc { get; init; }
+
+    public required TSample Sample { get; init; }
 }
 
 /// <summary>Raised when the simulator's view of the whole field is re-read.</summary>
 /// <remarks>
-/// Emitted at its own cadence, independent of <see cref="TelemetrySampleReceived"/>: the field's
-/// scoring data changes far more slowly than a car's control inputs, and re-reading it is
+/// Emitted at its own cadence, independent of <see cref="TelemetrySampleReceived{TSample}"/>: the
+/// field's scoring data changes far more slowly than a car's control inputs, and re-reading it is
 /// comparatively expensive. Like samples, it is not emitted while
 /// <see cref="ConnectionState.SessionSuspended"/> — a frozen frame's standings describe the moment
 /// the driver opened the menu, not the moment they are read.
 /// </remarks>
-public sealed record StandingsUpdated : TelemetryEvent
+public sealed record StandingsUpdated
 {
+    public required DateTimeOffset OccurredAtUtc { get; init; }
+
     public required SessionStandings Standings { get; init; }
 }
 
-/// <summary>
-/// Raised when the local car's slow-moving channels are re-published, at their own slow cadence.
-/// </summary>
-/// <remarks>
-/// <para>
-/// The same sample a <see cref="TelemetrySampleReceived"/> already carries, emitted separately so a
-/// consumer that wants damage or push-to-pass can have it without being handed sixty samples a
-/// second to find it in. The archive path reads them off every sample, where they belong to a row;
-/// anything watching them live reads them here, where they arrive about once a second.
-/// </para>
-/// <para>
-/// Not emitted while <see cref="ConnectionState.SessionSuspended"/>, for the same reason samples and
-/// standings are not: a paused simulator republishes the same frame indefinitely.
-/// </para>
-/// </remarks>
-public sealed record SlowChannelsUpdated : TelemetryEvent
-{
-    /// <summary>The sample the slow channels were read from.</summary>
-    public required RaceRoomTelemetrySample Sample { get; init; }
-
-    /// <summary>
-    /// The tyre and brake temperature bands in force, one per corner. Constant for a compound, so
-    /// they ride here rather than on every sample — see <see cref="OperatingWindow"/>.
-    /// </summary>
-    public required IReadOnlyList<OperatingWindow> OperatingWindows { get; init; }
-}
-
 /// <summary>Raised when a lap completes.</summary>
-public sealed record LapCompleted : TelemetryEvent
+public sealed record LapCompleted
 {
+    public required DateTimeOffset OccurredAtUtc { get; init; }
+
     public required LapInfo Lap { get; init; }
 }
 
 /// <summary>Raised when a session ends.</summary>
-public sealed record SessionEnded : TelemetryEvent
+public sealed record SessionEnded
 {
+    public required DateTimeOffset OccurredAtUtc { get; init; }
+
     public required Guid SessionId { get; init; }
 }
 
 /// <summary>Raised whenever the source's <see cref="ConnectionState"/> changes.</summary>
-public sealed record ConnectionStateChanged : TelemetryEvent
+public sealed record ConnectionStateChanged
 {
+    public required DateTimeOffset OccurredAtUtc { get; init; }
+
     public required ConnectionState State { get; init; }
 
     /// <summary>An optional human-readable explanation (e.g. an error message when transitioning to <see cref="Telemetry.ConnectionState.Faulted"/>).</summary>

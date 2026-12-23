@@ -9,7 +9,7 @@ namespace RaceIntelligence.Connectors.RaceRoom.Tests;
 /// <summary>
 /// Drives the real <see cref="RaceRoomTelemetrySource"/> through a scripted sequence of raw
 /// snapshots via <see cref="FakeSharedMemoryView"/> and asserts the exact emitted
-/// <see cref="TelemetryEvent"/> sequence. These are the most important behavioral tests in this
+/// <see cref="TelemetryEvent{TSample}"/> sequence. These are the most important behavioral tests in this
 /// project: the layout/mapper tests only prove individual fields translate correctly, but the
 /// state machine is what turns a stream of polls into session/lap/connection lifecycle events.
 /// </summary>
@@ -31,39 +31,33 @@ public class RaceRoomTelemetrySourceStateMachineTests
         // otherwise spend the debounce window on every session start; the debounce has its own
         // test below.
         SessionStartDebounce = TimeSpan.Zero,
-
-        // Off, because these tests assert the exact event sequence and extras are not part of the
-        // session lifecycle they describe. Weakening the assertions to tolerate a third event type
-        // would cost the divergence detection that makes this suite worth having; the extras
-        // channel has its own suite in RaceRoomTelemetrySourceExtrasTests.
-        SlowChannelInterval = Timeout.InfiniteTimeSpan,
     };
 
     /// <summary>Advances the enumerator once and asserts the event produced is of the expected type.</summary>
-    private static async Task<TEvent> NextAsync<TEvent>(IAsyncEnumerator<TelemetryEvent> enumerator)
-        where TEvent : TelemetryEvent
+    private static async Task<TEvent> NextAsync<TEvent>(IAsyncEnumerator<TelemetryEvent<RaceRoomReading>> enumerator)
+        where TEvent : class
     {
         bool moved = await enumerator.MoveNextAsync();
         moved.ShouldBeTrue("expected another TelemetryEvent but the stream ended -- the state machine likely hung, diverged, or the test's CancellationToken expired.");
-        return enumerator.Current.ShouldBeOfType<TEvent>();
+        return enumerator.Current.Value.ShouldBeOfType<TEvent>();
     }
 
     /// <summary>
     /// Advances until the next event of <typeparamref name="TEvent"/>, skipping over the steady
-    /// stream of <see cref="TelemetrySampleReceived"/> a live poll loop produces in between. Any
+    /// stream of telemetry samples a live poll loop produces in between. Any
     /// other event type is a divergence and fails the test.
     /// </summary>
-    private static async Task<TEvent> NextSkippingSamplesAsync<TEvent>(IAsyncEnumerator<TelemetryEvent> enumerator)
-        where TEvent : TelemetryEvent
+    private static async Task<TEvent> NextSkippingSamplesAsync<TEvent>(IAsyncEnumerator<TelemetryEvent<RaceRoomReading>> enumerator)
+        where TEvent : class
     {
         while (await enumerator.MoveNextAsync())
         {
-            if (enumerator.Current is TEvent match)
+            if (enumerator.Current.Value is TEvent match)
             {
                 return match;
             }
 
-            enumerator.Current.ShouldBeOfType<TelemetrySampleReceived>(
+            enumerator.Current.Value.ShouldBeOfType<TelemetrySampleReceived<RaceRoomReading>>(
                 $"only telemetry samples may appear before the expected {typeof(TEvent).Name}.");
         }
 
@@ -102,7 +96,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
         sessionStarted.Session.LayoutName.ShouldBe("Test Layout");
         Guid sessionId = sessionStarted.Session.SessionId;
 
-        var firstSample = await NextAsync<TelemetrySampleReceived>(enumerator);
+        var firstSample = await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
         firstSample.Sample.SessionId.ShouldBe(sessionId);
         firstSample.Sample.SequenceNumber.ShouldBe(0L);
 
@@ -118,7 +112,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
                 .Build()
                 .ToBytes());
 
-            var sample = await NextAsync<TelemetrySampleReceived>(enumerator);
+            var sample = await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
             sample.Sample.SessionId.ShouldBe(sessionId);
             sample.Sample.SequenceNumber.ShouldBe((long)i);
         }
@@ -132,7 +126,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
             .Build()
             .ToBytes());
 
-        var sampleWithLap = await NextAsync<TelemetrySampleReceived>(enumerator);
+        var sampleWithLap = await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
         sampleWithLap.Sample.SequenceNumber.ShouldBe(4L);
 
         var lapCompleted = await NextAsync<LapCompleted>(enumerator);
@@ -191,7 +185,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
         var started = await NextAsync<SessionStarted>(enumerator);
         Guid sessionId = started.Session.SessionId;
 
-        var firstSample = await NextAsync<TelemetrySampleReceived>(enumerator);
+        var firstSample = await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
         firstSample.Sample.SequenceNumber.ShouldBe(0L);
 
         // The driver presses ESC. Everything else about the frame still describes the session.
@@ -221,7 +215,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
             ConnectionState.InSession,
             "leaving a menu must resume the suspended session, not start a new one.");
 
-        var afterResume = await NextAsync<TelemetrySampleReceived>(enumerator);
+        var afterResume = await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
         afterResume.Sample.SessionId.ShouldBe(sessionId, "the resumed session must keep its id.");
         afterResume.Sample.SequenceNumber.ShouldBe(1L, "sequence numbering must continue across a suspension, not restart.");
 
@@ -261,7 +255,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
         var started = await NextAsync<SessionStarted>(enumerator);
         Guid sessionId = started.Session.SessionId;
 
-        var firstSample = await NextAsync<TelemetrySampleReceived>(enumerator);
+        var firstSample = await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
         firstSample.Sample.SequenceNumber.ShouldBe(0L);
 
         // The driver watches a replay. The frame still looks like an on-track race session in every
@@ -294,7 +288,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
             ConnectionState.InSession,
             "leaving a replay must resume the suspended session, not start a new one.");
 
-        var afterResume = await NextAsync<TelemetrySampleReceived>(enumerator);
+        var afterResume = await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
         afterResume.Sample.SessionId.ShouldBe(sessionId, "the resumed session must keep its id.");
         afterResume.Sample.SequenceNumber.ShouldBe(
             1L,
@@ -329,7 +323,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
 
         await NextAsync<ConnectionStateChanged>(enumerator); // -> InSession
         await NextAsync<SessionStarted>(enumerator);
-        await NextAsync<TelemetrySampleReceived>(enumerator);
+        await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
 
         // game_paused rather than a menu: the other way a frame stops describing a moving car.
         view.SetFrame(new R3ESharedRawBuilder()
@@ -382,7 +376,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
 
         await NextAsync<ConnectionStateChanged>(enumerator); // -> InSession
         var started = await NextAsync<SessionStarted>(enumerator);
-        await NextAsync<TelemetrySampleReceived>(enumerator);
+        await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
 
         view.SetFrame(new R3ESharedRawBuilder()
             .InRaceSession("Track", "Layout")
@@ -435,7 +429,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
 
         await NextAsync<ConnectionStateChanged>(enumerator); // -> InSession
         var first = await NextAsync<SessionStarted>(enumerator);
-        await NextAsync<TelemetrySampleReceived>(enumerator);
+        await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
 
         // Same track, same layout, same type, higher tick count -- only the iteration moves on.
         view.SetFrame(new R3ESharedRawBuilder()
@@ -527,7 +521,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
 
         await NextAsync<ConnectionStateChanged>(enumerator); // -> InSession
         var started = await NextAsync<SessionStarted>(enumerator);
-        await NextAsync<TelemetrySampleReceived>(enumerator);
+        await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
 
         view.SetFrame(new R3ESharedRawBuilder().InMenus().Build().ToBytes());
 
@@ -564,7 +558,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
         var firstSession = await NextAsync<SessionStarted>(enumerator);
         Guid firstSessionId = firstSession.Session.SessionId;
 
-        var firstSample = await NextAsync<TelemetrySampleReceived>(enumerator);
+        var firstSample = await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
         firstSample.Sample.SequenceNumber.ShouldBe(0L);
 
         // Advance one more tick so the sequence number is off zero before the restart.
@@ -574,7 +568,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
             .Build()
             .ToBytes());
 
-        var secondSample = await NextAsync<TelemetrySampleReceived>(enumerator);
+        var secondSample = await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
         secondSample.Sample.SequenceNumber.ShouldBe(1L);
 
         // Same (track, layout, session type) tuple, but game_simulation_ticks regresses -- this is
@@ -597,7 +591,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
         var newSession = await NextAsync<SessionStarted>(enumerator);
         newSession.Session.SessionId.ShouldNotBe(firstSessionId, "a restarted session must be assigned a brand new SessionId.");
 
-        var newSample = await NextAsync<TelemetrySampleReceived>(enumerator);
+        var newSample = await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
         newSample.Sample.SessionId.ShouldBe(newSession.Session.SessionId);
         newSample.Sample.SequenceNumber.ShouldBe(0L, "sequence numbers must reset to the same base for the new session.");
     }
@@ -622,7 +616,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
 
         await NextAsync<ConnectionStateChanged>(enumerator); // -> InSession
         var session = await NextAsync<SessionStarted>(enumerator);
-        await NextAsync<TelemetrySampleReceived>(enumerator); // first sample
+        await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator); // first sample
 
         // Simulate the game process disappearing mid-session.
         view.Invalidate();
@@ -659,7 +653,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
 
         await NextAsync<ConnectionStateChanged>(enumerator); // -> InSession
         await NextAsync<SessionStarted>(enumerator);
-        await NextAsync<TelemetrySampleReceived>(enumerator);
+        await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
 
         // Three laps completed between two observations, with only the newest one's timings
         // available in the snapshot (lap_time_previous_self always describes the most recent lap).
@@ -675,7 +669,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
             .Build()
             .ToBytes());
 
-        await NextAsync<TelemetrySampleReceived>(enumerator);
+        await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
 
         var first = await NextAsync<LapCompleted>(enumerator);
         var second = await NextAsync<LapCompleted>(enumerator);
@@ -727,14 +721,14 @@ public class RaceRoomTelemetrySourceStateMachineTests
 
         await NextAsync<ConnectionStateChanged>(enumerator); // -> InSession
         await NextAsync<SessionStarted>(enumerator);
-        (await NextAsync<TelemetrySampleReceived>(enumerator)).Sample.Speed.ShouldBe(10f);
+        (await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator)).Sample.Sample.Speed.ShouldBe(10f);
 
         // The next poll copies the stale frame, but the "game" swaps in the fresh one before the
         // consistency re-read lands -- the classic torn read.
         view.RewriteAfterNextRead(freshFrame);
 
-        var next = await NextAsync<TelemetrySampleReceived>(enumerator);
-        next.Sample.Speed.ShouldBe(
+        var next = await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
+        next.Sample.Sample.Speed.ShouldBe(
             99f,
             "the torn snapshot must be discarded; the next sample published must come from a whole frame.");
     }
@@ -774,7 +768,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
 
         await NextAsync<ConnectionStateChanged>(enumerator); // -> InSession
         var session = await NextAsync<SessionStarted>(enumerator);
-        await NextAsync<TelemetrySampleReceived>(enumerator); // first sample
+        await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator); // first sample
 
         // The "game" now exits: the frame is never updated again, so game_simulation_ticks stays
         // pinned at 1234 while the view happily keeps serving it.

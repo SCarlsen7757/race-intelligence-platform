@@ -143,7 +143,7 @@ namespace RaceIntelligence.Persistence.RaceRoom.Migrations
                     tyre_wear_rate = table.Column<short>(type: "smallint", nullable: true),
                     capabilities = table.Column<long>(type: "bigint", nullable: false),
                     schema_version = table.Column<int>(type: "integer", nullable: false),
-                    extras = table.Column<string>(type: "jsonb", nullable: false),
+                    details = table.Column<string>(type: "jsonb", nullable: true),
                     started_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     ended_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
                 },
@@ -184,8 +184,6 @@ namespace RaceIntelligence.Persistence.RaceRoom.Migrations
                     lap_number = table.Column<int>(type: "integer", nullable: false),
                     lap_time = table.Column<TimeSpan>(type: "interval", nullable: true),
                     fuel_used = table.Column<float>(type: "real", nullable: true),
-                    avg_speed = table.Column<float>(type: "real", nullable: true),
-                    max_speed = table.Column<float>(type: "real", nullable: true),
                     quality_score = table.Column<float>(type: "real", nullable: true),
                     is_valid = table.Column<bool>(type: "boolean", nullable: false)
                 },

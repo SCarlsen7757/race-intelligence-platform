@@ -128,23 +128,27 @@ export function fetchSampledLapNumbers(sessionId: string, signal?: AbortSignal):
   return getJson<number[]>(`/api/v1/sessions/${sessionId}/telemetry/laps`, signal);
 }
 
-/** Requests one CSV list. The service returns distinct laps in ascending order. */
+/** Reads the named channels for several laps. The service returns distinct laps in ascending order. */
 export function fetchLapsTelemetry(
   sessionId: string,
   lapNumbers: readonly number[],
+  channels: readonly string[],
   signal?: AbortSignal,
 ): Promise<StoredTelemetry> {
-  const laps = lapNumbers.join(',');
-  return getJson<StoredTelemetry>(`/api/v1/sessions/${sessionId}/telemetry?lap=${laps}`, signal);
+  return getJson<StoredTelemetry>(
+    `/api/v1/sessions/${sessionId}/telemetry?lap=${lapNumbers.join(',')}&channels=${channels.join(',')}`,
+    signal,
+  );
 }
 
 /** The chart must never label a different lap with the selected number. */
 export async function fetchLapTelemetry(
   sessionId: string,
   lapNumber: number,
+  channels: readonly string[],
   signal?: AbortSignal,
 ): Promise<StoredLapSamples> {
-  const result = await fetchLapsTelemetry(sessionId, [lapNumber], signal);
+  const result = await fetchLapsTelemetry(sessionId, [lapNumber], channels, signal);
   const lap = result?.laps?.[0];
   if (
     result?.sessionId?.toLowerCase() !== sessionId.toLowerCase() ||

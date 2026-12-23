@@ -45,7 +45,7 @@ internal static class DtoFactory
         CarName: "Test GT3 Car",
         CarClassName: "GT3",
         ManufacturerName: "Acme Motors",
-        ExtrasJson: null);
+        Details: null);
 
     /// <summary>A minimal, complete sample for <paramref name="sessionId"/> at <paramref name="sequenceNumber"/>.</summary>
     /// <remarks>
@@ -53,7 +53,7 @@ internal static class DtoFactory
     /// channel is <see langword="null"/> — the same thing it means everywhere else. Filling all
     /// hundred and seventy-five would assert a shape rather than supply a sample.
     /// </remarks>
-    public static RaceRoomTelemetrySample TelemetrySample(Guid sessionId, long sequenceNumber, DateTimeOffset? timestamp = null) => new()
+    public static RaceRoomReading TelemetrySample(Guid sessionId, long sequenceNumber, DateTimeOffset? timestamp = null) => new(new RaceRoomTelemetrySample
     {
         SessionId = sessionId,
         SequenceNumber = sequenceNumber,
@@ -99,13 +99,13 @@ internal static class DtoFactory
         TyreTempRrInner = 85f,
         TyreTempRrMiddle = 90f,
         TyreTempRrOuter = 88f,
-    };
+    });
 
     /// <summary>Builds <paramref name="count"/> sequential telemetry samples starting at <paramref name="startSequence"/>.</summary>
-    public static IReadOnlyList<RaceRoomTelemetrySample> TelemetryBatch(Guid sessionId, int count, long startSequence = 0, DateTimeOffset? anchor = null)
+    public static IReadOnlyList<RaceRoomReading> TelemetryBatch(Guid sessionId, int count, long startSequence = 0, DateTimeOffset? anchor = null)
     {
         var start = anchor ?? DateTimeOffset.UtcNow;
-        var samples = new List<RaceRoomTelemetrySample>(count);
+        var samples = new List<RaceRoomReading>(count);
         for (var i = 0; i < count; i++)
         {
             var sequenceNumber = startSequence + i;
@@ -115,7 +115,7 @@ internal static class DtoFactory
         return samples;
     }
 
-    /// <summary>The tyre and brake bands, one per corner, as they ride on a telemetry batch.</summary>
+    /// <summary>The tyre and brake bands, one per corner, as they ride on a reading.</summary>
     public static IReadOnlyList<OperatingWindow> OperatingWindows() =>
     [
         new(Corner.FrontLeft, Compound: 2, 90f, 70f, 110f, 410f, 200f, 600f),

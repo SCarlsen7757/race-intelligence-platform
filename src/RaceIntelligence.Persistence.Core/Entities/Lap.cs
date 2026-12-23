@@ -22,15 +22,6 @@ public sealed class Lap
     /// <summary>Total lap time, if the lap was completed.</summary>
     public TimeSpan? LapTime { get; set; }
 
-    /// <summary>Fuel consumed over the lap, in liters, if known.</summary>
-    public float? FuelUsed { get; set; }
-
-    /// <summary>Average speed over the lap, in meters per second, if known.</summary>
-    public float? AvgSpeed { get; set; }
-
-    /// <summary>Maximum speed reached during the lap, in meters per second, if known.</summary>
-    public float? MaxSpeed { get; set; }
-
     /// <summary>
     /// A 0..1 score describing how representative this lap is for modelling purposes, computed
     /// later by the Analysis Engine. Always <see langword="null"/> when first written by the

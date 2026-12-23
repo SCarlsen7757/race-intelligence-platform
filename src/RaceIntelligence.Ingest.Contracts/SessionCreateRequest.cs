@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace RaceIntelligence.Ingest.Contracts;
 
 /// <summary>
@@ -26,10 +28,8 @@ namespace RaceIntelligence.Ingest.Contracts;
 /// <param name="SimCarId">The sim's own internal identifier for the car driven, if known — populated even when <paramref name="CarName"/> isn't, for sims that expose only numeric ids.</param>
 /// <param name="SimCarClassId">The sim's own internal identifier for the car's class, if known. See <paramref name="SimCarId"/>.</param>
 /// <param name="SimManufacturerId">The sim's own internal identifier for the car's manufacturer, if known. See <paramref name="SimCarId"/>.</param>
-/// <param name="ExtrasJson">Simulator-specific session metadata with no canonical equivalent, as a raw JSON string. <see langword="null"/> if none.</param>
+/// <param name="Details">What this simulator reports about a session that others may not. The endpoint passes it to the simulator's storage without reading it.</param>
 /// <param name="SimDriverId">The sim's own stable identifier for the player, if known — a durable account id rather than a display name, so a session still resolves to the right driver after they rename themselves. Only unique within the sim that issued it, so consumers must scope it by <paramref name="GameVersion"/>'s game. See <paramref name="SimCarId"/> for the same convention applied to cars.</param>
-/// <param name="FuelUsageRate">How fast this session consumed fuel relative to real time, as the sim's raw rate code carried through untranslated — like <paramref name="SessionType"/>, collectors don't normalize it to a multiplier, since the encoding is sim-specific (RaceRoom uses <c>-1</c> = not available, <c>0</c> = consumption off, <c>1</c>–<c>4</c> = 1x–4x). <see langword="null"/> only when the source has no such concept.</param>
-/// <param name="TyreWearRate">How fast this session wore tyres relative to real time, as the sim's raw rate code carried through untranslated. Same encoding and reasoning as <paramref name="FuelUsageRate"/>, and independent of it — sims let the two be configured separately.</param>
 public sealed record SessionCreateRequest(
     int SchemaVersion,
     Guid SessionId,
@@ -44,10 +44,8 @@ public sealed record SessionCreateRequest(
     string? CarName,
     string? CarClassName,
     string? ManufacturerName,
-    string? ExtrasJson,
+    JsonElement? Details,
     string? SimCarId = null,
     string? SimCarClassId = null,
     string? SimManufacturerId = null,
-    string? SimDriverId = null,
-    int? FuelUsageRate = null,
-    int? TyreWearRate = null);
+    string? SimDriverId = null);

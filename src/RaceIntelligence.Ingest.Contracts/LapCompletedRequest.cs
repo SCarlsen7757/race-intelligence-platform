@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace RaceIntelligence.Ingest.Contracts;
 
 /// <summary>
@@ -14,15 +16,11 @@ namespace RaceIntelligence.Ingest.Contracts;
 /// <param name="SchemaVersion">The wire schema version this body was written against. See <see cref="SchemaVersion"/>.</param>
 /// <param name="LapNumber">The lap number within the session.</param>
 /// <param name="LapTime">Total lap time, if the lap was completed.</param>
-/// <param name="FuelUsed">Fuel consumed over the lap, in liters, if known.</param>
-/// <param name="AverageSpeed">Average speed over the lap, in meters per second, if known.</param>
-/// <param name="MaxSpeed">Maximum speed reached during the lap, in meters per second, if known.</param>
 /// <param name="IsValid">Whether the simulator considered this a valid lap (e.g. not cut, not aborted).</param>
+/// <param name="Details">As <see cref="SessionCreateRequest.Details"/>, for a lap.</param>
 public sealed record LapCompletedRequest(
     int SchemaVersion,
     int LapNumber,
     TimeSpan? LapTime,
-    float? FuelUsed,
-    float? AverageSpeed,
-    float? MaxSpeed,
-    bool IsValid);
+    bool IsValid,
+    JsonElement? Details);

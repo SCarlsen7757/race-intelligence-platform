@@ -4,7 +4,6 @@ using RaceIntelligence.Collector.TestSupport;
 using RaceIntelligence.Collector.Tests.Support;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Collector.Abstractions.Telemetry;
-using RaceIntelligence.RaceRoom.Telemetry;
 using Shouldly;
 
 namespace RaceIntelligence.Collector.Tests;
@@ -22,13 +21,12 @@ public class TelemetryCollectorServiceTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
 
-    private static TelemetryCollectorService CreateService(ITelemetrySource source, params RecordingObserver[] observers) =>
+    private static TelemetryCollectorService<FakeSample> CreateService(ITelemetrySource<FakeSample> source, params RecordingObserver[] observers) =>
         new(source,
             observers,
             observers,
             observers,
-            observers,
-            NullLogger<TelemetryCollectorService>.Instance);
+            NullLogger<TelemetryCollectorService<FakeSample>>.Instance);
 
     [Fact]
     public async Task Every_event_reaches_every_observer_that_consumes_it()
@@ -48,7 +46,7 @@ public class TelemetryCollectorServiceTests
         var source = new ScriptedTelemetrySource(
         [
             new SessionStarted { Session = session, OccurredAtUtc = DateTimeOffset.UtcNow },
-            new TelemetrySampleReceived { Sample = TelemetrySampleFactory.Create(session.SessionId, 0), OccurredAtUtc = DateTimeOffset.UtcNow },
+            new TelemetrySampleReceived<FakeSample> { Sample = FakeSample.Create(session.SessionId, 0), OccurredAtUtc = DateTimeOffset.UtcNow },
             new StandingsUpdated { Standings = standings, OccurredAtUtc = DateTimeOffset.UtcNow },
             new LapCompleted { Lap = lap, OccurredAtUtc = DateTimeOffset.UtcNow },
             new SessionEnded { SessionId = session.SessionId, OccurredAtUtc = DateTimeOffset.UtcNow },
@@ -90,8 +88,8 @@ public class TelemetryCollectorServiceTests
         var source = new ScriptedTelemetrySource(
         [
             new SessionStarted { Session = session, OccurredAtUtc = DateTimeOffset.UtcNow },
-            new TelemetrySampleReceived { Sample = TelemetrySampleFactory.Create(session.SessionId, 0), OccurredAtUtc = DateTimeOffset.UtcNow },
-            new TelemetrySampleReceived { Sample = TelemetrySampleFactory.Create(session.SessionId, 1), OccurredAtUtc = DateTimeOffset.UtcNow },
+            new TelemetrySampleReceived<FakeSample> { Sample = FakeSample.Create(session.SessionId, 0), OccurredAtUtc = DateTimeOffset.UtcNow },
+            new TelemetrySampleReceived<FakeSample> { Sample = FakeSample.Create(session.SessionId, 1), OccurredAtUtc = DateTimeOffset.UtcNow },
         ]);
 
         var failing = new RecordingObserver("failing") { ThrowOn = "sessionStarted" };
@@ -118,7 +116,7 @@ public class TelemetryCollectorServiceTests
         var session = SessionInfoFactory.Create();
         var source = new ScriptedTelemetrySource(
         [
-            new TelemetrySampleReceived { Sample = TelemetrySampleFactory.Create(session.SessionId, 0), OccurredAtUtc = DateTimeOffset.UtcNow },
+            new TelemetrySampleReceived<FakeSample> { Sample = FakeSample.Create(session.SessionId, 0), OccurredAtUtc = DateTimeOffset.UtcNow },
         ]);
 
         var failing = new RecordingObserver("failing") { ThrowOn = "sample" };
@@ -145,7 +143,7 @@ public class TelemetryCollectorServiceTests
         var session = SessionInfoFactory.Create();
         var source = new ScriptedTelemetrySource(
         [
-            new TelemetrySampleReceived { Sample = TelemetrySampleFactory.Create(session.SessionId, 0), OccurredAtUtc = DateTimeOffset.UtcNow },
+            new TelemetrySampleReceived<FakeSample> { Sample = FakeSample.Create(session.SessionId, 0), OccurredAtUtc = DateTimeOffset.UtcNow },
         ]);
 
         var blocking = new RecordingObserver("blocking") { BlockInOnSample = true };

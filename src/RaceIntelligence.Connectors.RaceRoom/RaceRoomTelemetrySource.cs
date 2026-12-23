@@ -12,7 +12,7 @@ using RaceIntelligence.RaceRoom.Telemetry;
 namespace RaceIntelligence.Connectors.RaceRoom;
 
 /// <summary>
-/// <see cref="ITelemetrySource"/> implementation for RaceRoom Racing Experience, reading its
+/// <see cref="ITelemetrySource{TSample}"/> implementation for RaceRoom Racing Experience, reading its
 /// <c>"$R3E"</c> named shared memory block.
 /// </summary>
 /// <remarks>
@@ -62,7 +62,7 @@ namespace RaceIntelligence.Connectors.RaceRoom;
 /// fires on a counter that moves backwards.
 /// </para>
 /// </remarks>
-public sealed class RaceRoomTelemetrySource : ITelemetrySource
+public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
 {
     private static readonly string[] GameProcessNames = ["RRRE64", "RRRE"];
 
@@ -128,7 +128,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource
     public ConnectionState State => _state;
 
     /// <inheritdoc />
-    public async IAsyncEnumerable<TelemetryEvent> ReadAllAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
+    public async IAsyncEnumerable<TelemetryEvent<RaceRoomReading>> ReadAllAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -188,9 +188,9 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource
     /// produced, in order. Never throws — every fallible operation inside is caught and converted
     /// into a state transition.
     /// </summary>
-    private List<TelemetryEvent> ProcessTick()
+    private List<TelemetryEvent<RaceRoomReading>> ProcessTick()
     {
-        var events = new List<TelemetryEvent>(4);
+        var events = new List<TelemetryEvent<RaceRoomReading>>(4);
         var now = DateTimeOffset.UtcNow;
 
         switch (_state)
@@ -222,7 +222,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource
     }
 
     /// <summary>Disconnected/WaitingForSimulator: attempt to open and version-check the shared memory block.</summary>
-    private void TryConnect(List<TelemetryEvent> events, DateTimeOffset now)
+    private void TryConnect(List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now)
     {
         ISharedMemoryView? view = null;
         try
@@ -260,7 +260,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource
     }
 
     /// <summary>Connected/InSession: read one snapshot and advance the state machine from it.</summary>
-    private void ProcessConnectedTick(List<TelemetryEvent> events, DateTimeOffset now)
+    private void ProcessConnectedTick(List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now)
     {
         var view = _run.View;
         R3ESharedRaw raw = default;
@@ -426,7 +426,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource
     /// Connected -&gt; InSession, once <paramref name="key"/> has been reported unchanged for
     /// <see cref="RaceRoomConnectorOptions.SessionStartDebounce"/>.
     /// </summary>
-    private void StartSessionOnceKeyIsStable(List<TelemetryEvent> events, DateTimeOffset now, in R3ESharedRaw raw, SessionKey key)
+    private void StartSessionOnceKeyIsStable(List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now, in R3ESharedRaw raw, SessionKey key)
     {
         if (_run.PendingKey is not { } pending || pending != key)
         {
@@ -444,7 +444,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource
     }
 
     /// <summary>Connected -&gt; InSession: begin tracking a new session and emit its first sample.</summary>
-    private void StartSession(List<TelemetryEvent> events, DateTimeOffset now, in R3ESharedRaw raw)
+    private void StartSession(List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now, in R3ESharedRaw raw)
     {
         _run.SessionId = Guid.NewGuid();
         _run.CurrentKey = new SessionKey(
@@ -468,10 +468,14 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource
     }
 
     /// <summary>Maps and emits one telemetry sample, plus a LapCompleted if completed_laps advanced.</summary>
-    private void EmitSample(List<TelemetryEvent> events, DateTimeOffset now, in R3ESharedRaw raw)
+    private void EmitSample(List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now, in R3ESharedRaw raw)
     {
         var sample = R3ETelemetryMapper.ToSample(in raw, _run.SessionId, _run.SequenceNumber++, now);
-        events.Add(new TelemetrySampleReceived { OccurredAtUtc = now, Sample = sample });
+        events.Add(new TelemetrySampleReceived<RaceRoomReading>
+        {
+            OccurredAtUtc = now,
+            Sample = new RaceRoomReading(sample, OperatingWindowsIfDue(now, in raw)),
+        });
 
         if (raw.CompletedLaps > _run.LastCompletedLaps)
         {
@@ -493,41 +497,22 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource
 
         _run.LastTicks = raw.Player.GameSimulationTicks;
 
-        EmitSlowChannelsIfDue(events, now, sample, in raw);
         EmitStandingsIfDue(events, now, in raw);
     }
 
     /// <summary>
-    /// Re-publishes the local car's slow-moving channels, no more often than
-    /// <see cref="RaceRoomConnectorOptions.SlowChannelInterval"/>.
+    /// The operating windows, no more often than <see cref="RaceRoomConnectorOptions.OperatingWindowInterval"/>.
+    /// They only change with the tyre compound, so most readings go without.
     /// </summary>
-    /// <remarks>
-    /// Republishes the sample that was just mapped rather than reading the block a second time. Every
-    /// channel is on it already — the archive path stores all of them per row — so this channel is
-    /// free to produce, and the rate limit is purely about how often anything downstream has to look
-    /// at values that move once a lap.
-    /// </remarks>
-    private void EmitSlowChannelsIfDue(List<TelemetryEvent> events, DateTimeOffset now, RaceRoomTelemetrySample sample, in R3ESharedRaw raw)
+    private IReadOnlyList<OperatingWindow>? OperatingWindowsIfDue(DateTimeOffset now, in R3ESharedRaw raw)
     {
-        // Any negative interval disables the channel, not only Timeout.InfiniteTimeSpan — see the
-        // same reasoning spelled out on EmitStandingsIfDue.
-        if (_options.SlowChannelInterval < TimeSpan.Zero)
+        if (now - _run.LastOperatingWindowsAtUtc < _options.OperatingWindowInterval)
         {
-            return;
+            return null;
         }
 
-        if (now - _run.LastSlowChannelsAtUtc < _options.SlowChannelInterval)
-        {
-            return;
-        }
-
-        _run.LastSlowChannelsAtUtc = now;
-        events.Add(new SlowChannelsUpdated
-        {
-            OccurredAtUtc = now,
-            Sample = sample,
-            OperatingWindows = R3ETelemetryMapper.ToOperatingWindows(in raw),
-        });
+        _run.LastOperatingWindowsAtUtc = now;
+        return R3ETelemetryMapper.ToOperatingWindows(in raw);
     }
 
     /// <summary>
@@ -549,7 +534,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource
     /// interval.
     /// </para>
     /// </remarks>
-    private void EmitStandingsIfDue(List<TelemetryEvent> events, DateTimeOffset now, in R3ESharedRaw raw)
+    private void EmitStandingsIfDue(List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now, in R3ESharedRaw raw)
     {
         // Any negative interval disables standings, not only Timeout.InfiniteTimeSpan (-1 tick).
         // Testing for that exact value would let TimeSpan.FromSeconds(-1) fall through to the
@@ -605,7 +590,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource
     /// suspension outstaying <see cref="RaceRoomConnectorOptions.MaxSuspendDuration"/>, must not
     /// leave it dangling with no <see cref="SessionEnded"/> ever emitted.
     /// </remarks>
-    private void EndCurrentSessionIfAny(List<TelemetryEvent> events, DateTimeOffset now)
+    private void EndCurrentSessionIfAny(List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now)
     {
         if (_state is ConnectionState.InSession or ConnectionState.SessionSuspended)
         {
@@ -615,7 +600,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource
     }
 
     /// <summary>Records a state transition and emits <see cref="ConnectionStateChanged"/> — a no-op if the state is unchanged.</summary>
-    private void SetState(ConnectionState newState, List<TelemetryEvent> events, DateTimeOffset now, string? reason)
+    private void SetState(ConnectionState newState, List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now, string? reason)
     {
         if (_state == newState)
         {
@@ -686,7 +671,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource
 
     private GameVersionIdentity BuildVersionIdentity(int apiMajor, int apiMinor) => new()
     {
-        Game = WellKnownGames.RaceRoom,
+        Game = RaceRoomGame.Identity,
         GameVersion = TryGetInstalledGameVersion(),
         ApiVersionMajor = apiMajor,
         ApiVersionMinor = apiMinor,
@@ -773,11 +758,11 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource
         public DateTimeOffset LastStandingsAtUtc;
 
         /// <summary>
-        /// When the extras document was last published — the clock behind
-        /// <see cref="RaceRoomConnectorOptions.SlowChannelInterval"/>. Never set reads as due, so the
-        /// first sample of a session always carries one.
+        /// When a reading last carried the operating windows — the clock behind
+        /// <see cref="RaceRoomConnectorOptions.OperatingWindowInterval"/>. Never set reads as due, so
+        /// the first reading of a session always carries them.
         /// </summary>
-        public DateTimeOffset LastSlowChannelsAtUtc;
+        public DateTimeOffset LastOperatingWindowsAtUtc;
 
         /// <summary>
         /// How this game fills its sector triples. Held per session and re-established each time,
@@ -803,7 +788,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource
             SequenceNumber = 0;
             SuspendedAtUtc = default;
             LastStandingsAtUtc = default;
-            LastSlowChannelsAtUtc = default;
+            LastOperatingWindowsAtUtc = default;
             SectorTimeConvention = R3ESectorTimeConvention.Cumulative;
         }
 

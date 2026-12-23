@@ -1,4 +1,3 @@
-using System.Text.Json;
 using CoreSessions = RaceIntelligence.Core.Sessions;
 
 namespace RaceIntelligence.Ingest.Contracts.Mapping;
@@ -6,8 +5,6 @@ namespace RaceIntelligence.Ingest.Contracts.Mapping;
 /// <summary>Converts <see cref="SessionCreateRequest"/>/<see cref="LapCompletedRequest"/> to their canonical Core forms.</summary>
 public static class SessionContractMapper
 {
-    private static readonly JsonElement EmptyObject = JsonDocument.Parse("{}").RootElement;
-
     /// <summary>
     /// Converts a session-create request into its canonical <see cref="CoreSessions.SessionInfo"/>
     /// form. <see cref="SessionCreateRequest.Capabilities"/> and
@@ -34,9 +31,7 @@ public static class SessionContractMapper
         SimCarId = request.SimCarId,
         SimCarClassId = request.SimCarClassId,
         SimManufacturerId = request.SimManufacturerId,
-        FuelUsageRate = request.FuelUsageRate,
-        TyreWearRate = request.TyreWearRate,
-        Extras = ParseJson(request.ExtrasJson),
+        Details = request.Details,
     };
 
     /// <summary>Converts a lap-completed request into its canonical <see cref="CoreSessions.LapInfo"/> form.</summary>
@@ -47,31 +42,10 @@ public static class SessionContractMapper
         SessionId = sessionId,
         LapNumber = request.LapNumber,
         LapTime = request.LapTime,
-        FuelUsed = request.FuelUsed,
-        AverageSpeed = request.AverageSpeed,
-        MaxSpeed = request.MaxSpeed,
         // QualityScore is deliberately never accepted from the wire: it is computed later by the
         // Analysis Engine, never by the collector, which performs no analysis.
         QualityScore = null,
         IsValid = request.IsValid,
+        Details = request.Details,
     };
-
-    /// <summary>
-    /// Parses an optional raw JSON string into a <see cref="JsonElement"/>, defaulting to an empty
-    /// object when absent. Throws <see cref="JsonException"/> on malformed input rather than
-    /// silently substituting the empty object — callers on the request path must be able to tell
-    /// "the client sent nothing" from "the client sent garbage" and answer 400 for the latter.
-    /// </summary>
-    private static JsonElement ParseJson(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return EmptyObject;
-        }
-
-        // Cloned so the document's pooled buffers can be released here; the element would otherwise
-        // keep the whole document alive for as long as the session info is.
-        using var document = JsonDocument.Parse(json);
-        return document.RootElement.Clone();
-    }
 }

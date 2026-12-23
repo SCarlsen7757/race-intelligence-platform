@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using RaceIntelligence.Collector.Abstractions;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Collector.Abstractions.Telemetry;
-using RaceIntelligence.RaceRoom.Telemetry;
+using RaceIntelligence.Collector.TestSupport;
 
 namespace RaceIntelligence.Collector.Tests.Support;
 
@@ -16,9 +16,8 @@ namespace RaceIntelligence.Collector.Tests.Support;
 /// </remarks>
 internal sealed class RecordingObserver(
     string name,
-    TimeSpan? standingsInterval = null,
-    TimeSpan? slowChannelInterval = null)
-    : ISessionObserver, ISampleObserver, IStandingsObserver, ISlowChannelObserver
+    TimeSpan? standingsInterval = null)
+    : ISessionObserver, ISampleObserver<FakeSample>, IStandingsObserver
 {
     private readonly ConcurrentQueue<string> _calls = new();
     private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -39,8 +38,6 @@ internal sealed class RecordingObserver(
 
     public TimeSpan StandingsInterval { get; } = standingsInterval ?? TimeSpan.FromMilliseconds(100);
 
-    public TimeSpan SlowChannelInterval { get; } = slowChannelInterval ?? TimeSpan.FromSeconds(1);
-
     public ValueTask OnSessionStartedAsync(SessionInfo session, CancellationToken cancellationToken)
     {
         Record("sessionStarted", session.SessionId.ToString());
@@ -59,7 +56,7 @@ internal sealed class RecordingObserver(
         return ValueTask.CompletedTask;
     }
 
-    public void OnSample(RaceRoomTelemetrySample sample, CancellationToken cancellationToken)
+    public void OnSample(FakeSample sample, CancellationToken cancellationToken)
     {
         Record("sample", sample.SequenceNumber.ToString());
 
@@ -82,11 +79,6 @@ internal sealed class RecordingObserver(
     public void OnStandings(SessionStandings standings)
     {
         Record("standings", standings.Drivers.Count.ToString());
-    }
-
-    public void OnSlowChannels(RaceRoomTelemetrySample sample, IReadOnlyList<OperatingWindow> operatingWindows)
-    {
-        Record("slowChannels", sample.SequenceNumber.ToString());
     }
 
     private void Record(string operation, string? detail = null)

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using RaceIntelligence.Core.Sessions;
 
 namespace RaceIntelligence.Core.Storage;
@@ -32,11 +33,8 @@ public sealed record StoredSession
     /// <summary>The simulator's raw code. See <see cref="SessionInfo.SessionType"/>.</summary>
     public required SessionType SessionType { get; init; }
 
-    /// <summary>The simulator's raw code. See <see cref="SessionInfo.FuelUsageRate"/>.</summary>
-    public int? FuelUsageRate { get; init; }
-
-    /// <summary>The simulator's raw code. See <see cref="SessionInfo.TyreWearRate"/>.</summary>
-    public int? TyreWearRate { get; init; }
+    /// <summary>See <see cref="SessionInfo.Details"/>.</summary>
+    public JsonElement? Details { get; init; }
 
     public required int LapCount { get; init; }
 

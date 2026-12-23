@@ -41,7 +41,7 @@ internal sealed class Seed(ReadAppFixture fixture)
             CarName: "Test GT3 Car",
             CarClassName: "GT3",
             ManufacturerName: "Acme Motors",
-            ExtrasJson: null);
+            Details: RaceRoomDetails.ToJson(new RaceRoomSessionDetails { FuelUsageRate = 1, TyreWearRate = 3 }));
 
         var response = await PostJsonAsync("/api/v1/sessions", request);
         response.EnsureSuccessStatusCode();
@@ -68,10 +68,8 @@ internal sealed class Seed(ReadAppFixture fixture)
             SchemaVersion: RaceIntelligence.Ingest.Contracts.SchemaVersion.Current,
             LapNumber: lapNumber,
             LapTime: timed ? lapTime ?? TimeSpan.FromSeconds(92.5 + lapNumber) : null,
-            FuelUsed: 2.4f,
-            AverageSpeed: 62.5f,
-            MaxSpeed: 78.25f,
-            IsValid: isValid);
+            IsValid: isValid,
+            Details: RaceRoomDetails.ToJson(new RaceRoomLapDetails(FuelUsed)));
 
         var response = await PostJsonAsync($"/api/v1/sessions/{sessionId}/laps", request);
         response.EnsureSuccessStatusCode();
@@ -84,20 +82,20 @@ internal sealed class Seed(ReadAppFixture fixture)
     public async Task TelemetryAsync(Guid sessionId, int lapNumber, int count, long startSequence = 0)
     {
         var anchor = DateTimeOffset.UtcNow;
-        var samples = new List<RaceRoomTelemetrySample>(count);
+        var samples = new List<RaceRoomReading>(count);
 
         for (int i = 0; i < count; i++)
         {
             long sequence = startSequence + i;
-            samples.Add(Sample(sessionId, sequence, lapNumber, anchor.AddMilliseconds(sequence * 20)));
+            samples.Add(new RaceRoomReading(Sample(sessionId, sequence, lapNumber, anchor.AddMilliseconds(sequence * 20))));
         }
 
-        var batch = new TelemetryBatchRequest(
+        var batch = new TelemetryBatchRequest<RaceRoomReading>(
             RaceIntelligence.Ingest.Contracts.SchemaVersion.Current,
             sessionId,
             startSequence,
             startSequence + count - 1,
-            samples, []);
+            samples);
 
         byte[] bytes = MessagePackSerializer.Serialize(batch, TelemetryMessagePackOptions.Default);
 
@@ -110,6 +108,8 @@ internal sealed class Seed(ReadAppFixture fixture)
         var response = await fixture.IngestClient.SendAsync(message);
         response.EnsureSuccessStatusCode();
     }
+
+    public const float FuelUsed = 2.4f;
 
     /// <summary>The speed a sample at <paramref name="sequence"/> is seeded with, so a test can assert on the exact value.</summary>
     public static float SpeedFor(long sequence) => 40f + sequence;

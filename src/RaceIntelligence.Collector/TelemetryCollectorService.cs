@@ -2,12 +2,12 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using RaceIntelligence.Collector.Abstractions;
 using RaceIntelligence.Collector.Abstractions.Telemetry;
-using RaceIntelligence.RaceRoom.Telemetry;
+using RaceIntelligence.Core.Telemetry;
 
 namespace RaceIntelligence.Collector;
 
 /// <summary>
-/// The collect loop: reads <see cref="ITelemetrySource.ReadAllAsync"/> and dispatches each event to
+/// The collect loop: reads <see cref="ITelemetrySource{TSample}.ReadAllAsync"/> and dispatches each event to
 /// whichever plugins consume it.
 /// </summary>
 /// <remarks>
@@ -24,25 +24,24 @@ namespace RaceIntelligence.Collector;
 /// a slot — completes before a plugin making an HTTP call has finished its first await.
 /// </para>
 /// <para>
-/// <b>Must survive the simulator not running.</b> <see cref="ITelemetrySource"/> implementations
+/// <b>Must survive the simulator not running.</b> <see cref="ITelemetrySource{TSample}"/> implementations
 /// handle reconnect internally (see <c>RaceRoomTelemetrySource</c>'s state machine), so the only
 /// failure this class defends against is an exception from handling one event. Everything is logged
 /// and the loop continues, rather than letting an exception escape <see cref="ExecuteAsync"/> and
 /// stop the worker.
 /// </para>
 /// </remarks>
-public sealed class TelemetryCollectorService(
-    ITelemetrySource telemetrySource,
+public sealed class TelemetryCollectorService<TSample>(
+    ITelemetrySource<TSample> telemetrySource,
     IEnumerable<ISessionObserver> sessionObservers,
-    IEnumerable<ISampleObserver> sampleObservers,
+    IEnumerable<ISampleObserver<TSample>> sampleObservers,
     IEnumerable<IStandingsObserver> standingsObservers,
-    IEnumerable<ISlowChannelObserver> slowChannelObservers,
-    ILogger<TelemetryCollectorService> logger) : BackgroundService
+    ILogger<TelemetryCollectorService<TSample>> logger) : BackgroundService
+    where TSample : class, ITelemetrySample
 {
     private readonly ISessionObserver[] _sessionObservers = [.. sessionObservers];
-    private readonly ISampleObserver[] _sampleObservers = [.. sampleObservers];
+    private readonly ISampleObserver<TSample>[] _sampleObservers = [.. sampleObservers];
     private readonly IStandingsObserver[] _standingsObservers = [.. standingsObservers];
-    private readonly ISlowChannelObserver[] _slowChannelObservers = [.. slowChannelObservers];
 
     private Guid? _currentSessionId;
 
@@ -59,7 +58,7 @@ public sealed class TelemetryCollectorService(
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    logger.LogError(ex, "Failed to handle telemetry event {EventType}; continuing.", telemetryEvent.GetType().Name);
+                    logger.LogError(ex, "Failed to handle telemetry event {EventType}; continuing.", telemetryEvent.Value?.GetType().Name);
                 }
             }
         }
@@ -78,7 +77,7 @@ public sealed class TelemetryCollectorService(
     /// Tells the sample observers the stream is over <i>before</i> waiting for
     /// <see cref="ExecuteAsync"/> to finish. An observer applying backpressure — the archive buffer
     /// when explicitly configured in Wait mode — can have this loop parked
-    /// inside <see cref="ISampleObserver.OnSample"/> when shutdown begins, holding its own thread
+    /// inside <see cref="ISampleObserver{TSample}.OnSample"/> when shutdown begins, holding its own thread
     /// and so unable to ever observe <c>stoppingToken</c>. Signalling first unparks it, so shutdown
     /// finishes immediately instead of waiting out the host's ShutdownTimeout.
     /// </remarks>
@@ -88,12 +87,11 @@ public sealed class TelemetryCollectorService(
         await base.StopAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private Task HandleEventAsync(TelemetryEvent telemetryEvent, CancellationToken cancellationToken) => telemetryEvent switch
+    private Task HandleEventAsync(TelemetryEvent<TSample> telemetryEvent, CancellationToken cancellationToken) => telemetryEvent switch
     {
         SessionStarted started => HandleSessionStartedAsync(started, cancellationToken),
-        TelemetrySampleReceived sample => HandleSampleReceived(sample, cancellationToken),
+        TelemetrySampleReceived<TSample> sample => HandleSampleReceived(sample, cancellationToken),
         StandingsUpdated standings => HandleStandingsUpdated(standings),
-        SlowChannelsUpdated slowChannels => HandleSlowChannelsUpdated(slowChannels),
         LapCompleted lap => DispatchSessionAsync(
             observer => observer.OnLapCompletedAsync(lap.Lap, cancellationToken),
             nameof(ISessionObserver.OnLapCompletedAsync)),
@@ -128,7 +126,7 @@ public sealed class TelemetryCollectorService(
             nameof(ISessionObserver.OnSessionEndedAsync));
     }
 
-    private Task HandleSampleReceived(TelemetrySampleReceived sampleReceived, CancellationToken cancellationToken)
+    private Task HandleSampleReceived(TelemetrySampleReceived<TSample> sampleReceived, CancellationToken cancellationToken)
     {
         var sample = sampleReceived.Sample;
 
@@ -147,7 +145,7 @@ public sealed class TelemetryCollectorService(
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                LogObserverFailure(ex, observer, nameof(ISampleObserver.OnSample));
+                LogObserverFailure(ex, observer, nameof(ISampleObserver<>.OnSample));
             }
         }
 
@@ -165,23 +163,6 @@ public sealed class TelemetryCollectorService(
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 LogObserverFailure(ex, observer, nameof(IStandingsObserver.OnStandings));
-            }
-        }
-
-        return Task.CompletedTask;
-    }
-
-    private Task HandleSlowChannelsUpdated(SlowChannelsUpdated update)
-    {
-        foreach (var observer in _slowChannelObservers)
-        {
-            try
-            {
-                observer.OnSlowChannels(update.Sample, update.OperatingWindows);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                LogObserverFailure(ex, observer, nameof(ISlowChannelObserver.OnSlowChannels));
             }
         }
 
@@ -246,7 +227,7 @@ public sealed class TelemetryCollectorService(
             }
             catch (Exception ex)
             {
-                LogObserverFailure(ex, observer, nameof(ISampleObserver.OnSampleStreamCompleted));
+                LogObserverFailure(ex, observer, nameof(ISampleObserver<>.OnSampleStreamCompleted));
             }
         }
     }

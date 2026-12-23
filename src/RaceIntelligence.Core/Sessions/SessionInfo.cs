@@ -6,7 +6,7 @@ namespace RaceIntelligence.Core.Sessions;
 
 /// <summary>
 /// Describes a single telemetry-collection session: the car, track, simulator build, and
-/// capabilities that were in effect for every <see cref="Telemetry.TelemetrySample"/> and
+/// capabilities that were in effect for every telemetry sample and
 /// <see cref="LapInfo"/> that references it.
 /// </summary>
 public sealed record SessionInfo
@@ -98,29 +98,8 @@ public sealed record SessionInfo
     public string? SimManufacturerId { get; init; }
 
     /// <summary>
-    /// How fast this session consumed fuel relative to real time, as the sim's own raw rate code.
-    /// Like <see cref="SessionType"/>, collectors carry this through untranslated rather than
-    /// normalizing it to a multiplier — the encoding is sim-specific (RaceRoom uses
-    /// <c>-1</c> = not available, <c>0</c> = consumption off, <c>1</c>–<c>4</c> = 1x–4x), and the
-    /// mapping to a canonical rate belongs to an analysis pass that knows which sim produced it.
-    /// <see langword="null"/> only when the source has no such concept at all.
+    /// What this simulator reports about a session that others may not, such as fuel and tyre wear
+    /// rates. Shared code passes it on without reading it; the simulator's own storage does.
     /// </summary>
-    /// <remarks>
-    /// Recorded because it changes what the session's fuel data means: a lap at 4x burns four
-    /// times the fuel of the same lap at 1x, so sessions run under different rates are not
-    /// comparable inputs to a fuel model. Independent of <see cref="TyreWearRate"/> — sims let
-    /// the two be configured separately.
-    /// </remarks>
-    public int? FuelUsageRate { get; init; }
-
-    /// <summary>
-    /// How fast this session wore tyres relative to real time, as the sim's own raw rate code.
-    /// Carried through untranslated for the same reason as <see cref="FuelUsageRate"/>, and using
-    /// the same sim-specific encoding. Independent of it: a session can run accelerated tyre wear
-    /// with fuel consumption switched off entirely.
-    /// </summary>
-    public int? TyreWearRate { get; init; }
-
-    /// <summary>Simulator-specific session metadata with no canonical equivalent (e.g. weather, setup).</summary>
-    public JsonElement Extras { get; init; }
+    public JsonElement? Details { get; init; }
 }

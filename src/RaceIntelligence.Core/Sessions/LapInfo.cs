@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace RaceIntelligence.Core.Sessions;
 
 /// <summary>
@@ -14,15 +16,6 @@ public sealed record LapInfo
     /// <summary>Total lap time, if the lap was completed.</summary>
     public TimeSpan? LapTime { get; init; }
 
-    /// <summary>Fuel consumed over the lap, in liters, if known.</summary>
-    public float? FuelUsed { get; init; }
-
-    /// <summary>Average speed over the lap, in meters per second, if known.</summary>
-    public float? AverageSpeed { get; init; }
-
-    /// <summary>Maximum speed reached during the lap, in meters per second, if known.</summary>
-    public float? MaxSpeed { get; init; }
-
     /// <summary>
     /// A 0..1 score describing how representative this lap is for modelling purposes (e.g. clean
     /// vs. traffic/off-track/damage affected). Computed later by the Analysis Engine — the
@@ -32,4 +25,7 @@ public sealed record LapInfo
 
     /// <summary>Whether the simulator considered this a valid lap (e.g. not cut, not aborted).</summary>
     public bool IsValid { get; init; }
+
+    /// <summary>What this simulator reports about a lap that others may not. See <see cref="SessionInfo.Details"/>.</summary>
+    public JsonElement? Details { get; init; }
 }

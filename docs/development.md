@@ -72,7 +72,7 @@ Once the ingest API and PostgreSQL live on the home server, this is the normal d
 the gaming PC. No Docker needed here.
 
 ```powershell
-dotnet run --project src/RaceIntelligence.Collector
+dotnet run --project src/RaceIntelligence.Collector.RaceRoom
 ```
 
 Point it at the server by overriding two settings — environment variables are easiest:
@@ -80,7 +80,7 @@ Point it at the server by overriding two settings — environment variables are 
 ```powershell
 $env:Collector__Ingest__BaseUrl = "https://home-server:5443/"
 $env:Collector__Ingest__ApiKey  = "<this collector's key from the server's Ingest__ApiKeys__* set>"
-dotnet run --project src/RaceIntelligence.Collector
+dotnet run --project src/RaceIntelligence.Collector.RaceRoom
 ```
 
 `Ingest:BaseUrl` **must end in a trailing slash** or the relative request paths won't combine
@@ -91,7 +91,7 @@ To also publish a live view for a race engineer to watch, add the hub and pass `
 ```powershell
 $env:Collector__Live__BaseUrl = "https://home-server:5444/"
 $env:Collector__Live__ApiKey  = "<the hub's publish key>"
-dotnet run --project src/RaceIntelligence.Collector -- --live
+dotnet run --project src/RaceIntelligence.Collector.RaceRoom -- --live
 ```
 
 ## Option C — API and collector separately, no Aspire
@@ -260,7 +260,7 @@ current. One interface spanning both would force one path into the other's failu
 | `Live:ClientId` | *(generated)* | Set once per machine so a restart isn't a new client |
 | `Live:ClientName` | *(machine name)* | Label shown in the dashboard's client list |
 | `Live:StandingsInterval` | `00:00:00.100` | 10 Hz timing tower. Must not be shorter than `PollInterval` |
-| `Live:ExtrasInterval` | `00:00:01` | 1 Hz simulator-specific document — car damage and the rest. Must not be shorter than `PollInterval` |
+| `Live:SlowChannelInterval` | `00:00:01` | 1 Hz channels that change slowly, such as car damage. Must not be shorter than `PollInterval` |
 | `Live:ReconnectDelay` | `00:00:01` | First backoff after the socket drops |
 | `Live:MaxReconnectDelay` | `00:00:30` | Backoff ceiling |
 
@@ -293,8 +293,8 @@ Either job can also be switched from the command line, which is the quickest way
 mind for one run:
 
 ```powershell
-dotnet run --project src/RaceIntelligence.Collector -- --live             # archive and publish
-dotnet run --project src/RaceIntelligence.Collector -- --live --no-ingest # publish only
+dotnet run --project src/RaceIntelligence.Collector.RaceRoom -- --live             # archive and publish
+dotnet run --project src/RaceIntelligence.Collector.RaceRoom -- --live --no-ingest # publish only
 ```
 
 `--live`, `--no-live`, `--ingest` and `--no-ingest` are shorthands for the corresponding
@@ -302,23 +302,19 @@ dotnet run --project src/RaceIntelligence.Collector -- --live --no-ingest # publ
 by name, including ones added later that never get a shorthand of their own:
 
 ```powershell
-dotnet run --project src/RaceIntelligence.Collector -- --plugin Live --no-plugin Ingest
+dotnet run --project src/RaceIntelligence.Collector.RaceRoom -- --plugin Live --no-plugin Ingest
 ```
 
 Anything without a shorthand still takes the long form —
 `--Collector:Live:StandingsInterval 00:00:00.2`.
 
-With `Live:Enabled` off, nothing consumes standings or extras, and the connector is told neither to
-read the simulator's driver array nor to publish the extras document — so a collector that isn't
-publishing pays nothing for either feature. Both decisions are made from the registered plugins
-rather than by naming the live plugin, so a future plugin that wants standings or extras gets them
-without a change to the collector.
+With `Live:Enabled` off, nothing consumes standings, and the connector is told not to read the
+simulator's driver array. That decision is made from the registered plugins rather than by naming
+the live plugin, so a future plugin that wants standings gets them without a change to the collector.
 
-`Live:ExtrasInterval` is deliberately much slower than the poll rate. The document is written for
-every sample anyway — the archive path stores it per row — so publishing it costs nothing extra;
-what the interval limits is how often the dashboard parses JSON to read a damage value that changes
-when someone hits a wall. Turn it down if you want a more responsive damage panel and can spare the
-parsing; there is no reason to take it below `Live:StandingsInterval`.
+`Live:SlowChannelInterval` is deliberately much slower than the poll rate: it limits how often the
+dashboard redraws a damage value that changes when someone hits a wall. Turn it down for a more
+responsive damage panel; there is no reason to take it below `Live:StandingsInterval`.
 
 ### Live hub settings
 

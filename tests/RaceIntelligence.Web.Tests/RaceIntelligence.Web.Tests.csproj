@@ -17,4 +17,9 @@
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>
 
+  <!-- RaceRoom samples, while the live frames still carry RaceRoom's types. -->
+  <ItemGroup>
+    <Compile Include="..\RaceIntelligence.Collector.Plugins.Live.Tests\Support\*Factory.cs" LinkBase="Support" />
+  </ItemGroup>
+
 </Project>

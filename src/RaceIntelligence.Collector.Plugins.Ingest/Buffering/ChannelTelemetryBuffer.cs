@@ -2,17 +2,19 @@ using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
 using RaceIntelligence.Collector.Abstractions.Buffering;
 using RaceIntelligence.Core.Sessions;
+using RaceIntelligence.Core.Telemetry;
 using RaceIntelligence.Collector.Abstractions.Telemetry;
 
 namespace RaceIntelligence.Collector.Plugins.Ingest.Buffering;
 
 /// <summary>A bounded, ordered queue shared by the collector and the archive worker.</summary>
-public sealed class ChannelTelemetryBuffer : ITelemetryBuffer
+public sealed class ChannelTelemetryBuffer<TSample> : ITelemetryBuffer<TSample>
+    where TSample : class, ITelemetrySample
 {
     // Keep room for session and lap boundaries even if samples have filled the queue.
     private const int ReservedControlSlots = 64;
-    private readonly Channel<ArchiveItem> _channel;
-    private readonly ILogger<ChannelTelemetryBuffer> _logger;
+    private readonly Channel<ArchiveItem<TSample>> _channel;
+    private readonly ILogger<ChannelTelemetryBuffer<TSample>> _logger;
     private readonly BoundedChannelFullMode _fullMode;
     private readonly int _capacity;
     private long _totalWritten;
@@ -20,7 +22,7 @@ public sealed class ChannelTelemetryBuffer : ITelemetryBuffer
     private long _totalDropped;
     private Guid? _blockedRegistration;
 
-    public ChannelTelemetryBuffer(int capacity, BoundedChannelFullMode fullMode, ILogger<ChannelTelemetryBuffer> logger)
+    public ChannelTelemetryBuffer(int capacity, BoundedChannelFullMode fullMode, ILogger<ChannelTelemetryBuffer<TSample>> logger)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
         ArgumentNullException.ThrowIfNull(logger);
@@ -29,7 +31,7 @@ public sealed class ChannelTelemetryBuffer : ITelemetryBuffer
         _fullMode = fullMode;
         _logger = logger;
         int reserve = fullMode == BoundedChannelFullMode.Wait ? 0 : Math.Min(ReservedControlSlots, int.MaxValue - capacity);
-        _channel = Channel.CreateBounded<ArchiveItem>(new BoundedChannelOptions(capacity + reserve)
+        _channel = Channel.CreateBounded<ArchiveItem<TSample>>(new BoundedChannelOptions(capacity + reserve)
         {
             // Explicit TryWrite failure lets us count and report drops.
             FullMode = BoundedChannelFullMode.Wait,
@@ -38,7 +40,7 @@ public sealed class ChannelTelemetryBuffer : ITelemetryBuffer
         });
     }
 
-    public bool TryWrite(ArchiveItem item, CancellationToken cancellationToken = default)
+    public bool TryWrite(ArchiveItem<TSample> item, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(item.Value);
         if (_fullMode == BoundedChannelFullMode.Wait)
@@ -92,7 +94,7 @@ public sealed class ChannelTelemetryBuffer : ITelemetryBuffer
     public ValueTask<bool> WaitToReadAsync(CancellationToken cancellationToken = default) =>
         _channel.Reader.WaitToReadAsync(cancellationToken);
 
-    public bool TryRead(out ArchiveItem item)
+    public bool TryRead(out ArchiveItem<TSample> item)
     {
         if (!_channel.Reader.TryRead(out item))
         {

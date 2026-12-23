@@ -22,12 +22,6 @@ namespace RaceIntelligence.Persistence.Core.Converters;
 /// nothing, and asserts <c>ChangeTracker.HasChanges()</c> is <see langword="false"/>.
 /// </para>
 /// <para>
-/// Both a non-nullable and a nullable variant are provided so all four jsonb columns in the schema
-/// (<c>sessions.weather</c>, <c>sessions.setup</c>, <c>sessions.extras</c>,
-/// <c>telemetry_samples.tyre_temperature</c>/<c>extras</c>) can reuse the same serialization and
-/// comparison logic instead of four independent, potentially-divergent implementations.
-/// </para>
-/// <para>
 /// Equality and hashing compare <see cref="JsonElement.GetRawText"/> rather than performing a
 /// semantic deep-compare (e.g. treating <c>{"a":1,"b":2}</c> and <c>{"b":2,"a":1}</c> as equal).
 /// This is intentional and cheap: values only ever reach the database through
@@ -37,22 +31,16 @@ namespace RaceIntelligence.Persistence.Core.Converters;
 /// </remarks>
 public static class JsonElementConverter
 {
-    /// <summary>Converts a non-nullable <see cref="JsonElement"/> column (e.g. <c>extras</c>) to/from its jsonb <see cref="string"/> representation.</summary>
+    /// <summary>Converts a <see cref="JsonElement"/> column to/from its jsonb <see cref="string"/> representation.</summary>
     public static readonly ValueConverter<JsonElement, string> Converter = new(
         value => Serialize(value),
         text => Deserialize(text));
 
-    /// <summary>Structural comparer for non-nullable <see cref="JsonElement"/> columns. See remarks on why this is required.</summary>
+    /// <summary>Structural comparer for <see cref="JsonElement"/> columns. See remarks on why this is required.</summary>
     public static readonly ValueComparer<JsonElement> Comparer = new(
         (left, right) => RawTextEquals(left, right),
         value => value.GetRawText().GetHashCode(StringComparison.Ordinal),
         value => Snapshot(value));
-
-    // There is no nullable pair here any more. NullableConverter and NullableComparer existed for
-    // the sessions table's weather and setup columns, and #109 removed both — RaceRoom has no
-    // dynamic weather and no readable setup export, so they were NULL on every row ever written.
-    // A converter with no caller is a converter nothing checks; a future nullable jsonb column can
-    // reintroduce the pair alongside its first real use.
 
     private static bool RawTextEquals(JsonElement left, JsonElement right) => left.GetRawText() == right.GetRawText();
 
@@ -60,12 +48,9 @@ public static class JsonElementConverter
     /// Serializes a <see cref="JsonElement"/> to the raw jsonb text Postgres should store. A
     /// default/<see langword="undefined"/> element (e.g. an uninitialized <c>required</c> property
     /// on a Core record that was never explicitly set) is written as JSON <c>null</c> rather than
-    /// throwing, since jsonb columns cannot store CLR's "no value at all" concept. Exposed
-    /// (rather than kept <see langword="private"/>) so <c>Bulk/NpgsqlTelemetryWriter</c> can reuse
-    /// this exact rule when writing jsonb columns through the binary <c>COPY</c> path, which
-    /// bypasses this converter entirely.
+    /// throwing.
     /// </summary>
-    internal static string Serialize(JsonElement value) => value.ValueKind == JsonValueKind.Undefined ? "null" : value.GetRawText();
+    private static string Serialize(JsonElement value) => value.ValueKind == JsonValueKind.Undefined ? "null" : value.GetRawText();
 
     /// <summary>
     /// Parses a jsonb column back into a <see cref="JsonElement"/>. The element is cloned off the

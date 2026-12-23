@@ -66,21 +66,11 @@ public sealed record RaceRoomConnectorOptions
     public TimeSpan StandingsInterval { get; init; } = TimeSpan.FromMilliseconds(100);
 
     /// <summary>
-    /// How often to re-publish the local car's simulator-specific channels — the source of
-    /// <see cref="RaceIntelligence.Collector.Abstractions.Telemetry.SlowChannelsUpdated"/>. Default: 1 Hz.
+    /// How often a reading carries the tyre and brake operating windows. Default: once a second.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// Slower again than <see cref="StandingsInterval"/>, and for a different reason. The document
-    /// costs nothing extra to produce — the sample already carries it — but everything downstream of
-    /// it is a JSON parse, and the values inside move on the scale of a whole race: damage after
-    /// contact, push-to-pass once a lap. Publishing it at the sample rate would spend the
-    /// dashboard's parsing budget watching numbers that do not change.
-    /// </para>
-    /// <para>
-    /// Set to <see cref="TimeSpan.Zero"/> to publish on every poll, or to
-    /// <see cref="Timeout.InfiniteTimeSpan"/> to disable extras entirely.
-    /// </para>
+    /// They are constant for a compound, so this only bounds how soon a new compound's windows are
+    /// seen after a pit stop. Set to <see cref="TimeSpan.Zero"/> to attach them to every reading.
     /// </remarks>
-    public TimeSpan SlowChannelInterval { get; init; } = TimeSpan.FromSeconds(1);
+    public TimeSpan OperatingWindowInterval { get; init; } = TimeSpan.FromSeconds(1);
 }

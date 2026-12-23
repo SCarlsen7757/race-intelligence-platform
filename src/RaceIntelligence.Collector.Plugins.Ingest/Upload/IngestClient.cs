@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using MessagePack;
+using RaceIntelligence.Core.Telemetry;
 using RaceIntelligence.Ingest.Contracts;
 using RaceIntelligence.Ingest.Contracts.Telemetry;
 
@@ -66,7 +67,8 @@ public sealed class IngestClient(HttpClient httpClient) : IIngestClient
     }
 
     /// <inheritdoc />
-    public async Task<TelemetryBatchResponse> UploadTelemetryBatchAsync(Guid sessionId, TelemetryBatchRequest batch, CancellationToken cancellationToken = default)
+    public async Task<TelemetryBatchResponse> UploadTelemetryBatchAsync<TSample>(Guid sessionId, TelemetryBatchRequest<TSample> batch, CancellationToken cancellationToken = default)
+        where TSample : class, ITelemetrySample
     {
         cancellationToken.ThrowIfCancellationRequested();
         byte[] payload = MessagePackSerializer.Serialize(batch, TelemetryMessagePackOptions.Default);

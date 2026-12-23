@@ -101,12 +101,13 @@ src/
   RaceIntelligence.RaceRoom.Telemetry    RaceRoom's telemetry sample, generated from the manifest
   RaceIntelligence.RaceRoom.Channels.Generator  The generator that reads channels/*.channels
   RaceIntelligence.Connectors.RaceRoom   RaceRoom shared-memory connector
-  RaceIntelligence.Collector             Poll loop and plugin host (runs on the gaming PC)
+  RaceIntelligence.Collector             Poll loop and plugin host, for any simulator
+  RaceIntelligence.Collector.RaceRoom    The RaceRoom collector (runs on the gaming PC)
   RaceIntelligence.Collector.Abstractions  Plugin and observer interfaces
   RaceIntelligence.Collector.Plugins.Ingest  Buffering and background upload
   RaceIntelligence.Collector.Plugins.Live    WebSocket publishing to the live hub
   RaceIntelligence.Ingest.Api            Telemetry ingest endpoints
-  RaceIntelligence.Ingest.Contracts      RaceRoom's collector-to-API wire
+  RaceIntelligence.Ingest.Contracts      Collector-to-API wire, generic over the simulator's sample
   RaceIntelligence.Live.Contracts        RaceRoom's collector-hub-dashboard wires
   RaceIntelligence.Web                   Live hub — rooms, viewer fan-out, tower projection
   RaceIntelligence.Dashboard             TanStack Start dashboard (TypeScript, runs on Node)

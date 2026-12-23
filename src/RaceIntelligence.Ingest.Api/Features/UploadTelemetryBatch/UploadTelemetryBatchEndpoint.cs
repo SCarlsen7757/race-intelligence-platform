@@ -1,17 +1,18 @@
 using MessagePack;
 using Microsoft.AspNetCore.Http.Features;
 using RaceIntelligence.Core.Storage;
+using RaceIntelligence.Core.Telemetry;
 using RaceIntelligence.Ingest.Api.Shared;
 using RaceIntelligence.Ingest.Contracts;
 using RaceIntelligence.Ingest.Contracts.Telemetry;
-using RaceIntelligence.Persistence.Core.Bulk;
 
 namespace RaceIntelligence.Ingest.Api.Features.UploadTelemetryBatch;
 
 internal static class UploadTelemetryBatchEndpoint
 {
-    internal static void MapUploadTelemetryBatch(this RouteGroupBuilder group) =>
-        group.MapPost("/{id:guid}/telemetry:batch", HandleBatchAsync);
+    internal static void MapUploadTelemetryBatch<TSample>(this RouteGroupBuilder group)
+        where TSample : class, ITelemetrySample =>
+        group.MapPost("/{id:guid}/telemetry:batch", HandleBatchAsync<TSample>);
 
     /// <summary>
     /// Largest telemetry batch body accepted, in bytes. A 60 Hz session uploading every few seconds
@@ -21,12 +22,13 @@ internal static class UploadTelemetryBatchEndpoint
     /// </summary>
     private const long MaxBatchBodyBytes = 8 * 1024 * 1024;
 
-    private static async Task<IResult> HandleBatchAsync(
+    private static async Task<IResult> HandleBatchAsync<TSample>(
         Guid id,
         HttpContext context,
         ISessionReader sessions,
-        ITelemetryWriter writer,
+        ITelemetryWriter<TSample> writer,
         CancellationToken ct)
+        where TSample : class, ITelemetrySample
     {
         if (context.Request.ContentLength > MaxBatchBodyBytes)
         {
@@ -41,10 +43,10 @@ internal static class UploadTelemetryBatchEndpoint
             sizeLimit.MaxRequestBodySize = MaxBatchBodyBytes;
         }
 
-        TelemetryBatchRequest? batch;
+        TelemetryBatchRequest<TSample>? batch;
         try
         {
-            batch = await MessagePackSerializer.DeserializeAsync<TelemetryBatchRequest>(
+            batch = await MessagePackSerializer.DeserializeAsync<TelemetryBatchRequest<TSample>>(
                 context.Request.Body, TelemetryMessagePackOptions.Default, ct).ConfigureAwait(false);
         }
         catch (MessagePackSerializationException ex)
@@ -92,30 +94,14 @@ internal static class UploadTelemetryBatchEndpoint
             }
         }
 
-        if (batch.OperatingWindows is null)
-        {
-            return MissingMember("OperatingWindows", sampleIndex: null);
-        }
-
-        foreach (var window in batch.OperatingWindows)
-        {
-            if (window is null || !Enum.IsDefined(window.Corner))
-            {
-                return Results.BadRequest("Each operating window must specify a valid corner.");
-            }
-        }
-
-        var samples = batch.Samples;
-
         TelemetryWriteResult result;
         try
         {
-            result = await writer.WriteAsync(id, samples, batch.OperatingWindows, ct).ConfigureAwait(false);
+            result = await writer.WriteAsync(id, batch.Samples, ct).ConfigureAwait(false);
         }
         catch (ArgumentException ex)
         {
-            // A sample in the batch carried a SessionId other than the route/batch session — the
-            // writer's own consistency check; surface it as a client error, not a 500.
+            // The writer refused a value in the batch. That is the sender's error, not a 500.
             return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid telemetry batch", detail: ex.Message);
         }
 

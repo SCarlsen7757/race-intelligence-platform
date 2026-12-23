@@ -3,12 +3,10 @@ using Npgsql;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Ingest.Api;
 using RaceIntelligence.Ingest.Api.Auth;
-using RaceIntelligence.Persistence.Core;
-using RaceIntelligence.Persistence.Core.Bulk;
-using RaceIntelligence.Persistence.Core.Repositories;
 using RaceIntelligence.Persistence.RaceRoom;
 using RaceIntelligence.Persistence.RaceRoom.Bulk;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
+using RaceIntelligence.RaceRoom.Telemetry;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -44,16 +42,12 @@ _ = builder.Configuration["Ingest:GameKey"]
     ?? throw new InvalidOperationException(
         "'Ingest:GameKey' is not configured. Each ingest API serves exactly one simulator; set it to that simulator's game key (e.g. 'raceroom').");
 
-// The concrete store, registered as the shape the endpoints know. This is the whole of what makes
-// this host RaceRoom's rather than any other simulator's: the endpoints below are the same code
-// either way, and only these two lines name a schema.
 builder.Services.AddDbContext<RaceRoomDbContext>(options => options.UseNpgsql(connectionString));
-builder.Services.AddScoped<TelemetryDbContext>(sp => sp.GetRequiredService<RaceRoomDbContext>());
 
 // NpgsqlDataSource is the bulk telemetry writer's own connection source, kept separate from the
 // DbContext because it never touches EF's change tracker (see NpgsqlTelemetryWriter remarks).
 builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
-builder.Services.AddScoped<ITelemetryWriter, NpgsqlTelemetryWriter>();
+builder.Services.AddScoped<ITelemetryWriter<RaceRoomReading>, NpgsqlTelemetryWriter>();
 
 // Per-collector keys, validated at startup. There is more than one collector now — one beside the
 // server, one on another driver's network — so a single shared secret would mean revoking either
@@ -68,7 +62,7 @@ builder.Services.AddSingleton<CollectorKeyGate>();
 builder.Services.AddIngestRateLimiter();
 
 builder.Services.AddScoped<ISessionReader, SessionReadRepository>();
-builder.Services.AddScoped<ISessionWriter, SessionWriter>();
+builder.Services.AddScoped<ISessionWriter, RaceRoomSessionWriter>();
 builder.Services.AddScoped<ILapWriter, LapWriter>();
 
 var app = builder.Build();
@@ -90,7 +84,7 @@ if (app.Environment.IsDevelopment())
     await db.Database.MigrateAsync();
 }
 
-app.MapIngestFeatures();
+app.MapIngestFeatures<RaceRoomReading>();
 
 app.Run();
 

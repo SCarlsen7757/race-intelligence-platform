@@ -7,6 +7,11 @@ namespace RaceIntelligence.Persistence.RaceRoom.Configurations;
 
 public sealed class SessionConfiguration : IEntityTypeConfiguration<Session>
 {
+    // RaceRoom's columns on a shared entity. They exist only in this simulator's model, which is why
+    // they are named here rather than being properties of Session.
+    internal const string FuelUsageRate = nameof(FuelUsageRate);
+    internal const string TyreWearRate = nameof(TyreWearRate);
+
     public void Configure(EntityTypeBuilder<Session> builder)
     {
         builder.ToTable("sessions");
@@ -30,16 +35,14 @@ public sealed class SessionConfiguration : IEntityTypeConfiguration<Session>
             .HasColumnType("smallint")
             .IsRequired();
 
-        // The sim's own raw rate codes, not normalized multipliers — see the entity's remarks.
-        // These three all narrow int -> short, and they do it checked: an unqualified
-        // HasConversion<short>() wraps silently, turning an out-of-range code into whatever bit
-        // pattern survives — for int.MaxValue that is -1, RaceRoom's "not available" sentinel.
-        builder.Property(s => s.FuelUsageRate)
+        // RaceRoom's raw rate codes, copied out of the details so sessions can be selected by them.
+        // Narrowed with a check, because a silent wrap could turn a bad code into -1, "not available".
+        builder.Property<int?>(FuelUsageRate)
             .HasColumnName("fuel_usage_rate")
             .HasConversion(CheckedSmallIntConverter.Converter)
             .HasColumnType("smallint");
 
-        builder.Property(s => s.TyreWearRate)
+        builder.Property<int?>(TyreWearRate)
             .HasColumnName("tyre_wear_rate")
             .HasConversion(CheckedSmallIntConverter.Converter)
             .HasColumnType("smallint");
@@ -52,12 +55,8 @@ public sealed class SessionConfiguration : IEntityTypeConfiguration<Session>
 
         builder.Property(s => s.SchemaVersion).HasColumnName("schema_version").IsRequired();
 
-        // No weather or setup columns. RaceRoom has no dynamic weather and exports none, and no
-        // readable setup export in any form a connector could persist — both were NULL on every row
-        // ever written and always would have been (#109).
-
-        builder.Property(s => s.Extras)
-            .HasColumnName("extras")
+        builder.Property(s => s.Details)
+            .HasColumnName("details")
             .HasConversion(JsonElementConverter.Converter, JsonElementConverter.Comparer)
             .HasColumnType("jsonb");
 
@@ -68,7 +67,7 @@ public sealed class SessionConfiguration : IEntityTypeConfiguration<Session>
 
         // The shape of every "compare driver A against driver B under the same rules" query:
         // a driver's sessions narrowed to one wear/fuel rate combination.
-        builder.HasIndex(s => new { s.DriverId, s.TyreWearRate, s.FuelUsageRate })
+        builder.HasIndex(nameof(Session.DriverId), TyreWearRate, FuelUsageRate)
             .HasDatabaseName("ix_sessions_driver_wear_rates");
 
         builder.HasMany(s => s.Laps)

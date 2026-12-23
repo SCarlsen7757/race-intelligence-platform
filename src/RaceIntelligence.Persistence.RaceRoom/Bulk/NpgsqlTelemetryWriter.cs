@@ -1,5 +1,5 @@
 using Npgsql;
-using RaceIntelligence.Persistence.Core.Bulk;
+using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Persistence.RaceRoom.Entities;
 using RaceIntelligence.RaceRoom.Telemetry;
 
@@ -49,10 +49,10 @@ namespace RaceIntelligence.Persistence.RaceRoom.Bulk;
 /// </remarks>
 /// <param name="dataSource">
 /// The <see cref="NpgsqlDataSource"/> to open bulk-import connections from. Kept separate from
-/// <see cref="TelemetryDbContext"/> deliberately — this writer never touches the change
+/// <see cref="RaceRoomDbContext"/> deliberately — this writer never touches the change
 /// tracker, so it has no reason to share a context instance or its lifetime.
 /// </param>
-public sealed class NpgsqlTelemetryWriter(NpgsqlDataSource dataSource) : ITelemetryWriter
+public sealed class NpgsqlTelemetryWriter(NpgsqlDataSource dataSource) : ITelemetryWriter<RaceRoomReading>
 {
     private const string TempTableName = "tmp_telemetry_import";
 
@@ -62,32 +62,22 @@ public sealed class NpgsqlTelemetryWriter(NpgsqlDataSource dataSource) : ITeleme
     // ride height and reporting success.
     private static readonly string ColumnList = TelemetrySample.ColumnList;
 
-    /// <summary>
-    /// Writes a batch of telemetry samples for <paramref name="sessionId"/>, idempotently.
-    /// Re-submitting a batch (or a batch overlapping one already written, e.g. after a retried
-    /// upload) never creates duplicate rows: samples whose primary key
-    /// <c>(session_id, timestamp, sequence_number)</c> already exists are silently skipped and
-    /// counted as <see cref="TelemetryWriteResult.Duplicates"/>.
-    /// </summary>
-    /// <param name="sessionId">
-    /// The session every sample in <paramref name="samples"/> is expected to belong to. Used to
-    /// validate the batch; every sample's own <c>SessionId</c> must match.
-    /// </param>
-    /// <param name="samples">The samples to write. May be empty.</param>
-    /// <param name="windows">Temperature bands stored in the same transaction.</param>
-    /// <param name="ct">Cancellation token.</param>
     /// <inheritdoc />
+    /// <remarks>
+    /// Operating windows are stored in the same transaction. The first reading for each corner and
+    /// compound wins, both within the batch and against what is already stored.
+    /// </remarks>
     public async Task<TelemetryWriteResult> WriteAsync(
         Guid sessionId,
-        IReadOnlyList<RaceRoomTelemetrySample> samples,
-        IReadOnlyList<OperatingWindow> windows,
+        IReadOnlyList<RaceRoomReading> samples,
         CancellationToken ct = default)
     {
-        if (samples.Count == 0 && windows.Count == 0)
+        if (samples.Count == 0)
         {
             return new TelemetryWriteResult(0, 0);
         }
 
+        var windows = new Dictionary<(Corner Corner, int? Compound), OperatingWindow>();
         foreach (var sample in samples)
         {
             if (sample.SessionId != sessionId)
@@ -96,18 +86,28 @@ public sealed class NpgsqlTelemetryWriter(NpgsqlDataSource dataSource) : ITeleme
                     $"Sample with sequence number {sample.SequenceNumber} belongs to session {sample.SessionId}, not {sessionId}.",
                     nameof(samples));
             }
+
+            foreach (var window in sample.OperatingWindows ?? [])
+            {
+                if (window is null || !Enum.IsDefined(window.Corner))
+                {
+                    throw new ArgumentException(
+                        $"Sample with sequence number {sample.SequenceNumber} has an operating window without a valid corner.",
+                        nameof(samples));
+                }
+
+                windows.TryAdd((window.Corner, window.Compound), window);
+            }
         }
 
         await using var connection = await dataSource.OpenConnectionAsync(ct).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
 
-        var inserted = samples.Count == 0
-            ? 0
-            : await InsertSamplesAsync(connection, transaction, samples, ct).ConfigureAwait(false);
+        var inserted = await InsertSamplesAsync(connection, transaction, samples, ct).ConfigureAwait(false);
 
         if (windows.Count > 0)
         {
-            await InsertWindowsAsync(connection, transaction, sessionId, windows, ct).ConfigureAwait(false);
+            await InsertWindowsAsync(connection, transaction, sessionId, windows.Values, ct).ConfigureAwait(false);
         }
 
         await transaction.CommitAsync(ct).ConfigureAwait(false);
@@ -116,7 +116,7 @@ public sealed class NpgsqlTelemetryWriter(NpgsqlDataSource dataSource) : ITeleme
 
     private static async Task InsertWindowsAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, Guid sessionId,
-        IReadOnlyList<OperatingWindow> windows, CancellationToken ct)
+        IEnumerable<OperatingWindow> windows, CancellationToken ct)
     {
         // One round trip for all corners. The unique index also matches two null compounds.
         await using var batch = new NpgsqlBatch(connection, transaction);
@@ -146,7 +146,7 @@ public sealed class NpgsqlTelemetryWriter(NpgsqlDataSource dataSource) : ITeleme
 
     private static async Task<int> InsertSamplesAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction,
-        IReadOnlyList<RaceRoomTelemetrySample> samples, CancellationToken ct)
+        IReadOnlyList<RaceRoomReading> samples, CancellationToken ct)
     {
         await using (var createTempTable = new NpgsqlCommand(
             $"CREATE TEMP TABLE {TempTableName} (LIKE telemetry_samples INCLUDING DEFAULTS) ON COMMIT DROP",
@@ -164,7 +164,7 @@ public sealed class NpgsqlTelemetryWriter(NpgsqlDataSource dataSource) : ITeleme
             // four columns each now, so every value is written straight out of the row.
             foreach (var sample in samples)
             {
-                await TelemetrySample.FromDto(sample).CopyRowAsync(importer, ct).ConfigureAwait(false);
+                await TelemetrySample.FromDto(sample.Sample).CopyRowAsync(importer, ct).ConfigureAwait(false);
             }
 
             await importer.CompleteAsync(ct).ConfigureAwait(false);

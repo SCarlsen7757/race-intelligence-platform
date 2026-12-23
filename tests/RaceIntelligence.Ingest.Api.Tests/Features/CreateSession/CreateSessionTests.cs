@@ -1,3 +1,5 @@
+using System.Text.Json;
+using RaceIntelligence.RaceRoom.Telemetry;
 using System.Globalization;
 using System.Net;
 using RaceIntelligence.Ingest.Api.Tests.Support;
@@ -208,8 +210,7 @@ public sealed class CreateSessionTests(AspireAppFixture fixture)
 
         var request = DtoFactory.SessionCreateRequest() with
         {
-            TyreWearRate = tyreWearRate,
-            FuelUsageRate = fuelUsageRate,
+            Details = RaceRoomDetails.ToJson(new RaceRoomSessionDetails { TyreWearRate = tyreWearRate, FuelUsageRate = fuelUsageRate }),
         };
 
         (await fixture.PostAsync("/api/v1/sessions", request)).StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -365,7 +366,7 @@ public sealed class CreateSessionTests(AspireAppFixture fixture)
     }
 
     [Fact]
-    public async Task Malformed_extras_json_on_create_is_a_400_not_a_500()
+    public async Task Details_the_simulator_cannot_read_are_a_400_and_store_nothing()
     {
         if (!fixture.IsAvailable)
         {
@@ -373,13 +374,13 @@ public sealed class CreateSessionTests(AspireAppFixture fixture)
         }
 
         var gameVersion = DtoFactory.UniqueGameVersion();
-        var request = DtoFactory.SessionCreateRequest() with { GameVersion = gameVersion, ExtrasJson = "{not json" };
+        var request = DtoFactory.SessionCreateRequest() with { GameVersion = gameVersion, Details = JsonElement.Parse("""{"tyreWearRate":"three"}""") };
 
         using var response = await fixture.PostAsync("/api/v1/sessions", request);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))
-            .ShouldContain(nameof(SessionCreateRequest.ExtrasJson), Case.Insensitive);
+            .ShouldContain("tyreWearRate");
 
         // Rejected before the transaction opens, so nothing was written on the way to the failure.
         await using var db = await fixture.OpenDatabaseAsync();
@@ -403,8 +404,8 @@ public sealed class CreateSessionTests(AspireAppFixture fixture)
         var request = DtoFactory.SessionCreateRequest() with { GameVersion = gameVersion };
         request = field switch
         {
-            "FuelUsageRate" => request with { FuelUsageRate = int.MaxValue },
-            "TyreWearRate" => request with { TyreWearRate = int.MaxValue },
+            "FuelUsageRate" => request with { Details = RaceRoomDetails.ToJson(new RaceRoomSessionDetails { FuelUsageRate = int.MaxValue }) },
+            "TyreWearRate" => request with { Details = RaceRoomDetails.ToJson(new RaceRoomSessionDetails { TyreWearRate = int.MaxValue }) },
             _ => request with { SessionType = int.MaxValue },
         };
 
@@ -430,8 +431,7 @@ public sealed class CreateSessionTests(AspireAppFixture fixture)
         // represented, not clamp the sim's raw codes to something narrower than the column allows.
         var request = DtoFactory.SessionCreateRequest() with
         {
-            FuelUsageRate = short.MaxValue,
-            TyreWearRate = short.MinValue,
+            Details = RaceRoomDetails.ToJson(new RaceRoomSessionDetails { FuelUsageRate = short.MaxValue, TyreWearRate = short.MinValue }),
         };
 
         using var response = await fixture.PostAsync("/api/v1/sessions", request);

@@ -222,34 +222,13 @@ ERS
 Hybrid Battery
 ```
 
-Instead of changing the database every time:
+Shared code never lists these. A channel is declared once, in the simulator's own manifest
+(`channels/raceroom-telemetry.channels`), and the wire type, table and read allowlist are generated
+from it. See [ADR 0001](decisions/0001-per-sim-storage.md).
 
-```
-Canonical Fields
-
-+
-
-Flexible Metadata (JSON)
-```
-
-Example
-
-```json
-{
-    "ERSMode": 3,
-    "HybridBattery": 0.72
-}
-```
-
-A new simulator with fields nobody anticipated should cost a connector, not a migration.
-
-That still holds for the **wire**: the collector posts the canonical model plus this JSON, whatever
-the simulator is. The far side is simulator-owned. With storage split per simulator
-([0001](decisions/0001-per-sim-storage.md)), RaceRoom projects its first-class push-to-pass, tyre
-subtype, cut-track warning and damage leaves into typed nullable columns. Negative simulator
-sentinels become `NULL`, while a real zero remains zero. Those known leaves are removed from the
-stored JSON, which stays as the escape hatch for everything not yet promoted, so a brand-new channel
-still costs nothing.
+What a simulator says about a session or a lap beyond the common fields travels as a `Details` JSON
+document. Shared code passes it along unread, and the simulator's own storage decides which values
+get a column.
 
 ---
 
@@ -510,8 +489,13 @@ Endpoints reach session and lap storage through the interfaces in `Core.Storage`
 `ISessionWriter` and `ILapWriter`. They take and return plain records, so no endpoint sees an EF
 entity or context, and each host registers the implementations. `ISessionWriter` stores a session
 and its driver, car and track in one transaction. RaceRoom's `ILapWriter` upserts collector fields
-in one statement and preserves any quality score the analysis engine assigned. `ITelemetryReader`
-is still in `Persistence.Core`; `GetLapTelemetry` counts and fetches samples in one read snapshot.
+in one statement and preserves any quality score the analysis engine assigned.
+
+Telemetry goes through `ITelemetryWriter<TSample>` and `ITelemetryReader`. Shared code knows only a
+sample's session, sequence number and timestamp. Every channel belongs to its simulator, and so does
+whatever a session or lap carries beyond the common fields: that travels as a `Details` document
+which shared code passes along unread. `ITelemetryReader` counts and fetches a lap's samples in one
+read snapshot, and returns the channels the caller named.
 
 `ListSessions` sorts by start time and session id, both descending. When a page includes
 `nextBefore` and `nextBeforeId`, send them together as `before` and `beforeId` for the next page.

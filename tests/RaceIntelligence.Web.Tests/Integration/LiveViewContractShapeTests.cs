@@ -1,3 +1,4 @@
+using RaceIntelligence.Collector.Plugins.Live.Tests.Support;
 using System.Text.Json;
 using RaceIntelligence.Collector.TestSupport;
 using RaceIntelligence.Live.Contracts.View;

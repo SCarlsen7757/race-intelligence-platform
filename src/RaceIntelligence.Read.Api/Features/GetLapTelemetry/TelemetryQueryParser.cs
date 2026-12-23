@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using RaceIntelligence.Persistence.Core.Repositories;
+using RaceIntelligence.Core.Storage;
 
 namespace RaceIntelligence.Read.Api.Features.GetLapTelemetry;
 

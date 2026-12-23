@@ -1,3 +1,4 @@
+using RaceIntelligence.RaceRoom.Telemetry;
 using System.Net;
 using System.Net.Http.Json;
 using RaceIntelligence.Read.Api.Features.ListLaps;
@@ -29,6 +30,7 @@ public sealed class ListLapsTests(ReadAppFixture fixture)
         laps.Select(l => l.LapNumber).ShouldBe([1, 2, 3]);
         laps[0].LapTimeMs.ShouldNotBeNull().ShouldBe(93_250, tolerance: 1);
         laps[1].LapTimeMs.ShouldNotBeNull().ShouldBe(92_000, tolerance: 1);
+        RaceRoomDetails.FromJson<RaceRoomLapDetails>(laps[0].Details).ShouldBe(new RaceRoomLapDetails(Seed.FuelUsed));
     }
 
     [Fact]

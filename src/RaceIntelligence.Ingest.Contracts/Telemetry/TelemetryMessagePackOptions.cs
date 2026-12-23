@@ -9,7 +9,7 @@ namespace RaceIntelligence.Ingest.Contracts.Telemetry;
 /// <remarks>MessagePack 4 applies nesting and buffering limits by default.</remarks>
 public static class TelemetryMessagePackOptions
 {
-    /// <summary>The shared serializer options for <see cref="TelemetryBatchRequest"/> and its members.</summary>
+    /// <summary>The shared serializer options for <see cref="TelemetryBatchRequest{TSample}"/> and its members.</summary>
     public static readonly MessagePackSerializerOptions Default =
         MessagePackSerializerOptions.Default;
 }

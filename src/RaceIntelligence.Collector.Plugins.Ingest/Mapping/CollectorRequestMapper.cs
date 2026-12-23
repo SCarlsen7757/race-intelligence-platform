@@ -1,4 +1,3 @@
-using System.Text.Json;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Ingest.Contracts;
 using RaceIntelligence.Ingest.Contracts.Mapping;
@@ -35,13 +34,11 @@ internal static class CollectorRequestMapper
         session.CarName,
         session.CarClassName,
         session.ManufacturerName,
-        SerializeExtras(session.Extras),
+        session.Details,
         session.SimCarId,
         session.SimCarClassId,
         session.SimManufacturerId,
-        session.SimDriverId,
-        session.FuelUsageRate,
-        session.TyreWearRate);
+        session.SimDriverId);
 
     /// <summary>
     /// Builds the <c>PATCH /api/v1/sessions/{id}</c> request body that records a session's end
@@ -50,24 +47,13 @@ internal static class CollectorRequestMapper
     /// </summary>
     public static SessionUpdateRequest ToSessionEndedRequest(DateTimeOffset endedAtUtc) => new(
         SchemaVersion.Current,
-        endedAtUtc,
-        ExtrasJson: null);
+        endedAtUtc);
 
     /// <summary>Builds the <c>POST /api/v1/sessions/{id}/laps</c> request body for a completed lap.</summary>
     public static LapCompletedRequest ToLapCompletedRequest(LapInfo lap) => new(
         SchemaVersion.Current,
         lap.LapNumber,
         lap.LapTime,
-        lap.FuelUsed,
-        lap.AverageSpeed,
-        lap.MaxSpeed,
-        lap.IsValid);
-
-    /// <summary>
-    /// Serializes session <c>Extras</c> to raw JSON text, or <see langword="null"/> for an
-    /// uninitialized (<see cref="JsonValueKind.Undefined"/>) element — mirrors
-    /// <c>TelemetrySampleContractMapper</c>'s handling of the same situation for samples.
-    /// </summary>
-    private static string? SerializeExtras(JsonElement extras) =>
-        extras.ValueKind == JsonValueKind.Undefined ? null : extras.GetRawText();
+        lap.IsValid,
+        lap.Details);
 }
