@@ -1,53 +1,12 @@
 import { act, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
-  LiveViewCommand,
   LiveViewMessage,
   TowerSnapshotMessage,
 } from '@race-intelligence/shared/live/contracts.ts';
 import { stubFetch, type FetchStub } from '@race-intelligence/shared/testing/stubFetch.ts';
+import { allSent, FakeWebSocket, socket } from './testing/fakeWebSocket';
 import { renderApp } from './testing/renderApp';
-
-/**
- * A stand-in for the browser's WebSocket that a test can push messages into and read commands out
- * of.
- *
- * jsdom has no WebSocket, so something has to fill the gap regardless. Making it scriptable turns
- * that necessity into the one test that covers the whole frontend path — router, provider, socket,
- * store, and every screen — against exactly the message shapes the hub's own contract tests pin.
- */
-class FakeWebSocket {
-  static readonly OPEN = 1;
-  static instances: FakeWebSocket[] = [];
-
-  readyState = FakeWebSocket.OPEN;
-  sent: LiveViewCommand[] = [];
-
-  onopen: (() => void) | null = null;
-  onmessage: ((event: MessageEvent<string>) => void) | null = null;
-  onclose: (() => void) | null = null;
-  onerror: (() => void) | null = null;
-
-  constructor(public readonly url: string) {
-    FakeWebSocket.instances.push(this);
-    // Asynchronous, as a real socket is: the app must not depend on being open synchronously.
-    queueMicrotask(() => this.onopen?.());
-  }
-
-  send(data: string): void {
-    this.sent.push(JSON.parse(data) as LiveViewCommand);
-  }
-
-  close(): void {
-    this.readyState = 3;
-    this.onclose?.();
-  }
-
-  /** Delivers a message from the hub. */
-  deliver(message: LiveViewMessage): void {
-    this.onmessage?.(new MessageEvent('message', { data: JSON.stringify(message) }));
-  }
-}
 
 const roomList: LiveViewMessage & { type: 'roomList' } = {
   type: 'roomList',
@@ -120,20 +79,6 @@ const twoCollectorTower: TowerSnapshotMessage = {
   ...tower,
   drivers: tower.drivers.map((driver) => ({ ...driver, tier: 'Self' as const })),
 };
-
-function socket(): FakeWebSocket {
-  const instance = FakeWebSocket.instances.at(-1);
-  if (instance === undefined) {
-    throw new Error('The app never opened a socket.');
-  }
-
-  return instance;
-}
-
-/** Every command sent across every socket this test opened, in order. */
-function allSent(): LiveViewCommand[] {
-  return FakeWebSocket.instances.flatMap((instance) => instance.sent);
-}
 
 describe('the dashboard', () => {
   let reads: FetchStub;
@@ -226,13 +171,12 @@ describe('the dashboard', () => {
       socket().deliver(tower);
     });
 
-    expect(screen.getByText('Mark Carlsen')).toBeDefined();
-    expect(screen.getByText('Rival')).toBeDefined();
-    expect(screen.getByText('1:42.500')).toBeDefined();
+    expect(screen.getByRole('row', { name: /Mark Carlsen.*1:42\.500/ })).toBeDefined();
+    expect(screen.getByRole('row', { name: /Rival/ })).toBeDefined();
   });
 
   it('subscribes to a driver whose own machine is publishing', async () => {
-    await renderApp('/rooms/room-1');
+    await renderApp('/rooms/room-1/wall');
     await act(async () => {
       socket().deliver(roomList);
       socket().deliver(tower);
@@ -267,7 +211,7 @@ describe('the dashboard', () => {
    * carries an arrangement between sessions.
    */
   it('restores the session from the URL, and starts with no car open', async () => {
-    await renderApp('/rooms/room-1');
+    await renderApp('/rooms/room-1/wall');
     await act(async () => {
       socket().deliver(roomList);
       socket().deliver(tower);
@@ -296,7 +240,7 @@ describe('the dashboard', () => {
    * arriving car sends nothing either.
    */
   it('replaces the open car when a second is opened', async () => {
-    const app = await renderApp('/rooms/room-1');
+    const app = await renderApp('/rooms/room-1/wall');
     await act(async () => {
       socket().deliver(roomList);
       socket().deliver(twoCollectorTower);
@@ -310,7 +254,7 @@ describe('the dashboard', () => {
     });
 
     // The URL names the room and nothing else.
-    expect(app.currentPath()).toBe('/rooms/room-1');
+    expect(app.currentPath()).toBe('/rooms/room-1/wall');
     expect(allSent()).toContainEqual({ type: 'focusDriver', driverKey: 'id:4242' });
     expect(allSent()).toContainEqual({ type: 'focusDriver', driverKey: 'id:9' });
     expect(allSent()).toContainEqual({ type: 'unfocusDriver', driverKey: 'id:4242' });
@@ -327,7 +271,7 @@ describe('the dashboard', () => {
    * selection rather than tracked beside it.
    */
   it('closes the car and goes back to the tower alone', async () => {
-    await renderApp('/rooms/room-1');
+    await renderApp('/rooms/room-1/wall');
     await act(async () => {
       socket().deliver(roomList);
       socket().deliver(tower);
@@ -353,7 +297,7 @@ describe('the dashboard', () => {
    * separating the disclosure control from the telemetry one.
    */
   it('expands a driver with no collector of their own', async () => {
-    await renderApp('/rooms/room-1');
+    await renderApp('/rooms/room-1/wall');
     await act(async () => {
       socket().deliver(roomList);
       socket().deliver(tower);
@@ -391,7 +335,7 @@ describe('the dashboard', () => {
 
   /** A collapsed row that kept receiving history would have the hub working for nobody. */
   it('unsubscribes when a row is collapsed', async () => {
-    await renderApp('/rooms/room-1');
+    await renderApp('/rooms/room-1/wall');
     await act(async () => {
       socket().deliver(roomList);
       socket().deliver(tower);

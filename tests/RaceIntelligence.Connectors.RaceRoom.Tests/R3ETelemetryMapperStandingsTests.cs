@@ -1,6 +1,7 @@
 using RaceIntelligence.Connectors.RaceRoom;
 using RaceIntelligence.Connectors.RaceRoom.Interop;
 using RaceIntelligence.Connectors.RaceRoom.Tests.Support;
+using RaceIntelligence.RaceRoom.Telemetry;
 using RaceIntelligence.Core.Sessions;
 using Shouldly;
 
@@ -375,6 +376,35 @@ public sealed class R3ETelemetryMapperStandingsTests
         length.DurationSeconds.ShouldBe(3600);
         length.Laps.ShouldBeNull();
         length.Exists.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(0, 754.5f, false)]
+    [InlineData(2, 754.5f, true)]
+    [InlineData(0, 0f, false)]
+    public void A_timed_session_tells_what_is_left(int sessionLengthFormat, float remaining, bool extraLap) =>
+        Clock(sessionLengthFormat, remaining).ShouldBe(new SessionClock(remaining, extraLap));
+
+    [Theory]
+    [InlineData(1, 754.5f)]
+    [InlineData(-1, 754.5f)]
+    [InlineData(0, -1f)]
+    [InlineData(0, float.NaN)]
+    public void Nothing_is_left_to_tell_without_a_clock(int sessionLengthFormat, float remaining) =>
+        Clock(sessionLengthFormat, remaining).ShouldBeNull();
+
+    private static SessionClock? Clock(int sessionLengthFormat, float remaining)
+    {
+        var raw = new R3ESharedRawBuilder()
+            .InRaceSession("Spa", "Grand Prix")
+            .Configure((ref R3ESharedRaw r) =>
+            {
+                r.SessionLengthFormat = sessionLengthFormat;
+                r.SessionTimeRemaining = remaining;
+            })
+            .Build();
+
+        return R3ETelemetryMapper.ToSessionClock(in raw);
     }
 
     /// <summary>

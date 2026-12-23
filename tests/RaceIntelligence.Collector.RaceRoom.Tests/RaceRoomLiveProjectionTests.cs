@@ -126,6 +126,18 @@ public sealed class RaceRoomLiveProjectionTests
         Project(projection, without, LiveRate.Slow).GetProperty("operatingWindows").GetArrayLength().ShouldBe(0);
     }
 
+    [Fact]
+    public void What_is_left_of_a_timed_session_is_in_the_slow_frame()
+    {
+        var timed = new RaceRoomReading(Sample) { Clock = new SessionClock(754.5f, ExtraLap: true) };
+
+        var clock = Project(new RaceRoomLiveProjection(), timed, LiveRate.Slow).GetProperty("clock");
+
+        clock.GetProperty("secondsRemaining").GetSingle().ShouldBe(754.5f);
+        clock.GetProperty("extraLap").GetBoolean().ShouldBeTrue();
+        Names(Project(new RaceRoomLiveProjection(), new RaceRoomReading(Sample), LiveRate.Slow)).ShouldNotContain("clock");
+    }
+
     /// <summary>
     /// Sent sixty times a second, so every field added here is paid for sixty times over by the
     /// driver's upload. The limit works out at about a quarter of a megabit a second.

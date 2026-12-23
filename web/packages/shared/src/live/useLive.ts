@@ -44,6 +44,12 @@ export function useTower() {
   return useStoreSlice(store, store.getTower);
 }
 
+/** Who is where in the race, or null before the first timing update. */
+export function useRace() {
+  const { store } = useLive();
+  return useStoreSlice(store, store.getRace);
+}
+
 /**
  * What is true of the session itself — its lap length, and its pit window.
  *

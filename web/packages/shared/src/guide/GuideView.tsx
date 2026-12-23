@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { TIME } from '../compare/Measures';
+import { ClassMark } from '../race/ClassMark';
 import { useSim } from '../sim/sim';
 import { Page } from '../ui/Page';
 
@@ -13,7 +14,8 @@ export function GuideView() {
       <div className="guide">
         <nav aria-label="Sections">
           <a href="#compare">Comparing laps</a>
-          <a href="#live">Live timing</a>
+          <a href="#race">Race</a>
+          <a href="#live">Pit wall</a>
           <a href="#sessions">Sessions</a>
         </nav>
 
@@ -96,8 +98,128 @@ export function GuideView() {
           </p>
         </section>
 
+        <section id="race">
+          <h2>Race</h2>
+          <Terms>
+            <Term name="Click on a driver">
+              Shows that driver on the rest of the screen. Any driver can be chosen.
+            </Term>
+            <Term name="No new timing">
+              No collector has sent anything for three seconds. What is on the screen is old, and
+              dimmed.
+            </Term>
+            <Term name={<b>Bold name</b>}>
+              The driver runs a collector, so there is telemetry, fuel and more.
+            </Term>
+            <Term
+              name={
+                <>
+                  <ClassMark index={0} />
+                  <ClassMark index={1} />
+                  <ClassMark index={2} />
+                  <ClassMark index={3} />
+                </>
+              }
+              label="Shapes"
+            >
+              The class of a car, with the position in it. Not shown when all are in the same one.
+            </Term>
+            <Term name="Leader">
+              Seconds since the leader was where the car is now, or the whole laps it is behind.
+            </Term>
+            <Term name="Interval">
+              The same to the car in front. The simulator reports this one.
+            </Term>
+            <Term name="Closer, further">
+              How much the gap has changed over the driver&apos;s last lap.
+            </Term>
+            <Term name="Laps left">
+              With the lap in progress. A car that has been lapped drives fewer than the leader. An
+              estimate when the race ends on the clock: the time left at the leader&apos;s recent
+              pace.
+            </Term>
+            {sim.race.about.map(({ name, about }) => (
+              <Term key={name} name={name}>
+                {about}
+              </Term>
+            ))}
+          </Terms>
+
+          <h3>Lap in progress</h3>
+          <Terms>
+            <Term name={<span className="lap-picker__line" />} label="Solid line">
+              The lap in progress.
+            </Term>
+            <Term
+              name={<span className="lap-picker__line lap-picker__line--reference" />}
+              label="Dashed line"
+            >
+              The best valid lap seen since this page was opened, so it takes a whole lap to get
+              one. It is kept while you look at another driver.
+            </Term>
+            <Term name="Time lost" unit="s">
+              How far the lap is behind the best one. Missing on a lap that was joined part-way.
+            </Term>
+          </Terms>
+
+          <h3>Gaps</h3>
+          <Terms>
+            <Term name="Lines">
+              The two cars ahead, above zero, and the two behind, below it, over the last ten laps.
+              A line always belongs to the same car, also when it has changed position.
+            </Term>
+          </Terms>
+
+          <h3>Circle of Doom</h3>
+          <Terms>
+            <Term name="Circle">
+              The field round the lap, clockwise from the start line at the top. The same distance
+              is the same time anywhere on it.
+            </Term>
+            <Term name="By distance">
+              Nobody has been seen for a whole lap yet, so the circle is by metres instead.
+            </Term>
+            <Term name="Labels">
+              The driver, and how many seconds that car is behind yours on the track. A car just in
+              front is therefore almost a lap behind. With an L, it is that many laps down. Filled
+              labels are cars in your class.
+            </Term>
+            <Term name="Inside the circle">Cars in the pits.</Term>
+            <Term name="Dashed label, white mark">
+              Where the driver comes out after stopping now, and one second to each side.
+            </Term>
+            <Term name="Lost in a stop">
+              What a stop costs against driving on. Measured from the laps in and out of cars of the
+              same class, or of any class until one has stopped. The middle one counts, so type a
+              number when your stop will be longer or shorter than most. Only stops since this page
+              was opened are measured, without drive-throughs and stops while everybody was slow. A
+              typed number is used until it is taken away.
+            </Term>
+            <Term name="P7, 1.2 s shorter stop">
+              The smallest change to the stop that gives another position. Shown up to 3 s.
+            </Term>
+            <Term name="Behind the cars now in the pits">
+              The position if they all come out in front.
+            </Term>
+          </Terms>
+
+          <h3>Laps</h3>
+          <Terms>
+            <Term name="Pace">
+              How far each lap is behind the best one, up to 4 %. Laps with a stop and laps that are
+              not valid are not drawn.
+            </Term>
+            {sim.race.lapColumns.map(({ name, about }) => (
+              <Term key={name} name={name}>
+                {about}
+              </Term>
+            ))}
+            <Term name="White line">The last stop. The laps below it are before it.</Term>
+          </Terms>
+        </section>
+
         <section id="live">
-          <h2>Live timing</h2>
+          <h2>Pit wall</h2>
           <Terms>
             <Term name="Click on a driver">Shows the laps they have driven in this session.</Term>
             <Term name="Telemetry mark">

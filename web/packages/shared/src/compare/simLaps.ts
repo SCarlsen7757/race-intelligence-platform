@@ -1,3 +1,4 @@
+import type { StoredLapSamples } from '../history/contracts';
 import type { LapSamples } from '../lap/lapCurve';
 
 /** One lap's samples as the read service sends them: a list per channel. */
@@ -17,6 +18,8 @@ export interface LapReading extends LapSamples {
 export interface LapTrace {
   /** Seconds since the start line. */
   readonly elapsed: Float64Array;
+  /** Whether the start line crossing is known, so that `elapsed` counts from there. */
+  readonly started: boolean;
   /** Whether both line crossings are known, so that the whole lap can be compared. */
   readonly complete: boolean;
   readonly values: Readonly<Record<string, Float32Array>>;
@@ -28,6 +31,8 @@ export interface TraceRow {
   readonly name: string;
   readonly unit: string;
   readonly height: number;
+  /** How high it is on the Race screen. Without one it is not shown there. */
+  readonly raceHeight?: number;
   /** The colour's name in the stylesheet. */
   readonly colour: string;
   /** Fixed ends of the scale, or as far to each side of zero. Otherwise it fits the laps on screen. */
@@ -50,6 +55,22 @@ export interface LapMeasure {
   readonly of: (lap: LapTrace, from: number, to: number) => number | null;
   /** For the guide. */
   readonly about: string;
+}
+
+/** One lap recorded from the live data, with enough of its neighbours to see the car cross the line. */
+export interface RecordedLap {
+  readonly lap: StoredLapSamples;
+  readonly before: StoredLapSamples | undefined;
+  readonly after: StoredLapSamples | undefined;
+}
+
+/** What has been recorded of a car that is being followed. */
+export interface RecordedLaps {
+  /** Changes with every sample. */
+  readonly version: number;
+  /** The lap in progress. It grows, so read it now and do not keep it. */
+  readonly running: RecordedLap | null;
+  readonly best: { readonly recorded: RecordedLap; readonly timeMs: number } | null;
 }
 
 /** What an app tells the shared code about the laps of its simulator. */

@@ -1,0 +1,68 @@
+export type Point = readonly [x: number, y: number];
+
+/** Where a row of labels goes round the circle, and how large they are. */
+export interface LabelRing {
+  readonly width: number;
+  readonly height: number;
+  /** From the middle of the circle to the nearest edge of every label. */
+  readonly radius: number;
+}
+
+/** The cars on the track, outside the circle. */
+export const TRACK_LABELS: LabelRing = { width: 46, height: 28, radius: 187 };
+/** The cars in the pits, inside it. */
+export const PIT_LABELS: LabelRing = { width: 24, height: 10, radius: 92 };
+
+const SPACE = 3;
+const ROUNDS = 400;
+const CLOSE_ENOUGH = 1e-4;
+
+/** A place on the lap as a point on a circle: the start line is at the top, and the cars go clockwise. */
+export function pointAt(share: number, radius: number): Point {
+  const angle = share * 2 * Math.PI - Math.PI / 2;
+  return [radius * Math.cos(angle), radius * Math.sin(angle)];
+}
+
+/** The middle of a label. Labels are wide, so at the sides they are further out. */
+export function labelAt(share: number, ring: LabelRing): Point {
+  const [x, y] = pointAt(share, 1);
+  const radius = ring.radius + (ring.width / 2) * Math.abs(x) + (ring.height / 2) * Math.abs(y);
+  return [x * radius, y * radius];
+}
+
+/** How far apart two labels have to be at a place, as a share of the circle. */
+function needed(share: number, ring: LabelRing): number {
+  const [x, y] = pointAt(share, 1);
+  const beside = (ring.width + SPACE) / Math.max(0.01, Math.abs(y));
+  const above = (ring.height + SPACE) / Math.max(0.01, Math.abs(x));
+  return Math.min(beside, above) / (2 * Math.PI * Math.hypot(...labelAt(share, ring)));
+}
+
+/**
+ * Moves labels along the outside until none overlap.
+ *
+ * They keep their order, so the order of the labels is the order of the cars. Takes places in order
+ * within one lap, which may go on past 1.
+ */
+export function spreadLabels(places: readonly number[], ring: LabelRing): readonly number[] {
+  const spread = [...places];
+  if (spread.length < 2) {
+    return spread;
+  }
+
+  for (let round = 0, moved = 1; round < ROUNDS && moved > CLOSE_ENOUGH; round++) {
+    moved = 0;
+    for (let i = 0; i < spread.length; i++) {
+      const next = (i + 1) % spread.length;
+      const after = spread[next]! + (next === 0 ? 1 : 0);
+      const short = needed((spread[i]! + after) / 2, ring) - (after - spread[i]!);
+      if (short > 0) {
+        spread[i]! -= short / 2;
+        spread[next]! += short / 2;
+        moved = Math.max(moved, short);
+      }
+    }
+  }
+
+  return spread;
+}

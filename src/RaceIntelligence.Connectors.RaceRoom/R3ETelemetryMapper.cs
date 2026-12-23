@@ -762,6 +762,13 @@ internal static class R3ETelemetryMapper
         },
     };
 
+    /// <summary>What is left of a timed session, or null when it ends on laps or RaceRoom does not say.</summary>
+    internal static SessionClock? ToSessionClock(in R3ESharedRaw raw) =>
+        raw.SessionLengthFormat is 0 or 2
+        && NullIfNotFinite(NullIfNegative(raw.SessionTimeRemaining)) is { } remaining
+            ? new SessionClock(remaining, ExtraLap: raw.SessionLengthFormat == 2)
+            : null;
+
     /// <summary>
     /// Maps RaceRoom's pit window fields into the canonical form.
     /// </summary>

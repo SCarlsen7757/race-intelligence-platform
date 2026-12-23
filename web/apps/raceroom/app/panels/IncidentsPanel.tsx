@@ -40,6 +40,13 @@ export function toIncidentLimit(value: number | undefined): number | null {
   return value;
 }
 
+/** Whether a driver is close to the limit. Without a limit there is nothing to be close to. */
+export function nearIncidentLimit(sample: RaceRoomSample | null): boolean {
+  const points = toIncidentCount(sample?.incidentPoints);
+  const limit = toIncidentLimit(sample?.maxIncidentPoints);
+  return points !== null && limit !== null && points / limit >= WARNING_FRACTION;
+}
+
 /**
  * Incident points, from the low-rate slow channel.
  *
@@ -63,10 +70,7 @@ export function IncidentsPanel({ driverKey }: SimPanelProps) {
   }
 
   const limit = toIncidentLimit(sample?.maxIncidentPoints);
-
-  // Only where a limit is actually reported: without one there is nothing to be close to, and any
-  // count would be as alarming as any other.
-  const nearLimit = limit !== null && points / limit >= WARNING_FRACTION;
+  const nearLimit = nearIncidentLimit(sample);
 
   return (
     <p className={`incidents ${nearLimit ? 'incidents--critical' : ''}`}>

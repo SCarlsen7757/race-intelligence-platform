@@ -5,6 +5,7 @@ import type {
 import { LiveStore } from '@race-intelligence/shared/live/store.ts';
 import type { RaceRoomSample } from './channels.gen';
 import type { FocusFrame, SlowFrame, StintFrame } from './contracts';
+import { LapRecorder } from '../laps/LapRecorder';
 import { LapTrace } from './lapTrace';
 import { orNaN } from './slowChannels';
 import {
@@ -33,6 +34,8 @@ export interface LapSummary {
   fuelLeftLiters: number | null;
   /** Litres burned over this lap, or null on the first lap seen — there is nothing to subtract. */
   fuelUsedLiters: number | null;
+  /** How much of each tyre was gone as the lap ended, 0 to 1. Null where it was not seen. */
+  tyreWear: readonly (number | null)[] | null;
   lapTimeMs: number | null;
   /** Whether the simulator refused the lap. Undefined is unknown, never invalid. */
   valid?: boolean;
@@ -72,6 +75,9 @@ const FLAG_EVENTS = [
   ['flagBlackAndWhite', 'Black and white flag'],
   ['flagGreen', 'Green flag'],
 ] as const satisfies readonly (readonly [keyof RaceRoomSample, string])[];
+
+/** The flags that say something for as long as they are out. Green only marks that another one ended. */
+export const STANDING_FLAGS = FLAG_EVENTS.filter(([key]) => key !== 'flagGreen');
 
 /** One slow frame, as a panel reads it. */
 export interface SlowSnapshot {
@@ -153,6 +159,10 @@ export class RaceRoomStore extends LiveStore {
    * it feeds is state.
    */
   private readonly fuelByLap = new Map<string, Map<number, number>>();
+  private readonly tyreWearByLap = new Map<string, Map<number, readonly (number | null)[]>>();
+
+  /** Kept when another driver is followed, so that going back does not lose the best lap. */
+  private readonly recorders = new Map<string, LapRecorder>();
 
   /**
    * Per-lap derived numbers, per driver.
@@ -215,6 +225,16 @@ export class RaceRoomStore extends LiveStore {
     return this.ensureFocus(driverKey).traces;
   }
 
+  override lapsFor(driverKey: string): LapRecorder {
+    let recorder = this.recorders.get(driverKey);
+    if (recorder === undefined) {
+      recorder = new LapRecorder();
+      this.recorders.set(driverKey, recorder);
+    }
+
+    return recorder;
+  }
+
   /** Frames received for one driver — a dropped-frame readout for the debug corner. */
   framesReceivedFor(driverKey: string): number {
     return this.focus.get(driverKey)?.framesReceived ?? 0;
@@ -252,6 +272,8 @@ export class RaceRoomStore extends LiveStore {
   override resetFocus(): void {
     this.focus.clear();
     this.fuelByLap.clear();
+    this.tyreWearByLap.clear();
+    this.recorders.clear();
     // With the counts, or the next session's first flag would be compared with this one's.
     this.lastEventState.clear();
     const hadEvents = Object.keys(this.events).length > 0;
@@ -329,6 +351,7 @@ export class RaceRoomStore extends LiveStore {
     for (const driverKey of [...this.focus.keys()]) {
       if (!driverKeys.has(driverKey)) {
         this.focus.delete(driverKey);
+        this.recorders.get(driverKey)?.stop();
       }
     }
 
@@ -382,7 +405,13 @@ export class RaceRoomStore extends LiveStore {
    * this recomputes from it rather than accumulating, and cannot drift out of step with it.
    */
   protected override applyLapHistory(message: LapHistoryMessage): void {
+    this.lapsFor(message.driverKey).settle(message.laps);
+    this.summarise(message);
+  }
+
+  private summarise(message: LapHistoryMessage): void {
     const fuelAtLapEnd = this.fuelByLap.get(message.driverKey);
+    const wearAtLapEnd = this.tyreWearByLap.get(message.driverKey);
 
     const summaries: LapSummary[] = message.laps.map((record) => {
       const fuelLeftLiters = fuelAtLapEnd?.get(record.lapNumber) ?? null;
@@ -395,6 +424,7 @@ export class RaceRoomStore extends LiveStore {
         // the tank did gain fuel, and hiding it would leave a stint's consumption looking wrong.
         fuelUsedLiters:
           fuelLeftLiters !== null && previous !== null ? previous - fuelLeftLiters : null,
+        tyreWear: wearAtLapEnd?.get(record.lapNumber) ?? null,
         lapTimeMs: record.lapTimeMs ?? null,
         ...(record.valid === null || record.valid === undefined ? {} : { valid: record.valid }),
       };
@@ -459,6 +489,7 @@ export class RaceRoomStore extends LiveStore {
     }
 
     this.pushLapSample(entry, frame);
+    this.lapsFor(frame.driverKey).push(frame);
   }
 
   /**
@@ -517,6 +548,15 @@ export class RaceRoomStore extends LiveStore {
         entry.completedLaps.set(entry.currentLap.lapNumber, entry.currentLap);
       }
 
+      if (entry.currentLap !== null && entry.stint !== null) {
+        const byLap =
+          this.tyreWearByLap.get(frame.driverKey) ?? new Map<number, readonly (number | null)[]>();
+        this.tyreWearByLap.set(
+          frame.driverKey,
+          byLap.set(entry.currentLap.lapNumber, entry.stint.tyreWear),
+        );
+      }
+
       if (entry.currentLap !== null && Number.isFinite(entry.lastFuelLeftLiters)) {
         this.recordLapFuel(frame.driverKey, entry.currentLap.lapNumber, entry.lastFuelLeftLiters);
       }
@@ -552,7 +592,7 @@ export class RaceRoomStore extends LiveStore {
 
     const history = this.getLapHistories()[driverKey];
     if (history !== undefined) {
-      this.applyLapHistory(history);
+      this.summarise(history);
       this.emit();
     }
   }
@@ -565,6 +605,7 @@ export class RaceRoomStore extends LiveStore {
 
     this.pushSlowSample(this.ensureFocus(message.driverKey), message);
     this.recordEvents(message);
+    this.noteClock(message.clock ?? null);
     this.emit();
   }
 

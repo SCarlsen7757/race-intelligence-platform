@@ -16,6 +16,10 @@ public sealed record RaceRoomReading(
     [property: Key(0)] RaceRoomTelemetrySample Sample,
     [property: Key(1)] IReadOnlyList<OperatingWindow>? OperatingWindows = null) : ITelemetrySample
 {
+    /// <summary>What is left of a session that ends on the clock. Only watched live, so it is never uploaded.</summary>
+    [IgnoreMember]
+    public SessionClock? Clock { get; init; }
+
     [IgnoreMember]
     public Guid SessionId => Sample.SessionId;
 

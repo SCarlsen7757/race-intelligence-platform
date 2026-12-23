@@ -488,7 +488,10 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         events.Add(new TelemetrySampleReceived<RaceRoomReading>
         {
             OccurredAtUtc = now,
-            Sample = new RaceRoomReading(sample, OperatingWindowsIfDue(now, in raw)),
+            Sample = new RaceRoomReading(sample, OperatingWindowsIfDue(now, in raw))
+            {
+                Clock = R3ETelemetryMapper.ToSessionClock(in raw),
+            },
         });
 
         if (raw.CompletedLaps > _run.LastCompletedLaps)

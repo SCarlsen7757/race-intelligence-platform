@@ -42,6 +42,13 @@ if (typeof HTMLCanvasElement !== 'undefined') {
     });
   };
 
+  // Missing in jsdom too. Only what the drawings here call.
+  globalThis.Path2D ??= class {
+    moveTo() {}
+    lineTo() {}
+    closePath() {}
+  } as unknown as typeof Path2D;
+
   HTMLCanvasElement.prototype.getContext =
     stub as unknown as typeof HTMLCanvasElement.prototype.getContext;
 }

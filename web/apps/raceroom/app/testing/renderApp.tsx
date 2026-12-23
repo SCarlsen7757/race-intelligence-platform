@@ -14,6 +14,7 @@ import { RaceRoomStore } from '../telemetry/store';
 import { COMPARE_ROUTE } from '@race-intelligence/shared/compare/CompareRoute.tsx';
 import { GuideView } from '@race-intelligence/shared/guide/GuideView.tsx';
 import { SessionsView } from '@race-intelligence/shared/sessions/SessionsView.tsx';
+import { RaceView } from '@race-intelligence/shared/race/RaceView.tsx';
 import { SessionView } from '@race-intelligence/shared/tower/SessionView.tsx';
 import { LiveProvider } from '@race-intelligence/shared/live/LiveProvider.tsx';
 
@@ -46,6 +47,12 @@ function buildRouteTree() {
   const sessionRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/rooms/$roomId',
+    component: RaceView,
+  });
+
+  const wallRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/rooms/$roomId/wall',
     component: SessionView,
   });
 
@@ -61,7 +68,13 @@ function buildRouteTree() {
     component: GuideView,
   });
 
-  return rootRoute.addChildren([indexRoute, sessionRoute, storedSessionRoute, guideRoute]);
+  return rootRoute.addChildren([
+    indexRoute,
+    sessionRoute,
+    wallRoute,
+    storedSessionRoute,
+    guideRoute,
+  ]);
 }
 
 /**

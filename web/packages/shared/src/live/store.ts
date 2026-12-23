@@ -7,6 +7,9 @@ import type {
   SessionStateMessage,
   TowerSnapshotMessage,
 } from './contracts';
+import type { RecordedLaps } from '../compare/simLaps';
+import type { RaceClock } from '../race/lapsToGo';
+import { RaceTracker, type RaceState } from '../race/RaceTracker';
 import { TraceBuffer } from './traceBuffer';
 
 /**
@@ -95,6 +98,12 @@ export class LiveStore {
   private rooms: LiveRoomSummary[] = [];
   private tower: TowerSnapshotMessage | null = null;
   private sessionState: SessionStateMessage | null = null;
+
+  private readonly raceTracker = new RaceTracker();
+  private race: RaceState | null = null;
+  /** With the moment it was right, on the clock of the timing. */
+  private clock: (RaceClock & { readonly at: number }) | null = null;
+
   private lastError: LiveErrorMessage | null = null;
   private connected = false;
 
@@ -150,6 +159,24 @@ export class LiveStore {
   // returns the same object until something actually replaces it.
   getRooms = (): LiveRoomSummary[] => this.rooms;
   getTower = (): TowerSnapshotMessage | null => this.tower;
+  /** Who is where, worked out from the timing. */
+  getRace = (): RaceState | null => this.race;
+
+  /** The recorded laps of a car that is or was followed. Null in an app that records none. */
+  lapsFor(_driverKey: string): RecordedLaps | null {
+    return null;
+  }
+
+  /** What is left on the clock at the last timing update. It runs on when nobody reports it any more. */
+  raceClock(): RaceClock | null {
+    return this.clock === null || this.race === null
+      ? null
+      : {
+          secondsRemaining: this.clock.secondsRemaining - (this.race.at - this.clock.at),
+          extraLap: this.clock.extraLap,
+        };
+  }
+
   getSessionState = (): SessionStateMessage | null => this.sessionState;
   getLastError = (): LiveErrorMessage | null => this.lastError;
   getLapHistories = (): Readonly<Record<string, LapHistoryMessage>> => this.lapHistories;
@@ -213,6 +240,7 @@ export class LiveStore {
 
       case 'towerSnapshot':
         this.tower = message;
+        this.race = this.raceTracker.push(message);
         this.pushRaceSample(message);
         this.emit();
         break;
@@ -273,6 +301,9 @@ export class LiveStore {
     // A gap chart carrying the previous race's order into this one would be worse than an empty
     // chart, because nothing on it would look wrong.
     this.raceTraces.clear();
+    this.raceTracker.reset();
+    this.race = null;
+    this.clock = null;
     this.lastRaceSampleAtMs = Number.NEGATIVE_INFINITY;
 
     if (this.forgetVisible()) {
@@ -321,6 +352,17 @@ export class LiveStore {
    * emit for one; for the slower rates it may.
    */
   protected applyCar(_frame: CarFrameMessage): void {}
+
+  /** Takes in what a car says is left on the clock. Null in a session that ends on laps. */
+  protected noteClock(clock: RaceClock | null): void {
+    // The simulator stops at zero, but where the leader was at zero decides which lap is the last.
+    const wasUp = (this.raceClock()?.secondsRemaining ?? 1) <= 0;
+    if (clock !== null && clock.secondsRemaining <= 0 && wasUp) {
+      return;
+    }
+
+    this.clock = clock === null || this.race === null ? null : { ...clock, at: this.race.at };
+  }
 
   /** Derives whatever an app keeps per lap. The caller emits. */
   protected applyLapHistory(_message: LapHistoryMessage): void {}
