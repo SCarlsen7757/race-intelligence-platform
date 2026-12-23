@@ -8,7 +8,8 @@ public readonly record struct SessionCursor(DateTimeOffset StartedAt, Guid? Sess
 public interface ISessionReader
 {
     /// <summary>Newest first. Sessions that started together are ordered by descending id.</summary>
-    Task<IReadOnlyList<StoredSession>> ListAsync(int limit, SessionCursor? before, CancellationToken ct);
+    /// <param name="layoutId">Only sessions on this layout, whose laps can be compared.</param>
+    Task<IReadOnlyList<StoredSession>> ListAsync(int limit, SessionCursor? before, Guid? layoutId, CancellationToken ct);
 
     Task<StoredSession?> FindAsync(Guid id, CancellationToken ct);
 

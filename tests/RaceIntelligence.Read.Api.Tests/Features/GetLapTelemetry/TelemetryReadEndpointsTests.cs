@@ -25,8 +25,8 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         return response.Laps.ShouldHaveSingleItem();
     }
 
-    private static double Number(TelemetrySampleResponse sample, string channel) =>
-        ((JsonElement)sample.Channels[channel]).GetDouble();
+    private static double[] Numbers(LapSamplesResponse lap, string channel) =>
+        [.. lap.Channels[channel].Select(value => ((JsonElement)value!).GetDouble())];
 
     [Fact]
     public async Task a_lap_comes_back_with_every_sample_in_sequence_order()
@@ -38,15 +38,15 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         await seed.TelemetryAsync(id, lapNumber: 2, count: 25);
 
         var response = await fixture.ReadClient.GetFromJsonAsync<TelemetryResponse>(
-            $"/api/v1/sessions/{id}/telemetry?lap=2");
+            $"/api/v1/sessions/{id}/telemetry?lap=2&channels=sequenceNumber");
 
         response.ShouldNotBeNull();
         response.SessionId.ShouldBe(id);
 
         var lap = response.Laps.ShouldHaveSingleItem();
         lap.LapNumber.ShouldBe(2);
-        lap.Samples.Count.ShouldBe(25);
-        lap.Samples.Select(s => s.SequenceNumber).ShouldBeInOrder();
+        lap.SampleCount.ShouldBe(25);
+        Numbers(lap, "sequenceNumber").ShouldBe(Enumerable.Range(0, 25).Select(i => (double)i));
     }
 
     [Fact]
@@ -58,19 +58,19 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         var id = await seed.SessionAsync();
         await seed.TelemetryAsync(id, lapNumber: 1, count: 10);
 
-        var lap = await OneLapAsync($"/api/v1/sessions/{id}/telemetry?lap=1&channels=speed,throttle,lapNumber,gear,simulationTime,brake");
+        var lap = await OneLapAsync($"/api/v1/sessions/{id}/telemetry?lap=1&channels=sequenceNumber,speed,throttle,lapNumber,gear,simulationTime,brake");
 
         // The whole point of the round trip: MessagePack in through the collector's contract, a
         // binary COPY into Postgres, JSON out through this one, and the numbers survive.
-        foreach (var sample in lap.Samples)
+        lap.SampleCount.ShouldBe(10);
+        for (int i = 0; i < lap.SampleCount; i++)
         {
-            Number(sample, "speed").ShouldBe(Seed.SpeedFor(sample.SequenceNumber), tolerance: 0.001);
-            Number(sample, "throttle").ShouldBe(Seed.ThrottleFor(sample.SequenceNumber), tolerance: 0.001);
-            Number(sample, "lapNumber").ShouldBe(1);
-            Number(sample, "gear").ShouldBe(4);
-            Number(sample, "simulationTime").ShouldBe(sample.SequenceNumber * 0.1, tolerance: 0.0001);
-            Number(sample, "brake").ShouldBe(0, "a pedal at rest is a reading, not a missing one");
-            sample.TimestampUtc.ShouldBe(lap.Samples[0].TimestampUtc.AddMilliseconds(sample.SequenceNumber * 20));
+            Numbers(lap, "speed")[i].ShouldBe(Seed.SpeedFor(i), tolerance: 0.001);
+            Numbers(lap, "throttle")[i].ShouldBe(Seed.ThrottleFor(i), tolerance: 0.001);
+            Numbers(lap, "lapNumber")[i].ShouldBe(1);
+            Numbers(lap, "gear")[i].ShouldBe(4);
+            Numbers(lap, "simulationTime")[i].ShouldBe(i * 0.1, tolerance: 0.0001);
+            Numbers(lap, "brake")[i].ShouldBe(0, "a pedal at rest is a reading, not a missing one");
         }
     }
 
@@ -85,7 +85,8 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         await seed.TelemetryAsync(id, lapNumber: 1, count: 3);
 
         var lap = await OneLapAsync($"/api/v1/sessions/{id}/telemetry?lap=1");
-        lap.Samples.ShouldAllBe(sample => sample.Channels.Count == 0);
+        lap.SampleCount.ShouldBe(3);
+        lap.Channels.ShouldBeEmpty();
     }
 
     [Fact]
@@ -99,11 +100,11 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
 
         var lap = await OneLapAsync($"/api/v1/sessions/{id}/telemetry?lap=1&channels=tyreGripFl,camberFl");
 
-        var channels = lap.Samples[0].Channels;
+        var channels = lap.Channels;
         channels.Keys.ShouldBe(["tyreGripFl", "camberFl"], ignoreOrder: true);
 
-        Number(lap.Samples[0], "tyreGripFl").ShouldBe(0.97, tolerance: 0.001);
-        Number(lap.Samples[0], "camberFl").ShouldBe(Seed.CamberFor(0), tolerance: 0.0001);
+        Numbers(lap, "tyreGripFl")[0].ShouldBe(0.97, tolerance: 0.001);
+        Numbers(lap, "camberFl")[0].ShouldBe(Seed.CamberFor(0), tolerance: 0.0001);
     }
 
     /// <summary>
@@ -128,7 +129,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
 
         var lap = await OneLapAsync($"/api/v1/sessions/{id}/telemetry?lap=1&channels=suspension");
 
-        var channels = lap.Samples[0].Channels;
+        var channels = lap.Channels;
 
         channels.Keys.ShouldContain("camberFl");
         channels.Keys.ShouldNotContain("tyreGripFl");
@@ -166,8 +167,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
 
         var lap = await OneLapAsync($"/api/v1/sessions/{id}/telemetry?lap=2&channels=lapNumber");
 
-        lap.Samples.Count.ShouldBe(7);
-        lap.Samples.ShouldAllBe(s => Number(s, "lapNumber") == 2);
+        Numbers(lap, "lapNumber").ShouldBe(Enumerable.Repeat(2d, 7));
     }
 
     [Fact]
@@ -227,9 +227,9 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
 
         response.ShouldNotBeNull();
         response.Laps.Select(l => l.LapNumber).ShouldBe([1, 3]);
-        response.Laps[0].Samples.Count.ShouldBe(5);
-        response.Laps[1].Samples.Count.ShouldBe(4);
-        response.Laps.ShouldAllBe(l => l.Samples.All(s => Number(s, "lapNumber") == l.LapNumber));
+        response.Laps[0].SampleCount.ShouldBe(5);
+        response.Laps[1].SampleCount.ShouldBe(4);
+        response.Laps.ShouldAllBe(l => Numbers(l, "lapNumber").All(number => number == l.LapNumber));
     }
 
     [Theory]
@@ -294,18 +294,18 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         await seed.TelemetryAsync(id, lapNumber: 2, count: 5, startSequence: 0);
 
         var response = await fixture.ReadClient.GetFromJsonAsync<TelemetryResponse>(
-            $"/api/v1/sessions/{id}/telemetry?lap=2,1&channels=camberFl");
+            $"/api/v1/sessions/{id}/telemetry?lap=2,1&channels=sequenceNumber,camberFl");
 
         response.ShouldNotBeNull();
 
         response.Laps.Select(l => l.LapNumber).ShouldBe([1, 2]);
-        response.Laps[0].Samples.Select(s => s.SequenceNumber).ShouldBe([100L, 101L, 102L]);
-        response.Laps[1].Samples.Select(s => s.SequenceNumber).ShouldBe([0L, 1L, 2L, 3L, 4L]);
+        Numbers(response.Laps[0], "sequenceNumber").ShouldBe([100, 101, 102]);
+        Numbers(response.Laps[1], "sequenceNumber").ShouldBe([0, 1, 2, 3, 4]);
         foreach (var lap in response.Laps)
         {
-            foreach (var sample in lap.Samples)
+            foreach (var (sequence, camber) in Numbers(lap, "sequenceNumber").Zip(Numbers(lap, "camberFl")))
             {
-                Number(sample, "camberFl").ShouldBe(Seed.CamberFor(sample.SequenceNumber), tolerance: 0.0001);
+                camber.ShouldBe(Seed.CamberFor((long)sequence), tolerance: 0.0001);
             }
         }
     }
@@ -325,7 +325,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
 
         var result = await fixture.ReadClient.GetFromJsonAsync<TelemetryResponse>(
             $"/api/v1/sessions/{id}/telemetry?lap=1,2,3");
-        result.ShouldNotBeNull().Laps.Select(l => l.Samples.Count).ShouldBe([count, count, count]);
+        result.ShouldNotBeNull().Laps.Select(l => l.SampleCount).ShouldBe([count, count, count]);
     }
 
     [Fact]
@@ -339,7 +339,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         await seed.TelemetryAsync(id, 1, 1);
         await SeedRowsAsync(seed, id, 2, limit, 1);
         var url = $"/api/v1/sessions/{id}/telemetry";
-        (await OneLapAsync($"{url}?lap=2")).Samples.Count.ShouldBe(limit);
+        (await OneLapAsync($"{url}?lap=2")).SampleCount.ShouldBe(limit);
 
         await seed.TelemetryAsync(id, 2, 1, limit + 1);
         using var response = await fixture.ReadClient.GetAsync($"{url}?lap=1,2");

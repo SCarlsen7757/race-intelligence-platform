@@ -48,6 +48,10 @@ builder.Services.AddDbContext<RaceRoomDbContext>(options => options
 builder.Services.AddScoped<ISessionReader, SessionReadRepository>();
 builder.Services.AddScoped<ITelemetryReader, TelemetryReadRepository>();
 
+// Laps are megabytes of numbers, often sent over a home connection. HTTPS is safe to compress here:
+// no answer holds a secret or repeats what the request said.
+builder.Services.AddResponseCompression(options => options.EnableForHttps = true);
+
 // Which origins may read this, validated at startup rather than on the first request — a misconfigured
 // allowlist should stop the container, not surface as a dashboard that loads and then cannot fetch.
 builder.Services.AddOptions<ReadApiOptions>()
@@ -69,6 +73,8 @@ builder.Services.AddOptions<Microsoft.AspNetCore.Cors.Infrastructure.CorsOptions
 var app = builder.Build();
 
 app.UseSerilogRequestLogging();
+
+app.UseResponseCompression();
 
 app.UseCors();
 

@@ -1,5 +1,7 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using RaceIntelligence.Core.Storage;
 using RaceIntelligence.RaceRoom.Telemetry;
 using RaceIntelligence.Read.Api.Features.GetLapTelemetry;
 using RaceIntelligence.Read.Api.Features.ListLaps;
@@ -48,21 +50,6 @@ public sealed class ReadContractShapeTests
     private static JsonElement Serialize<T>(T value) =>
         JsonSerializer.SerializeToElement(value, new JsonSerializerOptions(JsonSerializerDefaults.Web));
 
-    private static TelemetrySampleResponse Sample(IReadOnlyDictionary<string, object>? channels = null) => new(
-        SequenceNumber: 7,
-        TimestampUtc: DateTimeOffset.UnixEpoch,
-        Channels: channels ?? new Dictionary<string, object>());
-
-    [Fact]
-    public void A_stored_sample_carries_the_names_the_dashboard_reads()
-    {
-        var json = Serialize(Sample());
-
-        PropertyNames(json).ShouldBe(
-            ["sequenceNumber", "timestampUtc", "channels"],
-            ignoreOrder: true);
-    }
-
     [Fact]
     public void A_lap_and_its_page_carry_the_names_the_dashboard_reads()
     {
@@ -70,30 +57,26 @@ public sealed class ReadContractShapeTests
             ["lapNumber", "lapTimeMs", "isValid", "details"],
             ignoreOrder: true);
 
-        PropertyNames(Serialize(new LapSamplesResponse(3, [Sample()]))).ShouldBe(
-            ["lapNumber", "samples"],
-            ignoreOrder: true);
+        var lap = new LapSamplesResponse(3, 0, new Dictionary<string, IReadOnlyList<object?>>());
+        PropertyNames(Serialize(lap)).ShouldBe(["lapNumber", "sampleCount", "channels"], ignoreOrder: true);
 
-        PropertyNames(Serialize(new TelemetryResponse(Guid.Empty, [new LapSamplesResponse(3, [Sample()])])))
+        PropertyNames(Serialize(new TelemetryResponse(Guid.Empty, [lap])))
             .ShouldBe(["sessionId", "laps"], ignoreOrder: true);
     }
 
-    /// <summary>
-    /// The channels cross as a map keyed by channel name, so a caller reads back exactly the
-    /// names it asked for.
-    /// </summary>
+    /// <summary>One list per channel, and a missing value is a null in its place, never left out.</summary>
     [Fact]
-    public void Requested_channels_cross_under_their_own_names()
+    public void Requested_channels_cross_as_one_list_each()
     {
-        var json = Serialize(Sample(new Dictionary<string, object>
-        {
-            ["tyreGripFl"] = 0.97f,
-            ["camberFl"] = -0.06f,
-        }));
+        static StoredSample Sample(params (string Name, object Value)[] channels) =>
+            new(0, DateTimeOffset.UnixEpoch, channels.ToDictionary(c => c.Name, c => c.Value));
 
-        var channels = json.GetProperty("channels");
-        channels.GetProperty("tyreGripFl").GetSingle().ShouldBe(0.97f);
-        channels.GetProperty("camberFl").GetSingle().ShouldBe(-0.06f);
+        // The same options as the host, which leaves out properties that are null.
+        var json = JsonSerializer.SerializeToElement(
+            TelemetryResponse.From(Guid.Empty, [new LapSamples(1, [Sample(("gear", 4)), Sample(("speed", 50f), ("gear", 5))])]),
+            new JsonSerializerOptions(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull });
+
+        json.GetProperty("laps")[0].GetProperty("channels").GetRawText().ShouldBe("""{"gear":[4,5],"speed":[null,50]}""");
     }
 
     /// <summary>
