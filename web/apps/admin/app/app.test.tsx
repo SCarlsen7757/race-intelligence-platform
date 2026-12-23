@@ -1,0 +1,228 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { Account, Driver } from './api';
+import { App } from './App';
+
+/** Just enough of the service to use the portal against. */
+class FakeService {
+  account: Account = { userName: 'admin', needsSetup: false };
+  drivers: Driver[] = [];
+  readonly calls: string[] = [];
+  refuse: { path: string; status: number; detail: string } | null = null;
+
+  readonly fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const path = (input as string).replace('/api/v1', '');
+    const method = init?.method ?? 'GET';
+    const body = JSON.parse((init?.body as string | undefined) ?? '{}') as Record<string, string>;
+    this.calls.push(`${method} ${path}`);
+
+    if (this.refuse?.path === path) {
+      return Promise.resolve(
+        Response.json({ detail: this.refuse.detail }, { status: this.refuse.status }),
+      );
+    }
+
+    return Promise.resolve(this.answer(method, path, body));
+  };
+
+  private answer(method: string, path: string, body: Record<string, string>): Response {
+    const [, area, id, part, item] = path.split('/');
+
+    switch (`${method} ${area}${part ? `/${part}` : ''}`) {
+      case 'GET account':
+        return Response.json(this.account);
+      case 'POST setup':
+      case 'POST sign-in':
+        this.account = { userName: body.userName!, needsSetup: false };
+        return Response.json(this.account);
+      case 'POST sign-out':
+        return new Response(null, { status: 204 });
+      case 'GET sims':
+        return Response.json([{ key: 'raceroom', name: 'RaceRoom' }]);
+      case 'GET people':
+        return Response.json(this.drivers);
+      case 'POST people': {
+        const added = driver({ id: 'new', displayName: body.displayName! });
+        this.drivers = [...this.drivers, added];
+        return Response.json(added, { status: 201 });
+      }
+      case 'PUT people/uploads':
+        this.change(id!, () => ({ uploadSims: [item!] }));
+        return new Response(null, { status: 204 });
+      case 'POST people/keys': {
+        const key = { id: 'k9', label: body.label!, createdAt: '2026-01-02', revokedAt: null };
+        this.change(id!, (current) => ({ keys: [key, ...current.keys] }));
+        return Response.json({ key, secret: 'rik_shown-once' });
+      }
+      case 'DELETE people/keys':
+        this.change(id!, (current) => ({
+          keys: current.keys.map((key) =>
+            key.id === item ? { ...key, revokedAt: '2026-02-03' } : key,
+          ),
+        }));
+        return new Response(null, { status: 204 });
+      default:
+        throw new Error(`The fake service has no ${method} ${path}`);
+    }
+  }
+
+  private change(id: string, changes: (driver: Driver) => Partial<Driver>) {
+    this.drivers = this.drivers.map((current) =>
+      current.id === id ? { ...current, ...changes(current) } : current,
+    );
+  }
+}
+
+const driver = (values: Partial<Driver>): Driver => ({
+  id: 'a',
+  displayName: 'Alex',
+  aliases: [],
+  uploadSims: [],
+  keys: [],
+  ...values,
+});
+
+const gamingPc = { id: 'k1', label: 'Gaming PC', createdAt: '2026-01-01', revokedAt: null };
+
+let service: FakeService;
+const realFetch = globalThis.fetch;
+
+beforeEach(() => {
+  service = new FakeService();
+  globalThis.fetch = service.fetch;
+  window.location.hash = '';
+});
+
+afterEach(() => {
+  cleanup();
+  globalThis.fetch = realFetch;
+});
+
+const fill = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+async function open(id: string) {
+  window.location.hash = id;
+  render(<App />);
+  return within(await screen.findByRole('article'));
+}
+
+describe('signing in', () => {
+  it('asks for the setup code when there is no admin yet', async () => {
+    service.account = { userName: null, needsSetup: true };
+    render(<App />);
+
+    await screen.findByRole('heading', { name: 'Create the first admin' });
+    fill('Setup code', 'ABC');
+    fill('Name', 'boss');
+    fill('Password', 'a long password');
+    press('Create admin');
+
+    await screen.findByRole('heading', { name: 'Drivers' });
+    expect(service.calls).toContain('POST /setup');
+  });
+
+  it('says why a login was refused and keeps the name', async () => {
+    service.account = { userName: null, needsSetup: false };
+    service.refuse = { path: '/sign-in', status: 401, detail: 'The name or password is wrong.' };
+    render(<App />);
+
+    await screen.findByRole('heading', { name: 'Sign in' });
+    fill('Name', 'boss');
+    fill('Password', 'nope');
+    press('Sign in');
+
+    expect((await screen.findByRole('alert')).textContent).toBe('The name or password is wrong.');
+    expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('boss');
+  });
+
+  it('returns to the login when the server says it has ended', async () => {
+    service.refuse = { path: '/people', status: 401, detail: '' };
+    render(<App />);
+
+    await screen.findByRole('heading', { name: 'Sign in' });
+  });
+
+  it('offers another try when the server does not answer', async () => {
+    globalThis.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
+    render(<App />);
+
+    await screen.findByText(/The server did not answer/);
+    globalThis.fetch = service.fetch;
+    press('Try again');
+
+    await screen.findByRole('heading', { name: 'Drivers' });
+  });
+});
+
+describe('drivers', () => {
+  it('says in the list what each driver still needs', async () => {
+    service.drivers = [
+      driver({ id: 'a', displayName: 'Alex' }),
+      driver({ id: 'b', displayName: 'Bo', uploadSims: ['raceroom'] }),
+      driver({ id: 'c', displayName: 'Chris', uploadSims: ['raceroom'], keys: [gamingPc] }),
+    ];
+    render(<App />);
+
+    await screen.findByRole('link', { name: /Alex.*Uploads are off/ });
+    screen.getByRole('link', { name: /Bo.*Needs a key/ });
+    screen.getByRole('link', { name: /Chris.*Can upload RaceRoom/ });
+  });
+
+  it('opens a driver as soon as they are added', async () => {
+    render(<App />);
+
+    await screen.findByText(/Add the first driver/);
+    fill('New driver', 'Dana');
+    press('Add driver');
+
+    await screen.findByRole('heading', { name: 'Dana' });
+  });
+
+  it('turns uploading on', async () => {
+    service.drivers = [driver({})];
+    const panel = await open('a');
+
+    fireEvent.click(panel.getByRole('checkbox', { name: 'RaceRoom' }));
+
+    await waitFor(() =>
+      expect(panel.getByRole<HTMLInputElement>('checkbox', { name: 'RaceRoom' }).checked).toBe(
+        true,
+      ),
+    );
+    expect(service.calls).toContain('PUT /people/a/uploads/raceroom');
+  });
+});
+
+describe('collector keys', () => {
+  it('shows a new key until another driver is opened', async () => {
+    service.drivers = [driver({}), driver({ id: 'b', displayName: 'Bo' })];
+    await open('a');
+
+    fill('Computer', 'Laptop');
+    press('Create key');
+    expect((await screen.findByLabelText<HTMLInputElement>('Key for Laptop')).value).toBe(
+      'rik_shown-once',
+    );
+
+    window.location.hash = 'b';
+    await screen.findByRole('heading', { name: 'Bo' });
+    window.location.hash = 'a';
+    await screen.findByRole('heading', { name: 'Alex' });
+    expect(screen.queryByLabelText('Key for Laptop')).toBeNull();
+  });
+
+  it('revokes only after a second click', async () => {
+    service.drivers = [driver({ keys: [gamingPc] })];
+    await open('a');
+
+    press('Revoke Gaming PC');
+    press('Keep key');
+    press('Revoke Gaming PC');
+    expect(service.calls.some((call) => call.startsWith('DELETE'))).toBe(false);
+
+    press('Revoke key');
+    await screen.findByText(/^Revoked /);
+    expect(service.calls).toContain('DELETE /people/a/keys/k1');
+  });
+});

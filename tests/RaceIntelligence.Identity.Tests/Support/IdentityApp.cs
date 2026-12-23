@@ -17,10 +17,12 @@ public sealed class IdentityApp : WebApplicationFactory<Program>, ILogEventSink
     public const string ServiceKey = "test-service-key";
 
     private readonly string _connectionString;
+    private readonly string? _webRoot;
 
-    public IdentityApp(string connectionString)
+    public IdentityApp(string connectionString, string? webRoot = null)
     {
         _connectionString = connectionString;
+        _webRoot = webRoot;
 
         // The login cookie is only ever sent over HTTPS.
         ClientOptions.BaseAddress = new Uri("https://localhost");
@@ -68,6 +70,11 @@ public sealed class IdentityApp : WebApplicationFactory<Program>, ILogEventSink
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Production");
+        if (_webRoot is not null)
+        {
+            builder.UseWebRoot(_webRoot);
+        }
+
         builder.UseSetting("ConnectionStrings:identity", _connectionString);
         builder.UseSetting("Identity:ServiceKey", ServiceKey);
         builder.UseSetting("Identity:Sims:raceroom", "RaceRoom");

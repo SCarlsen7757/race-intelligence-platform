@@ -99,7 +99,7 @@ public sealed class IdentityPostgresFixture : IAsyncLifetime
     }
 
     /// <summary>An app with an empty database, for a test about logins. The caller disposes it.</summary>
-    internal async Task<IdentityApp> StartAppAsync()
+    internal async Task<IdentityApp> StartAppAsync(string? webRoot = null)
     {
         var connection = new NpgsqlConnectionStringBuilder(ConnectionString) { Database = $"identity_{Guid.NewGuid():N}" };
 
@@ -109,7 +109,7 @@ public sealed class IdentityPostgresFixture : IAsyncLifetime
             await db.Database.MigrateAsync().ConfigureAwait(false);
         }
 
-        var app = new IdentityApp(connection.ConnectionString);
+        var app = new IdentityApp(connection.ConnectionString, webRoot);
         app.StartServer();
         return app;
     }

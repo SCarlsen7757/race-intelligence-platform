@@ -52,6 +52,15 @@ dashboard is given the hub's endpoint as `HUB_URL`, and the hub is given the das
 `Live__AllowedOrigins__0`. Node must be on `PATH`; Aspire runs `npm install` and `npm run dev` for
 the dashboard resource.
 
+The `admin` resource is the admin portal, where drivers and their collector keys are managed. The
+first visit asks for a setup code, which is in the log of the `identity-api` resource. If you forget
+the password, this prints a new one while AppHost is running:
+
+```powershell
+$env:ConnectionStrings__identity = "Host=localhost;Port=55432;Database=identity;Username=postgres;Password=dev-local-only-password"
+dotnet run --project src/RaceIntelligence.Identity.Api -- reset-password <name>
+```
+
 The hub's own room list is readable at `<web>/api/v1/live/rooms` for a curl-level check.
 
 PostgreSQL runs in a container

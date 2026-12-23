@@ -1,0 +1,42 @@
+using System.Net;
+using RaceIntelligence.Identity.Tests.Support;
+using Shouldly;
+
+namespace RaceIntelligence.Identity.Tests;
+
+[Collection(IdentityPostgresCollection.Name)]
+public sealed class PortalTests(IdentityPostgresFixture fixture) : IDisposable
+{
+    private readonly DirectoryInfo _files = Directory.CreateTempSubdirectory("portal");
+
+    [Fact]
+    public async Task The_page_opens_without_a_login_and_may_only_load_its_own_files()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_files.FullName, "index.html"), "the portal", TestContext.Current.CancellationToken);
+        var assets = _files.CreateSubdirectory("assets");
+        await File.WriteAllTextAsync(Path.Combine(assets.FullName, "app-1a2b.js"), "", TestContext.Current.CancellationToken);
+        fixture.SkipIfUnavailable();
+        await using var app = await fixture.StartAppAsync(_files.FullName);
+        var browser = app.CreateClient();
+
+        using var page = await browser.GetAsync("/", TestContext.Current.CancellationToken);
+        (await page.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldBe("the portal");
+        page.Headers.GetValues("Content-Security-Policy").Single().ShouldContain("default-src 'none'");
+        page.Headers.CacheControl!.NoCache.ShouldBeTrue();
+
+        using var script = await browser.GetAsync("/assets/app-1a2b.js", TestContext.Current.CancellationToken);
+        script.Headers.CacheControl!.MaxAge.ShouldBe(TimeSpan.FromDays(365));
+    }
+
+    [Fact]
+    public async Task An_answer_is_never_cached_and_an_unknown_address_is_not_the_page()
+    {
+        using var account = await fixture.App().CreateBrowser().GetAsync("/api/v1/account", TestContext.Current.CancellationToken);
+        account.Headers.CacheControl!.NoStore.ShouldBeTrue();
+
+        using var unknown = await fixture.App().CreateBrowser().GetAsync("/api/v1/nothing", TestContext.Current.CancellationToken);
+        unknown.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    public void Dispose() => _files.Delete(recursive: true);
+}

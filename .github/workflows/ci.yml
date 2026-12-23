@@ -249,6 +249,12 @@ jobs:
             target: migrate
           - service: read-api
             dockerfile: src/RaceIntelligence.Read.RaceRoom/Dockerfile
+          - service: identity-api
+            dockerfile: src/RaceIntelligence.Identity.Api/Dockerfile
+            target: app
+          - service: identity-migrate
+            dockerfile: src/RaceIntelligence.Identity.Api/Dockerfile
+            target: migrate
           - service: dashboard
             dockerfile: web/apps/raceroom/Dockerfile
 
