@@ -13,7 +13,7 @@ namespace RaceIntelligence.Web.Tests.Shared.Viewers;
 public sealed class ViewerQueueTests
 {
     private static TowerSnapshotMessage Tower(int driverCount) =>
-        new("room", DateTimeOffset.UnixEpoch, [.. Enumerable.Range(0, driverCount).Select(Row)]);
+        new("room", DateTimeOffset.UnixEpoch, 0, [.. Enumerable.Range(0, driverCount).Select(Row)]);
 
     private static TowerRow Row(int index) => new(
         $"id:{index}", $"Driver {index}", null, null, null, index + 1, null, null, null, null,

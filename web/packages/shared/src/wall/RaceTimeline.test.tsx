@@ -27,6 +27,7 @@ function snapshot(drivers: TowerRow[]): TowerSnapshotMessage {
     type: 'towerSnapshot',
     roomId: 'room-1',
     capturedAtUtc: '2026-08-19T12:00:00Z',
+    sessionSeconds: 0,
     drivers,
   };
 }

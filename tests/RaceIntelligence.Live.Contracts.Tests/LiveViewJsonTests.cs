@@ -18,7 +18,7 @@ public sealed class LiveViewJsonTests
     public void Every_view_message_carries_its_discriminator()
     {
         Serialize(new RoomListMessage([])).ShouldContain("\"type\":\"roomList\"");
-        Serialize(new TowerSnapshotMessage("room", DateTimeOffset.UnixEpoch, [])).ShouldContain("\"type\":\"towerSnapshot\"");
+        Serialize(new TowerSnapshotMessage("room", DateTimeOffset.UnixEpoch, 0, [])).ShouldContain("\"type\":\"towerSnapshot\"");
         Serialize(new LiveErrorMessage("unknownRoom", "no such room")).ShouldContain("\"type\":\"error\"");
     }
 
@@ -39,7 +39,7 @@ public sealed class LiveViewJsonTests
     [Fact]
     public void Null_fields_are_omitted_rather_than_written()
     {
-        string json = Serialize(new TowerSnapshotMessage("room", DateTimeOffset.UnixEpoch, [EmptyRow()]));
+        string json = Serialize(new TowerSnapshotMessage("room", DateTimeOffset.UnixEpoch, 0, [EmptyRow()]));
 
         json.ShouldNotContain("bestLapMs");
         json.ShouldNotContain("gapToCarAheadMs");
@@ -57,7 +57,7 @@ public sealed class LiveViewJsonTests
     [Fact]
     public void The_data_tier_serializes_as_a_name_not_a_number()
     {
-        string json = Serialize(new TowerSnapshotMessage("room", DateTimeOffset.UnixEpoch, [EmptyRow() with { Tier = LiveDataTier.Self }]));
+        string json = Serialize(new TowerSnapshotMessage("room", DateTimeOffset.UnixEpoch, 0, [EmptyRow() with { Tier = LiveDataTier.Self }]));
 
         json.ShouldContain("\"tier\":\"Self\"");
     }
@@ -71,7 +71,7 @@ public sealed class LiveViewJsonTests
             GapToCarAheadMs = TimeSpan.FromSeconds(1.25).TotalMilliseconds,
         };
 
-        string json = Serialize(new TowerSnapshotMessage("room", DateTimeOffset.UnixEpoch, [row]));
+        string json = Serialize(new TowerSnapshotMessage("room", DateTimeOffset.UnixEpoch, 0, [row]));
 
         json.ShouldContain("\"bestLapMs\":91125");
         json.ShouldContain("\"gapToCarAheadMs\":1250");

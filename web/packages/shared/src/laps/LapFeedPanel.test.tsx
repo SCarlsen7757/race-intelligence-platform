@@ -113,6 +113,7 @@ describe('LapFeedPanel', () => {
       type: 'towerSnapshot',
       roomId: 'room',
       capturedAtUtc: '2026-08-19T12:00:00Z',
+      sessionSeconds: 0,
       drivers: [row('id:1', 'Driver One')],
     });
     store.apply({

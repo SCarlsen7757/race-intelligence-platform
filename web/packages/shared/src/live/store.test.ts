@@ -10,8 +10,8 @@ import { LAP_FEED_CAPACITY, LiveStore } from './store';
  * dropped driver's rings from being resurrected by a frame still in flight — so every test that
  * feeds it has to say who is being followed first.
  */
-function following(driverKeys: string[], now?: () => number): LiveStore {
-  const store = new LiveStore(now);
+function following(driverKeys: string[]): LiveStore {
+  const store = new LiveStore();
   store.setFollowedDrivers(driverKeys);
 
   return store;
@@ -21,6 +21,7 @@ const tower: TowerSnapshotMessage = {
   type: 'towerSnapshot',
   roomId: 'room',
   capturedAtUtc: '2026-08-16T12:00:00Z',
+  sessionSeconds: 0,
   drivers: [],
 };
 
@@ -205,6 +206,7 @@ describe('LiveStore lap feed', () => {
       type: 'towerSnapshot',
       roomId: 'room',
       capturedAtUtc: '2026-08-16T12:00:00Z',
+      sessionSeconds: 0,
       drivers: [towerRow('id:1', { displayName: 'Driver One' })],
     });
 
@@ -271,7 +273,7 @@ describe('LiveStore lap feed', () => {
 
 describe('LiveStore race timeline', () => {
   it('derives gap to leader by summing the gaps ahead down the order', () => {
-    const store = new LiveStore(() => 0);
+    const store = new LiveStore();
 
     store.apply({
       ...tower,
@@ -289,7 +291,7 @@ describe('LiveStore race timeline', () => {
   });
 
   it('breaks the gap chain rather than guessing past a missing link', () => {
-    const store = new LiveStore(() => 0);
+    const store = new LiveStore();
 
     store.apply({
       ...tower,
@@ -307,14 +309,12 @@ describe('LiveStore race timeline', () => {
   });
 
   it('decimates the race rings by elapsed time, not by snapshot count', () => {
-    const clock = { now: 0 };
-    const store = new LiveStore(() => clock.now);
+    const store = new LiveStore();
     const snapshot = { ...tower, drivers: [towerRow('id:1', { position: 1 })] };
 
     store.apply(snapshot);
-    for (let i = 0; i < 9; i++) {
-      clock.now += 100;
-      store.apply(snapshot);
+    for (let i = 1; i < 10; i++) {
+      store.apply({ ...snapshot, sessionSeconds: i / 10 });
     }
 
     // Ten snapshots inside one second is one sample. A race lasts hours and the tower arrives ten
@@ -323,8 +323,7 @@ describe('LiveStore race timeline', () => {
   });
 
   it("retains a departed driver's race history after later snapshots", () => {
-    const clock = { now: 0 };
-    const store = new LiveStore(() => clock.now);
+    const store = new LiveStore();
 
     store.apply({
       ...tower,
@@ -334,8 +333,7 @@ describe('LiveStore race timeline', () => {
       ],
     });
 
-    clock.now = 1_000;
-    store.apply({ ...tower, drivers: [towerRow('id:1', { position: 1 })] });
+    store.apply({ ...tower, sessionSeconds: 1, drivers: [towerRow('id:1', { position: 1 })] });
 
     const departed = store.raceTracesFor('id:2');
     expect([...departed.position.toArray()]).toEqual([2]);

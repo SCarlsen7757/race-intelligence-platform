@@ -94,6 +94,7 @@ public sealed class LiveViewContractShapeTests
         var message = new TowerSnapshotMessage(
             "room-1",
             DateTimeOffset.UnixEpoch,
+            0,
             LiveTowerProjector.Project(
                 LiveDtoFactory.Standings(LiveDtoFactory.Standing(
                     simDriverId: "1", position: 1, bestLap: TimeSpan.FromSeconds(102))),
@@ -200,6 +201,7 @@ public sealed class LiveViewContractShapeTests
         var message = new TowerSnapshotMessage(
             "room-1",
             DateTimeOffset.UnixEpoch,
+            0,
             LiveTowerProjector.Project(
                 LiveDtoFactory.Standings(LiveDtoFactory.Standing(
                     simDriverId: "1", position: 1, bestLap: TimeSpan.FromSeconds(102.5))),
@@ -223,6 +225,7 @@ public sealed class LiveViewContractShapeTests
         var message = new TowerSnapshotMessage(
             "room-1",
             DateTimeOffset.UnixEpoch,
+            0,
             LiveTowerProjector.Project(
                 LiveDtoFactory.Standings(LiveDtoFactory.Standing(simDriverId: "1", position: 1)),
                 new HashSet<string>(),
@@ -241,6 +244,7 @@ public sealed class LiveViewContractShapeTests
         var message = new TowerSnapshotMessage(
             "room-1",
             DateTimeOffset.UnixEpoch,
+            0,
             LiveTowerProjector.Project(
                 LiveDtoFactory.Standings(LiveDtoFactory.Standing(simDriverId: "1", position: 1)),
                 new HashSet<string>(["id:1"]),

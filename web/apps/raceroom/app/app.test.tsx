@@ -37,6 +37,7 @@ const tower: TowerSnapshotMessage = {
   type: 'towerSnapshot',
   roomId: 'room-1',
   capturedAtUtc: new Date().toISOString(),
+  sessionSeconds: 0,
   drivers: [
     {
       driverKey: 'id:4242',
