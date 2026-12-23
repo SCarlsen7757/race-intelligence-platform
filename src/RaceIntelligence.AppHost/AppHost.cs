@@ -58,7 +58,8 @@ var identityApi = builder.AddDotnetProject("identity-api", "../RaceIntelligence.
     // The simulators the admin portal offers to choose from.
     .WithEnvironment("Identity__Sims__raceroom", "RaceRoom")
     .WithEnvironment("Identity__DevelopmentKey", collectorKey)
-    .WithHttpHealthCheck("/health");
+    // Over http, because https only answers where the .NET development certificate is trusted.
+    .WithHttpHealthCheck("/health", endpointName: "http");
 
 var ingestApi = builder.AddDotnetProject("ingest-api", "../RaceIntelligence.Ingest.RaceRoom/RaceIntelligence.Ingest.RaceRoom.csproj")
     .WithReference(database)
