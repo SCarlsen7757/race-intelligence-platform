@@ -216,6 +216,47 @@ jobs:
         # the one that enforces a zero-warning full-solution compile.
         run: dotnet test tests/RaceIntelligence.Connectors.RaceRoom.Tests/RaceIntelligence.Connectors.RaceRoom.Tests.csproj --configuration Release
 
+  # Follows docs/deployment.md on a clean machine. The images can all build while the server still
+  # does not start, for example because a login lacks a right or a service has the wrong name.
+  compose:
+    name: Start the server with Compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Create .env
+        run: |
+          sh deploy/new-env.sh
+          sed -i 's/^COMPOSE_PROFILES=.*/COMPOSE_PROFILES=/' .env
+
+      - name: Start
+        run: docker compose up --detach --build --quiet-pull
+
+      - name: Check every service
+        run: |
+          check() {
+            for _ in $(seq 30); do
+              if [ "$(curl -s -o /dev/null -w '%{http_code}' "$1")" = "$2" ]; then echo "ok $1"; return; fi
+              sleep 2
+            done
+            echo "::error::$1 did not answer $2"
+            return 1
+          }
+          check http://localhost:5051/ 200                    # admin portal
+          check http://localhost:5044/api/v1/live/rooms 200   # hub
+          check http://localhost:5049/api/v1/sessions 200     # read API, and its database login
+          check http://localhost:3000/ 200                    # dashboard
+          # Refuses an unknown key, which it only can after asking the identity service.
+          status=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'X-Api-Key: unknown' http://localhost:5443/api/v1/sessions)
+          [ "$status" = 401 ] || { echo "::error::the ingest API answered $status"; exit 1; }
+
+      - name: Show the logs
+        if: failure()
+        run: docker compose ps --all; docker compose logs
+
   # The container images, built exactly as a deploy builds them.
   #
   # This job exists because a deploy found a bug the rest of CI could not: the channel manifest lives

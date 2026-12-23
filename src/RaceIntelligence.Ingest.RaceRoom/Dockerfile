@@ -78,7 +78,7 @@ RUN apt-get update \
 WORKDIR /app
 COPY --from=bundle-build /app/efbundle ./efbundle
 # No ENTRYPOINT with a baked connection string — compose supplies it, so the secret stays out of the
-# image layers. See compose.test.yml for the invocation.
+# image layers. See compose.raceroom.yml for the invocation.
 ENTRYPOINT ["/app/efbundle"]
 
 # ---- The API --------------------------------------------------------------------------------

@@ -4,9 +4,9 @@
 another person's network: the ingest API is now published (see "The ingest API is published too"
 below, which replaces the section that kept it off the tunnel). Two counts in the original text were
 already wrong before that amendment and are corrected here — the process list omitted the read API,
-and the title said two origins when there were three. The compose file
-(`compose.test.yml`) is named for what it is — a test topology built from a working tree, not a
-release artifact, because there are no release artifacts yet.
+and the title said two origins when there were three. **Partly replaced by**
+[0004](0004-shared-code-and-per-game-services.md): each game now has its own dashboard and compose
+file, and collector keys belong to drivers.
 **Relates to:** [0001 — per-simulator storage](0001-per-sim-storage.md), whose "N deployments" cost
 this file is the first concrete instance of.
 
@@ -75,7 +75,7 @@ not be exposed beyond the LAN. It is therefore absent from the tunnel's ingress.
 
 That sentence stopped describing the code before this amendment was written. `ApiKeyFilter.cs` no
 longer says any of it: the check is one key per driver, looked up by its digest in the identity
-service, behind a chained rate limiter. `compose.test.yml` and
+service, behind a chained rate limiter. The compose file and
 `docs/deployment.md` were corrected when that landed; this file was not, and was for a while the only
 place in the repo still asserting the old rationale. Recording that is part of the point — the
 reversal is half correction.
@@ -158,15 +158,11 @@ changing that code to serve compose's convenience.
   `ws://` URL browsers block as mixed content. It is now set by whoever deploys rather than whoever
   builds, so it is more likely to be got wrong, not less — which is why the dashboard refuses to
   start without both values and warns when one is plain http.
-- **Four kinds of secret, and one of them multiplies.** The original three — the ingest key, the hub
-  key and PostgreSQL's password — were already four in practice, because the identity registry has
-  its own key that this ADR never counted. And the ingest key is now one *per collector*: a new
-  driver means a new labelled entry, so the count is open-ended rather than fixed. They guard things
-  with different exposure, so a leak of one must not compromise the others — and now a leak of one
-  driver's key must not compromise another's.
+- **Every secret guards one thing.** Each database login, the key between services and each driver's
+  collector key are separate, so a leak of one does not open the rest.
 - **A second simulator means a second stack.** This is ADR 0001's "N deployments" cost arriving in
-  concrete form: another database, another ingest API, another migration bundle. The hub and the
-  dashboard are shared and do not multiply.
+  concrete form: another database, ingest API, read API, migration bundle and dashboard. The hub
+  is shared and does not multiply.
 - **Nothing here applies forwarded headers**, and publishing the ingest API gave that a price. No
   `UseForwardedHeaders`, `UseHttpsRedirection` or `UseHsts` exists anywhere, which is why the
   services sit behind a tunnel without complaint. Request logs show the tunnel's address rather than

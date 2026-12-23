@@ -18,11 +18,12 @@ beyond that is in [docs/architecture.md](docs/architecture.md).
 | Area | State |
 |---|---|
 | RaceRoom connector | Working — shared memory, 60 Hz, layout-gated across game versions |
-| Canonical telemetry model | Working — simulator-independent, capability-based |
+| Telemetry channels | Working — declared once per simulator, typed from the game to the database |
 | Collector (plugin host) | Working — one poll loop, plugins observe it independently |
 | Ingest plugin (buffer + upload) | Working — bounded buffer, batched MessagePack upload |
 | Live plugin (publish) | Working — WebSocket publisher, decoupled from the ingest path |
-| Ingest API | Working — API-key auth, versioned contracts |
+| Ingest API | Working — a key per driver, versioned contracts |
+| Admin portal | Working — drivers, their collector keys, and who may upload |
 | Live hub | Working — rooms, viewer fan-out, timing tower and lap history projection |
 | Dashboard | Working — session list, timing tower, driver focus, comparison, track map |
 | PostgreSQL persistence | Working — EF Core + bulk binary-copy writer |
@@ -43,7 +44,7 @@ available — that's the only reason a test here skips.
   RaceRoom
      │  shared memory
      ▼
-  Connector ──► Canonical Model ──► Collector
+  Connector ──► Typed samples ────► Collector
                                         │
                         ingest plugin   ├──► Buffer ──► Upload ──HTTP──► Ingest API
                                         │                                    │
@@ -62,9 +63,10 @@ the live plugin publishes the same samples straight to the hub. Neither path can
 losing the network does not stop recording, and a full buffer does not stop the live view.
 
 The ingest API, hub and database run on the home server; the dashboard is a separate Node app on its
-own origin, and the browser opens its WebSocket directly at the hub. The backend never knows which
-simulator produced the data — connectors translate into a canonical model, and the strategy engine
-asks a capability system what the data supports rather than branching on the game.
+own origin, and the browser opens its WebSocket directly at the hub. Each simulator has its own
+telemetry, database and dashboard, and the shared services never look inside them. See
+[ADR 0004](docs/decisions/0004-shared-code-and-per-game-services.md). To run it on your own server,
+follow [docs/deployment.md](docs/deployment.md).
 
 ---
 
@@ -106,8 +108,14 @@ src/
   RaceIntelligence.Collector.Plugins.Ingest  Buffering and background upload
   RaceIntelligence.Collector.Plugins.Live    WebSocket publishing to the live hub
   RaceIntelligence.Ingest.Api            Telemetry ingest endpoints
+  RaceIntelligence.Ingest.RaceRoom       RaceRoom's ingest API, with its database
   RaceIntelligence.Ingest.Contracts      Collector-to-API wire, generic over the simulator's sample
-  RaceIntelligence.Live.Contracts        RaceRoom's collector-hub-dashboard wires
+  RaceIntelligence.Read.Api              Endpoints for stored sessions
+  RaceIntelligence.Read.RaceRoom         RaceRoom's read API
+  RaceIntelligence.Identity              Drivers, keys and admins, in a database of their own
+  RaceIntelligence.Identity.Api          Identity service and admin portal
+  RaceIntelligence.Identity.Client       How the other services check a collector key
+  RaceIntelligence.Live.Contracts        Collector-hub-dashboard wires
   RaceIntelligence.Web                   Live hub — rooms, viewer fan-out, tower projection
   RaceIntelligence.Persistence.Core      Shared EF Core entities and repositories (no schema)
   RaceIntelligence.Persistence.RaceRoom  RaceRoom's tables, migrations and bulk writer
@@ -120,6 +128,9 @@ src/
 web/
   packages/shared                        What every game's dashboard has in common
   apps/raceroom                          RaceRoom's dashboard (TanStack Start, runs on Node)
+  apps/admin                             Admin portal, served by the identity service
+compose.yml, compose.raceroom.yml        The containers: shared, and RaceRoom's own
+deploy/                                  Scripts for setting up a server
 channels/                                Each game's telemetry channels, declared once
 tests/                                   One test project per component
 docs/                                    Architecture and development guides

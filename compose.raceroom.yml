@@ -1,0 +1,100 @@
+# Everything that belongs to RaceRoom alone. Used together with compose.yml.
+#
+# Another game gets a file like this one, with its own service names, database, passwords and ports.
+# Nothing in compose.yml changes for it.
+
+services:
+  raceroom-database:
+    image: postgres:19
+    restart: 'no'
+    entrypoint: ['sh', '/create-database.sh']
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      DATABASE: raceroom
+      OWNER_PASSWORD: ${RACEROOM_OWNER_PASSWORD:?set RACEROOM_OWNER_PASSWORD in .env}
+      WRITER_PASSWORD: ${RACEROOM_WRITER_PASSWORD:?set RACEROOM_WRITER_PASSWORD in .env}
+      READER_PASSWORD: ${RACEROOM_READER_PASSWORD:?set RACEROOM_READER_PASSWORD in .env}
+      # No DELETE: recorded data is permanent.
+      WRITER_GRANTS: SELECT, INSERT, UPDATE
+    volumes:
+      - ./deploy/create-database.sh:/create-database.sh:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  raceroom-migrate:
+    build:
+      context: .
+      dockerfile: src/RaceIntelligence.Ingest.RaceRoom/Dockerfile
+      target: migrate
+    restart: 'no'
+    command:
+      - --connection
+      - Host=postgres;Database=raceroom;Username=raceroom_owner;Password=${RACEROOM_OWNER_PASSWORD}
+    depends_on:
+      raceroom-database:
+        condition: service_completed_successfully
+
+  # Where collectors upload to.
+  raceroom-ingest:
+    build:
+      context: .
+      dockerfile: src/RaceIntelligence.Ingest.RaceRoom/Dockerfile
+      target: app
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__raceintel: Host=postgres;Database=raceroom;Username=raceroom_writer;Password=${RACEROOM_WRITER_PASSWORD}
+      # Sessions from any other game are refused.
+      Ingest__GameKey: raceroom
+      Identity__BaseUrl: http://identity:8080
+      Identity__ServiceKey: ${IDENTITY_SERVICE_KEY}
+    ports:
+      # For collectors on the same network. Everyone else comes through the tunnel.
+      - '5443:8080'
+    depends_on:
+      raceroom-migrate:
+        condition: service_completed_successfully
+      identity:
+        condition: service_started
+
+  # The stored sessions, for the dashboard's history page. Public and without a key, so its database
+  # login cannot write.
+  raceroom-read:
+    build:
+      context: .
+      dockerfile: src/RaceIntelligence.Read.RaceRoom/Dockerfile
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__raceintel: Host=postgres;Database=raceroom;Username=raceroom_reader;Password=${RACEROOM_READER_PASSWORD}
+      Read__AllowedOrigins__0: ${RACEROOM_DASHBOARD_ORIGIN:?set RACEROOM_DASHBOARD_ORIGIN in .env}
+    ports:
+      - '5049:8080'
+    depends_on:
+      raceroom-migrate:
+        condition: service_completed_successfully
+
+  raceroom-dashboard:
+    build:
+      context: .
+      dockerfile: web/apps/raceroom/Dockerfile
+    restart: unless-stopped
+    environment:
+      # Public addresses, because it is the browser that connects to them.
+      HUB_URL: ${HUB_ORIGIN:?set HUB_ORIGIN in .env}
+      READ_URL: ${RACEROOM_READ_ORIGIN:?set RACEROOM_READ_ORIGIN in .env}
+    ports:
+      - '3000:3000'
+
+  # --- Added to the services in compose.yml ---
+
+  # Lets the admin portal offer RaceRoom.
+  identity:
+    environment:
+      Identity__Sims__raceroom: RaceRoom
+
+  # Lets RaceRoom's dashboard read the live view.
+  hub:
+    environment:
+      Live__AllowedOrigins__raceroom: ${RACEROOM_DASHBOARD_ORIGIN}
