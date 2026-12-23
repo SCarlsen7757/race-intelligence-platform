@@ -782,4 +782,30 @@ describe('PitWall', () => {
       expect(screen.getByText(/Arranging Reading/)).toBeTruthy();
     });
   });
+
+  /**
+   * `react-resizable` injects its mouse handlers as props on the element it is given, so a handle
+   * that does not pass them on still renders, still takes the keyboard, and ignores the mouse.
+   */
+  it('resizes a tile by dragging its handle with the mouse', async () => {
+    saveWallView(GAME, { version: WALL_VIEW_VERSION, widgets: [savedWidget('reading')] });
+    renderWall();
+
+    const handle = screen.getByRole('button', { name: 'Resize' });
+
+    await act(async () => {
+      fireEvent.mouseDown(handle, { button: 0, clientX: 0, clientY: 0 });
+    });
+    await act(async () => {
+      fireEvent.mouseMove(document, { clientX: 0, clientY: 200 });
+    });
+    await act(async () => {
+      fireEvent.mouseUp(document, { clientX: 0, clientY: 200 });
+    });
+
+    await settle();
+    const saved = loadWallView(GAME);
+    const geometry = saved?.widgets[0]?.at?.sm ?? saved?.widgets[0];
+    expect(geometry?.h).toBeGreaterThan(6);
+  });
 });

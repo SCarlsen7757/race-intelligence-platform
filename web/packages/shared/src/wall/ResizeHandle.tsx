@@ -1,7 +1,7 @@
-import type { KeyboardEvent, Ref } from 'react';
+import type { ComponentProps, KeyboardEvent, Ref } from 'react';
 import type { ResizeHandleAxis } from 'react-grid-layout';
 
-interface ResizeHandleProps {
+interface ResizeHandleProps extends Omit<ComponentProps<'button'>, 'ref' | 'onKeyDown' | 'onBlur'> {
   axis: ResizeHandleAxis;
   /** What `react-resizable` attaches to keep pointer resize working. */
   ref: Ref<HTMLElement>;
@@ -17,10 +17,14 @@ interface ResizeHandleProps {
  * One function renders the handle for every tile and is not told which tile it is for, so the
  * instance id is read at event time from the tile the button sits in
  * (`.wall__widget[data-widget-instance-id]`).
+ *
+ * `rest` has to reach the button: `react-resizable` clones this element with its own `onMouseDown`,
+ * `onMouseUp` and `onTouchEnd`, and those are what make the handle respond to a pointer.
  */
-export function ResizeHandle({ axis, ref, onKeyDown, onBlur }: ResizeHandleProps) {
+export function ResizeHandle({ axis, ref, onKeyDown, onBlur, ...rest }: ResizeHandleProps) {
   return (
     <button
+      {...rest}
       type="button"
       ref={ref as Ref<HTMLButtonElement>}
       className={`react-resizable-handle react-resizable-handle-${axis}`}
