@@ -383,8 +383,11 @@ export const readerOf = (quantities: readonly Quantity[]): TraceReader => ({
       return quantity.rows.map((row, i) => ({ key: row.key, ...series[i]! }));
     });
 
+    const takenAt = column(columns, 'simulationTime', count);
+
     return {
-      time: column(columns, 'simulationTime', count).map(positionTime),
+      time: takenAt.map(positionTime),
+      recorded: { time: takenAt },
       fraction: column(columns, 'trackPositionFraction', count),
       lines: Object.fromEntries(all.map(({ key, values }) => [key, values])),
       steps: {},

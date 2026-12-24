@@ -9,6 +9,11 @@ export type LapColumns = Readonly<
 
 /** What a simulator makes of its own channels. Series are as long as `time`, with NaN for no value. */
 export interface LapReading extends LapSamples {
+  /**
+   * What was recorded, where the reading is something else: `time` when it is not when the sample was
+   * taken, and series that were changed to be easier to read.
+   */
+  readonly recorded?: Readonly<Record<string, ArrayLike<number>>>;
   /** Values that change gradually, by the name a row or a measure uses. */
   readonly lines: Readonly<Record<string, ArrayLike<number>>>;
   /** Values that jump, such as a gear. */

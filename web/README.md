@@ -124,6 +124,9 @@ that it can be found on any lap. `compare/moments.ts` finds it, `useMoments` loa
 `Marking` is the layer over a chart that it is marked with. It is not in the same context as the samples,
 so that marking counts nothing again. The choices under When are `SimLaps.conditions`.
 
+Export CSV on those three tabs loads the two laps again and writes the samples as they were recorded, with
+the rows or series on screen as columns. `compare/lapsCsv.ts` makes the file.
+
 Shared charts for a live session are in `race/charts.tsx`, and RaceRoom's own in `race/raceScreen.tsx` and
 `car/charts.tsx`. An entry has a name, a subject, the least size it can be read in, why it has nothing to
 show when it hasn't, and what the guide says about it. To add a chart, add an entry. It is then in
