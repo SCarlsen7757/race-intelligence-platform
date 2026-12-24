@@ -48,22 +48,20 @@ internal static class BatchBody
 
         try
         {
-            T? batch;
+            using var sent = new MemoryStream();
+            await context.Request.Body.CopyToAsync(sent, ct).ConfigureAwait(false);
+            ReadOnlyMemory<byte> body = sent.GetBuffer().AsMemory(0, (int)sent.Length);
             if (compressed)
             {
-                if (await UnpackAsync(context.Request.Body, ct).ConfigureAwait(false) is not { } unpacked)
+                if (Unpack(body.Span) is not { } unpacked)
                 {
                     return (null, TooLarge());
                 }
 
-                batch = MessagePackSerializer.Deserialize<T>(unpacked.Span, TelemetryMessagePackOptions.Default);
-            }
-            else
-            {
-                batch = await MessagePackSerializer.DeserializeAsync<T>(
-                    context.Request.Body, TelemetryMessagePackOptions.Default, ct).ConfigureAwait(false);
+                body = unpacked;
             }
 
+            var batch = MessagePackSerializer.Deserialize<T>(body.Span, TelemetryMessagePackOptions.Default);
             return (batch, batch is null ? Missing("batch") : null);
         }
         catch (MessagePackSerializationException ex)
@@ -82,14 +80,6 @@ internal static class BatchBody
 
     /// <summary>Null when it unpacks to more than is accepted, which a few kilobytes can.</summary>
     /// <remarks>Not a BrotliStream, which takes a body that was cut short or goes on afterwards for a whole one.</remarks>
-    private static async Task<ReadOnlyMemory<byte>?> UnpackAsync(Stream body, CancellationToken ct)
-    {
-        using var sent = new MemoryStream();
-        await body.CopyToAsync(sent, ct).ConfigureAwait(false);
-
-        return Unpack(sent.GetBuffer().AsSpan(0, (int)sent.Length));
-    }
-
     private static ReadOnlyMemory<byte>? Unpack(ReadOnlySpan<byte> sent)
     {
         using var brotli = new BrotliDecoder();

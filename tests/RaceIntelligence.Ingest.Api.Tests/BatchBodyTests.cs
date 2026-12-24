@@ -55,6 +55,16 @@ public sealed class BatchBodyTests
         }
     }
 
+    /// <summary>A second batch would be lost, while the collector is told that all is well.</summary>
+    [Fact]
+    public async Task Nothing_may_follow_the_batch()
+    {
+        byte[] two = [.. Body, .. Body];
+
+        (await ReadAsync(two, null)).Problem.ShouldBe(StatusCodes.Status400BadRequest);
+        (await ReadAsync(Compress(two), "br")).Problem.ShouldBe(StatusCodes.Status400BadRequest);
+    }
+
     private static async Task<(string? Text, int? Problem)> ReadAsync(byte[] body, string? encoding)
     {
         var context = new DefaultHttpContext();
