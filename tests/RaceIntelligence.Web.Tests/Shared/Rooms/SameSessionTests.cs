@@ -150,6 +150,27 @@ public sealed class SameSessionTests
     }
 
     [Fact]
+    public void A_race_that_starts_again_is_another_one_for_a_friend_who_is_still_in_a_menu()
+    {
+        var anna = new Driver(_hub, "anna", "bo") { SecondsRemaining = 300 }.Announce().See();
+        Wait(290);
+        var bo = new Driver(_hub, "bo", "anna") { SecondsRemaining = 304 }.Announce().See();
+
+        bo.Room.ShouldNotBe(anna.Room);
+    }
+
+    /// <summary>The clock stops at zero, and the race goes on until the leader has finished the lap.</summary>
+    [Fact]
+    public void Somebody_joins_a_friend_in_a_menu_when_the_time_is_up()
+    {
+        var anna = new Driver(_hub, "anna", "bo") { SecondsRemaining = 20 }.Announce().See();
+        Wait(60);
+        var bo = new Driver(_hub, "bo", "anna") { SecondsRemaining = 0 }.Announce().See();
+
+        bo.Room.ShouldBe(anna.Room);
+    }
+
+    [Fact]
     public void Everybody_finds_their_room_again_when_all_connections_are_lost()
     {
         var anna = new Driver(_hub, "anna", "bo").Announce();
@@ -211,10 +232,10 @@ public sealed class SameSessionTests
         anna.StartAgain(600).See();
         var room = _hub.Rooms.BuildRoomList().Rooms.Single(open => open.Publishers.Count > 0);
 
-        _hub.Rooms.ApplyCar(anna.Identity, LiveDtoFactory.CarFrame(simDriverId: "anna", rate: LiveRate.Slow) with { SessionId = before });
+        _hub.Rooms.ApplyCar(anna.Identity, LiveDtoFactory.CarFrame(simDriverId: "anna", rate: LiveRate.Slow) with { RecordingId = before });
         _hub.Rooms.FindByRoomId(room.RoomId)!.LatestCarFramesFor("id:anna").ShouldBeEmpty();
 
-        _hub.Rooms.ApplyCar(anna.Identity, LiveDtoFactory.CarFrame(simDriverId: "anna", rate: LiveRate.Slow) with { SessionId = anna.Session });
+        _hub.Rooms.ApplyCar(anna.Identity, LiveDtoFactory.CarFrame(simDriverId: "anna", rate: LiveRate.Slow) with { RecordingId = anna.Session });
         _hub.Rooms.FindByRoomId(room.RoomId)!.LatestCarFramesFor("id:anna").ShouldHaveSingleItem();
     }
 
@@ -468,7 +489,7 @@ public sealed class SameSessionTests
 
         for (var i = 0; i < 3; i++, Wait(1))
         {
-            _hub.Rooms.ApplyStandings(replay, LiveDtoFactory.StandingsFrameOf(session.SessionId, LiveDtoFactory.Driver("anna"), LiveDtoFactory.Driver("bo")));
+            _hub.Rooms.ApplyStandings(replay, LiveDtoFactory.StandingsFrameOf(session.RecordingId, LiveDtoFactory.Driver("anna"), LiveDtoFactory.Driver("bo")));
             anna.See();
         }
 

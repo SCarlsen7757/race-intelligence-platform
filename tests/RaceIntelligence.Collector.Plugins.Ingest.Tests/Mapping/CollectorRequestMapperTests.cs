@@ -27,7 +27,7 @@ public class CollectorRequestMapperTests
             SimManufacturerId = "manufacturer-3301",
         };
 
-        var request = CollectorRequestMapper.ToSessionCreateRequest(session);
+        var request = CollectorRequestMapper.ToRecordingCreateRequest(session);
 
         request.SimCarId.ShouldBe("car-2922");
         request.SimCarClassId.ShouldBe("class-1601");
@@ -46,7 +46,7 @@ public class CollectorRequestMapperTests
             SimManufacturerId = null,
         };
 
-        var request = CollectorRequestMapper.ToSessionCreateRequest(session);
+        var request = CollectorRequestMapper.ToRecordingCreateRequest(session);
 
         request.SimCarId.ShouldBe("car-only");
         request.SimCarClassId.ShouldBeNull();
@@ -69,7 +69,7 @@ public class CollectorRequestMapperTests
             SimManufacturerId = "id-manufacturer",
         };
 
-        var request = CollectorRequestMapper.ToSessionCreateRequest(session);
+        var request = CollectorRequestMapper.ToRecordingCreateRequest(session);
 
         request.CarName.ShouldBe("name-car");
         request.CarClassName.ShouldBe("name-class");
@@ -92,9 +92,9 @@ public class CollectorRequestMapperTests
             PlayerName = "Player Name",
         };
 
-        var request = CollectorRequestMapper.ToSessionCreateRequest(session);
+        var request = CollectorRequestMapper.ToRecordingCreateRequest(session);
 
-        request.SessionId.ShouldBe(session.SessionId);
+        request.RecordingId.ShouldBe(session.RecordingId);
         request.TrackName.ShouldBe("Track Name");
         request.LayoutName.ShouldBe("Layout Name");
         request.LayoutLengthMeters.ShouldBe(4321f);
@@ -109,10 +109,10 @@ public class CollectorRequestMapperTests
     {
         var details = JsonElement.Parse("""{"gameMode":3}""");
         var session = SessionInfoFactory.Create();
-        var lap = new LapInfo { SessionId = session.SessionId, LapNumber = 1 };
+        var lap = new LapInfo { RecordingId = session.RecordingId, LapNumber = 1 };
 
-        CollectorRequestMapper.ToSessionCreateRequest(session with { Details = details }).Details.ShouldBe(details);
-        CollectorRequestMapper.ToSessionCreateRequest(session with { Details = null }).Details.ShouldBeNull();
+        CollectorRequestMapper.ToRecordingCreateRequest(session with { Details = details }).Details.ShouldBe(details);
+        CollectorRequestMapper.ToRecordingCreateRequest(session with { Details = null }).Details.ShouldBeNull();
         CollectorRequestMapper.ToLapCompletedRequest(lap with { Details = details }).Details.ShouldBe(details);
         CollectorRequestMapper.ToLapCompletedRequest(lap).Details.ShouldBeNull();
     }
@@ -122,7 +122,7 @@ public class CollectorRequestMapperTests
     {
         var lap = new LapInfo
         {
-            SessionId = Guid.NewGuid(),
+            RecordingId = Guid.NewGuid(),
             LapNumber = 5,
             LapTime = TimeSpan.FromSeconds(91),
             IsValid = true,
@@ -138,7 +138,7 @@ public class CollectorRequestMapperTests
     [Fact]
     public void ToLapCompletedRequest_carries_unknown_lap_values_through_as_null()
     {
-        var lap = new LapInfo { SessionId = Guid.NewGuid(), LapNumber = 2, IsValid = false };
+        var lap = new LapInfo { RecordingId = Guid.NewGuid(), LapNumber = 2, IsValid = false };
 
         var request = CollectorRequestMapper.ToLapCompletedRequest(lap);
 
@@ -151,7 +151,7 @@ public class CollectorRequestMapperTests
     {
         var endedAt = DateTimeOffset.UtcNow;
 
-        var request = CollectorRequestMapper.ToSessionEndedRequest(endedAt);
+        var request = CollectorRequestMapper.ToRecordingEndedRequest(endedAt);
 
         request.EndedAtUtc.ShouldBe(endedAt);
     }
@@ -161,7 +161,7 @@ public class CollectorRequestMapperTests
     {
         var session = SessionInfoFactory.Create();
 
-        var request = CollectorRequestMapper.ToSessionCreateRequest(session);
+        var request = CollectorRequestMapper.ToRecordingCreateRequest(session);
 
         request.SimDriverId.ShouldBe(session.SimDriverId);
         request.PlayerName.ShouldBe(session.PlayerName);
@@ -176,7 +176,7 @@ public class CollectorRequestMapperTests
             PlayerName = null,
         };
 
-        var request = CollectorRequestMapper.ToSessionCreateRequest(session);
+        var request = CollectorRequestMapper.ToRecordingCreateRequest(session);
 
         request.SimDriverId.ShouldBeNull();
         request.PlayerName.ShouldBeNull();
@@ -193,7 +193,7 @@ public class CollectorRequestMapperTests
             SimManufacturerId = "manufacturer-4",
         };
 
-        var request = CollectorRequestMapper.ToSessionCreateRequest(session);
+        var request = CollectorRequestMapper.ToRecordingCreateRequest(session);
 
         request.SimDriverId.ShouldBe("driver-1");
         request.SimCarId.ShouldBe("car-2");

@@ -12,7 +12,7 @@ namespace RaceIntelligence.Core.Sessions;
 public sealed record SessionInfo
 {
     /// <summary>Unique identifier for this session. Referenced by every sample and lap it produced.</summary>
-    public required Guid SessionId { get; init; }
+    public required Guid RecordingId { get; init; }
 
     /// <summary>
     /// The exact game build, telemetry API version, and connector version that produced this

@@ -5,18 +5,18 @@ namespace RaceIntelligence.Persistence.Core.Entities;
 /// <see cref="RaceIntelligence.Core.Sessions.LapInfo"/>.
 /// </summary>
 /// <remarks>
-/// Keyed by <c>(session_id, lap_number)</c> rather than a surrogate id — a lap is uniquely
-/// identified by its position within its session, and there is never a reason to look one up any
+/// Keyed by <c>(recording_id, lap_number)</c> rather than a surrogate id — a lap is uniquely
+/// identified by its position within its recording, and there is never a reason to look one up any
 /// other way.
 /// </remarks>
 public sealed class Lap
 {
-    /// <summary>The session this lap belongs to. Part of the composite primary key.</summary>
-    public Guid SessionId { get; set; }
+    /// <summary>The recording this lap belongs to. Part of the composite primary key.</summary>
+    public Guid RecordingId { get; set; }
 
-    public Session? Session { get; set; }
+    public Recording? Recording { get; set; }
 
-    /// <summary>The lap number within the session. Part of the composite primary key.</summary>
+    /// <summary>The number that the simulator gave it. Part of the composite primary key.</summary>
     public int LapNumber { get; set; }
 
     /// <summary>Total lap time, if the lap was completed.</summary>

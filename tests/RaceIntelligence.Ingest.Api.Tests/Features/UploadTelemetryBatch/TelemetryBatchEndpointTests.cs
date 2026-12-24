@@ -25,13 +25,13 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
             Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
         }
 
-        var session = DtoFactory.SessionCreateRequest();
-        (await PostJsonAsync("/api/v1/sessions", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var session = DtoFactory.RecordingCreateRequest();
+        (await PostJsonAsync("/api/v1/recordings", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        var samples = DtoFactory.TelemetryBatch(session.SessionId, count: 20);
-        var batch = new TelemetryBatchRequest<RaceRoomReading>(SchemaVersion.Current, session.SessionId, samples);
+        var samples = DtoFactory.TelemetryBatch(session.RecordingId, count: 20);
+        var batch = new TelemetryBatchRequest<RaceRoomReading>(SchemaVersion.Current, session.RecordingId, samples);
 
-        var first = await PostBatchAsync(session.SessionId, batch);
+        var first = await PostBatchAsync(session.RecordingId, batch);
         first.StatusCode.ShouldBe(HttpStatusCode.OK);
         var firstResult = await first.Content.ReadFromJsonAsync<TelemetryBatchResponse>(TestContext.Current.CancellationToken);
         firstResult.ShouldNotBeNull();
@@ -39,7 +39,7 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
         firstResult.Duplicates.ShouldBe(0);
 
         // Simulate a retried upload: the exact same batch, byte for byte, submitted again.
-        var second = await PostBatchAsync(session.SessionId, batch);
+        var second = await PostBatchAsync(session.RecordingId, batch);
         second.StatusCode.ShouldBe(HttpStatusCode.OK);
         var secondResult = await second.Content.ReadFromJsonAsync<TelemetryBatchResponse>(TestContext.Current.CancellationToken);
         secondResult.ShouldNotBeNull();
@@ -55,11 +55,11 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
             Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
         }
 
-        var sessionId = Guid.CreateVersion7();
-        var samples = DtoFactory.TelemetryBatch(sessionId, count: 5);
-        var batch = new TelemetryBatchRequest<RaceRoomReading>(SchemaVersion.Current, sessionId, samples);
+        var recordingId = Guid.CreateVersion7();
+        var samples = DtoFactory.TelemetryBatch(recordingId, count: 5);
+        var batch = new TelemetryBatchRequest<RaceRoomReading>(SchemaVersion.Current, recordingId, samples);
 
-        var response = await PostBatchAsync(sessionId, batch);
+        var response = await PostBatchAsync(recordingId, batch);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
@@ -72,13 +72,13 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
             Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
         }
 
-        var session = DtoFactory.SessionCreateRequest();
-        (await PostJsonAsync("/api/v1/sessions", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var session = DtoFactory.RecordingCreateRequest();
+        (await PostJsonAsync("/api/v1/recordings", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        var samples = DtoFactory.TelemetryBatch(session.SessionId, count: 3);
-        var batch = new TelemetryBatchRequest<RaceRoomReading>(SchemaVersion.Current + 1, session.SessionId, samples);
+        var samples = DtoFactory.TelemetryBatch(session.RecordingId, count: 3);
+        var batch = new TelemetryBatchRequest<RaceRoomReading>(SchemaVersion.Current + 1, session.RecordingId, samples);
 
-        var response = await PostBatchAsync(session.SessionId, batch);
+        var response = await PostBatchAsync(session.RecordingId, batch);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
@@ -91,12 +91,12 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
             Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
         }
 
-        var sessionId = Guid.CreateVersion7();
-        var samples = DtoFactory.TelemetryBatch(sessionId, count: 1);
-        var batch = new TelemetryBatchRequest<RaceRoomReading>(SchemaVersion.Current, sessionId, samples);
+        var recordingId = Guid.CreateVersion7();
+        var samples = DtoFactory.TelemetryBatch(recordingId, count: 1);
+        var batch = new TelemetryBatchRequest<RaceRoomReading>(SchemaVersion.Current, recordingId, samples);
         var bytes = MessagePackSerializer.Serialize(batch, TelemetryMessagePackOptions.Default);
 
-        using var message = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/sessions/{sessionId}/telemetry:batch")
+        using var message = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/recordings/{recordingId}/telemetry:batch")
         {
             Content = new ByteArrayContent(bytes),
         };
@@ -111,10 +111,10 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable.");
 
-        var session = DtoFactory.SessionCreateRequest();
-        (await PostJsonAsync("/api/v1/sessions", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var session = DtoFactory.RecordingCreateRequest();
+        (await PostJsonAsync("/api/v1/recordings", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        using var response = await PostBytesAsync(session.SessionId, [0xc0]); // MessagePack nil
+        using var response = await PostBytesAsync(session.RecordingId, [0xc0]); // MessagePack nil
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
@@ -127,15 +127,15 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
             Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
         }
 
-        var session = DtoFactory.SessionCreateRequest();
-        (await PostJsonAsync("/api/v1/sessions", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var session = DtoFactory.RecordingCreateRequest();
+        (await PostJsonAsync("/api/v1/recordings", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
         // MessagePack 4 validates non-nullable members when writing. Send the three wire fields
         // directly so the server still receives a nil Samples field from a malformed client.
-        var fields = (SchemaVersion.Current, session.SessionId, (int[]?)null);
+        var fields = (SchemaVersion.Current, session.RecordingId, (int[]?)null);
         var bytes = MessagePackSerializer.Serialize(fields, TelemetryMessagePackOptions.Default);
 
-        using var response = await PostBytesAsync(session.SessionId, bytes);
+        using var response = await PostBytesAsync(session.RecordingId, bytes);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, "a missing member is a malformed request, not a server fault");
         (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain("Samples");
@@ -154,13 +154,13 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
             Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
         }
 
-        var session = DtoFactory.SessionCreateRequest();
-        (await PostJsonAsync("/api/v1/sessions", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var session = DtoFactory.RecordingCreateRequest();
+        (await PostJsonAsync("/api/v1/recordings", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        var samples = new[] { DtoFactory.TelemetrySample(session.SessionId, 0), null! };
-        var batch = new TelemetryBatchRequest<RaceRoomReading>(SchemaVersion.Current, session.SessionId, samples);
+        var samples = new[] { DtoFactory.TelemetrySample(session.RecordingId, 0), null! };
+        var batch = new TelemetryBatchRequest<RaceRoomReading>(SchemaVersion.Current, session.RecordingId, samples);
 
-        using var response = await PostBatchAsync(session.SessionId, batch);
+        using var response = await PostBatchAsync(session.RecordingId, batch);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
@@ -179,8 +179,8 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
             Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
         }
 
-        var session = DtoFactory.SessionCreateRequest();
-        (await PostJsonAsync("/api/v1/sessions", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var session = DtoFactory.RecordingCreateRequest();
+        (await PostJsonAsync("/api/v1/recordings", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
         var ct = TestContext.Current.CancellationToken;
         await using var db = new NpgsqlConnection(await fixture.GetConnectionStringAsync("raceintel", ct));
@@ -190,20 +190,20 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
 
         for (var batchIndex = 0; batchIndex < 3; batchIndex++)
         {
-            var samples = DtoFactory.TelemetryBatch(session.SessionId, count: 2, startSequence: batchIndex * 2).ToArray();
+            var samples = DtoFactory.TelemetryBatch(session.RecordingId, count: 2, startSequence: batchIndex * 2).ToArray();
             samples[1] = samples[1] with { OperatingWindows = [.. windows] };
-            var batch = new TelemetryBatchRequest<RaceRoomReading>(SchemaVersion.Current, session.SessionId, samples);
+            var batch = new TelemetryBatchRequest<RaceRoomReading>(SchemaVersion.Current, session.RecordingId, samples);
 
-            using var response = await PostBatchAsync(session.SessionId, batch);
+            using var response = await PostBatchAsync(session.RecordingId, batch);
             response.StatusCode.ShouldBe(HttpStatusCode.OK);
 
             await using var query = new NpgsqlCommand("""
                 SELECT count(*), count(*) FILTER (WHERE corner = 0 AND compound IS NULL
                     AND tyre_optimal_celsius = 90 AND tyre_cold_celsius = 70 AND tyre_hot_celsius = 110
                     AND brake_optimal_celsius = 410 AND brake_cold_celsius = 200 AND brake_hot_celsius = 600)
-                FROM operating_windows WHERE session_id = @id
+                FROM operating_windows WHERE recording_id = @id
                 """, db);
-            query.Parameters.AddWithValue("id", session.SessionId);
+            query.Parameters.AddWithValue("id", session.RecordingId);
             await using var reader = await query.ExecuteReaderAsync(ct);
             (await reader.ReadAsync(ct)).ShouldBeTrue();
             reader.GetInt64(0).ShouldBe(batchIndex == 2 ? 5L : 4L);
@@ -220,10 +220,10 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
             Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
         }
 
-        var session = DtoFactory.SessionCreateRequest();
-        (await PostJsonAsync("/api/v1/sessions", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var session = DtoFactory.RecordingCreateRequest();
+        (await PostJsonAsync("/api/v1/recordings", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        using var message = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/sessions/{session.SessionId}/telemetry:batch")
+        using var message = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/recordings/{session.RecordingId}/telemetry:batch")
         {
             Content = new ByteArrayContent(new byte[(9 * 1024 * 1024) + 1]),
         };
@@ -234,13 +234,13 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
         response.StatusCode.ShouldBe(HttpStatusCode.RequestEntityTooLarge);
     }
 
-    private Task<HttpResponseMessage> PostBatchAsync(Guid sessionId, TelemetryBatchRequest<RaceRoomReading> batch) =>
-        PostBytesAsync(sessionId, MessagePackSerializer.Serialize(batch, TelemetryMessagePackOptions.Default));
+    private Task<HttpResponseMessage> PostBatchAsync(Guid recordingId, TelemetryBatchRequest<RaceRoomReading> batch) =>
+        PostBytesAsync(recordingId, MessagePackSerializer.Serialize(batch, TelemetryMessagePackOptions.Default));
 
-    private async Task<HttpResponseMessage> PostBytesAsync(Guid sessionId, byte[] bytes)
+    private async Task<HttpResponseMessage> PostBytesAsync(Guid recordingId, byte[] bytes)
     {
 
-        using var message = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/sessions/{sessionId}/telemetry:batch")
+        using var message = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/recordings/{recordingId}/telemetry:batch")
         {
             Content = new ByteArrayContent(bytes),
         };

@@ -17,14 +17,14 @@ public sealed class JsonRoundTripTests(PostgresFixture fixture)
         }
 
         await using var db = fixture.CreateContext();
-        var sessionId = await SampleFactory.CreateSessionAsync(db);
+        var recordingId = await SampleFactory.CreateRecordingAsync(db);
 
-        var session = await Ef.SingleAsync(db.Sessions, s => s.Id == sessionId);
-        session.Details = SampleFactory.NonTrivialDetails();
+        var recording = await Ef.SingleAsync(db.Recordings, r => r.Id == recordingId);
+        recording.Details = SampleFactory.NonTrivialDetails();
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
 
-        var reloaded = await Ef.SingleAsync(db.Sessions, s => s.Id == sessionId);
+        var reloaded = await Ef.SingleAsync(db.Recordings, r => r.Id == recordingId);
         var root = reloaded.Details.ShouldNotBeNull();
 
         // Nesting, arrays, a non-integral number and an explicit null — the shapes a naive

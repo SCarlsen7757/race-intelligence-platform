@@ -16,7 +16,7 @@ public sealed record SessionView
 
     public double? SecondsRemaining { get; init; }
 
-    /// <summary>False when it is from before the other view, because the driver is in a menu.</summary>
+    /// <summary>False when the driver is in a menu. The places are old then, and the time is what must be left by now.</summary>
     public bool IsCurrent { get; init; } = true;
 }
 

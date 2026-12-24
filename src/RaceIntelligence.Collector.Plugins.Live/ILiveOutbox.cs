@@ -42,5 +42,5 @@ public interface ILiveOutbox
     void PublishCar(LiveCarFrame frame);
 
     /// <summary>Announces that this collector has stopped publishing a session, so the hub need not wait for a timeout.</summary>
-    void PublishSessionEnded(Guid sessionId, string? reason);
+    void PublishSessionEnded(Guid recordingId, string? reason);
 }

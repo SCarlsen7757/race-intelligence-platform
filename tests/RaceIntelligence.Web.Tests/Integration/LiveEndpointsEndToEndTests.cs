@@ -90,7 +90,7 @@ public sealed class LiveEndpointsEndToEndTests
             {
                 for (long sequence = 0; !publishing.IsCancellationRequested; sequence++)
                 {
-                    observer.OnSample(FakeSample.Create(session.SessionId, sequence), ct);
+                    observer.OnSample(FakeSample.Create(session.RecordingId, sequence), ct);
                     await SendOutboxAsync();
                     await Task.Delay(16, publishing.Token);
                 }

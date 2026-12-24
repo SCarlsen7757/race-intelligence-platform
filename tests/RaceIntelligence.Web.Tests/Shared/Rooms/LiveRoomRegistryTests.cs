@@ -345,7 +345,7 @@ public sealed class LiveRoomRegistryTests
         hub.Time.Advance(TimeSpan.FromSeconds(5));
         hub.Rooms.ApplyStandings(
             identity,
-            LiveDtoFactory.StandingsFrameOf(LiveDtoFactory.SessionId, LiveDtoFactory.Driver(simDriverId: "77")));
+            LiveDtoFactory.StandingsFrameOf(LiveDtoFactory.RecordingId, LiveDtoFactory.Driver(simDriverId: "77")));
         hub.Rooms.RemoveExpiredRooms().ShouldBe(0);
 
         var room = viewer.Queue.TryRead().ShouldBeOfType<RoomListMessage>().Rooms.ShouldHaveSingleItem();

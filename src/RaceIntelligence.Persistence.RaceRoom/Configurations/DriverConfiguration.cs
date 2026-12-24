@@ -30,9 +30,9 @@ public sealed class DriverConfiguration : IEntityTypeConfiguration<Driver>
             .IsUnique()
             .HasFilter("sim_driver_id IS NULL");
 
-        builder.HasMany(d => d.Sessions)
-            .WithOne(s => s.Driver)
-            .HasForeignKey(s => s.DriverId)
+        builder.HasMany(d => d.Recordings)
+            .WithOne(r => r.Driver)
+            .HasForeignKey(r => r.DriverId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

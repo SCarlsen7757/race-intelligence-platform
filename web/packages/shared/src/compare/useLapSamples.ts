@@ -17,15 +17,15 @@ const LOADING: Omit<LapSamplesState, 'retry'> = { samples: null, problem: null, 
 /** One lap as it was recorded. Keep `channels` the same between renders. */
 export function useLapSamples(
   /** Null while its session is not known. */
-  sessionId: string | null,
+  recordingId: string | null,
   lap: number | undefined,
   channels: readonly string[],
 ): LapSamplesState {
   const [attempt, setAttempt] = useState(0);
   const wanted =
-    sessionId === null || lap === undefined || channels.length === 0
+    recordingId === null || lap === undefined || channels.length === 0
       ? null
-      : `${sessionId} ${lap} ${attempt} ${channels.join()}`;
+      : `${recordingId} ${lap} ${attempt} ${channels.join()}`;
   const [answer, setAnswer] = useState({ wanted: '', state: LOADING });
 
   useEffect(() => {
@@ -39,7 +39,7 @@ export function useLapSamples(
         setAnswer({ wanted, state });
       }
     };
-    fetchLapsTelemetry(sessionId!, [lap!], channels, controller.signal).then(
+    fetchLapsTelemetry(recordingId!, [lap!], channels, controller.signal).then(
       ({ laps }) =>
         settle(
           laps[0] === undefined
@@ -55,7 +55,7 @@ export function useLapSamples(
     );
 
     return () => controller.abort();
-  }, [wanted, sessionId, lap, channels]);
+  }, [wanted, recordingId, lap, channels]);
 
   const state = answer.wanted === wanted ? answer.state : LOADING;
 

@@ -215,7 +215,7 @@ function Room({
           {replay !== null && (
             <Link
               to="/sessions/$sessionId"
-              params={{ sessionId: replay.sessionId }}
+              params={{ sessionId: replay.recordingId }}
               className="button"
             >
               Laps

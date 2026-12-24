@@ -1,0 +1,447 @@
+using System.Text.Json;
+using RaceIntelligence.RaceRoom.Telemetry;
+using System.Globalization;
+using System.Net;
+using RaceIntelligence.Ingest.Api.Tests.Support;
+using RaceIntelligence.Ingest.Contracts;
+using Shouldly;
+
+namespace RaceIntelligence.Ingest.Api.Tests.Features.CreateRecording;
+
+[Collection(AspireAppCollection.Name)]
+public sealed class CreateRecordingTests(AspireAppFixture fixture)
+{
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Missing_game_version_is_a_client_error(bool omit)
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire unavailable");
+        var request = System.Text.Json.JsonSerializer.SerializeToNode(DtoFactory.RecordingCreateRequest())!.AsObject();
+        if (omit)
+        {
+            request.Remove("GameVersion");
+        }
+        else
+        {
+            request["GameVersion"] = null;
+        }
+
+        using var response = await fixture.PostAsync("/api/v1/recordings", request);
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Creating_the_same_session_twice_is_idempotent()
+    {
+        if (!fixture.IsAvailable)
+        {
+            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
+        }
+
+        var request = DtoFactory.RecordingCreateRequest();
+
+        var first = await fixture.PostAsync("/api/v1/recordings", request);
+        first.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var second = await fixture.PostAsync("/api/v1/recordings", request);
+        second.StatusCode.ShouldBe(HttpStatusCode.OK, "a repeated create with the same RecordingId must succeed, not conflict or duplicate");
+    }
+
+    /// <summary>
+    /// The check the per-simulator split turns on.
+    /// </summary>
+    /// <remarks>
+    /// This database holds one simulator's telemetry and its unique keys do not scope by game, so
+    /// accepting a session from another simulator would merge two simulators' cars and drivers into
+    /// shared rows — silently, and unrecoverably once telemetry hangs off them. A misconfigured
+    /// collector pointed at the wrong ingest API is the way that actually happens.
+    /// </remarks>
+    [Fact]
+    public async Task A_session_from_another_simulator_is_refused()
+    {
+        if (!fixture.IsAvailable)
+        {
+            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
+        }
+
+        var elsewhere = DtoFactory.RecordingCreateRequest() with
+        {
+            GameVersion = DtoFactory.UniqueGameVersion() with { GameKey = "assetto-corsa-competizione" },
+        };
+
+        var response = await fixture.PostAsync("/api/v1/recordings", elsewhere);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        // Both keys, because the useful question is which end is misconfigured and neither one
+        // answers it alone.
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        body.ShouldContain(DtoFactory.GameKey);
+        body.ShouldContain("assetto-corsa-competizione");
+    }
+
+    /// <summary>Capitalisation is a convention on a game key, not a constraint worth refusing over.</summary>
+    [Fact]
+    public async Task The_simulator_check_ignores_case()
+    {
+        if (!fixture.IsAvailable)
+        {
+            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
+        }
+
+        var shouted = DtoFactory.RecordingCreateRequest() with
+        {
+            GameVersion = DtoFactory.UniqueGameVersion() with { GameKey = DtoFactory.GameKey.ToUpperInvariant() },
+        };
+
+        (await fixture.PostAsync("/api/v1/recordings", shouted)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Unsupported_schema_version_is_rejected_with_400()
+    {
+        if (!fixture.IsAvailable)
+        {
+            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
+        }
+
+        var request = DtoFactory.RecordingCreateRequest(schemaVersion: SchemaVersion.Current + 1);
+
+        var response = await fixture.PostAsync("/api/v1/recordings", request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Renaming_a_driver_updates_the_one_driver_row_and_leaves_each_sessions_own_name_intact()
+    {
+        if (!fixture.IsAvailable)
+        {
+            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
+        }
+
+        // Same game, same sim driver id, different reported name: one person who renamed themselves.
+        var gameVersion = DtoFactory.UniqueGameVersion();
+        var simDriverId = UniqueSimDriverId();
+
+        var before = DtoFactory.RecordingCreateRequest() with
+        {
+            GameVersion = gameVersion,
+            SimDriverId = simDriverId,
+            PlayerName = "Name Before Rename",
+        };
+        var after = DtoFactory.RecordingCreateRequest() with
+        {
+            GameVersion = gameVersion,
+            SimDriverId = simDriverId,
+            PlayerName = "Name After Rename",
+        };
+
+        (await fixture.PostAsync("/api/v1/recordings", before)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await fixture.PostAsync("/api/v1/recordings", after)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        await using var db = await fixture.OpenDatabaseAsync();
+
+        (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM drivers WHERE sim_driver_id = @simDriverId", ("simDriverId", simDriverId)))
+            .ShouldBe(1, "the sim driver id is the identity, so a rename must not fork a second driver row");
+
+        (await IngestTestRequests.ScalarAsync(db, "SELECT display_name FROM drivers WHERE sim_driver_id = @simDriverId", ("simDriverId", simDriverId)))
+            .ShouldBe("Name After Rename", "display_name is a mutable label tracking the most recently seen name");
+
+        (await IngestTestRequests.CountAsync(
+            db,
+            "SELECT count(DISTINCT driver_id) FROM recordings WHERE id IN (@first, @second)",
+            ("first", before.RecordingId),
+            ("second", after.RecordingId)))
+            .ShouldBe(1, "both sessions belong to the same person");
+
+        // The name used at the time is per session, so overwriting display_name loses nothing.
+        (await IngestTestRequests.ScalarAsync(db, "SELECT player_name FROM recordings WHERE id = @id", ("id", before.RecordingId)))
+            .ShouldBe("Name Before Rename");
+        (await IngestTestRequests.ScalarAsync(db, "SELECT player_name FROM recordings WHERE id = @id", ("id", after.RecordingId)))
+            .ShouldBe("Name After Rename");
+    }
+
+    /// <summary>
+    /// This database is one simulator, so one sim driver id is one driver.
+    /// </summary>
+    /// <remarks>
+    /// Sim driver ids do share a numeric namespace across simulators; recognising one human across
+    /// them is the identity registry's job (ADR 0002), not this row's.
+    /// </remarks>
+    [Fact]
+    public async Task The_same_sim_driver_id_across_two_sessions_is_one_driver()
+    {
+        if (!fixture.IsAvailable)
+        {
+            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
+        }
+
+        var simDriverId = UniqueSimDriverId();
+        var first = DtoFactory.RecordingCreateRequest() with { SimDriverId = simDriverId, PlayerName = "First Session" };
+        var second = DtoFactory.RecordingCreateRequest() with { SimDriverId = simDriverId, PlayerName = "Second Session" };
+
+        (await fixture.PostAsync("/api/v1/recordings", first)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await fixture.PostAsync("/api/v1/recordings", second)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        await using var db = await fixture.OpenDatabaseAsync();
+
+        (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM drivers WHERE sim_driver_id = @simDriverId", ("simDriverId", simDriverId)))
+            .ShouldBe(1, "one simulator, one id, one person");
+    }
+
+    [Theory]
+    // 3 = 3x wear with fuel consumption switched off entirely: the two rates are configured
+    // independently, and 0 is a real setting that must not be conflated with "unknown".
+    [InlineData(3, 0)]
+    // RaceRoom's "not available" sentinel, which is carried through raw rather than filtered out.
+    [InlineData(-1, -1)]
+    public async Task Session_wear_and_fuel_rates_are_persisted_exactly_as_posted(int tyreWearRate, int fuelUsageRate)
+    {
+        if (!fixture.IsAvailable)
+        {
+            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
+        }
+
+        var request = DtoFactory.RecordingCreateRequest() with
+        {
+            Details = RaceRoomDetails.ToJson(new RaceRoomSessionDetails { TyreWearRate = tyreWearRate, FuelUsageRate = fuelUsageRate }),
+        };
+
+        (await fixture.PostAsync("/api/v1/recordings", request)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        await using var db = await fixture.OpenDatabaseAsync();
+
+        var storedFuel = await IngestTestRequests.ScalarAsync(db, "SELECT fuel_usage_rate FROM sessions WHERE id = @id", ("id", request.RecordingId));
+        storedFuel.ShouldNotBeOfType<DBNull>("a rate that was reported must never read back as unknown");
+        Convert.ToInt32(storedFuel, CultureInfo.InvariantCulture).ShouldBe(fuelUsageRate);
+
+        var storedWear = await IngestTestRequests.ScalarAsync(db, "SELECT tyre_wear_rate FROM sessions WHERE id = @id", ("id", request.RecordingId));
+        storedWear.ShouldNotBeOfType<DBNull>();
+        Convert.ToInt32(storedWear, CultureInfo.InvariantCulture).ShouldBe(tyreWearRate);
+    }
+
+    [Fact]
+    public async Task Two_sessions_without_a_sim_driver_id_fall_back_to_one_driver_per_name()
+    {
+        if (!fixture.IsAvailable)
+        {
+            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
+        }
+
+        // A sim that exposes no driver id at all: identity degrades to (game, display name).
+        var gameVersion = DtoFactory.UniqueGameVersion();
+        var playerName = $"Name Only Driver {Guid.NewGuid():N}";
+
+        var first = DtoFactory.RecordingCreateRequest() with { GameVersion = gameVersion, SimDriverId = null, PlayerName = playerName };
+        var second = DtoFactory.RecordingCreateRequest() with { GameVersion = gameVersion, SimDriverId = null, PlayerName = playerName };
+
+        (await fixture.PostAsync("/api/v1/recordings", first)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await fixture.PostAsync("/api/v1/recordings", second)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        await using var db = await fixture.OpenDatabaseAsync();
+
+        (await IngestTestRequests.CountAsync(
+            db,
+            "SELECT count(*) FROM drivers WHERE sim_driver_id IS NULL AND display_name = @displayName",
+            ("displayName", playerName)))
+            .ShouldBe(1, "the name-fallback path must still collapse repeat sessions onto one driver");
+
+        (await IngestTestRequests.CountAsync(
+            db,
+            "SELECT count(DISTINCT driver_id) FROM recordings WHERE id IN (@first, @second)",
+            ("first", first.RecordingId),
+            ("second", second.RecordingId)))
+            .ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_cars_sim_id_and_display_name_are_stored_in_their_own_columns()
+    {
+        if (!fixture.IsAvailable)
+        {
+            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
+        }
+
+        // The two must differ: posting the same string as both is what hid sim_car_id being fed the
+        // display name for every row ever written.
+        var simCarId = $"sim-car-{Guid.NewGuid():N}";
+        var request = DtoFactory.RecordingCreateRequest() with { SimCarId = simCarId, CarName = "Audi R8 LMS GT3" };
+
+        (await fixture.PostAsync("/api/v1/recordings", request)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        await using var db = await fixture.OpenDatabaseAsync();
+
+        (await IngestTestRequests.ScalarAsync(db, "SELECT name FROM cars WHERE sim_car_id = @simCarId", ("simCarId", simCarId)))
+            .ShouldBe("Audi R8 LMS GT3", "sim_car_id identifies the car; name is the label shown for it");
+    }
+
+    [Fact]
+    public async Task Renaming_a_car_updates_the_one_car_row_rather_than_forking_a_second()
+    {
+        if (!fixture.IsAvailable)
+        {
+            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
+        }
+
+        var gameVersion = DtoFactory.UniqueGameVersion();
+        var simCarId = $"sim-car-{Guid.NewGuid():N}";
+
+        var before = DtoFactory.RecordingCreateRequest() with
+        {
+            GameVersion = gameVersion,
+            SimCarId = simCarId,
+            CarName = "Car Name Before Rename",
+        };
+        var after = DtoFactory.RecordingCreateRequest() with
+        {
+            GameVersion = gameVersion,
+            SimCarId = simCarId,
+            CarName = "Car Name After Rename",
+        };
+
+        (await fixture.PostAsync("/api/v1/recordings", before)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await fixture.PostAsync("/api/v1/recordings", after)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        await using var db = await fixture.OpenDatabaseAsync();
+
+        (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM cars WHERE sim_car_id = @simCarId", ("simCarId", simCarId)))
+            .ShouldBe(1, "a car renamed between sims' content updates must not fork into a second row");
+
+        (await IngestTestRequests.ScalarAsync(db, "SELECT name FROM cars WHERE sim_car_id = @simCarId", ("simCarId", simCarId)))
+            .ShouldBe("Car Name After Rename");
+
+        (await IngestTestRequests.CountAsync(
+            db,
+            "SELECT count(DISTINCT car_id) FROM recordings WHERE id IN (@first, @second)",
+            ("first", before.RecordingId),
+            ("second", after.RecordingId)))
+            .ShouldBe(1, "both sessions were driven in the same car");
+    }
+
+    [Fact]
+    public async Task A_session_create_that_fails_at_the_last_step_leaves_no_reference_rows_behind()
+    {
+        if (!fixture.IsAvailable)
+        {
+            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
+        }
+
+        // PostgreSQL text cannot hold U+0000, so a car name containing one fails at the car insert —
+        // by which point the game, its version, the driver, the track and the layout have each
+        // already been written. Without one transaction around them, those rows would be left
+        // behind.
+        var gameVersion = DtoFactory.UniqueGameVersion();
+        var playerName = $"Orphan Check Driver {Guid.NewGuid():N}";
+        var trackName = $"Orphan Check Track {Guid.NewGuid():N}";
+
+        var doomed = DtoFactory.RecordingCreateRequest() with
+        {
+            GameVersion = gameVersion,
+            PlayerName = playerName,
+            SimDriverId = null,
+            TrackName = trackName,
+            CarName = "Rejected\0Car Name",
+            SimCarId = null,
+        };
+
+        var response = await fixture.PostAsync("/api/v1/recordings", doomed);
+        response.StatusCode.ShouldNotBe(HttpStatusCode.OK, "the session row cannot be written, so the request must not report success");
+
+        await using var db = await fixture.OpenDatabaseAsync();
+
+        (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM recordings WHERE id = @id", ("id", doomed.RecordingId)))
+            .ShouldBe(0);
+        (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM game_versions WHERE connector_version = @v", ("v", gameVersion.ConnectorVersion)))
+            .ShouldBe(0, "the game version resolved on the way to the failed insert must be rolled back with it");
+        (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM drivers WHERE display_name = @name", ("name", playerName)))
+            .ShouldBe(0, "an orphan driver row is exactly the residue this transaction exists to prevent");
+        (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM tracks WHERE name = @name", ("name", trackName)))
+            .ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Details_the_simulator_cannot_read_are_a_400_and_store_nothing()
+    {
+        if (!fixture.IsAvailable)
+        {
+            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
+        }
+
+        var gameVersion = DtoFactory.UniqueGameVersion();
+        var request = DtoFactory.RecordingCreateRequest() with { GameVersion = gameVersion, Details = JsonElement.Parse("""{"tyreWearRate":"three"}""") };
+
+        using var response = await fixture.PostAsync("/api/v1/recordings", request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))
+            .ShouldContain("tyreWearRate");
+
+        // Rejected before the transaction opens, so nothing was written on the way to the failure.
+        await using var db = await fixture.OpenDatabaseAsync();
+        (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM game_versions WHERE connector_version = @v", ("v", gameVersion.ConnectorVersion))).ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData("FuelUsageRate")]
+    [InlineData("TyreWearRate")]
+    [InlineData("SessionType")]
+    public async Task A_raw_sim_code_too_large_for_smallint_is_a_400_not_a_silently_wrapped_value(string field)
+    {
+        if (!fixture.IsAvailable)
+        {
+            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
+        }
+
+        // int.MaxValue narrows to -1 unchecked, which is indistinguishable from RaceRoom's
+        // "not available" sentinel — the request has to be refused, not quietly recorded as -1.
+        var gameVersion = DtoFactory.UniqueGameVersion();
+        var request = DtoFactory.RecordingCreateRequest() with { GameVersion = gameVersion };
+        request = field switch
+        {
+            "FuelUsageRate" => request with { Details = RaceRoomDetails.ToJson(new RaceRoomSessionDetails { FuelUsageRate = int.MaxValue }) },
+            "TyreWearRate" => request with { Details = RaceRoomDetails.ToJson(new RaceRoomSessionDetails { TyreWearRate = int.MaxValue }) },
+            _ => request with { SessionType = int.MaxValue },
+        };
+
+        using var response = await fixture.PostAsync("/api/v1/recordings", request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))
+            .ShouldContain(field, Case.Insensitive);
+
+        await using var db = await fixture.OpenDatabaseAsync();
+        (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM game_versions WHERE connector_version = @v", ("v", gameVersion.ConnectorVersion))).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_raw_sim_code_at_the_smallint_boundary_is_stored_verbatim()
+    {
+        if (!fixture.IsAvailable)
+        {
+            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
+        }
+
+        // The boundary itself is legal: the range check must reject only what genuinely cannot be
+        // represented, not clamp the sim's raw codes to something narrower than the column allows.
+        var request = DtoFactory.RecordingCreateRequest() with
+        {
+            Details = RaceRoomDetails.ToJson(new RaceRoomSessionDetails { FuelUsageRate = short.MaxValue, TyreWearRate = short.MinValue }),
+        };
+
+        using var response = await fixture.PostAsync("/api/v1/recordings", request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        await using var db = await fixture.OpenDatabaseAsync();
+        (await IngestTestRequests.CountAsync(
+            db,
+            "SELECT count(*) FROM sessions WHERE id = @id AND fuel_usage_rate = @fuel AND tyre_wear_rate = @wear",
+            ("id", request.RecordingId),
+            ("fuel", (short)short.MaxValue),
+            ("wear", (short)short.MinValue))).ShouldBe(1);
+    }
+
+    private static string UniqueSimDriverId() => $"sim-{Guid.NewGuid():N}";
+}

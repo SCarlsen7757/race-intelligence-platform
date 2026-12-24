@@ -22,9 +22,9 @@ public sealed class AcceptsSimulatedTests
         using var answer = await client.GetAsync("/api/v1/simulated", TestContext.Current.CancellationToken);
         answer.StatusCode.ShouldBe(expected);
 
-        var request = DtoFactory.SessionCreateRequest();
+        var request = DtoFactory.RecordingCreateRequest();
         request = request with { GameVersion = request.GameVersion with { ConnectorVersion = GameVersionIdentity.SimulatorConnector } };
-        using var created = await client.PostAsJsonAsync("/api/v1/sessions", request, TestContext.Current.CancellationToken);
+        using var created = await client.PostAsJsonAsync("/api/v1/recordings", request, TestContext.Current.CancellationToken);
         created.StatusCode.ShouldBe(allowed ? HttpStatusCode.OK : HttpStatusCode.Forbidden);
     }
 }

@@ -47,7 +47,7 @@ internal sealed class Player(
         }
 
         await Task.Delay(LastWords, clock, ct).ConfigureAwait(false);
-        await _observer.OnSessionEndedAsync(recording.Session.SessionId, clock.GetUtcNow(), ct).ConfigureAwait(false);
+        await _observer.OnSessionEndedAsync(recording.Session.RecordingId, clock.GetUtcNow(), ct).ConfigureAwait(false);
         await Task.Delay(LastWords, clock, ct).ConfigureAwait(false);
     }
 

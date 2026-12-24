@@ -62,10 +62,10 @@ public sealed class TimingRepositoryTests(PostgresFixture fixture)
         })],
     };
 
-    private async Task<int> WriteAsync(Guid session, TimingEntry[] entries, params TimingSnapshot[] snapshots)
+    private async Task<int> WriteAsync(Guid recording, TimingEntry[] entries, params TimingSnapshot[] snapshots)
     {
         await using var db = fixture.CreateContext();
-        return await new TimingRepository(db).WriteAsync(session, entries, snapshots, TestContext.Current.CancellationToken);
+        return await new TimingRepository(db).WriteAsync(recording, entries, snapshots, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -74,13 +74,15 @@ public sealed class TimingRepositoryTests(PostgresFixture fixture)
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
         await using var db = fixture.CreateContext();
-        var session = await SampleFactory.CreateSessionAsync(db);
-        var other = await SampleFactory.CreateSessionAsync(db);
+        var recording = await SampleFactory.CreateRecordingAsync(db);
+        var session = await SampleFactory.SessionOfAsync(db, recording);
+        var ofAnotherSession = await SampleFactory.CreateRecordingAsync(db);
+        var other = await SampleFactory.SessionOfAsync(db, ofAnotherSession);
 
-        (await WriteAsync(session, [Entry(0), Entry(1)], Snapshot(0, 0, 1), Snapshot(1, 0, 1))).ShouldBe(2);
-        (await WriteAsync(session, [Entry(0), Entry(1)], Snapshot(0, 0, 1), Snapshot(1, 0, 1))).ShouldBe(0);
-        (await WriteAsync(session, [Entry(1), Entry(2)], Snapshot(1, 0, 1), Snapshot(2, 1, 2))).ShouldBe(1);
-        (await WriteAsync(other, [Entry(0)], Snapshot(0, 0))).ShouldBe(1);
+        (await WriteAsync(recording, [Entry(0), Entry(1)], Snapshot(0, 0, 1), Snapshot(1, 0, 1))).ShouldBe(2);
+        (await WriteAsync(recording, [Entry(0), Entry(1)], Snapshot(0, 0, 1), Snapshot(1, 0, 1))).ShouldBe(0);
+        (await WriteAsync(recording, [Entry(1), Entry(2)], Snapshot(1, 0, 1), Snapshot(2, 1, 2))).ShouldBe(1);
+        (await WriteAsync(ofAnotherSession, [Entry(0)], Snapshot(0, 0))).ShouldBe(1);
 
         var timing = new TimingRepository(db);
         (await timing.ListEntriesAsync(session, ct)).ShouldBe([Entry(0), Entry(1), Entry(2)]);

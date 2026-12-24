@@ -248,14 +248,14 @@ jobs:
           }
           check http://localhost:5051/ 200                    # admin portal
           check http://localhost:5044/api/v1/live/rooms 200   # hub
-          check http://localhost:5049/api/v1/sessions 200     # read API, and its database login
+          check http://localhost:5049/api/v1/recordings 200   # read API, and its database login
           check http://localhost:3000/ 200                    # dashboard
           # Refuses an unknown key, which it only can after asking the identity service.
-          status=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'X-Api-Key: unknown' http://localhost:5443/api/v1/sessions)
+          status=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'X-Api-Key: unknown' http://localhost:5443/api/v1/recordings)
           [ "$status" = 401 ] || { echo "::error::the ingest API answered $status"; exit 1; }
           # Through the dashboard, with the replay key, and with the read-only database login.
           answer=$(curl -s -X POST -H 'Origin: http://localhost:3000' -H 'Content-Type: application/json' \
-            -d '{"sessionId":"00000000-0000-0000-0000-000000000000"}' http://localhost:3000/replays)
+            -d '{"recordingId":"00000000-0000-0000-0000-000000000000"}' http://localhost:3000/replays)
           echo "$answer" | grep -q 'Session not found' || { echo "::error::the replay service answered $answer"; exit 1; }
 
       # Next to the server above, because it must not touch it. Short races, so that it is soon done.
@@ -267,7 +267,7 @@ jobs:
           if POSTGRES_PASSWORD=not-the-demo HUB_ORIGIN=http://not-the-demo sh deploy/demo.sh config | grep not-the-demo; then exit 1; fi
 
           demo() { sh deploy/demo.sh "$@"; }
-          stored() { curl -s "http://localhost:$1/api/v1/sessions" | grep -o '"sessionId"' | wc -l; }
+          stored() { curl -s "http://localhost:$1/api/v1/recordings" | grep -o '"recordingId"' | wc -l; }
           # Up to four minutes, for the containers, the history and the pause between two weekends.
           until_is() {
             for _ in $(seq 120); do

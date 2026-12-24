@@ -19,13 +19,13 @@ public sealed class CompositePrimaryKeyTests(PostgresFixture fixture)
         }
 
         await using var db = fixture.CreateContext();
-        var sessionId = await SampleFactory.CreateSessionAsync(db);
+        var recordingId = await SampleFactory.CreateRecordingAsync(db);
 
-        db.Laps.Add(new Lap { SessionId = sessionId, LapNumber = 1, IsValid = true });
+        db.Laps.Add(new Lap { RecordingId = recordingId, LapNumber = 1, IsValid = true });
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
 
-        db.Laps.Add(new Lap { SessionId = sessionId, LapNumber = 1, IsValid = true });
+        db.Laps.Add(new Lap { RecordingId = recordingId, LapNumber = 1, IsValid = true });
         await Should.ThrowAsync<DbUpdateException>(() => db.SaveChangesAsync());
     }
 
@@ -38,14 +38,14 @@ public sealed class CompositePrimaryKeyTests(PostgresFixture fixture)
         }
 
         await using var db = fixture.CreateContext();
-        var sessionId = await SampleFactory.CreateSessionAsync(db);
-        var sample = SampleFactory.TelemetrySample(sessionId, sequenceNumber: 7);
+        var recordingId = await SampleFactory.CreateRecordingAsync(db);
+        var sample = SampleFactory.TelemetrySample(recordingId, sequenceNumber: 7);
 
         db.TelemetrySamples.Add(TelemetrySample.FromDto(sample));
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
 
-        // Same (session_id, timestamp, sequence_number) key, inserted directly through EF rather
+        // Same (recording_id, timestamp, sequence_number) key, inserted directly through EF rather
         // than the bulk writer — this path has no ON CONFLICT DO NOTHING, so it must surface the
         // primary key violation rather than silently succeed.
         db.TelemetrySamples.Add(TelemetrySample.FromDto(sample));

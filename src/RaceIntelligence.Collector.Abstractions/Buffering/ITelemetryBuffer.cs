@@ -10,7 +10,7 @@ public union ArchiveItem<TSample>(SessionInfo, LapInfo, TSample, SessionTiming, 
     where TSample : class, ITelemetrySample;
 
 /// <summary>The timing of the whole field at one moment, and who the cars in it are.</summary>
-public sealed record SessionTiming(Guid SessionId, IReadOnlyList<TimingEntry> Entries, TimingSnapshot Snapshot);
+public sealed record SessionTiming(Guid RecordingId, IReadOnlyList<TimingEntry> Entries, TimingSnapshot Snapshot);
 
 /// <summary>
 /// A local queue that sits between an <see cref="ITelemetrySource{TSample}"/> (or the collector consuming

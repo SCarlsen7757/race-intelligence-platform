@@ -10,7 +10,7 @@ export const findSet = ({ sets, singles }: SimLaps, id: string | undefined): Tra
 /** A lap that is on screen, once it is there. */
 export interface ShownLap {
   /** Null while its session is not known. */
-  readonly sessionId: string | null;
+  readonly recordingId: string | null;
   readonly number: number | undefined;
   readonly trace: LapTrace | null;
 }
@@ -22,10 +22,10 @@ export const NO_CHANNELS: TraceReader = {
 };
 
 /** One lap with the values of the set. Only those are loaded, and only for this lap. */
-function useValues(set: TraceSet, track: Track, { sessionId, number, trace }: ShownLap) {
+function useValues(set: TraceSet, track: Track, { recordingId, number, trace }: ShownLap) {
   const recorded = useMemo(() => (number === undefined ? [] : [number]), [number]);
   const { traces, refused, failed, retry } = useLapTraces({
-    sessionId: set.reader === null ? null : sessionId,
+    recordingId: set.reader === null ? null : recordingId,
     recorded,
     sim: set.reader ?? NO_CHANNELS,
     track,

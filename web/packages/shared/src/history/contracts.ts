@@ -8,12 +8,14 @@
  */
 
 /**
- * One stored session, as the picker needs it.
+ * What one driver recorded of a session, as the picker needs it.
  *
  * `sessionType` is the **simulator's own raw code**, untranslated — exactly as it arrives over the
  * live socket, and for the same reason.
  */
-export interface StoredSession {
+export interface StoredRecording {
+  readonly recordingId: string;
+  /** The session that was recorded, which others can have recorded too. */
   readonly sessionId: string;
   readonly startedAtUtc: string;
   readonly endedAtUtc?: string;
@@ -39,9 +41,9 @@ export interface StoredSession {
   readonly sampleCount: number;
 }
 
-/** A page of sessions, newest first. */
-export interface StoredSessionPage {
-  readonly sessions: readonly StoredSession[];
+/** A page of recordings, newest first. */
+export interface StoredRecordingPage {
+  readonly recordings: readonly StoredRecording[];
   /** Send both cursor fields as before and beforeId. Both are absent on the last page. */
   readonly nextBefore?: string;
   readonly nextBeforeId?: string;
@@ -52,7 +54,7 @@ export interface StoredLap {
   readonly lapNumber: number;
   readonly lapTimeMs?: number;
   readonly isValid: boolean;
-  /** As {@link StoredSession.details}, for a lap. */
+  /** As {@link StoredRecording.details}, for a lap. */
   readonly details?: unknown;
 }
 
@@ -118,7 +120,7 @@ export interface StoredLapSamples {
 
 /** One entry per distinct requested lap, sorted by lap number. */
 export interface StoredTelemetry {
-  readonly sessionId: string;
+  readonly recordingId: string;
   readonly laps: readonly StoredLapSamples[];
 }
 

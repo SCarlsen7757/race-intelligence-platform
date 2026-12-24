@@ -11,7 +11,7 @@ namespace RaceIntelligence.Core.Telemetry;
 /// </remarks>
 public interface ITelemetrySample
 {
-    Guid SessionId { get; }
+    Guid RecordingId { get; }
 
     /// <summary>Assigned by the collector and increasing within the session. Identifies a sample across retries.</summary>
     long SequenceNumber { get; }

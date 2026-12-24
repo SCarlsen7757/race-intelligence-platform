@@ -17,7 +17,7 @@ public sealed class OperatingWindowConfiguration : IEntityTypeConfiguration<Oper
         builder.HasKey(w => w.Id);
         builder.Property(w => w.Id).HasColumnName("id").ValueGeneratedOnAdd();
 
-        builder.Property(w => w.SessionId).HasColumnName("session_id").IsRequired();
+        builder.Property(w => w.RecordingId).HasColumnName("recording_id").IsRequired();
         builder.Property(w => w.Corner).HasColumnName("corner").HasColumnType("smallint").IsRequired();
         builder.Property(w => w.Compound).HasColumnName("compound");
         builder.Property(w => w.TyreOptimalCelsius).HasColumnName("tyre_optimal_celsius");
@@ -27,14 +27,14 @@ public sealed class OperatingWindowConfiguration : IEntityTypeConfiguration<Oper
         builder.Property(w => w.BrakeColdCelsius).HasColumnName("brake_cold_celsius");
         builder.Property(w => w.BrakeHotCelsius).HasColumnName("brake_hot_celsius");
 
-        builder.HasIndex(w => new { w.SessionId, w.Corner, w.Compound })
-            .HasDatabaseName("ux_operating_windows_session_corner_compound")
+        builder.HasIndex(w => new { w.RecordingId, w.Corner, w.Compound })
+            .HasDatabaseName("ux_operating_windows_recording_corner_compound")
             .IsUnique()
             .AreNullsDistinct(false);
 
-        builder.HasOne<Core.Entities.Session>()
+        builder.HasOne<Core.Entities.Recording>()
             .WithMany()
-            .HasForeignKey(w => w.SessionId)
+            .HasForeignKey(w => w.RecordingId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

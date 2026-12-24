@@ -25,7 +25,7 @@ public sealed class IngestOptions
 
     /// <summary>
     /// Base URL of the ingest API. Must end with a trailing slash so relative request paths
-    /// (<c>api/v1/sessions</c>, ...) combine correctly with <see cref="HttpClient.BaseAddress"/>.
+    /// (<c>api/v1/recordings</c>, ...) combine correctly with <see cref="HttpClient.BaseAddress"/>.
     /// </summary>
     /// <remarks>
     /// Accepts either a concrete address (<c>https://home-server:5443/</c>) for a standalone

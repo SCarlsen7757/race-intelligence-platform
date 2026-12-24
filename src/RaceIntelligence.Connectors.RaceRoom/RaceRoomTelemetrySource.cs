@@ -436,7 +436,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     /// <summary>Connected -&gt; InSession: begin tracking a new session and emit its first sample.</summary>
     private void StartSession(List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now, in R3ESharedRaw raw)
     {
-        _run.SessionId = Guid.NewGuid();
+        _run.RecordingId = Guid.NewGuid();
         _run.CurrentKey = SessionKey.Of(in raw);
         _run.LastCompletedLaps = raw.CompletedLaps;
         _run.LastTicks = raw.Player.GameSimulationTicks;
@@ -447,7 +447,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
 
         var gameVersion = _version
             ?? throw new InvalidOperationException("A session cannot start before a game version has been established.");
-        var sessionInfo = R3ETelemetryMapper.ToSessionInfo(in raw, _run.SessionId, gameVersion, Capabilities, now);
+        var sessionInfo = R3ETelemetryMapper.ToSessionInfo(in raw, _run.RecordingId, gameVersion, Capabilities, now);
         events.Add(new SessionStarted { OccurredAtUtc = now, Session = sessionInfo });
 
         EmitSample(events, now, in raw);
@@ -456,7 +456,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     /// <summary>Maps and emits one telemetry sample, plus a LapCompleted if completed_laps advanced.</summary>
     private void EmitSample(List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now, in R3ESharedRaw raw)
     {
-        var sample = R3ETelemetryMapper.ToSample(in raw, _run.SessionId, _run.SequenceNumber++, now);
+        var sample = R3ETelemetryMapper.ToSample(in raw, _run.RecordingId, _run.SequenceNumber++, now);
         events.Add(new TelemetrySampleReceived<RaceRoomReading>
         {
             OccurredAtUtc = now,
@@ -479,7 +479,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
 
             for (int lapNumber = firstNewLap; lapNumber <= newestLap; lapNumber++)
             {
-                var lap = R3ETelemetryMapper.ToLapInfo(in raw, _run.SessionId, lapNumber, snapshotDescribesThisLap: lapNumber == newestLap);
+                var lap = R3ETelemetryMapper.ToLapInfo(in raw, _run.RecordingId, lapNumber, snapshotDescribesThisLap: lapNumber == newestLap);
                 events.Add(new LapCompleted { OccurredAtUtc = now, Lap = lap });
             }
         }
@@ -567,7 +567,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         _run.SectorTimeConvention = R3ESectorTimeConventionDetector.Detect(in raw, _run.SectorTimeConvention);
 
         var standings = R3ETelemetryMapper.ToSessionStandings(
-            drivers, in raw, _run.SessionId, now, _run.SectorTimeConvention, _run.PitLane);
+            drivers, in raw, _run.RecordingId, now, _run.SectorTimeConvention, _run.PitLane);
         events.Add(new StandingsUpdated { OccurredAtUtc = now, Standings = standings });
     }
 
@@ -583,7 +583,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     {
         if (_state is ConnectionState.InSession or ConnectionState.SessionSuspended)
         {
-            events.Add(new SessionEnded { OccurredAtUtc = now, SessionId = _run.SessionId });
+            events.Add(new SessionEnded { OccurredAtUtc = now, RecordingId = _run.RecordingId });
             _run.ClearSession();
         }
     }
@@ -718,7 +718,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     private sealed class RunState
     {
         public ISharedMemoryView? View;
-        public Guid SessionId;
+        public Guid RecordingId;
         public SessionKey? CurrentKey;
         public int LastCompletedLaps;
         public int LastTicks;
@@ -769,7 +769,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         public void ClearSession()
         {
             PitLane.Clear();
-            SessionId = default;
+            RecordingId = default;
             CurrentKey = null;
             LastCompletedLaps = 0;
             LastTicks = 0;

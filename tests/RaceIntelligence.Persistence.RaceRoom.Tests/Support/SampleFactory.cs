@@ -40,27 +40,38 @@ internal static class SampleFactory
             ConnectorVersion = connectorVersion ?? Unique("connector"),
         };
 
-    /// <summary>Persists a game version and a session that references it, returning the session id.</summary>
-    public static async Task<Guid> CreateSessionAsync(RaceRoomDbContext db, JsonElement? details = null)
+    /// <summary>Persists a recording with a game version of its own, returning its id.</summary>
+    /// <param name="sessionId">The session that it is of. A new one by default.</param>
+    public static async Task<Guid> CreateRecordingAsync(RaceRoomDbContext db, Guid? sessionId = null)
     {
         var repo = new GameVersionRepository(db);
         var version = await repo.ResolveOrCreateAsync(UniqueGameVersion()).ConfigureAwait(false);
 
-        var session = new RaceIntelligence.Persistence.Core.Entities.Session
+        if (sessionId is null)
+        {
+            // Not the id of the recording, or a test could not tell when one is used for the other.
+            sessionId = Guid.CreateVersion7();
+            db.Sessions.Add(new() { Id = sessionId.Value, SessionType = SessionType.Race, StartedAt = DateTimeOffset.UtcNow });
+        }
+
+        var recording = new Core.Entities.Recording
         {
             Id = Guid.CreateVersion7(),
+            SessionId = sessionId.Value,
             GameVersionId = version.Id,
-            SessionType = SessionType.Race,
             Capabilities = SimCapabilities.TyreWear | SimCapabilities.TyrePressure,
             SchemaVersion = 1,
-            Details = details,
             StartedAt = DateTimeOffset.UtcNow,
         };
 
-        db.Sessions.Add(session);
+        db.Recordings.Add(recording);
         await db.SaveChangesAsync().ConfigureAwait(false);
-        return session.Id;
+        return recording.Id;
     }
+
+    /// <summary>The session that this is a recording of.</summary>
+    public static async Task<Guid> SessionOfAsync(RaceRoomDbContext db, Guid recordingId) =>
+        (await db.Recordings.FindAsync(recordingId).ConfigureAwait(false))!.SessionId;
 
     /// <summary>Nested object, array, numbers, bool, null.</summary>
     public static JsonElement NonTrivialDetails() => JsonElement.Parse(
@@ -73,15 +84,15 @@ internal static class SampleFactory
         }
         """);
 
-    /// <summary>Builds a telemetry sample for <paramref name="sessionId"/> at <paramref name="sequenceNumber"/>.</summary>
+    /// <summary>Builds a telemetry sample for <paramref name="recordingId"/> at <paramref name="sequenceNumber"/>.</summary>
     /// <remarks>
     /// Asymmetric across the corners throughout, so a column written at the wrong position — the one
     /// failure a binary <c>COPY</c> will not report — shows up as a wrong value rather than passing.
     /// Channels not set here are left null, which is what "the simulator did not report this" means.
     /// </remarks>
-    public static RaceRoomTelemetrySample TelemetrySample(Guid sessionId, long sequenceNumber, DateTimeOffset? timestamp = null) => new()
+    public static RaceRoomTelemetrySample TelemetrySample(Guid recordingId, long sequenceNumber, DateTimeOffset? timestamp = null) => new()
     {
-        SessionId = sessionId,
+        RecordingId = recordingId,
         SequenceNumber = sequenceNumber,
         Timestamp = timestamp ?? DateTimeOffset.UtcNow.AddMilliseconds(sequenceNumber),
         SimulationTime = sequenceNumber * 0.1,
@@ -160,21 +171,21 @@ internal static class SampleFactory
     ];
 
     /// <summary>
-    /// Builds <paramref name="count"/> sequential telemetry samples for <paramref name="sessionId"/>
+    /// Builds <paramref name="count"/> sequential telemetry samples for <paramref name="recordingId"/>
     /// starting at <paramref name="startSequence"/>. Each sample's timestamp is derived
     /// deterministically from <paramref name="anchor"/> and its own sequence number (rather than
     /// wall-clock time at call time), so two independently-built batches that share a sequence
     /// number also share that sample's primary key — required for the bulk writer's duplicate
     /// detection to be exercised meaningfully across overlapping batches in tests.
     /// </summary>
-    public static IReadOnlyList<RaceRoomReading> TelemetryBatch(Guid sessionId, int count, long startSequence = 0, DateTimeOffset? anchor = null)
+    public static IReadOnlyList<RaceRoomReading> TelemetryBatch(Guid recordingId, int count, long startSequence = 0, DateTimeOffset? anchor = null)
     {
         var start = anchor ?? DateTimeOffset.UtcNow;
         var samples = new List<RaceRoomReading>(count);
         for (var i = 0; i < count; i++)
         {
             var sequenceNumber = startSequence + i;
-            samples.Add(new RaceRoomReading(TelemetrySample(sessionId, sequenceNumber, start.AddMilliseconds(sequenceNumber * 20))));
+            samples.Add(new RaceRoomReading(TelemetrySample(recordingId, sequenceNumber, start.AddMilliseconds(sequenceNumber * 20))));
         }
 
         return samples;

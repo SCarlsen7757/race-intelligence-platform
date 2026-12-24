@@ -181,12 +181,12 @@ public sealed class R3ETelemetryMapperStandingsTests
             new R3EDriverDataBuilder().WithName("Rival").WithUserId(99).WithPlace(2, 2).Build(),
         ];
 
-        var sessionId = Guid.NewGuid();
+        var recordingId = Guid.NewGuid();
         var capturedAt = DateTimeOffset.UnixEpoch;
 
-        var standings = R3ETelemetryMapper.ToSessionStandings(drivers, in raw, sessionId, capturedAt, R3ESectorTimeConvention.Cumulative);
+        var standings = R3ETelemetryMapper.ToSessionStandings(drivers, in raw, recordingId, capturedAt, R3ESectorTimeConvention.Cumulative);
 
-        standings.SessionId.ShouldBe(sessionId);
+        standings.RecordingId.ShouldBe(recordingId);
         standings.CapturedAtUtc.ShouldBe(capturedAt);
         standings.SimulationTime.ShouldBe(123.5);
         standings.LocalSimDriverId.ShouldBe("4242");

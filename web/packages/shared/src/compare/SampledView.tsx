@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import type { StoredLapSamples, StoredSession } from '../history/contracts';
+import type { StoredLapSamples, StoredRecording } from '../history/contracts';
 import { useSim } from '../sim/sim';
 import { ComparedPicker } from './ComparedPicker';
 import {
@@ -62,7 +62,7 @@ export function SampledView({
   onSearch,
   children,
 }: {
-  session: StoredSession;
+  session: StoredRecording;
   compared: ComparedLaps;
   search: CompareSearch;
   /** The charts on screen. Only what they need is loaded. */
@@ -89,13 +89,13 @@ export function SampledView({
     ],
     [laps, names],
   );
-  const own = useLapSamples(session.sessionId, lap?.number, channels);
+  const own = useLapSamples(session.recordingId, lap?.number, channels);
   const others = useLapSamples(
-    isOther ? (other?.id ?? null) : session.sessionId,
+    isOther ? (other?.id ?? null) : session.recordingId,
     reference?.number,
     channels,
   );
-  const found = useMoments(session.sessionId, lap?.number, search, {
+  const found = useMoments(session.recordingId, lap?.number, search, {
     channels,
     samples: own.samples,
   });

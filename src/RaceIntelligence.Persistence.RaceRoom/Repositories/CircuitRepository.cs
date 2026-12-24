@@ -13,30 +13,30 @@ public sealed class CircuitRepository(RaceRoomDbContext db) : ICircuitReader
     /// </summary>
     private const int LeastInPart = 15;
 
-    public async Task<DrivenLap?> FindLapWithPositionsAsync(Guid sessionId, int mostSamples, CancellationToken ct)
+    public async Task<DrivenLap?> FindLapWithPositionsAsync(Guid recordingId, int mostSamples, CancellationToken ct)
     {
-        var layout = await db.Sessions
-            .Where(session => session.Id == sessionId)
-            .Select(session => session.TrackLayoutId)
+        var layout = await db.Recordings
+            .Where(recording => recording.Id == recordingId)
+            .Select(recording => recording.Session!.TrackLayoutId)
             .SingleOrDefaultAsync(ct)
             .ConfigureAwait(false);
 
-        // A session has positions or it has not, so its last sample tells without reading the others.
-        var sessions = db.Sessions
-            .Where(session => session.Id == sessionId || (layout != null && session.TrackLayoutId == layout))
-            .Where(session => db.TelemetrySamples
-                .Where(sample => sample.SessionId == session.Id)
+        // A recording has positions or it has not, so its last sample tells without reading the others.
+        var recordings = db.Recordings
+            .Where(recording => recording.Id == recordingId || (layout != null && recording.Session!.TrackLayoutId == layout))
+            .Where(recording => db.TelemetrySamples
+                .Where(sample => sample.RecordingId == recording.Id)
                 .OrderByDescending(sample => sample.Timestamp)
                 .Select(sample => sample.WorldPositionX)
                 .FirstOrDefault() != null);
 
         // A lap without a time can go through the pits, and one that is not valid can cut a corner.
         var laps = await db.Laps
-            .Where(lap => lap.LapTime != null && sessions.Any(session => session.Id == lap.SessionId))
+            .Where(lap => lap.LapTime != null && recordings.Any(recording => recording.Id == lap.RecordingId))
             .OrderByDescending(lap => lap.IsValid)
-            .ThenByDescending(lap => lap.SessionId == sessionId)
+            .ThenByDescending(lap => lap.RecordingId == recordingId)
             .ThenBy(lap => lap.LapTime)
-            .Select(lap => new DrivenLap(lap.SessionId, lap.LapNumber))
+            .Select(lap => new DrivenLap(lap.RecordingId, lap.LapNumber))
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
@@ -55,7 +55,7 @@ public sealed class CircuitRepository(RaceRoomDbContext db) : ICircuitReader
     private async Task<bool> IsWholeAsync(DrivenLap lap, int mostSamples, CancellationToken ct)
     {
         var samples = db.TelemetrySamples
-            .Where(sample => sample.SessionId == lap.SessionId && sample.LapNumber == lap.LapNumber);
+            .Where(sample => sample.RecordingId == lap.RecordingId && sample.LapNumber == lap.LapNumber);
         var parts = await samples
             .Where(sample => sample.WorldPositionX != null && sample.WorldPositionZ != null
                 && sample.TrackPositionFraction >= 0 && sample.TrackPositionFraction < 1)

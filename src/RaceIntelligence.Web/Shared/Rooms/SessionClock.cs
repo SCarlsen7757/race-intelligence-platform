@@ -77,7 +77,7 @@ internal sealed class SessionClock
 
     /// <summary>Seconds since the last view, or null when the two were not timed by the same game.</summary>
     private double? GameStep(SessionStandings standings) =>
-        _last?.SessionId == standings.SessionId
+        _last?.RecordingId == standings.RecordingId
         && standings.SimulationTime - _last.SimulationTime is { } step
         && double.IsFinite(step)
             ? step

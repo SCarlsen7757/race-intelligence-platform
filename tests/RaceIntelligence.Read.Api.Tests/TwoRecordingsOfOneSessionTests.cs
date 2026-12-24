@@ -1,0 +1,66 @@
+using System.Net;
+using System.Net.Http.Json;
+using RaceIntelligence.Core.Sessions;
+using RaceIntelligence.Core.Storage;
+using RaceIntelligence.RaceRoom.Telemetry;
+using RaceIntelligence.Read.Api.Features.GetTiming;
+using RaceIntelligence.Read.Api.Features.ListLaps;
+using RaceIntelligence.Read.Api.Features.ListRecordings;
+using RaceIntelligence.Read.Api.Shared;
+using RaceIntelligence.Read.Api.Tests.Support;
+using Shouldly;
+
+namespace RaceIntelligence.Read.Api.Tests;
+
+/// <summary>
+/// Everything about one driver is found by the recording, and the timing by the session.
+/// </summary>
+/// <remarks>The first recording has the id of its session, so only the second one shows a mistake.</remarks>
+[Collection(ReadAppCollection.Name)]
+public sealed class TwoRecordingsOfOneSessionTests(ReadAppFixture fixture)
+{
+    [Fact]
+    public async Task Each_driver_has_their_own_telemetry_and_both_have_the_same_timing()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
+        var ct = TestContext.Current.CancellationToken;
+        var seed = new Seed(fixture);
+        var start = DateTimeOffset.UtcNow.AddMinutes(-20);
+        var session = await seed.SessionAsync(start, "Anna");
+        var second = await seed.JoinAsync(session, start.AddMinutes(3), "Bo");
+        await seed.LapAsync(session, 1);
+        await seed.TelemetryAsync(session, lapNumber: 1, count: 5);
+        await seed.LapAsync(second, 4);
+        await seed.TelemetryAsync(second, lapNumber: 4, count: 400, hasPositions: true,
+            windows: [new(Corner.FrontLeft, Compound: 2, 90f, 70f, 110f, 410f, 200f, 600f)]);
+
+        // Sent by the second one, and it belongs to the session that both are in.
+        await seed.TimingAsync(second, [new() { EntryNumber = 1, IsLocal = true, DisplayName = "Bo" }], [new TimingSnapshot
+        {
+            SnapshotNumber = 0,
+            CapturedAtUtc = start.AddMinutes(3),
+            Cars = [new() { EntryNumber = 1, Position = 1, PitLaneState = PitLaneState.OnTrack, FinishStatus = DriverFinishStatus.None }],
+        }]);
+
+        var recording = (await GetAsync<RecordingSummaryResponse>($"recordings/{second}")).ShouldNotBeNull();
+        (recording.RecordingId, recording.SessionId, recording.PlayerName).ShouldBe((second, session, "Bo"));
+        recording.StartedAtUtc.ShouldBe(start.AddMinutes(3), TimeSpan.FromMilliseconds(1));
+        (recording.TrackName, recording.LapCount, recording.SampleCount).ShouldBe(("Suzuka", 1, 400));
+        var listed = (await GetAsync<RecordingPageResponse>("recordings?limit=100")).ShouldNotBeNull().Recordings;
+        listed.Where(row => row.SessionId == session).Select(row => row.RecordingId).ShouldBe([second, session]);
+
+        (await GetAsync<LapResponse[]>($"recordings/{second}/laps")).ShouldHaveSingleItem().LapNumber.ShouldBe(4);
+        (await GetAsync<int[]>($"recordings/{second}/telemetry/laps")).ShouldBe([4]);
+        (await GetAsync<int[]>($"recordings/{session}/telemetry/laps")).ShouldBe([1]);
+        (await GetAsync<OperatingWindow[]>($"recordings/{second}/operating-windows")).ShouldHaveSingleItem();
+        (await GetAsync<OperatingWindow[]>($"recordings/{session}/operating-windows")).ShouldBeEmpty();
+        (await fixture.ReadClient.GetStringAsync($"/api/v1/recordings/{second}/map-lap", ct))
+            .ShouldBe($$$"""{"lap":{"recordingId":"{{{second}}}","lapNumber":4}}""");
+        (await GetAsync<CarTiming[]>($"sessions/{session}/timing")).ShouldHaveSingleItem().DisplayName.ShouldBe("Bo");
+
+        // A recording is not a session.
+        (await fixture.ReadClient.GetAsync($"/api/v1/sessions/{second}/timing", ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
+        Task<T?> GetAsync<T>(string path) => fixture.ReadClient.GetFromJsonAsync<T>("/api/v1/" + path, ct);
+    }
+}

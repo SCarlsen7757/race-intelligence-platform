@@ -12,15 +12,15 @@ public sealed class TelemetrySampleConfiguration : IEntityTypeConfiguration<Tele
 
         // See the composite-PK rationale documented on the TelemetrySample entity itself
         // (TimescaleDB partitioning-column compatibility + COPY-batch idempotency).
-        builder.HasKey(t => new { t.SessionId, t.Timestamp, t.SequenceNumber });
+        builder.HasKey(t => new { t.RecordingId, t.Timestamp, t.SequenceNumber });
 
         // Every column name, store type and nullability comes from the channel manifest, in the
         // same order the bulk writer writes them. Nothing is named twice.
         TelemetrySample.ConfigureChannels(builder);
 
-        builder.HasOne<Core.Entities.Session>()
+        builder.HasOne<Core.Entities.Recording>()
             .WithMany()
-            .HasForeignKey(t => t.SessionId)
+            .HasForeignKey(t => t.RecordingId)
             .OnDelete(DeleteBehavior.Restrict);
 
         // BRIN over the future TimescaleDB partitioning column: cheap, effective on
@@ -29,7 +29,7 @@ public sealed class TelemetrySampleConfiguration : IEntityTypeConfiguration<Tele
             .HasDatabaseName("ix_telemetry_timestamp_brin")
             .HasMethod("brin");
 
-        builder.HasIndex(t => new { t.SessionId, t.LapNumber })
-            .HasDatabaseName("ix_telemetry_session_lap");
+        builder.HasIndex(t => new { t.RecordingId, t.LapNumber })
+            .HasDatabaseName("ix_telemetry_recording_lap");
     }
 }

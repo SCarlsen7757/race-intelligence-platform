@@ -27,14 +27,14 @@ namespace RaceIntelligence.Persistence.RaceRoom.Bulk;
 /// <item>
 /// Folds the temp table into <c>telemetry_samples</c> with a single
 /// <c>INSERT ... SELECT ... ON CONFLICT DO NOTHING</c>, which is where duplicate detection
-/// actually happens, against the real primary key <c>(session_id, timestamp, sequence_number)</c>.
+/// actually happens, against the real primary key <c>(recording_id, timestamp, sequence_number)</c>.
 /// </item>
 /// <item>Commits. The temp table disappears (<c>ON COMMIT DROP</c>) with the transaction.</item>
 /// </list>
 /// <para>
 /// This makes retried upload batches safe by construction: the collector can re-send a batch after
 /// a network blip without coordinating with the server about what already arrived, because
-/// <c>sequence_number</c> (collector-assigned and monotonic per session) makes the primary key —
+/// <c>sequence_number</c> (collector-assigned and monotonic per recording) makes the primary key —
 /// and therefore the conflict target — exactly reproducible across retries.
 /// </para>
 /// <para>
@@ -68,7 +68,7 @@ public sealed class NpgsqlTelemetryWriter(NpgsqlDataSource dataSource) : ITeleme
     /// compound wins, both within the batch and against what is already stored.
     /// </remarks>
     public async Task<TelemetryWriteResult> WriteAsync(
-        Guid sessionId,
+        Guid recordingId,
         IReadOnlyList<RaceRoomReading> samples,
         CancellationToken ct = default)
     {
@@ -80,10 +80,10 @@ public sealed class NpgsqlTelemetryWriter(NpgsqlDataSource dataSource) : ITeleme
         var windows = new Dictionary<(Corner Corner, int? Compound), OperatingWindow>();
         foreach (var sample in samples)
         {
-            if (sample.SessionId != sessionId)
+            if (sample.RecordingId != recordingId)
             {
                 throw new ArgumentException(
-                    $"Sample with sequence number {sample.SequenceNumber} belongs to session {sample.SessionId}, not {sessionId}.",
+                    $"Sample with sequence number {sample.SequenceNumber} belongs to recording {sample.RecordingId}, not {recordingId}.",
                     nameof(samples));
             }
 
@@ -107,7 +107,7 @@ public sealed class NpgsqlTelemetryWriter(NpgsqlDataSource dataSource) : ITeleme
 
         if (windows.Count > 0)
         {
-            await InsertWindowsAsync(connection, transaction, sessionId, windows.Values, ct).ConfigureAwait(false);
+            await InsertWindowsAsync(connection, transaction, recordingId, windows.Values, ct).ConfigureAwait(false);
         }
 
         await transaction.CommitAsync(ct).ConfigureAwait(false);
@@ -115,7 +115,7 @@ public sealed class NpgsqlTelemetryWriter(NpgsqlDataSource dataSource) : ITeleme
     }
 
     private static async Task InsertWindowsAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, Guid sessionId,
+        NpgsqlConnection connection, NpgsqlTransaction transaction, Guid recordingId,
         IEnumerable<OperatingWindow> windows, CancellationToken ct)
     {
         // One round trip for all corners. The unique index also matches two null compounds.
@@ -124,12 +124,12 @@ public sealed class NpgsqlTelemetryWriter(NpgsqlDataSource dataSource) : ITeleme
         {
             var command = new NpgsqlBatchCommand("""
                 INSERT INTO operating_windows
-                    (session_id, corner, compound, tyre_optimal_celsius, tyre_cold_celsius, tyre_hot_celsius,
+                    (recording_id, corner, compound, tyre_optimal_celsius, tyre_cold_celsius, tyre_hot_celsius,
                      brake_optimal_celsius, brake_cold_celsius, brake_hot_celsius)
                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-                ON CONFLICT (session_id, corner, compound) DO NOTHING
+                ON CONFLICT (recording_id, corner, compound) DO NOTHING
                 """);
-            command.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = sessionId });
+            command.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = recordingId });
             command.Parameters.Add(new NpgsqlParameter<short> { TypedValue = (short)window.Corner });
             command.Parameters.Add(new NpgsqlParameter<int?> { TypedValue = window.Compound });
             command.Parameters.Add(new NpgsqlParameter<float?> { TypedValue = window.TyreOptimalCelsius });

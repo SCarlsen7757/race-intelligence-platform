@@ -18,14 +18,14 @@ public sealed record LapSamplesResponse(
     int SampleCount,
     IReadOnlyDictionary<string, IReadOnlyList<object?>> Channels);
 
-/// <param name="SessionId">The session read.</param>
+/// <param name="RecordingId">The session read.</param>
 /// <param name="Laps">One entry per requested lap, ascending by <see cref="LapSamplesResponse.LapNumber"/>.</param>
 public sealed record TelemetryResponse(
-    Guid SessionId,
+    Guid RecordingId,
     IReadOnlyList<LapSamplesResponse> Laps)
 {
-    public static TelemetryResponse From(Guid sessionId, IReadOnlyList<LapSamples> laps) =>
-        new(sessionId, [.. laps.Select(ToResponse)]);
+    public static TelemetryResponse From(Guid recordingId, IReadOnlyList<LapSamples> laps) =>
+        new(recordingId, [.. laps.Select(ToResponse)]);
 
     private static LapSamplesResponse ToResponse(LapSamples lap)
     {

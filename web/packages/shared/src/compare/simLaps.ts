@@ -179,7 +179,7 @@ export interface Outline {
 }
 
 export interface MappedLap {
-  readonly sessionId: string;
+  readonly recordingId: string;
   readonly lapNumber: number;
 }
 
@@ -198,7 +198,7 @@ export interface MapColour {
 /** How to find out where a circuit goes. */
 export interface CircuitMap {
   /** A lap to draw the circuit of a session from. Null when there is none. */
-  readonly find: (sessionId: string, signal: AbortSignal) => Promise<MappedLap | null>;
+  readonly find: (recordingId: string, signal: AbortSignal) => Promise<MappedLap | null>;
   /** Reads what {@link outline} needs. */
   readonly reader: TraceReader;
   readonly outline: (lap: LapTrace) => Outline;

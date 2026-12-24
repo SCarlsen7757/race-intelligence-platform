@@ -82,7 +82,7 @@ public sealed class LivePublishServiceTests
         // pump simply parks waiting for work and the socket is never exercised.
         outbox.PublishStandings(new Core.Sessions.SessionStandings
         {
-            SessionId = session.SessionId,
+            RecordingId = session.RecordingId,
             CapturedAtUtc = DateTimeOffset.UnixEpoch,
             Drivers = [],
         });
@@ -94,7 +94,7 @@ public sealed class LivePublishServiceTests
         // The second connection was told about the session without anyone re-publishing it — the
         // announcement outlived the connection that originally carried it.
         second.Sent.ShouldNotBeEmpty();
-        second.Sent[0].ShouldBeOfType<LiveSessionFrame>().SessionId.ShouldBe(session.SessionId);
+        second.Sent[0].ShouldBeOfType<LiveSessionFrame>().RecordingId.ShouldBe(session.RecordingId);
     }
 
     [Fact]

@@ -24,7 +24,7 @@ public sealed class ListSampledLapsTests(ReadAppFixture fixture)
         await seed.TelemetryAsync(id, lapNumber: 2, count: 3, startSequence: 50);
 
         var laps = await fixture.ReadClient.GetFromJsonAsync<List<int>>(
-            $"/api/v1/sessions/{id}/telemetry/laps");
+            $"/api/v1/recordings/{id}/telemetry/laps");
 
         laps.ShouldNotBeNull();
         laps.ShouldBe([2, 4]);
@@ -36,7 +36,7 @@ public sealed class ListSampledLapsTests(ReadAppFixture fixture)
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
 
         using var response = await fixture.ReadClient.GetAsync(
-            $"/api/v1/sessions/{Guid.CreateVersion7()}/telemetry/laps", TestContext.Current.CancellationToken);
+            $"/api/v1/recordings/{Guid.CreateVersion7()}/telemetry/laps", TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }

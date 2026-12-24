@@ -11,11 +11,11 @@ namespace RaceIntelligence.Core.Storage;
 public interface ITelemetryWriter<in TSample>
     where TSample : class, ITelemetrySample
 {
-    /// <param name="sessionId">The session every sample must belong to.</param>
+    /// <param name="recordingId">The session every sample must belong to.</param>
     /// <param name="samples">The batch, in any order.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <exception cref="ArgumentException">A sample belongs to another session or holds a value that cannot be stored.</exception>
-    Task<TelemetryWriteResult> WriteAsync(Guid sessionId, IReadOnlyList<TSample> samples, CancellationToken ct);
+    Task<TelemetryWriteResult> WriteAsync(Guid recordingId, IReadOnlyList<TSample> samples, CancellationToken ct);
 }
 
 /// <param name="Inserted">Samples stored by this call.</param>

@@ -12,8 +12,8 @@ namespace RaceIntelligence.Persistence.RaceRoom.Entities;
 /// several million times a session.
 /// </para>
 /// <para>
-/// <b>The key is <c>(session_id, corner, compound)</c>, and the compound is load-bearing.</b> The
-/// one thing that moves a window is fitting a different tyre. Keyed by session alone, a stop that
+/// <b>The key is <c>(recording_id, corner, compound)</c>, and the compound is load-bearing.</b> The
+/// one thing that moves a window is fitting a different tyre. Keyed by recording alone, a stop that
 /// switched compound would leave every earlier stint described by the later tyre's band — wrong
 /// exactly where a degradation question is asked. A null compound is its own key: it means the
 /// simulator reported none, which is a different fact from any particular compound.
@@ -33,7 +33,7 @@ public sealed class OperatingWindowRow
     /// </summary>
     public long Id { get; init; }
 
-    public Guid SessionId { get; init; }
+    public Guid RecordingId { get; init; }
 
     /// <summary>FL, FR, RL, RR as 0-3 — the platform's corner order, stored as the ordinal.</summary>
     public short Corner { get; init; }

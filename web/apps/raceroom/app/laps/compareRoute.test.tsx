@@ -28,8 +28,9 @@ interface FakeSession {
   mapFrom?: string;
 }
 
-const summary = (sessionId: string, { type, laps, layoutId = 'layout' }: FakeSession) => ({
-  sessionId,
+const summary = (recordingId: string, { type, laps, layoutId = 'layout' }: FakeSession) => ({
+  recordingId,
+  sessionId: `of-${recordingId}`,
   startedAtUtc: '2026-08-24T18:15:00Z',
   trackName: 'Suzuka',
   layoutName: 'Grand Prix',
@@ -57,14 +58,17 @@ function serve(
   const requests: string[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
     const url = new URL(input as string);
-    const [, id, rest] = /sessions\/?([^/]*)\/?(.*)$/.exec(url.pathname)!;
+    if (url.pathname.endsWith('/timing')) {
+      return Promise.resolve(new Response('[]'));
+    }
+    const [, id, rest] = /recordings\/?([^/]*)\/?(.*)$/.exec(url.pathname)!;
     requests.push(url.pathname + url.search);
     const session = sessions[id!];
     let status = 200;
     let body: unknown;
 
     if (id === '') {
-      body = { sessions: Object.entries(sessions).map(([key, value]) => summary(key, value)) };
+      body = { recordings: Object.entries(sessions).map(([key, value]) => summary(key, value)) };
     } else if (session === undefined) {
       [status, body] = [404, { detail: 'No such session.' }];
     } else if (rest === '') {
@@ -76,12 +80,10 @@ function serve(
         isValid: true,
       }));
     } else if (rest === 'map-lap') {
-      const sessionId = session.mapFrom;
-      body = sessionId === undefined ? {} : { lap: { sessionId, lapNumber: 2 } };
+      const recordingId = session.mapFrom;
+      body = recordingId === undefined ? {} : { lap: { recordingId, lapNumber: 2 } };
     } else if (rest === 'telemetry/laps') {
       body = session.sampled;
-    } else if (rest === 'timing') {
-      body = [];
     } else {
       const asked = url.searchParams.get('lap')!.split(',').map(Number);
       const refusal = refuse(asked, url.searchParams.get('channels')!, id!);
@@ -98,7 +100,7 @@ function serve(
       }));
       [status, body] =
         refusal === null
-          ? [200, { sessionId: id, laps: samples.filter((lap) => asked.includes(lap.lapNumber)) }]
+          ? [200, { recordingId: id, laps: samples.filter((lap) => asked.includes(lap.lapNumber)) }]
           : [refusal.status, { detail: refusal.detail }];
     }
 
@@ -971,7 +973,7 @@ describe('comparing the laps of a stored session', () => {
     expect(traces()).toEqual(['Time lost', 'Speed', 'Pressure FL']);
     const from = requests
       .filter((url) => url.includes('tyrePressureFl'))
-      .map((url) => /sessions\/([^/]+)/.exec(url)![1]);
+      .map((url) => /recordings\/([^/]+)/.exec(url)![1]);
     expect(from.sort()).toEqual([HERE, THERE]);
   });
 

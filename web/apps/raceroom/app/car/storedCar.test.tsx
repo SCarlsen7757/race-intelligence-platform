@@ -12,7 +12,7 @@ import { STORED_CAR } from './storedCharts';
 import { TREND_CHANNELS } from './storedSamples';
 
 const ID = '11111111-1111-1111-1111-111111111111';
-const PATH = `/api/v1/sessions/${ID}`;
+const PATH = `/api/v1/recordings/${ID}`;
 const TREND = `${PATH}/telemetry/trend?channels=${TREND_CHANNELS.join(',')}&highest=${HIGHEST.join(',')}`;
 
 /** Three laps, with four steps in each. */
@@ -32,6 +32,7 @@ const serve = (trend: StubResponse, sampled = [1, 2, 3], more = {}) => {
   reads = stubFetch({
     [PATH]: {
       body: {
+        recordingId: ID,
         sessionId: ID,
         startedAtUtc: '2026-08-24T18:15:00Z',
         trackName: 'Suzuka',

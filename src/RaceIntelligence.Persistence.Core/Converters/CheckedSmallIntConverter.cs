@@ -24,9 +24,9 @@ public static class CheckedSmallIntConverter
     public static bool IsRepresentable(int value) => value is >= short.MinValue and <= short.MaxValue;
 
     /// <summary>The refusal to return when <paramref name="value"/> does not fit, or null when it does.</summary>
-    public static SessionValueOutOfRange? FindOutOfRange(string field, int? value) =>
+    public static RecordingValueOutOfRange? FindOutOfRange(string field, int? value) =>
         value is { } code && !IsRepresentable(code)
-            ? new SessionValueOutOfRange(field, code, short.MinValue, short.MaxValue)
+            ? new RecordingValueOutOfRange(field, code, short.MinValue, short.MaxValue)
             : null;
 
     /// <summary>Converts an <see cref="int"/> to/from its <c>smallint</c> storage representation.</summary>

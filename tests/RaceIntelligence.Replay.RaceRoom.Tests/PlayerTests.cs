@@ -188,7 +188,7 @@ public sealed class PlayerTests
 
         public void PublishCar(LiveCarFrame frame) => Cars.Add(frame);
 
-        public void PublishSessionEnded(Guid sessionId, string? reason)
+        public void PublishSessionEnded(Guid recordingId, string? reason)
         {
         }
     }

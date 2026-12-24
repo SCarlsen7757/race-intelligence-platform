@@ -19,7 +19,7 @@ function serve(answer: (laps: number[]) => number | undefined = () => undefined)
     const status = answer(laps) ?? 200;
     const body =
       status === 200
-        ? { sessionId: 's', laps: laps.map((lap): StoredLapSamples => LAPS[lap - 1]!) }
+        ? { recordingId: 's', laps: laps.map((lap): StoredLapSamples => LAPS[lap - 1]!) }
         : { detail: `Refused ${laps.join()}.` };
 
     return Promise.resolve(new Response(JSON.stringify(body), { status }));

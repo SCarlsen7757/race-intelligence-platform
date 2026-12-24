@@ -31,11 +31,11 @@ public class ChannelTelemetryBufferTests
     public async Task Metrics_track_writes_reads_and_current_depth_accurately()
     {
         await using var buffer = CreateBuffer(capacity: 10, BoundedChannelFullMode.Wait);
-        var sessionId = Guid.NewGuid();
+        var recordingId = Guid.NewGuid();
 
-        buffer.TryWrite(FakeSample.Create(sessionId, 0));
-        buffer.TryWrite(FakeSample.Create(sessionId, 1));
-        buffer.TryWrite(FakeSample.Create(sessionId, 2));
+        buffer.TryWrite(FakeSample.Create(recordingId, 0));
+        buffer.TryWrite(FakeSample.Create(recordingId, 1));
+        buffer.TryWrite(FakeSample.Create(recordingId, 2));
         buffer.TryRead(out _);
 
         var metrics = buffer.Metrics;
@@ -49,11 +49,11 @@ public class ChannelTelemetryBufferTests
     public async Task DropWrite_mode_drops_and_counts_samples_once_capacity_is_reached()
     {
         await using var buffer = CreateBuffer(capacity: 2, BoundedChannelFullMode.DropWrite);
-        var sessionId = Guid.NewGuid();
+        var recordingId = Guid.NewGuid();
 
-        bool first = buffer.TryWrite(FakeSample.Create(sessionId, 0));
-        bool second = buffer.TryWrite(FakeSample.Create(sessionId, 1));
-        bool third = buffer.TryWrite(FakeSample.Create(sessionId, 2));
+        bool first = buffer.TryWrite(FakeSample.Create(recordingId, 0));
+        bool second = buffer.TryWrite(FakeSample.Create(recordingId, 1));
+        bool third = buffer.TryWrite(FakeSample.Create(recordingId, 2));
 
         first.ShouldBeTrue();
         second.ShouldBeTrue();
@@ -92,24 +92,24 @@ public class ChannelTelemetryBufferTests
         var previous = Guid.NewGuid();
         for (int i = 0; i < 65; i++)
         {
-            buffer.TryWrite(new LapInfo { SessionId = previous, LapNumber = i }, ct).ShouldBeTrue();
+            buffer.TryWrite(new LapInfo { RecordingId = previous, LapNumber = i }, ct).ShouldBeTrue();
         }
 
         var start = SessionInfoFactory.Create();
         await observer.OnSessionStartedAsync(start, ct);
         for (int i = 0; i < 600; i++)
         {
-            observer.OnSample(FakeSample.Create(start.SessionId, i), ct);
+            observer.OnSample(FakeSample.Create(start.RecordingId, i), ct);
         }
 
         logger.Entries.Count.ShouldBe(1);
-        logger.Entries[0].Message.ShouldContain(start.SessionId.ToString());
+        logger.Entries[0].Message.ShouldContain(start.RecordingId.ToString());
         buffer.Metrics.TotalDropped.ShouldBe(601);
         while (buffer.TryRead(out _)) { }
-        observer.OnSample(FakeSample.Create(start.SessionId, 600), ct);
+        observer.OnSample(FakeSample.Create(start.RecordingId, 600), ct);
         buffer.TryRead(out var registration).ShouldBeTrue();
         registration.Value.ShouldBeSameAs(start);
-        var next = FakeSample.Create(start.SessionId, 601);
+        var next = FakeSample.Create(start.RecordingId, 601);
         observer.OnSample(next, ct);
         buffer.TryRead(out var sample).ShouldBeTrue();
         sample.Value.ShouldBeSameAs(next);
@@ -126,33 +126,33 @@ public class ChannelTelemetryBufferTests
         var previous = Guid.NewGuid();
         for (int i = 0; i < 65; i++)
         {
-            buffer.TryWrite(new LapInfo { SessionId = previous, LapNumber = i }, ct).ShouldBeTrue();
+            buffer.TryWrite(new LapInfo { RecordingId = previous, LapNumber = i }, ct).ShouldBeTrue();
         }
 
         var session = SessionInfoFactory.Create();
         await observer.OnSessionStartedAsync(session, ct);
-        await observer.OnLapCompletedAsync(new LapInfo { SessionId = session.SessionId, LapNumber = 3 }, ct);
-        await observer.OnSessionEndedAsync(session.SessionId, DateTimeOffset.UtcNow, ct);
+        await observer.OnLapCompletedAsync(new LapInfo { RecordingId = session.RecordingId, LapNumber = 3 }, ct);
+        await observer.OnSessionEndedAsync(session.RecordingId, DateTimeOffset.UtcNow, ct);
         logger.Entries.ShouldContain(e => e.Message.Contains("Dropped lap 3"));
         logger.Entries.ShouldContain(e => e.Message.Contains("ended before"));
-        queueLog.Entries.ShouldHaveSingleItem().Message.ShouldContain(session.SessionId.ToString());
+        queueLog.Entries.ShouldHaveSingleItem().Message.ShouldContain(session.RecordingId.ToString());
 
         while (buffer.TryRead(out _)) { }
-        var late = FakeSample.Create(session.SessionId);
+        var late = FakeSample.Create(session.RecordingId);
         observer.OnSample(late, ct);
         buffer.Metrics.CurrentDepth.ShouldBe(0);
         for (int i = 0; i < 65; i++)
         {
-            buffer.TryWrite(new LapInfo { SessionId = previous, LapNumber = i }, ct).ShouldBeTrue();
+            buffer.TryWrite(new LapInfo { RecordingId = previous, LapNumber = i }, ct).ShouldBeTrue();
         }
 
         var next = SessionInfoFactory.Create();
         await observer.OnSessionStartedAsync(next, ct);
-        observer.OnSample(FakeSample.Create(next.SessionId), ct);
+        observer.OnSample(FakeSample.Create(next.RecordingId), ct);
         queueLog.Entries.Count.ShouldBe(2);
-        queueLog.Entries[1].Message.ShouldContain(next.SessionId.ToString());
+        queueLog.Entries[1].Message.ShouldContain(next.RecordingId.ToString());
         while (buffer.TryRead(out _)) { }
-        observer.OnSample(FakeSample.Create(next.SessionId, 1), ct);
+        observer.OnSample(FakeSample.Create(next.RecordingId, 1), ct);
         buffer.TryRead(out var registration).ShouldBeTrue();
         registration.Value.ShouldBeSameAs(next);
     }
@@ -161,16 +161,16 @@ public class ChannelTelemetryBufferTests
     public async Task Wait_mode_blocks_the_writer_until_the_reader_drains_space()
     {
         await using var buffer = CreateBuffer(capacity: 1, BoundedChannelFullMode.Wait);
-        var sessionId = Guid.NewGuid();
+        var recordingId = Guid.NewGuid();
 
-        buffer.TryWrite(FakeSample.Create(sessionId, 0)).ShouldBeTrue();
+        buffer.TryWrite(FakeSample.Create(recordingId, 0)).ShouldBeTrue();
 
         // The buffer is now full; a second TryWrite must block rather than drop.
         var writerEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var secondWrite = Task.Run(() =>
         {
             writerEntered.SetResult();
-            return buffer.TryWrite(FakeSample.Create(sessionId, 1));
+            return buffer.TryWrite(FakeSample.Create(recordingId, 1));
         });
 
         // Wait on the writer actually having started rather than on a fixed sleep. The short grace
@@ -198,15 +198,15 @@ public class ChannelTelemetryBufferTests
         // it can never observe a cancellation token itself. Complete must unpark it, or the host
         // waits out its entire ShutdownTimeout.
         await using var buffer = CreateBuffer(capacity: 1, BoundedChannelFullMode.Wait);
-        var sessionId = Guid.NewGuid();
+        var recordingId = Guid.NewGuid();
 
-        buffer.TryWrite(FakeSample.Create(sessionId, 0)).ShouldBeTrue();
+        buffer.TryWrite(FakeSample.Create(recordingId, 0)).ShouldBeTrue();
 
         var writerEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var blockedWrite = Task.Run(() =>
         {
             writerEntered.SetResult();
-            return buffer.TryWrite(FakeSample.Create(sessionId, 1));
+            return buffer.TryWrite(FakeSample.Create(recordingId, 1));
         });
 
         await writerEntered.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
@@ -225,17 +225,17 @@ public class ChannelTelemetryBufferTests
         // its own parked producer without completing the buffer, which matters because the reader
         // may still have samples to drain.
         await using var buffer = CreateBuffer(capacity: 1, BoundedChannelFullMode.Wait);
-        var sessionId = Guid.NewGuid();
+        var recordingId = Guid.NewGuid();
         using var cts = new CancellationTokenSource();
 
-        buffer.TryWrite(FakeSample.Create(sessionId, 0)).ShouldBeTrue();
+        buffer.TryWrite(FakeSample.Create(recordingId, 0)).ShouldBeTrue();
 
         var writerEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var blockedWrite = Task.Run(
             () =>
             {
                 writerEntered.SetResult();
-                return buffer.TryWrite(FakeSample.Create(sessionId, 1), cts.Token);
+                return buffer.TryWrite(FakeSample.Create(recordingId, 1), cts.Token);
             },
             TestContext.Current.CancellationToken);
 
@@ -249,16 +249,16 @@ public class ChannelTelemetryBufferTests
 
         // The buffer itself is still usable — cancelling one write must not complete it.
         buffer.TryRead(out _).ShouldBeTrue();
-        buffer.TryWrite(FakeSample.Create(sessionId, 2)).ShouldBeTrue();
+        buffer.TryWrite(FakeSample.Create(recordingId, 2)).ShouldBeTrue();
     }
 
     [Fact]
     public async Task Complete_lets_readers_drain_remaining_samples_then_stop()
     {
         await using var buffer = CreateBuffer(capacity: 10, BoundedChannelFullMode.Wait);
-        var sessionId = Guid.NewGuid();
-        buffer.TryWrite(FakeSample.Create(sessionId, 0));
-        buffer.TryWrite(FakeSample.Create(sessionId, 1));
+        var recordingId = Guid.NewGuid();
+        buffer.TryWrite(FakeSample.Create(recordingId, 0));
+        buffer.TryWrite(FakeSample.Create(recordingId, 1));
 
         buffer.Complete();
 

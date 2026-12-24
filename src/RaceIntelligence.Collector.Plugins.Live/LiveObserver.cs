@@ -80,9 +80,9 @@ public sealed class LiveObserver<TSample>(
     /// land before marking a session ended; the live view has no tail to wait for, and telling the
     /// hub now is what stops a finished session sitting in the dashboard until its room times out.
     /// </remarks>
-    public ValueTask OnSessionEndedAsync(Guid sessionId, DateTimeOffset occurredAtUtc, CancellationToken cancellationToken)
+    public ValueTask OnSessionEndedAsync(Guid recordingId, DateTimeOffset occurredAtUtc, CancellationToken cancellationToken)
     {
-        outbox.PublishSessionEnded(sessionId, reason: null);
+        outbox.PublishSessionEnded(recordingId, reason: null);
 
         _currentSimDriverId = null;
 
@@ -117,7 +117,7 @@ public sealed class LiveObserver<TSample>(
         if (projection.Project(sample, rate) is { } payload)
         {
             outbox.PublishCar(new LiveCarFrame(
-                sample.SessionId, _currentSimDriverId, sample.Timestamp, rate, payload));
+                sample.RecordingId, _currentSimDriverId, sample.Timestamp, rate, payload));
         }
     }
 

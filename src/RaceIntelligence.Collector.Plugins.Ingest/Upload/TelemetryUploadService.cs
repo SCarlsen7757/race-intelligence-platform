@@ -23,7 +23,7 @@ public sealed class TelemetryUploadService<TSample>(
 {
     private readonly List<TSample> _samples = [with(options.Value.MaxBatchSize)];
     private readonly List<SessionTiming> _timing = [];
-    private Guid? _sessionId;
+    private Guid? _recordingId;
     private bool _registrationRejected;
     private bool _timingRejected;
     private int _timingFailures;
@@ -41,7 +41,7 @@ public sealed class TelemetryUploadService<TSample>(
 
     // StopAsync runs concurrently with the reader. Publish a snapshot instead of inspecting
     // its mutable batch from the shutdown thread.
-    private sealed record PendingWrite(string Operation, Guid SessionId, int Samples = 0);
+    private sealed record PendingWrite(string Operation, Guid RecordingId, int Samples = 0);
     private volatile PendingWrite? _pendingWrite;
 
     public override async Task StopAsync(CancellationToken cancellationToken)
@@ -62,8 +62,8 @@ public sealed class TelemetryUploadService<TSample>(
         {
             var pending = _pendingWrite;
             logger.LogWarning(
-                "Archive drain timed out with {Count} queued items. Unconfirmed write: {Operation} for {SessionId}, {Samples} samples.",
-                buffer.Metrics.CurrentDepth, pending?.Operation ?? "none", pending?.SessionId,
+                "Archive drain timed out with {Count} queued items. Unconfirmed write: {Operation} for {RecordingId}, {Samples} samples.",
+                buffer.Metrics.CurrentDepth, pending?.Operation ?? "none", pending?.RecordingId,
                 pending?.Samples ?? 0);
         }
         finally
@@ -114,18 +114,18 @@ public sealed class TelemetryUploadService<TSample>(
     {
         var id = item switch
         {
-            SessionInfo session => session.SessionId,
-            LapInfo lap => lap.SessionId,
-            SessionEnded end => end.SessionId,
-            TSample sample => sample.SessionId,
-            SessionTiming timing => timing.SessionId,
+            SessionInfo session => session.RecordingId,
+            LapInfo lap => lap.RecordingId,
+            SessionEnded end => end.RecordingId,
+            TSample sample => sample.RecordingId,
+            SessionTiming timing => timing.RecordingId,
             null => throw new InvalidOperationException("Empty archive item."),
         };
 
-        if (_sessionId != id)
+        if (_recordingId != id)
         {
             await FlushSessionAsync(ct).ConfigureAwait(false);
-            _sessionId = id;
+            _recordingId = id;
             _registrationRejected = false;
             _timingRejected = false;
             _timingFailures = 0;
@@ -133,9 +133,9 @@ public sealed class TelemetryUploadService<TSample>(
 
         if (item is SessionInfo start)
         {
-            SessionCreateRequest? request = null;
+            RecordingCreateRequest? request = null;
             _registrationRejected = !await SendAsync(new("registration", id),
-                () => ingestClient.CreateSessionAsync(request ??= CollectorRequestMapper.ToSessionCreateRequest(start), ct),
+                () => ingestClient.CreateRecordingAsync(request ??= CollectorRequestMapper.ToRecordingCreateRequest(start), ct),
                 ct).ConfigureAwait(false);
             return;
         }
@@ -170,9 +170,9 @@ public sealed class TelemetryUploadService<TSample>(
                 return;
             case SessionEnded end:
                 await FlushSessionAsync(ct).ConfigureAwait(false);
-                await SendAsync(new("session end", id), () => ingestClient.UpdateSessionAsync(id,
-                    CollectorRequestMapper.ToSessionEndedRequest(end.OccurredAtUtc), ct), ct).ConfigureAwait(false);
-                _sessionId = null;
+                await SendAsync(new("session end", id), () => ingestClient.UpdateRecordingAsync(id,
+                    CollectorRequestMapper.ToRecordingEndedRequest(end.OccurredAtUtc), ct), ct).ConfigureAwait(false);
+                _recordingId = null;
                 return;
         }
 
@@ -208,8 +208,8 @@ public sealed class TelemetryUploadService<TSample>(
                         throw;
                     }
 
-                    logger.LogWarning(ex, "Retrying {Operation} for {SessionId} in {Delay}s.",
-                        write.Operation, write.SessionId, seconds);
+                    logger.LogWarning(ex, "Retrying {Operation} for {RecordingId} in {Delay}s.",
+                        write.Operation, write.RecordingId, seconds);
                     await Task.Delay(TimeSpan.FromSeconds(seconds), timeProvider, ct).ConfigureAwait(false);
                     seconds = Math.Min(30, seconds * 2);
                 }
@@ -217,8 +217,8 @@ public sealed class TelemetryUploadService<TSample>(
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            logger.LogError(ex, "Archive write failed for {SessionId}. Skipping {Operation} ({Samples} samples).",
-                write.SessionId, write.Operation, write.Samples);
+            logger.LogError(ex, "Archive write failed for {RecordingId}. Skipping {Operation} ({Samples} samples).",
+                write.RecordingId, write.Operation, write.Samples);
             return false;
         }
         finally
@@ -240,7 +240,7 @@ public sealed class TelemetryUploadService<TSample>(
     private async Task FlushSessionAsync(CancellationToken ct)
     {
         await FlushAsync(ct).ConfigureAwait(false);
-        while (_sessionId is { } id && _timing.Count > 0)
+        while (_recordingId is { } id && _timing.Count > 0)
         {
             await SendTimingAsync(id, ct).ConfigureAwait(false);
         }
@@ -250,7 +250,7 @@ public sealed class TelemetryUploadService<TSample>(
     {
         _deadline?.Dispose();
         _deadline = null;
-        if (_sessionId is not { } id)
+        if (_recordingId is not { } id)
         {
             return;
         }
@@ -283,11 +283,11 @@ public sealed class TelemetryUploadService<TSample>(
         catch (Exception ex) when (!ct.IsCancellationRequested
             && IsTransient(ex) && ++_timingFailures < MaxTimingFailures)
         {
-            logger.LogWarning(ex, "Could not store the timing of all cars for {SessionId}. Trying again after the next samples.", id);
+            logger.LogWarning(ex, "Could not store the timing of all cars for {RecordingId}. Trying again after the next samples.", id);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            logger.LogError(ex, "Could not store the timing of all cars for {SessionId}. Leaving it out for the rest of the session.", id);
+            logger.LogError(ex, "Could not store the timing of all cars for {RecordingId}. Leaving it out for the rest of the session.", id);
             _timingRejected = true;
             _timing.Clear();
         }
@@ -305,7 +305,7 @@ public sealed class TelemetryUploadService<TSample>(
         await SendAsync(write, async () =>
         {
             var result = await ingestClient.UploadTelemetryBatchAsync(id, request, ct).ConfigureAwait(false);
-            logger.LogDebug("Session {SessionId}: {Accepted} accepted, {Duplicates} duplicates.",
+            logger.LogDebug("Session {RecordingId}: {Accepted} accepted, {Duplicates} duplicates.",
                 id, result.Accepted, result.Duplicates);
         }, ct).ConfigureAwait(false);
 

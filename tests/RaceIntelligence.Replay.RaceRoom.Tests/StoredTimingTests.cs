@@ -22,7 +22,7 @@ public sealed class StoredTimingTests
     };
 
     private static SessionStandings At(double seconds, TimingSnapshot before, TimingSnapshot? after) =>
-        StoredTiming.At(Recorded.SessionId, Entries, before, after, Recorded.At(seconds));
+        StoredTiming.At(Recorded.RecordingId, Entries, before, after, Recorded.At(seconds));
 
     private static float Place(DriverStanding car) => car.TrackPositionFraction.ShouldNotBeNull();
 

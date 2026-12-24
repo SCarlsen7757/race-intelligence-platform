@@ -48,7 +48,7 @@ public sealed class LiveRoomRegistry(
     private readonly ConcurrentDictionary<Guid, Placement> _placements = new();
 
     /// <summary>The room of everybody's session, for whoever loses the connection and comes back.</summary>
-    private readonly Dictionary<(Guid ClientId, Guid SessionId), LiveRoom> _knownSessions = [];
+    private readonly Dictionary<(Guid ClientId, Guid RecordingId), LiveRoom> _knownSessions = [];
 
     /// <summary>Where rooms have gone that became part of another one.</summary>
     private readonly ConcurrentDictionary<string, string> _movedTo = new(StringComparer.Ordinal);
@@ -57,7 +57,7 @@ public sealed class LiveRoomRegistry(
     private readonly Dictionary<(Guid, Guid), SessionMatch> _logged = [];
 
     /// <summary>One publisher in a room. The identity is that of its connection.</summary>
-    private sealed record Placement(LivePublisherIdentity Identity, Guid SessionId, LiveRoom Room);
+    private sealed record Placement(LivePublisherIdentity Identity, Guid RecordingId, LiveRoom Room);
 
     private readonly LiveHubOptions _options = options.Value;
 
@@ -117,7 +117,7 @@ public sealed class LiveRoomRegistry(
 
             var key = RoomKey.From(frame, identity.ReplayId);
             var room = key.ReplayId is null
-                ? _knownSessions.GetValueOrDefault((identity.ClientId, frame.SessionId))
+                ? _knownSessions.GetValueOrDefault((identity.ClientId, frame.RecordingId))
                 : _rooms.Values.FirstOrDefault(open => open.Key == key);
             room ??= new LiveRoom(RoomIdFor(key), key, timeProvider.GetUtcNow());
             Place(identity, frame, room);
@@ -137,8 +137,8 @@ public sealed class LiveRoomRegistry(
             }
 
             _rooms[room.RoomId] = room;
-            _knownSessions[(identity.ClientId, frame.SessionId)] = room;
-            _placements[identity.ClientId] = new Placement(identity, frame.SessionId, room);
+            _knownSessions[(identity.ClientId, frame.RecordingId)] = room;
+            _placements[identity.ClientId] = new Placement(identity, frame.RecordingId, room);
 
             Update(room, at => room.Announce(identity, frame, at));
             viewers.BroadcastRoomList(BuildRoomList());
@@ -227,24 +227,24 @@ public sealed class LiveRoomRegistry(
     {
         ArgumentNullException.ThrowIfNull(identity);
 
-        Remove(identity, sessionId: null);
+        Remove(identity, recordingId: null);
     }
 
     /// <summary>Removes a publisher that has left its session, unless it is in another one already.</summary>
-    public void LeaveSession(LivePublisherIdentity identity, Guid sessionId)
+    public void LeaveSession(LivePublisherIdentity identity, Guid recordingId)
     {
         ArgumentNullException.ThrowIfNull(identity);
 
-        Remove(identity, sessionId);
+        Remove(identity, recordingId);
     }
 
-    private void Remove(LivePublisherIdentity identity, Guid? sessionId)
+    private void Remove(LivePublisherIdentity identity, Guid? recordingId)
     {
         lock (_placing)
         {
             if (!_placements.TryGetValue(identity.ClientId, out var placement)
                 || !ReferenceEquals(placement.Identity, identity)
-                || (sessionId is { } session && session != placement.SessionId))
+                || (recordingId is { } session && session != placement.RecordingId))
             {
                 return;
             }

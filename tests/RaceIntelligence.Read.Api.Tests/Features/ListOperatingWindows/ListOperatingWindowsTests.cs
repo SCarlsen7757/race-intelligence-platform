@@ -21,7 +21,7 @@ public sealed class ListOperatingWindowsTests(ReadAppFixture fixture)
             new(Corner.RearRight, Compound: 4, 90f, 70f, 110f, null, null, null),
         ]);
 
-        var windows = await fixture.ReadClient.GetFromJsonAsync<JsonElement>($"/api/v1/sessions/{id}/operating-windows");
+        var windows = await fixture.ReadClient.GetFromJsonAsync<JsonElement>($"/api/v1/recordings/{id}/operating-windows");
 
         windows.EnumerateArray().ShouldHaveSingleItem().GetRawText().ShouldBe(
             """{"corner":3,"compound":4,"tyreOptimalCelsius":90,"tyreColdCelsius":70,"tyreHotCelsius":110}""");
@@ -32,7 +32,7 @@ public sealed class ListOperatingWindowsTests(ReadAppFixture fixture)
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
 
-        var response = await fixture.ReadClient.GetAsync($"/api/v1/sessions/{Guid.NewGuid()}/operating-windows");
+        var response = await fixture.ReadClient.GetAsync($"/api/v1/recordings/{Guid.NewGuid()}/operating-windows");
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }

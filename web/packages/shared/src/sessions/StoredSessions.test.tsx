@@ -6,7 +6,7 @@ import {
 } from '@tanstack/react-router';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { StoredSession } from '../history/contracts';
+import type { StoredRecording } from '../history/contracts';
 import { SimContext } from '../sim/sim';
 import { stubFetch, type FetchStub, type StubRoutes } from '../testing/stubFetch';
 import { testSim } from '../testing/testSim';
@@ -37,16 +37,16 @@ async function renderRoutes(routes: StubRoutes) {
   render(<RouterProvider router={router} />);
 }
 
-const renderSessions = (...sessions: StoredSession[]) =>
-  renderRoutes({ '/api/v1/sessions': { body: { sessions } } });
+const renderSessions = (...sessions: StoredRecording[]) =>
+  renderRoutes({ '/api/v1/recordings': { body: { recordings: sessions } } });
 
 // Overrides allow an explicit `undefined`, which `Partial` does not under
 // `exactOptionalPropertyTypes`. "This session has no track name" is what several tests are about.
-type SessionOverrides = { [K in keyof StoredSession]?: StoredSession[K] | undefined };
+type SessionOverrides = { [K in keyof StoredRecording]?: StoredRecording[K] | undefined };
 
-function session(overrides: SessionOverrides = {}): StoredSession {
+function session(overrides: SessionOverrides = {}): StoredRecording {
   return {
-    sessionId: '11111111-1111-1111-1111-111111111111',
+    recordingId: '11111111-1111-1111-1111-111111111111',
     startedAtUtc: '2026-08-24T12:00:00Z',
     trackName: 'Suzuka',
     layoutName: 'Grand Prix',
@@ -58,7 +58,7 @@ function session(overrides: SessionOverrides = {}): StoredSession {
     bestLapMs: 91_734,
     sampleCount: 5000,
     ...overrides,
-  } as StoredSession;
+  } as StoredRecording;
 }
 
 describe('StoredSessions', () => {
@@ -86,9 +86,9 @@ describe('StoredSessions', () => {
 
   it('groups sessions by the day they started', async () => {
     await renderSessions(
-      session({ sessionId: 'a' }),
-      session({ sessionId: 'b', startedAtUtc: '2026-08-24T11:00:00Z' }),
-      session({ sessionId: 'c', startedAtUtc: '2026-08-22T12:00:00Z' }),
+      session({ recordingId: 'a' }),
+      session({ recordingId: 'b', startedAtUtc: '2026-08-24T11:00:00Z' }),
+      session({ recordingId: 'c', startedAtUtc: '2026-08-22T12:00:00Z' }),
     );
 
     expect(await screen.findAllByRole('rowheader')).toHaveLength(2);
@@ -98,8 +98,8 @@ describe('StoredSessions', () => {
 
   it('puts sessions without a finished lap away, but keeps them within reach', async () => {
     await renderSessions(
-      session({ sessionId: 'a' }),
-      session({ sessionId: 'b', lapCount: 0, bestLapMs: undefined }),
+      session({ recordingId: 'a' }),
+      session({ recordingId: 'b', lapCount: 0, bestLapMs: undefined }),
     );
 
     const summary = await screen.findByText('1 session without a finished lap');
@@ -121,7 +121,7 @@ describe('StoredSessions', () => {
   });
 
   it('marks a session driven with another account, and only that one', async () => {
-    await renderSessions(session({ driverMismatch: true }), session({ sessionId: 'b' }));
+    await renderSessions(session({ driverMismatch: true }), session({ recordingId: 'b' }));
 
     expect(await screen.findAllByText(/not linked to the uploader/)).toHaveLength(1);
   });
@@ -136,8 +136,8 @@ describe('StoredSessions', () => {
 
   it('shows the name used in the session, and the current one when it has none', async () => {
     await renderSessions(
-      session({ sessionId: 'a', playerName: 'Ayrton', driverName: 'Renamed later' }),
-      session({ sessionId: 'b', playerName: undefined, driverName: 'Known driver' }),
+      session({ recordingId: 'a', playerName: 'Ayrton', driverName: 'Renamed later' }),
+      session({ recordingId: 'b', playerName: undefined, driverName: 'Known driver' }),
     );
 
     expect(await screen.findByText('Ayrton')).toBeDefined();
@@ -153,15 +153,15 @@ describe('StoredSessions', () => {
 
   it('fetches the next page and keeps the first', async () => {
     await renderRoutes({
-      '/api/v1/sessions': {
+      '/api/v1/recordings': {
         body: {
-          sessions: [session({ sessionId: 'a', playerName: 'First' })],
+          recordings: [session({ recordingId: 'a', playerName: 'First' })],
           nextBefore: '2026-08-24T12:00:00Z',
           nextBeforeId: 'a',
         },
       },
-      '/api/v1/sessions?before=2026-08-24T12%3A00%3A00Z&beforeId=a': {
-        body: { sessions: [session({ sessionId: 'b', playerName: 'Second' })] },
+      '/api/v1/recordings?before=2026-08-24T12%3A00%3A00Z&beforeId=a': {
+        body: { recordings: [session({ recordingId: 'b', playerName: 'Second' })] },
       },
     });
 
@@ -174,12 +174,12 @@ describe('StoredSessions', () => {
 
   it('can be tried again after a failure', async () => {
     const routes: Record<string, { status?: number; body: unknown }> = {
-      '/api/v1/sessions': { status: 503, body: {} },
+      '/api/v1/recordings': { status: 503, body: {} },
     };
     await renderRoutes(routes);
 
     const retry = await screen.findByRole('button', { name: 'Try again' });
-    routes['/api/v1/sessions'] = { body: { sessions: [session()] } };
+    routes['/api/v1/recordings'] = { body: { recordings: [session()] } };
     fireEvent.click(retry);
 
     expect(await screen.findByText('Suzuka, Grand Prix')).toBeDefined();

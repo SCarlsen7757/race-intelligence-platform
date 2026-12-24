@@ -49,6 +49,8 @@ public abstract class TelemetryDbContext(DbContextOptions options) : DbContext(o
 
     public DbSet<Session> Sessions => Set<Session>();
 
+    public DbSet<Recording> Recordings => Set<Recording>();
+
     public DbSet<Lap> Laps => Set<Lap>();
 
     // The timing of every car is stored in the shape it is uploaded in. Its session is a shadow

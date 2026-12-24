@@ -40,7 +40,7 @@ internal sealed class RecordingObserver(
 
     public ValueTask OnSessionStartedAsync(SessionInfo session, CancellationToken cancellationToken)
     {
-        Record("sessionStarted", session.SessionId.ToString());
+        Record("sessionStarted", session.RecordingId.ToString());
         return ValueTask.CompletedTask;
     }
 
@@ -50,9 +50,9 @@ internal sealed class RecordingObserver(
         return ValueTask.CompletedTask;
     }
 
-    public ValueTask OnSessionEndedAsync(Guid sessionId, DateTimeOffset occurredAtUtc, CancellationToken cancellationToken)
+    public ValueTask OnSessionEndedAsync(Guid recordingId, DateTimeOffset occurredAtUtc, CancellationToken cancellationToken)
     {
-        Record("sessionEnded", sessionId.ToString());
+        Record("sessionEnded", recordingId.ToString());
         return ValueTask.CompletedTask;
     }
 

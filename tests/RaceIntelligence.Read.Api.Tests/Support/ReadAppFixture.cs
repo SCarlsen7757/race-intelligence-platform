@@ -3,6 +3,7 @@ using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using RaceIntelligence.Containers.TestSupport;
+using Npgsql;
 
 namespace RaceIntelligence.Read.Api.Tests.Support;
 
@@ -57,6 +58,20 @@ public sealed class ReadAppFixture : IAsyncLifetime
     /// <summary>The origin the read API is configured to allow, which is the dashboard's.</summary>
     /// <remarks>Resolved from the running graph rather than hard-coded, because Aspire allocates the port.</remarks>
     public string DashboardOrigin { get; private set; } = null!;
+
+    /// <summary>Changes the database directly, for what no API can do yet.</summary>
+    internal async Task ExecuteAsync(string sql, params object[] values)
+    {
+        await using var connection = new NpgsqlConnection(await _app!.GetConnectionStringAsync("raceintel"));
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        foreach (var value in values)
+        {
+            command.Parameters.Add(new() { Value = value });
+        }
+
+        await command.ExecuteNonQueryAsync();
+    }
 
     /// <inheritdoc />
     public async ValueTask InitializeAsync()

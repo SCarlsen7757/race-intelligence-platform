@@ -26,13 +26,13 @@ interface Recording {
 const recordings = new WeakMap<object, Recording>();
 
 async function load(
-  sessionId: string,
+  recordingId: string,
   known: readonly number[],
   signal: AbortSignal,
 ): Promise<Recording> {
   const [trend, windows] = await Promise.all([
-    fetchTrend(sessionId, TREND_CHANNELS, HIGHEST, signal),
-    getJson<OperatingWindowRow[]>(`/api/v1/sessions/${sessionId}/operating-windows`, signal),
+    fetchTrend(recordingId, TREND_CHANNELS, HIGHEST, signal),
+    getJson<OperatingWindowRow[]>(`/api/v1/recordings/${recordingId}/operating-windows`, signal),
   ]);
 
   return { samples: samplesOf(trend, known), windows };
@@ -50,7 +50,7 @@ export function StoredCar({
   onLap,
   children,
 }: ComponentProps<SimStored['Frame']>) {
-  const { sessionId } = session;
+  const { recordingId } = session;
   // Of which session it is, because the page can load that again while this is on screen.
   const [answer, setAnswer] = useState<{ of: object; is: Recording | 'failed' } | null>(null);
   const recording = recordings.get(session) ?? (answer?.of === session ? answer.is : null);
@@ -61,7 +61,7 @@ export function StoredCar({
     }
 
     const controller = new AbortController();
-    load(sessionId, sampledLapNumbers, controller.signal).then(
+    load(recordingId, sampledLapNumbers, controller.signal).then(
       (loaded) => {
         recordings.set(session, loaded);
         setAnswer({ of: session, is: loaded });
@@ -74,7 +74,7 @@ export function StoredCar({
     );
 
     return () => controller.abort();
-  }, [session, sessionId, sampledLapNumbers, recording]);
+  }, [session, recordingId, sampledLapNumbers, recording]);
 
   const view = useMemo((): CarView | null => {
     if (recording === null || recording === 'failed') {

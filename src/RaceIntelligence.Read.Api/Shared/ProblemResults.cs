@@ -3,6 +3,12 @@ namespace RaceIntelligence.Read.Api.Shared;
 /// <summary>Shared RFC 7807 <see cref="ProblemDetails"/> results for the read endpoints.</summary>
 internal static class ProblemResults
 {
+    /// <summary>404: no recording exists with the given id.</summary>
+    public static IResult RecordingNotFound(Guid id) => Results.Problem(
+        statusCode: StatusCodes.Status404NotFound,
+        title: "Recording not found",
+        detail: $"No recording with id '{id}'.");
+
     /// <summary>404: no session exists with the given id.</summary>
     public static IResult SessionNotFound(Guid id) => Results.Problem(
         statusCode: StatusCodes.Status404NotFound,

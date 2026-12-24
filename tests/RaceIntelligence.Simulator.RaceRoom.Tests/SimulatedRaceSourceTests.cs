@@ -23,7 +23,7 @@ public sealed class SimulatedRaceSourceTests
         var session = events[1].Value.ShouldBeOfType<SessionStarted>().Session;
         session.PlayerName.ShouldBe("Eva Petrov");
         ((int)session.SessionType).ShouldBe(2, "the number that RaceRoom has for a race");
-        events[^2].Value.ShouldBeOfType<SessionEnded>().SessionId.ShouldBe(session.SessionId);
+        events[^2].Value.ShouldBeOfType<SessionEnded>().RecordingId.ShouldBe(session.RecordingId);
 
         var samples = Of<TelemetrySampleReceived<RaceRoomReading>>(events).Select(received => received.Sample).ToList();
         samples.Select(reading => reading.SequenceNumber).ShouldBe(Enumerable.Range(0, samples.Count).Select(number => (long)number));
@@ -184,7 +184,7 @@ public sealed class SimulatedRaceSourceTests
         var joined = Of<SessionStarted>(events).Select(started => started.Session).ToList();
         joined.Select(session => (int)session.SessionType).ShouldBe([1, 2]);
         joined.Select(session => session.StartedAtUtc + late).ShouldBe(all.Skip(1).Select(session => session.StartedAtUtc));
-        Of<SessionEnded>(events).Select(ended => ended.SessionId).ShouldBe(joined.Select(session => session.SessionId));
+        Of<SessionEnded>(events).Select(ended => ended.RecordingId).ShouldBe(joined.Select(session => session.RecordingId));
     }
 
     [Fact]

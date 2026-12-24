@@ -36,11 +36,11 @@ public sealed class LapHistoryTests
         var hub = new LiveHubFixture();
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity, localSimDriverId: "77");
-        var sessionId = LiveDtoFactory.SessionId;
+        var recordingId = LiveDtoFactory.RecordingId;
 
         foreach (var snapshot in snapshots)
         {
-            hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrameOf(sessionId, snapshot));
+            hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrameOf(recordingId, snapshot));
         }
 
         return (hub, room, identity);
@@ -153,7 +153,7 @@ public sealed class LapHistoryTests
         var room = hub.AnnounceRoom(leader, localSimDriverId: "77");
         hub.AnnounceRoom(laggard, localSimDriverId: "88", sharedWith: room);
 
-        var session = LiveDtoFactory.SessionId;
+        var session = LiveDtoFactory.RecordingId;
         var spectator = LiveDtoFactory.Driver(simDriverId: "99", position: 2, completedLaps: 0);
 
         void Leader(int laps) => hub.Rooms.ApplyStandings(
@@ -191,7 +191,7 @@ public sealed class LapHistoryTests
         var hub = new LiveHubFixture(roomExpiry: TimeSpan.FromSeconds(30));
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity, localSimDriverId: "77");
-        var session = LiveDtoFactory.SessionId;
+        var session = LiveDtoFactory.RecordingId;
 
         hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrameOf(session, Car(1)));
         hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrameOf(session, Car(2)));
@@ -220,7 +220,7 @@ public sealed class LapHistoryTests
         var hub = new LiveHubFixture();
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity, localSimDriverId: "77");
-        var session = LiveDtoFactory.SessionId;
+        var session = LiveDtoFactory.RecordingId;
 
         const int Laps = LapHistoryAccumulator.MaxLapsPerDriver + 10;
         for (int lap = 0; lap <= Laps; lap++)
@@ -263,7 +263,7 @@ public sealed class LapHistoryTests
         var hub = new LiveHubFixture();
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity, localSimDriverId: "77");
-        var session = LiveDtoFactory.SessionId;
+        var session = LiveDtoFactory.RecordingId;
 
         var subscribed = hub.AddViewer(room.RoomId);
         subscribed.SubscribeLapHistory("id:77");
@@ -289,7 +289,7 @@ public sealed class LapHistoryTests
         var hub = new LiveHubFixture();
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity, localSimDriverId: "77");
-        var session = LiveDtoFactory.SessionId;
+        var session = LiveDtoFactory.RecordingId;
 
         var viewer = hub.AddViewer(room.RoomId);
         viewer.SubscribeLapHistory("id:77");

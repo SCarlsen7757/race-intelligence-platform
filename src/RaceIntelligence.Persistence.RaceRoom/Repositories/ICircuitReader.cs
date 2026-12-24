@@ -8,8 +8,8 @@ public interface ICircuitReader
     /// another session on the same layout, because the circuit is the same. One with more samples than
     /// <paramref name="mostSamples"/> is passed over, because nobody could read it.
     /// </summary>
-    Task<DrivenLap?> FindLapWithPositionsAsync(Guid sessionId, int mostSamples, CancellationToken ct);
+    Task<DrivenLap?> FindLapWithPositionsAsync(Guid recordingId, int mostSamples, CancellationToken ct);
 }
 
 /// <summary>One lap of one session.</summary>
-public sealed record DrivenLap(Guid SessionId, int LapNumber);
+public sealed record DrivenLap(Guid RecordingId, int LapNumber);

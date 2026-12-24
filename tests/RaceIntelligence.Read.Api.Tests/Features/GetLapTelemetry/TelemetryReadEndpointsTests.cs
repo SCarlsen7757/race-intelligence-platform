@@ -39,10 +39,10 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         await seed.TelemetryAsync(id, lapNumber: 2, count: 25);
 
         var response = await fixture.ReadClient.GetFromJsonAsync<TelemetryResponse>(
-            $"/api/v1/sessions/{id}/telemetry?lap=2&channels=sequenceNumber");
+            $"/api/v1/recordings/{id}/telemetry?lap=2&channels=sequenceNumber");
 
         response.ShouldNotBeNull();
-        response.SessionId.ShouldBe(id);
+        response.RecordingId.ShouldBe(id);
 
         var lap = response.Laps.ShouldHaveSingleItem();
         lap.LapNumber.ShouldBe(2);
@@ -59,7 +59,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         var id = await seed.SessionAsync();
         await seed.TelemetryAsync(id, lapNumber: 1, count: 10);
 
-        var lap = await OneLapAsync($"/api/v1/sessions/{id}/telemetry?lap=1&channels=sequenceNumber,speed,throttle,lapNumber,gear,simulationTime,brake");
+        var lap = await OneLapAsync($"/api/v1/recordings/{id}/telemetry?lap=1&channels=sequenceNumber,speed,throttle,lapNumber,gear,simulationTime,brake");
 
         // The whole point of the round trip: MessagePack in through the collector's contract, a
         // binary COPY into Postgres, JSON out through this one, and the numbers survive.
@@ -85,7 +85,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         var id = await seed.SessionAsync();
         await seed.TelemetryAsync(id, lapNumber: 1, count: 3);
 
-        var lap = await OneLapAsync($"/api/v1/sessions/{id}/telemetry?lap=1");
+        var lap = await OneLapAsync($"/api/v1/recordings/{id}/telemetry?lap=1");
         lap.SampleCount.ShouldBe(3);
         lap.Channels.ShouldBeEmpty();
     }
@@ -99,7 +99,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         var id = await seed.SessionAsync();
         await seed.TelemetryAsync(id, lapNumber: 1, count: 3);
 
-        var lap = await OneLapAsync($"/api/v1/sessions/{id}/telemetry?lap=1&channels=tyreGripFl,camberFl");
+        var lap = await OneLapAsync($"/api/v1/recordings/{id}/telemetry?lap=1&channels=tyreGripFl,camberFl");
 
         var channels = lap.Channels;
         channels.Keys.ShouldBe(["tyreGripFl", "camberFl"], ignoreOrder: true);
@@ -128,7 +128,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         var id = await seed.SessionAsync();
         await seed.TelemetryAsync(id, lapNumber: 1, count: 2);
 
-        var lap = await OneLapAsync($"/api/v1/sessions/{id}/telemetry?lap=1&channels=suspension");
+        var lap = await OneLapAsync($"/api/v1/recordings/{id}/telemetry?lap=1&channels=suspension");
 
         var channels = lap.Channels;
 
@@ -150,7 +150,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         var id = await seed.SessionAsync();
 
         using var response = await fixture.ReadClient.GetAsync(
-            $"/api/v1/sessions/{id}/telemetry?lap=1&channels=tyreGripFl,tyreGrpFl");
+            $"/api/v1/recordings/{id}/telemetry?lap=1&channels=tyreGripFl,tyreGrpFl");
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await response.Content.ReadAsStringAsync()).ShouldContain("tyreGrpFl");
@@ -166,7 +166,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         await seed.TelemetryAsync(id, lapNumber: 1, count: 5, startSequence: 0);
         await seed.TelemetryAsync(id, lapNumber: 2, count: 7, startSequence: 100);
 
-        var lap = await OneLapAsync($"/api/v1/sessions/{id}/telemetry?lap=2&channels=lapNumber");
+        var lap = await OneLapAsync($"/api/v1/recordings/{id}/telemetry?lap=2&channels=lapNumber");
 
         Numbers(lap, "lapNumber").ShouldBe(Enumerable.Repeat(2d, 7));
     }
@@ -178,7 +178,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
 
         var id = await new Seed(fixture).SessionAsync();
 
-        var response = await fixture.ReadClient.GetAsync($"/api/v1/sessions/{id}/telemetry");
+        var response = await fixture.ReadClient.GetAsync($"/api/v1/recordings/{id}/telemetry");
 
         // Defaulting to lap 1 would answer a question nobody asked, convincingly.
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
@@ -193,7 +193,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         var id = await seed.SessionAsync();
         await seed.TelemetryAsync(id, lapNumber: 1, count: 3);
 
-        var response = await fixture.ReadClient.GetAsync($"/api/v1/sessions/{id}/telemetry?lap=99");
+        var response = await fixture.ReadClient.GetAsync($"/api/v1/recordings/{id}/telemetry?lap=99");
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
@@ -204,7 +204,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
 
         var response = await fixture.ReadClient.GetAsync(
-            $"/api/v1/sessions/{Guid.CreateVersion7()}/telemetry?lap=1");
+            $"/api/v1/recordings/{Guid.CreateVersion7()}/telemetry?lap=1");
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
@@ -224,7 +224,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         await seed.TelemetryAsync(id, lapNumber: 3, count: 4, startSequence: 200);
 
         var response = await fixture.ReadClient.GetFromJsonAsync<TelemetryResponse>(
-            $"/api/v1/sessions/{id}/telemetry?lap=3,1&channels=lapNumber");
+            $"/api/v1/recordings/{id}/telemetry?lap=3,1&channels=lapNumber");
 
         response.ShouldNotBeNull();
         response.Laps.Select(l => l.LapNumber).ShouldBe([1, 3]);
@@ -245,7 +245,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
 
-        using var response = await fixture.ReadClient.GetAsync($"/api/v1/sessions/{Guid.NewGuid()}/telemetry?{query}");
+        using var response = await fixture.ReadClient.GetAsync($"/api/v1/recordings/{Guid.NewGuid()}/telemetry?{query}");
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await response.Content.ReadAsStringAsync()).ShouldContain("lap");
     }
@@ -263,7 +263,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         }
 
         var response = await fixture.ReadClient.GetFromJsonAsync<TelemetryResponse>(
-            $"/api/v1/sessions/{id}/telemetry?lap=1,2,3,4,5,6,7,8,1");
+            $"/api/v1/recordings/{id}/telemetry?lap=1,2,3,4,5,6,7,8,1");
         response.ShouldNotBeNull().Laps.Count.ShouldBe(8);
     }
 
@@ -278,7 +278,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         await seed.TelemetryAsync(id, lapNumber: 2, count: 3, startSequence: 100);
 
         var response = await fixture.ReadClient.GetFromJsonAsync<TelemetryResponse>(
-            $"/api/v1/sessions/{id}/telemetry?lap=2,1,2");
+            $"/api/v1/recordings/{id}/telemetry?lap=2,1,2");
 
         response.ShouldNotBeNull();
         response.Laps.Select(l => l.LapNumber).ShouldBe([1, 2]);
@@ -295,7 +295,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         await seed.TelemetryAsync(id, lapNumber: 2, count: 5, startSequence: 0);
 
         var response = await fixture.ReadClient.GetFromJsonAsync<TelemetryResponse>(
-            $"/api/v1/sessions/{id}/telemetry?lap=2,1&channels=sequenceNumber,camberFl");
+            $"/api/v1/recordings/{id}/telemetry?lap=2,1&channels=sequenceNumber,camberFl");
 
         response.ShouldNotBeNull();
 
@@ -325,7 +325,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         }
 
         var result = await fixture.ReadClient.GetFromJsonAsync<TelemetryResponse>(
-            $"/api/v1/sessions/{id}/telemetry?lap=1,2,3");
+            $"/api/v1/recordings/{id}/telemetry?lap=1,2,3");
         result.ShouldNotBeNull().Laps.Select(l => l.SampleCount).ShouldBe([count, count, count]);
     }
 
@@ -339,7 +339,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         const int limit = TelemetryLimits.MaxSamplesPerLap;
         await seed.TelemetryAsync(id, 1, 1);
         await SeedRowsAsync(seed, id, 2, limit, 1);
-        var url = $"/api/v1/sessions/{id}/telemetry";
+        var url = $"/api/v1/recordings/{id}/telemetry";
         (await OneLapAsync($"{url}?lap=2")).SampleCount.ShouldBe(limit);
 
         await seed.TelemetryAsync(id, 2, 1, limit + 1);
@@ -371,13 +371,13 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         await seed.TelemetryAsync(id, lapNumber: 1, count: 3);
 
         using var response = await fixture.ReadClient.GetAsync(
-            $"/api/v1/sessions/{id}/telemetry?lap=1,98,99");
+            $"/api/v1/recordings/{id}/telemetry?lap=1,98,99");
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
 
         var body = await response.Content.ReadAsStringAsync();
         using var problem = JsonDocument.Parse(body);
-        problem.RootElement.GetProperty("detail").GetString().ShouldBe($"Session '{id}' has no telemetry for laps 98, 99.");
+        problem.RootElement.GetProperty("detail").GetString().ShouldBe($"Recording '{id}' has no telemetry for laps 98, 99.");
     }
 
     /// <summary>
@@ -394,7 +394,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         var laps = string.Join(",", Enumerable.Range(1, TelemetryLimits.MaxLapsPerRequest + 1));
 
         using var response = await fixture.ReadClient.GetAsync(
-            $"/api/v1/sessions/{id}/telemetry?lap={laps}");
+            $"/api/v1/recordings/{id}/telemetry?lap={laps}");
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
@@ -407,7 +407,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         var id = await new Seed(fixture).SessionAsync();
 
         using var response = await fixture.ReadClient.GetAsync(
-            $"/api/v1/sessions/{id}/telemetry?lap=1,two");
+            $"/api/v1/recordings/{id}/telemetry?lap=1,two");
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await response.Content.ReadAsStringAsync()).ShouldContain("two");

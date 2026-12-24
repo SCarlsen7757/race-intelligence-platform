@@ -41,7 +41,7 @@ async function renderButton() {
       createRoute({
         getParentRoute: () => root,
         path: '/',
-        component: () => <ReplayButton sessionId="stored" />,
+        component: () => <ReplayButton recordingId="stored" />,
       }),
       createRoute({ getParentRoute: () => root, path: '/rooms/$roomId', component: () => null }),
     ]),

@@ -164,7 +164,7 @@ public sealed class LiveRoom
             // What it saw of another session, or before it was away, says nothing about this one.
             if (!_publishers.TryGetValue(identity.ClientId, out var state)
                 || !ReferenceEquals(state.Identity, identity)
-                || state.Session?.SessionId != frame.SessionId)
+                || state.Session?.RecordingId != frame.RecordingId)
             {
                 state = new LivePublisherState(identity);
                 _publishers[identity.ClientId] = state;
@@ -195,7 +195,7 @@ public sealed class LiveRoom
 
         lock (_gate)
         {
-            if (PublisherOfLocked(identity, frame.SessionId) is not { } state)
+            if (PublisherOfLocked(identity, frame.RecordingId) is not { } state)
             {
                 return null;
             }
@@ -229,7 +229,7 @@ public sealed class LiveRoom
 
         lock (_gate)
         {
-            if (PublisherOfLocked(identity, frame.SessionId) is not { } state)
+            if (PublisherOfLocked(identity, frame.RecordingId) is not { } state)
             {
                 return false;
             }
@@ -255,10 +255,10 @@ public sealed class LiveRoom
     /// Who a frame is from. Null for one from a connection that was replaced or of the session before, which can
     /// both still be on their way, and for somebody who has gone to another room.
     /// </summary>
-    private LivePublisherState? PublisherOfLocked(LivePublisherIdentity identity, Guid sessionId) =>
+    private LivePublisherState? PublisherOfLocked(LivePublisherIdentity identity, Guid recordingId) =>
         _publishers.TryGetValue(identity.ClientId, out var state)
         && ReferenceEquals(state.Identity, identity)
-        && state.Session?.SessionId == sessionId
+        && state.Session?.RecordingId == recordingId
             ? state
             : null;
 
@@ -360,13 +360,18 @@ public sealed class LiveRoom
             cars[KeyOf(driver)] = driver.TrackPositionFraction;
         }
 
+        var age = nowUtc - state.StandingsReceivedAtUtc;
+        var isCurrent = age <= CurrentFor;
         return new SessionView
         {
             Me = standings.Drivers.FirstOrDefault(driver => LiveTowerProjector.DriverKeyFor(driver) == own) is { } me ? KeyOf(me) : null,
             Cars = cars,
             Iteration = state.Session?.SessionIteration,
-            SecondsRemaining = standings.SecondsRemaining is { } seconds && double.IsFinite(seconds) ? seconds : null,
-            IsCurrent = nowUtc - state.StandingsReceivedAtUtc <= CurrentFor,
+            SecondsRemaining = standings.SecondsRemaining is not { } seconds || !double.IsFinite(seconds) ? null
+                : isCurrent ? seconds
+                // The clock goes on while the driver is in a menu. Otherwise a race that starts again looks like the old one.
+                : Math.Max(0, seconds - age.TotalSeconds),
+            IsCurrent = isCurrent,
         };
 
         // A slot alone could be another driver in another session.

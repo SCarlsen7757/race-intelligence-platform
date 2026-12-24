@@ -39,6 +39,6 @@ public sealed class GameVersion
     /// <summary>UTC time this exact combination was first observed.</summary>
     public DateTimeOffset FirstSeenAt { get; set; }
 
-    /// <summary>Sessions recorded under this exact game/API/connector combination.</summary>
-    public ICollection<Session> Sessions { get; set; } = new List<Session>();
+    /// <summary>Recordings made under this exact game/API/connector combination.</summary>
+    public ICollection<Recording> Recordings { get; set; } = new List<Recording>();
 }

@@ -22,7 +22,7 @@ public class SessionClockTests
         _clock.Advance(
             new SessionStandings
             {
-                SessionId = session ?? Mine,
+                RecordingId = session ?? Mine,
                 CapturedAtUtc = _now,
                 SimulationTime = gameTime,
                 Drivers = [LiveDtoFactory.Standing(simDriverId: "1", position: 1) with { TrackPositionFraction = place }],
@@ -137,7 +137,7 @@ public class SessionClockTests
     {
         SessionStandings Of(params string[] drivers) => new()
         {
-            SessionId = Mine,
+            RecordingId = Mine,
             CapturedAtUtc = _now,
             SimulationTime = 10,
             Drivers = [.. drivers.Select((id, i) =>

@@ -7,11 +7,11 @@ namespace RaceIntelligence.Analysis.Tests.Features.EstimateLapTimeTrend;
 
 public class LinearLapTimeTrendModelTests
 {
-    private static readonly Guid SessionId = Guid.NewGuid();
+    private static readonly Guid RecordingId = Guid.NewGuid();
 
     private static LapInfo Lap(int lapNumber, double? lapTimeSeconds, bool isValid = true, float? qualityScore = null) => new()
     {
-        SessionId = SessionId,
+        RecordingId = RecordingId,
         LapNumber = lapNumber,
         LapTime = lapTimeSeconds.HasValue ? TimeSpan.FromSeconds(lapTimeSeconds.Value) : null,
         IsValid = isValid,

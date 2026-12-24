@@ -38,19 +38,19 @@ public sealed class OtherSimulatorTests
         var session = SessionInfoFactory.Create() with { Details = JsonElement.Parse("""{"wind":"north"}""") };
         var lap = new LapInfo
         {
-            SessionId = session.SessionId,
+            RecordingId = session.RecordingId,
             LapNumber = 1,
             LapTime = TimeSpan.FromSeconds(80),
             IsValid = true,
             Details = JsonElement.Parse("""{"tacks":4}"""),
         };
-        FakeSample[] samples = [FakeSample.Create(session.SessionId, 0), FakeSample.Create(session.SessionId, 1)];
+        FakeSample[] samples = [FakeSample.Create(session.RecordingId, 0), FakeSample.Create(session.RecordingId, 1)];
         await using var source = new ScriptedTelemetrySource(
         [
             new SessionStarted { Session = session, OccurredAtUtc = now },
             .. samples.Select(sample => (TelemetryEvent<FakeSample>)new TelemetrySampleReceived<FakeSample> { Sample = sample, OccurredAtUtc = now }),
             new LapCompleted { Lap = lap, OccurredAtUtc = now },
-            new SessionEnded { SessionId = session.SessionId, OccurredAtUtc = now },
+            new SessionEnded { RecordingId = session.RecordingId, OccurredAtUtc = now },
         ]);
 
         using var host = CreateCollector(api.Urls.Single() + "/");
@@ -78,7 +78,7 @@ public sealed class OtherSimulatorTests
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Configuration["Ingest:GameKey"] = SessionInfoFactory.Create().GameVersion.Game.Key;
         builder.Services.AddSingleton<ICollectorKeys, AnyKey>();
-        builder.Services.AddSingleton<ISessionWriter>(store);
+        builder.Services.AddSingleton<IRecordingWriter>(store);
         builder.Services.AddSingleton<ILapWriter>(store);
         builder.Services.AddSingleton<ITelemetryWriter<FakeSample>>(store);
         var app = builder.Build();
@@ -109,20 +109,20 @@ public sealed class OtherSimulatorTests
         public ValueTask<KeyCheck> CheckAsync(string? key, CancellationToken ct) => new(new KeyAllowed(Owner));
     }
 
-    private sealed class MemoryStore : ISessionWriter, ILapWriter, ITelemetryWriter<FakeSample>
+    private sealed class MemoryStore : IRecordingWriter, ILapWriter, ITelemetryWriter<FakeSample>
     {
         public ConcurrentQueue<SessionInfo> Sessions { get; } = [];
         public ConcurrentQueue<LapInfo> Laps { get; } = [];
         public ConcurrentQueue<FakeSample> Samples { get; } = [];
         public TaskCompletionSource Ended { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public Task<CreateSessionResult> CreateAsync(SessionInfo session, int schemaVersion, SessionUploader uploader, CancellationToken ct)
+        public Task<CreateRecordingResult> CreateAsync(SessionInfo session, int schemaVersion, RecordingUploader uploader, CancellationToken ct)
         {
             Sessions.Enqueue(session);
-            return Task.FromResult<CreateSessionResult>(new SessionCreated());
+            return Task.FromResult<CreateRecordingResult>(new RecordingCreated());
         }
 
-        public Task<bool> UpdateAsync(Guid sessionId, SessionUpdate update, CancellationToken ct)
+        public Task<bool> UpdateAsync(Guid recordingId, RecordingUpdate update, CancellationToken ct)
         {
             Ended.TrySetResult();
             return Task.FromResult(true);
@@ -134,7 +134,7 @@ public sealed class OtherSimulatorTests
             return Task.FromResult<RecordLapResult>(new LapRecorded());
         }
 
-        public Task<TelemetryWriteResult> WriteAsync(Guid sessionId, IReadOnlyList<FakeSample> samples, CancellationToken ct)
+        public Task<TelemetryWriteResult> WriteAsync(Guid recordingId, IReadOnlyList<FakeSample> samples, CancellationToken ct)
         {
             foreach (var sample in samples)
             {
@@ -144,7 +144,7 @@ public sealed class OtherSimulatorTests
             return Task.FromResult(new TelemetryWriteResult(samples.Count, 0));
         }
 
-        public Task<Guid?> FindUploaderAsync(Guid sessionId, CancellationToken ct) =>
-            Task.FromResult<Guid?>(Sessions.Any(s => s.SessionId == sessionId) ? AnyKey.Owner.PersonId : null);
+        public Task<Guid?> FindUploaderAsync(Guid recordingId, CancellationToken ct) =>
+            Task.FromResult<Guid?>(Sessions.Any(s => s.RecordingId == recordingId) ? AnyKey.Owner.PersonId : null);
     }
 }

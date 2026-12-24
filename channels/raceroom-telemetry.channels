@@ -27,7 +27,7 @@
 # rule for reasons only a human can state — see R3ETelemetryMapper.
 
 group key
-one    sessionId                     session_id                        Guid            uuid
+one    recordingId                     recording_id                      Guid            uuid
 one    timestamp                     timestamp                         DateTimeOffset  timestamp with time zone
 one    sequenceNumber                sequence_number                   long            bigint
 one    simulationTime                simulation_time                   double          double precision

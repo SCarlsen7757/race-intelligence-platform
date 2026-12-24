@@ -23,7 +23,7 @@ const NONE: readonly string[] = [];
 
 /** The moments in the address, on one lap. Only what is not there already is loaded. */
 export function useMoments(
-  sessionId: string,
+  recordingId: string,
   lap: number | undefined,
   search: CompareSearch,
   /** What another part of the screen loads of the same lap. Null until it is there. */
@@ -47,7 +47,7 @@ export function useMoments(
     () => (needed === '' || isShared ? NONE : needed.split(',')),
     [needed, isShared],
   );
-  const own = useLapSamples(sessionId, lap, missing);
+  const own = useLapSamples(recordingId, lap, missing);
   const samples = isShared ? shared.samples : own.samples;
   const moments = useMemo(
     () => (finder === null || samples === null ? null : momentsOf(finder, condition, samples)),

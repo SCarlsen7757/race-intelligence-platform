@@ -12,7 +12,7 @@ const SESSION = '0198b1f0-0000-7000-8000-00000000000b';
 
 const status = (more: Partial<ReplayStatus> = {}): ReplayStatus => ({
   replayId: ID,
-  sessionId: SESSION,
+  recordingId: SESSION,
   state: 'Playing',
   speed: 1,
   positionSeconds: 245,

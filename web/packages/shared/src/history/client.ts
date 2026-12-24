@@ -16,8 +16,8 @@ import type {
   StoredLap,
   StoredTelemetry,
   StoredTrend,
-  StoredSessionPage,
-  StoredSession,
+  StoredRecordingPage,
+  StoredRecording,
 } from './contracts';
 import { readUrl } from './readUrl';
 
@@ -82,21 +82,23 @@ export async function problemDetail(response: Response): Promise<string> {
   return `Request failed with status ${response.status}.`;
 }
 
-/** Options for {@link fetchSessions}. */
-export interface FetchSessionsOptions {
+/** Options for {@link fetchRecordings}. */
+export interface FetchRecordingsOptions {
   /** How many to return. The server clamps this, and refuses anything outside its range. */
   readonly limit?: number;
   /** Exclusive start-time filter, or the timestamp from the previous page. */
   readonly before?: string;
   /** Include the previous page's last id to continue through tied start times. */
   readonly beforeId?: string;
-  /** Only sessions on this layout. */
+  /** Only those on this layout. */
   readonly layoutId?: string;
   readonly signal?: AbortSignal;
 }
 
-/** A page of stored sessions, newest first. */
-export function fetchSessions(options: FetchSessionsOptions = {}): Promise<StoredSessionPage> {
+/** A page of recordings, newest first. */
+export function fetchRecordings(
+  options: FetchRecordingsOptions = {},
+): Promise<StoredRecordingPage> {
   const query = new URLSearchParams();
   if (options.limit !== undefined) {
     query.set('limit', String(options.limit));
@@ -112,17 +114,20 @@ export function fetchSessions(options: FetchSessionsOptions = {}): Promise<Store
   }
 
   const suffix = query.size > 0 ? `?${query.toString()}` : '';
-  return getJson<StoredSessionPage>(`/api/v1/sessions${suffix}`, options.signal);
+  return getJson<StoredRecordingPage>(`/api/v1/recordings${suffix}`, options.signal);
 }
 
-/** One stored session. Throws a {@link ReadApiError} with `isNotFound` when there is no such session. */
-export function fetchSession(sessionId: string, signal?: AbortSignal): Promise<StoredSession> {
-  return getJson<StoredSession>(`/api/v1/sessions/${sessionId}`, signal);
+/** What one driver recorded. Throws a {@link ReadApiError} with `isNotFound` when there is no such recording. */
+export function fetchRecording(
+  recordingId: string,
+  signal?: AbortSignal,
+): Promise<StoredRecording> {
+  return getJson<StoredRecording>(`/api/v1/recordings/${recordingId}`, signal);
 }
 
-/** Every lap of one session, in lap order. */
-export function fetchLaps(sessionId: string, signal?: AbortSignal): Promise<StoredLap[]> {
-  return getJson<StoredLap[]>(`/api/v1/sessions/${sessionId}/laps`, signal);
+/** Every lap of its driver, in lap order. */
+export function fetchLaps(recordingId: string, signal?: AbortSignal): Promise<StoredLap[]> {
+  return getJson<StoredLap[]>(`/api/v1/recordings/${recordingId}/laps`, signal);
 }
 
 /** The laps of everybody in the session. Empty when the timing was not saved. */
@@ -131,13 +136,16 @@ export function fetchTiming(sessionId: string, signal?: AbortSignal): Promise<Ca
 }
 
 /**
- * Which laps of a session actually have telemetry.
+ * Which laps of a recording actually have telemetry.
  *
  * Not the same list as {@link fetchLaps} returns, and the difference is real: a lap row is written
  * when a lap completes, samples arrive throughout. A picker offering laps to chart wants this one.
  */
-export function fetchSampledLapNumbers(sessionId: string, signal?: AbortSignal): Promise<number[]> {
-  return getJson<number[]>(`/api/v1/sessions/${sessionId}/telemetry/laps`, signal);
+export function fetchSampledLapNumbers(
+  recordingId: string,
+  signal?: AbortSignal,
+): Promise<number[]> {
+  return getJson<number[]>(`/api/v1/recordings/${recordingId}/telemetry/laps`, signal);
 }
 
 /**
@@ -145,26 +153,26 @@ export function fetchSampledLapNumbers(sessionId: string, signal?: AbortSignal):
  * each step, and for the others one sample.
  */
 export function fetchTrend(
-  sessionId: string,
+  recordingId: string,
   channels: readonly string[],
   highest: readonly string[],
   signal?: AbortSignal,
 ): Promise<StoredTrend> {
   return getJson<StoredTrend>(
-    `/api/v1/sessions/${sessionId}/telemetry/trend?channels=${channels.join(',')}&highest=${highest.join(',')}`,
+    `/api/v1/recordings/${recordingId}/telemetry/trend?channels=${channels.join(',')}&highest=${highest.join(',')}`,
     signal,
   );
 }
 
 /** Reads the named channels for several laps. The service returns distinct laps in ascending order. */
 export function fetchLapsTelemetry(
-  sessionId: string,
+  recordingId: string,
   lapNumbers: readonly number[],
   channels: readonly string[],
   signal?: AbortSignal,
 ): Promise<StoredTelemetry> {
   return getJson<StoredTelemetry>(
-    `/api/v1/sessions/${sessionId}/telemetry?lap=${lapNumbers.join(',')}&channels=${channels.join(',')}`,
+    `/api/v1/recordings/${recordingId}/telemetry?lap=${lapNumbers.join(',')}&channels=${channels.join(',')}`,
     signal,
   );
 }

@@ -297,7 +297,7 @@ So identity is the **sim's own stable driver id**, not the display name:
 - The **sim driver id** — a durable account id issued by the simulator. RaceRoom
   exposes one over shared memory; a rename does not change it.
 - The **display name** — a mutable label, tracking the most recently seen name.
-  The name used during a given session is recorded on the session itself, so
+  The name used during a given session is kept on the recording itself, so
   renaming loses nothing.
 
 A sim driver id used to be scoped by game, because ids are only unique within the simulator that
@@ -312,21 +312,17 @@ that source.
 
 ---
 
-### Sessions
+### Sessions and recordings
 
 ```
-Session
-Game Version
-Driver
-Player Name
-Track
-Car
-Weather
-Setup
-Duration
-Fuel Usage Rate
-Tyre Wear Rate
+Session     track, type, first or second of its type, start, fuel usage rate, tyre wear rate
+Recording   the session, the driver, player name, car, game version, uploader, start, end
 ```
+
+A **session** is what everybody on the game server has in common. A **recording** is what one driver's
+collector sends about it. Laps and telemetry belong to a recording, and the timing of all cars to the
+session. The collector gives out the id of the recording, and only its uploader can add to it. For now
+each recording still gets a session of its own ([0005](decisions/0005-sessions-and-recordings.md)).
 
 **Fuel usage rate** and **tyre wear rate** are session rules, configured
 independently — a session can run 3x tyre wear with fuel consumption switched off
@@ -342,7 +338,7 @@ which encoding is canonical; normalizing belongs to a later pass that knows whic
 sim produced the value. When querying, note that `-1` sorts below `0`: use
 `> 0` to mean "the rate was on", not `>= 0`.
 
-**Player name** is the display name reported for this session specifically. Since
+**Player name** is the display name reported for this recording specifically. Since
 `Driver` tracks the latest name, this is what keeps the historical one.
 
 ---
@@ -388,7 +384,7 @@ largest table, and it is different for every simulator.
 
 #### Reading stored laps
 
-`GET /api/v1/sessions/{id}/telemetry?lap=1,3&channels=camberFl` returns the session ID
+`GET /api/v1/recordings/{id}/telemetry?lap=1,3&channels=camberFl` returns the recording ID
 and a `laps` array, even for one lap. Supply `lap` exactly once as a comma-separated
 list of integers. Duplicate numbers collapse. Laps are sorted by number.
 
@@ -398,12 +394,12 @@ lap is left out.
 
 A request can name up to eight distinct laps. Each lap can contain up to 36,000
 samples. There is no separate total sample limit. Invalid lists, unknown channels
-and exceeded limits return 400. A missing session or any laps without telemetry
-return 404. For an existing session, the error lists every missing lap.
+and exceeded limits return 400. A missing recording or any laps without telemetry
+return 404. For an existing recording, the error lists every missing lap.
 
 #### Reading a whole session
 
-`GET /api/v1/sessions/{id}/telemetry/trend?channels=fuelLeft&highest=brakeTempFl` reads a session from
+`GET /api/v1/recordings/{id}/telemetry/trend?channels=fuelLeft&highest=brakeTempFl` reads a session from
 its first lap to its last, for how something changes over the laps. The database splits it into about
 2,000 steps of the same number of samples, so an hour is no larger an answer than ten minutes. `channels`
 are read from one sample of each step. `highest` is for what comes and goes between them, and has the
@@ -413,11 +409,11 @@ same length for each channel.
 Stints are not stored. Whoever reads the laps finds them where tyres are new or there is more fuel, so
 sessions recorded before anybody thought of it have them too.
 
-`GET /api/v1/sessions/{id}/operating-windows` is RaceRoom's own, from its read service. It has the
+`GET /api/v1/recordings/{id}/operating-windows` is RaceRoom's own, from its read service. It has the
 temperatures that each tyre and brake works best in, for every compound that was used.
 
-`GET /api/v1/sessions/{id}/map-lap` is also RaceRoom's own. It says which lap to draw the circuit from:
-a valid one of the session itself, or of another session on the same layout. The answer has no `lap` when
+`GET /api/v1/recordings/{id}/map-lap` is also RaceRoom's own. It says which lap to draw the circuit from:
+a valid one of the recording itself, or of another one on the same layout. The answer has no `lap` when
 nobody has been recorded there with positions. The lap itself is then read like any other.
 
 ---

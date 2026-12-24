@@ -8,7 +8,7 @@ import { roomIdOf, startReplay } from './client';
 const APPEARS_WITHIN_MS = 10_000;
 
 /** Plays a stored session on the live screens. */
-export function ReplayButton({ sessionId }: { sessionId: string }) {
+export function ReplayButton({ recordingId }: { recordingId: string }) {
   const navigate = useNavigate();
   const rooms = useRooms();
   const [starting, setStarting] = useState(false);
@@ -43,7 +43,7 @@ export function ReplayButton({ sessionId }: { sessionId: string }) {
   const start = () => {
     setStarting(true);
     setProblem(null);
-    startReplay(sessionId).then(
+    startReplay(recordingId).then(
       (replay) => setRoomId(roomIdOf(replay)),
       (error: unknown) => {
         setStarting(false);

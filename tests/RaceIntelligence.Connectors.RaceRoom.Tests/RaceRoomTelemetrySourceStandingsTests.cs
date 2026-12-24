@@ -91,7 +91,7 @@ public class RaceRoomTelemetrySourceStandingsTests
         // The local car is identified, which is what marks the row the publishing machine has rich
         // telemetry for.
         standings.Standings.LocalSimDriverId.ShouldBe("4242");
-        standings.Standings.SessionId.ShouldNotBe(Guid.Empty);
+        standings.Standings.RecordingId.ShouldNotBe(Guid.Empty);
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public class RaceRoomTelemetrySourceStandingsTests
         await NextSkippingSamplesAsync<ConnectionStateChanged>(enumerator);
         view.SetFrame(OnTrackFrame(ticks: 100));
         var firstStandings = await NextSkippingSamplesAsync<StandingsUpdated>(enumerator);
-        var sessionId = firstStandings.Standings.SessionId;
+        var recordingId = firstStandings.Standings.RecordingId;
 
         // The driver opens the in-session menu. The block keeps serving the same field forever.
         view.SetFrame(SuspendedFrame(ticks: 101));
@@ -140,7 +140,7 @@ public class RaceRoomTelemetrySourceStandingsTests
 
         // Same session, not a new one — standings must not re-key onto a fresh session id.
         var afterResume = await NextSkippingSamplesAsync<StandingsUpdated>(enumerator);
-        afterResume.Standings.SessionId.ShouldBe(sessionId);
+        afterResume.Standings.RecordingId.ShouldBe(recordingId);
     }
 
     [Fact]

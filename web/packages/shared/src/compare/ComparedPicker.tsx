@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { StoredSession } from '../history/contracts';
+import type { StoredRecording } from '../history/contracts';
 import { sessionTypeName, useSim, type SimDefinition } from '../sim/sim';
 import type { CompareChange, LapEntry } from './comparison';
 import { LapPicker } from './LapPicker';
@@ -30,7 +30,7 @@ export function ComparedPicker({
   onSearch,
   children,
 }: {
-  session: StoredSession;
+  session: StoredRecording;
   compared: ComparedLaps;
   /** Seconds by the samples, when they say something else than the official times. */
   sampled?: number | null;

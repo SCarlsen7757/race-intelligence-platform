@@ -135,7 +135,7 @@ public sealed class FillCommandTests
 
         await Should.ThrowAsync<StoringRefusedException>(services.Services.GetRequiredService<PermissionToStore>().AskAsync(TestContext.Current.CancellationToken));
         await Should.ThrowAsync<HttpRequestException>(services.Services.GetRequiredService<IIngestClient>()
-            .UpdateSessionAsync(Guid.NewGuid(), new SessionUpdateRequest(SchemaVersion.Current, DateTimeOffset.UtcNow), TestContext.Current.CancellationToken));
+            .UpdateRecordingAsync(Guid.NewGuid(), new RecordingUpdateRequest(SchemaVersion.Current, DateTimeOffset.UtcNow), TestContext.Current.CancellationToken));
         elsewhere.ShouldBe(0);
     }
 
@@ -186,25 +186,25 @@ public sealed class FillCommandTests
 
         public int Batches { get; private set; }
 
-        public Task CreateSessionAsync(SessionCreateRequest request, CancellationToken cancellationToken = default)
+        public Task CreateRecordingAsync(RecordingCreateRequest request, CancellationToken cancellationToken = default)
         {
-            Sessions.Add(request.SessionId, new Stored(request.StartedAtUtc, request.SimDriverId));
+            Sessions.Add(request.RecordingId, new Stored(request.StartedAtUtc, request.SimDriverId));
             return Task.CompletedTask;
         }
 
-        public Task UpdateSessionAsync(Guid sessionId, SessionUpdateRequest request, CancellationToken cancellationToken = default)
+        public Task UpdateRecordingAsync(Guid recordingId, RecordingUpdateRequest request, CancellationToken cancellationToken = default)
         {
-            Sessions[sessionId].Ended = request.EndedAtUtc;
+            Sessions[recordingId].Ended = request.EndedAtUtc;
             return Task.CompletedTask;
         }
 
-        public Task RecordLapAsync(Guid sessionId, LapCompletedRequest request, CancellationToken cancellationToken = default)
+        public Task RecordLapAsync(Guid recordingId, LapCompletedRequest request, CancellationToken cancellationToken = default)
         {
-            Sessions[sessionId].Laps.Add(request.LapNumber);
+            Sessions[recordingId].Laps.Add(request.LapNumber);
             return Task.CompletedTask;
         }
 
-        public Task<TelemetryBatchResponse> UploadTelemetryBatchAsync<TSample>(Guid sessionId, TelemetryBatchRequest<TSample> batch, CancellationToken cancellationToken = default)
+        public Task<TelemetryBatchResponse> UploadTelemetryBatchAsync<TSample>(Guid recordingId, TelemetryBatchRequest<TSample> batch, CancellationToken cancellationToken = default)
             where TSample : class, ITelemetrySample
         {
             if (Batches == FailsAfter)
@@ -213,14 +213,14 @@ public sealed class FillCommandTests
             }
 
             Batches++;
-            Sessions[sessionId].Samples.AddRange(batch.Samples.Cast<RaceIntelligence.RaceRoom.Telemetry.RaceRoomReading>()
+            Sessions[recordingId].Samples.AddRange(batch.Samples.Cast<RaceIntelligence.RaceRoom.Telemetry.RaceRoomReading>()
                 .Select(reading => (reading.SequenceNumber, reading.Timestamp, reading.Sample.Speed)));
             return Task.FromResult(new TelemetryBatchResponse(batch.Samples.Count, 0, 0));
         }
 
-        public Task UploadTimingBatchAsync(Guid sessionId, TimingBatchRequest batch, CancellationToken cancellationToken = default)
+        public Task UploadTimingBatchAsync(Guid recordingId, TimingBatchRequest batch, CancellationToken cancellationToken = default)
         {
-            Sessions[sessionId].Timing.AddRange(batch.Snapshots.Select(snapshot => (snapshot.SnapshotNumber, snapshot.Cars[0].TrackPositionFraction)));
+            Sessions[recordingId].Timing.AddRange(batch.Snapshots.Select(snapshot => (snapshot.SnapshotNumber, snapshot.Cars[0].TrackPositionFraction)));
             return Task.CompletedTask;
         }
     }

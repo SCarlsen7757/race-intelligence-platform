@@ -28,9 +28,9 @@ public sealed class UploadTimingBatchTests(AspireAppFixture fixture)
     private async Task<Guid> SessionAsync()
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable.");
-        var session = DtoFactory.SessionCreateRequest();
-        (await fixture.PostAsync("/api/v1/sessions", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
-        return session.SessionId;
+        var session = DtoFactory.RecordingCreateRequest();
+        (await fixture.PostAsync("/api/v1/recordings", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        return session.RecordingId;
     }
 
     private Task<HttpStatusCode> PostAsync(Guid session, TimingBatchRequest? batch, string? key = null) =>
@@ -38,7 +38,7 @@ public sealed class UploadTimingBatchTests(AspireAppFixture fixture)
 
     private async Task<HttpStatusCode> PostAsync(Guid session, byte[] body, string? key = null)
     {
-        using var message = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/sessions/{session}/timing:batch")
+        using var message = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/recordings/{session}/timing:batch")
         {
             Content = new ByteArrayContent(body),
         };
@@ -73,7 +73,7 @@ public sealed class UploadTimingBatchTests(AspireAppFixture fixture)
         [
             null,
             good with { SchemaVersion = SchemaVersion.Current + 1 },
-            good with { SessionId = Guid.NewGuid() },
+            good with { RecordingId = Guid.NewGuid() },
             good with { Entries = [.. Entries, null!] },
             good with { Snapshots = [null!] },
             good with { Snapshots = [Snapshot(0) with { Cars = [null!] }] },
@@ -103,6 +103,6 @@ public sealed class UploadTimingBatchTests(AspireAppFixture fixture)
         (await PostAsync(session, batch, await fixture.AddDriverAsync())).ShouldBe(HttpStatusCode.Forbidden);
 
         var unknown = Guid.CreateVersion7();
-        (await PostAsync(unknown, batch with { SessionId = unknown })).ShouldBe(HttpStatusCode.NotFound);
+        (await PostAsync(unknown, batch with { RecordingId = unknown })).ShouldBe(HttpStatusCode.NotFound);
     }
 }

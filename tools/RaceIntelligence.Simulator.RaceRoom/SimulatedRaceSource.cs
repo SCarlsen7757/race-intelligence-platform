@@ -127,7 +127,7 @@ internal sealed class SimulatedRaceSource(SimulationOptions given, TimeSpan stan
             }
 
             State = ConnectionState.Connected;
-            yield return new SessionEnded { OccurredAtUtc = me.Now, SessionId = me.Session.SessionId };
+            yield return new SessionEnded { OccurredAtUtc = me.Now, RecordingId = me.Session.RecordingId };
             yield return new ConnectionStateChanged { OccurredAtUtc = me.Now, State = State, Reason = "the session is over" };
         }
         while (!Left() && Next());

@@ -43,18 +43,18 @@ public sealed class LiveObserverTests
         var session = SessionInfoFactory.Create();
         await _observer.OnSessionStartedAsync(session, ct);
 
-        _observer.OnSample(FakeSample.Create(session.SessionId, 0), ct);
+        _observer.OnSample(FakeSample.Create(session.RecordingId, 0), ct);
         PublishedRates.ShouldBe([LiveRate.Fast, LiveRate.Medium, LiveRate.Slow], "a new session shows everything at once");
 
-        _observer.OnSample(FakeSample.Create(session.SessionId, 1), ct);
+        _observer.OnSample(FakeSample.Create(session.RecordingId, 1), ct);
         PublishedRates.Skip(3).ShouldBe([LiveRate.Fast]);
 
         _clock.Advance(TimeSpan.FromSeconds(1));
-        _observer.OnSample(FakeSample.Create(session.SessionId, 2), ct);
+        _observer.OnSample(FakeSample.Create(session.RecordingId, 2), ct);
         PublishedRates.Skip(4).ShouldBe([LiveRate.Fast, LiveRate.Medium]);
 
         _clock.Advance(TimeSpan.FromSeconds(1));
-        _observer.OnSample(FakeSample.Create(session.SessionId, 3), ct);
+        _observer.OnSample(FakeSample.Create(session.RecordingId, 3), ct);
         PublishedRates.Skip(6).ShouldBe([LiveRate.Fast, LiveRate.Medium, LiveRate.Slow]);
     }
 
@@ -63,13 +63,13 @@ public sealed class LiveObserverTests
     {
         var ct = TestContext.Current.CancellationToken;
         var session = SessionInfoFactory.Create();
-        var sample = FakeSample.Create(session.SessionId);
+        var sample = FakeSample.Create(session.RecordingId);
 
         await _observer.OnSessionStartedAsync(session, ct);
         _observer.OnSample(sample, ct);
 
         var frame = _outbox.PublishedCarFrames[0];
-        frame.SessionId.ShouldBe(session.SessionId);
+        frame.RecordingId.ShouldBe(session.RecordingId);
         frame.SimDriverId.ShouldBe(session.SimDriverId);
         frame.CapturedAtUtc.ShouldBe(sample.Timestamp);
         Encoding.UTF8.GetString(frame.Payload.Span).ShouldBe("""{"headingDegrees":90.5}""");
@@ -86,8 +86,8 @@ public sealed class LiveObserverTests
         var session = SessionInfoFactory.Create();
 
         await _observer.OnSessionStartedAsync(session, ct);
-        await _observer.OnSessionEndedAsync(session.SessionId, Now, ct);
-        _observer.OnSample(FakeSample.Create(session.SessionId), ct);
+        await _observer.OnSessionEndedAsync(session.RecordingId, Now, ct);
+        _observer.OnSample(FakeSample.Create(session.RecordingId), ct);
 
         _outbox.PublishedCarFrames.ShouldAllBe(frame => frame.SimDriverId == null);
     }

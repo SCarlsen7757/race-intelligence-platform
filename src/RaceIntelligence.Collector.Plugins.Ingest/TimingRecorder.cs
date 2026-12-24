@@ -19,9 +19,9 @@ internal sealed class TimingRecorder(SessionInfo session)
     private int _next;
     private SessionStandings? _skipped;
 
-    public static TimingBatchRequest ToRequest(Guid sessionId, IReadOnlyCollection<SessionTiming> timing) => new(
+    public static TimingBatchRequest ToRequest(Guid recordingId, IReadOnlyCollection<SessionTiming> timing) => new(
         SchemaVersion.Current,
-        sessionId,
+        recordingId,
         [.. timing.SelectMany(part => part.Entries).DistinctBy(entry => entry.EntryNumber)],
         [.. timing.Select(part => part.Snapshot)]);
 
@@ -62,7 +62,7 @@ internal sealed class TimingRecorder(SessionInfo session)
             cars.Add(ToCar(entry.EntryNumber, driver));
         }
 
-        return new SessionTiming(session.SessionId, entries, new TimingSnapshot
+        return new SessionTiming(session.RecordingId, entries, new TimingSnapshot
         {
             SnapshotNumber = _next++,
             CapturedAtUtc = standings.CapturedAtUtc,

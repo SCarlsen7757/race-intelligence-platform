@@ -20,9 +20,9 @@ public sealed class CarConfiguration : IEntityTypeConfiguration<Car>
 
         builder.HasIndex(c => c.SimCarId).IsUnique();
 
-        builder.HasMany(c => c.Sessions)
-            .WithOne(s => s.Car)
-            .HasForeignKey(s => s.CarId)
+        builder.HasMany(c => c.Recordings)
+            .WithOne(r => r.Car)
+            .HasForeignKey(r => r.CarId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

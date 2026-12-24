@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import type { StoredSession } from '../history/contracts';
+import type { StoredRecording } from '../history/contracts';
 import type { Loss } from '../lap/losses';
 import { useSim } from '../sim/sim';
 import {
@@ -32,7 +32,7 @@ import { SetPicker } from './SetPicker';
 import { findSet, useTraceSet } from './useTraceSet';
 
 interface CompareViewProps {
-  session: StoredSession;
+  session: StoredRecording;
   compared: ComparedLaps;
   search: CompareSearch;
   /** Changes the address, so that a link shows what is on screen. What is undefined is taken out. */
@@ -73,17 +73,17 @@ export function CompareView({ session, compared, search, onSearch }: CompareView
   const shown = useTraceSet(
     set,
     track,
-    { sessionId: session.sessionId, number: lap?.number, trace: trace ?? null },
+    { recordingId: session.recordingId, number: lap?.number, trace: trace ?? null },
     {
-      sessionId: isOther ? (other?.id ?? null) : session.sessionId,
+      recordingId: isOther ? (other?.id ?? null) : session.recordingId,
       number: reference?.number,
       trace: referenceTrace,
     },
   );
 
-  const circuit = useCircuit(sim.laps, track, session.sessionId);
+  const circuit = useCircuit(sim.laps, track, session.recordingId);
   const corners = useSettledCorners(compared);
-  const found = useMoments(session.sessionId, lap?.number, search);
+  const found = useMoments(session.recordingId, lap?.number, search);
   const [cursor] = useState(() => new Cursor());
   const { delta, losses, sectors } = useDifference(sim.laps, track, trace ?? null, referenceTrace);
 

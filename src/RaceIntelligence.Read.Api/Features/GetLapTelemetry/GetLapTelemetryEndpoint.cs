@@ -11,7 +11,7 @@ internal static class GetLapTelemetryEndpoint
 
     private static async Task<IResult> GetLapTelemetryAsync(
         Guid id,
-        ISessionReader sessions,
+        IRecordingReader recordings,
         ITelemetryReader telemetry,
         CancellationToken ct,
         [FromQuery(Name = "lap")] string[]? lap = null,
@@ -33,9 +33,9 @@ internal static class GetLapTelemetryEndpoint
             return ChannelQuery.Unknown("channels", unknown);
         }
 
-        if (!await sessions.ExistsAsync(id, ct).ConfigureAwait(false))
+        if (!await recordings.ExistsAsync(id, ct).ConfigureAwait(false))
         {
-            return ProblemResults.SessionNotFound(id);
+            return ProblemResults.RecordingNotFound(id);
         }
 
         var result = await telemetry
@@ -49,13 +49,13 @@ internal static class GetLapTelemetryEndpoint
         };
     }
 
-    /// <summary>404: the session exists but recorded no telemetry for some requested lap.</summary>
-    private static IResult LapsNotFound(Guid sessionId, IReadOnlyList<int> lapNumbers) => Results.Problem(
+    /// <summary>404: the recording exists but recorded no telemetry for some requested lap.</summary>
+    private static IResult LapsNotFound(Guid recordingId, IReadOnlyList<int> lapNumbers) => Results.Problem(
         statusCode: StatusCodes.Status404NotFound,
         title: "Lap not found",
         detail: lapNumbers.Count == 1
-            ? $"Session '{sessionId}' has no telemetry for lap {lapNumbers[0]}."
-            : $"Session '{sessionId}' has no telemetry for laps {string.Join(", ", lapNumbers)}.");
+            ? $"Recording '{recordingId}' has no telemetry for lap {lapNumbers[0]}."
+            : $"Recording '{recordingId}' has no telemetry for laps {string.Join(", ", lapNumbers)}.");
 
     /// <summary>
     /// 400: the requested lap holds more samples than this endpoint will serve at once.

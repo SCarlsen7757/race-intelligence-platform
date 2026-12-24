@@ -2,17 +2,17 @@ using RaceIntelligence.Replay.RaceRoom.Playback;
 
 namespace RaceIntelligence.Replay.RaceRoom.Features.StartReplay;
 
-internal sealed record StartReplayRequest(Guid SessionId);
+internal sealed record StartReplayRequest(Guid RecordingId);
 
 internal static class StartReplayEndpoint
 {
     internal static void MapStartReplay(this RouteGroupBuilder group) => group.MapPost("/", StartReplayAsync);
 
     private static async Task<IResult> StartReplayAsync(StartReplayRequest request, Replays replays, CancellationToken ct) =>
-        await replays.PlayAsync(request.SessionId, ct).ConfigureAwait(false) switch
+        await replays.PlayAsync(request.RecordingId, ct).ConfigureAwait(false) switch
         {
             RunningReplay replay => Results.Ok(replay.Status()),
-            SessionMissing => Results.Problem(
+            RecordingMissing => Results.Problem(
                 statusCode: StatusCodes.Status404NotFound, title: "Session not found", detail: "This session is not stored."),
             NothingRecorded => Results.Problem(
                 statusCode: StatusCodes.Status422UnprocessableEntity,

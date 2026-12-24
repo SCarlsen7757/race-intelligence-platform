@@ -94,10 +94,10 @@ public class RaceRoomTelemetrySourceStateMachineTests
         var sessionStarted = await NextAsync<SessionStarted>(enumerator);
         sessionStarted.Session.TrackName.ShouldBe("Test Track");
         sessionStarted.Session.LayoutName.ShouldBe("Test Layout");
-        Guid sessionId = sessionStarted.Session.SessionId;
+        Guid recordingId = sessionStarted.Session.RecordingId;
 
         var firstSample = await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
-        firstSample.Sample.SessionId.ShouldBe(sessionId);
+        firstSample.Sample.RecordingId.ShouldBe(recordingId);
         firstSample.Sample.SequenceNumber.ShouldBe(0L);
 
         // 3. Several ticks with advancing game_simulation_ticks -> one TelemetrySampleReceived
@@ -113,7 +113,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
                 .ToBytes());
 
             var sample = await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
-            sample.Sample.SessionId.ShouldBe(sessionId);
+            sample.Sample.RecordingId.ShouldBe(recordingId);
             sample.Sample.SequenceNumber.ShouldBe((long)i);
         }
 
@@ -130,7 +130,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
         sampleWithLap.Sample.SequenceNumber.ShouldBe(4L);
 
         var lapCompleted = await NextAsync<LapCompleted>(enumerator);
-        lapCompleted.Lap.SessionId.ShouldBe(sessionId);
+        lapCompleted.Lap.RecordingId.ShouldBe(recordingId);
         lapCompleted.Lap.LapNumber.ShouldBe(1);
         lapCompleted.Lap.IsValid.ShouldBeTrue(
             "a clean on-track lap must be reported as valid -- this went unnoticed while the builder defaulted prev_lap_valid to -1 (N/A).");
@@ -151,7 +151,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
             .ToBytes());
 
         var sessionEnded = await NextAsync<SessionEnded>(enumerator);
-        sessionEnded.SessionId.ShouldBe(sessionId);
+        sessionEnded.RecordingId.ShouldBe(recordingId);
 
         var backToConnected = await NextAsync<ConnectionStateChanged>(enumerator);
         backToConnected.State.ShouldBe(ConnectionState.Connected);
@@ -183,7 +183,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
 
         await NextAsync<ConnectionStateChanged>(enumerator); // -> InSession
         var started = await NextAsync<SessionStarted>(enumerator);
-        Guid sessionId = started.Session.SessionId;
+        Guid recordingId = started.Session.RecordingId;
 
         var firstSample = await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
         firstSample.Sample.SequenceNumber.ShouldBe(0L);
@@ -216,11 +216,11 @@ public class RaceRoomTelemetrySourceStateMachineTests
             "leaving a menu must resume the suspended session, not start a new one.");
 
         var afterResume = await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
-        afterResume.Sample.SessionId.ShouldBe(sessionId, "the resumed session must keep its id.");
+        afterResume.Sample.RecordingId.ShouldBe(recordingId, "the resumed session must keep its id.");
         afterResume.Sample.SequenceNumber.ShouldBe(1L, "sequence numbering must continue across a suspension, not restart.");
 
         var lap = await NextAsync<LapCompleted>(enumerator);
-        lap.Lap.SessionId.ShouldBe(sessionId);
+        lap.Lap.RecordingId.ShouldBe(recordingId);
         lap.Lap.LapNumber.ShouldBe(3, "a lap completed while the menu was open must still be reported on resume.");
         lap.Lap.LapTime.ShouldBe(TimeSpan.FromSeconds(88.25));
     }
@@ -253,7 +253,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
 
         await NextAsync<ConnectionStateChanged>(enumerator); // -> InSession
         var started = await NextAsync<SessionStarted>(enumerator);
-        Guid sessionId = started.Session.SessionId;
+        Guid recordingId = started.Session.RecordingId;
 
         var firstSample = await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
         firstSample.Sample.SequenceNumber.ShouldBe(0L);
@@ -289,13 +289,13 @@ public class RaceRoomTelemetrySourceStateMachineTests
             "leaving a replay must resume the suspended session, not start a new one.");
 
         var afterResume = await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
-        afterResume.Sample.SessionId.ShouldBe(sessionId, "the resumed session must keep its id.");
+        afterResume.Sample.RecordingId.ShouldBe(recordingId, "the resumed session must keep its id.");
         afterResume.Sample.SequenceNumber.ShouldBe(
             1L,
             "no sample may be published while a replay is running, so numbering continues from the last live frame.");
 
         var lap = await NextAsync<LapCompleted>(enumerator);
-        lap.Lap.SessionId.ShouldBe(sessionId);
+        lap.Lap.RecordingId.ShouldBe(recordingId);
         lap.Lap.LapNumber.ShouldBe(3, "a lap completed while the replay was open must still be reported on resume.");
         lap.Lap.LapTime.ShouldBe(TimeSpan.FromSeconds(91.5));
     }
@@ -395,13 +395,13 @@ public class RaceRoomTelemetrySourceStateMachineTests
             .ToBytes());
 
         var ended = await NextAsync<SessionEnded>(enumerator);
-        ended.SessionId.ShouldBe(started.Session.SessionId);
+        ended.RecordingId.ShouldBe(started.Session.RecordingId);
 
         await NextAsync<ConnectionStateChanged>(enumerator); // -> Connected
         await NextAsync<ConnectionStateChanged>(enumerator); // -> InSession
 
         var restarted = await NextAsync<SessionStarted>(enumerator);
-        restarted.Session.SessionId.ShouldNotBe(started.Session.SessionId);
+        restarted.Session.RecordingId.ShouldNotBe(started.Session.RecordingId);
     }
 
     [Fact]
@@ -441,13 +441,13 @@ public class RaceRoomTelemetrySourceStateMachineTests
             .ToBytes());
 
         var ended = await NextAsync<SessionEnded>(enumerator);
-        ended.SessionId.ShouldBe(first.Session.SessionId);
+        ended.RecordingId.ShouldBe(first.Session.RecordingId);
 
         await NextAsync<ConnectionStateChanged>(enumerator); // -> Connected
         await NextAsync<ConnectionStateChanged>(enumerator); // -> InSession
 
         var second = await NextAsync<SessionStarted>(enumerator);
-        second.Session.SessionId.ShouldNotBe(first.Session.SessionId);
+        second.Session.RecordingId.ShouldNotBe(first.Session.RecordingId);
     }
 
     [Fact]
@@ -529,7 +529,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
         suspended.State.ShouldBe(ConnectionState.SessionSuspended);
 
         var ended = await NextAsync<SessionEnded>(enumerator);
-        ended.SessionId.ShouldBe(started.Session.SessionId);
+        ended.RecordingId.ShouldBe(started.Session.RecordingId);
 
         var connected = await NextAsync<ConnectionStateChanged>(enumerator);
         connected.State.ShouldBe(ConnectionState.Connected);
@@ -556,7 +556,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
 
         await NextAsync<ConnectionStateChanged>(enumerator); // -> InSession
         var firstSession = await NextAsync<SessionStarted>(enumerator);
-        Guid firstSessionId = firstSession.Session.SessionId;
+        Guid firstRecordingId = firstSession.Session.RecordingId;
 
         var firstSample = await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
         firstSample.Sample.SequenceNumber.ShouldBe(0L);
@@ -580,7 +580,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
             .ToBytes());
 
         var sessionEnded = await NextAsync<SessionEnded>(enumerator);
-        sessionEnded.SessionId.ShouldBe(firstSessionId);
+        sessionEnded.RecordingId.ShouldBe(firstRecordingId);
 
         var toConnected = await NextAsync<ConnectionStateChanged>(enumerator);
         toConnected.State.ShouldBe(ConnectionState.Connected);
@@ -589,10 +589,10 @@ public class RaceRoomTelemetrySourceStateMachineTests
         toInSessionAgain.State.ShouldBe(ConnectionState.InSession);
 
         var newSession = await NextAsync<SessionStarted>(enumerator);
-        newSession.Session.SessionId.ShouldNotBe(firstSessionId, "a restarted session must be assigned a brand new SessionId.");
+        newSession.Session.RecordingId.ShouldNotBe(firstRecordingId, "a restarted session must be assigned a brand new RecordingId.");
 
         var newSample = await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
-        newSample.Sample.SessionId.ShouldBe(newSession.Session.SessionId);
+        newSample.Sample.RecordingId.ShouldBe(newSession.Session.RecordingId);
         newSample.Sample.SequenceNumber.ShouldBe(0L, "sequence numbers must reset to the same base for the new session.");
     }
 
@@ -622,7 +622,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
         view.Invalidate();
 
         var sessionEnded = await NextAsync<SessionEnded>(enumerator);
-        sessionEnded.SessionId.ShouldBe(session.Session.SessionId);
+        sessionEnded.RecordingId.ShouldBe(session.Session.RecordingId);
 
         var disconnected = await NextAsync<ConnectionStateChanged>(enumerator);
         disconnected.State.ShouldBe(ConnectionState.Disconnected);
@@ -773,7 +773,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
         // The "game" now exits: the frame is never updated again, so game_simulation_ticks stays
         // pinned at 1234 while the view happily keeps serving it.
         var sessionEnded = await NextSkippingSamplesAsync<SessionEnded>(enumerator);
-        sessionEnded.SessionId.ShouldBe(session.Session.SessionId);
+        sessionEnded.RecordingId.ShouldBe(session.Session.RecordingId);
 
         var disconnected = await NextAsync<ConnectionStateChanged>(enumerator);
         disconnected.State.ShouldBe(ConnectionState.Disconnected);

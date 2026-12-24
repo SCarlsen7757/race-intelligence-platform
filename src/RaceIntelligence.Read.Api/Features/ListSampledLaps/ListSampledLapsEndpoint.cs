@@ -10,13 +10,13 @@ internal static class ListSampledLapsEndpoint
 
     private static async Task<IResult> GetSampledLapsAsync(
         Guid id,
-        ISessionReader sessions,
+        IRecordingReader recordings,
         ITelemetryReader telemetry,
         CancellationToken ct)
     {
-        if (!await sessions.ExistsAsync(id, ct).ConfigureAwait(false))
+        if (!await recordings.ExistsAsync(id, ct).ConfigureAwait(false))
         {
-            return ProblemResults.SessionNotFound(id);
+            return ProblemResults.RecordingNotFound(id);
         }
 
         // Which laps can actually be charted, which is not the same list as the session's laps —

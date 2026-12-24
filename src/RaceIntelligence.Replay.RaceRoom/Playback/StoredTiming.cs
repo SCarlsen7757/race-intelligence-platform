@@ -18,7 +18,7 @@ internal static class StoredTiming
     /// that of the snapshot before for the whole field, so that two cars never share a place.
     /// </summary>
     public static SessionStandings At(
-        Guid sessionId,
+        Guid recordingId,
         IReadOnlyDictionary<int, TimingEntry> entries,
         TimingSnapshot before,
         TimingSnapshot? after,
@@ -31,7 +31,7 @@ internal static class StoredTiming
 
         return new SessionStandings
         {
-            SessionId = sessionId,
+            RecordingId = recordingId,
             CapturedAtUtc = time,
             // Moves together with the cars. Cars that move while the game's clock stands still would
             // look like a game whose clock has stopped.

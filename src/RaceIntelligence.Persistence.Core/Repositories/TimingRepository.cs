@@ -11,11 +11,16 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
     /// <inheritdoc />
     /// <remarks>Everything is stored, or nothing is.</remarks>
     public async Task<int> WriteAsync(
-        Guid sessionId,
+        Guid recordingId,
         IReadOnlyList<TimingEntry> entries,
         IReadOnlyList<TimingSnapshot> snapshots,
         CancellationToken ct = default)
     {
+        var sessionId = await db.Recordings
+            .Where(recording => recording.Id == recordingId)
+            .Select(recording => recording.SessionId)
+            .SingleAsync(ct)
+            .ConfigureAwait(false);
         var numbers = snapshots.Select(snapshot => snapshot.SnapshotNumber).ToList();
         var storedEntries = await Of<TimingEntry>(sessionId)
             .Select(entry => entry.EntryNumber)

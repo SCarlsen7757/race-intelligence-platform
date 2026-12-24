@@ -33,15 +33,15 @@ export interface OwnLaps {
  */
 export function useOwnLaps({ session, sampledLapNumbers }: StoredSessionData): OwnLaps {
   const sim = useSim();
-  const { sessionId, layoutLengthMeters } = session;
+  const { recordingId, layoutLengthMeters } = session;
 
   return useMemo(() => {
     const track = createTrack(layoutLengthMeters);
     return {
       track,
-      loader: new LapLoader(sessionId, sampledLapNumbers, sim.laps, track, 'every'),
+      loader: new LapLoader(recordingId, sampledLapNumbers, sim.laps, track, 'every'),
     };
-  }, [sessionId, layoutLengthMeters, sampledLapNumbers, sim]);
+  }, [recordingId, layoutLengthMeters, sampledLapNumbers, sim]);
 }
 
 /**
@@ -58,7 +58,7 @@ export function useComparedLaps(
   const entries = useMemo(() => lapEntries(laps, sampledLapNumbers), [laps, sampledLapNumbers]);
   const lap = lapWithNumber(entries, search.lap) ?? defaultLap(entries);
 
-  const isOther = search.refSession !== undefined && search.refSession !== session.sessionId;
+  const isOther = search.refSession !== undefined && search.refSession !== session.recordingId;
   const answer = useReferenceSession(isOther ? search.refSession : undefined, session.layoutId);
   const other = answer === 'failed' ? null : answer;
   const referenceLaps = !isOther ? entries : (other?.laps ?? []);
@@ -76,7 +76,7 @@ export function useComparedLaps(
     firstOf: onlyCorners ? candidates : undefined,
   });
   const others = useLapTraces({
-    sessionId: other?.id ?? null,
+    recordingId: other?.id ?? null,
     recorded: other?.recorded ?? NO_LAPS,
     sim: sim.laps,
     track,

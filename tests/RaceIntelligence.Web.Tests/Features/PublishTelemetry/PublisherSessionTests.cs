@@ -375,11 +375,11 @@ public sealed class PublisherSessionTests
         var hub = new LiveHubFixture();
         var socket = new FakeLiveSocket();
         var clientId = Guid.NewGuid();
-        var sessionId = Guid.NewGuid();
+        var recordingId = Guid.NewGuid();
 
         socket.Push(LiveDtoFactory.Hello(clientId));
-        socket.Push(LiveDtoFactory.SessionFrame(sessionId, sessionType: 2));
-        socket.Push(new LiveGoodbye(sessionId, "session ended"));
+        socket.Push(LiveDtoFactory.SessionFrame(recordingId, sessionType: 2));
+        socket.Push(new LiveGoodbye(recordingId, "session ended"));
         socket.Push(LiveDtoFactory.SessionFrame(Guid.NewGuid(), sessionType: 3));
         socket.PushClose();
 
