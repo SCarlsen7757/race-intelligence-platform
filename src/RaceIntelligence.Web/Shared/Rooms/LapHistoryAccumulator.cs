@@ -194,6 +194,7 @@ internal sealed class LapHistoryAccumulator
             // longer than a lap, and then the laps it missed are recorded with their timings
             // unknown rather than silently absent. Only the newest is described by this snapshot,
             // so giving the others its numbers would attribute one lap's time to several.
+            bool? validity = completed == _highestRecorded + 1 ? _lapInProgressValid : null;
             for (int lapNumber = _highestRecorded + 1; lapNumber <= completed; lapNumber++)
             {
                 bool describedByThisSnapshot = lapNumber == completed;
@@ -202,7 +203,7 @@ internal sealed class LapHistoryAccumulator
                     lapNumber,
                     describedByThisSnapshot ? LiveTowerProjector.ToMilliseconds(driver.PreviousLapTime) : null,
                     describedByThisSnapshot ? LiveTowerProjector.ToMilliseconds(driver.PreviousSectorTimes) : [],
-                    describedByThisSnapshot ? _lapInProgressValid : null));
+                    describedByThisSnapshot ? validity : null));
             }
 
             _highestRecorded = completed;
@@ -212,21 +213,29 @@ internal sealed class LapHistoryAccumulator
 
         public bool Add(DriverLapHistory other)
         {
-            if (!_seeded || other._highestRecorded > _highestRecorded)
-            {
-                (_seeded, _highestRecorded, _lapInProgressValid) = (other._seeded, other._highestRecorded, other._lapInProgressValid);
-            }
-
             var known = _laps.ToDictionary(lap => lap.LapNumber);
             var gained = false;
-            foreach (var lap in other._laps)
+            foreach (var theirs in other._laps)
             {
-                if (!known.TryGetValue(lap.LapNumber, out var ours) || (ours.LapTimeMs is null && lap.LapTimeMs is not null))
+                var ours = known.GetValueOrDefault(theirs.LapNumber);
+                var both = ours is null ? theirs : Combine(ours, theirs);
+                if (both != ours)
                 {
-                    known[lap.LapNumber] = lap;
+                    known[theirs.LapNumber] = both;
                     gained = true;
                 }
             }
+
+            // Counted from the last lap on the list. One of them may only have begun to count at a later lap, and
+            // the next timing still has the time of that one.
+            var highest = known.Count > 0 ? known.Keys.Max() : Math.Max(_highestRecorded, other._highestRecorded);
+            if (!_seeded || highest != _highestRecorded)
+            {
+                _lapInProgressValid = other._seeded && highest == other._highestRecorded ? other._lapInProgressValid : null;
+            }
+
+            _highestRecorded = highest;
+            _seeded |= other._seeded;
 
             if (!gained)
             {
@@ -243,6 +252,16 @@ internal sealed class LapHistoryAccumulator
 
             return true;
         }
+
+        /// <summary>One lap that two have seen, with what only one of them knows.</summary>
+        private static LapRecord Combine(LapRecord ours, LapRecord theirs) => ours with
+        {
+            LapTimeMs = ours.LapTimeMs ?? theirs.LapTimeMs,
+            SectorMs = theirs.SectorMs.Count(time => time is not null) > ours.SectorMs.Count(time => time is not null)
+                ? theirs.SectorMs
+                : ours.SectorMs,
+            Valid = ours.Valid ?? theirs.Valid,
+        };
 
         /// <summary>The validity recorded against the newest lap, or null before there is one.</summary>
         public bool? LastCompletedLapValid => _laps.Count > 0 ? _laps[^1].Valid : null;

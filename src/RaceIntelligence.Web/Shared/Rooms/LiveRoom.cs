@@ -188,16 +188,16 @@ public sealed class LiveRoom
     /// <summary>
     /// Applies a standings snapshot from a publisher.
     /// </summary>
-    /// <returns>What viewers should now be sent. Empty if the publisher is unknown here.</returns>
-    public LiveRoomUpdate ApplyStandings(Guid clientId, LiveStandingsFrame frame, DateTimeOffset nowUtc)
+    /// <returns>What viewers should now be sent. Null if it is not for this room, see <see cref="PublisherOfLocked"/>.</returns>
+    public LiveRoomUpdate? ApplyStandings(LivePublisherIdentity identity, LiveStandingsFrame frame, DateTimeOffset nowUtc)
     {
         ArgumentNullException.ThrowIfNull(frame);
 
         lock (_gate)
         {
-            if (!_publishers.TryGetValue(clientId, out var state))
+            if (PublisherOfLocked(identity, frame.SessionId) is not { } state)
             {
-                return LiveRoomUpdate.None;
+                return null;
             }
 
             state.Standings = LiveStandingsContractMapper.ToCore(frame);
@@ -212,20 +212,26 @@ public sealed class LiveRoom
     /// <summary>
     /// Turns a publisher's car frame into the message for the row it belongs to.
     /// </summary>
-    /// <returns>
-    /// The message to broadcast, or <see langword="null"/> when the publisher is unknown here or
-    /// its simulator reports no identity for the car it is driving. There is then no tower row to
-    /// attach the telemetry to, and guessing one would show a race engineer another driver's car.
-    /// </returns>
-    public CarFrameMessage? ApplyCar(Guid clientId, LiveCarFrame frame, DateTimeOffset nowUtc)
+    /// <param name="identity">The connection that it came from.</param>
+    /// <param name="frame">The frame.</param>
+    /// <param name="nowUtc">When it came.</param>
+    /// <param name="message">
+    /// The message to broadcast, or <see langword="null"/> when the simulator reports no identity for
+    /// the car it is driving. There is then no tower row to attach the telemetry to, and guessing one
+    /// would show a race engineer another driver's car.
+    /// </param>
+    /// <returns>False if it is not for this room, see <see cref="PublisherOfLocked"/>.</returns>
+    public bool ApplyCar(LivePublisherIdentity identity, LiveCarFrame frame, DateTimeOffset nowUtc, out CarFrameMessage? message)
     {
         ArgumentNullException.ThrowIfNull(frame);
 
+        message = null;
+
         lock (_gate)
         {
-            if (!_publishers.TryGetValue(clientId, out var state))
+            if (PublisherOfLocked(identity, frame.SessionId) is not { } state)
             {
-                return null;
+                return false;
             }
 
             // Fast frames are not kept: the next one arrives before anybody could ask for it.
@@ -236,11 +242,25 @@ public sealed class LiveRoom
 
             _lastUpdatedAtUtc = nowUtc;
 
-            return LocalDriverKeyFor(state, frame.SimDriverId) is { } driverKey
-                ? ToMessage(driverKey, frame)
-                : null;
+            if (LocalDriverKeyFor(state, frame.SimDriverId) is { } driverKey)
+            {
+                message = ToMessage(driverKey, frame);
+            }
+
+            return true;
         }
     }
+
+    /// <summary>
+    /// Who a frame is from. Null for one from a connection that was replaced or of the session before, which can
+    /// both still be on their way, and for somebody who has gone to another room.
+    /// </summary>
+    private LivePublisherState? PublisherOfLocked(LivePublisherIdentity identity, Guid sessionId) =>
+        _publishers.TryGetValue(identity.ClientId, out var state)
+        && ReferenceEquals(state.Identity, identity)
+        && state.Session?.SessionId == sessionId
+            ? state
+            : null;
 
     /// <summary>
     /// The last medium and slow frame for a driver, for a viewer that has just focused them.
@@ -306,14 +326,6 @@ public sealed class LiveRoom
 
             _lastUpdatedAtUtc = nowUtc;
             return ObserveAndProjectLocked(nowUtc, _lapHistory.Add(laps));
-        }
-    }
-
-    internal bool Has(Guid clientId)
-    {
-        lock (_gate)
-        {
-            return _publishers.ContainsKey(clientId);
         }
     }
 

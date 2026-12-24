@@ -44,12 +44,19 @@ public sealed class LiveViewer
     private readonly Lock _switching = new();
 
     private string? _roomId;
+    private volatile bool _wasSentOn;
 
     /// <summary>The queue this viewer's send pump drains.</summary>
     public ViewerQueue Queue { get; } = new();
 
     /// <summary>The room whose timing tower this viewer is watching, if any.</summary>
     public string? RoomId => Volatile.Read(ref _roomId);
+
+    /// <summary>
+    /// Whether it watches nothing because it was just told to go to another room. What it asks for until it is
+    /// there was meant for the old one.
+    /// </summary>
+    public bool WasSentOn => _wasSentOn;
 
     /// <summary>How many drivers this viewer is currently following at full rate.</summary>
     public int FocusCount => _focusDriverKeys.Count;
@@ -76,6 +83,7 @@ public sealed class LiveViewer
         lock (_switching)
         {
             Volatile.Write(ref _roomId, roomId);
+            _wasSentOn = false;
             UnfocusAll();
             UnsubscribeAllLapHistory();
 
@@ -94,7 +102,18 @@ public sealed class LiveViewer
 
     /// <summary>Stops watching a room that has become part of another one, and says which.</summary>
     public void MoveRoom(string roomId, string movedTo) =>
-        LeaveRoom(roomId, () => Queue.OfferRoomMoved(new RoomMovedMessage(roomId, movedTo)));
+        LeaveRoom(roomId, () => SendOn(roomId, movedTo));
+
+    /// <summary>Answers a viewer that asks for a room that has become part of another one.</summary>
+    public void SendOn(string roomId, string movedTo)
+    {
+        lock (_switching)
+        {
+            WatchRoom(null);
+            _wasSentOn = true;
+            Queue.OfferRoomMoved(new RoomMovedMessage(roomId, movedTo));
+        }
+    }
 
     private void LeaveRoom(string roomId, Action say)
     {
