@@ -38,7 +38,7 @@ public sealed class CarLapsTests
     private static Result After(params (double At, DriverStanding Car)[] moments)
     {
         var (laps, visits) = (new List<TimedLap>(), new List<PitVisit>());
-        var car = new CarLaps(4, Start, laps, visits);
+        var car = new CarLaps(4, laps, visits);
         foreach (var (at, standing) in moments)
         {
             car.Add(at, Start.AddSeconds(at), standing);
@@ -61,10 +61,11 @@ public sealed class CarLapsTests
         car.Entry.Position.ShouldBe(3);
         car.Entry.CompletedLaps.ShouldBe(1);
         car.Entry.LastSeenAtUtc.ShouldBe(Start.AddSeconds(10.5));
-        car.Entry.CountedFromUtc.ShouldBe(Start);
+        car.Entry.FirstSeenAtUtc.ShouldBe(Start);
         var lap = car.Laps.ShouldHaveSingleItem();
         (lap.EntryNumber, lap.LapNumber).ShouldBe((4, 1));
         lap.CrossedAtUtc.ShouldBe(Start.AddSeconds(10.25));
+        lap.GameSeconds.ShouldBe(10.25);
         lap.Position.ShouldBe(3);
         lap.LapTimeMs.ShouldBe(90_002);
         lap.SectorTimesMs.ShouldBe([30_000, 60_000, 90_002]);
@@ -195,10 +196,9 @@ public sealed class CarLapsTests
 
         car.PitVisits.ShouldBe(
         [
-            new PitVisit { EntryNumber = 4, VisitNumber = 0, InLap = 7, OutLap = 8, Seconds = 3, Stopped = true },
-            new PitVisit { EntryNumber = 4, VisitNumber = 1, InLap = 8, OutLap = 8, Seconds = 1, Stopped = false },
+            new PitVisit { EntryNumber = 4, EnteredAtUtc = Start.AddSeconds(1), InLap = 7, OutLap = 8, Seconds = 3, Stopped = true },
+            new PitVisit { EntryNumber = 4, EnteredAtUtc = Start.AddSeconds(5), InLap = 8, OutLap = 8, Seconds = 1, Stopped = false },
         ]);
-        car.Entry.PitVisitCount.ShouldBe(2);
     }
 
     [Fact]
@@ -223,9 +223,9 @@ public sealed class CarLapsTests
             (3, On(6) with { FinishStatus = DriverFinishStatus.DidNotFinish }),
             (4, On(1) with { Position = 5 }));
 
-        (car.Entry.GridPosition, car.Entry.CompletedLaps, car.Entry.PitVisitCount).ShouldBe((5, 0, 0));
+        (car.Entry.GridPosition, car.Entry.CompletedLaps).ShouldBe((5, 0));
         car.Entry.EarlierBestLapTimeMs.ShouldBeNull();
-        car.Entry.CountedFromUtc.ShouldBe(Start.AddSeconds(4));
+        car.Entry.FirstSeenAtUtc.ShouldBe(Start.AddSeconds(4));
     }
 
     /// <summary>The standings can come ten times a second, and then one can fall between the two.</summary>

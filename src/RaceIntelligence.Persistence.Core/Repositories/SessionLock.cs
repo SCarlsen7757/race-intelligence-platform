@@ -1,31 +1,33 @@
 using Microsoft.EntityFrameworkCore;
+using RaceIntelligence.Persistence.Core.Entities;
 
 namespace RaceIntelligence.Persistence.Core.Repositories;
 
-/// <summary>Lets only one at a time write the laps and the timing of a session.</summary>
-/// <remarks>
-/// The timing reads a row before it changes it, and a lap has two writers. A collector sends one thing at a time,
-/// but a request that it has given up on can still be running.
-/// </remarks>
+/// <summary>
+/// Lets only one at a time write the laps and the timing of all sessions of one type on one track, which are those that
+/// can turn out to be the same.
+/// </summary>
 public static class SessionLock
 {
-    /// <summary>Waits for it, and holds it until the transaction ends. Read nothing that it protects before this.</summary>
-    public static Task TakeAsync(TelemetryDbContext db, Guid sessionId, CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({sessionId.ToString()}, 0))", ct);
-
-    /// <summary>Null when there is no such recording.</summary>
-    public static async Task<Guid?> TakeForRecordingAsync(TelemetryDbContext db, Guid recordingId, CancellationToken ct)
+    /// <summary>
+    /// Waits for it, and holds it until the transaction ends. Null when there is no such recording. Read nothing that
+    /// it protects before this, such as which session the recording is of.
+    /// </summary>
+    public static async Task<Recording?> TakeForRecordingAsync(TelemetryDbContext db, Guid recordingId, CancellationToken ct)
     {
-        var sessionId = await db.Recordings
+        // These stay the same when two sessions become one.
+        var kind = await db.Recordings
             .Where(recording => recording.Id == recordingId)
-            .Select(recording => (Guid?)recording.SessionId)
+            .Select(recording => new { recording.Session!.TrackLayoutId, recording.Session.SessionType })
             .SingleOrDefaultAsync(ct)
             .ConfigureAwait(false);
-        if (sessionId is { } id)
+        if (kind is null)
         {
-            await TakeAsync(db, id, ct).ConfigureAwait(false);
+            return null;
         }
 
-        return sessionId;
+        var name = $"{kind.TrackLayoutId} {(int)kind.SessionType}";
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({name}, 0))", ct).ConfigureAwait(false);
+        return await db.Recordings.AsTracking().SingleAsync(recording => recording.Id == recordingId, ct).ConfigureAwait(false);
     }
 }

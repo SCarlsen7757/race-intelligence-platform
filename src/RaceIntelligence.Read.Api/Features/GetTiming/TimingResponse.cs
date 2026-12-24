@@ -4,14 +4,14 @@ using RaceIntelligence.Core.Storage;
 namespace RaceIntelligence.Read.Api.Features.GetTiming;
 
 /// <summary>How the session went for one driver.</summary>
-/// <param name="IsLocal">Whether this is the car that the session's telemetry comes from.</param>
+/// <param name="RecordingIds">What its driver recorded. Empty for somebody without telemetry.</param>
 /// <param name="Position">The last that was reported.</param>
 /// <param name="GridPosition">Null when the car was not seen before the end of its first lap.</param>
 /// <param name="CompletedLaps">Also those from before the recording began, which are not in <paramref name="Laps"/>.</param>
 /// <param name="Laps">Those that were completed while the session was recorded, in order.</param>
 public sealed record CarTiming(
     int EntryNumber,
-    bool IsLocal,
+    IReadOnlyList<Guid> RecordingIds,
     string DisplayName,
     int? CarNumber,
     string? SimCarId,
@@ -25,10 +25,10 @@ public sealed record CarTiming(
     IReadOnlyList<PitVisitTiming> PitVisits)
 {
     /// <param name="car">What is stored of it.</param>
-    /// <param name="start">When the timing began.</param>
+    /// <param name="start">When the timing began, by the clock of the session. Null to go by that of the game.</param>
     internal static CarTiming From(TimedCar car, DateTimeOffset? start) => new(
         car.Entry.EntryNumber,
-        car.HasTelemetry,
+        car.RecordingIds,
         car.Entry.DisplayName,
         car.Entry.CarNumber,
         car.Entry.SimCarId,
@@ -40,7 +40,7 @@ public sealed record CarTiming(
         car.Entry.FinishStatus,
         [
             .. car.Laps.Select(lap => new LapTiming(
-                lap.LapNumber, (lap.CrossedAtUtc - start)?.TotalSeconds, lap.Position, lap.LapTimeMs, lap.SectorTimesMs, lap.IsValid)),
+                lap.LapNumber, start is null ? lap.GameSeconds : (lap.CrossedAtUtc - start)?.TotalSeconds, lap.Position, lap.LapTimeMs, lap.SectorTimesMs, lap.IsValid)),
         ],
         [.. car.PitVisits.Select(visit => new PitVisitTiming(visit.InLap, visit.OutLap, visit.Seconds, visit.Stopped))]);
 }

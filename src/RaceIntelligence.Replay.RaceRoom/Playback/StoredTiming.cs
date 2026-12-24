@@ -59,13 +59,13 @@ internal static class StoredTiming
             [
                 .. before.Cars
                     .Where(car => cars.ContainsKey(car.EntryNumber))
-                    .Select(car => Standing(cars[car.EntryNumber], car, later?.GetValueOrDefault(car.EntryNumber), time, share, gap)),
+                    .Select(car => Standing(cars[car.EntryNumber], car, later?.GetValueOrDefault(car.EntryNumber), share, gap)),
             ],
         };
     }
 
     private static DriverStanding Standing(
-        CarHistory car, TimingCar before, TimingCar? after, DateTimeOffset time, double share, TimeSpan? gap)
+        CarHistory car, TimingCar before, TimingCar? after, double share, TimeSpan? gap)
     {
         var place = before.TrackPositionFraction;
         var overTheLine = false;
@@ -81,7 +81,7 @@ internal static class StoredTiming
         }
 
         var lap = overTheLine ? after! : before;
-        var (last, bestMs, bestSectorsMs) = car.After(lap.CompletedLaps, time);
+        var (last, bestMs, bestSectorsMs) = car.After(lap.CompletedLaps);
         var entry = car.Entry;
         return new DriverStanding
         {

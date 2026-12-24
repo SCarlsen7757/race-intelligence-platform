@@ -127,15 +127,26 @@ same commit.
 `--pull` fetches newer base images. Without it, an old .NET image can fail the build with "Requested
 SDK version".
 
-### Add the tables for every car's timing
+### Convert a database from before 24 December 2026
 
-A RaceRoom database made before 24 December 2026 lacks them. Add them before you start the new version:
+Since then drivers who race together share a session, and a RaceRoom database from before that has other tables. Until it
+is converted, `raceroom-migrate` stops with an error and the new version does not start. Everybody has to stop recording first, and needs the new collector
+afterwards.
 
 ```bash
-docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d raceroom < tools/add-timing-tables.sql
+git pull
+docker compose build --pull
+docker compose stop raceroom-ingest raceroom-read raceroom-replay
+docker compose exec -T postgres pg_dump -U postgres -Fc raceroom > raceroom-before.dump
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d raceroom < tools/split-sessions.sql
+docker compose up -d
 ```
 
-Without them everything else is still stored, but not the timing of the other cars.
+Every session, lap and sample stays, and old links still work. The script changes everything or nothing, so after an
+error the old version can be started again. It takes seconds, because the telemetry itself is not touched.
+
+Sessions that are already stored stay apart, also when two of them were the same race. There is nothing in them to
+compare.
 
 ### Turn on replays
 
@@ -217,7 +228,7 @@ Every database has its own, and none of them can open another one:
 | Login | Used by | Can |
 |---|---|---|
 | `raceroom_owner` | The migrations | Change tables |
-| `raceroom_writer` | `raceroom-ingest` | Add and change rows, not delete them |
+| `raceroom_writer` | `raceroom-ingest` | Add and change rows. Delete only what is left over when two sessions become one, never telemetry or a recording |
 | `raceroom_reader` | `raceroom-read`, `raceroom-replay` | Only read |
 | `identity_owner`, `identity_writer` | The identity service | The same, but the writer may delete |
 

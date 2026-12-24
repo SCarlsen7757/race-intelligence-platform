@@ -16,6 +16,8 @@ public sealed class RecordingConfiguration : IEntityTypeConfiguration<Recording>
         builder.Property(r => r.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(r => r.SessionId).HasColumnName("session_id").IsRequired();
         builder.Property(r => r.EntryNumber).HasColumnName("entry_number").IsRequired();
+        builder.Property(r => r.ClockAhead).HasColumnName("clock_ahead").HasColumnType("interval").IsRequired();
+        builder.Property(r => r.LastSnapshotNumber).HasColumnName("last_snapshot_number");
 
         builder.Property(r => r.GameVersionId).HasColumnName("game_version_id").IsRequired();
         builder.Property(r => r.DriverId).HasColumnName("driver_id");

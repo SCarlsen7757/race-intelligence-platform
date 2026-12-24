@@ -15,13 +15,19 @@ internal static class GetTimingEndpoint
         ITimingReader timing,
         CancellationToken ct)
     {
-        if (!await sessions.ExistsAsync(id, ct).ConfigureAwait(false))
+        if (await sessions.FindIdAsync(id, ct).ConfigureAwait(false) is not { } sessionId)
         {
             return ProblemResults.SessionNotFound(id);
         }
 
-        var start = (await timing.ReadAsync(id, from: 0, limit: 1, ct).ConfigureAwait(false)).FirstOrDefault()?.CapturedAtUtc;
-        var cars = await timing.ListCarsAsync(id, ct).ConfigureAwait(false);
-        return Results.Ok(cars.Select(car => CarTiming.From(car, start)).ToList());
+        var cars = await timing.ListCarsAsync(sessionId, ct).ConfigureAwait(false);
+        // Only somebody who is alone can pause the game. The clocks of several games can't be compared.
+        var start = cars.Sum(car => car.RecordingIds.Count) > 1
+            ? (await timing.ReadAsync(sessionId, after: null, limit: 1, ct).ConfigureAwait(false)).FirstOrDefault()?.CapturedAtUtc
+            : null;
+        return Results.Ok(cars
+            .Where(car => !car.Entry.StartedAgain || car.RecordingIds.Count > 0)
+            .Select(car => CarTiming.From(car, start))
+            .ToList());
     }
 }

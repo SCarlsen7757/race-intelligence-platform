@@ -64,7 +64,19 @@ public sealed class DatabaseLoginTests : IAsyncLifetime
         written.Inserted.ShouldBe(5);
         (await new RaceRoomRecordingWriter(writer).UpdateAsync(recordingId, new RecordingUpdate(DateTimeOffset.UtcNow), CancellationToken.None))
             .ShouldBeTrue();
-        await ShouldBeRefusedAsync("writer", "DELETE FROM recordings");
+        foreach (var table in new[] { "recordings", "recording_entries", "telemetry_samples", "timing_cars", "drivers", "tracks" })
+        {
+            await ShouldBeRefusedAsync("writer", $"DELETE FROM {table}");
+        }
+
+        // What is left over when two sessions become one.
+        foreach (var table in new[] { "laps", "pit_visits", "timing_snapshots", "session_entries", "sessions" })
+        {
+            await using var delete = source.CreateCommand($"DELETE FROM {table} WHERE false");
+            await delete.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+            await ShouldBeRefusedAsync("reader", $"DELETE FROM {table}");
+        }
+
         await ShouldBeRefusedAsync("writer", "DROP TABLE sessions");
 
         await using var reader = Context("reader");

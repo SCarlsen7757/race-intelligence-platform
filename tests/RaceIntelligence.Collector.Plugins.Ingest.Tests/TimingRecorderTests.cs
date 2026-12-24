@@ -285,7 +285,7 @@ public sealed class TimingRecorderTests
             FinishStatus = DriverFinishStatus.DidNotFinish,
             EarlierBestLapTimeMs = 3001.5f,
             EarlierBestSectorTimesMs = [null, 7003.5f],
-            CountedFromUtc = Start.AddSeconds(12.5),
+            FirstSeenAtUtc = Start.AddSeconds(12.5),
         });
         timing.Snapshot.ShouldBeEquivalentTo(new TimingSnapshot
         {

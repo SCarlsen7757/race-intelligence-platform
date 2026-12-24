@@ -1,0 +1,344 @@
+using System.Globalization;
+using Microsoft.EntityFrameworkCore;
+using RaceIntelligence.Core.Capabilities;
+using RaceIntelligence.Core.Sessions;
+using RaceIntelligence.Core.Storage;
+using RaceIntelligence.Persistence.Core.Repositories;
+using RaceIntelligence.Persistence.RaceRoom.Repositories;
+using RaceIntelligence.Persistence.RaceRoom.Tests.Support;
+using Shouldly;
+
+namespace RaceIntelligence.Persistence.RaceRoom.Tests;
+
+/// <summary>Several drivers record one race, and it is stored once.</summary>
+[Collection(PostgresCollection.Name)]
+public sealed class JoinedSessionTests(PostgresFixture fixture)
+{
+    private const double LapSeconds = 20;
+    private static readonly DateTimeOffset Noon = new(2026, 12, 24, 12, 0, 0, TimeSpan.Zero);
+    private static readonly string[] Drivers = ["Anna", "Bo", "Carl", "Computer"];
+
+    /// <summary>What one driver's collector sees of the race. All of them are in it from the beginning to the end.</summary>
+    /// <param name="Ahead">How far its clock is ahead, in seconds.</param>
+    /// <param name="Phase">How long after a round moment it looks, in seconds.</param>
+    private sealed record View(string Driver, Guid Id, double Ahead = 0, double Phase = 0, double From = 0, double To = 100, bool SeesStops = true)
+    {
+        private DateTimeOffset At(double seconds) => Noon.AddSeconds(seconds + Ahead);
+
+        /// <summary>The own car first, and the others in an order that is not the same for everybody.</summary>
+        private string[] Order => [Driver, .. Drivers.Where(name => name != Driver).OrderBy(name => (name[0] * 7 + Driver[0]) % 5)];
+
+        /// <summary>Everything, in parts of so many seconds.</summary>
+        public List<TimingBatch> Batches(double seconds = 10)
+        {
+            List<TimingBatch> batches = [];
+            for (var (from, number) = (From, 0); from < To; from += seconds)
+            {
+                var moments = Enumerable.Range(0, (int)(Math.Min(seconds, To - from) * 2)).Select(half => from + half * 0.5 + Phase).ToList();
+                var cars = Order.Select((name, index) => (Name: name, Number: index)).ToList();
+                batches.Add(new TimingBatch(
+                    [.. cars.Select(car => new SessionEntry
+                    {
+                        EntryNumber = car.Number,
+                        DisplayName = car.Name,
+                        SimCarId = "car",
+                        CarNumber = 1,
+                        FirstSeenAtUtc = At(From + Phase),
+                        LastSeenAtUtc = At(moments[^1]),
+                        GridPosition = From > 0 ? null : 1 + Array.IndexOf(Drivers, car.Name),
+                        CompletedLaps = LapsAt(car.Name, moments[^1]),
+                    })],
+                    [.. moments.Select(moment => new TimingSnapshot
+                    {
+                        SnapshotNumber = number++,
+                        CapturedAtUtc = At(moment),
+                        // Tells whose it is, and which car.
+                        SecondsRemaining = moment,
+                        SimulationTime = moment - From,
+                        Cars = [.. cars.Select(car => new TimingCar
+                        {
+                            EntryNumber = car.Number, Position = 1 + Array.IndexOf(Drivers, car.Name), CompletedLaps = LapsAt(car.Name, moment),
+                        })],
+                    })],
+                    [.. cars.SelectMany(car => Enumerable.Range(1, 4)
+                        .Where(lap => Crossing(car.Name, lap) > moments[0] - 0.5 && Crossing(car.Name, lap) <= moments[^1])
+                        .Select(lap => new TimedLap
+                        {
+                            EntryNumber = car.Number,
+                            LapNumber = lap,
+                            CrossedAtUtc = At(Crossing(car.Name, lap)),
+                            LapTimeMs = (float)LapSeconds * 1000,
+                            // Each of them is told about another sector.
+                            SectorTimesMs = Driver == "Bo" ? [1000, null, null] : Driver == "Carl" ? [null, 2000, null] : [],
+                            GameSeconds = Crossing(car.Name, lap) - From,
+                        }))],
+                    [.. cars.Where(car => car.Name == "Carl" && from <= 45 && 45 < from + seconds)
+                        .Select(car => new PitVisit { EntryNumber = car.Number, EnteredAtUtc = At(45 + Phase), InLap = 3, OutLap = 3, Seconds = 5 + Phase, Stopped = SeesStops })]));
+            }
+
+            return batches;
+        }
+
+        private static double Crossing(string name, int lap) => lap * LapSeconds + Array.IndexOf(Drivers, name) * 1.5;
+
+        private static int LapsAt(string name, double moment) => Enumerable.Range(1, 4).Count(lap => Crossing(name, lap) <= moment);
+    }
+
+    /// <summary>Three who begin after each other. The clock of the first is not the one that is ahead.</summary>
+    private static async Task<View[]> ThreeAsync(RaceRoomDbContext db, string track) =>
+    [
+        await StartAsync(db, track, new View("Anna", default, Ahead: 2, SeesStops: false)),
+        await StartAsync(db, track, new View("Bo", default, Ahead: -3, Phase: 0.2)),
+        await StartAsync(db, track, new View("Carl", default, Ahead: 6, Phase: 0.4, From: 30)),
+    ];
+
+    private static async Task<View> StartAsync(RaceRoomDbContext db, string track, View view)
+    {
+        // Two in the same millisecond have no order.
+        await Task.Delay(2, TestContext.Current.CancellationToken);
+        var started = view with { Id = Guid.CreateVersion7() };
+        var created = await new RaceRoomRecordingWriter(db).CreateAsync(
+            new SessionInfo
+            {
+                RecordingId = started.Id,
+                GameVersion = SampleFactory.UniqueGameVersion(),
+                Capabilities = SimCapabilities.None,
+                TrackName = track,
+                LayoutName = "Grand Prix",
+                SessionType = SessionType.Race,
+                SessionIteration = 1,
+                StartedAtUtc = Noon.AddSeconds(view.From + view.Ahead),
+                PlayerName = view.Driver,
+            },
+            schemaVersion: 1, new RecordingUploader(Guid.CreateVersion7(), DriverMismatch: false), TestContext.Current.CancellationToken);
+        created.Value.ShouldBeOfType<RecordingCreated>();
+        return started;
+    }
+
+    private async Task SendAsync(View view, params IEnumerable<TimingBatch> batches)
+    {
+        await using var db = fixture.CreateContext();
+        foreach (var batch in batches)
+        {
+            await new TimingRepository(db).WriteAsync(view.Id, batch, TestContext.Current.CancellationToken);
+            db.ChangeTracker.Clear();
+        }
+    }
+
+    private async Task DriveAsync(View view, int lap)
+    {
+        await using var db = fixture.CreateContext();
+        await new LapWriter(db).UpsertAsync(
+            new LapInfo { RecordingId = view.Id, LapNumber = lap, LapTime = TimeSpan.FromSeconds(LapSeconds + lap), IsValid = true },
+            TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>Everything that is stored of a race, with names in place of numbers and ids.</summary>
+    private static async Task<string> DescribeAsync(RaceRoomDbContext db, View[] views)
+    {
+        db.ChangeTracker.Clear();
+        var ct = TestContext.Current.CancellationToken;
+        var sessions = await db.Recordings.Where(recording => views.Select(view => view.Id).Contains(recording.Id))
+            .Select(recording => recording.SessionId).Distinct().ToListAsync(ct);
+        List<string> lines = [];
+        string Name(Guid? id) => views.SingleOrDefault(view => view.Id == id)?.Driver ?? "nobody";
+        string Clock(DateTimeOffset? at) => at is { } time ? Math.Round((time - Noon).TotalSeconds, 3).ToString(CultureInfo.InvariantCulture) : "-";
+        foreach (var session in sessions.Order())
+        {
+            lines.Add($"session of {Name(session)}");
+            var cars = await new TimingRepository(db).ListCarsAsync(session, ct);
+            var names = cars.ToDictionary(car => car.Entry.EntryNumber, car => car.Entry.DisplayName);
+            lines.AddRange(cars.OrderBy(car => car.Entry.DisplayName).SelectMany(car => (string[])
+            [
+                $"{car.Entry.DisplayName} grid {car.Entry.GridPosition} laps {car.Entry.CompletedLaps} from {Clock(car.Entry.FirstSeenAtUtc)} to {Clock(car.Entry.LastSeenAtUtc)} by {string.Join(',', car.RecordingIds.Select(id => Name(id)))}",
+                .. car.Laps.Select(lap => $"  lap {lap.LapNumber} at {Clock(lap.CrossedAtUtc)} in {lap.LapTimeMs} {string.Join('/', lap.SectorTimesMs)} valid {lap.IsValid}"),
+                .. car.PitVisits.Select(visit => $"  pits {visit.InLap} at {Clock(visit.EnteredAtUtc)} for {visit.Seconds} stopped {visit.Stopped}"),
+            ]));
+            lines.AddRange((await db.Laps.Where(lap => lap.SessionId == session).ToListAsync(ct))
+                .Select(lap => $"{names[lap.EntryNumber]} {lap.LapNumber} timed by {Name(lap.TimedBy)} driven by {Name(lap.RecordingId)}").Order());
+            lines.AddRange((await db.Recordings.Where(recording => recording.SessionId == session).OrderBy(recording => recording.Id).ToListAsync(ct))
+                .Select(recording => $"{Name(recording.Id)} is {names[recording.EntryNumber]}, ahead {Math.Round(recording.ClockAhead.TotalSeconds, 3)}"));
+            lines.AddRange((await new TimingRepository(db).ReadAsync(session, after: null, limit: 1_000, ct))
+                .Select(snapshot => $"at {Clock(snapshot.CapturedAtUtc)} seen at {snapshot.SecondsRemaining}: "
+                    + string.Join(", ", snapshot.Cars.OrderBy(car => car.Position).Select(car => $"{names[car.EntryNumber]} {car.CompletedLaps}"))));
+        }
+
+        return string.Join('\n', lines);
+    }
+
+    /// <summary>In every order that three can upload in: one after the other, and all at once.</summary>
+    [Fact]
+    public async Task Whoever_uploads_first_the_same_is_stored()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        await using var db = fixture.CreateContext();
+        int[][] orders = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+        List<string> stored = [];
+
+        foreach (var order in orders)
+        {
+            var views = await ThreeAsync(db, SampleFactory.Unique("track"));
+            foreach (var view in order.Select(index => views[index]))
+            {
+                await DriveAsync(view, 2);
+                await SendAsync(view, view.Batches());
+                await DriveAsync(view, 3);
+            }
+
+            stored.Add(await DescribeAsync(db, views));
+        }
+
+        var together = await ThreeAsync(db, SampleFactory.Unique("track"));
+        await Task.WhenAll(together.Select(async view =>
+        {
+            foreach (var batch in view.Batches(seconds: 5))
+            {
+                await SendAsync(view, batch);
+            }
+
+            await DriveAsync(view, 2);
+            await DriveAsync(view, 3);
+        }));
+        stored.Add(await DescribeAsync(db, together));
+
+        stored.ShouldAllBe(one => one == stored[0]);
+        var lines = stored[0].Split('\n');
+        lines.Count(line => line.StartsWith("session", StringComparison.Ordinal)).ShouldBe(1);
+        lines.ShouldContain("session of Anna");
+        lines.ShouldContain("Bo is Bo, ahead -5");
+        lines.ShouldContain("Carl is Carl, ahead 4");
+        lines.ShouldContain("Computer 1 timed by Anna driven by nobody");
+        lines.ShouldContain("Bo 2 timed by Anna driven by Bo");
+        lines.ShouldContain("  lap 2 at 43.5 in 22000 1000/2000/ valid True", "the sectors are from Bo and Carl, and the clock is Anna's");
+        lines.Where(line => line.StartsWith("  pits", StringComparison.Ordinal)).ShouldBe(["  pits 3 at 47.4 for 5.4 stopped True"], "Carl saw the most of it");
+        // All of them are Anna's, who sees the whole race.
+        lines.Where(line => line.StartsWith("at ", StringComparison.Ordinal)).ShouldAllBe(line => line.Contains(".5 seen") || !line.Contains(".5:"));
+        lines.Count(line => line.StartsWith("at ", StringComparison.Ordinal)).ShouldBe(200);
+    }
+
+    [Fact]
+    public async Task When_the_first_one_stops_the_timing_goes_on_with_another()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = fixture.CreateContext();
+        var track = SampleFactory.Unique("track");
+        var anna = await StartAsync(db, track, new View("Anna", default));
+        var bo = await StartAsync(db, track, new View("Bo", default, Ahead: 4, Phase: 0.2));
+        var late = anna.Batches();
+
+        await SendAsync(anna, late[..6]);
+        await SendAsync(bo, bo.Batches());
+        await SendAsync(anna, late[7..]);
+
+        var snapshots = await new TimingRepository(db).ReadAsync(anna.Id, after: null, limit: 1_000, ct);
+        var apart = snapshots.Zip(snapshots.Skip(1), (one, next) => (next.CapturedAtUtc - one.CapturedAtUtc).TotalSeconds).ToList();
+        apart.ShouldAllBe(seconds => seconds > 0 && seconds < 1.5, "nothing is missing, and no moment is there twice");
+        snapshots.Where(snapshot => snapshot.CapturedAtUtc > Noon.AddSeconds(61) && snapshot.CapturedAtUtc < Noon.AddSeconds(69))
+            .ShouldAllBe(snapshot => snapshot.CapturedAtUtc.Millisecond % 500 == 200);
+        snapshots.ShouldAllBe(snapshot => snapshot.SimulationTime == null, "each game has its own");
+        // In pages the same.
+        var paged = new List<TimingSnapshot>();
+        while (await new TimingRepository(db).ReadAsync(anna.Id, paged.LastOrDefault()?.CapturedAtUtc, limit: 7, ct) is { Count: > 0 } page)
+        {
+            paged.AddRange(page);
+        }
+
+        paged.Select(snapshot => snapshot.CapturedAtUtc).ShouldBe(snapshots.Select(snapshot => snapshot.CapturedAtUtc));
+    }
+
+    /// <summary>Anna has two laps in common with each of the others, which is not enough, and four with both of them together.</summary>
+    [Fact]
+    public async Task Two_that_become_one_can_be_what_a_third_was_waiting_for()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        await using var db = fixture.CreateContext();
+        var views = await ThreeAsync(db, SampleFactory.Unique("track"));
+        views = [views[0], views[1] with { Phase = 0 }, views[2] with { Phase = 0, From = 0 }];
+        var parts = views.Select(view => view.Batches(seconds: 3)).ToList();
+
+        await SendAsync(views[0], parts[0][13], parts[0][14]);
+        await SendAsync(views[1], parts[1][14], parts[1][20], parts[1][21]);
+        (await DescribeAsync(db, views[..2])).ShouldContain("session of Bo");
+        await SendAsync(views[2], parts[2][13], parts[2][20], parts[2][21]);
+
+        (await DescribeAsync(db, views)).Split('\n').Where(line => line.StartsWith("session", StringComparison.Ordinal)).ShouldBe(["session of Anna"]);
+    }
+
+    [Fact]
+    public async Task Somebody_who_comes_back_is_the_same_driver_with_two_recordings()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = fixture.CreateContext();
+        var track = SampleFactory.Unique("track");
+        var anna = await StartAsync(db, track, new View("Anna", default, To: 45));
+        var bo = await StartAsync(db, track, new View("Bo", default, Ahead: 1, Phase: 0.2));
+        var again = await StartAsync(db, track, new View("Anna", default, From: 55));
+        await DriveAsync(anna, 1);
+        await DriveAsync(again, 3);
+        // Counted again after coming back, and the first recording has the telemetry of it.
+        await DriveAsync(again, 1);
+        await SendAsync(anna, anna.Batches());
+        await SendAsync(again, again.Batches());
+        await SendAsync(bo, bo.Batches());
+
+        var cars = await new TimingRepository(db).ListCarsAsync(anna.Id, ct);
+
+        var one = cars.Single(car => car.RecordingIds.Contains(anna.Id));
+        one.Entry.DisplayName.ShouldBe("Anna");
+        one.Laps.Select(lap => lap.LapNumber).ShouldBe([1, 2, 3, 4]);
+        var driven = await db.Laps.Where(lap => lap.SessionId == anna.Id && lap.RecordingId != null)
+            .Select(lap => new { lap.LapNumber, lap.RecordingId }).ToListAsync(ct);
+        driven.ShouldContain(lap => lap.LapNumber == 1 && lap.RecordingId == anna.Id);
+        driven.ShouldContain(lap => lap.LapNumber == 3 && lap.RecordingId == again.Id);
+    }
+
+    [Fact]
+    public async Task Every_id_still_finds_the_session_and_what_comes_later_goes_there()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = fixture.CreateContext();
+        var views = await ThreeAsync(db, SampleFactory.Unique("track"));
+        foreach (var view in views.Reverse())
+        {
+            await SendAsync(view, view.Batches());
+        }
+
+        foreach (var view in views)
+        {
+            (await new SessionReadRepository(db).FindIdAsync(view.Id, ct)).ShouldBe(views[0].Id);
+        }
+
+        (await new SessionReadRepository(db).FindIdAsync(Guid.CreateVersion7(), ct)).ShouldBeNull();
+        // The same again changes nothing.
+        var before = await DescribeAsync(db, views);
+        await SendAsync(views[1], views[1].Batches());
+        (await DescribeAsync(db, views)).ShouldBe(before);
+
+        await DriveAsync(views[2], 4);
+        var lap = await db.Laps.SingleAsync(lap => lap.RecordingId == views[2].Id, ct);
+        (lap.SessionId, lap.LapNumber).ShouldBe((views[0].Id, 4));
+        (await db.SessionEntries.SingleAsync(entry => EF.Property<Guid>(entry, TimingRepository.SessionId) == views[0].Id && entry.EntryNumber == lap.EntryNumber, ct))
+            .DisplayName.ShouldBe("Carl");
+    }
+
+    [Fact]
+    public async Task The_same_people_on_another_track_are_not_joined()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        await using var db = fixture.CreateContext();
+        View[] views =
+        [
+            await StartAsync(db, SampleFactory.Unique("track"), new View("Anna", default)),
+            await StartAsync(db, SampleFactory.Unique("track"), new View("Bo", default)),
+        ];
+        foreach (var view in views)
+        {
+            await SendAsync(view, view.Batches());
+        }
+
+        (await DescribeAsync(db, views)).Split('\n').Count(line => line.StartsWith("session", StringComparison.Ordinal)).ShouldBe(2);
+    }
+}

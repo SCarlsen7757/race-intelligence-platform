@@ -30,6 +30,7 @@ internal enum Purpose
     RunPause,
     Delay,
     Moment,
+    Clock,
 }
 
 /// <summary>

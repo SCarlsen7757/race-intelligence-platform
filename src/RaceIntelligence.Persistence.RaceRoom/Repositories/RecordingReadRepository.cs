@@ -93,6 +93,7 @@ public sealed class RecordingReadRepository(RaceRoomDbContext db) : IRecordingRe
         RecordingId = r.Id,
         SessionId = r.SessionId,
         EntryNumber = r.EntryNumber,
+        ClockAhead = r.ClockAhead,
         StartedAtUtc = r.StartedAt,
         EndedAtUtc = r.EndedAt,
         DriverName = r.Driver == null ? null : r.Driver.DisplayName,

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using RaceIntelligence.Core.Storage;
+using RaceIntelligence.Persistence.Core.Entities;
 using RaceIntelligence.Persistence.Core.Repositories;
 
 namespace RaceIntelligence.Persistence.RaceRoom.Configurations;
@@ -13,9 +14,10 @@ public sealed class TimingCarConfiguration : IEntityTypeConfiguration<TimingCar>
     {
         builder.ToTable("timing_cars");
 
-        builder.Property<Guid>(TimingRepository.SessionId).HasColumnName("session_id");
+        builder.Property<Guid>(TimingRepository.RecordingId).HasColumnName("recording_id");
         builder.Property<int>(SnapshotNumber).HasColumnName("snapshot_number");
-        builder.Property(t => t.EntryNumber).HasColumnName("entry_number");
+        // The collector's own number. Translating it here would mean writing all of these again when two sessions join.
+        builder.Property(t => t.EntryNumber).HasColumnName("recorded_number");
         builder.Property(t => t.Position).HasColumnName("position");
         builder.Property(t => t.PositionInClass).HasColumnName("position_in_class");
         builder.Property(t => t.CompletedLaps).HasColumnName("completed_laps");
@@ -33,9 +35,9 @@ public sealed class TimingCarConfiguration : IEntityTypeConfiguration<TimingCar>
         builder.Property(t => t.FinishStatus).HasColumnName("finish_status").HasColumnType("smallint");
         builder.Property(t => t.PenaltyCount).HasColumnName("penalty_count");
 
-        builder.HasKey(TimingRepository.SessionId, SnapshotNumber, nameof(TimingCar.EntryNumber));
-        builder.HasOne<SessionEntry>().WithMany()
-            .HasForeignKey(TimingRepository.SessionId, nameof(TimingCar.EntryNumber))
+        builder.HasKey(TimingRepository.RecordingId, SnapshotNumber, nameof(TimingCar.EntryNumber));
+        builder.HasOne<RecordingEntry>().WithMany()
+            .HasForeignKey(TimingRepository.RecordingId, nameof(TimingCar.EntryNumber))
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

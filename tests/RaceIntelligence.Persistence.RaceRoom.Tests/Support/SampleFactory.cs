@@ -59,9 +59,14 @@ internal static class SampleFactory
         var car = new SessionEntry { EntryNumber = entry, DisplayName = $"Driver {entry}" };
         db.Entry(car).Property(TimingRepository.SessionId).CurrentValue = sessionId.Value;
         db.Add(car);
+        var id = Guid.CreateVersion7();
+        db.Add(new Core.Entities.RecordingEntry
+        {
+            RecordingId = id, RecordedNumber = SessionEntry.Own, SessionId = sessionId.Value, EntryNumber = entry,
+        });
         var recording = new Core.Entities.Recording
         {
-            Id = Guid.CreateVersion7(),
+            Id = id,
             SessionId = sessionId.Value,
             EntryNumber = entry,
             GameVersionId = version.Id,

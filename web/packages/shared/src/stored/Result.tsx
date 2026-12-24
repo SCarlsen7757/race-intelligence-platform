@@ -2,7 +2,7 @@ import { formatFinishStatus, formatLapTime, NOT_REPORTED } from '../format/forma
 import { isBest } from '../race/BestSectors';
 import { ClassMark } from '../race/ClassMark';
 import { least } from '../race/least';
-import { behindWinner, type CarReport } from './raceReport';
+import { behindWinner, hasTelemetry, type CarReport } from './raceReport';
 import { useStoredRace } from './session';
 
 /** Where everybody finished, how far behind, and where they started. */
@@ -54,8 +54,8 @@ export function Result() {
               )}
               <th scope="row" className="timing__text timing__driver">
                 <button type="button" aria-pressed={chosen}>
-                  {car.isLocal ? <b>{car.displayName}</b> : car.displayName}
-                  {car.isLocal && <span className="visually-hidden">, with telemetry</span>}
+                  {hasTelemetry(car) ? <b>{car.displayName}</b> : car.displayName}
+                  {hasTelemetry(car) && <span className="visually-hidden">, with telemetry</span>}
                 </button>
               </th>
               <td>{i === 0 ? '' : behind(cars[0]!, car)}</td>

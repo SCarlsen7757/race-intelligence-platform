@@ -36,6 +36,8 @@ public sealed class LapWriter(RaceRoomDbContext db) : ILapWriter
             ON CONFLICT (session_id, entry_number, lap_number) DO UPDATE SET
                 recording_id = EXCLUDED.recording_id, lap_time = coalesce(EXCLUDED.lap_time, laps.lap_time),
                 fuel_used = EXCLUDED.fuel_used, is_valid = EXCLUDED.is_valid
+                -- Somebody who comes back does not take the laps of their own earlier recording.
+                WHERE laps.recording_id IS NULL OR laps.recording_id = EXCLUDED.recording_id
             """, ct).ConfigureAwait(false);
 
         await transaction.CommitAsync(ct).ConfigureAwait(false);

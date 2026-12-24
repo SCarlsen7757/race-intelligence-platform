@@ -1,6 +1,9 @@
 namespace RaceIntelligence.Core.Storage;
 
-/// <summary>Stores the timing of every car in a session.</summary>
+/// <summary>
+/// Stores the timing of every car in a session. When it shows that somebody else has recorded the same session, the
+/// two become one.
+/// </summary>
 public interface ITimingWriter
 {
     /// <summary>Skips what is already stored, so a batch may be sent again.</summary>

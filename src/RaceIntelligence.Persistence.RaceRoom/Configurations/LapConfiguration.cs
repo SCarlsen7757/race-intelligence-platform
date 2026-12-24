@@ -28,6 +28,8 @@ public sealed class LapConfiguration : IEntityTypeConfiguration<Lap>
         builder.Property(l => l.IsValid).HasColumnName("is_valid");
         builder.Property(l => l.Position).HasColumnName("position");
         builder.Property(l => l.CrossedAt).HasColumnName("crossed_at");
+        builder.Property(l => l.GameSeconds).HasColumnName("game_seconds");
+        builder.Property(l => l.TimedBy).HasColumnName("timed_by");
 
         builder.HasOne<SessionEntry>().WithMany()
             .HasForeignKey(nameof(Lap.SessionId), nameof(Lap.EntryNumber))

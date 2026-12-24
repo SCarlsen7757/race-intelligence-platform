@@ -30,6 +30,9 @@ internal static class FillCommand
     private const int SamplesInABatch = 5_000;
     private const int TimingInABatch = 60;
 
+    /// <summary>In seconds. Two drivers can differ by twice as much.</summary>
+    private const double MostClockError = 10;
+
     public static async Task<int> RunAsync(string[] args)
     {
         using var stop = new CancellationTokenSource();
@@ -96,23 +99,25 @@ internal static class FillCommand
                 var race = weekend.Race;
                 var began = start + TimeSpan.FromSeconds(weekend.Began);
                 var uploads = options.Slots
-                    .Select(slot => new Upload(client, new DriverView(simulation, race, slot, RecordingIdOf(simulation, race.Kind, slot, began), began)))
+                    .Select(slot =>
+                    {
+                        // Nobody's computer has the right time, and it is as wrong in every session of the weekend.
+                        var now = began + TimeSpan.FromSeconds(new Draw(simulation.Seed).Between(-MostClockError, MostClockError, Purpose.Clock, slot));
+                        return new Upload(client, new DriverView(simulation, race, slot, RecordingIdOf(simulation, race.Kind, slot, now), now), race);
+                    })
                     .ToList();
                 foreach (var upload in uploads)
                 {
                     await upload.StartAsync(cancellationToken).ConfigureAwait(false);
                 }
 
-                var nextStandings = race.Time;
                 var on = true;
                 while (on)
                 {
                     on = weekend.Advance();
-                    var standings = race.Time >= nextStandings;
-                    nextStandings += standings ? TimingRecorder.Interval.TotalSeconds : 0;
                     foreach (var upload in uploads)
                     {
-                        await upload.AdvanceAsync(standings, cancellationToken).ConfigureAwait(false);
+                        await upload.AdvanceAsync(cancellationToken).ConfigureAwait(false);
                     }
                 }
 
@@ -146,8 +151,9 @@ internal static class FillCommand
     }
 
     /// <summary>What one driver's collector would have stored of the race.</summary>
-    private sealed class Upload(IIngestClient client, DriverView view)
+    private sealed class Upload(IIngestClient client, DriverView view, Race race)
     {
+        private double _nextStandings = race.Time + view.Moment * TimingRecorder.Interval.TotalSeconds;
         private readonly Guid _id = view.Session.RecordingId;
         private readonly TimingRecorder _recorder = new(view.Session);
         private readonly List<RaceRoomReading> _samples = [with(SamplesInABatch)];
@@ -160,7 +166,7 @@ internal static class FillCommand
         public Task StartAsync(CancellationToken ct) =>
             client.CreateRecordingAsync(CollectorRequestMapper.ToRecordingCreateRequest(view.Session), ct);
 
-        public async Task AdvanceAsync(bool standings, CancellationToken ct)
+        public async Task AdvanceAsync(CancellationToken ct)
         {
             view.Advance();
             while (view.NextSample() is { } sample)
@@ -179,7 +185,13 @@ internal static class FillCommand
                 await client.RecordLapAsync(_id, CollectorRequestMapper.ToLapCompletedRequest(lap), ct).ConfigureAwait(false);
             }
 
-            if (standings && _recorder.Add(view.Standings()) is { } timing)
+            if (race.Time < _nextStandings)
+            {
+                return;
+            }
+
+            _nextStandings += TimingRecorder.Interval.TotalSeconds;
+            if (_recorder.Add(view.Standings()) is { } timing)
             {
                 _timing.Add(timing);
                 if (_timing.Count >= TimingInABatch)

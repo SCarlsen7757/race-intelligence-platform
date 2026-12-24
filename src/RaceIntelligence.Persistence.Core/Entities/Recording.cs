@@ -29,6 +29,15 @@ public sealed class Recording
     /// <summary>The car that its telemetry comes from, as <see cref="RaceIntelligence.Core.Storage.SessionEntry.EntryNumber"/>.</summary>
     public int EntryNumber { get; set; }
 
+    /// <summary>
+    /// How far the clock of this computer is ahead of that of the session, which is the clock of its first recording.
+    /// Nothing that belongs to the recording is changed for it, so telemetry has to be compared with this in mind.
+    /// </summary>
+    public TimeSpan ClockAhead { get; set; }
+
+    /// <summary>The last timing that was received, whether it was stored or somebody else already had that moment.</summary>
+    public int? LastSnapshotNumber { get; set; }
+
     /// <summary>The exact game build / telemetry API version / connector version that produced this recording.</summary>
     public Guid GameVersionId { get; set; }
 

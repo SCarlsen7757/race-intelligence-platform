@@ -28,9 +28,9 @@ internal sealed class TimingRecorder(SessionInfo session)
     /// <summary>Everybody who was seen since the last timing.</summary>
     private readonly HashSet<int> _seen = [];
     private readonly SessionTime _time = new();
-    private DateTimeOffset? _start;
     private double? _last;
     private int _next;
+    private int _nextNumber = SessionEntry.Own + 1;
     private TimingSnapshot? _newest;
     private TimingSnapshot? _skipped;
 
@@ -113,7 +113,6 @@ internal sealed class TimingRecorder(SessionInfo session)
     /// <summary>Works out what happened since the last standings. The snapshot gets its number when it is stored.</summary>
     private TimingSnapshot Follow(SessionStandings standings)
     {
-        _start ??= standings.CapturedAtUtc;
         _time.MoveTo(standings.CapturedAtUtc, Finite(standings.SimulationTime));
         var cars = new List<TimingCar>(standings.Drivers.Count);
         var here = new HashSet<int>(standings.Drivers.Count);
@@ -128,7 +127,7 @@ internal sealed class TimingRecorder(SessionInfo session)
 
             if (!_cars.TryGetValue(number, out var car))
             {
-                _cars[number] = car = new CarLaps(number, _start.Value, _laps, _visits);
+                _cars[number] = car = new CarLaps(number, _laps, _visits);
             }
 
             car.Add(_time.Seconds, standings.CapturedAtUtc, driver);
@@ -168,12 +167,18 @@ internal sealed class TimingRecorder(SessionInfo session)
         object key = own ? OwnCar
             : driver.SimDriverId is { } id ? (id, driver.SimCarId)
             : (driver.SlotId, driver.DisplayName, driver.SimCarId);
-        if (!_numbers.TryGetValue(key, out var number))
+        if (_numbers.TryGetValue(key, out var number))
         {
-            _numbers[key] = number = _numbers.Count;
+            if (own || driver.CompletedLaps != 0 || !_cars.TryGetValue(number, out var car) || !(car.Entry.CompletedLaps > 0))
+            {
+                return number;
+            }
+
+            car.Replace();
+            _seen.Add(number);
         }
 
-        return number;
+        return _numbers[key] = _nextNumber++;
     }
 
     private static TimingCar ToCar(int entryNumber, DriverStanding driver) => new()

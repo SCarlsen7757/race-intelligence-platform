@@ -153,7 +153,7 @@ internal sealed partial class Replays(
         try
         {
             await publisher.StartAsync(ct).ConfigureAwait(false);
-            var recording = new Recording(recorded, Samples(replay.RecordingId), Timing(recorded.Session.SessionId));
+            var recording = new Recording(recorded, Samples(replay.RecordingId), Timing(recorded.Session));
             await new Player(recording, replay.Playhead, outbox, live, clock)
                 .RunAsync(() => clock.GetUtcNow() - replay.LastWatched < _options.StopsAfter, ct)
                 .ConfigureAwait(false);
@@ -184,12 +184,14 @@ internal sealed partial class Replays(
         },
         sample => sample.Timestamp);
 
-    private AheadReader<TimingSnapshot> Timing(Guid sessionId) => new(
+    /// <summary>In the time of the recording, which is that of its telemetry.</summary>
+    private AheadReader<TimingSnapshot> Timing(StoredRecording recording) => new(
         async (after, ct) =>
         {
             using var scope = scopes.CreateScope();
-            return await scope.ServiceProvider.GetRequiredService<ITimingReader>()
-                .ReadAsync(sessionId, after?.SnapshotNumber + 1 ?? 0, SnapshotsPerPage, ct).ConfigureAwait(false);
+            var snapshots = await scope.ServiceProvider.GetRequiredService<ITimingReader>()
+                .ReadAsync(recording.SessionId, after?.CapturedAtUtc - recording.ClockAhead, SnapshotsPerPage, ct).ConfigureAwait(false);
+            return [.. snapshots.Select(snapshot => snapshot with { CapturedAtUtc = snapshot.CapturedAtUtc + recording.ClockAhead })];
         },
         snapshot => snapshot.CapturedAtUtc);
 

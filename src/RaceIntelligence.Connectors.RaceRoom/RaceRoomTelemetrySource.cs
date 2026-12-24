@@ -436,7 +436,8 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     /// <summary>Connected -&gt; InSession: begin tracking a new session and emit its first sample.</summary>
     private void StartSession(List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now, in R3ESharedRaw raw)
     {
-        _run.RecordingId = Guid.NewGuid();
+        // Begins with the time, so the recording with the lowest id is the first of a session.
+        _run.RecordingId = Guid.CreateVersion7(now);
         _run.CurrentKey = SessionKey.Of(in raw);
         _run.LastCompletedLaps = raw.CompletedLaps;
         _run.LastTicks = raw.Player.GameSimulationTicks;

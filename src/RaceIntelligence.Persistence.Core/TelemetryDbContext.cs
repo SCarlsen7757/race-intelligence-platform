@@ -53,7 +53,9 @@ public abstract class TelemetryDbContext(DbContextOptions options) : DbContext(o
 
     public DbSet<Lap> Laps => Set<Lap>();
 
-    // The timing of every car is stored in the shape it is uploaded in. Its session is a shadow
+    public DbSet<RecordingEntry> RecordingEntries => Set<RecordingEntry>();
+
+    // The timing of every car is stored in the shape it is uploaded in. Its session or recording is a shadow
     // property, because a batch names that once.
     public DbSet<SessionEntry> SessionEntries => Set<SessionEntry>();
 

@@ -1,4 +1,6 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Persistence.Core.Entities;
 
@@ -6,49 +8,113 @@ namespace RaceIntelligence.Persistence.Core.Repositories;
 
 public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITimingReader
 {
-    /// <summary>The property that ties all timing to its session. The types themselves do not have it.</summary>
+    /// <summary>The property that ties the cars and their pit visits to their session. The types themselves do not have it.</summary>
     public const string SessionId = nameof(SessionId);
+
+    /// <summary>The same for a snapshot and its recording.</summary>
+    public const string RecordingId = nameof(RecordingId);
+
+    /// <summary>Two snapshots that are closer than this are of the same moment. They are taken twice a second.</summary>
+    private static readonly TimeSpan SameMoment = TimeSpan.FromSeconds(0.75);
+
+    /// <summary>Two visits of one car that begin closer together than this are the same, seen by two.</summary>
+    private static readonly TimeSpan SameVisit = TimeSpan.FromSeconds(5);
 
     /// <inheritdoc />
     /// <remarks>Everything is stored, or nothing is.</remarks>
     public async Task<int> WriteAsync(Guid recordingId, TimingBatch batch, CancellationToken ct = default)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
-        var sessionId = await SessionLock.TakeForRecordingAsync(db, recordingId, ct).ConfigureAwait(false)
+        var recording = await SessionLock.TakeForRecordingAsync(db, recordingId, ct).ConfigureAwait(false)
             ?? throw new InvalidOperationException($"There is no recording {recordingId}.");
-        var numbers = batch.Snapshots.Select(snapshot => snapshot.SnapshotNumber).ToList();
-        var storedSnapshots = await Of<TimingSnapshot>(sessionId)
-            .Where(snapshot => numbers.Contains(snapshot.SnapshotNumber))
-            .Select(snapshot => snapshot.SnapshotNumber)
-            .ToHashSetAsync(ct)
-            .ConfigureAwait(false);
-        var added = batch.Snapshots.Where(snapshot => storedSnapshots.Add(snapshot.SnapshotNumber)).ToList();
+        // A collector sends them in order, and the same again until it has an answer.
+        var added = batch.Snapshots.Where(snapshot => !(snapshot.SnapshotNumber <= recording.LastSnapshotNumber)).ToList();
         if (added.Count == 0)
         {
-            // Sent before, and so was all that came with it. By now the entries can be newer than these.
             return 0;
         }
 
-        foreach (var snapshot in added)
+        recording.LastSnapshotNumber = added.Max(snapshot => snapshot.SnapshotNumber);
+        var laps = batch.Laps.Select(lap => lap with { CrossedAtUtc = lap.CrossedAtUtc - recording.ClockAhead }).ToList();
+        var numbers = await PutEntriesAsync(recording, [.. batch.Entries.Select(entry => Earlier(entry, recording.ClockAhead))], laps, ct)
+            .ConfigureAwait(false);
+        await PutLapsAsync(
+            recording.SessionId, [.. laps.Select(lap => db.Entry(ToLap(recording, numbers[lap.EntryNumber], lap)).CurrentValues)], ct)
+            .ConfigureAwait(false);
+        await PutPitVisitsAsync(
+            recording.SessionId,
+            [.. batch.PitVisits.Select(visit => visit with
+            {
+                EntryNumber = numbers[visit.EntryNumber], EnteredAtUtc = visit.EnteredAtUtc - recording.ClockAhead,
+            })],
+            ct).ConfigureAwait(false);
+        foreach (var snapshot in await WithoutKnownAsync(recording, added, ct).ConfigureAwait(false))
         {
-            Add(sessionId, snapshot);
+            db.Entry(snapshot).Property(RecordingId).CurrentValue = recordingId;
+            db.Add(snapshot);
         }
 
-        await PutEntriesAsync(sessionId, batch.Entries, ct).ConfigureAwait(false);
-        await PutLapsAsync(sessionId, batch.Laps, ct).ConfigureAwait(false);
-        await PutPitVisitsAsync(sessionId, batch.PitVisits, ct).ConfigureAwait(false);
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        if (batch.Laps.Count == 0 || !await JoinOthersAsync(recording.SessionId, ct).ConfigureAwait(false))
+        {
+            var times = added.Select(snapshot => snapshot.CapturedAtUtc - recording.ClockAhead).ToList();
+            await DeleteKnownSnapshotsAsync(recording.SessionId, times.Min(), times.Max(), ct).ConfigureAwait(false);
+        }
+
         await transaction.CommitAsync(ct).ConfigureAwait(false);
         return added.Count;
     }
 
-    private async Task PutEntriesAsync(Guid sessionId, IReadOnlyList<SessionEntry> entries, CancellationToken ct)
+    /// <summary>Stores the cars, and returns which car of the session each number of this collector means.</summary>
+    private async Task<Dictionary<int, int>> PutEntriesAsync(
+        Recording recording, IReadOnlyList<SessionEntry> entries, IReadOnlyList<TimedLap> laps, CancellationToken ct)
     {
-        var stored = await Of<SessionEntry>(sessionId).AsTracking()
-            .ToDictionaryAsync(entry => entry.EntryNumber, ct).ConfigureAwait(false);
-        foreach (var entry in entries)
+        var numbers = await db.RecordingEntries.AsNoTracking()
+            .Where(entry => entry.RecordingId == recording.Id)
+            .ToDictionaryAsync(entry => entry.RecordedNumber, entry => entry.EntryNumber, ct)
+            .ConfigureAwait(false);
+        var stored = await StoredEntriesAsync(recording.SessionId, ct).ConfigureAwait(false);
+        var unknown = entries.Where(entry => !numbers.ContainsKey(entry.EntryNumber)).ToList();
+        if (unknown.Count > 0)
         {
-            Put(sessionId, stored, entry.EntryNumber, entry);
+            // Of the only one who records, a new number is always a new car.
+            var shared = await db.Recordings.AnyAsync(other => other.SessionId == recording.SessionId && other.Id != recording.Id, ct).ConfigureAwait(false);
+            var cars = shared ? await ListCarsAsync(recording.SessionId, ct).ConfigureAwait(false) : [];
+            foreach (var entry in unknown)
+            {
+                var car = new TimedCar(entry, [], [.. laps.Where(lap => lap.EntryNumber == entry.EntryNumber)], []);
+                var number = SessionJoin.FindSame(car, cars.Where(other => !numbers.ContainsValue(other.Entry.EntryNumber)))?.Entry.EntryNumber
+                    ?? stored.Keys.DefaultIfEmpty(-1).Max() + 1;
+                numbers[entry.EntryNumber] = number;
+                db.RecordingEntries.Add(new RecordingEntry
+                {
+                    RecordingId = recording.Id, RecordedNumber = entry.EntryNumber, SessionId = recording.SessionId, EntryNumber = number,
+                });
+                Put(recording.SessionId, stored, entry with { EntryNumber = number });
+            }
+        }
+
+        foreach (var entry in entries.Except(unknown))
+        {
+            Put(recording.SessionId, stored, entry with { EntryNumber = numbers[entry.EntryNumber] });
+        }
+
+        return numbers;
+    }
+
+    private Task<Dictionary<int, SessionEntry>> StoredEntriesAsync(Guid sessionId, CancellationToken ct) =>
+        Of<SessionEntry>(sessionId).AsTracking().ToDictionaryAsync(entry => entry.EntryNumber, ct);
+
+    private void Put(Guid sessionId, Dictionary<int, SessionEntry> stored, SessionEntry entry)
+    {
+        if (stored.TryGetValue(entry.EntryNumber, out var row))
+        {
+            db.Entry(row).CurrentValues.SetValues(SessionJoin.Merge(row, entry));
+        }
+        else
+        {
+            Add(sessionId, entry);
+            stored[entry.EntryNumber] = entry;
         }
     }
 
@@ -60,63 +126,251 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
         }
 
         var numbers = visits.Select(visit => visit.EntryNumber).ToList();
-        var stored = await Of<PitVisit>(sessionId).AsTracking()
+        var stored = await Of<PitVisit>(sessionId)
             .Where(visit => numbers.Contains(visit.EntryNumber))
-            .ToDictionaryAsync(visit => (visit.EntryNumber, visit.VisitNumber), ct).ConfigureAwait(false);
+            .ToListAsync(ct).ConfigureAwait(false);
         foreach (var visit in visits)
         {
-            // A driver who starts again counts from zero again.
-            Put(sessionId, stored, (visit.EntryNumber, visit.VisitNumber), visit);
+            var known = stored.Find(other => other.EntryNumber == visit.EntryNumber && (other.EnteredAtUtc - visit.EnteredAtUtc).Duration() < SameVisit);
+            if (known is not null)
+            {
+                // Whoever saw the most of it, and not whoever uploads first.
+                if (Seen(visit).CompareTo(Seen(known)) <= 0)
+                {
+                    continue;
+                }
+
+                db.Entry(known).Property(SessionId).CurrentValue = sessionId;
+                db.Remove(known);
+                stored.Remove(known);
+            }
+
+            Add(sessionId, visit);
+            stored.Add(visit);
         }
+
+        static (bool, double, DateTimeOffset) Seen(PitVisit visit) => (visit.Stopped, visit.Seconds, visit.EnteredAtUtc);
     }
 
-    private async Task PutLapsAsync(Guid sessionId, IReadOnlyList<TimedLap> laps, CancellationToken ct)
+    /// <param name="laps">With all their columns, also those that only one simulator has.</param>
+    private async Task PutLapsAsync(Guid sessionId, IReadOnlyList<PropertyValues> laps, CancellationToken ct)
     {
         if (laps.Count == 0)
         {
             return;
         }
 
-        var entries = laps.Select(lap => lap.EntryNumber).ToList();
-        var numbers = laps.Select(lap => lap.LapNumber).ToList();
-        var stored = await db.Laps
+        var entries = laps.Select(lap => lap.GetValue<int>(nameof(Lap.EntryNumber))).Distinct().ToList();
+        var numbers = laps.Select(lap => lap.GetValue<int>(nameof(Lap.LapNumber))).Distinct().ToList();
+        var stored = await db.Laps.AsTracking()
             .Where(lap => lap.SessionId == sessionId && entries.Contains(lap.EntryNumber) && numbers.Contains(lap.LapNumber))
             .ToDictionaryAsync(lap => (lap.EntryNumber, lap.LapNumber), ct)
             .ConfigureAwait(false);
         foreach (var lap in laps)
         {
-            var key = (lap.EntryNumber, lap.LapNumber);
-            if (!stored.TryGetValue(key, out var row))
+            var key = (lap.GetValue<int>(nameof(Lap.EntryNumber)), lap.GetValue<int>(nameof(Lap.LapNumber)));
+            if (stored.TryGetValue(key, out var row))
             {
-                stored[key] = row = new Lap { SessionId = sessionId, EntryNumber = lap.EntryNumber, LapNumber = lap.LapNumber };
+                Complete(row, lap);
+            }
+            else
+            {
+                row = new Lap();
+                db.Entry(row).CurrentValues.SetValues(lap);
                 db.Laps.Add(row);
+                stored[key] = row;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Puts two reports of one lap together. The driver's own collector knows the time best, and the earliest
+    /// recording the rest. Something that is known is never replaced by nothing.
+    /// </summary>
+    private void Complete(Lap row, PropertyValues lap)
+    {
+        var isEarlier = lap.GetValue<Guid?>(nameof(Lap.TimedBy)) is { } timedBy && !(row.TimedBy?.CompareTo(timedBy) <= 0);
+        var isBetter = row.RecordingId is null && (isEarlier || lap.GetValue<Guid?>(nameof(Lap.RecordingId)) is not null);
+        FillIn(db.Entry(row).CurrentValues, lap, name => name is nameof(Lap.LapTime) or nameof(Lap.IsValid) ? isBetter : isEarlier);
+    }
+
+    private static void FillIn(PropertyValues row, PropertyValues other, Func<string, bool> prefersOther)
+    {
+        foreach (var property in row.Properties)
+        {
+            var (first, second) = prefersOther(property.Name) ? (other[property], row[property]) : (row[property], other[property]);
+            // Of the sectors each can know others, and an empty list is nothing known.
+            row[property] = (first, second) is (float?[] some, float?[] others)
+                ? Enumerable.Range(0, Math.Max(some.Length, others.Length))
+                    .Select(i => some.ElementAtOrDefault(i) ?? others.ElementAtOrDefault(i)).ToArray()
+                : first ?? second;
+        }
+    }
+
+    private static Lap ToLap(Recording recording, int entryNumber, TimedLap lap) => new()
+    {
+        SessionId = recording.SessionId,
+        EntryNumber = entryNumber,
+        LapNumber = lap.LapNumber,
+        LapTime = lap.LapTimeMs is { } milliseconds ? TimeSpan.FromMilliseconds(milliseconds) : null,
+        SectorTimesMs = lap.SectorTimesMs,
+        IsValid = lap.IsValid,
+        Position = lap.Position,
+        CrossedAt = lap.CrossedAtUtc,
+        GameSeconds = lap.GameSeconds,
+        TimedBy = recording.Id,
+    };
+
+    /// <summary>Leaves out the moments that an earlier recording of the session has.</summary>
+    private async Task<IEnumerable<TimingSnapshot>> WithoutKnownAsync(Recording recording, List<TimingSnapshot> snapshots, CancellationToken ct)
+    {
+        var (from, to) = (snapshots.Min(snapshot => snapshot.CapturedAtUtc) - SameMoment, snapshots.Max(snapshot => snapshot.CapturedAtUtc) + SameMoment);
+        List<DateTimeOffset> known = [];
+        foreach (var other in await db.Recordings.AsNoTracking()
+            .Where(other => other.SessionId == recording.SessionId && other.Id.CompareTo(recording.Id) < 0)
+            .ToListAsync(ct).ConfigureAwait(false))
+        {
+            var ahead = other.ClockAhead - recording.ClockAhead;
+            var (first, last) = (from + ahead, to + ahead);
+            var times = await db.TimingSnapshots
+                .Where(snapshot => EF.Property<Guid>(snapshot, RecordingId) == other.Id && snapshot.CapturedAtUtc >= first && snapshot.CapturedAtUtc <= last)
+                .Select(snapshot => snapshot.CapturedAtUtc)
+                .ToListAsync(ct).ConfigureAwait(false);
+            known.AddRange(times.Select(time => time - ahead));
+        }
+
+        return snapshots.Where(snapshot => !known.Exists(time => (time - snapshot.CapturedAtUtc).Duration() <= SameMoment));
+    }
+
+    /// <summary>
+    /// Every moment is stored once, from the earliest recording that has it. So the result is the same whoever uploads first.
+    /// </summary>
+    private Task DeleteKnownSnapshotsAsync(Guid sessionId, DateTimeOffset from, DateTimeOffset to, CancellationToken ct) =>
+        db.Database.ExecuteSqlAsync($"""
+            DELETE FROM timing_snapshots snapshot
+            USING recordings recording
+            WHERE recording.session_id = {sessionId} AND snapshot.recording_id = recording.id
+              AND snapshot.captured_at_utc BETWEEN {from}::timestamptz + recording.clock_ahead - {SameMoment}::interval
+                                               AND {to}::timestamptz + recording.clock_ahead + {SameMoment}::interval
+              AND EXISTS (
+                SELECT FROM recordings earlier
+                JOIN timing_snapshots known ON known.recording_id = earlier.id
+                WHERE earlier.session_id = {sessionId} AND earlier.id < recording.id
+                  AND known.captured_at_utc BETWEEN snapshot.captured_at_utc - recording.clock_ahead + earlier.clock_ahead - {SameMoment}::interval
+                                                AND snapshot.captured_at_utc - recording.clock_ahead + earlier.clock_ahead + {SameMoment}::interval)
+            """, ct);
+
+    /// <summary>Looks for others who have recorded this session too. Whoever uploads last finds the others.</summary>
+    private async Task<bool> JoinOthersAsync(Guid sessionId, CancellationToken ct)
+    {
+        var session = await db.Sessions.AsNoTracking().SingleAsync(session => session.Id == sessionId, ct).ConfigureAwait(false);
+        var off = TimeSpan.FromSeconds(SessionJoin.MostClockDifference);
+        var first = await Of<SessionEntry>(sessionId).MinAsync(entry => entry.FirstSeenAtUtc, ct).ConfigureAwait(false) - off;
+        var last = await Of<SessionEntry>(sessionId).MaxAsync(entry => entry.LastSeenAtUtc, ct).ConfigureAwait(false) + off;
+        var candidates = await db.Sessions.AsNoTracking()
+            .Where(other => other.Id != sessionId && other.TrackLayoutId != null && other.TrackLayoutId == session.TrackLayoutId
+                && other.SessionType == session.SessionType
+                && (other.Iteration == null || session.Iteration == null || other.Iteration == session.Iteration)
+                && db.SessionEntries.Any(entry => EF.Property<Guid>(entry, SessionId) == other.Id && entry.LastSeenAtUtc >= first && entry.FirstSeenAtUtc <= last))
+            .Select(other => other.Id)
+            .ToListAsync(ct).ConfigureAwait(false);
+        if (candidates.Count == 0)
+        {
+            return false;
+        }
+
+        var cars = await ListCarsAsync(sessionId, ct).ConfigureAwait(false);
+        foreach (var other in candidates)
+        {
+            var others = await ListCarsAsync(other, ct).ConfigureAwait(false);
+            if (SessionJoin.ClockDifference(others, cars) is not { } ahead)
+            {
+                continue;
             }
 
-            var time = lap.LapTimeMs is { } milliseconds ? TimeSpan.FromMilliseconds(milliseconds) : (TimeSpan?)null;
-            row.Position = lap.Position;
-            row.CrossedAt = lap.CrossedAtUtc;
-            row.SectorTimesMs = lap.SectorTimesMs;
-
-            // The driver's own collector knows better.
-            row.LapTime = row.RecordingId is null ? time : row.LapTime ?? time;
-            row.IsValid = row.RecordingId is null ? lap.IsValid : row.IsValid;
+            var (into, from, by) = sessionId.CompareTo(other) < 0 ? (sessionId, other, ahead) : (other, sessionId, -ahead);
+            await JoinAsync(into, from, by, ct).ConfigureAwait(false);
+            // The two know more together, so one that was not certain before can be now.
+            await JoinOthersAsync(into, ct).ConfigureAwait(false);
+            return true;
         }
+
+        return false;
     }
 
-    private void Put<TKey, T>(Guid sessionId, Dictionary<TKey, T> stored, TKey key, T value)
-        where TKey : notnull
-        where T : class
+    /// <summary>Moves everything of one session to another, which began earlier.</summary>
+    /// <param name="into">The session that stays.</param>
+    /// <param name="from">The one that goes.</param>
+    /// <param name="ahead">How far its clock is ahead of the other one.</param>
+    private async Task JoinAsync(Guid into, Guid from, TimeSpan ahead, CancellationToken ct)
     {
-        if (stored.TryGetValue(key, out var row))
+        db.ChangeTracker.Clear();
+        var cars = (await ListCarsAsync(into, ct).ConfigureAwait(false)).ToList();
+        var stored = await StoredEntriesAsync(into, ct).ConfigureAwait(false);
+        var laps = await db.Laps.AsTracking().Where(lap => lap.SessionId == from).ToListAsync(ct).ConfigureAwait(false);
+        var recorded = (await db.Laps.Where(lap => lap.SessionId == into && lap.RecordingId != null)
+            .Select(lap => new { lap.EntryNumber, lap.LapNumber }).ToListAsync(ct).ConfigureAwait(false))
+            .ToLookup(lap => lap.EntryNumber, lap => lap.LapNumber);
+        var numbers = new Dictionary<int, int>();
+        var lapsOf = laps.ToLookup(lap => lap.EntryNumber);
+        var others = (await Of<SessionEntry>(from).ToListAsync(ct).ConfigureAwait(false)).Select(entry => new TimedCar(
+            Earlier(entry, ahead), [], [.. lapsOf[entry.EntryNumber].Select(ToTimedLap).Select(lap => lap with { CrossedAtUtc = lap.CrossedAtUtc - ahead })], []));
+        foreach (var car in others.ToList().OrderByDescending(car => SessionJoin.Evidence(car, cars)).ThenBy(car => car.Entry.EntryNumber).ToList())
         {
-            db.Entry(row).CurrentValues.SetValues(value);
+            var own = lapsOf[car.Entry.EntryNumber].ToList();
+            // A lap can only have the telemetry of one recording, so two that have one cannot become the same.
+            var same = SessionJoin.FindSame(car, cars.Where(other => !own.Exists(lap =>
+                lap.RecordingId is not null && recorded[other.Entry.EntryNumber].Contains(lap.LapNumber))));
+            var number = same?.Entry.EntryNumber ?? stored.Keys.DefaultIfEmpty(-1).Max() + 1;
+            cars.RemoveAll(other => other.Entry.EntryNumber == number);
+            numbers[car.Entry.EntryNumber] = number;
+            Put(into, stored, car.Entry with { EntryNumber = number });
         }
-        else
+
+        await PutLapsAsync(into, [.. laps.Select(Moved)], ct).ConfigureAwait(false);
+        await PutPitVisitsAsync(
+            into,
+            [.. (await Of<PitVisit>(from).ToListAsync(ct).ConfigureAwait(false))
+                .Select(visit => visit with { EntryNumber = numbers[visit.EntryNumber], EnteredAtUtc = visit.EnteredAtUtc - ahead })],
+            ct).ConfigureAwait(false);
+        foreach (var recording in await db.Recordings.AsTracking().Where(recording => recording.SessionId == from).ToListAsync(ct).ConfigureAwait(false))
         {
-            Add(sessionId, value);
-            stored[key] = value;
+            recording.SessionId = into;
+            recording.EntryNumber = numbers[recording.EntryNumber];
+            recording.ClockAhead += ahead;
+        }
+
+        foreach (var entry in await db.RecordingEntries.AsTracking().Where(entry => entry.SessionId == from).ToListAsync(ct).ConfigureAwait(false))
+        {
+            entry.SessionId = into;
+            entry.EntryNumber = numbers[entry.EntryNumber];
+        }
+
+        var sessions = await db.Sessions.AsTracking().Where(session => session.Id == into || session.Id == from).ToDictionaryAsync(session => session.Id, ct)
+            .ConfigureAwait(false);
+        FillIn(db.Entry(sessions[into]).CurrentValues, db.Entry(sessions[from]).CurrentValues, _ => false);
+        await db.SaveChangesAsync(ct).ConfigureAwait(false);
+
+        await db.Laps.Where(lap => lap.SessionId == from).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await Of<PitVisit>(from).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await Of<SessionEntry>(from).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await db.Sessions.Where(session => session.Id == from).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        db.ChangeTracker.Clear();
+        await DeleteKnownSnapshotsAsync(into, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddYears(1000), ct).ConfigureAwait(false);
+
+        PropertyValues Moved(Lap lap)
+        {
+            var values = db.Entry(lap).CurrentValues.Clone();
+            values[nameof(Lap.SessionId)] = into;
+            values[nameof(Lap.EntryNumber)] = numbers[lap.EntryNumber];
+            values[nameof(Lap.CrossedAt)] = lap.CrossedAt - ahead;
+            return values;
         }
     }
+
+    /// <summary>What a clock shows that is this much behind.</summary>
+    private static SessionEntry Earlier(SessionEntry entry, TimeSpan by) =>
+        entry with { FirstSeenAtUtc = entry.FirstSeenAtUtc - by, LastSeenAtUtc = entry.LastSeenAtUtc - by };
 
     private void Add<T>(Guid sessionId, T value)
         where T : class
@@ -132,10 +386,11 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
             .OrderBy(entry => entry.EntryNumber)
             .ToListAsync(ct)
             .ConfigureAwait(false);
-        var recorded = await db.Recordings
+        var recordings = await db.Recordings
             .Where(recording => recording.SessionId == sessionId)
-            .Select(recording => recording.EntryNumber)
-            .ToHashSetAsync(ct)
+            .OrderBy(recording => recording.Id)
+            .Select(recording => new { recording.EntryNumber, recording.Id })
+            .ToListAsync(ct)
             .ConfigureAwait(false);
         var laps = await db.Laps.AsNoTracking()
             .Where(lap => lap.SessionId == sessionId)
@@ -143,19 +398,17 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
             .ToListAsync(ct)
             .ConfigureAwait(false);
         var visits = await Of<PitVisit>(sessionId)
-            .OrderBy(visit => visit.VisitNumber)
+            .OrderBy(visit => visit.EnteredAtUtc)
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
-        var lapsOf = laps.ToLookup(lap => lap.EntryNumber);
+        var recordingsOf = recordings.ToLookup(recording => recording.EntryNumber, recording => recording.Id);
+        var lapsOf = laps.ToLookup(lap => lap.EntryNumber, ToTimedLap);
         var visitsOf = visits.ToLookup(visit => visit.EntryNumber);
         return
         [
             .. entries.Select(entry => new TimedCar(
-                entry,
-                recorded.Contains(entry.EntryNumber),
-                [.. lapsOf[entry.EntryNumber].Where(lap => lap.LapNumber <= entry.CompletedLaps).Select(ToTimedLap)],
-                [.. visitsOf[entry.EntryNumber].Where(visit => visit.VisitNumber < entry.PitVisitCount)])),
+                entry, [.. recordingsOf[entry.EntryNumber]], [.. lapsOf[entry.EntryNumber]], [.. visitsOf[entry.EntryNumber]])),
         ];
     }
 
@@ -168,17 +421,46 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
         LapTimeMs = (float?)lap.LapTime?.TotalMilliseconds,
         SectorTimesMs = lap.SectorTimesMs,
         IsValid = lap.IsValid,
+        GameSeconds = lap.GameSeconds,
     };
 
     public async Task<IReadOnlyList<TimingSnapshot>> ReadAsync(
-        Guid sessionId, int from, int limit, CancellationToken ct = default) =>
-        await Of<TimingSnapshot>(sessionId)
-            .Where(snapshot => snapshot.SnapshotNumber >= from)
-            .OrderBy(snapshot => snapshot.SnapshotNumber)
+        Guid sessionId, DateTimeOffset? after, int limit, CancellationToken ct = default)
+    {
+        // One moment for all of it. The session can become part of another one in between.
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct).ConfigureAwait(false);
+        var alone = await db.Recordings.CountAsync(recording => recording.SessionId == sessionId, ct).ConfigureAwait(false) <= 1;
+        var rows = await db.TimingSnapshots.AsNoTracking()
+            .Include(snapshot => snapshot.Cars)
+            .Join(
+                db.Recordings.Where(recording => recording.SessionId == sessionId),
+                snapshot => EF.Property<Guid>(snapshot, RecordingId),
+                recording => recording.Id,
+                (snapshot, recording) => new { Snapshot = snapshot, recording.Id, At = snapshot.CapturedAtUtc - recording.ClockAhead })
+            .Where(row => after == null || row.At > after)
+            .OrderBy(row => row.At)
             .Take(limit)
-            .Include(snapshot => snapshot.Cars.OrderBy(car => car.EntryNumber))
             .ToListAsync(ct)
             .ConfigureAwait(false);
+        var numbers = await db.RecordingEntries.AsNoTracking()
+            .Where(entry => entry.SessionId == sessionId)
+            .ToDictionaryAsync(entry => (entry.RecordingId, entry.RecordedNumber), entry => entry.EntryNumber, ct)
+            .ConfigureAwait(false);
+        return
+        [
+            .. rows.Select(row => row.Snapshot with
+            {
+                CapturedAtUtc = row.At,
+                SimulationTime = alone ? row.Snapshot.SimulationTime : null,
+                Cars =
+                [
+                    .. row.Snapshot.Cars
+                        .Select(car => car with { EntryNumber = numbers[(row.Id, car.EntryNumber)] })
+                        .OrderBy(car => car.EntryNumber),
+                ],
+            }),
+        ];
+    }
 
     private IQueryable<T> Of<T>(Guid sessionId)
         where T : class =>
