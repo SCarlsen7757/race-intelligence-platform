@@ -167,7 +167,8 @@ public partial class _20260820174838_InitialCreate : Migration
                 pit_visit_count = table.Column<int>(type: "integer", nullable: false),
                 finish_status = table.Column<short>(type: "smallint", nullable: false),
                 earlier_best_lap_time_ms = table.Column<float>(type: "real", nullable: true),
-                earlier_best_sector_times_ms = table.Column<float?[]>(type: "real[]", nullable: false)
+                earlier_best_sector_times_ms = table.Column<float?[]>(type: "real[]", nullable: false),
+                counted_from_utc = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
             },
             constraints: table =>
             {

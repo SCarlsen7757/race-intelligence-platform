@@ -74,7 +74,7 @@ internal sealed class TimingRecorder(SessionInfo session)
             }
         }
 
-        return _skipped is { } snapshot ? ToTiming(snapshot) : null;
+        return _skipped is { } snapshot ? ToTiming(snapshot) with { IsLast = true } : null;
     }
 
     /// <summary>For a timing that could not be sent. A lap is only worked out once, so it then goes with the next.</summary>
@@ -89,6 +89,7 @@ internal sealed class TimingRecorder(SessionInfo session)
     private SessionTiming ToTiming(TimingSnapshot snapshot)
     {
         _skipped = null;
+        _seen.UnionWith(snapshot.Cars.Select(car => car.EntryNumber));
         var timing = new SessionTiming(
             session.RecordingId,
             [.. _seen.Order().Select(number => _cars[number].Entry)],

@@ -71,6 +71,10 @@ public sealed record SessionEntry
     /// <summary>Cumulative, so the last is the whole lap.</summary>
     [Key(14)]
     public float?[] EarlierBestSectorTimesMs { get; init; } = [];
+
+    /// <summary>When it was first seen, or started again. Nothing is known of its laps from before that.</summary>
+    [Key(15)]
+    public DateTimeOffset? CountedFromUtc { get; init; }
 }
 
 /// <summary>One completed lap of any car. What was not seen of it is null.</summary>

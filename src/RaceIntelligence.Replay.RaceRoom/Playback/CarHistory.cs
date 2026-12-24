@@ -5,9 +5,6 @@ namespace RaceIntelligence.Replay.RaceRoom.Playback;
 /// <summary>What the last and the best lap of a car were at any time, which a snapshot does not say.</summary>
 internal sealed class CarHistory
 {
-    /// <summary>A car is moved evenly between two snapshots, so it can be on the line a little before it really was.</summary>
-    private static readonly TimeSpan Early = TimeSpan.FromSeconds(2);
-
     private readonly IReadOnlyList<TimedLap> _laps;
     private readonly (float? TimeMs, float?[] SectorsMs)[] _bests;
 
@@ -30,12 +27,16 @@ internal sealed class CarHistory
 
     /// <summary>The last and the best lap of a car that has completed this many at this time.</summary>
     /// <remarks>
-    /// Only the last laps of a driver who started again are stored. Before that they have not been driven yet, and
-    /// those from before it are not known.
+    /// Of a driver who started again, only the laps from after that are known.
     /// </remarks>
     public (TimedLap? Last, float? BestMs, float?[] BestSectorsMs) After(int? completedLaps, DateTimeOffset time)
     {
-        var count = _laps.TakeWhile(lap => lap.LapNumber <= completedLaps && !(lap.CrossedAtUtc > time + Early)).Count();
+        if (time < Entry.CountedFromUtc)
+        {
+            return (null, null, []);
+        }
+
+        var count = _laps.Count(lap => lap.LapNumber <= completedLaps);
         var (bestMs, bestSectorsMs) = _bests[count];
         return (count == 0 ? null : _laps[count - 1], bestMs, bestSectorsMs);
     }

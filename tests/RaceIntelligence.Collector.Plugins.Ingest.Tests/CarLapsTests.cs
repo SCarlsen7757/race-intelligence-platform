@@ -61,6 +61,7 @@ public sealed class CarLapsTests
         car.Entry.Position.ShouldBe(3);
         car.Entry.CompletedLaps.ShouldBe(1);
         car.Entry.LastSeenAtUtc.ShouldBe(Start.AddSeconds(10.5));
+        car.Entry.CountedFromUtc.ShouldBe(Start);
         var lap = car.Laps.ShouldHaveSingleItem();
         (lap.EntryNumber, lap.LapNumber).ShouldBe((4, 1));
         lap.CrossedAtUtc.ShouldBe(Start.AddSeconds(10.25));
@@ -90,6 +91,19 @@ public sealed class CarLapsTests
             (0.5, On(2, 0.25)),
             (90, On(2)),
             (90.5, On(3, 60)));
+
+        car.CrossedAt(1)!.Value.ShouldBe(0.25 + 90.003, 0.001);
+    }
+
+    [Fact]
+    public void The_time_that_comes_late_also_says_when_the_lap_ended()
+    {
+        var car = After(
+            (0, On(1, 89.5)),
+            (0.5, On(2, 0.25)),
+            (90, On(2)),
+            (90.5, On(3, 60) with { PreviousLapTime = On(2).PreviousLapTime }),
+            (90.6, On(3, 60)));
 
         car.CrossedAt(1)!.Value.ShouldBe(0.25 + 90.003, 0.001);
     }
@@ -211,6 +225,7 @@ public sealed class CarLapsTests
 
         (car.Entry.GridPosition, car.Entry.CompletedLaps, car.Entry.PitVisitCount).ShouldBe((5, 0, 0));
         car.Entry.EarlierBestLapTimeMs.ShouldBeNull();
+        car.Entry.CountedFromUtc.ShouldBe(Start.AddSeconds(4));
     }
 
     /// <summary>The standings can come ten times a second, and then one can fall between the two.</summary>
@@ -238,6 +253,13 @@ public sealed class CarLapsTests
     {
         After((0, On(2)), (0.1, On(3)), (0.2, On(3) with { PreviousLapTime = null }))
             .Laps[^1].LapTimeMs.ShouldBe(90_003);
+    }
+
+    [Fact]
+    public void Times_that_come_a_moment_after_the_car_was_first_seen_are_those_of_the_lap_before()
+    {
+        After((0, On(5) with { PreviousLapTime = null }), (0.1, On(5) with { CompletedLaps = null }), (0.2, On(5)))
+            .Laps.ShouldHaveSingleItem().LapTimeMs.ShouldBe(90_005);
     }
 
     [Fact]

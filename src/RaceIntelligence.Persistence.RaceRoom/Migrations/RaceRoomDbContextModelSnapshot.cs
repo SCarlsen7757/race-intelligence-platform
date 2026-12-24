@@ -80,6 +80,10 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("completed_laps");
 
+                b.Property<DateTimeOffset?>("CountedFromUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("counted_from_utc");
+
                 b.Property<string>("DisplayName")
                     .IsRequired()
                     .HasColumnType("text")

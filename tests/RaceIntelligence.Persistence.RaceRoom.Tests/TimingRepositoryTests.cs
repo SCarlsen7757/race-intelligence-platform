@@ -29,6 +29,7 @@ public sealed class TimingRepositoryTests(PostgresFixture fixture)
         FinishStatus = DriverFinishStatus.DidNotFinish,
         EarlierBestLapTimeMs = 7.5f,
         EarlierBestSectorTimesMs = [null, 8.5f],
+        CountedFromUtc = Noon,
     };
 
     private static TimedLap Lap(int entry, int number) => new()

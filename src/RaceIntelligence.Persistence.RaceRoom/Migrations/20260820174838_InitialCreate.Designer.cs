@@ -78,6 +78,10 @@ partial class _20260820174838_InitialCreate
                     .HasColumnType("integer")
                     .HasColumnName("completed_laps");
 
+                b.Property<DateTimeOffset?>("CountedFromUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("counted_from_utc");
+
                 b.Property<string>("DisplayName")
                     .IsRequired()
                     .HasColumnType("text")

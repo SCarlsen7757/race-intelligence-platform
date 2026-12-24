@@ -6,7 +6,7 @@ namespace RaceIntelligence.Collector.Plugins.Ingest;
 /// <summary>Works out the laps of one car from everything that is seen of it.</summary>
 /// <param name="number">Its number among the entries.</param>
 /// <param name="start">When the time in <see cref="Add"/> was zero.</param>
-/// <param name="laps">Gets every completed lap once its times are certain.</param>
+/// <param name="laps">Gets every completed lap, a moment after it ended.</param>
 /// <param name="visits">Gets every time through the pit lane when it is over.</param>
 internal sealed class CarLaps(int number, DateTimeOffset start, List<TimedLap> laps, List<PitVisit> visits)
 {
@@ -16,7 +16,9 @@ internal sealed class CarLaps(int number, DateTimeOffset start, List<TimedLap> l
     /// <summary>The finish and the lap that ends with it do not have to be reported at the same moment.</summary>
     private const double FinishLasts = 2;
 
-    /// <summary>The same for the end of a lap and its times.</summary>
+    /// <summary>
+    /// The same for the end of a lap and its times. Until then they can be missing, or still be those of the lap before.
+    /// </summary>
     private const double TimesLast = 1;
 
     /// <summary>What two clocks that are read at almost the same time may differ by.</summary>
@@ -29,7 +31,7 @@ internal sealed class CarLaps(int number, DateTimeOffset start, List<TimedLap> l
     private (int Lap, double At, bool Stopped)? _pit;
 
     /// <summary>The lap that ended last, for as long as its times can still come.</summary>
-    private (TimedLap Lap, double SeenAt)? _open;
+    private (TimedLap Lap, double? CrossedAt, double SeenAt)? _open;
 
     /// <summary>When the last lap ended, if that is known.</summary>
     private double? _crossedAt;
@@ -40,11 +42,14 @@ internal sealed class CarLaps(int number, DateTimeOffset start, List<TimedLap> l
     /// <summary>Gives out a lap that still waits for its times. For when nothing more comes.</summary>
     public void Close()
     {
-        if (_open is { } open)
+        if (_open is not { } open)
         {
-            laps.Add(open.Lap);
-            _open = null;
+            return;
         }
+
+        _crossedAt = open.CrossedAt ?? _crossedAt + open.Lap.LapTimeMs / 1000;
+        laps.Add(open.Lap with { CrossedAtUtc = start.AddSeconds(_crossedAt) });
+        _open = null;
     }
 
     /// <summary>Takes in the next moment. <paramref name="at"/> is in seconds and never goes back.</summary>
@@ -61,7 +66,7 @@ internal sealed class CarLaps(int number, DateTimeOffset start, List<TimedLap> l
         // What it does after the flag is not part of the race.
         if (_finishedAt is not { } finished || at - finished <= FinishLasts)
         {
-            CountLaps(at, car);
+            CountLaps(at, seenAt, car);
             FollowPits(at, car);
         }
 
@@ -81,7 +86,7 @@ internal sealed class CarLaps(int number, DateTimeOffset start, List<TimedLap> l
         _lastAt = at;
     }
 
-    private void CountLaps(double at, DriverStanding car)
+    private void CountLaps(double at, DateTimeOffset seenAt, DriverStanding car)
     {
         FindTimes(at, car);
         if (car.CompletedLaps is not { } completed)
@@ -102,17 +107,12 @@ internal sealed class CarLaps(int number, DateTimeOffset start, List<TimedLap> l
                 GridPosition = completed == 0 ? car.Position : null,
                 EarlierBestLapTimeMs = completed == 0 ? null : car.BestLapTime.ToMs(),
                 EarlierBestSectorTimesMs = completed == 0 ? [] : car.BestSectorTimes.ToMs(),
+                CountedFromUtc = seenAt,
             };
-            if (completed > 0 && car.PreviousLapTime is not null)
+            if (completed > 0)
             {
                 // Nobody saw it, but its times are still there.
-                laps.Add(new TimedLap
-                {
-                    EntryNumber = number,
-                    LapNumber = completed,
-                    LapTimeMs = car.PreviousLapTime.ToMs(),
-                    SectorTimesMs = car.PreviousSectorTimes.ToMs(),
-                });
+                _open = (WithTimes(new TimedLap { EntryNumber = number, LapNumber = completed }, car), null, at);
             }
 
             return;
@@ -129,25 +129,15 @@ internal sealed class CarLaps(int number, DateTimeOffset start, List<TimedLap> l
             _crossedAt = null;
         }
 
-        _crossedAt = CrossedAt(at, car);
         var lap = new TimedLap
         {
             EntryNumber = number,
             LapNumber = completed,
-            CrossedAtUtc = start.AddSeconds(_crossedAt),
             Position = car.Position,
-            LapTimeMs = car.PreviousLapTime.ToMs(),
-            SectorTimesMs = car.PreviousSectorTimes.ToMs(),
             // The flag is about the lap in progress, so this one's is from before it ended.
             IsValid = _last?.CompletedLaps == completed - 1 ? _last.CurrentLapValid : null,
         };
-        // The counter can change a moment before the times do. They are then missing, or still those of the lap before.
-        _open = (lap, at);
-        if (car.PreviousLapTime is not null && car.PreviousLapTime != _last?.PreviousLapTime)
-        {
-            Close();
-        }
-
+        _open = (WithTimes(lap, car), CrossedAt(at, car), at);
         _completed = completed;
         Entry = Entry with { CompletedLaps = completed };
     }
@@ -159,21 +149,25 @@ internal sealed class CarLaps(int number, DateTimeOffset start, List<TimedLap> l
             return;
         }
 
-        var onNext = car.CompletedLaps != open.Lap.LapNumber;
-        var time = car.PreviousLapTime.ToMs();
-        var found = !onNext && time is not null && time != open.Lap.LapTimeMs;
-        if (found)
+        if (car.CompletedLaps == open.Lap.LapNumber)
         {
-            _open = open with { Lap = open.Lap with { LapTimeMs = time, SectorTimesMs = car.PreviousSectorTimes.ToMs() } };
+            _open = open with { Lap = WithTimes(open.Lap, car) };
         }
 
-        if (found || onNext || at - open.SeenAt > TimesLast)
+        if (at - open.SeenAt > TimesLast || (car.CompletedLaps is { } completed && completed != open.Lap.LapNumber))
         {
             Close();
         }
     }
 
-    /// <summary>When the car crossed the line, which was between the last moment and this one.</summary>
+    /// <summary>With the newest times. Those that are known are not replaced by nothing.</summary>
+    private static TimedLap WithTimes(TimedLap lap, DriverStanding car) => car.PreviousLapTime is null ? lap : lap with
+    {
+        LapTimeMs = car.PreviousLapTime.ToMs(),
+        SectorTimesMs = car.PreviousSectorTimes.ToMs(),
+    };
+
+    /// <summary>When the car crossed the line, which was between the last moment and this one. Null if they don't say.</summary>
     private double? CrossedAt(double at, DriverStanding car)
     {
         if (_last is null || at - _lastAt > LongestGap)
@@ -193,7 +187,7 @@ internal sealed class CarLaps(int number, DateTimeOffset start, List<TimedLap> l
             return driven > 0 ? _lastAt + (1 - before) / driven * (at - _lastAt) : _lastAt;
         }
 
-        return _crossedAt + car.PreviousLapTime?.TotalSeconds;
+        return null;
     }
 
     private void FollowPits(double at, DriverStanding car)

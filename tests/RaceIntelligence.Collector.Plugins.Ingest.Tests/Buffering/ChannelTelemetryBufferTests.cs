@@ -1,9 +1,11 @@
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging.Abstractions;
+using RaceIntelligence.Collector.Abstractions.Buffering;
 using RaceIntelligence.Collector.Plugins.Ingest.Buffering;
 using RaceIntelligence.Collector.Plugins.Ingest.Tests.Support;
 using RaceIntelligence.Collector.TestSupport;
 using RaceIntelligence.Core.Sessions;
+using RaceIntelligence.Core.Storage;
 using Shouldly;
 
 namespace RaceIntelligence.Collector.Plugins.Ingest.Tests.Buffering;
@@ -43,6 +45,19 @@ public class ChannelTelemetryBufferTests
         metrics.TotalRead.ShouldBe(1);
         metrics.TotalDropped.ShouldBe(0);
         metrics.CurrentDepth.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task The_result_of_a_session_still_gets_in_when_the_queue_is_full()
+    {
+        await using var buffer = CreateBuffer(capacity: 1, BoundedChannelFullMode.DropWrite);
+        var timing = new SessionTiming(
+            Guid.NewGuid(), [], new TimingSnapshot { SnapshotNumber = 0, CapturedAtUtc = DateTimeOffset.UnixEpoch, Cars = [] }, [], []);
+        var ct = TestContext.Current.CancellationToken;
+        buffer.TryWrite(timing, ct).ShouldBeTrue();
+
+        buffer.TryWrite(timing, ct).ShouldBeFalse();
+        buffer.TryWrite(timing with { IsLast = true }, ct).ShouldBeTrue();
     }
 
     [Fact]

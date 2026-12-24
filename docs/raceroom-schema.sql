@@ -100,6 +100,7 @@ CREATE TABLE session_entries (
     finish_status smallint NOT NULL,
     earlier_best_lap_time_ms real,
     earlier_best_sector_times_ms real[] NOT NULL,
+    counted_from_utc timestamp with time zone,
     CONSTRAINT "PK_session_entries" PRIMARY KEY (session_id, entry_number),
     CONSTRAINT "FK_session_entries_sessions_session_id" FOREIGN KEY (session_id) REFERENCES sessions (id) ON DELETE RESTRICT
 );

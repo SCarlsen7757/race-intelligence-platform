@@ -16,7 +16,11 @@ public sealed record SessionTiming(
     IReadOnlyList<SessionEntry> Entries,
     TimingSnapshot Snapshot,
     IReadOnlyList<TimedLap> Laps,
-    IReadOnlyList<PitVisit> PitVisits);
+    IReadOnlyList<PitVisit> PitVisits)
+{
+    /// <summary>Whether nothing comes after it, so that what it has would be lost with it.</summary>
+    public bool IsLast { get; init; }
+}
 
 /// <summary>
 /// A local queue that sits between an <see cref="ITelemetrySource{TSample}"/> (or the collector consuming

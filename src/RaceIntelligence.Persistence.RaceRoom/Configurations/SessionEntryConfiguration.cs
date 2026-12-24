@@ -28,6 +28,7 @@ public sealed class SessionEntryConfiguration : IEntityTypeConfiguration<Session
         builder.Property(t => t.FinishStatus).HasColumnName("finish_status").HasColumnType("smallint");
         builder.Property(t => t.EarlierBestLapTimeMs).HasColumnName("earlier_best_lap_time_ms");
         builder.PrimitiveCollection(t => t.EarlierBestSectorTimesMs).HasColumnName("earlier_best_sector_times_ms");
+        builder.Property(t => t.CountedFromUtc).HasColumnName("counted_from_utc");
 
         builder.HasKey(TimingRepository.SessionId, nameof(SessionEntry.EntryNumber));
         builder.HasOne<Session>().WithMany().HasForeignKey(TimingRepository.SessionId).OnDelete(DeleteBehavior.Restrict);

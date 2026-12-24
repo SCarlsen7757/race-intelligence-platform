@@ -127,11 +127,15 @@ public sealed class TimingRecorderTests
             InPitLane = false,
         };
 
-        recorder.Add(Standings(100, Anna(4)))!.Laps.ShouldHaveSingleItem().LapNumber.ShouldBe(4);
+        recorder.Add(Standings(100, Anna(4)))!.Laps.ShouldBeEmpty();
         recorder.Add(Standings(100.1, Anna(5))).ShouldBeNull();
-        // Gone again, and the lap still needs to say whose it is.
-        recorder.Add(Standings(100.2)).ShouldBeNull();
-        var timing = recorder.Add(Standings(100.5))!;
+        // Its times could still change for a second.
+        recorder.Add(Standings(100.6, Anna(5)))!.Laps.ShouldHaveSingleItem().LapNumber.ShouldBe(4);
+        recorder.Add(Standings(101.05, Anna(5)))!.Laps.ShouldBeEmpty();
+        recorder.Add(Standings(101.2, Anna(5))).ShouldBeNull();
+        // Gone, and the lap still needs to say whose it is.
+        recorder.Add(Standings(101.3)).ShouldBeNull();
+        var timing = recorder.Add(Standings(101.5))!;
 
         timing.Snapshot.Cars.ShouldBeEmpty();
         timing.Entries.ShouldHaveSingleItem().CompletedLaps.ShouldBe(5);
@@ -141,8 +145,8 @@ public sealed class TimingRecorderTests
 
         // The queue was full.
         recorder.PutBack(timing);
-        recorder.Add(Standings(101))!.Laps.ShouldBe([lap]);
-        timing = recorder.Add(Standings(101.5))!;
+        recorder.Add(Standings(102))!.Laps.ShouldBe([lap]);
+        timing = recorder.Add(Standings(102.5))!;
         timing.Laps.ShouldBeEmpty();
 
         // Full again, and nothing comes after it.
@@ -156,12 +160,14 @@ public sealed class TimingRecorderTests
     {
         var recorder = new TimingRecorder(Session);
         recorder.Add(Standings(100, Driver("Anna", 1) with { CompletedLaps = 0 }));
-        recorder.Add(Standings(100.5, Driver("Anna", 1) with { CompletedLaps = 1 }))!.Laps.ShouldBeEmpty();
+        recorder.Add(Standings(100.5, Driver("Anna", 1) with { CompletedLaps = 1 }, Driver("Bo", 2)))!.Laps.ShouldBeEmpty();
 
         var last = recorder.Finish()!;
 
+        last.IsLast.ShouldBeTrue();
         last.Laps.ShouldHaveSingleItem().LapNumber.ShouldBe(1);
-        last.Entries.ShouldHaveSingleItem().CompletedLaps.ShouldBe(1);
+        // The server refuses a car without its driver.
+        last.Entries.Select(entry => entry.EntryNumber).ShouldBe(last.Snapshot.Cars.Select(car => car.EntryNumber));
     }
 
     [Fact]
@@ -280,6 +286,7 @@ public sealed class TimingRecorderTests
             FinishStatus = DriverFinishStatus.DidNotFinish,
             EarlierBestLapTimeMs = 3001.5f,
             EarlierBestSectorTimesMs = [null, 7003.5f],
+            CountedFromUtc = Start.AddSeconds(12.5),
         });
         timing.Snapshot.ShouldBeEquivalentTo(new TimingSnapshot
         {
