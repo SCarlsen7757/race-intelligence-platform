@@ -59,4 +59,7 @@ public sealed record SessionStandings
     /// <see langword="null"/> from a connector that does not report one at all.
     /// </remarks>
     public RaceLength? RaceLength { get; init; }
+
+    /// <summary>The sectors of the track, in order from the start line. Empty when they are not reported.</summary>
+    public IReadOnlyList<TrackSector> Sectors { get; init; } = [];
 }

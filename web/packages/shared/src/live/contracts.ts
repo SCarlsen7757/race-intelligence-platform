@@ -110,6 +110,16 @@ export interface TowerSnapshotMessage {
   /** Seconds the session has been going on, in the time of the game. What laps and gaps are timed by. */
   sessionSeconds: number;
   drivers: TowerRow[];
+  /** In order from the start line. Absent when the simulator does not report them. */
+  sectors?: TrackSectorState[] | null;
+}
+
+/** One sector of the track. */
+export interface TrackSectorState {
+  /** Where it begins, as a share of the lap's length. */
+  start?: number | null;
+  /** Absent when it is not known, which is not the same as a clear track. */
+  yellow?: boolean | null;
 }
 
 /**

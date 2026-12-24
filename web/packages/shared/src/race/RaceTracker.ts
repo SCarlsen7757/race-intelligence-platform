@@ -1,6 +1,7 @@
 import type { TowerRow, TowerSnapshotMessage } from '../live/contracts';
 import { CarTracker, paceOf, type PlaceLog } from './CarTracker';
 import { shareAt, type LapShare } from './lapShare';
+import { SectorFlags, type SectorFlag } from './SectorFlags';
 import { stopLoss, type MeasuredStop } from './stopLoss';
 
 /** One car in the race, as the circle and the gaps need it. */
@@ -27,6 +28,8 @@ export interface RaceState {
   readonly flagged: boolean;
   /** Whether the circle is by time. Until a whole lap has been seen it is by distance. */
   readonly byTime: boolean;
+  /** The sectors under yellow and those that have just cleared, with their parts of the circle. */
+  readonly flags: readonly SectorFlag[];
   readonly stops: readonly MeasuredStop[];
   readonly logs: ReadonlyMap<string, PlaceLog>;
 }
@@ -42,11 +45,12 @@ export const isRunning = (row: TowerRow): boolean =>
 export class RaceTracker {
   private readonly trackers = new Map<string, CarTracker>();
   private readonly logs = new Map<string, PlaceLog>();
+  private readonly flags = new SectorFlags();
   private share: LapShare | null = null;
   private stops: readonly MeasuredStop[] = [];
   private roomId: string | null = null;
 
-  push({ roomId, sessionSeconds: at, drivers }: TowerSnapshotMessage): RaceState {
+  push({ roomId, sessionSeconds: at, drivers, sectors }: TowerSnapshotMessage): RaceState {
     if (roomId !== this.roomId) {
       this.reset();
       this.roomId = roomId;
@@ -62,6 +66,7 @@ export class RaceTracker {
       cars: running.map((row) => this.describe(row)),
       flagged: drivers.some((row) => row.finishStatus === FINISHED),
       byTime: this.share !== null,
+      flags: this.flags.push(at, sectors ?? []).map((flag) => this.onCircle(flag)),
       stops: this.stops,
       logs: this.logs,
     };
@@ -70,9 +75,25 @@ export class RaceTracker {
   reset(): void {
     this.trackers.clear();
     this.logs.clear();
+    this.flags.reset();
     this.share = null;
     this.stops = [];
     this.roomId = null;
+  }
+
+  private onCircle(flag: SectorFlag): SectorFlag {
+    if (flag.part === null) {
+      return flag;
+    }
+
+    const { from, to } = flag.part;
+    return {
+      ...flag,
+      part: {
+        from: shareAt(this.share, from),
+        to: to > 1 ? 1 + shareAt(this.share, to - 1) : shareAt(this.share, to),
+      },
+    };
   }
 
   private follow(at: number, row: TowerRow): void {

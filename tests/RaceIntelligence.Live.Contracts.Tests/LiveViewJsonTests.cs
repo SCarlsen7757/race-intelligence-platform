@@ -63,6 +63,15 @@ public sealed class LiveViewJsonTests
     }
 
     [Fact]
+    public void A_sector_that_is_not_known_to_be_clear_does_not_say_so()
+    {
+        string json = Serialize(new TowerSnapshotMessage(
+            "room", DateTimeOffset.UnixEpoch, 0, [], [new(0, true), new(0.5f, false), new(null, null)]));
+
+        json.ShouldContain("""sectors":[{"start":0,"yellow":true},{"start":0.5,"yellow":false},{}]""");
+    }
+
+    [Fact]
     public void Durations_cross_as_numbers_of_milliseconds_not_TimeSpan_strings()
     {
         var row = EmptyRow() with

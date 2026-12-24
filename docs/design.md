@@ -27,6 +27,8 @@ chart.
 
 - **One colour, one meaning.** Time lost and time won have their own colours, which no channel may use,
   and always a plus or minus sign. Purple is the best lap.
+- **Flag colours are for flags**, always with the word. A yellow flag is close to the colour of time lost,
+  so neither may be used without its own sign.
 - **A channel's colour appears only in its own labelled row.** Channels belong to one game, so their
   colours do too.
 - **Never colour alone.** Every meaning also has a word, a sign, a shape or a place.

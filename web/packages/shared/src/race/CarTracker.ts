@@ -33,6 +33,12 @@ const WRAP = 0.5;
 const SURE = 0.1;
 /** Seconds without an update after which a car can have crossed the line unseen. */
 const LOST_SECONDS = 5;
+/** Laps a second that no car can drive, not even on the shortest layout. */
+const JUMP = 0.1;
+/** The same for a car whose laps are known: this many times its average speed. */
+const JUMP_PACE = 3;
+/** What a place may be off by, in laps. */
+const JUMP_SLACK = 0.02;
 /** Longer than this between two updates, and the moment on the line is a guess. */
 const LINE_SECONDS = 1;
 /** Samples to keep from the other side of the line. */
@@ -68,6 +74,7 @@ export class CarTracker {
   private at = Number.NaN;
   private fraction: number | null = null;
   private crossedAt: number | null = null;
+  private quickest: number | null = null;
 
   private pitThisLap = false;
   private inPit = false;
@@ -103,10 +110,17 @@ export class CarTracker {
     this.at = at;
     this.fraction = place;
 
-    const lost = previous === null || at - previousAt > LOST_SECONDS;
     const moved = previous === null ? 0 : place - previous;
+    const limit = this.quickest === null ? JUMP : Math.min(JUMP, JUMP_PACE / this.quickest);
+    const jumped =
+      Math.min(Math.abs(moved), 1 - Math.abs(moved)) > limit * (at - previousAt) + JUMP_SLACK;
+    const lost = previous === null || at - previousAt > LOST_SECONDS || jumped;
+    const back = !lost && moved > WRAP;
     if (lost) {
       this.completed = null;
+    }
+    // What came before is not part of the lap it is on now.
+    if (lost || back) {
       this.crossedAt = null;
       this.time = [];
       this.place = [];
@@ -115,7 +129,7 @@ export class CarTracker {
     let line = null;
     if (!lost && moved < -WRAP) {
       line = this.cross(previousAt, previous, at, place);
-    } else if (!lost && moved > WRAP && this.completed !== null) {
+    } else if (back && this.completed !== null) {
       this.completed--;
     }
 
@@ -152,6 +166,7 @@ export class CarTracker {
         pit: this.pitThisLap,
         first: this.completed === 0,
       });
+      this.quickest = Math.min(this.quickest ?? Infinity, crossedAt - this.crossedAt);
       visit = this.inPit || !this.pitThisLap ? null : this.finishVisit();
     } else {
       this.visits = 0;

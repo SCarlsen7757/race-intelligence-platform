@@ -324,6 +324,8 @@ function Race(props: RaceProps) {
           rejoin={exit}
           lossSeconds={loss}
           byTime={race.byTime}
+          // Old timing cannot say that the track is clear.
+          flags={stale ? race.flags.filter(({ flag }) => flag === 'yellow') : race.flags}
         />
         {exit !== null && <RejoinList rejoin={exit} />}
         {unplaced.length > 0 && (

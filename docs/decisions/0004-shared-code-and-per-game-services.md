@@ -22,7 +22,7 @@ build for it in advance.
 |---|---|
 | A session's ids, times, track, car and driver names | Every telemetry channel, speed and tyres included |
 | A lap's number, time and validity | Anything else about a lap, such as fuel used |
-| The standings, which the hub sorts and merges | Damage, flags, temperature ranges |
+| The standings, which the hub sorts and merges, with the sectors under yellow | Damage, all other flags, temperature ranges |
 | A sample's session, sequence number and timestamp | Live messages, tables, analysis and dashboard panels |
 
 Shared code carries a game's own data in one of two ways, and reads neither:

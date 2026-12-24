@@ -107,6 +107,7 @@ describe('closing in', () => {
     at: 199,
     flagged: false,
     byTime: true,
+    flags: [],
     stops: [],
     logs: new Map([
       ['a', log(60, 0)],

@@ -41,6 +41,10 @@ public sealed class LiveRoom
 
     /// <summary>The publisher viewers are getting the timing from.</summary>
     private Guid? _sourceId;
+    private DateTimeOffset _shownAtUtc;
+
+    /// <summary>The view is from before the last one, because the collector that sent that has left.</summary>
+    private bool _outdated;
 
     private DateTimeOffset _lastUpdatedAtUtc;
 
@@ -380,6 +384,8 @@ public sealed class LiveRoom
         }
 
         _sourceId = source!.Identity.ClientId;
+        _outdated = source.StandingsReceivedAtUtc < _shownAtUtc;
+        _shownAtUtc = _outdated ? _shownAtUtc : source.StandingsReceivedAtUtc;
         _clock.Advance(standings, source.StandingsReceivedAtUtc);
         var changedDrivers = _lapHistory.Observe(standings);
 
@@ -416,7 +422,11 @@ public sealed class LiveRoom
             LiveTowerProjector.Project(
                 standings,
                 SelfDriverKeysLocked(),
-                _lapHistory.LastCompletedLapValidFor));
+                _lapHistory.LastCompletedLapValidFor),
+            // An older view may be from before a yellow, and would say that the track is clear again.
+            _outdated || standings.Sectors.Count == 0
+                ? null
+                : [.. standings.Sectors.Select(sector => new TrackSectorState(sector.Start, sector.Yellow))]);
     }
 
     /// <summary>

@@ -31,6 +31,11 @@ describe('the palette', () => {
     expect(contrast(token(name), token('surface'))).toBeGreaterThanOrEqual(4.5);
   });
 
+  // The word is written on the flag itself.
+  it.each(['flag-yellow', 'flag-green'])('can be written on: %s', (name) => {
+    expect(contrast(token(name), token('ground'))).toBeGreaterThanOrEqual(7);
+  });
+
   // Each class also has a shape, so this only has to tell them apart at a glance.
   it('keeps the classes apart', () => {
     for (const one of classes) {

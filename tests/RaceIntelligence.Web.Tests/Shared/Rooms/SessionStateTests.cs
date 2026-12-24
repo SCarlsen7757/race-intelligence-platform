@@ -1,4 +1,5 @@
 using RaceIntelligence.Core.Sessions;
+using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
 using RaceIntelligence.Web.Shared.Rooms;
 using RaceIntelligence.Web.Shared.Viewers;
@@ -94,6 +95,69 @@ public sealed class SessionStateTests
         // the state before this viewer existed, which is exactly why a viewer is answered from
         // `SessionState()` on subscribing rather than from the broadcast alone.
         SessionStatesFor(viewer).ShouldHaveSingleItem();
+    }
+
+    /// <summary>With the cars, because a yellow that is older than they are is dangerous.</summary>
+    [Fact]
+    public void A_yellow_sector_comes_with_the_timing()
+    {
+        var (hub, room, identity, sessionId) = Room();
+        var viewer = hub.AddViewer(room.RoomId);
+
+        hub.Rooms.ApplyStandings(identity.ClientId, LiveDtoFactory.StandingsFrame(sessionId) with
+        {
+            Sectors = [new LiveTrackSectorDto(0, false), new LiveTrackSectorDto(0.4f, true)],
+        });
+
+        var towers = new List<TowerSnapshotMessage>();
+        while (viewer.Queue.TryRead() is { } message)
+        {
+            if (message is TowerSnapshotMessage tower)
+            {
+                towers.Add(tower);
+            }
+        }
+
+        towers.ShouldHaveSingleItem().Sectors.ShouldBe([new TrackSectorState(0, false), new TrackSectorState(0.4f, true)]);
+    }
+
+    [Fact]
+    public void The_view_that_is_left_when_a_collector_leaves_does_not_clear_its_yellow()
+    {
+        var (hub, room, remaining, _) = Room();
+        var leaving = LiveDtoFactory.Identity();
+        hub.AnnounceRoom(leaving);
+        var viewer = hub.AddViewer(room.RoomId);
+
+        IReadOnlyList<TrackSectorState>? Shown()
+        {
+            IReadOnlyList<TrackSectorState>? sectors = null;
+            while (viewer.Queue.TryRead() is { } message)
+            {
+                sectors = message is TowerSnapshotMessage tower ? tower.Sectors : sectors;
+            }
+
+            return sectors;
+        }
+
+        void Report(LivePublisherIdentity from, bool yellow)
+        {
+            hub.Time.Advance(TimeSpan.FromSeconds(1));
+            hub.Rooms.ApplyStandings(from.ClientId, LiveDtoFactory.StandingsFrame(Guid.NewGuid()) with
+            {
+                Sectors = [new LiveTrackSectorDto(0, yellow)],
+            });
+        }
+
+        Report(remaining, yellow: false);
+        Report(leaving, yellow: true);
+        Shown().ShouldBe([new TrackSectorState(0, true)]);
+
+        hub.Rooms.RemovePublisher(leaving.ClientId);
+        Shown().ShouldBeNull();
+
+        Report(remaining, yellow: false);
+        Shown().ShouldBe([new TrackSectorState(0, false)]);
     }
 
     /// <summary>The change everybody in the session is waiting for has to reach them.</summary>

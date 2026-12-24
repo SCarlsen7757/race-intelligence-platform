@@ -124,6 +124,30 @@ describe('the Race screen', () => {
     return app;
   };
 
+  it('shows a yellow sector, and green when it clears', async () => {
+    await open();
+    await race(20);
+    const [last] = [...simulateRace({ cars: CARS, until: 20 })].slice(-1);
+    const sectors = (yellow: boolean) => [
+      { start: 0, yellow: false },
+      { start: 0.3, yellow },
+      { start: 0.7, yellow: false },
+    ];
+    const at = (seconds: number, yellow: boolean) =>
+      deliver({
+        ...last!.snapshot,
+        sessionSeconds: last!.snapshot.sessionSeconds + seconds,
+        sectors: sectors(yellow),
+      });
+
+    await at(1, true);
+    expect(screen.getByRole('img', { name: /Yellow S2/ })).toBeDefined();
+    await at(5, false);
+    expect(screen.getByRole('img', { name: /Green S2/ })).toBeDefined();
+    await at(9, false);
+    expect(screen.queryByRole('img', { name: /Yellow|Green/ })).toBeNull();
+  });
+
   it('opens on the driver with a collector, and follows only cars that have one', async () => {
     await open();
     expect(screen.getByText('No timing yet')).toBeDefined();
@@ -323,6 +347,30 @@ describe('the Race screen', () => {
     expect(screen.getByText('Not in the timing')).toBeDefined();
     await select('Dan Drum');
     expect(figure('Position')).toBe('1of 2');
+  });
+
+  it('does not say that a sector is clear when the timing has stopped', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await open();
+    const [first] = simulateRace({ cars: CARS, until: 0 });
+    for (const [seconds, yellow] of [
+      [1, true],
+      [2, false],
+    ] as const) {
+      await deliver({
+        ...first!.snapshot,
+        sessionSeconds: first!.snapshot.sessionSeconds + seconds,
+        sectors: [
+          { start: 0, yellow },
+          { start: 0.5, yellow: true },
+        ],
+      });
+    }
+    expect(screen.getByRole('img', { name: /Yellow S2, Green S1/ })).toBeDefined();
+
+    await act(async () => vi.advanceTimersByTime(3100));
+    expect(screen.queryByRole('img', { name: /Green/ })).toBeNull();
+    expect(screen.getByRole('img', { name: /Yellow S2/ })).toBeDefined();
   });
 
   it('says when the timing has stopped, and is still about the race when the hub has closed it', async () => {

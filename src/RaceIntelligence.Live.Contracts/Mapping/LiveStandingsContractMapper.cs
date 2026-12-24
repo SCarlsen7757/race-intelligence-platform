@@ -114,7 +114,8 @@ public static class LiveStandingsContractMapper
             standings.LocalSimDriverId,
             drivers,
             standings.PitWindow is { } window ? ToDto(window) : null,
-            standings.RaceLength is { } length ? ToDto(length) : null);
+            standings.RaceLength is { } length ? ToDto(length) : null,
+            [.. standings.Sectors.Select(sector => new LiveTrackSectorDto(sector.Start, sector.Yellow))]);
     }
 
     /// <summary>Converts a canonical race length into its wire form.</summary>
@@ -197,6 +198,10 @@ public static class LiveStandingsContractMapper
             Drivers = drivers,
             PitWindow = frame.PitWindow is { } window ? ToCore(window) : null,
             RaceLength = frame.RaceLength is { } length ? ToCore(length) : null,
+            Sectors =
+            [
+                .. (frame.Sectors ?? []).Select(sector => new TrackSector { Start = sector.Start, Yellow = sector.Yellow }),
+            ],
         };
     }
 }
