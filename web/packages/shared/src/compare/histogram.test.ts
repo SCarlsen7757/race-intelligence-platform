@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { binsFor, inOrder, middleOf, sharesBetween, sharesOf } from './histogram';
+
+const evenly = (from: number, to: number, count = 1000) =>
+  inOrder(Array.from({ length: count }, (_, i) => from + ((to - from) * i) / (count - 1)));
+
+describe('the bins', () => {
+  it('have round numbers between them, for both laps together', () => {
+    const bins = binsFor({}, [evenly(61.3, 80), evenly(70, 98.8)])!;
+
+    expect(bins.width).toBe(1);
+    expect(bins.from).toBe(61);
+    expect(bins.from + bins.count * bins.width).toBe(99);
+  });
+
+  it('have one that ends at zero when it is in the middle', () => {
+    const { from, width, count } = binsFor({ range: 'centred' }, [evenly(-180, 95)])!;
+
+    expect(from).toBe(-(from + width * count));
+    expect(Number.isInteger(from / width)).toBe(true);
+  });
+
+  it('are around whole numbers for a gear', () => {
+    expect(binsFor({ step: true }, [inOrder([2, 3, 3, 6])])).toEqual({
+      from: 1.5,
+      width: 1,
+      count: 5,
+    });
+  });
+
+  it('do not give a few rare values most of the room', () => {
+    const { from, width, count } = binsFor({}, [inOrder([...evenly(0, 100, 2000), 5000])])!;
+
+    expect(from + width * count).toBeLessThanOrEqual(110);
+  });
+
+  it('are there for a value that never changes, and not for nothing', () => {
+    const bins = binsFor({ decimals: 1 }, [inOrder([3, 3, 3])])!;
+    expect(sharesOf(inOrder([3, 3, 3]), bins).reduce((sum, share) => sum + share)).toBeCloseTo(100);
+    expect(binsFor({}, [inOrder([Number.NaN])])).toBeNull();
+  });
+});
+
+describe('the shares', () => {
+  it('are percentages of everything that is known, with both ends of the scale', () => {
+    const values = inOrder([0, 0, 50, 100, Number.NaN]);
+    const shares = sharesOf(values, binsFor({ range: [0, 100] }, [values])!);
+
+    expect(shares[0]).toBe(50);
+    expect(shares.at(-1)).toBe(25);
+    expect(shares.reduce((sum, share) => sum + share)).toBeCloseTo(100);
+  });
+
+  it('count what is outside the scale as time that was driven', () => {
+    expect(sharesOf(inOrder([1, 1, 1, 9]), { from: 0, width: 1, count: 2 })).toEqual(
+      Float64Array.of(0, 75),
+    );
+  });
+
+  it('are divided by the limits', () => {
+    expect(sharesBetween(inOrder([-60, -20, -10, 0, 10, 20, 30, 80]), [-50, 0, 50])).toEqual([
+      12.5, 25, 50, 12.5,
+    ]);
+    expect(sharesBetween(inOrder([1]), [-50, 0, 50])).toEqual([0, 0, 100, 0]);
+  });
+});
+
+it('the middle value is between two when there is no one in the middle', () => {
+  expect(middleOf(inOrder([4, 1, 3]))).toBe(3);
+  expect(middleOf(inOrder([4, 1, 3, 2]))).toBe(2.5);
+});

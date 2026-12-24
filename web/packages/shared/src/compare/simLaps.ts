@@ -1,4 +1,5 @@
 import type { StoredLapSamples } from '../history/contracts';
+import type { Pane } from '../layout/pane';
 import type { LapSamples } from '../lap/lapCurve';
 
 /** One lap's samples as the read service sends them: a list per channel. */
@@ -108,6 +109,20 @@ export interface RecordedLaps {
   readonly recent: RecentSamples;
 }
 
+/** Something of which to see how often each value comes. */
+export interface Distribution {
+  /** Layouts are saved with it, so it never changes. */
+  readonly id: string;
+  readonly name: string;
+  /** One, or one for each wheel. They are drawn to the same scale. */
+  readonly rows: readonly TraceRow[];
+  readonly reader: TraceReader;
+  /** With these, the share on each side of them is written instead of the middle value. */
+  readonly limits?: readonly number[];
+  /** What the shares are, for the guide. */
+  readonly about?: string;
+}
+
 /** What an app tells the shared code about the laps of its simulator. */
 export interface SimLaps extends TraceReader {
   /** The rows that every lap has, stored or live. */
@@ -118,6 +133,11 @@ export interface SimLaps extends TraceReader {
   readonly singles: readonly TraceSet[];
   /** The rows that are worth following second by second, by their keys, and what they are together. */
   readonly recent: { readonly name: string; readonly rows: readonly string[] };
+  readonly distributions: {
+    readonly charts: readonly Distribution[];
+    /** The ready-made tab with some of them. */
+    readonly pane: Pane;
+  };
   readonly measures: readonly LapMeasure[];
   /** Where the second sector starts, then the third, as positions in the trace. */
   readonly sectors: (lap: LapTrace) => readonly number[];

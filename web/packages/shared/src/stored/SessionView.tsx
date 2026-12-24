@@ -1,12 +1,14 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, type ReactNode } from 'react';
 import { CompareView } from '../compare/CompareView';
 import type { CompareChange, CompareSearch } from '../compare/comparison';
 import { CornerView } from '../compare/CornerView';
+import { histogramCharts, HistogramView } from '../compare/HistogramView';
 import type { StoredSessionData } from '../compare/storedSession';
-import { useComparedLaps } from '../compare/useComparedLaps';
+import { useComparedLaps, type ComparedLaps } from '../compare/useComparedLaps';
 import type { CarTiming } from '../history/contracts';
 import { chartsFor } from '../layout/catalogue';
 import { LayoutView } from '../layout/LayoutView';
+import { chartsOf } from '../layout/pane';
 import type { ReadyTab } from '../layout/TabStore';
 import { TabRow } from '../layout/TabRow';
 import { leastOf, useLayout, useStacked, type TabSearch } from '../layout/useLayout';
@@ -14,7 +16,7 @@ import { DriverPicker } from '../race/DriverPicker';
 import { carClasses, shortNames } from '../race/names';
 import { ReplayButton } from '../replay/ReplayButton';
 import { trackLabel } from '../sessions/trackLabel';
-import { sessionTypeName, useSim } from '../sim/sim';
+import { sessionTypeName, useSim, type SimDefinition } from '../sim/sim';
 import { Page } from '../ui/Page';
 import { NOT_SAVED, PACE_TAB, RACE_TAB, STORED_CHARTS } from './charts';
 import { ownTiming, raceReport } from './raceReport';
@@ -38,24 +40,45 @@ interface SessionViewProps extends StoredSessionData {
 /** The comparison of laps. Each is a page of its own, and not made of charts that can be moved. */
 const LAPS_TAB: ReadyTab = { id: 'laps', name: 'Laps', pane: { chart: 'laps' } };
 const CORNERS_TAB: ReadyTab = { id: 'corners', name: 'Corners', pane: { chart: 'corners' } };
-const TABS = [LAPS_TAB, CORNERS_TAB, PACE_TAB];
-const TABS_OF_RACE = [LAPS_TAB, CORNERS_TAB, RACE_TAB, PACE_TAB];
+const HISTOGRAMS = 'histograms';
+
+/** The tabs that come with the dashboard, for a race or for anything else. */
+function readyTabs({ laps, stored }: SimDefinition, isRace: boolean): readonly ReadyTab[] {
+  const { charts, pane } = laps.distributions;
+
+  return [
+    LAPS_TAB,
+    CORNERS_TAB,
+    ...(charts.length === 0 ? [] : [{ id: HISTOGRAMS, name: 'Histograms', pane }]),
+    ...(isRace ? [RACE_TAB] : []),
+    PACE_TAB,
+    ...stored.tabs,
+  ];
+}
 
 /** One stored session: its laps against each other, and how it went for everybody. */
 export function SessionView(props: SessionViewProps) {
   const sim = useSim();
   const { session, laps, sampledLapNumbers, search, onSearch } = props;
   const isRace = session.sessionType === sim.raceSessionType;
-  const layout = useLayout('stored', [...(isRace ? TABS_OF_RACE : TABS), ...sim.stored.tabs]);
+  const layout = useLayout('stored', readyTabs(sim, isRace));
   const least = useMemo(
     () =>
-      leastOf(new Map([...STORED_CHARTS, ...sim.stored.charts].map((chart) => [chart.id, chart]))),
+      leastOf(
+        new Map(
+          [...STORED_CHARTS, ...histogramCharts(sim), ...sim.stored.charts].map((chart) => [
+            chart.id,
+            chart,
+          ]),
+        ),
+      ),
     [sim],
   );
   const stacked = useStacked(layout, least);
   const ofSim = sim.stored.tabs.some(({ id }) => id === layout.tab.id);
   const corners = layout.tab.id === CORNERS_TAB.id;
-  const comparing = corners || layout.tab.id === LAPS_TAB.id;
+  const histograms = layout.tab.id === HISTOGRAMS;
+  const comparing = corners || histograms || layout.tab.id === LAPS_TAB.id;
   const { cars, retry } = useStoredTiming(session.sessionId, !comparing && !ofSim);
 
   const lap = chosenLap(sampledLapNumbers, laps, search.lap);
@@ -95,7 +118,7 @@ export function SessionView(props: SessionViewProps) {
         .join(', ')}
       guide={comparing ? 'compare' : ofSim ? 'stored-car' : 'stored-race'}
       links={sampledLapNumbers.length > 0 && <ReplayButton sessionId={session.sessionId} />}
-      fill={!comparing && !stacked}
+      fill={(!comparing || histograms) && !stacked}
       row={
         <TabRow layout={layout} canEdit={false}>
           {ofSim && lap !== null && <LapChooser laps={sampledLapNumbers} lap={lap} onLap={onLap} />}
@@ -116,7 +139,37 @@ export function SessionView(props: SessionViewProps) {
       {(comparing || ofSim) && lap === null ? (
         <p className="compare__state">No telemetry stored</p>
       ) : comparing ? (
-        <OwnLaps {...props} corners={corners} />
+        <OwnLaps {...props}>
+          {(compared) =>
+            corners ? (
+              <CornerView
+                compared={compared}
+                onOpen={(change) => onSearch({ ...change, tab: LAPS_TAB.id })}
+              />
+            ) : histograms ? (
+              <HistogramView
+                session={session}
+                compared={compared}
+                search={search}
+                shown={chartsOf(layout.tab.pane).map(({ chart }) => chart)}
+                onSearch={onSearch}
+              >
+                <LayoutView
+                  layout={layout}
+                  charts={chartsFor(histogramCharts(sim), null)}
+                  stacked={stacked}
+                />
+              </HistogramView>
+            ) : (
+              <CompareView
+                session={session}
+                compared={compared}
+                search={search}
+                onSearch={onSearch}
+              />
+            )
+          }
+        </OwnLaps>
       ) : ofSim ? (
         <sim.stored.Frame data={props} lap={lap!} onLap={onLap}>
           <LayoutView
@@ -187,19 +240,12 @@ function LapChooser({
   );
 }
 
-/** The laps of the driver. They are loaded once for both of their tabs. */
-function OwnLaps({ corners, ...props }: SessionViewProps & { corners: boolean }) {
-  const { session, search, onSearch } = props;
-  const compared = useComparedLaps(props, search);
-
-  return corners ? (
-    <CornerView
-      compared={compared}
-      onOpen={(change) => onSearch({ ...change, tab: LAPS_TAB.id })}
-    />
-  ) : (
-    <CompareView session={session} compared={compared} search={search} onSearch={onSearch} />
-  );
+/** The laps of the driver. They are loaded once for all the tabs that are about them. */
+function OwnLaps({
+  children,
+  ...props
+}: SessionViewProps & { children: (compared: ComparedLaps) => ReactNode }) {
+  return children(useComparedLaps(props, props.search));
 }
 
 /** What the charts share, whoever is chosen. */

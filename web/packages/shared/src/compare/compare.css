@@ -545,3 +545,71 @@
     position: static;
   }
 }
+
+/* Histograms */
+
+.histograms {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+}
+
+.histograms .layout {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.histogram {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.histogram__rows {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Where the wheels are on the car. */
+.histogram__rows[data-many='true'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 8px 14px;
+}
+
+.histogram section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.histogram p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  margin: 0 0 2px;
+  white-space: nowrap;
+}
+
+.histogram small {
+  color: var(--muted);
+}
+
+.histogram canvas {
+  flex: 1 1 60px;
+  width: 100%;
+  min-height: 0;
+}
+
+.layout[data-stacked='true'] .histogram section {
+  height: 150px;
+}
+
+/* In line with the charts, which have the space around them inside. */
+.page--fill .histograms > :is(.lap-picker, .compare__state) {
+  margin-inline: 14px;
+}

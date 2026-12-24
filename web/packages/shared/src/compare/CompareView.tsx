@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { StoredSession } from '../history/contracts';
 import type { Loss } from '../lap/losses';
-import { sessionTypeName, useSim } from '../sim/sim';
+import { useSim } from '../sim/sim';
 import {
   around,
   disagreement,
@@ -10,10 +10,9 @@ import {
   writePart,
   type CompareChange,
   type CompareSearch,
-  type LapEntry,
   type Part,
 } from './comparison';
-import { LapPicker } from './LapPicker';
+import { ComparedPicker, nameOf, nameOfReference, officialDifference } from './ComparedPicker';
 import { LapTable } from './LapTable';
 import { timeLost } from './lapTrace';
 import { LossList, Measures } from './Measures';
@@ -21,7 +20,6 @@ import type { LapTrace, SimLaps } from './simLaps';
 import type { Track } from './track';
 import { TraceStack } from './TraceStack';
 import type { ComparedLaps } from './useComparedLaps';
-import { useOtherSessions } from './useOtherSessions';
 import { SetPicker } from './SetPicker';
 import { findSet, useTraceSet } from './useTraceSet';
 
@@ -59,8 +57,7 @@ function useDifference(
 /** Any two laps on top of each other, and where the time between them went. */
 export function CompareView({ session, compared, search, onSearch }: CompareViewProps) {
   const sim = useSim();
-  const { track, entries, lap, isOther, other, referenceLaps, reference, own, source } = compared;
-  const otherSessions = useOtherSessions(session);
+  const { track, entries, lap, isOther, other, reference, own, source } = compared;
   const trace = lap === null ? undefined : own.traces.get(lap.number);
   const referenceTrace = reference === null ? null : (source.traces.get(reference.number) ?? null);
 
@@ -113,17 +110,9 @@ export function CompareView({ session, compared, search, onSearch }: CompareView
     }
   };
 
-  const nameOf = (entry: LapEntry) => `Lap ${entry.number}`;
-  const nameOfReference = (entry: LapEntry) =>
-    other === null
-      ? nameOf(entry)
-      : `${sessionTypeName(sim, other.session.sessionType)} lap ${entry.number}`;
   const lapName = lap === null ? '' : nameOf(lap);
-  const referenceName = reference === null ? null : nameOfReference(reference);
-  const official =
-    lap?.timeMs == null || reference?.timeMs == null
-      ? null
-      : (lap.timeMs - reference.timeMs) / 1000;
+  const referenceName = reference === null ? null : nameOfReference(sim, compared, reference);
+  const official = officialDifference(compared);
 
   const problem = (() => {
     if (own.failed || source.failed) {
@@ -157,24 +146,14 @@ export function CompareView({ session, compared, search, onSearch }: CompareView
 
   return (
     <div className="compare">
-      <LapPicker
-        laps={entries}
-        lap={lap}
-        onLap={selectLap}
-        referenceLaps={referenceLaps}
-        reference={reference}
-        lapName={nameOf}
-        referenceLapName={nameOfReference}
-        onReference={(number) => onSearch({ ref: number })}
-        fromOtherSession={isOther}
-        referenceSession={other?.session ?? null}
-        otherSessions={otherSessions}
-        onReferenceSession={(id) => onSearch({ refSession: id ?? undefined, ref: undefined })}
-        total={official}
+      <ComparedPicker
+        session={session}
+        compared={compared}
         sampled={delta === null ? null : disagreement(official, delta)}
+        onSearch={onSearch}
       >
         <SetPicker laps={sim.laps} set={set} onSet={(traces) => onSearch({ traces })} />
-      </LapPicker>
+      </ComparedPicker>
 
       <div className="compare__state" role="status">
         {loading && <p>Loading laps…</p>}

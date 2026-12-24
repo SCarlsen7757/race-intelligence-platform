@@ -1,7 +1,13 @@
-import type { LapTrace, SimLaps, TraceRow } from '@race-intelligence/shared/compare/simLaps.ts';
+import type {
+  LapTrace,
+  SimLaps,
+  TraceReader,
+  TraceRow,
+} from '@race-intelligence/shared/compare/simLaps.ts';
 import type { RaceRoomSample } from '../telemetry/channels.gen';
 import { positionTime } from '../telemetry/positionClock';
 import { column } from './column';
+import { distributionsOf } from './distributions';
 import { traceSets } from './traceSets';
 
 type ChannelName = keyof RaceRoomSample;
@@ -203,8 +209,8 @@ const ROWS: readonly TraceRow[] = [
   },
 ];
 
-/** RaceRoom's channels, as the Compare screen uses them. */
-export const STORED_LAPS: SimLaps = {
+/** What every lap is loaded with. */
+const READER: TraceReader = {
   channels: CHANNELS,
 
   read: (columns, count) => ({
@@ -225,9 +231,17 @@ export const STORED_LAPS: SimLaps = {
       tractionControl: column(columns, 'tractionControlActive', count),
     },
   }),
+};
+
+const TRACES = traceSets(ROWS);
+
+/** RaceRoom's channels, as the Compare screen uses them. */
+export const STORED_LAPS: SimLaps = {
+  ...READER,
 
   rows: ROWS,
-  ...traceSets(ROWS),
+  ...TRACES,
+  distributions: distributionsOf(TRACES.singles, READER),
 
   recent: { name: 'Pedals', rows: ['brake', 'throttle'] },
 
