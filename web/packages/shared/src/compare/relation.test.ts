@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { including, middleLine, pointsOf, rangeOf, reachLine, type Points } from './relation';
+import {
+  including,
+  middleLine,
+  pointsOf,
+  rangeOf,
+  reachLine,
+  type Points,
+  isAlone,
+} from './relation';
 
 const points = (pairs: readonly (readonly [number, number])[]): Points => ({
   x: Float64Array.from(pairs, ([x]) => x),
@@ -115,5 +123,16 @@ describe('the line of the reach', () => {
     const line = reachLine(points(Array.from({ length: 50 }, () => [2, 0])));
     expect(line[0]).toEqual([2, 0]);
     expect(line[9]![0]).toBeNaN();
+  });
+
+  it('goes on from its last place to its first', () => {
+    const [none, some] = [[Number.NaN, Number.NaN] as const, [1, 0] as const];
+    const next = [1, 1] as const;
+
+    expect(isAlone([some, none, next, some], 0)).toBe(false);
+    expect(isAlone([some, next, none, some], 3)).toBe(false);
+    expect(isAlone([some, none, none, some], 0)).toBe(true);
+    // A line that does not come back to where it began.
+    expect(isAlone([some, none, next], 0)).toBe(true);
   });
 });

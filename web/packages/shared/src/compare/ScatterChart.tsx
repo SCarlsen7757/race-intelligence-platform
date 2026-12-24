@@ -1,9 +1,25 @@
 import { useCallback, useMemo } from 'react';
+import type { Part } from './comparison';
 import { drawScatter, type ScatterDrawing } from './drawScatter';
 import { including, middleLine, pointsOf, rangeOf, reachLine, type Points } from './relation';
 import { isCalculated, useReadings } from './SampledView';
-import type { Relation } from './simLaps';
+import type { LapReading, Relation } from './simLaps';
 import { colours, useCanvas } from './useCanvas';
+
+/** Why there is nothing on these laps. A pedal that was not recorded is not one that was never pressed. */
+function whyEmpty(
+  laps: readonly (LapReading | null)[],
+  plots: Relation['plots'],
+  part: Part | null,
+  when: Relation['when'],
+): string {
+  const anyValue = when && { ...when, above: -Infinity };
+  const isRecorded = plots.some((plot) =>
+    laps.some((lap) => lap !== null && pointsOf(lap, plot, null, anyValue).x.length > 0),
+  );
+
+  return !isRecorded ? 'Not recorded' : part === null ? 'Not on this lap' : 'Not in this part';
+}
 
 function useScatter({ plots, reader, x, y, line, when }: Relation) {
   const readings = useReadings(reader);
@@ -25,10 +41,7 @@ function useScatter({ plots, reader, x, y, line, when }: Relation) {
       every.map((points) => points.y),
     );
     if (across === null || up === null) {
-      const isRecorded = plots.some((plot) =>
-        [lap, reference].some((reading) => reading && pointsOf(reading, plot, null).x.length > 0),
-      );
-      return !isRecorded ? 'Not recorded' : part === null ? 'Not on this lap' : 'Not in this part';
+      return whyEmpty([lap, reference], plots, part, when);
     }
 
     const lineOf = (points: Points) =>
@@ -57,7 +70,7 @@ function useScatter({ plots, reader, x, y, line, when }: Relation) {
       ),
       plots: all.map((plot, i) => ({
         name: plot.name,
-        isEmpty: plot.lap.x.length === 0,
+        missing: plot.lap.x.length > 0 ? null : whyEmpty([lap], [plots[i]!], part, when),
         drawing: { points: plot.lap, ...lines[i]!, ...scale },
       })),
     };
@@ -87,10 +100,10 @@ export function Scatter({ relation }: { relation: Relation }) {
       <div className="histogram__rows" data-many={isMany} data-round={relation.line === 'reach'}>
         {found.plots.map((plot) => (
           <section key={plot.name} aria-label={isMany ? plot.name : undefined}>
-            {(isMany || plot.isEmpty) && (
+            {(isMany || plot.missing !== null) && (
               <p>
                 {isMany && <span>{plot.name}</span>}
-                {plot.isEmpty && <small>Not on this lap</small>}
+                {plot.missing !== null && <small>{plot.missing}</small>}
               </p>
             )}
             <ScatterCanvas drawing={plot.drawing} />

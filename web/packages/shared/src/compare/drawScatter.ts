@@ -1,5 +1,5 @@
-import type { Line, Points } from './relation';
-import { scaleTicks } from './scale';
+import { isAlone, type Line, type Points } from './relation';
+import { placeNumbers, scaleTicks } from './scale';
 import { canvasFont, keepInside } from './useCanvas';
 
 export interface ScatterDrawing {
@@ -69,20 +69,19 @@ export function drawScatter(
     g.lineWidth = thickness;
     g.setLineDash(dash);
     g.beginPath();
-    const isKnown = (i: number) => line[i] !== undefined && !Number.isNaN(line[i][0]);
     line.forEach(([alongX, alongY], i) => {
       const [left, top] = [x(alongX), y(alongY)];
-      if (!isKnown(i)) {
+      if (Number.isNaN(left)) {
         return;
       }
-      if (isKnown(i - 1)) {
-        g.lineTo(left, top);
-      } else if (isKnown(i + 1)) {
-        g.moveTo(left, top);
-      } else {
-        // Alone it would be a line without any length.
+      if (isAlone(line, i)) {
+        // It would be a line without any length.
         g.moveTo(left - ALONE / 2, top);
         g.lineTo(left + ALONE / 2, top);
+      } else if (i > 0 && !Number.isNaN(line[i - 1]![0])) {
+        g.lineTo(left, top);
+      } else {
+        g.moveTo(left, top);
       }
     });
     g.stroke();
@@ -112,16 +111,11 @@ export function drawScatter(
     g.strokeText(words, left, top);
     g.fillText(words, left, top);
   };
-  // Below their lines. Where only one has room for that, the lowest is above its line.
-  const hasRoom = (value: number) => y(value) + 14 < bottom;
-  const isFull = levels.filter(hasRoom).length > 1;
-  for (const value of levels) {
-    if (hasRoom(value)) {
-      text(value, 3, y(value) + 8);
-    } else if (!isFull) {
-      text(value, 3, y(value) - 8);
+  placeNumbers(levels.map(y), bottom).forEach((at, i) => {
+    if (at !== null) {
+      text(levels[i]!, 3, at);
     }
-  }
+  });
   g.textAlign = 'center';
   for (const value of columns) {
     text(value, keepInside(g, String(value), x(value), width), height - 6);

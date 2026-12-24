@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deltaRange } from './drawTrace';
-import { extent, scaleTicks, ticks } from './scale';
+import { extent, placeNumbers, scaleTicks, ticks } from './scale';
 
 describe('the numbers on an axis', () => {
   it.each([
@@ -47,5 +47,20 @@ describe('a scale', () => {
 
   it('is never looked for where there is nothing', () => {
     expect(scaleTicks(3, 3, 1)).toEqual([3]);
+  });
+});
+
+describe('the numbers beside the lines', () => {
+  it('are below them, and are left out where there is no room', () => {
+    expect(placeNumbers([90, 50, 10], 100)).toEqual([null, 58, 18]);
+  });
+
+  it('are above them where only one could be below', () => {
+    expect(placeNumbers([45, 10], 50)).toEqual([37, 18]);
+  });
+
+  it('are never over each other or outside, however low the chart is', () => {
+    expect(placeNumbers([17, 9, 1], 18)).toEqual([null, null, 9]);
+    expect(placeNumbers([4], 8)).toEqual([null]);
   });
 });

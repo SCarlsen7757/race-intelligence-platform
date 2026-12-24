@@ -6,6 +6,8 @@ import { Scatter } from './ScatterChart';
 const chartsOfSim = new WeakMap<SimDefinition, readonly Chart<unknown>[]>();
 
 const LEAST = { width: 200, height: 120 };
+/** The names of the two take a line. */
+const LEAST_OF_TWO = { width: 200, height: 150 };
 const LEAST_OF_MANY = { width: 260, height: 220 };
 
 /** The simulator's histograms and scatter charts, for a tab. */
@@ -30,7 +32,7 @@ export function sampledCharts(sim: SimDefinition): readonly Chart<unknown>[] {
       name: relation.name,
       subject: 'Scatter',
       about: relation.about,
-      least: relation.plots.length > 2 ? LEAST_OF_MANY : LEAST,
+      least: [LEAST, LEAST_OF_TWO][relation.plots.length - 1] ?? LEAST_OF_MANY,
       Component: () => <Scatter relation={relation} />,
     })),
   ];

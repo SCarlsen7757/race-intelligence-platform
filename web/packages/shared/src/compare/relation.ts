@@ -116,6 +116,17 @@ export function reachLine({ x, y }: Points): Line {
   return [...line, line[0]!];
 }
 
+/** Whether a place has no other beside it. A line that ends where it began goes on from its last place. */
+export function isAlone(line: Line, i: number): boolean {
+  const isKnown = (at: number) => line[at] !== undefined && !Number.isNaN(line[at][0]);
+  const last = line.length - 1;
+  const isClosed = last > 0 && line[0] === line[last];
+
+  return (
+    !isKnown(isClosed && i === 0 ? last - 1 : i - 1) && !isKnown(isClosed && i === last ? 1 : i + 1)
+  );
+}
+
 /** Makes a scale longer at both ends, until these are on it too. */
 export function including(
   [from, to]: readonly [number, number],
