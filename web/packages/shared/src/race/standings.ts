@@ -63,6 +63,23 @@ export function standings(rows: readonly TowerRow[], race: RaceState | null): re
   });
 }
 
+/**
+ * The lap on which the gap to another car is gone, if it keeps getting smaller like on the last lap.
+ *
+ * Null when it does not, or not before the end.
+ */
+export function levelOn(
+  { laps }: RaceCar,
+  gapSeconds: number,
+  closerPerLap: number,
+  lapsToGo: number | null,
+): number | null {
+  const more = gapSeconds / closerPerLap;
+  return laps === null || lapsToGo === null || closerPerLap <= 0 || more >= lapsToGo
+    ? null
+    : Math.floor(laps + more) + 1;
+}
+
 /** So far into a lap, a car that has stopped is up to speed again. */
 const OUT_OF_THE_PITS = 0.1;
 

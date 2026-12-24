@@ -41,6 +41,13 @@
   text-align: left;
 }
 
+/* Only where there is room for them besides the names. */
+@container (width < 600px) {
+  .timing .timing__sector {
+    display: none;
+  }
+}
+
 /* Takes what is left, and a long name is cut off rather than widening the table. */
 .timing .timing__driver {
   width: 100%;
@@ -190,6 +197,37 @@
   min-height: 0;
 }
 
+/* What happened, and the best sectors */
+
+.happenings :is(th, td):not(:first-child),
+.best-sectors :is(th, td):first-child {
+  text-align: left;
+}
+
+.happenings :is(th, td):first-child {
+  width: 0;
+}
+
+.happenings td:last-child {
+  width: 100%;
+  white-space: normal;
+}
+
+:is(.happenings, .best-sectors) thead th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--ground);
+}
+
+.best-sectors tbody tr {
+  cursor: pointer;
+}
+
+.figure__more {
+  display: block;
+}
+
 /* Pit board */
 
 .board {
@@ -200,7 +238,7 @@
 
 .board .figure {
   /* As high as there is room for, unless that is too wide. */
-  --figure: min(54cqh, 175cqw / var(--length));
+  --figure: min(50cqh, 175cqw / var(--length));
   --section: calc(var(--figure) * 0.4);
 
   display: flex;
@@ -212,13 +250,13 @@
 .board .figure b {
   display: flex;
   align-items: center;
-  height: 58cqh;
+  height: 52cqh;
   margin: 0;
 }
 
 .board .figure b small {
   align-self: flex-end;
-  margin: 0 0 6cqh 0.3em;
+  margin: 0 0 5cqh 0.3em;
 }
 
 .board dt {
@@ -261,7 +299,7 @@
 }
 
 .layout[data-stacked='true'] .board {
-  height: 130px;
+  height: 136px;
 }
 
 .layout[data-stacked='true'] .board--warnings {
@@ -552,6 +590,10 @@
 
 /* One line of smaller figures instead of two lines, which would not fit in a low pane. */
 @container (width < 660px) {
+  .figures .figure__more {
+    display: none;
+  }
+
   .figures {
     --figure: 34px;
 

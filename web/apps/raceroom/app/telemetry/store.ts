@@ -57,6 +57,9 @@ export interface RaceEvent {
   id: number;
   /** When it was noticed, from the slow frame that carried it. */
   atUtc: string;
+  /** The same on the clock of the timing, and the lap the car was on. */
+  at: number;
+  lap: number | null;
   kind: 'flag' | 'drs' | 'pushToPass' | 'incident';
   label: string;
 }
@@ -671,7 +674,14 @@ export class RaceRoomStore extends LiveStore {
         return;
       }
 
-      raised.push({ id: this.nextEventId++, atUtc: message.capturedAtUtc, kind, label });
+      raised.push({
+        id: this.nextEventId++,
+        atUtc: message.capturedAtUtc,
+        at: this.getRace()?.at ?? 0,
+        lap: sample.lapNumber ?? null,
+        kind,
+        label,
+      });
     };
 
     for (const [flag, label] of FLAG_EVENTS) {

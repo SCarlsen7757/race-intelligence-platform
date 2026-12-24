@@ -5,7 +5,7 @@ import { useSim } from '../sim/sim';
 import { formatPitWindow } from '../tower/PitWindowBanner';
 import { Figure } from './Figure';
 import { useRaceSession } from './session';
-import { closing } from './standings';
+import { closing, levelOn } from './standings';
 
 /** The numbers an engineer reads out, always in the same places. */
 export function KeyFigures() {
@@ -132,7 +132,7 @@ const SAME = 0.05;
 
 /** The seconds to the next car. The one of the two that is behind has the interval. */
 export function Gap({ to }: { to: 'ahead' | 'behind' }) {
-  const { standings, race, driver } = useRaceSession();
+  const { standings, race, driver, lapsToGo } = useRaceSession();
   const name = to === 'ahead' ? 'Car ahead' : 'Car behind';
   const other = driver && standings[standings.indexOf(driver) + (to === 'ahead' ? -1 : 1)];
   if (driver === undefined || other === undefined || other.car === null) {
@@ -141,6 +141,12 @@ export function Gap({ to }: { to: 'ahead' | 'behind' }) {
 
   const { interval } = to === 'ahead' ? driver : other;
   const closer = closing(race, driver.row.driverKey, other.row.driverKey);
+  const inPits = other.row.inPitLane === true;
+  const changes = !inPits && closer !== null && Math.abs(closer) >= SAME;
+  const level =
+    changes && interval !== null && driver.car !== null
+      ? levelOn(driver.car, interval, closer, lapsToGo)
+      : null;
 
   return (
     <Figure
@@ -149,11 +155,11 @@ export function Gap({ to }: { to: 'ahead' | 'behind' }) {
         <>
           {other.row.displayName}
           <br />
-          {other.row.inPitLane === true
+          {inPits
             ? 'in the pits'
-            : closer !== null &&
-              Math.abs(closer) >= SAME &&
+            : changes &&
               `${Math.abs(closer).toFixed(1)} s a lap ${closer > 0 ? 'closer' : 'further'}`}
+          {level !== null && <span className="figure__more">level on lap {level}</span>}
         </>
       }
     >

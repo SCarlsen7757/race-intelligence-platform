@@ -4,8 +4,11 @@ import { useSim, type SimDefinition } from '../sim/sim';
 import { Board, BoardWarnings } from './Board';
 import { CircleOfDoom } from './CircleOfDoom';
 import { ClassMark } from './ClassMark';
+import { BestSectors } from './BestSectors';
 import { GapChart } from './GapChart';
 import { BestLap, Gap, KeyFigures, LapsLeft, LastLap, Position } from './KeyFigures';
+import { Happenings } from './Happenings';
+import { LapTimes, Positions } from './LapCharts';
 import { LapsDriven } from './LapsDriven';
 import { LiveLap, LiveRows } from './LiveLap';
 import { RecentRows } from './RecentRows';
@@ -17,7 +20,7 @@ import { TimingTable } from './TimingTable';
 const onlyInRace = ({ isRace }: RaceSession) => (isRace ? null : 'Only in a race');
 
 /** One figure by itself. */
-export const BOARD = { subject: 'Pit board', least: { width: 150, height: 140 } };
+export const BOARD = { subject: 'Pit board', least: { width: 150, height: 150 } };
 
 /** The live charts that every simulator has. */
 export const RACE_CHARTS: readonly Chart<RaceSession>[] = [
@@ -78,6 +81,42 @@ export const RACE_CHARTS: readonly Chart<RaceSession>[] = [
     Terms: LapsDrivenTerms,
     missing: ({ laps }) => (laps.length === 0 ? 'No laps yet' : null),
     Component: LapsDriven,
+  },
+  {
+    id: 'lap-times',
+    name: 'Lap times',
+    subject: 'Laps',
+    least: { width: 280, height: 150 },
+    about: 'The laps of the driver and the cars around.',
+    Terms: LapTimeTerms,
+    Component: LapTimes,
+  },
+  {
+    id: 'positions',
+    name: 'Positions',
+    subject: 'Race',
+    least: { width: 280, height: 170 },
+    about: 'The place of every car, lap by lap.',
+    Terms: PositionTerms,
+    missing: onlyInRace,
+    Component: Positions,
+  },
+  {
+    id: 'happenings',
+    name: 'What happened',
+    subject: 'Race',
+    least: { width: 300, height: 120 },
+    about: 'Stops, yellow sectors, penalties, retirements and changes of place, newest first.',
+    Terms: HappeningTerms,
+    Component: Happenings,
+  },
+  {
+    id: 'best-sectors',
+    name: 'Best sectors',
+    subject: 'Laps',
+    least: { width: 360, height: 120 },
+    about: 'The best sectors of everybody, and the lap they would make together.',
+    Component: BestSectors,
   },
   {
     id: 'board-warnings',
@@ -228,6 +267,10 @@ function TimingTerms() {
         Seconds since the leader was where the car is now, or the whole laps it is behind.
       </Term>
       <Term name="Interval">The same to the car in front. The simulator reports this one.</Term>
+      <Term name="S1, S2, S3">
+        In practice and qualifying, when the chart is wide enough: the sectors of the lap being
+        driven, and of the last lap until the first one is there.
+      </Term>
     </Terms>
   );
 }
@@ -238,6 +281,10 @@ function FigureTerms() {
     <Terms>
       <Term name="Closer, further">
         How much the gap has changed over the driver&apos;s last lap.
+      </Term>
+      <Term name="Level on lap 14">
+        When the gap is gone if it keeps getting smaller like on the last lap. Only shown when that
+        is before the end.
       </Term>
       <Term name="Laps left">
         With the lap in progress. A car that has been lapped drives fewer than the leader. An
@@ -296,6 +343,42 @@ function GapTerms() {
         The two cars ahead, above zero, and the two behind, below it, over the last ten laps. A line
         always belongs to the same car, also when it has changed position.
       </Term>
+    </Terms>
+  );
+}
+
+function LapTimeTerms() {
+  return (
+    <Terms>
+      <Term name="Lines">The driver in white, and the two cars on each side. Faster is lower.</Term>
+      <Term name="Gap in a line">
+        A lap that was more than 6 % slower than the best one, such as one with a stop.
+      </Term>
+    </Terms>
+  );
+}
+
+function PositionTerms() {
+  return (
+    <Terms>
+      <Term name="Lines">
+        One for each car, with the driver in white. They begin at the start, or when this page was
+        opened.
+      </Term>
+      <Term name="Squares">Laps on which the car was in the pits.</Term>
+    </Terms>
+  );
+}
+
+function HappeningTerms() {
+  return (
+    <Terms>
+      <Term name="Whose">
+        Stops, penalties and retirements are of everybody. Changes of place are only of the chosen
+        driver, from line to line.
+      </Term>
+      <Term name="Lap">The lap of that car, or of the leader when it is about everybody.</Term>
+      <Term name="From when">Only what has happened since this page was opened is known.</Term>
     </Terms>
   );
 }

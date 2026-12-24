@@ -4,7 +4,7 @@ import { labelAt, PIT_LABELS, spreadLabels, TRACK_LABELS } from './labels';
 import { lapsToGo, raceEnd } from './lapsToGo';
 import { carClasses, shortNames } from './names';
 import type { RaceCar } from './RaceTracker';
-import { closing, standings } from './standings';
+import { closing, levelOn, standings } from './standings';
 
 const row = (driverKey: string, more: Partial<TowerRow> = {}): TowerRow => ({
   driverKey,
@@ -109,6 +109,7 @@ describe('closing in', () => {
     byTime: true,
     flags: [],
     stops: [],
+    story: { laps: new Map(), happenings: [] },
     logs: new Map([
       ['a', log(60, 0)],
       ['b', log(59, 10)],
@@ -131,6 +132,22 @@ describe('closing in', () => {
   it('is unknown when one of them was in the pits on that lap', () => {
     expect(closing(race(9), 'a', 'b')).toBeNull();
     expect(closing(race(null, true), 'a', 'b')).toBeNull();
+  });
+});
+
+describe('drawing level', () => {
+  const car = { laps: 8.3 } as RaceCar;
+
+  it('is on the lap where the gap is gone', () => {
+    expect(levelOn(car, 2, 0.5, 10)).toBe(13);
+    expect(levelOn(car, 0.3, 0.5, 10)).toBe(9);
+  });
+
+  it('is not said when it does not happen before the end', () => {
+    expect(levelOn(car, 6, 0.5, 10)).toBeNull();
+    expect(levelOn(car, 2, -0.5, 10)).toBeNull();
+    expect(levelOn(car, 2, 0, 10)).toBeNull();
+    expect(levelOn(car, 2, 0.5, null)).toBeNull();
   });
 });
 

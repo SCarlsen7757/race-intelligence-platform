@@ -1,5 +1,7 @@
 import type { SimDefinition } from '../sim/sim';
 
+const NOTHING: readonly never[] = [];
+
 /** A simulator with nothing in it, for a test to fill in the part it is about. */
 export function testSim(overrides: Partial<SimDefinition> = {}): SimDefinition {
   return {
@@ -23,6 +25,7 @@ export function testSim(overrides: Partial<SimDefinition> = {}): SimDefinition {
       Warnings: () => null,
       lapColumns: [],
       LapCells: () => null,
+      useHappenings: () => NOTHING,
       charts: [],
       tabs: [],
       about: [],

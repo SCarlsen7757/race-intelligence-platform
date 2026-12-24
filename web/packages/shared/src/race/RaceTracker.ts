@@ -1,6 +1,7 @@
 import type { TowerRow, TowerSnapshotMessage } from '../live/contracts';
 import { CarTracker, paceOf, type PlaceLog } from './CarTracker';
 import { shareAt, type LapShare } from './lapShare';
+import { RaceBook, type RaceStory } from './RaceBook';
 import { SectorFlags, type SectorFlag } from './SectorFlags';
 import { stopLoss, type MeasuredStop } from './stopLoss';
 
@@ -32,6 +33,7 @@ export interface RaceState {
   readonly flags: readonly SectorFlag[];
   readonly stops: readonly MeasuredStop[];
   readonly logs: ReadonlyMap<string, PlaceLog>;
+  readonly story: RaceStory;
 }
 
 const RUNNING = 0;
@@ -46,6 +48,7 @@ export class RaceTracker {
   private readonly trackers = new Map<string, CarTracker>();
   private readonly logs = new Map<string, PlaceLog>();
   private readonly flags = new SectorFlags();
+  private readonly book = new RaceBook();
   private share: LapShare | null = null;
   private stops: readonly MeasuredStop[] = [];
   private roomId: string | null = null;
@@ -61,14 +64,18 @@ export class RaceTracker {
       this.follow(at, row);
     }
 
+    const flags = this.flags.push(at, sectors ?? []);
+    this.book.push(at, drivers, flags);
+
     return {
       at,
       cars: running.map((row) => this.describe(row)),
       flagged: drivers.some((row) => row.finishStatus === FINISHED),
       byTime: this.share !== null,
-      flags: this.flags.push(at, sectors ?? []).map((flag) => this.onCircle(flag)),
+      flags: flags.map((flag) => this.onCircle(flag)),
       stops: this.stops,
       logs: this.logs,
+      story: this.book.story,
     };
   }
 
@@ -76,6 +83,7 @@ export class RaceTracker {
     this.trackers.clear();
     this.logs.clear();
     this.flags.reset();
+    this.book.reset();
     this.share = null;
     this.stops = [];
     this.roomId = null;
@@ -105,6 +113,9 @@ export class RaceTracker {
     }
 
     const line = tracker.push(at, row);
+    if (tracker.leftPits !== null) {
+      this.book.leftPits(at, row, tracker.leftPits);
+    }
     if (line === null) {
       return;
     }

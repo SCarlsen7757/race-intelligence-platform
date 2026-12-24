@@ -233,7 +233,7 @@ describe('the layout of the live screen', () => {
     await click(/^Key figures/);
     await click('Move left');
     await click('Done');
-    expect(tabs()).toEqual(['Race', 'Car', 'Fuel', 'Pit board']);
+    expect(tabs()).toEqual(['Race', 'Progress', 'Car', 'Fuel', 'Pit board']);
     expect(charts()).toEqual(['Key figures']);
 
     await click('Race', 'link');
@@ -247,6 +247,7 @@ describe('the layout of the live screen', () => {
     await click('Delete');
     await click('Delete');
     await click('Race', 'link');
+    await click('Delete');
     await click('Delete');
     await click('Delete');
     expect(screen.getByRole('textbox')).toHaveProperty('value', 'Fuel');

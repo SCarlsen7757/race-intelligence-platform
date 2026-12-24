@@ -21,6 +21,15 @@ export interface PitVisit {
   readonly stopped: boolean;
 }
 
+/** From one end of the pit lane to the other. */
+export interface PitStay {
+  readonly from: number;
+  /** Whether it stood still. */
+  readonly stood: boolean;
+  /** The lap it came in on. Null when that is not certain. */
+  readonly lap: number | null;
+}
+
 /** Where a car has been, about once a second. Progress is whole laps and the distance into this one. */
 export interface PlaceLog {
   readonly at: readonly number[];
@@ -71,6 +80,9 @@ export class CarTracker {
   /** The lap on which the car last left the pit lane, or null when that has not been seen. */
   leftPitsOn: number | null = null;
 
+  /** Set in the update in which the car came out of the pit lane, if it was also seen to go in. */
+  leftPits: PitStay | null = null;
+
   private at = Number.NaN;
   private fraction: number | null = null;
   private crossedAt: number | null = null;
@@ -82,6 +94,7 @@ export class CarTracker {
   private standing = 0;
   private penalties = 0;
   private stopped = false;
+  private stay: PitStay | null = null;
 
   private time: number[] = [];
   private place: number[] = [];
@@ -99,6 +112,7 @@ export class CarTracker {
    * @returns What was learned at the line, or null when the car did not just cross it.
    */
   push(at: number, row: TowerRow): { share: LapShare | null; visit: PitVisit | null } | null {
+    this.leftPits = null;
     const fraction = row.trackPositionFraction;
     if (typeof fraction !== 'number' || at <= this.at) {
       return null;
@@ -203,6 +217,14 @@ export class CarTracker {
   private followPits(row: TowerRow, seconds: number, moved: number): void {
     const inPit = row.inPitLane === true;
     if (inPit && !this.inPit) {
+      this.stay =
+        seconds > 0
+          ? {
+              from: this.at,
+              stood: false,
+              lap: this.completed === null ? null : this.completed + 1,
+            }
+          : null;
       this.visits++;
       this.stopped = false;
       this.standing = 0;
@@ -213,8 +235,13 @@ export class CarTracker {
       this.pitThisLap = true;
       this.standing = seconds > 0 && moved / seconds < STANDING ? this.standing + seconds : 0;
       this.stopped ||= this.standing >= STOP_SECONDS && this.penalties === 0;
+      if (this.stay !== null && this.standing >= STOP_SECONDS) {
+        this.stay = { ...this.stay, stood: true };
+      }
     } else if (this.inPit) {
       this.leftPitsOn = this.completed === null ? null : this.completed + 1;
+      this.leftPits = this.stay;
+      this.stay = null;
     }
 
     this.inPit = inPit;

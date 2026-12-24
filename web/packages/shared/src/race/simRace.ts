@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import type { Chart } from '../layout/catalogue';
 import type { ReadyTab } from '../layout/TabStore';
+import type { Happening } from './RaceBook';
 import type { RaceSession } from './session';
 
 /** Something on the Race screen, explained in the guide. */
@@ -19,6 +20,8 @@ export interface SimRace {
   readonly lapColumns: readonly Explained[];
   /** One cell for each of {@link lapColumns}. */
   readonly LapCells: ComponentType<{ driverKey: string; lapNumber: number }>;
+  /** A hook with what only the simulator knows has happened to a driver. The list is the same until there is more. */
+  readonly useHappenings: (driverKey: string) => readonly Happening[];
   /** Charts of its own, after the shared ones. */
   readonly charts: readonly Chart<RaceSession>[];
   /** Ready-made tabs, after the shared ones. */

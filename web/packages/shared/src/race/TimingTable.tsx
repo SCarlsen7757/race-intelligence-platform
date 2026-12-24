@@ -1,6 +1,12 @@
 import { useEffect, useRef } from 'react';
-import { formatFinishStatus, formatLapTime, NOT_REPORTED } from '../format/format';
-import { BEST_TOLERANCE_MS } from '../format/sectors';
+import { formatFinishStatus, formatLapTime, formatSector, NOT_REPORTED } from '../format/format';
+import {
+  BEST_TOLERANCE_MS,
+  computeSessionBests,
+  SECTOR_COUNT,
+  toPerSector,
+} from '../format/sectors';
+import type { TowerRow } from '../live/contracts';
 import { ClassMark } from './ClassMark';
 import { useRaceSession } from './session';
 import type { Standing } from './standings';
@@ -32,6 +38,7 @@ export function TimingTable() {
   // The cars that the driver would come out between.
   const near = [stop.rejoin?.ahead, stop.rejoin?.behind].map((next) => next?.car.row.driverKey);
   const best = Math.min(...standings.map(({ row }) => row.bestLapMs ?? Infinity));
+  const bestSectors = isRace ? null : computeSessionBests(standings.map(({ row }) => row)).sectorMs;
   const chosen = standings.findIndex(({ row }) => row.driverKey === selected);
   const table = useRef<HTMLTableElement>(null);
   useEffect(() => {
@@ -62,6 +69,11 @@ export function TimingTable() {
           </th>
           <th scope="col">{isRace ? 'Leader' : 'Behind'}</th>
           <th scope="col">{isRace ? 'Interval' : 'Laps'}</th>
+          {bestSectors?.map((_, i) => (
+            <th key={i} scope="col" className="timing__sector">
+              {`S${i + 1}`}
+            </th>
+          ))}
           <th scope="col">Last</th>
           <th scope="col">Best</th>
         </tr>
@@ -105,6 +117,7 @@ export function TimingTable() {
                   <td>{row.inPitLane === true ? 'Pit' : row.completedLaps}</td>
                 </>
               )}
+              {bestSectors !== null && <Sectors row={row} best={bestSectors} />}
               <td>{formatLapTime(row.previousLapMs)}</td>
               <td className={isBest ? 'best' : undefined}>{formatLapTime(row.bestLapMs)}</td>
             </tr>
@@ -113,6 +126,25 @@ export function TimingTable() {
       </tbody>
     </table>
   );
+}
+
+/** Of the lap in progress as soon as it has one, and until then of the last lap. */
+function Sectors({ row, best }: { row: TowerRow; best: readonly (number | null)[] }) {
+  const sectors = toPerSector(
+    row.currentSectorMs[0] == null ? row.previousSectorMs : row.currentSectorMs,
+  );
+
+  return Array.from({ length: SECTOR_COUNT }, (_, i) => {
+    const time = sectors[i] ?? null;
+    const fastest = best[i] ?? null;
+    const isBest = time !== null && fastest !== null && time <= fastest + BEST_TOLERANCE_MS;
+
+    return (
+      <td key={i} className={isBest ? 'timing__sector best' : 'timing__sector'}>
+        {time === null ? '' : formatSector(time)}
+      </td>
+    );
+  });
 }
 
 function Gaps({ row, car, toLeader, lapsDown, interval }: Standing) {
