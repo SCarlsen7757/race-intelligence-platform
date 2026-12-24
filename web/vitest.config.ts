@@ -20,6 +20,7 @@ export default defineConfig({
   define: {
     __HUB_URL__: JSON.stringify(DEFAULT_HUB_URL),
     __READ_URL__: JSON.stringify(DEFAULT_READ_URL),
+    __REPLAYS__: 'false',
   },
 
   test: {

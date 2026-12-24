@@ -111,6 +111,7 @@ internal static class EntityEmitter
         if (target.Companion.Length > 0)
         {
             EmitFromDto(builder, target, channels);
+            EmitToDto(builder, target, channels);
         }
 
         builder.AppendLine("}");
@@ -185,6 +186,22 @@ internal static class EntityEmitter
         {
             builder.Append("        ").Append(channel.PropertyName).Append(" = dto.")
                    .Append(channel.PropertyName).AppendLine(",");
+        }
+
+        builder.AppendLine("    };");
+        builder.AppendLine();
+    }
+
+    /// <summary>The way back, for a stored session that is played again.</summary>
+    private static void EmitToDto(StringBuilder builder, Target target, IReadOnlyList<Channel> channels)
+    {
+        builder.AppendLine("    /// <summary>Copies every channel back into the sample it was stored from.</summary>");
+        builder.Append("    public global::").Append(target.Companion).AppendLine(" ToDto() => new()");
+        builder.AppendLine("    {");
+
+        foreach (var channel in channels)
+        {
+            builder.Append("        ").Append(channel.PropertyName).Append(" = ").Append(channel.PropertyName).AppendLine(",");
         }
 
         builder.AppendLine("    };");

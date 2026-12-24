@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { Loss } from '../lap/losses';
 import { trackLabel } from '../sessions/trackLabel';
+import { ReplayButton } from '../replay/ReplayButton';
 import { sessionTypeName, useSim } from '../sim/sim';
 import { Page } from '../ui/Page';
 import {
@@ -52,6 +53,7 @@ export function CompareView(props: CompareViewProps) {
         .filter((part) => part !== undefined)
         .join(', ')}
       guide="compare"
+      links={props.sampledLapNumbers.length > 0 && <ReplayButton sessionId={session.sessionId} />}
     >
       {props.sampledLapNumbers.length === 0 ? (
         <p className="compare__state">No telemetry stored</p>

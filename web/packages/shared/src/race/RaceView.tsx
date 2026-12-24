@@ -1,5 +1,6 @@
 import { Link, useParams, type AnyRouter } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
+import { formatClock } from '../format/format';
 import type { SessionStateMessage, TowerRow } from '../live/contracts';
 import {
   useConnected,
@@ -9,6 +10,8 @@ import {
   useSessionState,
   useTower,
 } from '../live/useLive';
+import { ReplayControls } from '../replay/ReplayControls';
+import { useReplay } from '../replay/useReplay';
 import { trackLabel } from '../sessions/trackLabel';
 import { sessionTypeName, useSim } from '../sim/sim';
 import { formatPitWindow } from '../tower/PitWindowBanner';
@@ -50,15 +53,6 @@ function firstDriver(rows: readonly TowerRow[]): string | null {
   return keys.sort()[0] ?? rows[0]?.driverKey ?? null;
 }
 
-function clockText(seconds: number): string {
-  const left = Math.max(0, Math.round(seconds));
-  const hours = Math.floor(left / 3600);
-  const minutes = Math.floor(left / 60) % 60;
-  const rest = String(left % 60).padStart(2, '0');
-
-  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
-}
-
 /** Whether nothing newer than this message has come for a while. */
 function useSilent(message: unknown): boolean {
   const [old, setOld] = useState<unknown>(null);
@@ -87,7 +81,7 @@ function progressText(
 
   return 'laps' in end
     ? `lap ${Math.min(lap, end.laps)} of ${end.laps}`
-    : `lap ${lap}, ${clockText(end.secondsRemaining)} left`;
+    : `lap ${lap}, ${formatClock(end.secondsRemaining)} left`;
 }
 
 function Room({ roomId }: { roomId: string }) {
@@ -106,6 +100,10 @@ function Room({ roomId }: { roomId: string }) {
   const silent = useSilent(tower);
   const rows = tower !== null && tower.roomId === roomId ? tower.drivers : null;
   const session = state !== null && state.roomId === roomId ? state : null;
+
+  const { status: replay, change: changeReplay } = useReplay(
+    room?.isReplay === true ? roomId : null,
+  );
 
   const [selected, setSelected] = useState<string | null>(null);
   const [tab, setTab] = useState<'timing' | 'driver'>('timing');
@@ -151,6 +149,7 @@ function Room({ roomId }: { roomId: string }) {
         room !== null &&
         [
           sessionTypeName(sim, room.sessionType),
+          room.isReplay && (replay?.state === 'Paused' ? 'replay paused' : 'replay'),
           isRace && rows !== null && progressText(rows, race, end),
         ]
           .filter(Boolean)
@@ -158,11 +157,31 @@ function Room({ roomId }: { roomId: string }) {
       }
       guide="race"
       live
-      stopped={closed ? 'Session closed' : silent ? 'No new timing' : null}
+      stopped={
+        closed
+          ? room.isReplay
+            ? 'Replay ended'
+            : 'Session closed'
+          : silent
+            ? 'No new timing'
+            : null
+      }
       links={
-        <Link to="/rooms/$roomId/wall" params={{ roomId }} className="button">
-          Pit wall
-        </Link>
+        <>
+          {replay !== null && !closed && <ReplayControls status={replay} onChange={changeReplay} />}
+          {replay !== null && (
+            <Link
+              to="/sessions/$sessionId"
+              params={{ sessionId: replay.sessionId }}
+              className="button"
+            >
+              Laps
+            </Link>
+          )}
+          <Link to="/rooms/$roomId/wall" params={{ roomId }} className="button">
+            Pit wall
+          </Link>
+        </>
       }
     >
       {rows === null || rows.length === 0 || race === null || selected === null ? (

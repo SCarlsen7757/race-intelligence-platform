@@ -57,7 +57,8 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   return (await response.json()) as T;
 }
 
-async function problemDetail(response: Response): Promise<string> {
+/** The reason a service gives for refusing, which is written to be shown. */
+export async function problemDetail(response: Response): Promise<string> {
   try {
     const body: unknown = await response.json();
     if (typeof body === 'object' && body !== null && 'detail' in body) {

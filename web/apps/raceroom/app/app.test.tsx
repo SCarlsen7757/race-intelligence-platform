@@ -18,6 +18,7 @@ const roomList: LiveViewMessage & { type: 'roomList' } = {
       layoutName: 'Grand Prix',
       sessionType: 2,
       driverCount: 2,
+      isReplay: false,
       publishers: [
         {
           clientId: 'client-1',

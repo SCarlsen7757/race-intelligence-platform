@@ -23,21 +23,28 @@ export interface LapCurve {
   readonly started: boolean;
   /** Line to line, or null when either crossing is unknown. */
   readonly duration: number | null;
+  /** Points further apart in time than this have nothing known between them. */
+  readonly maxGapSeconds: number;
 }
 
-/** Further apart in time than this, and what happened in between is unknown. */
+/** Further apart in time than this, and what happened between two samples of telemetry is unknown. */
 export const MAX_GAP_SECONDS = 0.25;
 
 /** A drop in the fraction larger than this is the start line, not a car rolling backwards. */
 const WRAP = 0.5;
 
 /** The time at which a car, going over the line between two samples, was on it. */
-function crossing(samples: LapSamples, before: number, after: number): number | null {
+function crossing(
+  samples: LapSamples,
+  before: number,
+  after: number,
+  maxGapSeconds: number,
+): number | null {
   const gap = samples.time[after]! - samples.time[before]!;
   const toLine = 1 - samples.fraction[before]!;
   const distance = toLine + samples.fraction[after]!;
 
-  if (!(gap >= 0 && gap <= MAX_GAP_SECONDS && distance <= WRAP)) {
+  if (!(gap >= 0 && gap <= maxGapSeconds && distance <= WRAP)) {
     return null;
   }
 
@@ -86,7 +93,7 @@ function longestRun(fraction: ArrayLike<number | null>): [number, number] | null
  * Only the first sample at each position is used, because a simulator that updates the position less
  * often than it is read repeats the old one. Samples that arrive out of order are left out.
  */
-export function lapCurve(samples: LapSamples): LapCurve | null {
+export function lapCurve(samples: LapSamples, maxGapSeconds = MAX_GAP_SECONDS): LapCurve | null {
   const run = longestRun(samples.fraction);
   if (run === null) {
     return null;
@@ -113,9 +120,11 @@ export function lapCurve(samples: LapSamples): LapCurve | null {
     before--;
   }
 
-  const start = before < 0 ? null : crossing(samples, before, kept[0]!);
+  const start = before < 0 ? null : crossing(samples, before, kept[0]!, maxGapSeconds);
   const finish =
-    last + 1 >= fraction.length ? null : crossing(samples, kept[kept.length - 1]!, last + 1);
+    last + 1 >= fraction.length
+      ? null
+      : crossing(samples, kept[kept.length - 1]!, last + 1, maxGapSeconds);
 
   // Without a crossing the lap still has a shape. It starts where the first sample is, which is only
   // right when that is on the line, so the duration stays unknown.
@@ -127,6 +136,7 @@ export function lapCurve(samples: LapSamples): LapCurve | null {
     sample: Int32Array.from(kept),
     started: start !== null,
     duration: start === null || finish === null ? null : finish - start,
+    maxGapSeconds,
   };
 }
 
@@ -166,7 +176,7 @@ export function valueAt(
     return Number.NaN;
   }
 
-  if (curve.elapsed[i + 1]! - curve.elapsed[i]! > MAX_GAP_SECONDS) {
+  if (curve.elapsed[i + 1]! - curve.elapsed[i]! > curve.maxGapSeconds) {
     return Number.NaN;
   }
 

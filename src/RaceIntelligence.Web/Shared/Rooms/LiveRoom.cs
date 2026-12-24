@@ -290,7 +290,8 @@ public sealed class LiveRoom
                 Key.SessionType,
                 SelectSnapshotLocked()?.Drivers.Count ?? 0,
                 publishers,
-                _lastUpdatedAtUtc);
+                _lastUpdatedAtUtc,
+                Key.ReplayId is not null);
         }
     }
 
@@ -636,12 +637,14 @@ public enum DriverFocusAvailability
 /// declared in the hello. Carried through to the dashboard so panels are chosen by what the
 /// simulator can actually report rather than by which simulator it is.
 /// </param>
+/// <param name="ReplayId">Which replay it sends, or null for a session being driven now.</param>
 public sealed record LivePublisherIdentity(
     Guid ClientId,
     string ClientName,
     string ClientVersion,
     DateTimeOffset ConnectedAtUtc,
-    ulong Capabilities = 0);
+    ulong Capabilities = 0,
+    Guid? ReplayId = null);
 
 /// <summary>What a room holds for one publisher. Guarded by the owning room's lock.</summary>
 internal sealed class LivePublisherState(LivePublisherIdentity identity)

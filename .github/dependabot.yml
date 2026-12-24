@@ -29,6 +29,7 @@ updates:
       - "/src/RaceIntelligence.Identity.Api"
       - "/src/RaceIntelligence.Ingest.RaceRoom"
       - "/src/RaceIntelligence.Read.RaceRoom"
+      - "/src/RaceIntelligence.Replay.RaceRoom"
       - "/src/RaceIntelligence.Web"
     schedule:
       interval: weekly

@@ -130,10 +130,22 @@ var dashboard = builder.AddViteApp("dashboard", "../../web/apps/raceroom")
     .WaitFor(web)
     .WaitFor(readApi);
 
-// The admin portal's dev server. Deployed, its files are part of the identity service's own image.
-// The integration tests have no use for it.
+// The integration tests have no use for these two.
 if (!isIntegrationTest)
 {
+    // Plays stored sessions again through the hub, which lets it in with this key. The dashboard passes
+    // requests on to it, so browsers never need its address.
+    var replayKey = AddSecret("replay-key");
+    web.WithEnvironment("Live__ReplayKeys__raceroom", replayKey);
+    var replay = builder.AddDotnetProject("replay", "../RaceIntelligence.Replay.RaceRoom/RaceIntelligence.Replay.RaceRoom.csproj")
+        .WithReference(database)
+        .WaitFor(ingestApi)
+        .WaitFor(web)
+        .WithEnvironment("Replay__Key", replayKey)
+        .WithEnvironment("Replay__HubUrl", ReferenceExpression.Create($"{web.GetEndpoint("http")}/"));
+    dashboard.WithEnvironment("REPLAY_URL", replay.GetEndpoint("http"));
+
+    // The admin portal's dev server. Deployed, its files are part of the identity service's own image.
     builder.AddViteApp("admin", "../../web/apps/admin")
         // The dashboard already installs the packages of the workspace they share, and two installs
         // in one folder at the same time break each other.

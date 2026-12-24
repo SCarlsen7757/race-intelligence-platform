@@ -27,6 +27,7 @@ export default defineConfig({
     // The read API's address, baked in for the same reason and by the same mechanism. Two
     // addresses because history and live are two services — see readUrlBuild.ts.
     __READ_URL__: JSON.stringify(resolveReadUrl(process.env.READ_URL)),
+    __REPLAYS__: JSON.stringify(Boolean(process.env.REPLAY_URL)),
   },
 
   // `PORT` because that is what Aspire assigns a JavaScript resource, and Vite does not read it on
@@ -34,5 +35,14 @@ export default defineConfig({
   // `Live:AllowedOrigins` both assume for the two-terminal loop.
   server: {
     port: Number(process.env.PORT ?? 3000),
+    // What replayProxy.mjs does for the built server.
+    proxy: process.env.REPLAY_URL
+      ? {
+          '/replays': {
+            target: process.env.REPLAY_URL,
+            rewrite: (path) => `/api${path}`,
+          },
+        }
+      : {},
   },
 });

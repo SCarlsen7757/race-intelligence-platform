@@ -1,0 +1,205 @@
+using System.Collections.Concurrent;
+using Microsoft.Extensions.Options;
+using RaceIntelligence.Collector.Plugins.Live;
+using RaceIntelligence.Core.Storage;
+using RaceIntelligence.Persistence.RaceRoom.Repositories;
+using RaceIntelligence.RaceRoom.Telemetry;
+
+namespace RaceIntelligence.Replay.RaceRoom.Playback;
+
+/// <summary>Every replay that is playing, and for a while those that have ended.</summary>
+internal sealed partial class Replays(
+    IServiceScopeFactory scopes,
+    IOptions<ReplayOptions> options,
+    TimeProvider clock,
+    ILoggerFactory loggers) : IHostedService, IDisposable
+{
+    /// <summary>About half a minute of driving.</summary>
+    private const int SamplesPerPage = 2000;
+
+    /// <summary>Two minutes.</summary>
+    private const int SnapshotsPerPage = 240;
+
+    /// <summary>How long a page can still ask how a replay ended.</summary>
+    private static readonly TimeSpan Remembered = TimeSpan.FromMinutes(10);
+
+    private readonly ConcurrentDictionary<Guid, RunningReplay> _replays = new();
+    private readonly SemaphoreSlim _starting = new(1, 1);
+    private readonly CancellationTokenSource _stopping = new();
+    private readonly ILogger _logger = loggers.CreateLogger<Replays>();
+    private readonly ReplayOptions _options = options.Value;
+
+    /// <summary>Without a key the hub would not let a replay in.</summary>
+    public bool Enabled => !string.IsNullOrWhiteSpace(_options.Key);
+
+    /// <summary>Starts playing a session, or finds the replay of it that is already playing.</summary>
+    public async Task<StartReplayResult> PlayAsync(Guid sessionId, CancellationToken ct)
+    {
+        await _starting.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            Forget();
+            var playing = _replays.Values.Where(replay => replay.IsPlaying).ToList();
+            if (playing.Find(replay => replay.SessionId == sessionId) is { } same)
+            {
+                same.Watched();
+                return same;
+            }
+
+            if (playing.Count >= _options.MaxPlaying)
+            {
+                return new TooManyReplays(_options.MaxPlaying);
+            }
+
+            using var scope = scopes.CreateScope();
+            var sessions = scope.ServiceProvider.GetRequiredService<ISessionReader>();
+            var recordings = scope.ServiceProvider.GetRequiredService<IRecordingReader>();
+            if (await sessions.FindAsync(sessionId, ct).ConfigureAwait(false) is not { } session)
+            {
+                return new SessionMissing();
+            }
+
+            if (await recordings.FindSpanAsync(sessionId, ct).ConfigureAwait(false) is not var (first, last))
+            {
+                return new NothingRecorded();
+            }
+
+            var recorded = new RecordedSession
+            {
+                Session = session,
+                Laps = await sessions.ListLapsAsync(sessionId, ct).ConfigureAwait(false),
+                Entries = await scope.ServiceProvider.GetRequiredService<ITimingReader>()
+                    .ListEntriesAsync(sessionId, ct).ConfigureAwait(false),
+                Windows = await recordings.ListOperatingWindowsAsync(sessionId, ct).ConfigureAwait(false),
+            };
+            var replay = new RunningReplay(sessionId, new Playhead(first, clock), first, last, clock);
+            _replays[replay.Id] = replay;
+            replay.Running = Task.Run(() => RunAsync(replay, recorded), CancellationToken.None);
+            return replay;
+        }
+        finally
+        {
+            _starting.Release();
+        }
+    }
+
+    public RunningReplay? Find(Guid id) => _replays.GetValueOrDefault(id);
+
+    public Task StartAsync(CancellationToken cancellationToken)
+    {
+        if (!Enabled)
+        {
+            LogOff();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public async Task StopAsync(CancellationToken cancellationToken)
+    {
+        await _stopping.CancelAsync().ConfigureAwait(false);
+        await Task.WhenAll(_replays.Values.Select(replay => replay.Running))
+            .WaitAsync(cancellationToken)
+            .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+    }
+
+    public void Dispose()
+    {
+        _stopping.Dispose();
+        _starting.Dispose();
+    }
+
+    private void Forget()
+    {
+        foreach (var replay in _replays.Values.Where(replay => !replay.IsPlaying && replay.EndedAt + Remembered < clock.GetUtcNow()))
+        {
+            _replays.TryRemove(replay.Id, out _);
+        }
+    }
+
+    private async Task RunAsync(RunningReplay replay, RecordedSession recorded)
+    {
+        var ct = _stopping.Token;
+        var live = Options.Create(new LiveOptions
+        {
+            Enabled = true,
+            BaseUrl = _options.HubUrl,
+            ApiKey = _options.Key!,
+            ClientId = replay.Id,
+            ClientName = "Replay",
+        });
+        var outbox = new LiveOutbox(loggers.CreateLogger<LiveOutbox>());
+        var connections = new LiveWebSocketConnectionFactory(live, loggers.CreateLogger<LiveWebSocketConnectionFactory>())
+        {
+            GameKey = RaceRoomGame.Identity.Key,
+            Capabilities = (ulong)RaceRoomGame.Capabilities,
+            ReplayId = replay.Id,
+        };
+        using var publisher = new LivePublishService(outbox, connections, live, clock, loggers.CreateLogger<LivePublishService>());
+
+        LogStarted(replay.Id, replay.SessionId);
+        var failed = false;
+        try
+        {
+            await publisher.StartAsync(ct).ConfigureAwait(false);
+            var recording = new Recording(recorded, Samples(replay.SessionId), Timing(replay.SessionId));
+            await new Player(recording, replay.Playhead, outbox, live, clock)
+                .RunAsync(() => clock.GetUtcNow() - replay.LastWatched < _options.StopsAfter, ct)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // The service is stopping.
+        }
+        catch (Exception ex)
+        {
+            failed = true;
+            LogFailed(ex, replay.Id);
+        }
+        finally
+        {
+            replay.End(failed);
+            await publisher.StopAsync(CancellationToken.None).ConfigureAwait(false);
+            LogEnded(replay.Id);
+        }
+    }
+
+    private AheadReader<RaceRoomTelemetrySample> Samples(Guid sessionId) => new(
+        async (after, ct) =>
+        {
+            using var scope = scopes.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<IRecordingReader>()
+                .ReadSamplesAsync(sessionId, after, SamplesPerPage, ct).ConfigureAwait(false);
+        },
+        sample => sample.Timestamp);
+
+    private AheadReader<TimingSnapshot> Timing(Guid sessionId) => new(
+        async (after, ct) =>
+        {
+            using var scope = scopes.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<ITimingReader>()
+                .ReadAsync(sessionId, after?.SnapshotNumber + 1 ?? 0, SnapshotsPerPage, ct).ConfigureAwait(false);
+        },
+        snapshot => snapshot.CapturedAtUtc);
+
+    [LoggerMessage(LogLevel.Information, "Replays are off, because Replay:Key is not set.")]
+    private partial void LogOff();
+
+    [LoggerMessage(LogLevel.Information, "Replay {ReplayId} of session {SessionId} started.")]
+    private partial void LogStarted(Guid replayId, Guid sessionId);
+
+    [LoggerMessage(LogLevel.Information, "Replay {ReplayId} ended.")]
+    private partial void LogEnded(Guid replayId);
+
+    [LoggerMessage(LogLevel.Error, "Replay {ReplayId} failed.")]
+    private partial void LogFailed(Exception exception, Guid replayId);
+}
+
+internal sealed record SessionMissing;
+
+/// <summary>The session has no telemetry, so there is nothing to play.</summary>
+internal sealed record NothingRecorded;
+
+internal sealed record TooManyReplays(int Max);
+
+internal union StartReplayResult(RunningReplay, SessionMissing, NothingRecorded, TooManyReplays);

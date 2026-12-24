@@ -26,6 +26,8 @@ export interface RuntimeConfig {
   readonly hubUrl: string;
   /** The read API's origin, without a trailing slash. */
   readonly readUrl: string;
+  /** Whether the server passes requests for replays on. It does when it knows where to. */
+  readonly replays: boolean;
 }
 
 /**
@@ -35,7 +37,7 @@ export interface RuntimeConfig {
  * into a script tag, so the type says what could be there rather than what should be. The accessor
  * below is what turns that into an answer.
  */
-export type InjectedConfig = { [K in keyof RuntimeConfig]?: string | undefined };
+export type InjectedConfig = { [K in keyof RuntimeConfig]?: RuntimeConfig[K] | undefined };
 
 declare global {
   var __RIP_CONFIG__: InjectedConfig | undefined;
@@ -47,7 +49,12 @@ declare global {
  * Reads through `globalThis` rather than `window` so this is safe during a server render, where
  * there is no `window` and the answer is legitimately "nothing was injected here".
  */
-export function runtimeOrigin(key: keyof RuntimeConfig): string | undefined {
+export function runtimeOrigin(key: 'hubUrl' | 'readUrl'): string | undefined {
   const value = globalThis.__RIP_CONFIG__?.[key];
   return typeof value === 'string' && value !== '' ? value : undefined;
+}
+
+/** Whether stored sessions can be played on this server. */
+export function replaysAreOn(): boolean {
+  return globalThis.__RIP_CONFIG__?.replays ?? __REPLAYS__;
 }

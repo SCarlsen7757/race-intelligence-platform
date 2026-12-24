@@ -26,6 +26,7 @@ const room = (sessionType: number): LiveViewMessage => ({
       layoutName: 'Grand Prix',
       sessionType,
       driverCount: 4,
+      isReplay: false,
       publishers: [],
       lastUpdatedAtUtc: CAPTURED.capturedAtUtc,
     },

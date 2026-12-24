@@ -47,7 +47,7 @@ layers around them would protect nothing.
 | One per server | One per game |
 |---|---|
 | PostgreSQL | Database |
-| Live hub | Ingest API, read API and migrations |
+| Live hub | Ingest API, read API, replay service and migrations |
 | Identity service with the admin portal | Dashboard |
 
 `compose.yml` holds the first column. Each game adds a file, such as `compose.raceroom.yml`, and that

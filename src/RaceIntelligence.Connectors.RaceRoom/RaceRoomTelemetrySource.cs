@@ -93,36 +93,8 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     /// <inheritdoc />
     public GameVersionIdentity? Version => _version;
 
-    /// <summary>
-    /// What this connector can produce, independent of any instance.
-    /// </summary>
-    /// <remarks>
-    /// Static because the collector has to declare it to the live hub when opening a publishing
-    /// connection, which happens before any telemetry source has been constructed — and because
-    /// the answer cannot vary between instances anyway.
-    /// </remarks>
-    public static SimCapabilities DeclaredCapabilities { get; } =
-        SimCapabilities.TyreWear |
-        SimCapabilities.TyrePressure |
-        SimCapabilities.TyreTemperature |
-        SimCapabilities.BrakeTemperature |
-        SimCapabilities.FuelFlow |
-        SimCapabilities.PushToPass |
-        SimCapabilities.Drs |
-        SimCapabilities.Damage |
-        SimCapabilities.PitWindow |
-        SimCapabilities.SuspensionTelemetry |
-        // Root-level in the shared block, so local car only — which is why it is declared here and
-        // not alongside the opponent capabilities below.
-        SimCapabilities.IncidentPoints |
-        // RaceRoom's driver array covers every car in the session, but only at scoring granularity
-        // — hence no opponent tyre/fuel/input capability to declare alongside these three.
-        SimCapabilities.OpponentStandings |
-        SimCapabilities.OpponentSectorTimes |
-        SimCapabilities.OpponentPitState;
-
     /// <inheritdoc />
-    public SimCapabilities Capabilities => DeclaredCapabilities;
+    public SimCapabilities Capabilities => RaceRoomGame.Capabilities;
 
     /// <inheritdoc />
     public ConnectionState State => _state;

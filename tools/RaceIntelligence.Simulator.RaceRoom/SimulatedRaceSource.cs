@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using RaceIntelligence.Collector.Abstractions.Telemetry;
-using RaceIntelligence.Connectors.RaceRoom;
 using RaceIntelligence.Core.Capabilities;
 using RaceIntelligence.Core.Games;
 using RaceIntelligence.Core.Sessions;
@@ -23,12 +22,7 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
         ConnectorVersion = "simulator",
     };
 
-    public SimCapabilities Capabilities => Declared;
-
-    // Only reading the game needs Windows, and nothing here does that.
-#pragma warning disable CA1416
-    public static SimCapabilities Declared => RaceRoomTelemetrySource.DeclaredCapabilities;
-#pragma warning restore CA1416
+    public SimCapabilities Capabilities => RaceRoomGame.Capabilities;
 
     public ConnectionState State { get; private set; } = ConnectionState.Connected;
 

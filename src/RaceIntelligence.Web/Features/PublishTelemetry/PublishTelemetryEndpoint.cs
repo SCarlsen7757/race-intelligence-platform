@@ -24,6 +24,12 @@ internal static class PublishTelemetryEndpoint
 
         // Checked before the socket is accepted, because afterwards there is no status left to answer with.
         var key = context.Request.Headers[CollectorKeyFormat.HeaderName].ToString();
+        if (ReplayPass.From(key, options.Value.ReplayKeys) is { } replay)
+        {
+            await RunAsync(replay).ConfigureAwait(false);
+            return;
+        }
+
         var check = await keys.CheckAsync(key, context.RequestAborted).ConfigureAwait(false);
         if (check is not KeyAllowed { Owner: var owner })
         {
@@ -33,9 +39,13 @@ internal static class PublishTelemetryEndpoint
             return;
         }
 
-        using var webSocket = await context.WebSockets.AcceptWebSocketAsync().ConfigureAwait(false);
-        await using var socket = new WebSocketLiveSocket(webSocket, options.Value.MaxPublisherMessageBytes);
+        await RunAsync(new CollectorPass(key, owner)).ConfigureAwait(false);
 
-        await session.RunAsync(socket, key, owner, context.RequestAborted).ConfigureAwait(false);
+        async Task RunAsync(PublisherPass pass)
+        {
+            using var webSocket = await context.WebSockets.AcceptWebSocketAsync().ConfigureAwait(false);
+            await using var socket = new WebSocketLiveSocket(webSocket, options.Value.MaxPublisherMessageBytes);
+            await session.RunAsync(socket, pass, context.RequestAborted).ConfigureAwait(false);
+        }
     }
 }

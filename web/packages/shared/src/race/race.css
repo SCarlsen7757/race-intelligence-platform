@@ -520,11 +520,6 @@
     order: -1;
   }
 
-  .race__tabs [aria-pressed='true'] {
-    background: var(--ink);
-    color: var(--ground);
-  }
-
   .race__lap,
   .race__laps {
     order: 1;

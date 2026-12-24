@@ -49,8 +49,11 @@ public sealed class LiveHubFixture
     public FakeCollectorKeys Keys { get; } = new();
 
     public Task PublishAsync(ILiveSocket socket, CollectorOwner? owner = null) =>
+        PublishAsync(socket, new CollectorPass(FakeCollectorKeys.Key, owner ?? FakeCollectorKeys.Owner));
+
+    public Task PublishAsync(ILiveSocket socket, PublisherPass pass) =>
         new PublisherSession(Rooms, Keys, Options, Time, NullLogger<PublisherSession>.Instance)
-            .RunAsync(socket, FakeCollectorKeys.Key, owner ?? FakeCollectorKeys.Owner, TestContext.Current.CancellationToken);
+            .RunAsync(socket, pass, TestContext.Current.CancellationToken);
 
     public ViewerSession CreateViewerSession() =>
         new(Rooms, Viewers, Time, NullLogger<ViewerSession>.Instance);
@@ -115,14 +118,15 @@ public static class LiveDtoFactory
             "1.0.0",
             connectedAtUtc ?? DateTimeOffset.Parse("2026-08-16T12:00:00Z", null));
 
-    public static LiveHello Hello(Guid? clientId = null, int? schemaVersion = null, string gameKey = "raceroom") =>
+    public static LiveHello Hello(Guid? clientId = null, int? schemaVersion = null, string gameKey = "raceroom", Guid? replayId = null) =>
         new(
             schemaVersion ?? RaceIntelligence.Live.Contracts.LiveSchemaVersion.Current,
             clientId ?? Guid.NewGuid(),
             "Gaming PC",
             "1.0.0",
             gameKey,
-            Capabilities: 0);
+            Capabilities: 0,
+            replayId);
 
     public static LiveSessionFrame SessionFrame(
         Guid? sessionId = null,

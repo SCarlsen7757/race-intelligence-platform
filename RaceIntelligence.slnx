@@ -14,6 +14,7 @@
     <Project Path="src/RaceIntelligence.Identity.Api/RaceIntelligence.Identity.Api.csproj" />
     <Project Path="src/RaceIntelligence.Ingest.RaceRoom/RaceIntelligence.Ingest.RaceRoom.csproj" />
     <Project Path="src/RaceIntelligence.Read.RaceRoom/RaceIntelligence.Read.RaceRoom.csproj" />
+    <Project Path="src/RaceIntelligence.Replay.RaceRoom/RaceIntelligence.Replay.RaceRoom.csproj" />
     <Project Path="src/RaceIntelligence.Web/RaceIntelligence.Web.csproj" />
   </Folder>
   <Folder Name="/Infrastructure/">
@@ -22,6 +23,7 @@
     <Project Path="src/RaceIntelligence.Connectors.RaceRoom/RaceIntelligence.Connectors.RaceRoom.csproj" />
     <Project Path="src/RaceIntelligence.Identity/RaceIntelligence.Identity.csproj" />
     <Project Path="src/RaceIntelligence.Ingest.Api/RaceIntelligence.Ingest.Api.csproj" />
+    <Project Path="src/RaceIntelligence.Live.RaceRoom/RaceIntelligence.Live.RaceRoom.csproj" />
     <Project Path="src/RaceIntelligence.Persistence.Core/RaceIntelligence.Persistence.Core.csproj" />
     <Project Path="src/RaceIntelligence.Persistence.RaceRoom/RaceIntelligence.Persistence.RaceRoom.csproj" />
     <Project Path="src/RaceIntelligence.Read.Api/RaceIntelligence.Read.Api.csproj" />
@@ -43,7 +45,7 @@
     <Project Path="tests/RaceIntelligence.Collector.Plugins.Live.Tests/RaceIntelligence.Collector.Plugins.Live.Tests.csproj" />
     <Project Path="tests/RaceIntelligence.Collector.TestSupport/RaceIntelligence.Collector.TestSupport.csproj" />
     <Project Path="tests/RaceIntelligence.Containers.TestSupport/RaceIntelligence.Containers.TestSupport.csproj" />
-    <Project Path="tests/RaceIntelligence.Collector.RaceRoom.Tests/RaceIntelligence.Collector.RaceRoom.Tests.csproj" />
+    <Project Path="tests/RaceIntelligence.Live.RaceRoom.Tests/RaceIntelligence.Live.RaceRoom.Tests.csproj" />
     <Project Path="tests/RaceIntelligence.Collector.Tests/RaceIntelligence.Collector.Tests.csproj" />
     <Project Path="tests/RaceIntelligence.Connectors.RaceRoom.Tests/RaceIntelligence.Connectors.RaceRoom.Tests.csproj" />
     <Project Path="tests/RaceIntelligence.Core.Tests/RaceIntelligence.Core.Tests.csproj" />
@@ -53,6 +55,7 @@
     <Project Path="tests/RaceIntelligence.Persistence.RaceRoom.Tests/RaceIntelligence.Persistence.RaceRoom.Tests.csproj" />
     <Project Path="tests/RaceIntelligence.RaceRoom.Channels.Tests/RaceIntelligence.RaceRoom.Channels.Tests.csproj" />
     <Project Path="tests/RaceIntelligence.Read.Api.Tests/RaceIntelligence.Read.Api.Tests.csproj" />
+    <Project Path="tests/RaceIntelligence.Replay.RaceRoom.Tests/RaceIntelligence.Replay.RaceRoom.Tests.csproj" />
     <Project Path="tests/RaceIntelligence.Simulator.RaceRoom.Tests/RaceIntelligence.Simulator.RaceRoom.Tests.csproj" />
     <Project Path="tests/RaceIntelligence.Web.Tests/RaceIntelligence.Web.Tests.csproj" />
   </Folder>

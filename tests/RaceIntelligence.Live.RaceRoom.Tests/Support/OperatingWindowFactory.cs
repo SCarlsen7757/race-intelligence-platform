@@ -1,6 +1,6 @@
 using RaceIntelligence.RaceRoom.Telemetry;
 
-namespace RaceIntelligence.Collector.RaceRoom.Tests.Support;
+namespace RaceIntelligence.Live.RaceRoom.Tests.Support;
 
 /// <summary>Builds a full set of <see cref="OperatingWindow"/> rows for tests.</summary>
 public static class OperatingWindowFactory

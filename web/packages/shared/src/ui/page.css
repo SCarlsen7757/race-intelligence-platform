@@ -60,6 +60,26 @@
   border: 2px solid var(--ink);
 }
 
+.replay {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* One control with several parts, so the edges in between are shared. */
+.replay .button + .button {
+  margin-left: -1px;
+}
+
+/* Both words fit, so that nothing moves when it changes. */
+.replay .button:first-child {
+  min-width: 72px;
+}
+
+.replay span {
+  margin-left: 12px;
+}
+
 @media (width < 760px) {
   .page__header {
     margin: 0 12px;

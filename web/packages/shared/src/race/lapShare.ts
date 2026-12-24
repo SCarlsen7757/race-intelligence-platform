@@ -1,5 +1,11 @@
 import { elapsedAt, lapCurve, lapGrid, type LapSamples } from '../lap/lapCurve';
 
+/**
+ * Timing comes ten times a second, which at four times the speed is every 0.4 seconds of the session.
+ * This is enough for one that got lost.
+ */
+const MAX_GAP_SECONDS = 1;
+
 const POINTS = 401;
 const GRID = lapGrid(POINTS);
 
@@ -18,7 +24,7 @@ export interface LapShare {
 
 /** Null unless the whole lap was seen, from line to line. */
 export function lapShare(samples: LapSamples): LapShare | null {
-  const curve = lapCurve(samples);
+  const curve = lapCurve(samples, MAX_GAP_SECONDS);
   if (curve?.duration == null) {
     return null;
   }

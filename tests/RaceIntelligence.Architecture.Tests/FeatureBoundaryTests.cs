@@ -16,6 +16,7 @@ public sealed class FeatureBoundaryTests
         ["RaceIntelligence.Ingest.Api"] = "IngestFeatures.cs",
         ["RaceIntelligence.Read.Api"] = "ReadFeatures.cs",
         ["RaceIntelligence.Identity.Api"] = "IdentityFeatures.cs",
+        ["RaceIntelligence.Replay.RaceRoom"] = "ReplayFeatures.cs",
         ["RaceIntelligence.Web"] = "LiveHubRegistration.cs",
     };
 

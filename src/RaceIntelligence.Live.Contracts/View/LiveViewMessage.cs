@@ -81,6 +81,7 @@ public sealed record RoomListMessage(IReadOnlyList<LiveRoomSummary> Rooms) : Liv
 /// <param name="DriverCount">Cars in the session, however many clients it took to see them.</param>
 /// <param name="Publishers">The clients feeding this room.</param>
 /// <param name="LastUpdatedAtUtc">When the hub last received anything for this room.</param>
+/// <param name="IsReplay">A stored session that is played again. Its room id is the id of the replay.</param>
 public sealed record LiveRoomSummary(
     string RoomId,
     string GameKey,
@@ -89,7 +90,8 @@ public sealed record LiveRoomSummary(
     int SessionType,
     int DriverCount,
     IReadOnlyList<LivePublisherSummary> Publishers,
-    DateTimeOffset LastUpdatedAtUtc);
+    DateTimeOffset LastUpdatedAtUtc,
+    bool IsReplay = false);
 
 /// <summary>One collector feeding a room.</summary>
 /// <param name="ClientId">Stable per installation.</param>
