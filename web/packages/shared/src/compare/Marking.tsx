@@ -20,8 +20,8 @@ type Spot = readonly [across: number, up: number];
 const DRAG = 4;
 /** This close to the edge of the plot is at it, and everything beyond is marked too. */
 const EDGE = 0.005;
-/** A box flatter than this is only meant in the other direction. */
-const FLAT = 0.02;
+/** A box flatter than this, in pixels, is only meant in the other direction. */
+const FLAT = 6;
 const FLAT_SIDE = 0.25;
 /** The least number of values along an axis that can be told apart. */
 const FINEST = 1000;
@@ -123,7 +123,8 @@ export function Marking({
       return null;
     }
 
-    const size = (axis: 0 | 1) => Math.abs(from[axis] - to[axis]);
+    const pixels = [canvas.current!.clientWidth, plot.height] as const;
+    const size = (axis: 0 | 1) => Math.abs(from[axis] - to[axis]) * pixels[axis];
     // Also when compared with the other direction, or a small box would be flat in both.
     const isFlat = (axis: 0 | 1) =>
       size(axis) < FLAT && size(axis) < size(axis === 0 ? 1 : 0) * FLAT_SIDE;
