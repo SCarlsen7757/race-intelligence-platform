@@ -9,11 +9,12 @@ import {
   type CompareSearch,
   type Part,
 } from './comparison';
-import { cornerCandidates, cornerParts } from './cornerTimes';
+import type { CornerPart } from './cornerTimes';
 import type { TraceReader } from './simLaps';
 import { formatPlace, formatStretch, type Track } from './track';
 import type { ComparedLaps } from './useComparedLaps';
 import { useLapSamples } from './useLapSamples';
+import { useSettledCorners } from './useSettledCorners';
 
 interface Shown {
   readonly lap: StoredLapSamples;
@@ -75,7 +76,7 @@ export function SampledView({
     [own.samples, others.samples, from, to, track],
   );
 
-  const corners = useCorners(compared);
+  const corners = useSettledCorners(compared);
   // Other laps that failed are not needed here.
   const cornersFailed = corners === null && compared.own.failed;
 
@@ -118,21 +119,6 @@ export function SampledView({
 
 const WHOLE_LAP = '';
 
-/** The parts of the lap from corner to corner. Null while the lap to take them from is loading. */
-function useCorners({ track, entries, own: { traces, refused } }: ComparedLaps) {
-  const { laps } = useSim();
-  // Not from a slower lap while the fastest is still loading, because the corners would then move.
-  const fastest = cornerCandidates(entries).find(
-    (lap) => !refused.has(lap) && traces.get(lap) !== null,
-  );
-  const isLoading = fastest !== undefined && !traces.has(fastest);
-
-  return useMemo(
-    () => (isLoading ? null : (cornerParts(laps, track, entries, traces) ?? [])),
-    [isLoading, laps, track, entries, traces],
-  );
-}
-
 /** The whole lap, one corner, or what is marked on the traces. */
 function PartPicker({
   track,
@@ -141,7 +127,7 @@ function PartPicker({
   onSearch,
 }: {
   track: Track;
-  corners: NonNullable<ReturnType<typeof useCorners>>;
+  corners: readonly CornerPart[];
   marked: Part | null;
   onSearch: (change: CompareChange) => void;
 }) {

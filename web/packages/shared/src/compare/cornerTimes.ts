@@ -1,5 +1,4 @@
 import { rankedLaps, type LapEntry, type Part } from './comparison';
-import type { LoadedLaps } from './LapLoader';
 import type { LapTrace, SimLaps } from './simLaps';
 import type { Track } from './track';
 
@@ -73,22 +72,6 @@ export function cornerParts(
     corner: i + first,
     part: [from, starts[i + 1] ?? track.end],
   }));
-}
-
-/** The same while laps are still loading. Null until the lap that decides is there, so that no number changes. */
-export function settledCorners(
-  sim: Pick<SimLaps, 'corners'>,
-  track: Track,
-  entries: readonly LapEntry[],
-  { traces, refused }: Pick<LoadedLaps, 'traces' | 'refused'>,
-): readonly CornerPart[] | null {
-  const deciding = cornerCandidates(entries).find(
-    (lap) => !refused.has(lap) && traces.get(lap) !== null,
-  );
-
-  return deciding === undefined || !traces.has(deciding)
-    ? null
-    : cornerParts(sim, track, entries, traces);
 }
 
 /**

@@ -13,7 +13,6 @@ import {
   type Part,
 } from './comparison';
 import { ComparedPicker, nameOf, nameOfReference, officialDifference } from './ComparedPicker';
-import { settledCorners } from './cornerTimes';
 import { Cursor } from './cursor';
 import { LapTable } from './LapTable';
 import { timeLost } from './lapTrace';
@@ -23,6 +22,7 @@ import type { Track } from './track';
 import { TraceStack } from './TraceStack';
 import { TrackMap } from './TrackMap';
 import { useCircuit } from './useCircuit';
+import { useSettledCorners } from './useSettledCorners';
 import type { ComparedLaps } from './useComparedLaps';
 import { SetPicker } from './SetPicker';
 import { findSet, useTraceSet } from './useTraceSet';
@@ -78,10 +78,7 @@ export function CompareView({ session, compared, search, onSearch }: CompareView
   );
 
   const circuit = useCircuit(sim.laps, track, session.sessionId);
-  const corners = useMemo(
-    () => settledCorners(sim.laps, track, entries, own),
-    [sim, track, entries, own],
-  );
+  const corners = useSettledCorners(compared);
   const [cursor] = useState(() => new Cursor());
   const { delta, losses, sectors } = useDifference(sim.laps, track, trace ?? null, referenceTrace);
 
