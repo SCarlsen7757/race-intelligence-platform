@@ -1,8 +1,11 @@
-import { useLoaderData, useNavigate, useSearch } from '@tanstack/react-router';
+import { redirect, useLoaderData, useNavigate, useSearch } from '@tanstack/react-router';
 import { useCallback } from 'react';
 import { parseCompareSearch, withChange } from '../compare/comparison';
-import { loadStoredSession, type StoredSessionData } from '../compare/storedSession';
+import { loadDriver, recorderOf, type StoredSessionData } from '../compare/storedSession';
+import { fetchSession } from '../history/client';
+import { driversOf } from '../history/drivers';
 import { parseTabSearch } from '../layout/useLayout';
+import { defaultDriver } from './lastDriver';
 import { SessionView, type SessionChange, type SessionSearch } from './SessionView';
 
 const parseSearch = (search: Record<string, unknown>): SessionSearch => ({
@@ -27,16 +30,50 @@ function SessionRoute() {
   );
 
   return (
-    <SessionView key={data.session.recordingId} {...data} search={search} onSearch={onSearch} />
+    <SessionView key={data.session.sessionId} data={data} search={search} onSearch={onSearch} />
   );
 }
 
 /**
- * The route of one stored session, for an app to put in its tree with `sessionId` in the path. The
- * list links to what one driver recorded, so it is the id of a recording.
+ * The session and the driver that the address is about. When it leaves open who that is, it goes on to
+ * one that says it, so that a link shows everybody the same.
  */
+async function load({
+  params: { sessionId: id },
+  deps: { driver },
+  location,
+}: {
+  params: { sessionId: string };
+  deps: { driver: number | undefined };
+  location: { search: object };
+}) {
+  const session = await fetchSession(id);
+  const { sessionId } = session;
+  const show = (driver: number) =>
+    redirect({
+      to: '/sessions/$sessionId',
+      params: { sessionId },
+      search: { ...location.search, driver },
+      replace: true,
+    });
+
+  // Of a recording, or of a session that has become part of this one. The cars had other numbers there.
+  if (id.toLowerCase() !== sessionId) {
+    return show(recorderOf(session, id.toLowerCase()));
+  }
+
+  const drivers = driversOf(session);
+  if (driver === undefined && drivers.length > 1) {
+    return show(defaultDriver(drivers).entryNumber);
+  }
+
+  return loadDriver(session, driver ?? drivers[0]!.entryNumber);
+}
+
+/** The route of one stored session, for an app to put in its tree with `sessionId` in the path. */
 export const SESSION_ROUTE = {
-  loader: ({ params }: { params: { sessionId: string } }) => loadStoredSession(params.sessionId),
+  loaderDeps: ({ search }: { search: SessionSearch }) => ({ driver: search.driver }),
+  loader: load,
   // Another lap is only another address for what is already here.
   shouldReload: ({ cause }: { cause: string }) => cause !== 'stay',
   validateSearch: parseSearch,

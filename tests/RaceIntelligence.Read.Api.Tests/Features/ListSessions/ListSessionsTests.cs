@@ -1,13 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
-using RaceIntelligence.Read.Api.Features.ListRecordings;
+using RaceIntelligence.Read.Api.Features.ListSessions;
 using RaceIntelligence.Read.Api.Tests.Support;
 using Shouldly;
 
-namespace RaceIntelligence.Read.Api.Tests.Features.ListRecordings;
+namespace RaceIntelligence.Read.Api.Tests.Features.ListSessions;
 
 [Collection(ReadAppCollection.Name)]
-public sealed class ListRecordingsTests(ReadAppFixture fixture)
+public sealed class ListSessionsTests(ReadAppFixture fixture)
 {
     [Fact]
     public async Task the_listing_returns_the_newest_session_first()
@@ -20,11 +20,11 @@ public sealed class ListRecordingsTests(ReadAppFixture fixture)
         var older = await seed.SessionAsync(startedAt: anchor.AddHours(-2));
         var newer = await seed.SessionAsync(startedAt: anchor.AddHours(-1));
 
-        var page = await fixture.ReadClient.GetFromJsonAsync<RecordingPageResponse>("/api/v1/recordings?limit=200");
+        var page = await fixture.ReadClient.GetFromJsonAsync<SessionPageResponse>("/api/v1/sessions?limit=200");
 
         page.ShouldNotBeNull();
 
-        var ids = page.Recordings.Select(s => s.RecordingId).ToList();
+        var ids = page.Sessions.Select(s => s.SessionId).ToList();
         ids.ShouldContain(older);
         ids.ShouldContain(newer);
 
@@ -45,11 +45,11 @@ public sealed class ListRecordingsTests(ReadAppFixture fixture)
         var first = await seed.SessionAsync(startedAt: anchor.AddHours(-1));
         await seed.SessionAsync(startedAt: anchor.AddHours(-3));
 
-        var page = await fixture.ReadClient.GetFromJsonAsync<RecordingPageResponse>(
-            $"/api/v1/recordings?before={Uri.EscapeDataString(anchor.AddHours(-2).ToString("O"))}&limit=200");
+        var page = await fixture.ReadClient.GetFromJsonAsync<SessionPageResponse>(
+            $"/api/v1/sessions?before={Uri.EscapeDataString(anchor.AddHours(-2).ToString("O"))}&limit=200");
 
         page.ShouldNotBeNull();
-        page.Recordings.Select(s => s.RecordingId).ShouldNotContain(first);
+        page.Sessions.Select(s => s.SessionId).ShouldNotContain(first);
     }
 
     [Fact]
@@ -63,19 +63,19 @@ public sealed class ListRecordingsTests(ReadAppFixture fixture)
         var right = await seed.SessionAsync(started);
         var cutoff = Uri.EscapeDataString(started.AddDays(1).ToString("O"));
 
-        var first = await fixture.ReadClient.GetFromJsonAsync<RecordingPageResponse>(
-            $"/api/v1/recordings?limit=1&before={cutoff}");
+        var first = await fixture.ReadClient.GetFromJsonAsync<SessionPageResponse>(
+            $"/api/v1/sessions?limit=1&before={cutoff}");
         first.ShouldNotBeNull();
-        var last = first.Recordings.ShouldHaveSingleItem();
+        var last = first.Sessions.ShouldHaveSingleItem();
         first.NextBefore.ShouldBe(started);
-        first.NextBeforeId.ShouldBe(last.RecordingId);
+        first.NextBeforeId.ShouldBe(last.SessionId);
 
         var before = Uri.EscapeDataString(first.NextBefore.GetValueOrDefault().ToString("O"));
-        var second = await fixture.ReadClient.GetFromJsonAsync<RecordingPageResponse>(
-            $"/api/v1/recordings?limit=1&before={before}&beforeId={first.NextBeforeId}");
+        var second = await fixture.ReadClient.GetFromJsonAsync<SessionPageResponse>(
+            $"/api/v1/sessions?limit=1&before={before}&beforeId={first.NextBeforeId}");
         second.ShouldNotBeNull();
-        var next = second.Recordings.ShouldHaveSingleItem();
-        new[] { last.RecordingId, next.RecordingId }.ShouldBe([left, right], ignoreOrder: true);
+        var next = second.Sessions.ShouldHaveSingleItem();
+        new[] { last.SessionId, next.SessionId }.ShouldBe([left, right], ignoreOrder: true);
         second.NextBefore.ShouldBeNull();
         second.NextBeforeId.ShouldBeNull();
     }
@@ -86,15 +86,15 @@ public sealed class ListRecordingsTests(ReadAppFixture fixture)
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
 
         var here = await new Seed(fixture).SessionAsync();
-        var all = await fixture.ReadClient.GetFromJsonAsync<RecordingPageResponse>("/api/v1/recordings?limit=200");
-        var layout = all.ShouldNotBeNull().Recordings.Single(s => s.RecordingId == here).LayoutId.ShouldNotBeNull();
+        var all = await fixture.ReadClient.GetFromJsonAsync<SessionPageResponse>("/api/v1/sessions?limit=200");
+        var layout = all.ShouldNotBeNull().Sessions.Single(s => s.SessionId == here).LayoutId.ShouldNotBeNull();
 
-        var same = await fixture.ReadClient.GetFromJsonAsync<RecordingPageResponse>($"/api/v1/recordings?limit=200&layoutId={layout}");
-        same.ShouldNotBeNull().Recordings.Select(s => s.RecordingId).ShouldContain(here);
-        same.Recordings.ShouldAllBe(s => s.LayoutId == layout);
+        var same = await fixture.ReadClient.GetFromJsonAsync<SessionPageResponse>($"/api/v1/sessions?limit=200&layoutId={layout}");
+        same.ShouldNotBeNull().Sessions.Select(s => s.SessionId).ShouldContain(here);
+        same.Sessions.ShouldAllBe(s => s.LayoutId == layout);
 
-        var other = await fixture.ReadClient.GetFromJsonAsync<RecordingPageResponse>($"/api/v1/recordings?layoutId={Guid.CreateVersion7()}");
-        other.ShouldNotBeNull().Recordings.ShouldBeEmpty();
+        var other = await fixture.ReadClient.GetFromJsonAsync<SessionPageResponse>($"/api/v1/sessions?layoutId={Guid.CreateVersion7()}");
+        other.ShouldNotBeNull().Sessions.ShouldBeEmpty();
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public sealed class ListRecordingsTests(ReadAppFixture fixture)
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
 
-        using var response = await fixture.ReadClient.GetAsync($"/api/v1/recordings?beforeId={Guid.CreateVersion7()}");
+        using var response = await fixture.ReadClient.GetAsync($"/api/v1/sessions?beforeId={Guid.CreateVersion7()}");
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
@@ -115,16 +115,16 @@ public sealed class ListRecordingsTests(ReadAppFixture fixture)
         await seed.SessionAsync();
         await seed.SessionAsync();
 
-        var full = await fixture.ReadClient.GetFromJsonAsync<RecordingPageResponse>("/api/v1/recordings?limit=1");
+        var full = await fixture.ReadClient.GetFromJsonAsync<SessionPageResponse>("/api/v1/sessions?limit=1");
         full.ShouldNotBeNull();
-        full.Recordings.Count.ShouldBe(1);
+        full.Sessions.Count.ShouldBe(1);
         full.NextBefore.ShouldNotBeNull();
 
         // Far enough back that nothing precedes it, so the page is short and the listing ends.
-        var empty = await fixture.ReadClient.GetFromJsonAsync<RecordingPageResponse>(
-            $"/api/v1/recordings?before={Uri.EscapeDataString(DateTimeOffset.UnixEpoch.ToString("O"))}");
+        var empty = await fixture.ReadClient.GetFromJsonAsync<SessionPageResponse>(
+            $"/api/v1/sessions?before={Uri.EscapeDataString(DateTimeOffset.UnixEpoch.ToString("O"))}");
         empty.ShouldNotBeNull();
-        empty.Recordings.ShouldBeEmpty();
+        empty.Sessions.ShouldBeEmpty();
         empty.NextBefore.ShouldBeNull();
     }
 
@@ -136,7 +136,7 @@ public sealed class ListRecordingsTests(ReadAppFixture fixture)
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
 
-        var response = await fixture.ReadClient.GetAsync($"/api/v1/recordings?limit={limit}");
+        var response = await fixture.ReadClient.GetAsync($"/api/v1/sessions?limit={limit}");
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }

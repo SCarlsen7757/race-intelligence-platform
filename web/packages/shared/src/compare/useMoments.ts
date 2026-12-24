@@ -23,7 +23,7 @@ const NONE: readonly string[] = [];
 
 /** The moments in the address, on one lap. Only what is not there already is loaded. */
 export function useMoments(
-  recordingId: string,
+  recordingId: string | null,
   lap: number | undefined,
   search: CompareSearch,
   /** What another part of the screen loads of the same lap. Null until it is there. */

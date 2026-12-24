@@ -48,9 +48,6 @@ public sealed class ReplayApp(string key = "key") : WebApplicationFactory<Progra
             Task.FromResult<IReadOnlyList<LapInfo>>([]);
 
         public Task<bool> ExistsAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
-
-        public Task<IReadOnlyList<StoredRecording>> ListAsync(
-            int limit, RecordingCursor? before, Guid? layoutId, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class Timing : ITimingReader

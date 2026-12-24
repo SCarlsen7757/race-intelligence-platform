@@ -25,7 +25,7 @@ export interface LoadedLaps {
 export const NOTHING_LOADED: LoadedLaps = { traces: new Map(), refused: new Map(), failed: false };
 
 /**
- * Loads the laps of one session: the ones on screen first, then the others.
+ * Loads the laps of one recording: the ones on screen first, then the others.
  *
  * A lap is only ready when the laps before and after it have been read too, because the car crosses
  * the line between two of them.

@@ -1,12 +1,12 @@
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Read.Api.Shared;
 
-namespace RaceIntelligence.Read.Api.Features.ListRecordings;
+namespace RaceIntelligence.Read.Api.Features.ListSessions;
 
-internal static class ListRecordingsEndpoint
+internal static class ListSessionsEndpoint
 {
-    internal static void MapListRecordings(this RouteGroupBuilder group) =>
-        group.MapGet("/", ListRecordingsAsync);
+    internal static void MapListSessions(this RouteGroupBuilder group) =>
+        group.MapGet("/", ListSessionsAsync);
 
     /// <summary>Default page size when the caller does not ask for one.</summary>
     /// <remarks>The 25 that <c>docs/queries/session-overview.sql</c> settled on, which is about a screen.</remarks>
@@ -15,8 +15,8 @@ internal static class ListRecordingsEndpoint
     /// <summary>Largest page this endpoint will serve.</summary>
     private const int MaxLimit = 200;
 
-    private static async Task<IResult> ListRecordingsAsync(
-        IRecordingReader recordings,
+    private static async Task<IResult> ListSessionsAsync(
+        ISessionReader sessions,
         CancellationToken ct,
         int? limit = null,
         DateTimeOffset? before = null,
@@ -33,12 +33,12 @@ internal static class ListRecordingsEndpoint
             return ProblemResults.InvalidQuery("beforeId", "requires a before timestamp.");
         }
 
-        RecordingCursor? cursor = before is { } time ? new(time.ToUniversalTime(), beforeId) : null;
+        SessionCursor? cursor = before is { } time ? new(time.ToUniversalTime(), beforeId) : null;
         int take = limit ?? DefaultLimit;
-        var rows = await recordings.ListAsync(take + 1, cursor, layoutId, ct).ConfigureAwait(false);
+        var rows = await sessions.ListAsync(take + 1, cursor, layoutId, ct).ConfigureAwait(false);
         var last = rows.Count > take ? rows[take - 1] : null;
 
-        return Results.Ok(new RecordingPageResponse(
-            [.. rows.Take(take).Select(r => r.ToResponse())], last?.StartedAtUtc, last?.RecordingId));
+        return Results.Ok(new SessionPageResponse(
+            [.. rows.Take(take).Select(session => session.ToResponse())], last?.StartedAtUtc, last?.SessionId));
     }
 }

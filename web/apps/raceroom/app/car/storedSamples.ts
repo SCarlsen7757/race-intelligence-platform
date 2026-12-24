@@ -23,21 +23,23 @@ export const TREND_CHANNELS: readonly string[] = [
  * more by now.
  */
 export function samplesOf(
-  { lapNumbers, channels }: StoredTrend,
-  known: readonly number[],
+  /** One for each time the driver came back, with the laps to take from it. */
+  parts: readonly { readonly trend: StoredTrend; readonly known: ReadonlySet<number> }[],
 ): CarSamples {
   const car = new CarHistory();
-  const names = Object.keys(channels);
-  lapNumbers.forEach((lapNumber, i) => {
-    if (known.includes(lapNumber)) {
-      car.push({
-        capturedAtUtc: String(i),
-        sample: {
-          ...Object.fromEntries(names.map((name) => [name, channels[name]![i]])),
-          lapNumber,
-        },
-      });
-    }
+  parts.forEach(({ trend: { lapNumbers, channels }, known }, part) => {
+    const names = Object.keys(channels);
+    lapNumbers.forEach((lapNumber, i) => {
+      if (known.has(lapNumber)) {
+        car.push({
+          capturedAtUtc: `${part} ${i}`,
+          sample: {
+            ...Object.fromEntries(names.map((name) => [name, channels[name]![i]])),
+            lapNumber,
+          },
+        });
+      }
+    });
   });
 
   return car.samples;
@@ -62,6 +64,15 @@ export function upTo(samples: CarSamples, lap: number): CarSamples {
 
   return { ...samples, count, services: samples.services.filter((at) => at < count) };
 }
+
+const windowKey = ({ corner, compound }: OperatingWindowRow) => `${corner} ${compound}`;
+
+/** The working ranges of all recordings, once each. */
+export const windowsOf = (
+  parts: readonly (readonly OperatingWindowRow[])[],
+): readonly OperatingWindowRow[] => [
+  ...new Map(parts.flat().map((row) => [windowKey(row), row])).values(),
+];
 
 /** The working ranges of the tyres that were on. */
 export function windowsOn(

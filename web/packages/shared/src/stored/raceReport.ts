@@ -34,12 +34,10 @@ export const hasTelemetry = ({ recordingIds }: CarTiming) => recordingIds.length
 
 /** The driver's own laps, for a session that was stored without the timing. */
 export const ownTiming = (
-  { recordingId, name }: { readonly recordingId: string; readonly name: string },
+  car: Pick<CarTiming, 'entryNumber' | 'recordingIds' | 'displayName'>,
   laps: readonly StoredLap[],
 ): CarTiming => ({
-  entryNumber: 0,
-  recordingIds: [recordingId],
-  displayName: name,
+  ...car,
   finishStatus: -1,
   completedLaps: laps.at(-1)?.lapNumber ?? 0,
   laps: laps.map(({ lapNumber, lapTimeMs, isValid }) => ({

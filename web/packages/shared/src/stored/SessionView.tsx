@@ -12,6 +12,7 @@ import {
   type OwnLaps,
 } from '../compare/useComparedLaps';
 import type { CarTiming } from '../history/contracts';
+import { driversOf, withOwnNames } from '../history/drivers';
 import { chartsFor } from '../layout/catalogue';
 import { LayoutView } from '../layout/LayoutView';
 import { chartsOf } from '../layout/pane';
@@ -26,6 +27,7 @@ import { sessionTypeName, useSim, type SimDefinition } from '../sim/sim';
 import { Page } from '../ui/Page';
 import { NOT_SAVED, PACE_TAB, RACE_TAB, STORED_CHARTS } from './charts';
 import { hasTelemetry, ownTiming, raceReport } from './raceReport';
+import { rememberDriver } from './lastDriver';
 import { StoredRaceContext, type StoredRace } from './session';
 import { useStoredTiming } from './useStoredTiming';
 
@@ -37,7 +39,11 @@ export interface SessionSearch extends CompareSearch, TabSearch {
 
 export type SessionChange = CompareChange & { readonly driver?: number; readonly tab?: string };
 
-interface SessionViewProps extends StoredSessionData {
+/** The laps in the address are those of the driver before. */
+const NO_LAPS: SessionChange = { lap: undefined, ref: undefined, refSession: undefined };
+
+interface SessionViewProps {
+  data: StoredSessionData;
   search: SessionSearch;
   /** Changes the address, so that a link shows what is on screen. What is undefined is taken out. */
   onSearch: (change: SessionChange) => void;
@@ -68,10 +74,10 @@ function readyTabs({ laps, stored }: SimDefinition, isRace: boolean): readonly R
   ];
 }
 
-/** One stored session: its laps against each other, and how it went for everybody. */
-export function SessionView(props: SessionViewProps) {
+/** One stored session: the laps of a driver against each other, and how it went for everybody. */
+export function SessionView({ data, search, onSearch }: SessionViewProps) {
   const sim = useSim();
-  const { session, laps, sampledLapNumbers, search, onSearch } = props;
+  const { session, entryNumber, driver, laps, sampledLapNumbers } = data;
   const isRace = session.sessionType === sim.raceSessionType;
   const layout = useLayout('stored', readyTabs(sim, isRace));
   const least = useMemo(
@@ -91,8 +97,8 @@ export function SessionView(props: SessionViewProps) {
   const corners = layout.tab.id === CORNERS_TAB.id;
   const sampled = [HISTOGRAMS, SCATTER].includes(layout.tab.id);
   const comparing = corners || sampled || layout.tab.id === LAPS_TAB.id;
-  const own = useOwnLaps(props);
-  const { cars, retry } = useStoredTiming(session.sessionId, !comparing && !ofSim);
+  const own = useOwnLaps(data);
+  const { cars, retry } = useStoredTiming(session.sessionId);
 
   const lap = chosenLap(sampledLapNumbers, laps, search.lap);
   const onLap = useCallback(
@@ -104,63 +110,97 @@ export function SessionView(props: SessionViewProps) {
     [sampledLapNumbers, onSearch],
   );
 
-  const { recordingId } = session;
-  const driverName = session.playerName ?? session.driverName ?? 'Unknown driver';
-  const known = useMemo(
-    () =>
-      cars === null || cars === 'failed'
-        ? null
-        : describe(
-            cars.length > 0 ? cars : [ownTiming({ recordingId, name: driverName }, laps)],
-            isRace,
-          ),
-    [cars, isRace, recordingId, driverName, laps],
+  const everybody = useMemo(
+    () => (cars === null || cars === 'failed' || cars.length === 0 ? null : describe(cars, isRace)),
+    [cars, isRace],
   );
+  const alone = useMemo(
+    () =>
+      describe(
+        [
+          ownTiming(
+            {
+              entryNumber,
+              recordingIds: driver?.recordings.map(({ recordingId }) => recordingId) ?? [],
+              displayName: driver?.name ?? 'Unknown driver',
+            },
+            laps,
+          ),
+        ],
+        isRace,
+      ),
+    [entryNumber, driver, laps, isRace],
+  );
+  const known = everybody ?? (cars === null || cars === 'failed' ? null : alone);
+  const selected = String(entryNumber);
+  // Those who sent data are known at once.
+  const rows = useMemo(
+    () =>
+      everybody?.cars.map((car) => ({
+        driverKey: car.key,
+        displayName: car.displayName,
+        tier: hasTelemetry(car) ? ('Self' as const) : ('Observed' as const),
+      })) ??
+      withOwnNames(
+        driversOf(session).map(({ entryNumber, name }) => ({ entryNumber, displayName: name })),
+      ).map(({ entryNumber, displayName }) => ({
+        driverKey: String(entryNumber),
+        displayName,
+        tier: 'Self' as const,
+      })),
+    [everybody, session],
+  );
+  const name = rows.find(({ driverKey }) => driverKey === selected)?.displayName;
+  const select = (key: string) => {
+    const chosen = Number(key);
+    const recorder = driversOf(session).find(({ entryNumber }) => entryNumber === chosen);
+    if (recorder !== undefined) {
+      rememberDriver(recorder.name);
+    }
+    onSearch({ ...NO_LAPS, driver: chosen });
+  };
   const race: StoredRace | null = known && {
     ...known,
-    timing: cars !== null && cars.length > 0,
-    driver:
-      known.cars.find(({ entryNumber }) => entryNumber === search.driver) ??
-      known.cars.find(({ recordingIds }) => recordingIds.includes(recordingId)) ??
-      known.cars[0]!,
-    select: (key) => onSearch({ driver: Number(key) }),
+    timing: everybody !== null,
+    driver: known.cars.find(({ key }) => key === selected) ?? known.cars[0]!,
+    select,
   };
+  const replayed = [...(driver?.recordings ?? []), ...session.recordings].find(
+    ({ sampleCount }) => sampleCount > 0,
+  );
 
   return (
     <Page
       title={trackLabel(session.trackName, session.layoutName)}
       details={[
         sessionTypeName(sim, session.sessionType),
-        session.carName,
-        driverName,
-        session.driverMismatch ? 'account not linked to the uploader' : undefined,
+        driver?.carName,
+        name,
+        driver?.driverMismatch ? 'account not linked to the uploader' : undefined,
       ]
         .filter((part) => part !== undefined)
         .join(', ')}
       guide={comparing ? 'compare' : ofSim ? 'stored-car' : 'stored-race'}
-      links={sampledLapNumbers.length > 0 && <ReplayButton recordingId={session.recordingId} />}
+      links={replayed !== undefined && <ReplayButton recordingId={replayed.recordingId} />}
       fill={(!comparing || sampled) && !stacked}
       row={
         <TabRow layout={layout} canEdit={false}>
-          {ofSim && lap !== null && <LapChooser laps={sampledLapNumbers} lap={lap} onLap={onLap} />}
-          {!comparing && !ofSim && race !== null && race.cars.length > 1 && (
+          {(rows.length > 1 || name === undefined) && (
             <DriverPicker
-              rows={race.cars.map((car) => ({
-                driverKey: car.key,
-                displayName: car.displayName,
-                tier: hasTelemetry(car) ? 'Self' : 'Observed',
-              }))}
-              selected={race.driver.key}
-              onSelect={race.select}
+              rows={rows}
+              selected={selected}
+              onSelect={select}
+              missing={cars === null ? 'Loading…' : 'Unknown driver'}
             />
           )}
+          {ofSim && lap !== null && <LapChooser laps={sampledLapNumbers} lap={lap} onLap={onLap} />}
         </TabRow>
       }
     >
       {(comparing || ofSim) && lap === null ? (
         <p className="compare__state">No telemetry stored</p>
       ) : comparing ? (
-        <Compared {...props} own={own} onlyCorners={sampled}>
+        <Compared key={selected} data={data} search={search} own={own} onlyCorners={sampled}>
           {(compared) =>
             corners ? (
               <CornerView
@@ -169,7 +209,7 @@ export function SessionView(props: SessionViewProps) {
               />
             ) : sampled ? (
               <SampledView
-                session={session}
+                data={data}
                 compared={compared}
                 search={search}
                 shown={chartsOf(layout.tab.pane).map(({ chart }) => chart)}
@@ -182,20 +222,15 @@ export function SessionView(props: SessionViewProps) {
                 />
               </SampledView>
             ) : (
-              <CompareView
-                session={session}
-                compared={compared}
-                search={search}
-                onSearch={onSearch}
-              />
+              <CompareView data={data} compared={compared} search={search} onSearch={onSearch} />
             )
           }
         </Compared>
       ) : ofSim ? (
-        <sim.stored.Frame data={props} lap={lap!} onLap={onLap}>
+        <sim.stored.Frame data={data} lap={lap!} onLap={onLap}>
           <LayoutView
             layout={layout}
-            charts={chartsFor(sim.stored.charts, props)}
+            charts={chartsFor(sim.stored.charts, data)}
             stacked={stacked}
           />
         </sim.stored.Frame>
@@ -263,16 +298,19 @@ function LapChooser({
 
 /** The laps that are compared. They are only loaded while a tab is about them. */
 function Compared({
-  children,
+  data,
+  search,
   own,
   onlyCorners,
-  ...props
-}: SessionViewProps & {
+  children,
+}: {
+  data: StoredSessionData;
+  search: CompareSearch;
   own: OwnLaps;
   onlyCorners: boolean;
   children: (compared: ComparedLaps) => ReactNode;
 }) {
-  return children(useComparedLaps(props, own, props.search, onlyCorners));
+  return children(useComparedLaps(data, own, search, onlyCorners));
 }
 
 /** What the charts share, whoever is chosen. */
@@ -280,9 +318,9 @@ function describe(
   cars: readonly CarTiming[],
   isRace: boolean,
 ): Omit<StoredRace, 'driver' | 'select' | 'timing'> {
-  const reports = raceReport(cars, isRace);
-  const field = reports.map(({ key, displayName, simCarClassId = null }) => ({
-    driverKey: key,
+  const reports = raceReport(withOwnNames(cars), isRace);
+  const field = cars.map(({ entryNumber, displayName, simCarClassId = null }) => ({
+    driverKey: String(entryNumber),
     displayName,
     simCarClassId,
   }));

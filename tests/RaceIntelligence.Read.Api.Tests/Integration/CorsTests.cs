@@ -19,7 +19,7 @@ public sealed class CorsTests(ReadAppFixture fixture)
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
 
-        using var message = new HttpRequestMessage(HttpMethod.Get, "/api/v1/recordings?limit=1");
+        using var message = new HttpRequestMessage(HttpMethod.Get, "/api/v1/sessions?limit=1");
         message.Headers.Add("Origin", fixture.DashboardOrigin);
 
         var response = await fixture.ReadClient.SendAsync(message);
@@ -34,7 +34,7 @@ public sealed class CorsTests(ReadAppFixture fixture)
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
 
-        using var message = new HttpRequestMessage(HttpMethod.Get, "/api/v1/recordings?limit=1");
+        using var message = new HttpRequestMessage(HttpMethod.Get, "/api/v1/sessions?limit=1");
         message.Headers.Add("Origin", "https://not-the-dashboard.example");
 
         var response = await fixture.ReadClient.SendAsync(message);
@@ -52,7 +52,7 @@ public sealed class CorsTests(ReadAppFixture fixture)
         // No X-Api-Key on any read call in this assembly. This names that as intended rather than an
         // omission: to be useful the key would have to ship in a browser bundle, where it is not a
         // secret and only reads as one.
-        var response = await fixture.ReadClient.GetAsync("/api/v1/recordings?limit=1");
+        var response = await fixture.ReadClient.GetAsync("/api/v1/sessions?limit=1");
 
         response.EnsureSuccessStatusCode();
     }

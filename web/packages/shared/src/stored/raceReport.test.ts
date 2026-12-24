@@ -147,7 +147,7 @@ describe('a driver', () => {
   it('is there with only lap times when the timing was not saved', () => {
     const [report] = raceReport(
       [
-        ownTiming({ recordingId: 'mine', name: 'Me' }, [
+        ownTiming({ entryNumber: 0, recordingIds: ['mine'], displayName: 'Me' }, [
           { lapNumber: 1, isValid: false },
           { lapNumber: 2, lapTimeMs: 90, isValid: true },
         ]),

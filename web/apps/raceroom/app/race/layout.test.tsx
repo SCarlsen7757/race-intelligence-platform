@@ -38,7 +38,7 @@ describe('the layout of the live screen', () => {
     HTMLDialogElement.prototype.showModal = function () {
       this.open = true;
     };
-    reads = stubFetch({ '/api/v1/recordings': { body: { recordings: [] } } });
+    reads = stubFetch({ '/api/v1/sessions': { body: { sessions: [] } } });
   });
 
   afterEach(() => {

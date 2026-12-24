@@ -6,7 +6,7 @@ import {
 } from '@tanstack/react-router';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { StoredRecording } from '../history/contracts';
+import type { StoredRecording, StoredSession } from '../history/contracts';
 import { SimContext } from '../sim/sim';
 import { stubFetch, type FetchStub, type StubRoutes } from '../testing/stubFetch';
 import { testSim } from '../testing/testSim';
@@ -37,29 +37,41 @@ async function renderRoutes(routes: StubRoutes) {
   render(<RouterProvider router={router} />);
 }
 
-const renderSessions = (...sessions: StoredRecording[]) =>
-  renderRoutes({ '/api/v1/recordings': { body: { recordings: sessions } } });
+const renderSessions = (...sessions: StoredSession[]) =>
+  renderRoutes({ '/api/v1/sessions': { body: { sessions } } });
 
 // Overrides allow an explicit `undefined`, which `Partial` does not under
 // `exactOptionalPropertyTypes`. "This session has no track name" is what several tests are about.
-type SessionOverrides = { [K in keyof StoredRecording]?: StoredRecording[K] | undefined };
+type Overrides<T> = { [K in keyof T]?: T[K] | undefined };
 
-function session(overrides: SessionOverrides = {}): StoredRecording {
-  return {
+const recording = (overrides: Overrides<StoredRecording> = {}) =>
+  ({
     recordingId: '11111111-1111-1111-1111-111111111111',
+    entryNumber: 0,
     startedAtUtc: '2026-08-24T12:00:00Z',
-    trackName: 'Suzuka',
-    layoutName: 'Grand Prix',
     carName: 'Test GT3 Car',
     playerName: 'Ayrton',
-    sessionType: 1,
     driverMismatch: false,
     lapCount: 12,
     bestLapMs: 91_734,
     sampleCount: 5000,
     ...overrides,
-  } as StoredRecording;
-}
+  }) as StoredRecording;
+
+/** With one recording, unless there are others. */
+const session = (
+  own: Overrides<StoredRecording> = {},
+  overrides: Overrides<StoredSession> = {},
+): StoredSession =>
+  ({
+    sessionId: own.recordingId ?? '11111111-1111-1111-1111-111111111111',
+    startedAtUtc: own.startedAtUtc ?? '2026-08-24T12:00:00Z',
+    trackName: 'Suzuka',
+    layoutName: 'Grand Prix',
+    sessionType: 1,
+    recordings: [recording(own)],
+    ...overrides,
+  }) as StoredSession;
 
 describe('StoredSessions', () => {
   it('says so when there is nothing stored', async () => {
@@ -78,8 +90,50 @@ describe('StoredSessions', () => {
     expect(row.textContent).toContain('1:31.734');
   });
 
+  it('has one row for everybody who was in it, with who was the fastest', async () => {
+    const bo = { playerName: 'Bo', entryNumber: 4, carName: 'Test GT4 Car' };
+    await renderSessions(
+      session(
+        {},
+        {
+          recordings: [
+            recording(),
+            recording({ ...bo, recordingId: 'b', lapCount: 6, bestLapMs: 90_500 }),
+            // Bo left and came back.
+            recording({
+              ...bo,
+              recordingId: 'c',
+              lapCount: 7,
+              bestLapMs: 90_900,
+              driverMismatch: true,
+            }),
+          ],
+        },
+      ),
+    );
+
+    const row = (await screen.findByText('Suzuka, Grand Prix')).closest('tr')!;
+    expect([...row.cells].slice(3).map((cell) => cell.textContent)).toEqual([
+      'Test GT3 Car, Test GT4 Car',
+      'Ayrton, Bo (account not linked to the uploader)',
+      '13 laps',
+      'Bo 1:30.500',
+    ]);
+  });
+
+  it('is not without a finished lap when one of them has one', async () => {
+    const recordings = [
+      recording({ lapCount: 0, bestLapMs: undefined }),
+      recording({ recordingId: 'b', entryNumber: 1 }),
+    ];
+    await renderSessions(session({}, { recordings }));
+
+    expect(await screen.findByText('12')).toBeDefined();
+    expect(screen.queryByText(/without a finished lap/)).toBeNull();
+  });
+
   it('names a layout once', async () => {
-    await renderSessions(session({ trackName: 'Brands Hatch Grand Prix' }));
+    await renderSessions(session({}, { trackName: 'Brands Hatch Grand Prix' }));
 
     expect(await screen.findByText('Brands Hatch Grand Prix')).toBeDefined();
   });
@@ -146,22 +200,22 @@ describe('StoredSessions', () => {
   });
 
   it('survives a session whose track never resolved', async () => {
-    await renderSessions(session({ trackName: undefined, layoutName: undefined }));
+    await renderSessions(session({}, { trackName: undefined, layoutName: undefined }));
 
     expect(await screen.findByText('Unknown track')).toBeDefined();
   });
 
   it('fetches the next page and keeps the first', async () => {
     await renderRoutes({
-      '/api/v1/recordings': {
+      '/api/v1/sessions': {
         body: {
-          recordings: [session({ recordingId: 'a', playerName: 'First' })],
+          sessions: [session({ recordingId: 'a', playerName: 'First' })],
           nextBefore: '2026-08-24T12:00:00Z',
           nextBeforeId: 'a',
         },
       },
-      '/api/v1/recordings?before=2026-08-24T12%3A00%3A00Z&beforeId=a': {
-        body: { recordings: [session({ recordingId: 'b', playerName: 'Second' })] },
+      '/api/v1/sessions?before=2026-08-24T12%3A00%3A00Z&beforeId=a': {
+        body: { sessions: [session({ recordingId: 'b', playerName: 'Second' })] },
       },
     });
 
@@ -174,12 +228,12 @@ describe('StoredSessions', () => {
 
   it('can be tried again after a failure', async () => {
     const routes: Record<string, { status?: number; body: unknown }> = {
-      '/api/v1/recordings': { status: 503, body: {} },
+      '/api/v1/sessions': { status: 503, body: {} },
     };
     await renderRoutes(routes);
 
     const retry = await screen.findByRole('button', { name: 'Try again' });
-    routes['/api/v1/recordings'] = { body: { recordings: [session()] } };
+    routes['/api/v1/sessions'] = { body: { sessions: [session()] } };
     fireEvent.click(retry);
 
     expect(await screen.findByText('Suzuka, Grand Prix')).toBeDefined();

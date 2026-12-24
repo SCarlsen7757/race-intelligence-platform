@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { fetchLapsTelemetry, ReadApiError } from '../history/client';
-import type { StoredRecording } from '../history/contracts';
+import type { StoredSession } from '../history/contracts';
 import { download } from '../ui/download';
 import { channelsOf, lapsCsv, type CsvContent } from './lapsCsv';
 import type { ComparedLaps } from './useComparedLaps';
@@ -22,10 +22,10 @@ export const exportKey = ({ lap, reference, other }: ComparedLaps) =>
 /** Saves the laps on screen with these channels as a file. */
 export function ExportButton({
   session,
-  compared: { track, lap, reference, isOther, other, otherFailed },
+  compared: { track, lap, lapFrom, reference, referenceFrom, isOther, other, otherFailed },
   content,
 }: {
-  session: StoredRecording;
+  session: StoredSession;
   compared: ComparedLaps;
   content: CsvContent;
 }) {
@@ -34,13 +34,10 @@ export function ExportButton({
     return null;
   }
 
-  const referenceSession = isOther ? other?.session : session;
   const chosen = [
-    { from: session, number: lap.number },
-    ...(reference === null || referenceSession === undefined
-      ? []
-      : [{ from: referenceSession, number: reference.number }]),
-  ];
+    { from: lapFrom, number: lap.number },
+    { from: referenceFrom, number: reference?.number ?? 0 },
+  ].flatMap(({ from, number }) => (from === null ? [] : [{ from, number }]));
 
   const save = async () => {
     setState('busy');

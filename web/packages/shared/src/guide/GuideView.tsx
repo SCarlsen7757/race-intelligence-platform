@@ -290,8 +290,8 @@ export function GuideView() {
           <section id="stored-car">
             <h2>A stored car</h2>
             <p>
-              The tab Car of a stored session. It is the car that the telemetry is from, and most of
-              the charts are like the live ones.
+              The tab Car of a stored session. It is the car of the driver who is chosen, and most
+              of the charts are like the live ones.
             </p>
             <Terms>
               <Term name="Lap">

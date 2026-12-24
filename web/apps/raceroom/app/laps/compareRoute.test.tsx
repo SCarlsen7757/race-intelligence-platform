@@ -28,20 +28,26 @@ interface FakeSession {
   mapFrom?: string;
 }
 
-const summary = (recordingId: string, { type, laps, layoutId = 'layout' }: FakeSession) => ({
-  recordingId,
-  sessionId: `of-${recordingId}`,
+const summary = (id: string, { type, laps, layoutId = 'layout' }: FakeSession) => ({
+  sessionId: id,
   startedAtUtc: '2026-08-24T18:15:00Z',
   trackName: 'Suzuka',
   layoutName: 'Grand Prix',
   layoutId,
   layoutLengthMeters: LENGTH,
-  playerName: 'Ayrton',
   sessionType: type,
-  driverMismatch: false,
-  lapCount: laps.length,
-  bestLapMs: Math.min(...laps.map(durationOf)) * 1000,
-  sampleCount: 1,
+  recordings: [
+    {
+      recordingId: id,
+      entryNumber: 0,
+      startedAtUtc: '2026-08-24T18:15:00Z',
+      playerName: 'Ayrton',
+      driverMismatch: false,
+      lapCount: laps.length,
+      bestLapMs: Math.min(...laps.map(durationOf)) * 1000,
+      sampleCount: 1,
+    },
+  ],
 });
 
 interface Refusal {
@@ -61,14 +67,14 @@ function serve(
     if (url.pathname.endsWith('/timing')) {
       return Promise.resolve(new Response('[]'));
     }
-    const [, id, rest] = /recordings\/?([^/]*)\/?(.*)$/.exec(url.pathname)!;
+    const [, id, rest] = /(?:recordings|sessions)\/?([^/]*)\/?(.*)$/.exec(url.pathname)!;
     requests.push(url.pathname + url.search);
     const session = sessions[id!];
     let status = 200;
     let body: unknown;
 
     if (id === '') {
-      body = { recordings: Object.entries(sessions).map(([key, value]) => summary(key, value)) };
+      body = { sessions: Object.entries(sessions).map(([key, value]) => summary(key, value)) };
     } else if (session === undefined) {
       [status, body] = [404, { detail: 'No such session.' }];
     } else if (rest === '') {

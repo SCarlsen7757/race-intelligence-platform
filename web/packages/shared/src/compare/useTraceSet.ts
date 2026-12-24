@@ -9,7 +9,7 @@ export const findSet = ({ sets, singles }: SimLaps, id: string | undefined): Tra
 
 /** A lap that is on screen, once it is there. */
 export interface ShownLap {
-  /** Null while its session is not known. */
+  /** The one that has it. Null while that is not known. */
   readonly recordingId: string | null;
   readonly number: number | undefined;
   readonly trace: LapTrace | null;

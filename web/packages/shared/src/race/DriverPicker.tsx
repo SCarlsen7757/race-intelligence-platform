@@ -7,10 +7,13 @@ export function DriverPicker({
   rows,
   selected,
   onSelect,
+  missing = 'No longer here',
 }: {
   rows: readonly Row[];
   selected: string;
   onSelect: (driverKey: string) => void;
+  /** Instead of the name of somebody who is not in the rows. */
+  missing?: string;
 }) {
   const own = rows.filter(({ tier }) => tier === 'Self');
   const others = rows.filter(({ tier }) => tier !== 'Self');
@@ -26,7 +29,7 @@ export function DriverPicker({
       <span>Driver</span>
       <select value={selected} onChange={(event) => onSelect(event.target.value)}>
         {!rows.some(({ driverKey }) => driverKey === selected) && (
-          <option value={selected}>No longer here</option>
+          <option value={selected}>{missing}</option>
         )}
         {own.length > 0 && <optgroup label="With telemetry">{options(own)}</optgroup>}
         {others.length > 0 && <optgroup label="Timing only">{options(others)}</optgroup>}

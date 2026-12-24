@@ -31,7 +31,8 @@ function trend(change: (at: number) => Record<string, number | null> = () => ({}
 }
 
 /** The history with every lap of it, or only some. */
-const drivenOf = (recorded: StoredTrend, laps = [1, 2, 3, 4, 5, 6]) => samplesOf(recorded, laps);
+const drivenOf = (trend: StoredTrend, laps = [1, 2, 3, 4, 5, 6]) =>
+  samplesOf([{ trend, known: new Set(laps) }]);
 
 const LAPS = [95, 90, 97, 99, 88, 87].map((seconds, i) => ({
   lapNumber: i + 1,
