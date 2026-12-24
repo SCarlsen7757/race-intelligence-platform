@@ -1,3 +1,4 @@
+using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Live.Contracts.Mapping;
 using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
@@ -336,27 +337,55 @@ public sealed class SameSessionTests
     [Fact]
     public void A_lap_that_two_have_seen_gets_what_only_one_of_them_knows()
     {
-        var timed = Laps((1, null, null), (2, TimeSpan.FromSeconds(90), null));
-        var judged = Laps((1, null, false), (2, null, false));
+        var timed = LapsOfCy(new(1), new(2, Seconds: 90, Sectors: [30, null, 90]));
+        var judged = LapsOfCy(new(1, IsValid: false), new(2, Sectors: [null, 60, 90]));
 
         timed.Add(judged).ShouldBe(["id:cy"]);
 
         var lap = timed.SnapshotFor("id:cy").Laps.ShouldHaveSingleItem();
         (lap.LapNumber, lap.LapTimeMs, lap.Valid).ShouldBe((2, 90_000, false));
+        lap.SectorMs.ShouldBe([30_000, 60_000, 90_000]);
         timed.Add(judged).ShouldBeEmpty();
+    }
 
-        static LapHistoryAccumulator Laps(params (int Completed, TimeSpan? Time, bool? Valid)[] seen)
+    /// <summary>One saw the car first before the line and the other after it.</summary>
+    [Fact]
+    public void The_first_lap_that_one_of_two_rooms_saw_the_end_of_is_not_skipped()
+    {
+        foreach (var (stays, goes) in ((int, int)[])[(4, 5), (5, 4)])
         {
-            var laps = new LapHistoryAccumulator();
-            foreach (var (completed, time, valid) in seen)
-            {
-                laps.Observe(LiveStandingsContractMapper.ToCore(LiveDtoFactory.StandingsFrameOf(
-                    Guid.NewGuid(), LiveDtoFactory.Driver("cy", completedLaps: completed, previousLapTime: time, currentLapValid: valid))));
-            }
+            var laps = LapsOfCy(new Seen(stays));
+            laps.Add(LapsOfCy(new Seen(goes)));
 
-            return laps;
+            laps.Observe(Standings(new(5, Seconds: 90)));
+
+            laps.SnapshotFor("id:cy").Laps.Select(lap => (lap.LapNumber, lap.LapTimeMs)).ShouldBe([(5, 90_000)]);
         }
     }
+
+    private sealed record Seen(int Completed, double? Seconds = null, bool? IsValid = null, params double?[] Sectors);
+
+    private static LapHistoryAccumulator LapsOfCy(params Seen[] seen)
+    {
+        var laps = new LapHistoryAccumulator();
+        foreach (var moment in seen)
+        {
+            laps.Observe(Standings(moment));
+        }
+
+        return laps;
+    }
+
+    private static SessionStandings Standings(Seen seen) => LiveStandingsContractMapper.ToCore(LiveDtoFactory.StandingsFrameOf(
+        Guid.NewGuid(),
+        LiveDtoFactory.Driver(
+            "cy",
+            completedLaps: seen.Completed,
+            previousLapTime: Time(seen.Seconds),
+            previousSectorTimes: [.. seen.Sectors.Select(Time)],
+            currentLapValid: seen.IsValid)));
+
+    private static TimeSpan? Time(double? seconds) => seconds is { } value ? TimeSpan.FromSeconds(value) : null;
 
     /// <summary>Bo came in the fifth lap, so his room only counts from there on. The time of that lap is in the next timing.</summary>
     [Fact]
