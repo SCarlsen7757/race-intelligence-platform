@@ -195,7 +195,14 @@ function StoredRow({ session }: { session: StoredSession }) {
           <span className="sessions__note"> No telemetry stored</span>
         )}
       </td>
-      <td>{[...cars].join(', ')}</td>
+      <td>
+        {[...cars].map((name, i) => (
+          <Fragment key={name}>
+            {i > 0 && ', '}
+            <span className="sessions__name">{name}</span>
+          </Fragment>
+        ))}
+      </td>
       <td>
         <DriverNames drivers={drivers} />
       </td>
@@ -249,7 +256,7 @@ function DriverNames({ drivers }: { drivers: readonly StoredDriver[] }) {
   return [...Map.groupBy(drivers, ({ name }) => name)].map(([name, same], i) => (
     <Fragment key={name}>
       {i > 0 && ', '}
-      {name}
+      <span className="sessions__name">{name}</span>
       {same.some(({ driverMismatch }) => driverMismatch) && (
         <span className="sessions__note"> (account not linked to the uploader)</span>
       )}
