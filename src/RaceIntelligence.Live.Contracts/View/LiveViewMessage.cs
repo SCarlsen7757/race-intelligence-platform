@@ -264,11 +264,21 @@ public enum PitWindowUnitView
 /// and gaps are timed by: it stands still while the game does, and runs fast in a fast replay.
 /// </param>
 /// <param name="Drivers">Every known car, sorted by position.</param>
+/// <param name="Sectors">
+/// The sectors of the track, in order from the start line. Here and not with the session's state, so that a
+/// yellow is as fresh as the cars it is for.
+/// </param>
 public sealed record TowerSnapshotMessage(
     string RoomId,
     DateTimeOffset CapturedAtUtc,
     double SessionSeconds,
-    IReadOnlyList<TowerRow> Drivers) : LiveViewMessage;
+    IReadOnlyList<TowerRow> Drivers,
+    IReadOnlyList<TrackSectorState>? Sectors = null) : LiveViewMessage;
+
+/// <summary>One sector of the track.</summary>
+/// <param name="Start">Where it begins, as a share of the lap's length.</param>
+/// <param name="Yellow">Whether it is under yellow. Null is not known, which is not a clear track.</param>
+public sealed record TrackSectorState(float? Start, bool? Yellow);
 
 /// <summary>One row of the merged timing tower.</summary>
 /// <param name="DriverKey">

@@ -1,12 +1,15 @@
 import { ClassShape, classColour } from './ClassMark';
 import { labelAt, PIT_LABELS, pointAt, spreadLabels, TRACK_LABELS } from './labels';
 import type { RaceCar } from './RaceTracker';
+import type { SectorFlag } from './SectorFlags';
 import { secondsBehind, wrap, type Neighbour, type Rejoin } from './rejoin';
 
 const TRACK = 165;
 const PITS = 122;
 /** How wide the place after a stop is drawn: this many seconds to each side. */
 const UNSURE_SECONDS = 1;
+/** Room for all three sectors. */
+const FLAG_WIDTH = 92;
 
 interface CircleOfDoomProps {
   cars: readonly RaceCar[];
@@ -17,6 +20,7 @@ interface CircleOfDoomProps {
   rejoin: Rejoin | null;
   lossSeconds: number | null;
   byTime: boolean;
+  flags: readonly SectorFlag[];
 }
 
 /** Part of a circle, clockwise. */
@@ -26,9 +30,26 @@ function arc(from: number, to: number, radius: number): string {
   return `M${x} ${y}A${radius} ${radius} 0 ${to - from > 0.5 ? 1 : 0} 1 ${u} ${v}`;
 }
 
+const FLAG_WORDS = { yellow: 'Yellow', green: 'Green' } as const;
+
+/** Such as "Yellow S1 S3". */
+function flagTexts(flags: readonly SectorFlag[]) {
+  return (['yellow', 'green'] as const).flatMap((flag) => {
+    const sectors = flags.filter((sector) => sector.flag === flag);
+    return sectors.length === 0
+      ? []
+      : [
+          {
+            flag,
+            text: [FLAG_WORDS[flag], ...sectors.map(({ number }) => `S${number}`)].join(' '),
+          },
+        ];
+  });
+}
+
 /** The field round the lap, and where the driver would be in it after a stop. */
 export function CircleOfDoom(props: CircleOfDoomProps) {
-  const { cars, driverKey, names, classes, rejoin, lossSeconds, byTime } = props;
+  const { cars, driverKey, names, classes, rejoin, lossSeconds, byTime, flags } = props;
   const driver = cars.find((car) => car.row.driverKey === driverKey) ?? null;
   const from = driver?.share ?? 0;
   const placed = cars.filter((car) => car.share !== null);
@@ -55,17 +76,30 @@ export function CircleOfDoom(props: CircleOfDoomProps) {
   const near = [rejoin?.ahead?.car, rejoin?.behind?.car];
   const classOf = (car: RaceCar) => classes.get(car.row.simCarClassId ?? '');
   const pace = driver?.pace ?? null;
+  const texts = flagTexts(flags);
 
   return (
     <svg
       className="doom__circle"
       viewBox="-236 -218 472 436"
       role="img"
-      aria-label={
-        rejoin === null ? 'The field round the lap' : `After a stop: position ${rejoin.position}`
-      }
+      aria-label={[
+        rejoin === null ? 'The field round the lap' : `After a stop: position ${rejoin.position}`,
+        ...texts.map(({ text }) => text),
+      ].join(', ')}
     >
       <circle className="doom__track" r={TRACK} />
+      {flags.map(
+        ({ number, flag, part }) =>
+          part !== null && (
+            <path
+              key={`${number} ${flag}`}
+              className="doom__sector"
+              data-flag={flag}
+              d={arc(part.from, Math.min(part.to, part.from + 0.999), TRACK)}
+            />
+          ),
+      )}
       <line className="doom__line" x1={0} x2={0} y1={-TRACK - 9} y2={-TRACK + 9} />
 
       {rejoin !== null && pace !== null && lossSeconds !== null && (
@@ -172,6 +206,18 @@ export function CircleOfDoom(props: CircleOfDoomProps) {
                 {down > 0 && `${down}L `}+{behind.toFixed(1)}
               </text>
             )}
+          </g>
+        );
+      })}
+
+      {texts.map(({ flag, text }, i) => {
+        const x = (i - (texts.length - 1) / 2) * (FLAG_WIDTH + 4);
+        return (
+          <g key={flag} className="doom__flag" data-flag={flag}>
+            <rect x={x - FLAG_WIDTH / 2} y={-66} width={FLAG_WIDTH} height={22} />
+            <text x={x} y={-50.5}>
+              {text}
+            </text>
           </g>
         );
       })}

@@ -182,6 +182,24 @@ public sealed class LiveWireRoundTripTests
         restored.SimulationTime.ShouldBeNull();
     }
 
+    [Fact]
+    public void Sectors_keep_apart_a_clear_track_and_one_nobody_knows_about()
+    {
+        TrackSector[] sectors =
+            [new() { Start = 0, Yellow = false }, new() { Start = 0.3f, Yellow = true }, new()];
+
+        var restored = LiveStandingsContractMapper.ToCore(RoundTrip(LiveStandingsContractMapper.ToFrame(
+            new SessionStandings
+            {
+                SessionId = Guid.NewGuid(),
+                CapturedAtUtc = DateTimeOffset.UnixEpoch,
+                Drivers = [],
+                Sectors = sectors,
+            })));
+
+        restored.Sectors.ShouldBe(sectors);
+    }
+
     /// <summary>
     /// The status enums cross the wire as plain ints, and the sending client may be a build that
     /// knows a code this one does not. An unrecognised value must land on Unavailable rather than

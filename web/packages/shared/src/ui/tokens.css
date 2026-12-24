@@ -19,6 +19,10 @@
   --won: #4aa3ff;
   --best: #c79fff;
 
+  /* Flags, and nothing else. Always with the word, because yellow also means time lost. */
+  --flag-yellow: #ffe600;
+  --flag-green: #2fd160;
+
   /* Classes of cars, which also have a shape each. */
   --class-1: #ff8a3d;
   --class-2: #5ad2d2;

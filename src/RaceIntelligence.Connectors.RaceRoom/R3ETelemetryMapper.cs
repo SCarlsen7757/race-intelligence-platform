@@ -729,6 +729,28 @@ internal static class R3ETelemetryMapper
             Drivers = standings,
             PitWindow = ToPitWindow(in raw),
             RaceLength = ToRaceLength(in raw),
+            Sectors = ToSectors(in raw),
+        };
+    }
+
+    /// <summary>The three sectors. Their places are left out unless they can be a lap's sectors in order.</summary>
+    internal static IReadOnlyList<TrackSector> ToSectors(in R3ESharedRaw raw)
+    {
+        var (first, second, third) =
+            (raw.SectorStartFactors.Sector1, raw.SectorStartFactors.Sector2, raw.SectorStartFactors.Sector3);
+        var placed = first >= 0 && second > first && third > second && third < 1;
+
+        return
+        [
+            ToSector(first, raw.Flags.SectorYellow[0]),
+            ToSector(second, raw.Flags.SectorYellow[1]),
+            ToSector(third, raw.Flags.SectorYellow[2]),
+        ];
+
+        TrackSector ToSector(float start, int yellow) => new()
+        {
+            Start = placed ? start : null,
+            Yellow = yellow < 0 ? null : yellow > 0,
         };
     }
 

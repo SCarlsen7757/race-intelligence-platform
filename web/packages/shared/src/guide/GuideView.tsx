@@ -179,6 +179,10 @@ export function GuideView() {
             <Term name="By distance">
               Nobody has been seen for a whole lap yet, so the circle is by metres instead.
             </Term>
+            <Term name="Yellow S2">
+              Sector 2 is under yellow, and so is that part of the circle. It flashes green for
+              three seconds when it clears.
+            </Term>
             <Term name="Labels">
               The driver, and how many seconds that car is behind yours on the track. A car just in
               front is therefore almost a lap behind. With an L, it is that many laps down. Filled

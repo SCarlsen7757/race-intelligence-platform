@@ -324,6 +324,7 @@ function Race(props: RaceProps) {
           rejoin={exit}
           lossSeconds={loss}
           byTime={race.byTime}
+          flags={race.flags}
         />
         {exit !== null && <RejoinList rejoin={exit} />}
         {unplaced.length > 0 && (

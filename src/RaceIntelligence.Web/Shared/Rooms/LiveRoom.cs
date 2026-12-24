@@ -416,7 +416,10 @@ public sealed class LiveRoom
             LiveTowerProjector.Project(
                 standings,
                 SelfDriverKeysLocked(),
-                _lapHistory.LastCompletedLapValidFor));
+                _lapHistory.LastCompletedLapValidFor),
+            standings.Sectors.Count == 0
+                ? null
+                : [.. standings.Sectors.Select(sector => new TrackSectorState(sector.Start, sector.Yellow))]);
     }
 
     /// <summary>

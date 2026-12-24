@@ -156,7 +156,14 @@ public sealed record LiveStandingsFrame(
     [property: Key(3)] string? LocalSimDriverId,
     [property: Key(4)] IReadOnlyList<LiveDriverDto> Drivers,
     [property: Key(5)] LivePitWindowDto? PitWindow = null,
-    [property: Key(6)] LiveRaceLengthDto? RaceLength = null) : LivePublisherMessage;
+    [property: Key(6)] LiveRaceLengthDto? RaceLength = null,
+    [property: Key(7)] IReadOnlyList<LiveTrackSectorDto>? Sectors = null) : LivePublisherMessage;
+
+/// <summary>One sector of the track, on the wire. See <see cref="RaceIntelligence.Core.Sessions.TrackSector"/>.</summary>
+[MessagePackObject]
+public sealed record LiveTrackSectorDto(
+    [property: Key(0)] float? Start,
+    [property: Key(1)] bool? Yellow);
 
 /// <summary>The session's mandatory pit window, on the wire.</summary>
 /// <remarks>

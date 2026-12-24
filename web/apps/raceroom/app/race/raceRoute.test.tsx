@@ -124,6 +124,30 @@ describe('the Race screen', () => {
     return app;
   };
 
+  it('shows a yellow sector, and green when it clears', async () => {
+    await open();
+    await race(20);
+    const [last] = [...simulateRace({ cars: CARS, until: 20 })].slice(-1);
+    const sectors = (yellow: boolean) => [
+      { start: 0, yellow: false },
+      { start: 0.3, yellow },
+      { start: 0.7, yellow: false },
+    ];
+    const at = (seconds: number, yellow: boolean) =>
+      deliver({
+        ...last!.snapshot,
+        sessionSeconds: last!.snapshot.sessionSeconds + seconds,
+        sectors: sectors(yellow),
+      });
+
+    await at(1, true);
+    expect(screen.getByRole('img', { name: /Yellow S2/ })).toBeDefined();
+    await at(5, false);
+    expect(screen.getByRole('img', { name: /Green S2/ })).toBeDefined();
+    await at(9, false);
+    expect(screen.queryByRole('img', { name: /Yellow|Green/ })).toBeNull();
+  });
+
   it('opens on the driver with a collector, and follows only cars that have one', async () => {
     await open();
     expect(screen.getByText('No timing yet')).toBeDefined();
