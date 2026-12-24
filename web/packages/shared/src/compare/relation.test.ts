@@ -103,9 +103,11 @@ describe('the line of the reach', () => {
   it('is not pulled in by driving a long time without using the grip, or by standing still', () => {
     const still = Array.from({ length: 500 }, () => [0, 0] as const);
     const calm = Array.from({ length: 5000 }, () => [0.1, 0] as const);
-    const hard = Array.from({ length: 8 }, () => [1, 0] as const);
+    const hard = Array.from({ length: 3 }, () => [1, 0] as const);
+    const bump = Array.from({ length: 2 }, () => [5, 0] as const);
 
     expect(reachLine(points([...still, ...calm, ...hard]))[0]).toEqual([1, 0]);
+    expect(reachLine(points([...calm, ...bump]))[0]).toEqual([0.1, 0]);
     expect(reachLine(points(still))[0]![0]).toBeNaN();
   });
 

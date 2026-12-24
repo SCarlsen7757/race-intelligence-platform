@@ -85,6 +85,8 @@ export function middleLine({ x, y }: Points, [from, to]: readonly [number, numbe
 }
 
 const DIRECTIONS = 36;
+/** So many are at least as far out as the line. One or two can be a bump. */
+const REACHED = 3;
 
 /**
  * How far it reaches from zero in every direction, all the way round.
@@ -103,8 +105,12 @@ export function reachLine({ x, y }: Points): Line {
     }
   });
   const line = far.map((samples): readonly [number, number] => {
-    const at = samples.sort((a, b) => distance(b) - distance(a))[LEAST - 1];
-    return at === undefined ? [Number.NaN, Number.NaN] : [x[at]!, y[at]!];
+    if (samples.length < LEAST) {
+      return [Number.NaN, Number.NaN];
+    }
+
+    const at = samples.sort((a, b) => distance(b) - distance(a))[REACHED - 1]!;
+    return [x[at]!, y[at]!];
   });
 
   return [...line, line[0]!];
