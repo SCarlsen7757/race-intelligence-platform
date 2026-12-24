@@ -80,7 +80,7 @@ export function lapsCsv(
     const found = columns.map(({ key }) => {
       const reading = readings.find(({ lines, steps }) => key in lines || key in steps);
       return {
-        values: reading?.lines[key] ?? reading?.steps[key] ?? [],
+        values: reading?.recorded?.[key] ?? reading?.lines[key] ?? reading?.steps[key] ?? [],
         isCalculated: reading?.calculated?.includes(key) ?? false,
       };
     });
@@ -101,9 +101,12 @@ export function lapsCsv(
   ];
 
   const lines = read.flatMap(({ sessionStart, samples, found, reading }) => {
-    const { fraction, takenAt: time = reading.time } = reading;
+    const { fraction, time: positionTime, recorded: { time = positionTime } = {} } = reading;
     const isInside = insideOf({ fraction }, null);
-    const inLap = Array.from({ length: samples.sampleCount }, (_, at) => at).filter(isInside);
+    // Where the car was can be unknown, and the rest of the sample is still from this lap.
+    const inLap = Array.from({ length: samples.sampleCount }, (_, at) => at).filter(
+      (at) => isInside(at) || !Number.isFinite(fraction[at] ?? Number.NaN),
+    );
     const start = time[inLap[0] ?? 0] ?? Number.NaN;
 
     return inLap.map((at) =>

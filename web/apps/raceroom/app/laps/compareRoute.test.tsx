@@ -528,13 +528,13 @@ describe('exporting laps', () => {
     let last: Blob;
     vi.stubGlobal(
       'URL',
-      Object.assign(URL, {
-        createObjectURL: (blob: Blob) => {
+      class extends URL {
+        static override createObjectURL(blob: Blob) {
           last = blob;
           return 'blob:file';
-        },
-        revokeObjectURL: () => {},
-      }),
+        }
+        static override revokeObjectURL() {}
+      },
     );
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
       this: HTMLAnchorElement,
