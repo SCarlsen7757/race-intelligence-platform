@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StoredLapSamples } from '../history/contracts';
 import { driveTestLaps, TEST_LAPS } from '../testing/testLaps';
-import { LapLoader } from './LapLoader';
+import { LapLoader, type Extent } from './LapLoader';
 import { createTrack } from './track';
 
 const LAPS = driveTestLaps(Array.from({ length: 20 }, () => ({ seconds: 4 })));
@@ -28,8 +28,8 @@ function serve(answer: (laps: number[]) => number | undefined = () => undefined)
   return asked;
 }
 
-function load(recorded: number[], wanted: number[], everything = true) {
-  const loader = new LapLoader('s', recorded, TEST_LAPS, track, everything);
+function load(recorded: number[], wanted: number[], extent: Extent = 'every') {
+  const loader = new LapLoader('s', recorded, TEST_LAPS, track, extent);
   loader.want(wanted);
   return loader;
 }
@@ -69,10 +69,19 @@ describe('loading laps', () => {
 
   it('only loads what is wanted from another session', async () => {
     const asked = serve();
-    const loader = load(upTo(20), [7], false);
+    const loader = load(upTo(20), [7], 'wanted');
 
     await vi.waitFor(() => expect(loaded(loader)).toEqual([7]));
     expect(asked).toEqual([[7, 6, 8]]);
+  });
+
+  it('leaves out the laps beside it when it is not going to be timed', async () => {
+    const asked = serve();
+    const loader = load(upTo(20), [7, 9], 'untimed');
+
+    await vi.waitFor(() => expect(loaded(loader)).toEqual([7, 9]));
+    expect(asked).toEqual([[7, 9]]);
+    expect(loader.current().traces.get(7)!.values.effort!.some(Number.isNaN)).toBe(false);
   });
 
   it('lets one refused lap spoil nothing but itself', async () => {

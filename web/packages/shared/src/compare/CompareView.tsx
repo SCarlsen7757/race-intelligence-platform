@@ -26,6 +26,8 @@ import { createTrack, type Track } from './track';
 import { TraceStack } from './TraceStack';
 import { useLapTraces } from './useLapTraces';
 import { useOtherSessions, useReferenceSession } from './useOtherSessions';
+import { SetPicker } from './SetPicker';
+import { findSet, useTraceSet } from './useTraceSet';
 
 interface CompareViewProps extends StoredSessionData {
   search: CompareSearch;
@@ -93,7 +95,7 @@ export function CompareView({
     recorded: sampledLapNumbers,
     sim: sim.laps,
     track,
-    everything: true,
+    extent: 'every',
     lap: lap?.number,
     reference: isOther ? undefined : reference?.number,
   });
@@ -102,12 +104,24 @@ export function CompareView({
     recorded: other?.recorded ?? NO_LAPS,
     sim: sim.laps,
     track,
-    everything: false,
+    extent: 'wanted',
     lap: reference?.number,
   });
   const source = isOther ? others : own;
   const trace = lap === null ? undefined : own.traces.get(lap.number);
   const referenceTrace = reference === null ? null : (source.traces.get(reference.number) ?? null);
+
+  const set = findSet(sim.laps, search.traces);
+  const shown = useTraceSet(
+    set,
+    track,
+    { sessionId: session.sessionId, number: lap?.number, trace: trace ?? null },
+    {
+      sessionId: isOther ? (other?.id ?? null) : session.sessionId,
+      number: reference?.number,
+      trace: referenceTrace,
+    },
+  );
 
   const { delta, losses, sectors } = useDifference(sim.laps, track, trace ?? null, referenceTrace);
 
@@ -205,7 +219,9 @@ export function CompareView({
         onReferenceSession={(id) => onSearch({ refSession: id ?? undefined, ref: undefined })}
         total={official}
         sampled={delta === null ? null : disagreement(official, delta)}
-      />
+      >
+        <SetPicker laps={sim.laps} set={set} onSet={(traces) => onSearch({ traces })} />
+      </LapPicker>
 
       <div className="compare__state" role="status">
         {loading && <p>Loading laps…</p>}
@@ -229,10 +245,10 @@ export function CompareView({
           <div className="compare__traces">
             <TraceStack
               track={track}
-              rows={sim.laps.rows.filter(({ alone }) => alone !== true)}
-              lap={trace}
+              rows={set.rows}
+              lap={shown.lap ?? trace}
               lapName={lapName}
-              reference={referenceTrace}
+              reference={shown.reference}
               referenceName={referenceName}
               delta={delta}
               sectors={sectors}
@@ -245,6 +261,14 @@ export function CompareView({
               onZoom={toggleZoom}
               onEscape={() => setZoom(null)}
             />
+            {shown.problem !== null && (
+              <div className="compare__state" role="status">
+                <p>{shown.problem}</p>
+                <button type="button" className="button" onClick={shown.retry}>
+                  Try again
+                </button>
+              </div>
+            )}
           </div>
           <div className="compare__details">
             <div>

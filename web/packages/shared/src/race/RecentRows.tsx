@@ -51,6 +51,7 @@ function Rows({ rows, runningLap }: { rows: readonly TraceRow[]; runningLap: Run
                 <ChannelNumbers
                   now={now.values[row.key]?.at(-1)}
                   reference={compared ? now.reference[row.key]?.at(-1) : null}
+                  decimals={row.decimals}
                 />
               }
             >

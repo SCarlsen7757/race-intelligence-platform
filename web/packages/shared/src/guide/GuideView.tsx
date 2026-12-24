@@ -65,12 +65,31 @@ export function GuideView() {
               How far the lap is behind the reference at each place. Where the line rises, time is
               lost.
             </Term>
-            {sim.laps.rows.map((row) => (
-              <Term key={row.key} name={row.name} unit={row.unit}>
-                {row.about}
-                {row.alone === true && ' A chart for the live screens.'}
+            {sim.laps.singles.map(({ id, name, rows }) => (
+              <Term key={id} name={name} unit={rows[0]!.unit}>
+                {rows[0]!.about}
               </Term>
             ))}
+          </Terms>
+          <p>These sets show several together, under the time lost:</p>
+          <Terms>
+            {sim.laps.sets.map(({ id, name, rows }) => (
+              <Term key={id} name={name}>
+                {[...new Set(rows.map((row) => row.group ?? row.name))].join(', ')}.
+              </Term>
+            ))}
+          </Terms>
+          <Terms>
+            <Term name="FL, FR, RL, RR">
+              Front left, front right, rear left and rear right. The four have the same scale.
+            </Term>
+            <Term name="Calculated">
+              Worked out from other channels, because the game did not report it on one of the laps.
+              Power and wheel slip always are.
+            </Term>
+            <Term name="Not recorded">
+              Neither lap has it. Sessions from an older collector have fewer channels.
+            </Term>
           </Terms>
           <p>
             A gap in a line is missing data. The numbers to the right are at the cursor, or else at

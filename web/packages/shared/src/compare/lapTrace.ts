@@ -1,6 +1,6 @@
 import { elapsedAt, lapCurve, valueAt } from '../lap/lapCurve';
 import type { StoredLapSamples } from '../history/contracts';
-import type { LapColumns, LapTrace, SimLaps } from './simLaps';
+import type { LapColumns, LapTrace, TraceReader } from './simLaps';
 import type { Track } from './track';
 
 /** Enough of the laps before and after to see the car cross the line. */
@@ -25,13 +25,22 @@ export function lapEdges(lap: StoredLapSamples): {
   };
 }
 
-/** Reads one lap at every place of the track. Null when it has no positions to go by. */
+/** This close to the line, as a share of the lap, the lap was recorded all the way to it. */
+const AT_LINE = 0.005;
+
+/**
+ * Reads one lap at every place of the track. Null when it has no positions to go by.
+ *
+ * Without the laps beside it nobody knows when it crossed the line. That is only needed to time it, so
+ * a lap that is read for its values alone can be `untimed`, and then has them all the way to the line.
+ */
 export function lapTrace(
-  sim: SimLaps,
+  sim: TraceReader,
   track: Track,
   lap: StoredLapSamples,
   before?: StoredLapSamples,
   after?: StoredLapSamples,
+  untimed = false,
 ): LapTrace | null {
   const parts = [before, lap, after].filter((part) => part !== undefined);
   const columns: LapColumns = Object.fromEntries(
@@ -54,8 +63,8 @@ export function lapTrace(
   const last = curve.fraction[curve.fraction.length - 1]!;
   // The nearest sample to the line is a fraction of a metre away, so it stands for the line itself.
   const known = (at: number): number => {
-    const from = curve.started ? Math.max(at, first) : at;
-    return complete ? Math.min(from, last) : from;
+    const from = curve.started || (untimed && first < AT_LINE) ? Math.max(at, first) : at;
+    return complete || (untimed && last > 1 - AT_LINE) ? Math.min(from, last) : from;
   };
   const read = (series: Readonly<Record<string, ArrayLike<number>>>, step: boolean) =>
     Object.entries(series).map(([name, values]) => {
@@ -71,6 +80,7 @@ export function lapTrace(
     started: curve.started,
     complete,
     values: Object.fromEntries([...read(reading.lines, false), ...read(reading.steps, true)]),
+    calculated: reading.calculated ?? [],
   };
 }
 

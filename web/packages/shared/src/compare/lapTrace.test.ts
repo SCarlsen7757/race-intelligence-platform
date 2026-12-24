@@ -45,6 +45,14 @@ describe('one lap on the grid', () => {
     expect(lap.values.effort![track.end / 2]).toBeCloseTo(50, 1);
   });
 
+  it('has the same values to the line when it is not timed', () => {
+    const timed = read(1).values.effort!;
+    const { values, complete } = lapTrace(TEST_LAPS, track, LAPS[1]!, undefined, undefined, true)!;
+
+    expect(complete).toBe(false);
+    values.effort!.forEach((value, at) => expect(value).toBeCloseTo(timed[at]!, 3));
+  });
+
   it('is null without positions', () => {
     const { clock, effort } = LAPS[1]!.channels;
     const lap = { ...LAPS[1]!, channels: { clock: clock!, effort: effort! } };

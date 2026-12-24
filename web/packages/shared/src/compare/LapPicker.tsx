@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { formatLapTime, formatSigned } from '../format/format';
 import type { StoredSession } from '../history/contracts';
 import { sessionTypeName, useSim } from '../sim/sim';
@@ -25,6 +26,8 @@ interface LapPickerProps {
   total: number | null;
   /** Seconds by the samples, when they say something else. */
   sampled: number | null;
+  /** Beside it. */
+  children: ReactNode;
 }
 
 const THIS_SESSION = 'this';
@@ -100,6 +103,7 @@ export function LapPicker(props: LapPickerProps) {
           {sampled !== null && ` (${formatSigned(sampled, 3)} by the samples)`}
         </span>
       )}
+      {props.children}
     </div>
   );
 }

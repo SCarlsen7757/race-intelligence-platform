@@ -1,6 +1,8 @@
-import type { LapColumns, LapTrace, SimLaps } from '@race-intelligence/shared/compare/simLaps.ts';
+import type { LapTrace, SimLaps, TraceRow } from '@race-intelligence/shared/compare/simLaps.ts';
 import type { RaceRoomSample } from '../telemetry/channels.gen';
 import { positionTime } from '../telemetry/positionClock';
+import { column } from './column';
+import { traceSets } from './traceSets';
 
 type ChannelName = keyof RaceRoomSample;
 
@@ -32,16 +34,6 @@ const BEFORE_BRAKING_METERS = 30;
 
 /** So close to the line, as a share of the lap, the sector number is still changing. */
 const NEAR_LINE = 0.01;
-
-function column(columns: LapColumns, name: ChannelName, sampleCount: number, scale = 1) {
-  const values = columns[name];
-  return Float64Array.from({ length: sampleCount }, (_, i) => {
-    const value = values?.[i];
-    return typeof value === 'number' || typeof value === 'boolean'
-      ? Number(value) * scale
-      : Number.NaN;
-  });
-}
 
 /** A gear change passes through neutral for a few samples. This shows the gear and not the change. */
 function engaged(gears: Float64Array): Float64Array {
@@ -139,6 +131,78 @@ function corners(lap: LapTrace, metresPerStep: number): readonly number[] {
   return found;
 }
 
+/** What every lap is read with. The live screens have these too. */
+const ROWS: readonly TraceRow[] = [
+  {
+    key: 'speed',
+    name: 'Speed',
+    unit: 'km/h',
+    height: 192,
+    raceHeight: 150,
+    colour: '--ink',
+    about: 'How fast the car goes.',
+  },
+  {
+    key: 'brake',
+    name: 'Brake',
+    unit: '%',
+    height: 74,
+    raceHeight: 58,
+    colour: '--brake',
+    range: [0, 100],
+    fill: true,
+    aid: 'abs',
+    about: 'How far the pedal is pressed. A bar along the top shows where ABS works.',
+  },
+  {
+    key: 'throttle',
+    name: 'Throttle',
+    unit: '%',
+    height: 74,
+    raceHeight: 58,
+    colour: '--throttle',
+    range: [0, 100],
+    fill: true,
+    aid: 'tractionControl',
+    about: 'How far the pedal is pressed. A bar along the top shows where traction control works.',
+  },
+  {
+    key: 'steering',
+    name: 'Steering',
+    unit: '% of full lock',
+    height: 74,
+    colour: '--ink',
+    range: 'centred',
+    about: 'How far the wheel is turned. Below zero is to the left.',
+  },
+  {
+    key: 'gear',
+    name: 'Gear',
+    unit: '',
+    height: 56,
+    colour: '--ink',
+    step: true,
+    about: 'The gear in use. Neutral during a change is left out.',
+  },
+  {
+    key: 'engineSpeed',
+    name: 'Engine speed',
+    unit: 'rpm',
+    height: 74,
+    colour: '--ink',
+    about: 'How fast the engine turns.',
+  },
+  {
+    key: 'clutch',
+    name: 'Clutch',
+    unit: '%',
+    height: 56,
+    colour: '--ink',
+    range: [0, 100],
+    about: 'How far the pedal is pressed.',
+  },
+];
+
 /** RaceRoom's channels, as the Compare screen uses them. */
 export const STORED_LAPS: SimLaps = {
   channels: CHANNELS,
@@ -162,79 +226,8 @@ export const STORED_LAPS: SimLaps = {
     },
   }),
 
-  rows: [
-    {
-      key: 'speed',
-      name: 'Speed',
-      unit: 'km/h',
-      height: 192,
-      raceHeight: 150,
-      colour: '--ink',
-      about: 'How fast the car goes.',
-    },
-    {
-      key: 'brake',
-      name: 'Brake',
-      unit: '%',
-      height: 74,
-      raceHeight: 58,
-      colour: '--brake',
-      range: [0, 100],
-      fill: true,
-      aid: 'abs',
-      about: 'How far the pedal is pressed. A bar along the top shows where ABS works.',
-    },
-    {
-      key: 'throttle',
-      name: 'Throttle',
-      unit: '%',
-      height: 74,
-      raceHeight: 58,
-      colour: '--throttle',
-      range: [0, 100],
-      fill: true,
-      aid: 'tractionControl',
-      about:
-        'How far the pedal is pressed. A bar along the top shows where traction control works.',
-    },
-    {
-      key: 'steering',
-      name: 'Steering',
-      unit: '% of full lock',
-      height: 74,
-      colour: '--ink',
-      range: 'centred',
-      about: 'How far the wheel is turned. Below zero is to the left.',
-    },
-    {
-      key: 'gear',
-      name: 'Gear',
-      unit: '',
-      height: 56,
-      colour: '--ink',
-      step: true,
-      about: 'The gear in use. Neutral during a change is left out.',
-    },
-    {
-      key: 'engineSpeed',
-      name: 'Engine speed',
-      unit: 'rpm',
-      height: 74,
-      alone: true,
-      colour: '--ink',
-      about: 'How fast the engine turns.',
-    },
-    {
-      key: 'clutch',
-      name: 'Clutch',
-      unit: '%',
-      height: 56,
-      alone: true,
-      colour: '--ink',
-      range: [0, 100],
-      about: 'How far the pedal is pressed.',
-    },
-  ],
+  rows: ROWS,
+  ...traceSets(ROWS),
 
   recent: { name: 'Pedals', rows: ['brake', 'throttle'] },
 

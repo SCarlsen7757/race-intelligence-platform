@@ -1,10 +1,10 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { formatSigned } from '../format/format';
 import type { Loss } from '../lap/losses';
 import type { Part } from './comparison';
 import type { LapTrace, TraceRow } from './simLaps';
 import { formatPlace, placeValue, type Track } from './track';
-import { Axis, ChannelRow, DeltaRow, tone } from './TraceRows';
+import { Axis, ChannelRow, DeltaRow, rowRange, tone } from './TraceRows';
 
 interface TraceStackProps {
   track: Track;
@@ -35,10 +35,47 @@ const DRAG = 4;
 const KEY_METERS = 10;
 const KEY_METERS_FAST = 80;
 
+const isRecorded = (values: ArrayLike<number> | undefined) =>
+  values !== undefined && Array.prototype.some.call(values, (value) => !Number.isNaN(value));
+
+/**
+ * What to draw of the rows. Those that neither lap has are named instead, once for a whole group. One
+ * that is still loading is there without a line, so that nothing moves when it comes.
+ */
+function useRows(
+  rows: readonly TraceRow[],
+  lap: LapTrace,
+  reference: LapTrace | null,
+): {
+  readonly shown: readonly (readonly [TraceRow, readonly [number, number]])[];
+  readonly missing: readonly string[];
+} {
+  return useMemo(() => {
+    const seriesOf = ({ key }: TraceRow) =>
+      [lap.values[key], reference?.values[key]].filter((values) => values !== undefined);
+    const shown = rows.filter((row) => {
+      const series = seriesOf(row);
+      return series.length === 0 || series.some(isRecorded);
+    });
+    const together = (row: TraceRow) =>
+      row.group === undefined ? [row] : shown.filter(({ group }) => group === row.group);
+
+    return {
+      shown: shown.map((row) => [row, rowRange(row, together(row).flatMap(seriesOf))] as const),
+      missing: [
+        ...new Set(
+          rows.filter((row) => !shown.includes(row)).map(({ group, name }) => group ?? name),
+        ),
+      ],
+    };
+  }, [rows, lap, reference]);
+}
+
 /** Every row of the lap over one distance axis, with one cursor and one marked part. */
 export function TraceStack(props: TraceStackProps) {
   const { track, rows, lap, reference, delta, sectors, losses, part, view } = props;
   const [cursor, setCursor] = useState<number | null>(null);
+  const { shown, missing } = useRows(rows, lap, reference);
   const [from, to] = view;
   const percent = (position: number) => ((position - from) / (to - from)) * 100;
   const clamp = (position: number) => Math.min(to, Math.max(from, position));
@@ -79,7 +116,7 @@ export function TraceStack(props: TraceStackProps) {
 
       <div className="traces__rows">
         {delta !== null && <DeltaRow delta={delta} at={at} view={view} height={DELTA_HEIGHT} />}
-        {rows.map((row) => (
+        {shown.map(([row, range]) => (
           <ChannelRow
             key={row.key}
             row={row}
@@ -88,6 +125,7 @@ export function TraceStack(props: TraceStackProps) {
             at={at}
             view={view}
             height={row.height}
+            range={range}
           />
         ))}
         <Marks {...props} cursor={cursor} onCursor={setCursor} percent={percent} clamp={clamp} />
@@ -100,6 +138,8 @@ export function TraceStack(props: TraceStackProps) {
         </div>
         <span className="traces__value">{formatPlace(track, at)}</span>
       </div>
+
+      {missing.length > 0 && <p className="traces__missing">Not recorded: {missing.join(', ')}</p>}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { formatSigned } from '../format/format';
 import type { Part } from './comparison';
-import { extent, ticks } from './scale';
+import { extent, scaleTicks } from './scale';
 import { canvasFont } from './useCanvas';
 
 export interface TraceDrawing {
@@ -52,7 +52,7 @@ export function drawTrace(
   const across = (place: number) => ((place - left) / (right - left)) * width;
   const x = (i: number) => across(places === undefined ? i : places[i]!);
   const y = (value: number) => top + (1 - (value - low) / (high - low)) * (height - PADDING - top);
-  const labels = ticks(low, high, (high - low) / Math.max(1.5, height / LABEL_HEIGHT - 0.5));
+  const labels = scaleTicks(low, high, (high - low) / Math.max(1.5, height / LABEL_HEIGHT - 0.5));
 
   /** The line, in pieces where values are missing. */
   const path = (series: ArrayLike<number>, base?: number): Path2D => {
@@ -162,7 +162,9 @@ export function drawTrace(
   for (const label of labels) {
     const at = Math.min(height - 7, Math.max(7, y(label) - 7));
     const text =
-      trace.signed === true && label !== 0 ? formatSigned(label, decimals) : String(label);
+      trace.signed === true && label !== 0
+        ? formatSigned(label, decimals)
+        : String(label).replace('-', '\u2212');
     g.strokeText(text, 3, at);
     g.fillText(text, 3, at);
   }

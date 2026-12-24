@@ -94,6 +94,10 @@ about the same one.
 A stored session has fixed tabs. Laps is the comparison, and Race and Pace are panes with charts from
 `stored/charts.tsx`.
 
+On Laps, two laps are compared under a set of traces. Every lap of the session is loaded with a few
+channels, for the lap times and the losses. A set names the channels of its own, and those are only loaded
+for the two laps on screen. RaceRoom's sets are in `laps/traceSets.ts`.
+
 Shared charts for a live session are in `race/charts.tsx`, and RaceRoom's own in `race/raceScreen.tsx` and
 `car/charts.tsx`. An entry has a name, a subject, the least size it can be read in, why it has nothing to
 show when it hasn't, and what the guide says about it. To add a chart, add an entry. It is then in

@@ -13,6 +13,8 @@ export function testSim(overrides: Partial<SimDefinition> = {}): SimDefinition {
       channels: [],
       read: () => ({ time: [], fraction: [], lines: {}, steps: {} }),
       rows: [],
+      sets: [],
+      singles: [],
       recent: { name: 'Recent', rows: [] },
       measures: [],
       sectors: () => [],

@@ -39,10 +39,15 @@ const summary = (sessionId: string, { type, laps, layoutId = 'layout' }: FakeSes
   sampleCount: 1,
 });
 
+interface Refusal {
+  status: number;
+  detail: string;
+}
+
 /** Everything the read service says about these sessions. `refuse` answers a lap request with an error. */
 function serve(
   sessions: Record<string, FakeSession>,
-  refuse: (laps: readonly number[]) => { status: number; detail: string } | null = () => null,
+  refuse: (laps: readonly number[], channels: string) => Refusal | null = () => null,
 ): string[] {
   const requests: string[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
@@ -69,7 +74,7 @@ function serve(
       body = session.sampled;
     } else {
       const asked = url.searchParams.get('lap')!.split(',').map(Number);
-      const refusal = refuse(asked);
+      const refusal = refuse(asked, url.searchParams.get('channels')!);
       const samples = drive(session.laps, (time, place) => ({
         simulationTime: time,
         trackPositionFraction: place,
@@ -95,6 +100,13 @@ function serve(
 const SESSION: FakeSession = { type: 2, laps: DRIVEN, finished: 3, sampled: [1, 2, 3, 4] };
 const lapSelect = () => screen.getByLabelText<HTMLSelectElement>('Lap');
 const referenceSelect = () => screen.getByLabelText<HTMLSelectElement>('Reference');
+/** The names of the rows. */
+const traces = () =>
+  [...document.querySelectorAll('.traces__row .traces__name')].map((name) =>
+    name.firstChild!.textContent!.trim(),
+  );
+const show = (set: string) =>
+  act(async () => fireEvent.change(screen.getByLabelText('Traces'), { target: { value: set } }));
 const place = () => screen.getByRole('slider', { name: 'Place on the lap' });
 const losses = () => within(screen.getByRole('region', { name: 'Largest losses' }));
 const marked = async () =>
@@ -207,6 +219,66 @@ describe('comparing the laps of a stored session', () => {
     expect(await screen.findByRole('button', { name: 'Zoom' })).toBeDefined();
   });
 
+  it('shows another set of traces, and only loads that for the laps on screen', async () => {
+    const requests = serve({ [HERE]: SESSION });
+    const { router } = await renderApp(`/sessions/${HERE}`);
+    await marked();
+    expect(requests.some((url) => url.includes('tyrePressure'))).toBe(false);
+    const before = requests.length;
+
+    await show('tyres');
+
+    await waitFor(() => expect(screen.getByText(/^Not recorded/)).toBeDefined());
+    expect(router.state.location.search).toEqual({ traces: 'tyres' });
+    const asked = requests.slice(before).map((url) => new URLSearchParams(url.split('?')[1]));
+    expect(asked.map((search) => search.get('lap')).sort()).toEqual(['2', '3']);
+    expect(asked[0]!.get('channels')).toContain('tyrePressureFl');
+    expect(asked[0]!.get('channels')).not.toContain('throttle');
+    // The recording has none of it, which is said once for the four wheels.
+    expect(traces()).toEqual(['Time lost', 'Speed']);
+    expect(screen.getByText('Not recorded: Tyre temperature, Tyre pressure')).toBeDefined();
+    expect(await marked()).toMatch(/m$/);
+
+    await show('driving');
+    expect(router.state.location.search).toEqual({});
+    expect(traces()).toEqual(['Time lost', 'Speed', 'Brake', 'Throttle', 'Steering', 'Gear']);
+  });
+
+  it('says what was calculated', async () => {
+    serve({ [HERE]: SESSION });
+    await renderApp(`/sessions/${HERE}?traces=only-forwardG`);
+
+    expect(await screen.findByText('g, calculated')).toBeDefined();
+    expect(traces()).toEqual(['Time lost', 'Forward G']);
+  });
+
+  it('shows the first set when a link names one that does not exist', async () => {
+    serve({ [HERE]: SESSION });
+    await renderApp(`/sessions/${HERE}?traces=nonsense`);
+
+    await marked();
+    expect(screen.getByLabelText<HTMLSelectElement>('Traces').value).toBe('driving');
+  });
+
+  it('keeps the comparison when a set could not be loaded, and can try again', async () => {
+    let down = true;
+    serve({ [HERE]: SESSION }, (_laps, channels) =>
+      down && channels.includes('accelerationLongitudinal')
+        ? { status: 503, detail: 'Down.' }
+        : null,
+    );
+    await renderApp(`/sessions/${HERE}?traces=braking`);
+
+    expect(await screen.findByText('These traces could not be loaded.')).toBeDefined();
+    expect(await marked()).toMatch(/m$/);
+    expect(traces()).toContain('Brake');
+
+    down = false;
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Try again' })));
+    expect(await screen.findByText('g, calculated')).toBeDefined();
+    expect(screen.queryByText('These traces could not be loaded.')).toBeNull();
+  });
+
   it('compares with a lap of another session on the same layout', async () => {
     const requests = serve({
       [HERE]: SESSION,
@@ -246,8 +318,8 @@ describe('comparing the laps of a stored session', () => {
     serve({ [HERE]: { ...SESSION, laps: DRIVEN.slice(0, 1), finished: 1, sampled: [1] } });
     await renderApp(`/sessions/${HERE}`);
 
-    expect(await screen.findByText('Speed')).toBeDefined();
-    expect(screen.queryByText('Time lost')).toBeNull();
+    await waitFor(() => expect(traces()).toContain('Speed'));
+    expect(traces()).not.toContain('Time lost');
     expect(referenceSelect().selectedOptions[0]!.textContent).toBe('None');
   });
 

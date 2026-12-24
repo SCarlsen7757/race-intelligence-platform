@@ -66,6 +66,14 @@
   margin-left: 10px;
 }
 
+/* Beside the traces it is about, whatever the difference is. */
+.lap-picker__set {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
 .lap-list {
   grid-area: laps;
   position: relative;
@@ -280,6 +288,12 @@
   translate: 0 0;
 }
 
+/* In line with the plots. */
+.traces__missing {
+  margin: 8px 0 0 var(--name);
+  color: var(--muted);
+}
+
 .traces__axis .traces__value {
   justify-content: start;
   padding-top: 2px;
@@ -360,6 +374,10 @@
     display: flex;
     align-items: center;
     width: 100%;
+  }
+
+  .lap-picker__set {
+    margin-left: 0;
   }
 
   .lap-picker select {
