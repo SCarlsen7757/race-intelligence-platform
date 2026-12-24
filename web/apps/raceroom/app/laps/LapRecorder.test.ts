@@ -154,6 +154,19 @@ describe('LapRecorder', () => {
     expect(recorder.best).toBe(best);
   });
 
+  it('has the last ten seconds, also of a car that is parked', () => {
+    const recorder = new LapRecorder();
+    const [frame] = frames(laps.slice(0, 1));
+    for (let i = 0; i < 40_000; i++) {
+      recorder.push({ ...frame!, simulationTime: 100 + i / 60, brake: i });
+    }
+
+    const { time, channels } = recorder.recent;
+    expect(time.at(-1)! - time[0]!).toBeCloseTo(10, 1);
+    expect(channels.brake!.at(-1)).toBe(39_999);
+    expect(recorder.version).toBeGreaterThanOrEqual(40_000);
+  });
+
   it('stops growing when a car is parked', () => {
     const recorder = new LapRecorder();
     const [frame] = frames([{ seconds: 1 }]);

@@ -4,20 +4,31 @@ import type { LapTrace, RecordedLap, RecordedLaps } from '../compare/simLaps';
 import { createTrack } from '../compare/track';
 import type { StoredLapSamples } from '../history/contracts';
 import { driveTestLaps, TEST_LAPS } from '../testing/testLaps';
-import { recent, type Recent } from './recent';
+import { recent, RECENT_SECONDS, type Recent } from './recent';
 
 const track = createTrack(2000);
 const traceOf = ({ lap, before, after }: RecordedLap): LapTrace | null =>
   lapTrace(TEST_LAPS, track, lap, before, after);
 
 /** Lap 1 has 0 to 100 round the lap, lap 2 has 1000 more, and so on. */
-const laps = driveTestLaps([{ seconds: 20 }, { seconds: 30 }, { seconds: 25 }]).map((lap) => ({
+const laps: readonly StoredLapSamples[] = driveTestLaps([
+  { seconds: 20 },
+  { seconds: 30 },
+  { seconds: 25 },
+]).map((lap) => ({
   ...lap,
   channels: {
     ...lap.channels,
     effort: lap.channels.effort!.map((value) => Number(value) + 1000 * lap.lapNumber),
   },
 }));
+const NOTHING: RecordedLaps = {
+  version: 1,
+  running: null,
+  completed: [],
+  best: null,
+  recent: { time: [], lapNumber: [], channels: {} },
+};
 const whole = (lap: StoredLapSamples): RecordedLap => ({
   lap,
   before: undefined,
@@ -25,25 +36,44 @@ const whole = (lap: StoredLapSamples): RecordedLap => ({
 });
 
 /** What there is when this share of the last of these laps has been driven. */
-function at(share: number, driven: readonly StoredLapSamples[] = laps): Recent {
-  const last = driven.at(-1)!;
-  const sampleCount = Math.round(last.sampleCount * share);
-  const recorded: RecordedLaps = {
-    version: 1,
-    running: whole({ ...last, sampleCount }),
-    completed: driven.slice(0, -1).reverse().slice(0, 2).map(whole),
-    best: null,
-  };
+function at(
+  share: number,
+  driven: readonly StoredLapSamples[] = laps,
+  /** The counter changes this many samples after the line, or before it. */
+  late = 0,
+): Recent {
+  const samples = driven.flatMap(({ lapNumber, sampleCount, channels }, lap) => {
+    const count = lap === driven.length - 1 ? Math.round(sampleCount * share) : sampleCount;
+    return Array.from({ length: count }, (_, i) => ({
+      lapNumber,
+      ...Object.fromEntries(Object.entries(channels).map(([name, values]) => [name, values[i]])),
+    })) as { lapNumber: number; clock: number; place: number; effort: number }[];
+  });
+  const from = samples.findIndex(({ clock }) => clock >= samples.at(-1)!.clock - RECENT_SECONDS);
+  const list = <Key extends 'lapNumber' | 'clock' | 'place' | 'effort'>(key: Key, shift = 0) =>
+    samples.map((_, i) => (samples[i - shift] ?? samples.at(-1)!)[key]).slice(from);
 
-  return recent(TEST_LAPS, track, recorded, traceOf)!;
+  return recent(
+    TEST_LAPS,
+    track,
+    {
+      ...NOTHING,
+      completed: driven.slice(0, -1).reverse().slice(0, 2).map(whole),
+      recent: {
+        time: list('clock'),
+        lapNumber: list('lapNumber', late),
+        channels: { clock: list('clock'), place: list('place'), effort: list('effort') },
+      },
+    },
+    traceOf,
+  )!;
 }
 
 describe('the last seconds', () => {
   it('end now and go ten seconds back', () => {
     const { time } = at(0.6);
     expect(time.at(-1)).toBe(0);
-    expect(time[0]).toBeLessThanOrEqual(-10);
-    expect(time[0]).toBeGreaterThan(-10.5);
+    expect(time[0]).toBeCloseTo(-10, 1);
     expect(time).toEqual(time.toSorted((a, b) => a - b));
   });
 
@@ -61,6 +91,34 @@ describe('the last seconds', () => {
     };
     expect(lap(-7)).toEqual([2, 1]);
     expect(lap(-3)).toEqual([3, 2]);
+  });
+
+  it.each([-5, 5])('are not misled by a lap counter that is %i samples off', (late) => {
+    for (const share of [0.005, 0.1]) {
+      const { values, reference } = at(share, laps, late);
+      values.effort!.forEach((value, i) => {
+        const other = reference.effort![i]!;
+        if (!Number.isNaN(other)) {
+          expect(other).toBeCloseTo(value - 1000, 0);
+        }
+      });
+      expect(reference.effort!.filter(Number.isNaN).length).toBeLessThan(15);
+    }
+  });
+
+  it('are not compared with another lap when the one before was not seen', () => {
+    const { reference } = at(0.6, [laps[0]!, laps[2]!]);
+    expect(reference.effort!.every(Number.isNaN)).toBe(true);
+  });
+
+  it('go on while the car stands still', () => {
+    const still = laps.map((lap) => ({
+      ...lap,
+      channels: { ...lap.channels, place: new Array<number>(lap.sampleCount).fill(0.3) },
+    }));
+    const { time, values } = at(1, still);
+    expect(time.length).toBeGreaterThan(400);
+    expect(new Set(values.effort).size).toBeGreaterThan(400);
   });
 
   it('have nothing to be compared with on the first lap', () => {
@@ -86,8 +144,6 @@ describe('the last seconds', () => {
   });
 
   it('are nothing before the first sample', () => {
-    expect(
-      recent(TEST_LAPS, track, { version: 0, running: null, completed: [], best: null }, traceOf),
-    ).toBeNull();
+    expect(recent(TEST_LAPS, track, NOTHING, traceOf)).toBeNull();
   });
 });

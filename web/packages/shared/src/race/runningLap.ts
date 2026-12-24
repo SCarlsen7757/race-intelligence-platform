@@ -17,8 +17,6 @@ export interface RunningLapView {
   readonly reference: LapTrace | null;
   /** Seconds behind it at each place. Null without a whole beginning of the lap. */
   readonly delta: Float64Array | null;
-  /** The lap before this one, whether it counts or not. */
-  readonly previous: { readonly number: number; readonly lap: LapTrace } | null;
 }
 
 /** For `useSyncExternalStore`. */
@@ -26,6 +24,8 @@ export interface RunningLap {
   readonly track: Track;
   readonly subscribe: (listener: () => void) => () => void;
   readonly get: () => RunningLapView | null;
+  /** The last seconds, as they were when the listeners were last told. */
+  readonly getRecent: () => Recent | null;
   /** The last seconds, as new as they can be. For what is drawn without React. */
   readonly recent: () => Recent | null;
   /** Changes with every sample. */
@@ -57,6 +57,7 @@ export function followRunningLap(
   let timer: ReturnType<typeof setInterval> | undefined;
   let seen = -1;
   let view: RunningLapView | null = null;
+  let told: Recent | null = null;
   let last: { readonly version: number; readonly recent: Recent | null } | null = null;
 
   /** Finished laps do not change, so each is read once. */
@@ -69,6 +70,20 @@ export function followRunningLap(
     return known.trace;
   };
 
+  const recentNow = (): Recent | null => {
+    const laps = store.lapsFor(driverKey);
+    if (laps === null) {
+      return null;
+    }
+
+    // Several rows ask for the same one.
+    if (last?.version !== laps.version) {
+      last = { version: laps.version, recent: recent(sim, track, laps, traceOf) };
+    }
+
+    return last.recent;
+  };
+
   const read = () => {
     const laps = store.lapsFor(driverKey);
     if (laps === null || laps.version === seen) {
@@ -78,8 +93,6 @@ export function followRunningLap(
     seen = laps.version;
     const { running, best } = laps;
     const reference = best === null ? null : traceOf(best.recorded);
-    const before = laps.completed[0];
-    const beforeTrace = before === undefined ? null : traceOf(before);
 
     const lap =
       running === null ? null : lapTrace(sim, track, running.lap, running.before, running.after);
@@ -93,11 +106,8 @@ export function followRunningLap(
             best,
             reference,
             delta: reference === null || !lap.started ? null : timeLost(lap, reference),
-            previous:
-              before === undefined || beforeTrace === null
-                ? null
-                : { number: before.lap.lapNumber, lap: beforeTrace },
           };
+    told = recentNow();
     listeners.forEach((listener) => listener());
   };
 
@@ -117,18 +127,7 @@ export function followRunningLap(
     },
     get: () => view,
     version: () => store.lapsFor(driverKey)?.version ?? 0,
-    recent() {
-      const laps = store.lapsFor(driverKey);
-      if (laps === null) {
-        return null;
-      }
-
-      // Several rows ask for the same one.
-      if (last?.version !== laps.version) {
-        last = { version: laps.version, recent: recent(sim, track, laps, traceOf) };
-      }
-
-      return last.recent;
-    },
+    getRecent: () => told,
+    recent: recentNow,
   };
 }

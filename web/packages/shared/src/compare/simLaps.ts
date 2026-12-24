@@ -64,6 +64,14 @@ export interface RecordedLap {
   readonly after: StoredLapSamples | undefined;
 }
 
+/** The last seconds, whatever lap they were on. All lists are equally long. */
+export interface RecentSamples {
+  /** When each was taken, in seconds. */
+  readonly time: readonly number[];
+  readonly lapNumber: readonly number[];
+  readonly channels: LapColumns;
+}
+
 /** What has been recorded of a car that is being followed. */
 export interface RecordedLaps {
   /** Changes with every sample. */
@@ -73,6 +81,7 @@ export interface RecordedLaps {
   readonly best: { readonly recorded: RecordedLap; readonly timeMs: number } | null;
   /** The two laps before the one in progress, newest first, whether they count or not. */
   readonly completed: readonly RecordedLap[];
+  readonly recent: RecentSamples;
 }
 
 /** What an app tells the shared code about the laps of its simulator. */

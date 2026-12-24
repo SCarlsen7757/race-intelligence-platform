@@ -66,22 +66,18 @@ export function DeltaRow({
   );
 }
 
-/** What the lap has at one place, and the other lap under it. */
+/** What the lap has, and the other lap under it. Null when there is none to compare with. */
 export function ChannelNumbers({
-  row,
-  lap,
+  now,
   reference,
-  at,
 }: {
-  row: TraceRow;
-  lap: LapTrace;
-  reference: LapTrace | null;
-  at: number;
+  now: number | undefined;
+  reference: number | null | undefined;
 }) {
   return (
     <>
-      <b>{whole(lap.values[row.key]?.[at])}</b>
-      {reference !== null && <span>{whole(reference.values[row.key]?.[at])}</span>}
+      <b>{whole(now)}</b>
+      {reference !== null && <span>{whole(reference)}</span>}
     </>
   );
 }
@@ -107,7 +103,12 @@ export function ChannelRow({
       name={row.name}
       unit={row.unit}
       height={height}
-      value={<ChannelNumbers row={row} lap={lap} reference={reference} at={at} />}
+      value={
+        <ChannelNumbers
+          now={lap.values[row.key]?.[at]}
+          reference={reference && reference.values[row.key]?.[at]}
+        />
+      }
     >
       <RowCanvas row={row} lap={lap} reference={reference} view={view} />
     </RowFrame>

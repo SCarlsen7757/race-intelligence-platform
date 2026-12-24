@@ -1,8 +1,13 @@
 import { EDGE_SAMPLES, lapEdges } from '@race-intelligence/shared/compare/lapTrace.ts';
-import type { RecordedLap, RecordedLaps } from '@race-intelligence/shared/compare/simLaps.ts';
+import type {
+  RecentSamples,
+  RecordedLap,
+  RecordedLaps,
+} from '@race-intelligence/shared/compare/simLaps.ts';
 import type { StoredLapSamples } from '@race-intelligence/shared/history/contracts.ts';
 import { lapCurve, MAX_GAP_SECONDS } from '@race-intelligence/shared/lap/lapCurve.ts';
 import type { LapRecord } from '@race-intelligence/shared/live/contracts.ts';
+import { RECENT_SECONDS } from '@race-intelligence/shared/race/recent.ts';
 import type { RaceRoomSample } from '../telemetry/channels.gen';
 import type { FocusFrame } from '../telemetry/contracts';
 import { STORED_LAPS } from './storedLaps';
@@ -28,16 +33,30 @@ const CHANNELS = {
 /** Ten minutes at 60 a second. A lap with more than this in it was spent standing still. */
 const MAX_SAMPLES = 36_000;
 
+/** The last seconds are cut this seldom, because cutting means copying. */
+const CUT_AFTER_SECONDS = 2 * RECENT_SECONDS;
+
 interface OpenLap {
   lapNumber: number;
   sampleCount: number;
   readonly channels: Record<string, Value[]>;
 }
 
+interface Seconds {
+  readonly time: number[];
+  readonly lapNumber: number[];
+  readonly channels: Record<string, Value[]>;
+}
+
+const lists = (): Record<string, Value[]> =>
+  Object.fromEntries(Object.keys(CHANNELS).map((name) => [name, []]));
+
+const newSeconds = (): Seconds => ({ time: [], lapNumber: [], channels: lists() });
+
 const open = (lapNumber: number): OpenLap => ({
   lapNumber,
   sampleCount: 0,
-  channels: Object.fromEntries(Object.keys(CHANNELS).map((name) => [name, []])),
+  channels: lists(),
 });
 
 /** Whether every part of the lap was seen, from line to line. */
@@ -59,7 +78,7 @@ function isWhole({ before, lap, after }: RecordedLap): boolean {
 }
 
 /**
- * Keeps the lap a car is on, the two before it, and the best lap seen.
+ * Keeps the last seconds, the lap a car is on, the two before it, and the best lap seen.
  *
  * Whether a lap counts is only known a little after it ended, so the last one waits for that. Nothing
  * older is kept, which is the limit on how much memory a driver takes.
@@ -72,6 +91,7 @@ export class LapRecorder implements RecordedLaps {
     readonly before: StoredLapSamples | undefined;
   } | null = null;
   private records: readonly LapRecord[] = [];
+  private seconds = newSeconds();
   private finished: readonly RecordedLap[] = [];
   private bestLap: { readonly recorded: RecordedLap; readonly timeMs: number } | null = null;
   private pushed = 0;
@@ -88,6 +108,10 @@ export class LapRecorder implements RecordedLaps {
     return this.finished;
   }
 
+  get recent(): RecentSamples {
+    return this.lastSeconds();
+  }
+
   get running(): RecordedLap | null {
     return this.current === null
       ? null
@@ -95,11 +119,13 @@ export class LapRecorder implements RecordedLaps {
   }
 
   push(frame: FocusFrame): void {
-    const last = this.current?.channels.simulationTime?.at(-1);
-    if (typeof last === 'number' && frame.simulationTime < last) {
+    if (frame.simulationTime < (this.seconds.time.at(-1) ?? -Infinity)) {
       // The clock went back, so this is another run and not the same lap.
       this.stop();
     }
+
+    this.pushed++;
+    this.addToSeconds(frame);
 
     if (this.current !== null && this.current.lapNumber !== frame.lapNumber) {
       // It began before anybody was watching, unless it was seen from the line. That is checked later.
@@ -120,7 +146,6 @@ export class LapRecorder implements RecordedLaps {
     }
 
     this.current.sampleCount++;
-    this.pushed++;
 
     if (this.current.sampleCount === EDGE_SAMPLES) {
       this.decide();
@@ -140,7 +165,36 @@ export class LapRecorder implements RecordedLaps {
     this.before = undefined;
     this.waiting = null;
     this.finished = [];
+    this.seconds = newSeconds();
     this.pushed++;
+  }
+
+  private addToSeconds(frame: FocusFrame): void {
+    const { time, lapNumber, channels } = this.seconds;
+    time.push(frame.simulationTime);
+    lapNumber.push(frame.lapNumber);
+    for (const [name, read] of Object.entries(CHANNELS)) {
+      channels[name]!.push(read(frame) ?? null);
+    }
+
+    if (frame.simulationTime - time[0]! > CUT_AFTER_SECONDS) {
+      this.seconds = this.lastSeconds();
+    }
+  }
+
+  private lastSeconds(): Seconds {
+    const { time, lapNumber, channels } = this.seconds;
+    // One more than there is room for, so that the line begins at the edge.
+    const first = time.findIndex((at) => at >= (time.at(-1) ?? 0) - RECENT_SECONDS);
+    const from = Math.max(0, first - 1);
+
+    return {
+      time: time.slice(from),
+      lapNumber: lapNumber.slice(from),
+      channels: Object.fromEntries(
+        Object.entries(channels).map(([name, values]) => [name, values.slice(from)]),
+      ),
+    };
   }
 
   private decide(): void {

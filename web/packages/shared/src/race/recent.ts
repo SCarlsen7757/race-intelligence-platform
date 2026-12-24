@@ -5,8 +5,8 @@ import { MAX_GAP_SECONDS } from '../lap/lapCurve';
 /** How far back it goes. */
 export const RECENT_SECONDS = 10;
 
-/** Enough for a simulator that is read 100 times a second. */
-const SAMPLES = RECENT_SECONDS * 100;
+/** The lap counter and the place start again at the line, but never more samples apart than this. */
+const NEAR_LINE = 8;
 
 type Series = Readonly<Record<string, readonly number[]>>;
 
@@ -28,60 +28,51 @@ function valueAt(values: Float32Array, place: number, step: boolean): number {
   return step || share === 0 ? value : value + share * ((values[before + 1] ?? NaN) - value);
 }
 
-/** The end of some laps in a row as one list per channel. */
-function tail(laps: readonly RecordedLap[], channels: readonly string[]) {
-  let count = 0;
-  const parts: { lap: RecordedLap['lap']; taken: number }[] = [];
-  for (const { lap } of laps) {
-    const taken = Math.min(lap.sampleCount, SAMPLES - count);
-    parts.unshift({ lap, taken });
-    count += taken;
+/**
+ * Which lap each sample was driven on, by its place.
+ *
+ * The counter alone would put the first samples after the line on the lap that has just ended.
+ */
+function lapOf(counter: readonly number[], place: ArrayLike<number | null>): (i: number) => number {
+  const last = counter.length - 1;
+  let line = last;
+  while (line > 0 && !(place[line - 1]! - place[line]! > 0.5)) {
+    line--;
   }
 
-  const columns = Object.fromEntries(
-    channels.map((name) => [
-      name,
-      parts.flatMap(({ lap, taken }) =>
-        taken === 0
-          ? []
-          : (lap.channels[name]?.slice(lap.sampleCount - taken, lap.sampleCount) ??
-            new Array<null>(taken).fill(null)),
-      ),
-    ]),
-  );
+  if (line === 0) {
+    return () => counter[last]!;
+  }
 
-  return { columns, count, inEarlierLap: count - parts.at(-1)!.taken };
+  const before = counter[Math.max(0, line - NEAR_LINE)]!;
+  const after = last - line >= NEAR_LINE ? counter[last]! : before + 1;
+
+  return (i) => (i < line ? before : after);
 }
 
-/**
- * The last seconds against the lap before.
- *
- * Each part is compared with the lap before the one it was driven on, so just after the line there
- * are two of those.
- */
+/** The last seconds, each part against the lap before the one it was driven on. */
 export function recent(
   sim: SimLaps,
   track: Track,
-  { running, completed }: RecordedLaps,
+  { recent: samples, completed }: RecordedLaps,
   traceOf: (lap: RecordedLap) => LapTrace | null,
 ): Recent | null {
-  if (running === null || running.lap.sampleCount === 0) {
+  const count = samples.time.length;
+  if (count === 0) {
     return null;
   }
 
-  const [previous, earlier] = completed;
-  const { columns, count, inEarlierLap } = tail(
-    previous === undefined ? [running] : [running, previous],
-    sim.channels,
+  const { lines, steps, fraction } = sim.read(samples.channels, count);
+  const now = samples.time[count - 1]!;
+  const lap = lapOf(samples.lapNumber, fraction);
+  const references = new Map(
+    completed.map((recorded) => [recorded.lap.lapNumber, traceOf(recorded)]),
   );
-  const reading = sim.read(columns, count);
-  const references = [earlier, previous].map((lap) => (lap === undefined ? null : traceOf(lap)));
-  const now = reading.time[count - 1]!;
 
   const time: number[] = [];
   const series = [
-    ...Object.entries(reading.lines).map((entry) => [...entry, false] as const),
-    ...Object.entries(reading.steps).map((entry) => [...entry, true] as const),
+    ...Object.entries(lines).map((entry) => [...entry, false] as const),
+    ...Object.entries(steps).map((entry) => [...entry, true] as const),
   ].map(([name, read, step]) => ({
     name,
     read,
@@ -91,13 +82,8 @@ export function recent(
   }));
 
   for (let i = 0; i < count; i++) {
-    const at = reading.time[i]! - now;
+    const at = samples.time[i]! - now;
     const last = time.at(-1);
-    // Samples can share a position and its time. The first one is as good as any.
-    if (at < -RECENT_SECONDS - MAX_GAP_SECONDS || (last !== undefined && !(at > last))) {
-      continue;
-    }
-
     if (last !== undefined && at - last > MAX_GAP_SECONDS) {
       // Nothing is known here, and a line across it would say otherwise.
       time.push(last);
@@ -108,12 +94,12 @@ export function recent(
     }
 
     time.push(at);
-    const lap = references[i < inEarlierLap ? 0 : 1] ?? null;
-    const place = (reading.fraction[i] ?? Number.NaN) * track.end;
+    const other = references.get(lap(i) - 1);
+    const place = (fraction[i] ?? Number.NaN) * track.end;
     for (const { name, read, step, values, reference } of series) {
       values.push(read[i]!);
-      const other = lap?.values[name];
-      reference.push(other === undefined ? Number.NaN : valueAt(other, place, step));
+      const known = other?.values[name];
+      reference.push(known === undefined ? Number.NaN : valueAt(known, place, step));
     }
   }
 
