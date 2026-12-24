@@ -9,10 +9,13 @@ export function column(
   scale = 1,
 ) {
   const values = columns[name];
-  return Float64Array.from({ length: sampleCount }, (_, i) => {
+  const numbers = new Float64Array(sampleCount);
+  // Not Float64Array.from, which is many times slower. The lap being driven is read ten times a second.
+  for (let i = 0; i < sampleCount; i++) {
     const value = values?.[i];
-    return typeof value === 'number' || typeof value === 'boolean'
-      ? Number(value) * scale
-      : Number.NaN;
-  });
+    numbers[i] =
+      typeof value === 'number' || typeof value === 'boolean' ? Number(value) * scale : Number.NaN;
+  }
+
+  return numbers;
 }

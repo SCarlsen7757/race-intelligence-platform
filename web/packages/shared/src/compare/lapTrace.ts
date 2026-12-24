@@ -1,4 +1,4 @@
-import { elapsedAt, lapCurve, valueAt, type LapCurve } from '../lap/lapCurve';
+import { elapsedAt, lapCurve, placesOn, readPlaces, type LapCurve } from '../lap/lapCurve';
 import type { StoredLapSamples } from '../history/contracts';
 import type { LapColumns, LapTrace, TraceReader } from './simLaps';
 import type { Track } from './track';
@@ -57,7 +57,10 @@ export function lapTrace(
   const columns: LapColumns = Object.fromEntries(
     sim.channels.map((name) => [
       name,
-      parts.flatMap((part) => part.channels[name] ?? new Array<null>(part.sampleCount).fill(null)),
+      // Not flatMap, which is many times slower. The lap being driven is read ten times a second.
+      new Array<number | boolean | string | null>().concat(
+        ...parts.map((part) => part.channels[name] ?? new Array<null>(part.sampleCount).fill(null)),
+      ),
     ]),
   );
   const reading = sim.read(
@@ -76,18 +79,16 @@ export function lapTrace(
   const fromLine = curve.started || (untimed && reachesLine(curve, [0, 1], first));
   const toLine = complete || (untimed && reachesLine(curve, [end - 1, end], 1 - last));
   // The nearest sample to the line is so close that it stands for the line itself.
-  const known = (at: number): number => {
-    const from = fromLine ? Math.max(at, first) : at;
-    return toLine ? Math.min(from, last) : from;
-  };
+  const places = placesOn(
+    curve,
+    track.grid,
+    fromLine ? first : undefined,
+    toLine ? last : undefined,
+  );
   const read = (series: Readonly<Record<string, ArrayLike<number>>>, step: boolean) =>
-    Object.entries(series).map(([name, values]) => {
-      const points = Float64Array.from(curve.sample, (sample) => values[sample]!);
-      return [
-        name,
-        Float32Array.from(track.grid, (at) => valueAt(curve, points, known(at), step)),
-      ] as const;
-    });
+    Object.entries(series).map(
+      ([name, values]) => [name, readPlaces(places, curve, values, step)] as const,
+    );
 
   return {
     elapsed: Float64Array.from(track.grid, (at) => elapsedAt(curve, at)),
