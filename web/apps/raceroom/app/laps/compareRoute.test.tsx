@@ -195,6 +195,39 @@ describe('the histograms of a stored session', () => {
     expect(await screen.findByRole('option', { name: /^Corner 1,/ })).toBeDefined();
   });
 
+  it('asks again only for the lap that failed', async () => {
+    let isDown = true;
+    const requests = serve({ [HERE]: { ...SESSION, channels } }, (laps, asked) =>
+      isDown && asked.includes('suspensionVelocityFl') && laps[0] === 2
+        ? { status: 503, detail: 'Down.' }
+        : null,
+    );
+    await renderApp(`/sessions/${HERE}?tab=histograms&lap=1&ref=2`);
+
+    expect(await screen.findByText('Lap 2 could not be loaded.')).toBeDefined();
+    const speed = await chart('Damper speed');
+    isDown = false;
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Try again' })));
+    await waitFor(() => expect(speed.getAllByText('Reference')).toHaveLength(4));
+    const loaded = requests.filter((url) => url.includes('suspensionVelocityFl'));
+    expect(loaded.map((url) => /lap=([\d,]+)/.exec(url)![1])).toEqual(['1', '2', '2']);
+  });
+
+  it('does not blame the corners when only laps that are not needed failed', async () => {
+    const laps = Array.from({ length: 12 }, (_, i) => ({ seconds: i === 1 ? 39 : 40 }));
+    serve(
+      { [HERE]: { type: 2, laps, finished: 12, sampled: laps.map((_, i) => i + 1), channels } },
+      (asked) => (asked.includes(9) ? { status: 503, detail: 'Down.' } : null),
+    );
+    const { router } = await renderApp(`/sessions/${HERE}?tab=laps&lap=1&ref=2`);
+    await screen.findByText('The laps could not be loaded.');
+
+    await act(() => router.navigate({ to: '.', search: { tab: 'histograms', lap: 1, ref: 2 } }));
+    await chart('Damper speed');
+    expect(screen.queryByText('The corners could not be loaded.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
   it('is not loading for ever when the other session has no lap to compare with', async () => {
     serve({
       [HERE]: { ...SESSION, channels },

@@ -1,3 +1,4 @@
+import { longestRun } from '../lap/lapCurve';
 import type { Part } from './comparison';
 import type { LapReading, TraceRow } from './simLaps';
 import { roundStep } from './scale';
@@ -17,9 +18,27 @@ const ROUNDING = 1e-6;
 
 const isKnown = (value: number) => !Number.isNaN(value);
 
-/** Whether a sample is in the chosen part. */
-export const isInside = ({ fraction }: LapReading, part: Part | null, at: number): boolean =>
-  part === null || (fraction[at]! >= part[0] && fraction[at]! < part[1]);
+/**
+ * Whether a sample is in a part, given as shares of the lap. Null is the whole lap.
+ *
+ * The lap counter can change a few samples before or after the car is on the line. Those that belong
+ * to the lap beside this one are left out, or they would be at the wrong end of it.
+ */
+export function insideOf(
+  { fraction }: Pick<LapReading, 'fraction'>,
+  part: Part | null,
+): (at: number) => boolean {
+  const run = longestRun(fraction);
+  if (run === null) {
+    return () => part === null;
+  }
+
+  const [first, last] = run;
+  return (at) =>
+    at >= first &&
+    at <= last &&
+    (part === null || (fraction[at]! >= part[0] && fraction[at]! < part[1]));
+}
 
 /** The known values, in order. */
 export const inOrder = (values: ArrayLike<number>): Float64Array =>

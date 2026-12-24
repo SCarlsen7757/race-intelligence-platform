@@ -1,5 +1,5 @@
 import type { Part } from './comparison';
-import { inOrder, isInside, middleOf } from './histogram';
+import { inOrder, insideOf, middleOf } from './histogram';
 import type { LapReading, RelationAxis } from './simLaps';
 
 /** Samples where both values are known. */
@@ -17,8 +17,9 @@ export function pointsOf(
   part: Part | null,
 ): Points {
   const [across, up] = [x, y].map((key) => reading.lines[key] ?? reading.steps[key] ?? []);
+  const isInside = insideOf(reading, part);
   const known = Array.from({ length: across!.length }, (_, i) => i).filter(
-    (i) => isInside(reading, part, i) && !Number.isNaN(across![i]! + up![i]!),
+    (i) => isInside(i) && !Number.isNaN(across![i]! + up![i]!),
   );
 
   return {

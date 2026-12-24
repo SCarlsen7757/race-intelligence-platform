@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { StoredLapSamples, StoredSession } from '../history/contracts';
 import { useSim } from '../sim/sim';
 import { ComparedPicker } from './ComparedPicker';
@@ -11,7 +11,7 @@ import {
 } from './comparison';
 import { cornerCandidates, cornerParts } from './cornerTimes';
 import type { TraceReader } from './simLaps';
-import { formatPlace, formatStretch } from './track';
+import { formatPlace, formatStretch, type Track } from './track';
 import type { ComparedLaps } from './useComparedLaps';
 import { useLapSamples } from './useLapSamples';
 
@@ -46,7 +46,6 @@ export function SampledView({
 }) {
   const { laps } = useSim();
   const { track, lap, reference, isOther, other } = compared;
-  const [attempt, setAttempt] = useState(0);
   const names = shown.join();
   const channels = useMemo(
     () => [
@@ -58,12 +57,11 @@ export function SampledView({
     ],
     [laps, names],
   );
-  const own = useLapSamples(session.sessionId, lap?.number, channels, attempt);
+  const own = useLapSamples(session.sessionId, lap?.number, channels);
   const others = useLapSamples(
     isOther ? (other?.id ?? null) : session.sessionId,
     reference?.number,
     channels,
-    attempt,
   );
   const marked = readPart(track, search.part);
   const [from, to] = marked ?? [null, 0];
@@ -77,22 +75,24 @@ export function SampledView({
     [own.samples, others.samples, from, to, track],
   );
 
+  const corners = useCorners(compared);
+  // Other laps that failed are not needed here.
+  const cornersFailed = corners === null && compared.own.failed;
+
   const problem = compared.otherFailed
     ? 'The session of the reference could not be loaded.'
     : (own.problem ??
       others.problem ??
-      (compared.own.failed ? 'The corners could not be loaded.' : null));
+      (cornersFailed ? 'The corners could not be loaded.' : null));
   const isLoading =
     problem === null &&
     (own.samples === null ||
       (isOther && other === null) ||
       (reference !== null && others.samples === null));
-  const samplesFailed = own.failed || others.failed;
   const retry = () => {
-    if (samplesFailed) {
-      setAttempt(attempt + 1);
-    }
-    if (compared.own.failed) {
+    own.retry();
+    others.retry();
+    if (cornersFailed) {
       compared.retry();
     }
   };
@@ -100,12 +100,12 @@ export function SampledView({
   return (
     <div className="sampled">
       <ComparedPicker session={session} compared={compared} onSearch={onSearch}>
-        <PartPicker compared={compared} marked={marked} onSearch={onSearch} />
+        <PartPicker track={track} corners={corners ?? []} marked={marked} onSearch={onSearch} />
       </ComparedPicker>
       <div className="compare__state" role="status">
         {isLoading && <p>Loading laps…</p>}
         {problem !== null && <p>{problem}</p>}
-        {(samplesFailed || compared.own.failed) && (
+        {(own.failed || others.failed || cornersFailed) && (
           <button type="button" className="button" onClick={retry}>
             Try again
           </button>
@@ -118,26 +118,33 @@ export function SampledView({
 
 const WHOLE_LAP = '';
 
-/** The whole lap, one corner, or what is marked on the traces. */
-function PartPicker({
-  compared: { track, entries, own },
-  marked,
-  onSearch,
-}: {
-  compared: ComparedLaps;
-  marked: Part | null;
-  onSearch: (change: CompareChange) => void;
-}) {
+/** The parts of the lap from corner to corner. Null while the lap to take them from is loading. */
+function useCorners({ track, entries, own: { traces, refused } }: ComparedLaps) {
   const { laps } = useSim();
   // Not from a slower lap while the fastest is still loading, because the corners would then move.
   const fastest = cornerCandidates(entries).find(
-    (lap) => !own.refused.has(lap) && own.traces.get(lap) !== null,
+    (lap) => !refused.has(lap) && traces.get(lap) !== null,
   );
-  const isReady = fastest !== undefined && own.traces.has(fastest);
-  const corners = useMemo(
-    () => (isReady ? cornerParts(laps, track, entries, own.traces) : null) ?? [],
-    [isReady, laps, track, entries, own.traces],
+  const isLoading = fastest !== undefined && !traces.has(fastest);
+
+  return useMemo(
+    () => (isLoading ? null : (cornerParts(laps, track, entries, traces) ?? [])),
+    [isLoading, laps, track, entries, traces],
   );
+}
+
+/** The whole lap, one corner, or what is marked on the traces. */
+function PartPicker({
+  track,
+  corners,
+  marked,
+  onSearch,
+}: {
+  track: Track;
+  corners: NonNullable<ReturnType<typeof useCorners>>;
+  marked: Part | null;
+  onSearch: (change: CompareChange) => void;
+}) {
   const options = corners.map(({ corner, part }) => ({
     value: writePart(track, part),
     name: corner === 0 ? 'Line to corner 1' : `Corner ${corner}, ${formatPlace(track, part[0])}`,

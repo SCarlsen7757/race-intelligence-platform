@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { formatNumber } from '../format/format';
 import type { Part } from './comparison';
 import { drawHistogram, type HistogramDrawing } from './drawHistogram';
-import { binsFor, inOrder, isInside, middleOf, sharesBetween, sharesOf } from './histogram';
+import { binsFor, inOrder, insideOf, middleOf, sharesBetween, sharesOf } from './histogram';
 import { isCalculated, useReadings } from './SampledView';
 import type { Distribution, LapReading, TraceRow } from './simLaps';
 import { colours, useCanvas } from './useCanvas';
@@ -10,7 +10,9 @@ import { colours, useCanvas } from './useCanvas';
 /** One row of one lap: the values in the chosen part, in order. */
 function valuesOf({ key }: TraceRow, reading: LapReading, part: Part | null): Float64Array {
   const values = reading.lines[key] ?? reading.steps[key] ?? [];
-  return inOrder(Float64Array.from(values).filter((_, at) => isInside(reading, part, at)));
+  const isInside = insideOf(reading, part);
+
+  return inOrder(Float64Array.from(values).filter((_, at) => isInside(at)));
 }
 
 /** A little over the highest bin, so that its top can be seen. */
