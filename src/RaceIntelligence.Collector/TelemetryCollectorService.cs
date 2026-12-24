@@ -105,7 +105,7 @@ public sealed class TelemetryCollectorService<TSample>(
 
         logger.LogInformation(
             "Session {SessionId} started ({SessionType} at {Track}/{Layout}).",
-            started.Session.SessionId, started.Session.SessionType, started.Session.TrackName, started.Session.LayoutName);
+            started.Session.SessionId, started.Session.SessionTypeName ?? $"type {(int)started.Session.SessionType}", started.Session.TrackName, started.Session.LayoutName);
 
         return DispatchSessionAsync(
             observer => observer.OnSessionStartedAsync(started.Session, cancellationToken),

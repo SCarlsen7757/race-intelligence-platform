@@ -91,7 +91,8 @@ internal sealed class SimulatedRaceSource(SimulationOptions given, TimeSpan stan
             yield return new ConnectionStateChanged { OccurredAtUtc = me.Now, State = State };
             yield return new SessionStarted { OccurredAtUtc = me.Now, Session = me.Session };
 
-            var nextStandings = race.Time;
+            var between = standingsInterval > TimeSpan.Zero ? standingsInterval.TotalSeconds : 0.1;
+            var nextStandings = race.Time + between * me.Moment;
             var on = true;
             while (on)
             {
@@ -119,7 +120,7 @@ internal sealed class SimulatedRaceSource(SimulationOptions given, TimeSpan stan
 
                     if (race.Time >= nextStandings)
                     {
-                        nextStandings += standingsInterval > TimeSpan.Zero ? standingsInterval.TotalSeconds : 0.1;
+                        nextStandings += between;
                         yield return new StandingsUpdated { OccurredAtUtc = at, Standings = me.Standings() };
                     }
                 }

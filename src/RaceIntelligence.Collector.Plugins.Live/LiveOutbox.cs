@@ -135,7 +135,7 @@ public sealed class LiveOutbox : ILiveOutbox
     }
 
     /// <inheritdoc />
-    public void PublishSessionStarted(SessionInfo session, string rosterFingerprint, int rosterSize)
+    public void PublishSessionStarted(SessionInfo session)
     {
         ArgumentNullException.ThrowIfNull(session);
 
@@ -146,15 +146,10 @@ public sealed class LiveOutbox : ILiveOutbox
             session.LayoutName ?? string.Empty,
             session.LayoutLengthMeters,
             (int)session.SessionType,
-            // SessionInfo does not carry the simulator's session iteration; the hub keys rooms on
-            // what it is given and confirms with the roster fingerprint, which is the stronger of
-            // the two signals anyway.
-            SessionIteration: 0,
+            session.SessionIteration,
             session.StartedAtUtc,
             session.PlayerName,
             session.SimDriverId,
-            rosterFingerprint,
-            rosterSize,
             session.SimSlotId);
 
         // Not queued: the session is a sticky slot, delivered by TryRead when an announcement is

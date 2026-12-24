@@ -28,6 +28,8 @@ internal enum Purpose
     Pass,
     RunLaps,
     RunPause,
+    Delay,
+    Moment,
 }
 
 /// <summary>

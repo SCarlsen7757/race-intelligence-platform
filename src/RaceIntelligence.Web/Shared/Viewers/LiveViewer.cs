@@ -89,7 +89,14 @@ public sealed class LiveViewer
     /// <summary>
     /// Stops watching a room that has ended and says so, unless the viewer has gone to another one meanwhile.
     /// </summary>
-    public void EndRoom(string roomId)
+    public void EndRoom(string roomId) => LeaveRoom(roomId, () => Queue.OfferError(new LiveErrorMessage(
+        LiveErrorCodes.RoomClosed, "The session you were watching has finished.")));
+
+    /// <summary>Stops watching a room that has become part of another one, and says which.</summary>
+    public void MoveRoom(string roomId, string movedTo) =>
+        LeaveRoom(roomId, () => Queue.OfferRoomMoved(new RoomMovedMessage(roomId, movedTo)));
+
+    private void LeaveRoom(string roomId, Action say)
     {
         ArgumentNullException.ThrowIfNull(roomId);
 
@@ -98,8 +105,7 @@ public sealed class LiveViewer
             if (string.Equals(RoomId, roomId, StringComparison.Ordinal))
             {
                 WatchRoom(null);
-                Queue.OfferError(new LiveErrorMessage(
-                    LiveErrorCodes.RoomClosed, "The session you were watching has finished."));
+                say();
             }
         }
     }

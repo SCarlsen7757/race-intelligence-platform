@@ -44,6 +44,12 @@ public sealed record SessionInfo
     /// </summary>
     public required SessionType SessionType { get; init; }
 
+    /// <summary>The simulator's own name for the kind of session, for the log.</summary>
+    public string? SessionTypeName { get; init; }
+
+    /// <summary>Whether it is the first session of its kind on this server, the second and so on, if known.</summary>
+    public int? SessionIteration { get; init; }
+
     public required DateTimeOffset StartedAtUtc { get; init; }
 
     /// <summary><see langword="null"/> while the session is still running.</summary>

@@ -41,7 +41,7 @@ public sealed class LivePublishServiceTests
         var factory = new StubConnectionFactory(() => connection);
         var service = CreateService(outbox, factory, TimeProvider.System);
 
-        outbox.PublishSessionStarted(SessionInfoFactory.Create(), "fingerprint", 2);
+        outbox.PublishSessionStarted(SessionInfoFactory.Create());
 
         await service.StartAsync(TestContext.Current.CancellationToken);
         await connection.WaitForSendsAsync(1);
@@ -70,7 +70,7 @@ public sealed class LivePublishServiceTests
         var service = CreateService(outbox, factory, time);
 
         var session = SessionInfoFactory.Create();
-        outbox.PublishSessionStarted(session, "fingerprint", 2);
+        outbox.PublishSessionStarted(session);
 
         await service.StartAsync(TestContext.Current.CancellationToken);
 
@@ -118,7 +118,7 @@ public sealed class LivePublishServiceTests
         var time = new FakeTimeProvider();
         var service = CreateService(outbox, factory, time);
 
-        outbox.PublishSessionStarted(SessionInfoFactory.Create(), "fingerprint", 2);
+        outbox.PublishSessionStarted(SessionInfoFactory.Create());
 
         await service.StartAsync(TestContext.Current.CancellationToken);
         await AdvanceUntilAsync(time, () => connection.Sent.Count >= 1);

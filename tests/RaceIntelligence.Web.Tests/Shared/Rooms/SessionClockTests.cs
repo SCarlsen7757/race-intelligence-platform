@@ -166,9 +166,9 @@ public class SessionClockTests
         var hub = new LiveHubFixture();
         var first = LiveDtoFactory.Identity();
         var second = LiveDtoFactory.Identity();
-        hub.AnnounceRoom(first);
-        hub.AnnounceRoom(second);
-        var viewer = hub.AddViewer(hub.Rooms.BuildRoomList().Rooms.Single().RoomId);
+        var room = hub.Rooms.Announce(first, LiveDtoFactory.SessionFrame(Mine));
+        hub.Rooms.Place(second, LiveDtoFactory.SessionFrame(Yours), room);
+        var viewer = hub.AddViewer(room.RoomId);
 
         TowerSnapshotMessage Report(LivePublisherIdentity from, Guid session, double gameTime, string leader)
         {

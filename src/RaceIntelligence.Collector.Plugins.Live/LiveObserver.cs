@@ -39,16 +39,6 @@ public sealed class LiveObserver<TSample>(
     /// </summary>
     private string? _currentSimDriverId;
 
-    /// <summary>The session as first announced, kept so a roster change can be re-announced against it.</summary>
-    private SessionInfo? _currentSession;
-
-    /// <summary>
-    /// The roster fingerprint last announced to the hub. Tracked so the session is re-announced when
-    /// the field changes materially — the hub matches clients into one room by roster overlap, and an
-    /// announcement made before anybody had loaded in carries no roster at all.
-    /// </summary>
-    private string _announcedRosterFingerprint = string.Empty;
-
     /// <summary>When the medium frame last went out.</summary>
     /// <remarks>
     /// Measured by elapsed time, not every Nth sample: a machine under load reports fewer frames a
@@ -69,14 +59,12 @@ public sealed class LiveObserver<TSample>(
     {
         ArgumentNullException.ThrowIfNull(session);
 
-        _currentSession = session;
         _currentSimDriverId = session.SimDriverId;
-        _announcedRosterFingerprint = string.Empty;
         _lastMediumAtUtc = DateTimeOffset.MinValue;
         _lastSlowAtUtc = DateTimeOffset.MinValue;
         projection.Reset();
 
-        outbox.PublishSessionStarted(session, _announcedRosterFingerprint, rosterSize: 0);
+        outbox.PublishSessionStarted(session);
         return ValueTask.CompletedTask;
     }
 
@@ -96,9 +84,7 @@ public sealed class LiveObserver<TSample>(
     {
         outbox.PublishSessionEnded(sessionId, reason: null);
 
-        _currentSession = null;
         _currentSimDriverId = null;
-        _announcedRosterFingerprint = string.Empty;
 
         return ValueTask.CompletedTask;
     }
@@ -149,16 +135,5 @@ public sealed class LiveObserver<TSample>(
         ArgumentNullException.ThrowIfNull(standings);
 
         outbox.PublishStandings(standings);
-
-        // Re-announce the session when the field has changed enough to move the fingerprint. The hub
-        // decides which clients belong in one room from roster overlap, and the announcement made at
-        // session start was necessarily empty — nobody had loaded in yet.
-        string fingerprint = LiveRosterFingerprint.Compute(standings.Drivers);
-        if (!string.Equals(fingerprint, _announcedRosterFingerprint, StringComparison.Ordinal)
-            && _currentSession is { } session)
-        {
-            _announcedRosterFingerprint = fingerprint;
-            outbox.PublishSessionStarted(session, fingerprint, standings.Drivers.Count);
-        }
     }
 }

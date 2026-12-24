@@ -36,6 +36,7 @@ namespace RaceIntelligence.Live.Contracts.View;
 [JsonDerivedType(typeof(TowerSnapshotMessage), "towerSnapshot")]
 [JsonDerivedType(typeof(CarFrameMessage), "carFrame")]
 [JsonDerivedType(typeof(LapHistoryMessage), "lapHistory")]
+[JsonDerivedType(typeof(RoomMovedMessage), "roomMoved")]
 [JsonDerivedType(typeof(LiveErrorMessage), "error")]
 public abstract record LiveViewMessage;
 
@@ -450,6 +451,13 @@ public sealed record LapRecord(
     double? LapTimeMs,
     IReadOnlyList<double?> SectorMs,
     bool? Valid);
+
+/// <summary>
+/// A room turned out to be the same session as another one and has become part of it. The drivers keep their keys.
+/// </summary>
+/// <param name="RoomId">The room that is gone.</param>
+/// <param name="MovedTo">The room to watch instead.</param>
+public sealed record RoomMovedMessage(string RoomId, string MovedTo) : LiveViewMessage;
 
 /// <summary>Reports a problem with a viewer's request — an unknown room, or a malformed subscription.</summary>
 /// <param name="Code">A short stable code the browser can branch on, e.g. <c>unknownRoom</c>.</param>

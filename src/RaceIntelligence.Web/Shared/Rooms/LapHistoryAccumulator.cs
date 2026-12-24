@@ -79,6 +79,9 @@ internal sealed class LapHistoryAccumulator
         return changed ?? (IReadOnlyList<string>)[];
     }
 
+    /// <summary>The laps of all drivers together that have a time.</summary>
+    public int TimedLaps => _drivers.Values.Sum(history => history.TimedLaps);
+
     /// <summary>Whether this driver has been seen in a snapshot at all.</summary>
     /// <remarks>
     /// Separate from "has laps": a driver who has been seen but completed nothing has an empty
@@ -133,6 +136,8 @@ internal sealed class LapHistoryAccumulator
         /// the lap just completed is the one observed a tick earlier, which is what this holds.
         /// </remarks>
         private bool? _lapInProgressValid;
+
+        public int TimedLaps => _laps.Count(lap => lap.LapTimeMs is not null);
 
         public bool Observe(DriverStanding driver)
         {

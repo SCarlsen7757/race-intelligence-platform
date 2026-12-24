@@ -100,7 +100,7 @@ public sealed class PublisherSession(
 
             if (identity is not null)
             {
-                rooms.RemovePublisher(identity.ClientId);
+                rooms.RemovePublisher(identity);
                 logger.LogInformation(
                     "Publisher {ClientName} ({ClientId}) disconnected.", identity.ClientName, identity.ClientId);
             }
@@ -252,7 +252,7 @@ public sealed class PublisherSession(
                 logger.LogInformation(
                     "Publisher {ClientId} ended session {SessionId}. {Reason}",
                     identity.ClientId, goodbye.SessionId, goodbye.Reason ?? "No reason given.");
-                rooms.RemovePublisher(identity.ClientId);
+                rooms.LeaveSession(identity, goodbye.SessionId);
                 break;
 
             case LiveHello:

@@ -62,6 +62,12 @@ export function useSessionState() {
   return useStoreSlice(store, store.getSessionState);
 }
 
+/** The last room that became part of another one, or null. */
+export function useMoved() {
+  const { store } = useLive();
+  return useStoreSlice(store, store.getMoved);
+}
+
 export function useLastError() {
   const { store } = useLive();
   return useStoreSlice(store, store.getLastError);

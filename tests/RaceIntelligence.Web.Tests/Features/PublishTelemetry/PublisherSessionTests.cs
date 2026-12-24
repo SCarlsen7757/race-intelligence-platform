@@ -293,7 +293,8 @@ public sealed class PublisherSessionTests
         intruder.PushClose();
         await hub.PublishAsync(intruder, FakeCollectorKeys.Owner with { PersonId = Guid.NewGuid() });
 
-        hub.Rooms.BuildRoomList().Rooms.ShouldHaveSingleItem().Publishers.ShouldHaveSingleItem();
+        hub.Time.Advance(TimeSpan.FromSeconds(3));
+        hub.Rooms.BuildRoomList().Rooms.Select(room => room.Publishers.Count).ShouldBe([1, 0], ignoreOrder: true);
         victim.PushClose();
         await publishing;
     }
@@ -379,7 +380,7 @@ public sealed class PublisherSessionTests
         socket.Push(LiveDtoFactory.Hello(clientId));
         socket.Push(LiveDtoFactory.SessionFrame(sessionId, sessionType: 2));
         socket.Push(new LiveGoodbye(sessionId, "session ended"));
-        socket.Push(LiveDtoFactory.SessionFrame(sessionType: 3));
+        socket.Push(LiveDtoFactory.SessionFrame(Guid.NewGuid(), sessionType: 3));
         socket.PushClose();
 
         await hub.PublishAsync(socket);

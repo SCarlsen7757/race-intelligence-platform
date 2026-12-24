@@ -36,7 +36,7 @@ public sealed class LapHistoryTests
         var hub = new LiveHubFixture();
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity, localSimDriverId: "77");
-        var sessionId = Guid.NewGuid();
+        var sessionId = LiveDtoFactory.SessionId;
 
         foreach (var snapshot in snapshots)
         {
@@ -150,10 +150,10 @@ public sealed class LapHistoryTests
         // The leader sees a bigger field, so SelectSnapshotLocked prefers it while it is connected.
         var leader = LiveDtoFactory.Identity(clientName: "Leader");
         var laggard = LiveDtoFactory.Identity(clientName: "Laggard");
-        hub.AnnounceRoom(leader, localSimDriverId: "77");
-        var room = hub.AnnounceRoom(laggard, localSimDriverId: "88");
+        var room = hub.AnnounceRoom(leader, localSimDriverId: "77");
+        hub.AnnounceRoom(laggard, localSimDriverId: "88", sharedWith: room);
 
-        var session = Guid.NewGuid();
+        var session = LiveDtoFactory.SessionId;
         var spectator = LiveDtoFactory.Driver(simDriverId: "99", position: 2, completedLaps: 0);
 
         void Leader(int laps) => hub.Rooms.ApplyStandings(
@@ -171,7 +171,7 @@ public sealed class LapHistoryTests
 
         // The leader goes away; the laggard's smaller snapshot becomes the selected one and rewinds
         // the visible lap count from 3 to 2.
-        hub.Rooms.RemovePublisher(leader.ClientId);
+        hub.Rooms.RemovePublisher(leader);
 
         Laggard(3);
         Laggard(4);
@@ -191,12 +191,12 @@ public sealed class LapHistoryTests
         var hub = new LiveHubFixture(roomExpiry: TimeSpan.FromSeconds(30));
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity, localSimDriverId: "77");
-        var session = Guid.NewGuid();
+        var session = LiveDtoFactory.SessionId;
 
         hub.Rooms.ApplyStandings(identity.ClientId, LiveDtoFactory.StandingsFrameOf(session, Car(1)));
         hub.Rooms.ApplyStandings(identity.ClientId, LiveDtoFactory.StandingsFrameOf(session, Car(2)));
 
-        hub.Rooms.RemovePublisher(identity.ClientId);
+        hub.Rooms.RemovePublisher(identity);
         hub.Time.Advance(TimeSpan.FromSeconds(10));
         hub.Rooms.RemoveExpiredRooms().ShouldBe(0, "the room is still inside its grace period");
 
@@ -220,7 +220,7 @@ public sealed class LapHistoryTests
         var hub = new LiveHubFixture();
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity, localSimDriverId: "77");
-        var session = Guid.NewGuid();
+        var session = LiveDtoFactory.SessionId;
 
         const int Laps = LapHistoryAccumulator.MaxLapsPerDriver + 10;
         for (int lap = 0; lap <= Laps; lap++)
@@ -263,7 +263,7 @@ public sealed class LapHistoryTests
         var hub = new LiveHubFixture();
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity, localSimDriverId: "77");
-        var session = Guid.NewGuid();
+        var session = LiveDtoFactory.SessionId;
 
         var subscribed = hub.AddViewer(room.RoomId);
         subscribed.SubscribeLapHistory("id:77");
@@ -289,7 +289,7 @@ public sealed class LapHistoryTests
         var hub = new LiveHubFixture();
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity, localSimDriverId: "77");
-        var session = Guid.NewGuid();
+        var session = LiveDtoFactory.SessionId;
 
         var viewer = hub.AddViewer(room.RoomId);
         viewer.SubscribeLapHistory("id:77");

@@ -180,7 +180,7 @@ public sealed class PlayerTests
         public List<LiveCarFrame> Cars { get; } = [];
         public bool IsEnabled => true;
 
-        public void PublishSessionStarted(SessionInfo session, string rosterFingerprint, int rosterSize)
+        public void PublishSessionStarted(SessionInfo session)
         {
         }
 

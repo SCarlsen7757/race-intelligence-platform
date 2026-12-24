@@ -25,60 +25,6 @@ public sealed class LiveRoomRegistryTests
     }
 
     /// <summary>
-    /// The premise the whole merge rests on: two clients reporting the same track, layout, session
-    /// type and iteration are describing one session and must land in one room.
-    /// </summary>
-    [Fact]
-    public void Two_publishers_reporting_the_same_session_share_a_room()
-    {
-        var hub = new LiveHubFixture();
-
-        hub.Rooms.Announce(LiveDtoFactory.Identity(clientName: "Mark"), LiveDtoFactory.SessionFrame());
-        hub.Rooms.Announce(LiveDtoFactory.Identity(clientName: "Anna"), LiveDtoFactory.SessionFrame());
-
-        var room = hub.Rooms.BuildRoomList().Rooms.ShouldHaveSingleItem();
-        room.Publishers.Select(publisher => publisher.ClientName).ShouldBe(["Mark", "Anna"], ignoreOrder: true);
-    }
-
-    [Theory]
-    [InlineData("Monza", "Grand Prix", 3, 1)]
-    [InlineData("Spa", "Endurance", 3, 1)]
-    [InlineData("Spa", "Grand Prix", 2, 1)]
-    [InlineData("Spa", "Grand Prix", 3, 2)]
-    public void A_session_differing_in_any_key_component_is_a_different_room(
-        string track,
-        string layout,
-        int sessionType,
-        int sessionIteration)
-    {
-        var hub = new LiveHubFixture();
-
-        hub.Rooms.Announce(LiveDtoFactory.Identity(), LiveDtoFactory.SessionFrame());
-        hub.Rooms.Announce(
-            LiveDtoFactory.Identity(),
-            LiveDtoFactory.SessionFrame(
-                track: track, layout: layout, sessionType: sessionType, sessionIteration: sessionIteration));
-
-        hub.Rooms.Count.ShouldBe(2);
-    }
-
-    /// <summary>
-    /// Both clients read the name from the same simulator, so a difference in spacing or case is a
-    /// transport artefact rather than a different session. Splitting on one would present as "the
-    /// merge does not work", which is a bad thing to debug from a race report.
-    /// </summary>
-    [Fact]
-    public void A_name_differing_only_in_case_or_spacing_is_the_same_room()
-    {
-        var hub = new LiveHubFixture();
-
-        hub.Rooms.Announce(LiveDtoFactory.Identity(), LiveDtoFactory.SessionFrame(track: "Spa"));
-        hub.Rooms.Announce(LiveDtoFactory.Identity(), LiveDtoFactory.SessionFrame(track: " spa "));
-
-        hub.Rooms.Count.ShouldBe(1);
-    }
-
-    /// <summary>
     /// A client going from qualifying into the race must stop counting as a publisher of the
     /// session it can no longer see.
     /// </summary>
@@ -88,8 +34,8 @@ public sealed class LiveRoomRegistryTests
         var hub = new LiveHubFixture();
         var identity = LiveDtoFactory.Identity();
 
-        hub.Rooms.Announce(identity, LiveDtoFactory.SessionFrame(sessionType: 2));
-        hub.Rooms.Announce(identity, LiveDtoFactory.SessionFrame(sessionType: 3));
+        hub.Rooms.Announce(identity, LiveDtoFactory.SessionFrame(Guid.NewGuid(), sessionType: 2));
+        hub.Rooms.Announce(identity, LiveDtoFactory.SessionFrame(Guid.NewGuid(), sessionType: 3));
 
         var rooms = hub.Rooms.BuildRoomList().Rooms;
         rooms.Count.ShouldBe(2);
@@ -311,7 +257,7 @@ public sealed class LiveRoomRegistryTests
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity);
 
-        hub.Rooms.RemovePublisher(identity.ClientId);
+        hub.Rooms.RemovePublisher(identity);
 
         hub.Rooms.FindByRoomId(room.RoomId).ShouldNotBeNull();
     }
@@ -323,7 +269,7 @@ public sealed class LiveRoomRegistryTests
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity);
 
-        hub.Rooms.RemovePublisher(identity.ClientId);
+        hub.Rooms.RemovePublisher(identity);
         hub.Time.Advance(TimeSpan.FromSeconds(10));
         hub.Rooms.Announce(identity, LiveDtoFactory.SessionFrame());
 
@@ -336,7 +282,7 @@ public sealed class LiveRoomRegistryTests
         var hub = new LiveHubFixture(roomExpiry: TimeSpan.FromSeconds(30));
         var identity = LiveDtoFactory.Identity();
         hub.AnnounceRoom(identity);
-        hub.Rooms.RemovePublisher(identity.ClientId);
+        hub.Rooms.RemovePublisher(identity);
 
         hub.Time.Advance(TimeSpan.FromSeconds(29));
         hub.Rooms.RemoveExpiredRooms().ShouldBe(0);
@@ -372,7 +318,7 @@ public sealed class LiveRoomRegistryTests
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity);
         var viewer = hub.AddViewer(room.RoomId);
-        hub.Rooms.RemovePublisher(identity.ClientId);
+        hub.Rooms.RemovePublisher(identity);
 
         hub.Time.Advance(TimeSpan.FromSeconds(31));
         hub.Rooms.RemoveExpiredRooms();
@@ -399,7 +345,7 @@ public sealed class LiveRoomRegistryTests
         hub.Time.Advance(TimeSpan.FromSeconds(5));
         hub.Rooms.ApplyStandings(
             identity.ClientId,
-            LiveDtoFactory.StandingsFrameOf(Guid.NewGuid(), LiveDtoFactory.Driver(simDriverId: "77")));
+            LiveDtoFactory.StandingsFrameOf(LiveDtoFactory.SessionId, LiveDtoFactory.Driver(simDriverId: "77")));
         hub.Rooms.RemoveExpiredRooms().ShouldBe(0);
 
         var room = viewer.Queue.TryRead().ShouldBeOfType<RoomListMessage>().Rooms.ShouldHaveSingleItem();
@@ -449,8 +395,8 @@ public sealed class LiveRoomRegistryTests
         var full = LiveDtoFactory.Identity();
         var partial = LiveDtoFactory.Identity();
 
-        hub.AnnounceRoom(full);
-        hub.AnnounceRoom(partial);
+        var room = hub.AnnounceRoom(full);
+        hub.AnnounceRoom(partial, sharedWith: room);
 
         hub.Rooms.ApplyStandings(full.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 20));
 
@@ -458,7 +404,7 @@ public sealed class LiveRoomRegistryTests
         hub.Time.Advance(TimeSpan.FromSeconds(1));
         hub.Rooms.ApplyStandings(partial.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 10));
 
-        var viewer = hub.AddViewer(hub.Rooms.BuildRoomList().Rooms.Single().RoomId);
+        var viewer = hub.AddViewer(room.RoomId);
         hub.Time.Advance(TimeSpan.FromSeconds(1));
         hub.Rooms.ApplyStandings(partial.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 10));
 
@@ -475,10 +421,10 @@ public sealed class LiveRoomRegistryTests
         var hub = new LiveHubFixture();
         var paused = LiveDtoFactory.Identity();
         var driving = LiveDtoFactory.Identity();
-        hub.AnnounceRoom(paused);
-        hub.AnnounceRoom(driving);
+        var room = hub.AnnounceRoom(paused);
+        hub.AnnounceRoom(driving, sharedWith: room);
         hub.Rooms.ApplyStandings(paused.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 20));
-        var viewer = hub.AddViewer(hub.Rooms.BuildRoomList().Rooms.Single().RoomId);
+        var viewer = hub.AddViewer(room.RoomId);
 
         hub.Time.Advance(LiveRoom.StandingsFreshFor + TimeSpan.FromSeconds(1));
         hub.Rooms.ApplyStandings(driving.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 19));

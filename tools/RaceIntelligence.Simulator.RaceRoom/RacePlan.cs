@@ -60,8 +60,8 @@ internal sealed record RacePlan
         var plan = (kind, demo) switch
         {
             (RaceRoomSession.Race, true) => Demo(seconds, options.Field, options.Circuit),
-            (RaceRoomSession.Race, false) => Random(seconds, options.Field, options.Seed, options.Circuit),
-            _ => Runs(seconds, options.Field, demo ? 0 : options.Seed, options.Circuit, kind),
+            (RaceRoomSession.Race, false) => Random(seconds, options.Field, options.RaceSeed, options.Circuit),
+            _ => Runs(seconds, options.Field, demo ? 0 : options.RaceSeed, options.Circuit, kind),
         };
         return plan with
         {
@@ -69,6 +69,7 @@ internal sealed record RacePlan
             [
                 .. plan.Entries.Select(entry => entry with
                 {
+                    Name = NameOf(entry.Car, options.Server),
                     GridPlace = grid?.ToList().IndexOf(entry.Car.Slot) ?? entry.GridPlace,
                     Style = demo ? entry.Style with { Mistakes = 0 } : entry.Style,
                 }),
@@ -186,7 +187,12 @@ internal sealed record RacePlan
     private static double PaceOf(FieldCar car, IReadOnlyList<FieldCar> cars, Draw race) =>
         UsualPace(car, cars) + race.Between(-0.009, 0.009, Purpose.Pace, car.Slot);
 
-    private static string NameOf(FieldCar car) => $"{FirstNames[car.Slot % FirstNames.Length]} {LastNames[car.Slot]}";
+    // Nobody is on two servers. A family name can be, but not with the same first name.
+    private static string NameOf(FieldCar car, int server = 1)
+    {
+        var family = (car.Slot + (server - 1) * 30) % LastNames.Length;
+        return $"{FirstNames[(family + server - 1) % FirstNames.Length]} {LastNames[family]}";
+    }
 
     /// <summary>The first of a class is its best driver. A large class has as good ones as a small one.</summary>
     private static double UsualPace(FieldCar car, IReadOnlyList<FieldCar> cars) =>

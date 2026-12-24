@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
 using RaceIntelligence.Web.Shared.Viewers;
@@ -29,10 +30,34 @@ public sealed class LiveRoomRegistry(
     TimeProvider timeProvider,
     ILogger<LiveRoomRegistry> logger)
 {
-    private readonly ConcurrentDictionary<RoomKey, LiveRoom> _rooms = new();
+    /// <summary>How often a room is compared with the others on the same track.</summary>
+    private static readonly TimeSpan CompareInterval = TimeSpan.FromSeconds(1);
+
+    /// <summary>How long a new room stays off the list, while it could still become part of another one.</summary>
+    private static readonly TimeSpan HiddenFor = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// Held while somebody gets a room, changes to another or leaves, and while rooms come and go. Taken before a
+    /// room's own locks, so nothing in <see cref="LiveRoom.InOrder"/> may wait for it.
+    /// </summary>
+    private readonly Lock _placing = new();
+
+    private readonly ConcurrentDictionary<string, LiveRoom> _rooms = new(StringComparer.Ordinal);
 
     /// <summary>Which room each connected publisher is currently in, so a frame can be routed without its session announcement.</summary>
-    private readonly ConcurrentDictionary<Guid, LiveRoom> _publisherRooms = new();
+    private readonly ConcurrentDictionary<Guid, Placement> _placements = new();
+
+    /// <summary>The room of everybody's session, for whoever loses the connection and comes back.</summary>
+    private readonly Dictionary<(Guid ClientId, Guid SessionId), LiveRoom> _knownSessions = [];
+
+    /// <summary>Where rooms have gone that became part of another one.</summary>
+    private readonly ConcurrentDictionary<string, string> _movedTo = new(StringComparer.Ordinal);
+
+    /// <summary>What was last logged about two publishers, so that it is said once and not every second.</summary>
+    private readonly Dictionary<(Guid, Guid), SessionMatch> _logged = [];
+
+    /// <summary>One publisher in a room. The identity is that of its connection.</summary>
+    private sealed record Placement(LivePublisherIdentity Identity, Guid SessionId, LiveRoom Room);
 
     private readonly LiveHubOptions _options = options.Value;
 
@@ -40,69 +65,82 @@ public sealed class LiveRoomRegistry(
     public int Count => _rooms.Count;
 
     /// <summary>Finds a room by the id a viewer subscribed with.</summary>
-    /// <remarks>
-    /// A scan rather than a second dictionary keyed by room id. The room count is the number of
-    /// simultaneous races on one home server — single digits — and lookups happen when a viewer
-    /// sends a command, not per frame. A second index would be another thing to keep consistent
-    /// with the first for no measurable gain.
-    /// </remarks>
     public LiveRoom? FindByRoomId(string roomId)
     {
         ArgumentNullException.ThrowIfNull(roomId);
 
-        foreach (var room in _rooms.Values)
-        {
-            if (string.Equals(room.RoomId, roomId, StringComparison.Ordinal))
-            {
-                return room;
-            }
-        }
-
-        return null;
+        return _rooms.GetValueOrDefault(roomId);
     }
+
+    /// <summary>Which room this one became part of, or null when it didn't.</summary>
+    public string? MovedTo(string roomId) => _movedTo.GetValueOrDefault(roomId);
 
     /// <summary>Builds the room list, most recently updated first.</summary>
     public RoomListMessage BuildRoomList()
     {
-        var summaries = _rooms.Values
+        var now = timeProvider.GetUtcNow();
+        LiveRoom[] rooms = [.. _rooms.Values];
+        var summaries = rooms
+            .Where(room => !MayStillJoin(room))
             .Select(room => room.Summarize())
             .OrderByDescending(summary => summary.LastUpdatedAtUtc)
             .ToArray();
 
         return new RoomListMessage(summaries);
+
+        // It would only be on the list for a moment.
+        bool MayStillJoin(LiveRoom room) =>
+            !room.HasTiming
+            && now - room.CreatedAtUtc < HiddenFor
+            && rooms.Any(other => other != room && other.Key == room.Key);
     }
 
     /// <summary>
-    /// Places a publisher in the room its session announcement names, moving it out of any previous
-    /// one.
+    /// Places a publisher in the room of the session that it announces, moving it out of any previous one.
     /// </summary>
-    public void Announce(LivePublisherIdentity identity, LiveSessionFrame frame)
+    /// <remarks>
+    /// It is the room that it was in with this session before, or a new one. Only its timing can show that
+    /// somebody else is in the same session, and then the two rooms become one.
+    /// </remarks>
+    public LiveRoom Announce(LivePublisherIdentity identity, LiveSessionFrame frame)
     {
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(frame);
 
-        var now = timeProvider.GetUtcNow();
-        var key = RoomKey.From(frame, identity.ReplayId);
-
-        var room = _rooms.GetOrAdd(key, static (roomKey, createdAt) =>
-            new LiveRoom(RoomIdFor(roomKey), roomKey, createdAt), now);
-
-        // A client that changes session mid-connection — qualifying into race — has to leave the
-        // room it was in, or it would go on counting as a publisher of a session it no longer sees.
-        if (_publisherRooms.TryGetValue(identity.ClientId, out var previous)
-            && !ReferenceEquals(previous, room))
+        lock (_placing)
         {
-            Update(previous, at => previous.RemovePublisher(identity.ClientId, at));
+            var key = RoomKey.From(frame, identity.ReplayId);
+            var room = key.ReplayId is null
+                ? _knownSessions.GetValueOrDefault((identity.ClientId, frame.SessionId))
+                : _rooms.Values.FirstOrDefault(open => open.Key == key);
+            room ??= new LiveRoom(RoomIdFor(key), key, timeProvider.GetUtcNow());
+            Place(identity, frame, room);
+            return room;
         }
+    }
 
-        _publisherRooms[identity.ClientId] = room;
+    internal void Place(LivePublisherIdentity identity, LiveSessionFrame frame, LiveRoom room)
+    {
+        lock (_placing)
+        {
+            // A client that changes session mid-connection — qualifying into race — has to leave the
+            // room it was in, or it would go on counting as a publisher of a session it no longer sees.
+            if (_placements.TryGetValue(identity.ClientId, out var previous) && previous.Room != room)
+            {
+                Update(previous.Room, at => previous.Room.RemovePublisher(identity.ClientId, at));
+            }
 
-        Update(room, at => room.Announce(identity, frame, at));
-        viewers.BroadcastRoomList(BuildRoomList());
+            _rooms[room.RoomId] = room;
+            _knownSessions[(identity.ClientId, frame.SessionId)] = room;
+            _placements[identity.ClientId] = new Placement(identity, frame.SessionId, room);
 
-        logger.LogInformation(
-            "Publisher {ClientName} ({ClientId}) is publishing {Track} {Layout} as room {RoomId}.",
-            identity.ClientName, identity.ClientId, key.TrackName, key.LayoutName, room.RoomId);
+            Update(room, at => room.Announce(identity, frame, at));
+            viewers.BroadcastRoomList(BuildRoomList());
+
+            logger.LogInformation(
+                "Publisher {ClientName} ({ClientId}) is publishing {Track} {Layout} as room {RoomId}.",
+                identity.ClientName, identity.ClientId, room.Key.TrackName, room.Key.LayoutName, room.RoomId);
+        }
     }
 
     /// <summary>Applies a standings snapshot from a publisher and fans the new tower out.</summary>
@@ -116,12 +154,24 @@ public sealed class LiveRoomRegistry(
     {
         ArgumentNullException.ThrowIfNull(frame);
 
-        if (!_publisherRooms.TryGetValue(clientId, out var room))
+        // Timing of the session before can still be on its way, and would be compared with the others' of this one.
+        if (!_placements.TryGetValue(clientId, out var placement) || placement.SessionId != frame.SessionId)
         {
             return;
         }
 
+        var room = placement.Room;
+        var first = !room.HasTiming;
         Update(room, at => room.ApplyStandings(clientId, frame, at));
+
+        if (_rooms.Count > 1 && room.Key.ReplayId is null)
+        {
+            JoinIfSameSession(room);
+            if (first)
+            {
+                viewers.BroadcastRoomList(BuildRoomList());
+            }
+        }
     }
 
     /// <summary>Applies a publisher's car frame and fans it out to viewers focused on that driver.</summary>
@@ -129,25 +179,153 @@ public sealed class LiveRoomRegistry(
     {
         ArgumentNullException.ThrowIfNull(frame);
 
-        if (_publisherRooms.TryGetValue(clientId, out var room)
-            && room.ApplyCar(clientId, frame, timeProvider.GetUtcNow()) is { } message)
+        if (_placements.TryGetValue(clientId, out var placement)
+            && placement.Room.ApplyCar(clientId, frame, timeProvider.GetUtcNow()) is { } message)
         {
             viewers.BroadcastCar(message);
         }
     }
 
-    /// <summary>
-    /// Removes a publisher from whichever room it is in — a clean goodbye, or a dropped connection.
-    /// </summary>
-    public void RemovePublisher(Guid clientId)
+    /// <summary>Removes a publisher whose connection has ended.</summary>
+    /// <remarks>Only that connection. The collector may be back on a new one before the end of the old one is noticed.</remarks>
+    public void RemovePublisher(LivePublisherIdentity identity)
     {
-        if (!_publisherRooms.TryRemove(clientId, out var room))
+        ArgumentNullException.ThrowIfNull(identity);
+
+        Remove(identity, sessionId: null);
+    }
+
+    /// <summary>Removes a publisher that has left its session, unless it is in another one already.</summary>
+    public void LeaveSession(LivePublisherIdentity identity, Guid sessionId)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+
+        Remove(identity, sessionId);
+    }
+
+    private void Remove(LivePublisherIdentity identity, Guid? sessionId)
+    {
+        lock (_placing)
         {
-            return;
+            if (!_placements.TryGetValue(identity.ClientId, out var placement)
+                || !ReferenceEquals(placement.Identity, identity)
+                || (sessionId is { } session && session != placement.SessionId))
+            {
+                return;
+            }
+
+            _placements.TryRemove(identity.ClientId, out _);
+            foreach (var pair in _logged.Keys.Where(pair => pair.Item1 == identity.ClientId || pair.Item2 == identity.ClientId).ToArray())
+            {
+                _logged.Remove(pair);
+            }
+
+            Update(placement.Room, at => placement.Room.RemovePublisher(identity.ClientId, at));
+            viewers.BroadcastRoomList(BuildRoomList());
+        }
+    }
+
+    /// <summary>Makes one room of this one and another, when somebody in it is in the same session as somebody there.</summary>
+    /// <remarks>
+    /// Checked again and again, because two that are in the same session don't always see it at first: one of
+    /// them has only just joined, or is in a menu.
+    /// </remarks>
+    private void JoinIfSameSession(LiveRoom room)
+    {
+        lock (_placing)
+        {
+            var now = timeProvider.GetUtcNow();
+            if (now - room.ComparedAtUtc < CompareInterval || !_rooms.ContainsKey(room.RoomId))
+            {
+                return;
+            }
+
+            room.ComparedAtUtc = now;
+            foreach (var other in _rooms.Values.Where(other => other != room && other.Key == room.Key).ToArray())
+            {
+                if (AreSameSession(room, other, now))
+                {
+                    // The one with the most to show stays.
+                    var (stays, goes) = (room.LapsRecorded, other.LapsRecorded) switch
+                    {
+                        var (here, there) when here != there => here > there ? (room, other) : (other, room),
+                        _ => room.CreatedAtUtc < other.CreatedAtUtc ? (room, other) : (other, room),
+                    };
+                    Join(stays, goes);
+                    return;
+                }
+            }
+        }
+    }
+
+    /// <summary>One pair has to be in the same session for certain, and nothing may speak against it for any other.</summary>
+    private bool AreSameSession(LiveRoom room, LiveRoom other, DateTimeOffset now)
+    {
+        var same = false;
+        var different = false;
+        var others = other.Views(now);
+        foreach (var (identity, view) in room.Views(now))
+        {
+            foreach (var (otherIdentity, otherView) in others)
+            {
+                var comparison = SessionMatcher.Compare(view, otherView);
+                same |= comparison.Match is SessionMatch.Same;
+                different |= view.IsCurrent && otherView.IsCurrent
+                    && comparison.Match is not (SessionMatch.Same or SessionMatch.OnlyWatches or SessionMatch.SameDriver);
+                Log(identity, view, otherIdentity, otherView, comparison);
+            }
         }
 
-        Update(room, at => room.RemovePublisher(clientId, at));
+        return same && !different;
+
+        void Log(LivePublisherIdentity one, SessionView view, LivePublisherIdentity two, SessionView otherView, SessionComparison comparison)
+        {
+            var pair = one.ClientId.CompareTo(two.ClientId) < 0 ? (one.ClientId, two.ClientId) : (two.ClientId, one.ClientId);
+            if (_logged.TryGetValue(pair, out var before) && before == comparison.Match)
+            {
+                return;
+            }
+
+            _logged[pair] = comparison.Match;
+            logger.LogInformation(
+                "{One} and {Two} on {Track}: {Match}. {One} sees {Two}: {Sees}, the other way round: {Seen}. {Shared} cars in both, {Together} of {Placed} in the same place. Time left differs by {Seconds:0.0} s. Session number {Number} and {OtherNumber}. In a menu: {Menu}, {OtherMenu}.",
+                one.ClientName, two.ClientName, room.Key.TrackName, comparison.Match,
+                one.ClientName, two.ClientName,
+                otherView.Me is { } them && view.Cars.ContainsKey(them),
+                view.Me is { } me && otherView.Cars.ContainsKey(me),
+                comparison.SharedCars, comparison.CarsTogether, comparison.CarsWithPlaces, comparison.SecondsApart,
+                view.Iteration, otherView.Iteration, !view.IsCurrent, !otherView.IsCurrent);
+        }
+    }
+
+    private void Join(LiveRoom stays, LiveRoom goes)
+    {
+        // Gone first, so that nobody can begin to watch it after its viewers were sent away.
+        _movedTo[goes.RoomId] = stays.RoomId;
+        foreach (var (from, _) in _movedTo.Where(moved => moved.Value == goes.RoomId).ToArray())
+        {
+            _movedTo[from] = stays.RoomId;
+        }
+
+        _rooms.TryRemove(goes.RoomId, out _);
+
+        IReadOnlyList<LivePublisherState> publishers = [];
+        goes.InOrder(() => publishers = goes.TakePublishers());
+        Update(stays, at => stays.Join(publishers, at));
+
+        foreach (var (client, placement) in _placements.Where(placed => placed.Value.Room == goes).ToArray())
+        {
+            _placements[client] = placement with { Room = stays };
+        }
+
+        foreach (var known in _knownSessions.Where(known => known.Value == goes).Select(known => known.Key).ToArray())
+        {
+            _knownSessions[known] = stays;
+        }
+
+        goes.InOrder(() => viewers.MoveRoom(goes.RoomId, stays.RoomId));
         viewers.BroadcastRoomList(BuildRoomList());
+        logger.LogInformation("Room {RoomId} is the same session as room {MovedTo} and is now part of it.", goes.RoomId, stays.RoomId);
     }
 
     /// <summary>
@@ -167,35 +345,44 @@ public sealed class LiveRoomRegistry(
     /// </remarks>
     public int RemoveExpiredRooms()
     {
-        var now = timeProvider.GetUtcNow();
-        int removed = 0;
-
-        foreach (var (key, room) in _rooms)
+        lock (_placing)
         {
-            if (now - room.LastUpdatedAtUtc < _options.RoomExpiry || room.HasPublishers)
+            var now = timeProvider.GetUtcNow();
+            int removed = 0;
+
+            foreach (var (roomId, room) in _rooms)
             {
-                continue;
+                if (now - room.LastUpdatedAtUtc < _options.RoomExpiry || room.HasPublishers)
+                {
+                    continue;
+                }
+
+                _rooms.TryRemove(roomId, out _);
+                foreach (var known in _knownSessions.Where(known => known.Value == room).Select(known => known.Key).ToArray())
+                {
+                    _knownSessions.Remove(known);
+                }
+
+                foreach (var (from, _) in _movedTo.Where(moved => moved.Value == roomId).ToArray())
+                {
+                    _movedTo.TryRemove(from, out _);
+                }
+
+                removed++;
+                room.InOrder(() => viewers.EvictRoom(roomId));
+
+                logger.LogInformation(
+                    "Room {RoomId} ({Track} {Layout}) expired after {Expiry} with no frames.",
+                    roomId, room.Key.TrackName, room.Key.LayoutName, _options.RoomExpiry);
             }
 
-            if (!_rooms.TryRemove(key, out _))
+            if (removed > 0 || !_rooms.IsEmpty)
             {
-                continue;
+                viewers.BroadcastRoomList(BuildRoomList());
             }
 
-            removed++;
-            room.InOrder(() => viewers.EvictRoom(room.RoomId));
-
-            logger.LogInformation(
-                "Room {RoomId} ({Track} {Layout}) expired after {Expiry} with no frames.",
-                room.RoomId, key.TrackName, key.LayoutName, _options.RoomExpiry);
+            return removed;
         }
-
-        if (removed > 0 || !_rooms.IsEmpty)
-        {
-            viewers.BroadcastRoomList(BuildRoomList());
-        }
-
-        return removed;
     }
 
     /// <summary>Changes a room and tells its viewers, in the order in which the changes are made.</summary>

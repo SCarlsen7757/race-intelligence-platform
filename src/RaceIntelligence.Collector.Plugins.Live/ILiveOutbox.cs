@@ -30,13 +30,7 @@ public interface ILiveOutbox
 
     /// <summary>Announces the session this collector has started publishing.</summary>
     /// <param name="session">The session that started.</param>
-    /// <param name="rosterFingerprint">
-    /// The fingerprint of the field, when known. Empty before the first standings snapshot arrives
-    /// — a session is announced immediately rather than waiting for a roster, so the dashboard can
-    /// list the client straight away.
-    /// </param>
-    /// <param name="rosterSize">How many cars went into the fingerprint.</param>
-    void PublishSessionStarted(SessionInfo session, string rosterFingerprint, int rosterSize);
+    void PublishSessionStarted(SessionInfo session);
 
     /// <summary>Publishes the observed view of every car in the session. Conflated: only the newest survives.</summary>
     void PublishStandings(SessionStandings standings);

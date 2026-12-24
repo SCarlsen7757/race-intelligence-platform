@@ -243,7 +243,7 @@ public sealed class ViewerSessionTests
         {
             var identity = LiveDtoFactory.Identity();
             identities.Add(identity);
-            room = hub.AnnounceRoom(identity, localSimDriverId: i.ToString());
+            room = hub.AnnounceRoom(identity, localSimDriverId: i.ToString(), sharedWith: room);
             hub.Rooms.ApplyStandings(identity.ClientId, LiveDtoFactory.StandingsFrame(driverCount: DriverCount));
         }
 

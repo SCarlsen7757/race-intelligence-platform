@@ -31,6 +31,12 @@ public sealed class LiveRoom
     /// </summary>
     internal static readonly TimeSpan StandingsFreshFor = TimeSpan.FromSeconds(3);
 
+    /// <summary>
+    /// A publisher that sent nothing for this long is behind the others. Its driver is in a menu, as standings
+    /// normally arrive ten times a second.
+    /// </summary>
+    private static readonly TimeSpan CurrentFor = TimeSpan.FromSeconds(1);
+
     /// <summary>How long a publisher keeps the timing without an update, while another sees as much.</summary>
     private static readonly TimeSpan SourceKeptFor = TimeSpan.FromMilliseconds(500);
 
@@ -85,6 +91,7 @@ public sealed class LiveRoom
 
         RoomId = roomId;
         Key = key;
+        CreatedAtUtc = createdAtUtc;
         _lastUpdatedAtUtc = createdAtUtc;
     }
 
@@ -93,6 +100,11 @@ public sealed class LiveRoom
 
     /// <summary>The session identity this room represents.</summary>
     public RoomKey Key { get; }
+
+    public DateTimeOffset CreatedAtUtc { get; }
+
+    /// <summary>When it was last checked whether another room is the same session. Only the registry uses it.</summary>
+    internal DateTimeOffset? ComparedAtUtc { get; set; }
 
     /// <summary>
     /// When the hub last received anything for this room, by <b>server</b> clock.
@@ -126,6 +138,18 @@ public sealed class LiveRoom
         }
     }
 
+    /// <summary>Whether anybody has ever sent timing.</summary>
+    public bool HasTiming
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _newestStandingsAtUtc != default;
+            }
+        }
+    }
+
     /// <summary>
     /// Adds or updates a publisher's session announcement.
     /// </summary>
@@ -137,7 +161,10 @@ public sealed class LiveRoom
 
         lock (_gate)
         {
-            if (!_publishers.TryGetValue(identity.ClientId, out var state))
+            // What it saw of another session, or before it was away, says nothing about this one.
+            if (!_publishers.TryGetValue(identity.ClientId, out var state)
+                || !ReferenceEquals(state.Identity, identity)
+                || state.Session?.SessionId != frame.SessionId)
             {
                 state = new LivePublisherState(identity);
                 _publishers[identity.ClientId] = state;
@@ -252,6 +279,80 @@ public sealed class LiveRoom
         {
             return _publishers.Remove(clientId) ? ObserveAndProjectLocked(nowUtc) : LiveRoomUpdate.None;
         }
+    }
+
+    /// <summary>Takes everybody out, for another room.</summary>
+    internal IReadOnlyList<LivePublisherState> TakePublishers()
+    {
+        lock (_gate)
+        {
+            LivePublisherState[] all = [.. _publishers.Values];
+            _publishers.Clear();
+            return all;
+        }
+    }
+
+    /// <summary>Lets in everybody from another room that turned out to be the same session.</summary>
+    internal LiveRoomUpdate Join(IReadOnlyList<LivePublisherState> publishers, DateTimeOffset nowUtc)
+    {
+        lock (_gate)
+        {
+            foreach (var state in publishers)
+            {
+                _publishers[state.Identity.ClientId] = state;
+                _layoutLengthMeters ??= state.Session?.LayoutLengthMeters is > 0f and var length ? length : null;
+                _newestStandingsAtUtc = state.StandingsReceivedAtUtc > _newestStandingsAtUtc ? state.StandingsReceivedAtUtc : _newestStandingsAtUtc;
+            }
+
+            _lastUpdatedAtUtc = nowUtc;
+            return ObserveAndProjectLocked(nowUtc);
+        }
+    }
+
+    /// <summary>What each publisher sees, for those that have sent timing.</summary>
+    internal IReadOnlyList<(LivePublisherIdentity Identity, SessionView View)> Views(DateTimeOffset nowUtc)
+    {
+        lock (_gate)
+        {
+            return [.. _publishers.Values.Where(state => state.Standings is not null).Select(state => (state.Identity, ViewOf(state, nowUtc)))];
+        }
+    }
+
+    /// <summary>How many laps this room has the times of.</summary>
+    internal int LapsRecorded
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _lapHistory.TimedLaps;
+            }
+        }
+    }
+
+    private static SessionView ViewOf(LivePublisherState state, DateTimeOffset nowUtc)
+    {
+        var standings = state.Standings!;
+        var own = LocalDriverKeyFor(state, standings.LocalSimDriverId);
+        Dictionary<string, double?> cars = [];
+        foreach (var driver in standings.Drivers)
+        {
+            cars[KeyOf(driver)] = driver.TrackPositionFraction;
+        }
+
+        return new SessionView
+        {
+            Me = standings.Drivers.FirstOrDefault(driver => LiveTowerProjector.DriverKeyFor(driver) == own) is { } me ? KeyOf(me) : null,
+            Cars = cars,
+            Iteration = state.Session?.SessionIteration,
+            SecondsRemaining = standings.SecondsRemaining is { } seconds && double.IsFinite(seconds) ? seconds : null,
+            IsCurrent = nowUtc - state.StandingsReceivedAtUtc <= CurrentFor,
+        };
+
+        // A slot alone could be another driver in another session.
+        static string KeyOf(DriverStanding driver) => string.IsNullOrEmpty(driver.SimDriverId)
+            ? $"{LiveTowerProjector.DriverKeyFor(driver)} {driver.DisplayName}"
+            : LiveTowerProjector.DriverKeyFor(driver);
     }
 
     /// <summary>Whether a driver key exists in this room and has a publisher supplying full-rate telemetry.</summary>

@@ -1,10 +1,11 @@
-import { Link, useParams, type AnyRouter } from '@tanstack/react-router';
+import { Link, useNavigate, useParams, type AnyRouter } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { formatClock } from '../format/format';
 import type { TowerRow } from '../live/contracts';
 import {
   useConnected,
   useLive,
+  useMoved,
   useRace,
   useRooms,
   useSessionState,
@@ -40,7 +41,33 @@ function RaceView() {
     roomId: string;
   };
 
-  return <Room key={roomId} roomId={roomId} />;
+  const [choice, setChoice] = useState<{ roomId: string; driver: string } | null>(null);
+  const moved = useMoved();
+  const chosenHere =
+    choice?.roomId === roomId || (moved?.movedTo === roomId && moved.roomId === choice?.roomId);
+  const selected = chosenHere ? (choice?.driver ?? null) : null;
+
+  const movedTo = moved?.roomId === roomId ? moved.movedTo : null;
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (movedTo !== null) {
+      void navigate({
+        to: '/rooms/$roomId',
+        params: { roomId: movedTo },
+        search: true,
+        replace: true,
+      } as never);
+    }
+  }, [movedTo, navigate]);
+
+  return (
+    <Room
+      key={roomId}
+      roomId={roomId}
+      selected={selected}
+      setSelected={(driver) => setChoice({ roomId, driver })}
+    />
+  );
 }
 
 /**
@@ -84,7 +111,15 @@ function progressText(
     : `lap ${lap}, ${formatClock(end.secondsRemaining)} left`;
 }
 
-function Room({ roomId }: { roomId: string }) {
+function Room({
+  roomId,
+  selected,
+  setSelected,
+}: {
+  roomId: string;
+  selected: string | null;
+  setSelected: (driver: string) => void;
+}) {
   const { store, connection } = useLive();
   const sim = useSim();
   const open = useRooms().find((candidate) => candidate.roomId === roomId) ?? null;
@@ -105,10 +140,12 @@ function Room({ roomId }: { roomId: string }) {
     open?.isReplay === true ? replayIdOf(roomId) : null,
   );
 
-  const [selected, setSelected] = useState<string | null>(null);
-  if (selected === null && rows !== null && rows.length > 0) {
-    setSelected(firstDriver(rows));
-  }
+  const first = selected === null && rows !== null ? firstDriver(rows) : null;
+  useEffect(() => {
+    if (first !== null) {
+      setSelected(first);
+    }
+  }, [first, setSelected]);
 
   const telemetry = rows?.some((row) => row.driverKey === selected && row.tier === 'Self') === true;
   const followed = useMemo(

@@ -4,6 +4,7 @@ import type {
   LiveErrorMessage,
   LiveRoomSummary,
   LiveViewMessage,
+  RoomMovedMessage,
   SessionStateMessage,
   TowerSnapshotMessage,
 } from './contracts';
@@ -44,6 +45,7 @@ export class LiveStore {
   private clock: (RaceClock & { readonly at: number }) | null = null;
 
   private lastError: LiveErrorMessage | null = null;
+  private moved: RoomMovedMessage | null = null;
   private connected = false;
 
   // Keyed by driver so several expanded rows can be held at once. Replaced rather than mutated:
@@ -84,6 +86,8 @@ export class LiveStore {
   }
 
   getSessionState = (): SessionStateMessage | null => this.sessionState;
+  /** The last room that became part of another one. */
+  getMoved = (): RoomMovedMessage | null => this.moved;
   getLastError = (): LiveErrorMessage | null => this.lastError;
   getLapHistories = (): Readonly<Record<string, LapHistoryMessage>> => this.lapHistories;
   isConnected = (): boolean => this.connected;
@@ -137,6 +141,11 @@ export class LiveStore {
       case 'lapHistory':
         this.lapHistories = { ...this.lapHistories, [message.driverKey]: message };
         this.applyLapHistory(message);
+        this.emit();
+        break;
+
+      case 'roomMoved':
+        this.moved = message;
         this.emit();
         break;
 

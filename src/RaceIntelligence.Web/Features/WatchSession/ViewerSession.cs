@@ -209,8 +209,17 @@ public sealed class ViewerSession(
             }
         });
 
-        void SayUnknown() => viewer.Queue.OfferError(new LiveErrorMessage(
-            LiveErrorCodes.UnknownRoom, "That session is no longer live."));
+        void SayUnknown()
+        {
+            if (rooms.MovedTo(roomId) is { } movedTo)
+            {
+                viewer.Queue.OfferRoomMoved(new RoomMovedMessage(roomId, movedTo));
+                return;
+            }
+
+            viewer.Queue.OfferError(new LiveErrorMessage(
+                LiveErrorCodes.UnknownRoom, "That session is no longer live."));
+        }
     }
 
     private void FocusDriver(LiveViewer viewer, string driverKey)

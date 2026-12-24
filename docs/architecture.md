@@ -119,6 +119,14 @@ hub *selected*, not from whichever frame arrived, and records idempotently by la
 what keeps it correct when the selection switches between two publishers mid-race: a snapshot from a
 client a lap behind reports a lap already recorded and produces nothing.
 
+**Who is in the same room is worked out from what they see.** A game may not say which server it is on, and
+two servers can be on the same track. So every collector gets a room of its own, and once a second the hub
+compares the rooms on the same track (`SessionMatcher`). Two become one when each driver is among the
+other's cars, those cars are in the same places and the same time is left. When it isn't certain they stay
+apart, because a wrong match would mix two races. Viewers of the room that goes are sent to the one that
+stays, with the driver they had chosen, and its old address leads there too. The hub's log says what it saw
+of every two collectors.
+
 **A room has its own clock**, and laps and gaps are timed by it. Each game counts from its own start, so
 the hub adds up the time that passes in the game it takes the timing from, and carries on from there when
 another collector takes over. That is right over an uneven connection, while a game is paused and in a

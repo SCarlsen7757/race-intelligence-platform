@@ -68,16 +68,11 @@ public sealed record LiveHello(
     [property: Key(6)] Guid? ReplayId = null) : LivePublisherMessage;
 
 /// <summary>
-/// Announces the session this client is now publishing, and the room it believes it belongs to.
+/// Announces the session this client is now publishing.
 /// </summary>
 /// <remarks>
-/// Sent when a session starts and whenever the roster changes enough to move the fingerprint. The
-/// hub uses <paramref name="TrackName"/>, <paramref name="LayoutName"/>,
-/// <paramref name="SessionType"/> and <paramref name="SessionIteration"/> — the same tuple the
-/// RaceRoom connector already uses to identify a session — plus <paramref name="GameKey"/> as a
-/// room key, then confirms it against <paramref name="RosterFingerprint"/> before merging two
-/// clients. The key alone is not enough: two people qualifying at the same track at the same time
-/// in different servers produce identical keys and completely different rosters.
+/// The simulator doesn't say which server it is on. The hub finds out who is in the same session by comparing
+/// what the clients see. See <see cref="RaceIntelligence.Core.Sessions.SessionMatcher"/>.
 /// </remarks>
 /// <param name="SessionId">The publishing client's own id for this session. Not shared between clients.</param>
 /// <param name="GameKey">Which simulator produced it.</param>
@@ -96,7 +91,7 @@ public sealed record LiveHello(
 /// a race reported as qualifying — and is why this is spelled out rather than left to the type.
 /// </para>
 /// </param>
-/// <param name="SessionIteration">Which session of this type it is (first qualifying, second, ...).</param>
+/// <param name="SessionIteration">Which session of this type it is (first qualifying, second, ...), or null when unknown.</param>
 /// <param name="StartedAtUtc">When the client observed the session start.</param>
 /// <param name="PlayerName">The local driver's display name.</param>
 /// <param name="LocalSimDriverId">
@@ -115,11 +110,6 @@ public sealed record LiveHello(
 /// looking healthy.
 /// </para>
 /// </param>
-/// <param name="RosterFingerprint">
-/// A stable hash of the sorted driver identities this client can see. Two clients in the same
-/// server produce the same fingerprint; a key collision between different servers does not.
-/// </param>
-/// <param name="RosterSize">How many cars went into <paramref name="RosterFingerprint"/>, so the hub can weigh a partial overlap.</param>
 [MessagePackObject]
 public sealed record LiveSessionFrame(
     [property: Key(0)] Guid SessionId,
@@ -128,13 +118,11 @@ public sealed record LiveSessionFrame(
     [property: Key(3)] string LayoutName,
     [property: Key(4)] float? LayoutLengthMeters,
     [property: Key(5)] int SessionType,
-    [property: Key(6)] int SessionIteration,
+    [property: Key(6)] int? SessionIteration,
     [property: Key(7)] DateTimeOffset StartedAtUtc,
     [property: Key(8)] string? PlayerName,
     [property: Key(9)] string? LocalSimDriverId,
-    [property: Key(10)] string RosterFingerprint,
-    [property: Key(11)] int RosterSize,
-    [property: Key(12)] int? LocalSlotId) : LivePublisherMessage;
+    [property: Key(10)] int? LocalSlotId) : LivePublisherMessage;
 
 /// <summary>
 /// A snapshot of every car this client can see — the observed, scoring-granularity view.
@@ -153,6 +141,7 @@ public sealed record LiveSessionFrame(
 /// report one. Rides the standings frame rather than the session announcement because its status
 /// changes as the race runs, and this is the message that repeats.
 /// </param>
+/// <param name="SecondsRemaining">Until the session's time runs out, or <see langword="null"/> when it has none.</param>
 [MessagePackObject]
 public sealed record LiveStandingsFrame(
     [property: Key(0)] Guid SessionId,
@@ -162,7 +151,8 @@ public sealed record LiveStandingsFrame(
     [property: Key(4)] IReadOnlyList<LiveDriverDto> Drivers,
     [property: Key(5)] LivePitWindowDto? PitWindow = null,
     [property: Key(6)] LiveRaceLengthDto? RaceLength = null,
-    [property: Key(7)] IReadOnlyList<LiveTrackSectorDto>? Sectors = null) : LivePublisherMessage;
+    [property: Key(7)] IReadOnlyList<LiveTrackSectorDto>? Sectors = null,
+    [property: Key(8)] double? SecondsRemaining = null) : LivePublisherMessage;
 
 /// <summary>One sector of the track, on the wire. See <see cref="RaceIntelligence.Core.Sessions.TrackSector"/>.</summary>
 [MessagePackObject]

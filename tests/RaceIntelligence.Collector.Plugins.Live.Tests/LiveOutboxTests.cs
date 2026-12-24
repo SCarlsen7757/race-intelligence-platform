@@ -42,12 +42,10 @@ public sealed class LiveOutboxTests
         var outbox = CreateOutbox();
         var session = Session();
 
-        outbox.PublishSessionStarted(session, "fingerprint", rosterSize: 3);
+        outbox.PublishSessionStarted(session);
 
         var frame = outbox.TryRead().ShouldBeOfType<LiveSessionFrame>();
         frame.SessionId.ShouldBe(session.SessionId);
-        frame.RosterFingerprint.ShouldBe("fingerprint");
-        frame.RosterSize.ShouldBe(3);
     }
 
     /// <summary>
@@ -123,9 +121,9 @@ public sealed class LiveOutboxTests
         var first = Guid.NewGuid();
         var second = Guid.NewGuid();
 
-        outbox.PublishSessionStarted(Session(first), "a", 1);
+        outbox.PublishSessionStarted(Session(first));
         outbox.PublishSessionEnded(first, reason: null);
-        outbox.PublishSessionStarted(Session(second), "b", 2);
+        outbox.PublishSessionStarted(Session(second));
 
         outbox.TryRead().ShouldBeOfType<LiveGoodbye>().SessionId.ShouldBe(first);
         outbox.TryRead().ShouldBeOfType<LiveSessionFrame>().SessionId.ShouldBe(second);
@@ -144,7 +142,7 @@ public sealed class LiveOutboxTests
 
         outbox.PublishCar(Car(LiveRate.Fast));
         outbox.PublishStandings(Standings(sessionId, driverCount: 2));
-        outbox.PublishSessionStarted(Session(sessionId), "a", 2);
+        outbox.PublishSessionStarted(Session(sessionId));
 
         outbox.TryRead().ShouldBeOfType<LiveSessionFrame>();
     }
@@ -198,7 +196,7 @@ public sealed class LiveOutboxTests
         var outbox = CreateOutbox();
         var sessionId = Guid.NewGuid();
 
-        outbox.PublishSessionStarted(Session(sessionId), "a", 2);
+        outbox.PublishSessionStarted(Session(sessionId));
         outbox.TryRead().ShouldBeOfType<LiveSessionFrame>();
 
         outbox.PublishStandings(Standings(sessionId, driverCount: 2));
@@ -221,7 +219,7 @@ public sealed class LiveOutboxTests
         var outbox = CreateOutbox();
         var sessionId = Guid.NewGuid();
 
-        outbox.PublishSessionStarted(Session(sessionId), "a", 2);
+        outbox.PublishSessionStarted(Session(sessionId));
         outbox.TryRead().ShouldBeOfType<LiveSessionFrame>();
 
         // Delivered once, and not repeated — a connection that already has it is not told twice.
@@ -242,7 +240,7 @@ public sealed class LiveOutboxTests
         var outbox = CreateOutbox();
         var sessionId = Guid.NewGuid();
 
-        outbox.PublishSessionStarted(Session(sessionId), "a", 2);
+        outbox.PublishSessionStarted(Session(sessionId));
         outbox.PublishSessionEnded(sessionId, reason: null);
         outbox.TryRead().ShouldBeOfType<LiveGoodbye>();
 
@@ -256,7 +254,7 @@ public sealed class LiveOutboxTests
         var outbox = CreateOutbox();
         var sessionId = Guid.NewGuid();
 
-        outbox.PublishSessionStarted(Session(sessionId), "a", 2);
+        outbox.PublishSessionStarted(Session(sessionId));
         outbox.PublishSessionEnded(sessionId, reason: null);
 
         outbox.CurrentSession.ShouldBeNull();
@@ -274,8 +272,8 @@ public sealed class LiveOutboxTests
         var previous = Guid.NewGuid();
         var current = Guid.NewGuid();
 
-        outbox.PublishSessionStarted(Session(previous), "a", 2);
-        outbox.PublishSessionStarted(Session(current), "b", 2);
+        outbox.PublishSessionStarted(Session(previous));
+        outbox.PublishSessionStarted(Session(current));
         outbox.PublishSessionEnded(previous, reason: null);
 
         outbox.CurrentSession.ShouldNotBeNull();
@@ -291,7 +289,7 @@ public sealed class LiveOutboxTests
         var pending = outbox.ReadAsync(cancellationToken);
         pending.IsCompleted.ShouldBeFalse("nothing has been published yet.");
 
-        outbox.PublishSessionStarted(Session(), "a", 1);
+        outbox.PublishSessionStarted(Session());
 
         (await pending).ShouldBeOfType<LiveSessionFrame>();
     }
@@ -321,7 +319,7 @@ public sealed class LiveOutboxTests
         // Far more than the control channel's capacity, with nothing draining it.
         for (int i = 0; i < 10_000; i++)
         {
-            outbox.PublishSessionStarted(Session(sessionId), "a", 1);
+            outbox.PublishSessionStarted(Session(sessionId));
             outbox.PublishStandings(Standings(sessionId, driverCount: 2));
             outbox.PublishCar(Car(LiveRate.Fast));
         }
