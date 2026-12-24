@@ -1,3 +1,4 @@
+using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.RaceRoom.Telemetry;
 using Shouldly;
 
@@ -63,6 +64,8 @@ public sealed class RealismTests
             race.Advance();
             foreach (var car in race.Cars)
             {
+                car.Suspension.ShouldBeInRange(0.5, 1);
+                (car.PitLane is PitLaneState.Stopped && car.Speed > 0).ShouldBeFalse("it serves the car before it stands");
                 var along = (car.Speed - before[car.Slot]) / Race.Step;
                 var side = car.Speed * car.Speed * Circuit.Instance.PointAt(car.Distance).Curvature;
                 var tyres = along + (along < 0 ? car.Model.Drag(before[car.Slot]) : 0);
@@ -96,9 +99,9 @@ public sealed class RealismTests
             }
         }
 
-        // Not a lap with a spin, which would hide everything else.
-        var steady = samples.GroupBy(sample => sample.LapNumber).Where(lap => lap.Min(sample => sample.Speed) > 5).Take(8).ToList();
-        steady.Count.ShouldBeGreaterThan(5);
+        // Not a lap with a spin, which would hide everything else, and not the one after the finish.
+        var steady = samples.GroupBy(sample => sample.LapNumber).Where(lap => lap.Key <= car.CompletedLaps && lap.Min(sample => sample.Speed) > 5).Take(8).ToList();
+        steady.Count.ShouldBe(8);
         return [.. steady.SelectMany(lap => lap)];
     }
 

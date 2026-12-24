@@ -225,8 +225,8 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
             BatteryStateOfChargePercent = _model.Battery is { } battery ? (float)(_charge / battery * 100) : null,
             VirtualEnergyLeftMj = EnergyIn(car.Fuel), VirtualEnergyCapacityMj = EnergyIn(_model.Tank), VirtualEnergyPerLapMj = EnergyIn(MostBurntInALap),
 
-            AbsSetting = _model.HasAbs ? (short)4 : null, AbsActive = _model.HasAbs ? car.Slides && car.Brake > 0 && speed > 3 : null,
-            TractionControlSetting = 4, TractionControlActive = car.Slides && car.Throttle > 0,
+            AbsSetting = _model.HasAbs ? (short)4 : null, AbsActive = _model.HasAbs ? car.Locks && speed > 3 : null,
+            TractionControlSetting = 4, TractionControlActive = car.SpinsWheels,
             TractionControlPercent = 75, ControlType = 0,
 
             PushToPassAvailable = 0, PushToPassEngaged = 0, PushToPassAmountLeft = 0,

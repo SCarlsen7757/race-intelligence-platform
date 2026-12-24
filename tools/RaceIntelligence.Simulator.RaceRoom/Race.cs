@@ -35,8 +35,9 @@ internal sealed class RaceCar
     public double Throttle { get; set; }
     public double Brake { get; set; }
 
-    /// <summary>The driver asks more of the tyres than they hold.</summary>
-    public bool Slides { get; set; }
+    /// <summary>The driver asks more of the tyres than they hold, with the brake and with the throttle.</summary>
+    public bool Locks { get; set; }
+    public bool SpinsWheels { get; set; }
 
     /// <summary>The share of the possible speed that the driver now goes for.</summary>
     public double Factor { get; set; }
@@ -250,7 +251,8 @@ internal sealed class Race
         {
             if (car.StandsUntil > Time && !car.Retired)
             {
-                _yellowUntil[car.Sector - 1] = car.StandsUntil.Value + YellowAfter;
+                // It may still roll into the next sector.
+                _yellowUntil[car.Sector - 1] = Time + YellowAfter;
             }
         }
     }
@@ -284,8 +286,8 @@ internal sealed class Race
         car.Retired |= car.StandsForGood && car.StandsUntil < Time;
         if (car.Retired || car.StandsUntil > Time)
         {
-            (car.Throttle, car.Brake, car.Slides) = (0, 1, car.Speed > 0);
-            Roll(car, -Math.Min(car.Speed / Step, 0.8 * car.Model.TyreHold(car.Speed)));
+            (car.Throttle, car.Brake, car.Locks, car.SpinsWheels) = (0, 1, car.Speed > 0, false);
+            Roll(car, -Math.Min(car.Speed / Step, Left(car, 1)));
             return;
         }
 
@@ -299,7 +301,7 @@ internal sealed class Race
             var at = Math.Max(-0.8 * car.Model.TyreHold(car.Speed), pull) + car.Model.Drag(car.Speed);
             car.Throttle = Towards(car.Throttle, Math.Clamp(at / car.Model.EnginePull(car.Speed), 0, 1), 12);
             car.Brake = Towards(car.Brake, car.Speed < 0.1 ? 1 : Math.Clamp(-at / car.Model.FullBrake, 0, 1), 12);
-            car.Slides = false;
+            (car.Locks, car.SpinsWheels) = (false, false);
             Roll(car, at - car.Model.Drag(car.Speed));
             return;
         }
@@ -308,7 +310,7 @@ internal sealed class Race
         var left = Left(car, 1);
         var drive = Time < car.ShiftsUntil ? 0 : car.Throttle * car.Model.EnginePull(car.Speed);
         var brake = car.Brake * car.Model.FullBrake;
-        car.Slides = drive > left + 0.1 || brake > left + 0.1;
+        (car.Locks, car.SpinsWheels) = (brake > left + 0.1, drive > left + 0.1);
         // The engine slows the car down when nothing is pressed.
         var engine = car.Throttle < 0.02 ? 0.8 : 0;
         Roll(car, Math.Min(drive, left) - Math.Min(brake + engine, left) - car.Model.Drag(car.Speed));
@@ -488,7 +490,7 @@ internal sealed class Race
 
             car.PitLane = PitLaneState.Exiting;
         }
-        else if (place * _circuit.Length < PitBox * _circuit.Length - 0.2)
+        else if (place * _circuit.Length < PitBox * _circuit.Length - 0.2 || car.Speed > 0)
         {
             car.PitLane = PitLaneState.Entering;
         }
@@ -503,7 +505,7 @@ internal sealed class Race
     {
         PitLaneState.Stopped => 0,
         PitLaneState.Entering when car.CompletedLaps == car.NextStop?.AfterLap =>
-            Math.Min(PitSpeed, Math.Max(0.5, Stopping((PitBox - car.Place) * _circuit.Length, 0))),
+            (PitBox - car.Place) * _circuit.Length is > 0.2 and var metres ? Math.Min(PitSpeed, Math.Max(0.5, Stopping(metres, 0))) : 0,
         _ => PitSpeed,
     };
 
@@ -557,7 +559,7 @@ internal sealed class Race
         car.LapSpoiled = true;
         car.Cuts++;
         // Kerbs and grass are rough.
-        car.Suspension = Math.Max(0.5, car.Suspension - 0.05 * drive.Loss);
+        car.Suspension = Math.Max(0.5, car.Suspension - 0.05 * Math.Max(0, drive.Loss));
         if (drive.Mistake is Mistake.Spin)
         {
             car.Spins++;
