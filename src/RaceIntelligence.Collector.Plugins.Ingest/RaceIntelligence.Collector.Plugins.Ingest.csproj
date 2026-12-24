@@ -2,6 +2,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="RaceIntelligence.Collector.Plugins.Ingest.Tests" />
+    <InternalsVisibleTo Include="RaceIntelligence.Simulator.RaceRoom" />
+    <InternalsVisibleTo Include="RaceIntelligence.Simulator.RaceRoom.Tests" />
   </ItemGroup>
 
   <ItemGroup>

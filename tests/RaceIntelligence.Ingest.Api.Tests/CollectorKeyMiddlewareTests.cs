@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Core.Telemetry;
 using RaceIntelligence.Identity.Client;
@@ -51,13 +52,14 @@ public sealed class CollectorKeyMiddlewareTests
         response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
     }
 
-    private static async Task<WebApplication> StartAsync(bool withKeys)
+    internal static async Task<WebApplication> StartAsync(bool withKeys, bool allowSimulated = false)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Configuration["Ingest:GameKey"] = "raceroom";
+        builder.Configuration["Ingest:AllowSimulated"] = allowSimulated ? "true" : null;
         builder.Services.AddSingleton<ICollectorKeys, FakeKeys>();
-        builder.Services.AddSingleton<ISessionWriter>(_ => throw new NotSupportedException());
+        builder.Services.AddSingleton<ISessionWriter, NoSessions>();
         builder.Services.AddSingleton<ILapWriter>(_ => throw new NotSupportedException());
         builder.Services.AddSingleton<ITelemetryWriter<Sample>>(_ => throw new NotSupportedException());
         var app = builder.Build();
@@ -79,6 +81,16 @@ public sealed class CollectorKeyMiddlewareTests
             "unavailable" => new KeyCheckUnavailable(),
             _ => new KeyAllowed(new(Guid.NewGuid(), Guid.NewGuid(), "Driver", "Test", [key ?? ""], [])),
         });
+    }
+
+    private sealed class NoSessions : ISessionWriter
+    {
+        public Task<CreateSessionResult> CreateAsync(SessionInfo session, int schemaVersion, SessionUploader uploader, CancellationToken ct) =>
+            Task.FromResult<CreateSessionResult>(new SessionCreated());
+
+        public Task<Guid?> FindUploaderAsync(Guid sessionId, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<bool> UpdateAsync(Guid sessionId, SessionUpdate update, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed record Sample(Guid SessionId, long SequenceNumber, DateTimeOffset Timestamp) : ITelemetrySample;

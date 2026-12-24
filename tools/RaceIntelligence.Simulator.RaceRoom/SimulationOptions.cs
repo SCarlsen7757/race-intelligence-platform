@@ -4,7 +4,7 @@ using Microsoft.Extensions.Configuration;
 namespace RaceIntelligence.Simulator.RaceRoom;
 
 /// <summary>What the race on the command line should be like. Anything else there goes to the collector.</summary>
-internal sealed record SimulationOptions : IValidatableObject
+internal record SimulationOptions : IValidatableObject
 {
     /// <summary>How long the race lasts, in the game's own time.</summary>
     [Range(1, 240)]
@@ -47,7 +47,7 @@ internal sealed record SimulationOptions : IValidatableObject
     /// <summary>The slot of the car that sends its telemetry.</summary>
     public int Driver => RaceRoom.Field.Find(Field, Drive)?.Slot ?? throw new InvalidOperationException($"There is no '{Drive}' in the race.");
 
-    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    public virtual IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (!RaceRoom.Field.TryParse(Cars, out var cars, out var error))
         {
@@ -61,9 +61,12 @@ internal sealed record SimulationOptions : IValidatableObject
         }
     }
 
-    public static SimulationOptions From(string[] args)
+    public static SimulationOptions From(string[] args) => From<SimulationOptions>(args);
+
+    protected static T From<T>(string[] args)
+        where T : SimulationOptions, new()
     {
-        var options = new ConfigurationBuilder().AddCommandLine(args).Build().Get<SimulationOptions>() ?? new();
+        var options = new ConfigurationBuilder().AddCommandLine(args).Build().Get<T>() ?? new();
         Validator.ValidateObject(options, new ValidationContext(options), validateAllProperties: true);
         return options;
     }

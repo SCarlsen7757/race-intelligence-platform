@@ -1,6 +1,8 @@
 using RaceIntelligence.Collector.Abstractions.Buffering;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
+using RaceIntelligence.Ingest.Contracts;
+using RaceIntelligence.Ingest.Contracts.Telemetry;
 
 namespace RaceIntelligence.Collector.Plugins.Ingest;
 
@@ -16,6 +18,12 @@ internal sealed class TimingRecorder(SessionInfo session)
     private double? _last;
     private int _next;
     private SessionStandings? _skipped;
+
+    public static TimingBatchRequest ToRequest(Guid sessionId, IReadOnlyCollection<SessionTiming> timing) => new(
+        SchemaVersion.Current,
+        sessionId,
+        [.. timing.SelectMany(part => part.Entries).DistinctBy(entry => entry.EntryNumber)],
+        [.. timing.Select(part => part.Snapshot)]);
 
     /// <summary>Null when it is too soon after the last one.</summary>
     public SessionTiming? Add(SessionStandings standings)

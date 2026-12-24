@@ -1,5 +1,6 @@
 using RaceIntelligence.Core.Telemetry;
 using RaceIntelligence.Ingest.Api.Auth;
+using RaceIntelligence.Ingest.Api.Features.AcceptsSimulated;
 using RaceIntelligence.Ingest.Api.Features.CreateSession;
 using RaceIntelligence.Ingest.Api.Features.RecordLap;
 using RaceIntelligence.Ingest.Api.Features.UpdateSession;
@@ -17,6 +18,7 @@ public static class IngestFeatures
         ArgumentNullException.ThrowIfNull(app);
         var group = app.MapGroup("/api/v1/sessions").WithMetadata(new CollectorKeyRequired());
         group.MapCreateSession();
+        app.MapGroup("").WithMetadata(new CollectorKeyRequired()).MapAcceptsSimulated();
 
         var session = group.MapGroup("/{id:guid}").AddEndpointFilter<OwnSessionFilter>();
         session.MapUpdateSession();

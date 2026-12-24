@@ -269,11 +269,7 @@ public sealed class TelemetryUploadService<TSample>(
 
     private async Task SendTimingAsync(Guid id, CancellationToken ct)
     {
-        var request = new TimingBatchRequest(
-            SchemaVersion.Current,
-            id,
-            [.. _timing.SelectMany(timing => timing.Entries).DistinctBy(entry => entry.EntryNumber)],
-            [.. _timing.Select(timing => timing.Snapshot)]);
+        var request = TimingRecorder.ToRequest(id, _timing);
 
         // The samples have just been stored, so an error here is about the timing. Waiting for it would
         // hold up the samples, so it is tried again after the next ones instead.

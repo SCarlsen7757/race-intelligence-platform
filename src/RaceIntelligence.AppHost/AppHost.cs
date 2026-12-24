@@ -76,7 +76,9 @@ var ingestApi = builder.AddDotnetProject("ingest-api", "../RaceIntelligence.Inge
     // Which simulator this database holds. One per simulator now (ADR 0001), so the ingest API
     // refuses a session claiming any other — and refuses to start at all without this, because an
     // ingest API that accepts anything is the silent mixing the split exists to prevent.
-    .WithEnvironment("Ingest__GameKey", "raceroom");
+    .WithEnvironment("Ingest__GameKey", "raceroom")
+    // Its database is for development, so it may hold races that nobody has driven.
+    .WithEnvironment("Ingest__AllowSimulated", "true");
 
 // RaceRoom's read API: the same database as the ingest API above, reached read-only.
 //

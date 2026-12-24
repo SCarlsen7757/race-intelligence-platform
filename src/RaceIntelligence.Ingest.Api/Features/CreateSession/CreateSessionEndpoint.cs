@@ -45,6 +45,11 @@ internal static class CreateSessionEndpoint
             return WrongSimulator(expectedGameKey, gameVersion?.GameKey);
         }
 
+        if (SimulatedSessions.IsSimulated(gameVersion.ConnectorVersion) && !configuration.AllowsSimulated())
+        {
+            return ProblemResults.SimulatedNotAccepted();
+        }
+
         var session = SessionContractMapper.ToSessionInfo(request);
         var driver = context.GetCollector();
         var uploader = new SessionUploader(

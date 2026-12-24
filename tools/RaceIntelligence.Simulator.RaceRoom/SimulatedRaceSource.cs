@@ -1,9 +1,7 @@
 using System.Runtime.CompilerServices;
-using System.Text.Json;
 using RaceIntelligence.Collector.Abstractions.Telemetry;
 using RaceIntelligence.Core.Capabilities;
 using RaceIntelligence.Core.Games;
-using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.RaceRoom.Telemetry;
 
 namespace RaceIntelligence.Simulator.RaceRoom;
@@ -17,13 +15,7 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
     // A race that began longer ago than this after its end is over for certain.
     private const double LongestLastLap = 900;
 
-    public GameVersionIdentity? Version { get; } = new()
-    {
-        Game = RaceRoomGame.Identity,
-        ApiVersionMajor = 3,
-        ApiVersionMinor = 5,
-        ConnectorVersion = "simulator",
-    };
+    public GameVersionIdentity? Version => DriverView.Version;
 
     public SimCapabilities Capabilities => RaceRoomGame.Capabilities;
 
@@ -34,9 +26,8 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
     public async IAsyncEnumerable<TelemetryEvent<RaceRoomReading>> ReadAllAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        var (race, me, telemetry) = Grid();
-        var session = Describe(me);
-        var start = session.StartedAtUtc;
+        var start = options.Start?.ToUniversalTime() ?? clock.GetUtcNow();
+        var (race, me) = Grid();
         var origin = start;
         // Somebody who joins later has not seen what happened before.
         var over = Due() > race.Seconds + LongestLastLap;
@@ -44,24 +35,22 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
         {
             cancellationToken.ThrowIfCancellationRequested();
             race.Advance();
-            telemetry.Advance();
+            me.Advance();
             over = race.Over;
         }
 
         if (over)
         {
             // Nobody can join it any more, so this drives it once more.
-            (race, me, telemetry) = Grid();
+            (race, me) = Grid();
             origin = clock.GetUtcNow();
         }
 
         State = ConnectionState.InSession;
-        var joined = start + TimeSpan.FromSeconds(race.Time);
-        yield return new ConnectionStateChanged { OccurredAtUtc = joined, State = State };
-        yield return new SessionStarted { OccurredAtUtc = joined, Session = session };
+        me.Join();
+        yield return new ConnectionStateChanged { OccurredAtUtc = me.Now, State = State };
+        yield return new SessionStarted { OccurredAtUtc = me.Now, Session = me.Session };
 
-        var laps = me.CompletedLaps;
-        var samples = 0;
         var nextStandings = race.Time;
         double? overAt = null;
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(16), clock);
@@ -71,148 +60,38 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
             while (race.Time < due)
             {
                 race.Advance();
-                telemetry.Advance();
-                // The moment that it happens in the race, which runs ahead of the clock on the wall when it is sped up.
-                var at = start + TimeSpan.FromSeconds(race.Time);
-                yield return new TelemetrySampleReceived<RaceRoomReading>
-                {
-                    OccurredAtUtc = at,
-                    Sample = new RaceRoomReading(
-                        telemetry.ToSample(session.SessionId, at, options.Clock + race.Time),
-                        samples++ == 0 ? telemetry.Windows : null)
-                    {
-                        Clock = new SessionClock((float)race.SecondsLeft, ExtraLap: false),
-                    },
-                };
+                me.Advance();
+                var at = me.Now;
+                yield return new TelemetrySampleReceived<RaceRoomReading> { OccurredAtUtc = at, Sample = me.Sample() };
                 // After the first sample of the new lap, as the connector does it.
-                if (me.CompletedLaps > laps)
+                if (me.NextLap() is { } lap)
                 {
-                    laps = me.CompletedLaps;
-                    yield return new LapCompleted { OccurredAtUtc = at, Lap = Describe(me, session.SessionId, telemetry.MostBurntInALap) };
+                    yield return new LapCompleted { OccurredAtUtc = at, Lap = lap };
                 }
 
                 if (race.Time >= nextStandings)
                 {
                     nextStandings += standingsInterval > TimeSpan.Zero ? standingsInterval.TotalSeconds : 0.1;
-                    yield return new StandingsUpdated { OccurredAtUtc = at, Standings = Standings(race, me, session.SessionId, at) };
+                    yield return new StandingsUpdated { OccurredAtUtc = at, Standings = me.Standings() };
                 }
 
                 overAt ??= race.Over ? race.Time : null;
                 if (race.Time > overAt + SecondsAfterTheFinish)
                 {
                     State = ConnectionState.Connected;
-                    yield return new SessionEnded { OccurredAtUtc = at, SessionId = session.SessionId };
+                    yield return new SessionEnded { OccurredAtUtc = at, SessionId = me.Session.SessionId };
                     yield return new ConnectionStateChanged { OccurredAtUtc = at, State = State, Reason = "the race is over" };
                     yield break;
                 }
             }
         }
 
-        (Race, RaceCar, CarTelemetry) Grid()
+        (Race, DriverView) Grid()
         {
             var grid = new Race(RacePlan.For(options));
-            var own = grid.Cars[options.Driver];
-            return (grid, own, new CarTelemetry(grid, own));
+            return (grid, new DriverView(options, grid, options.Driver, Guid.CreateVersion7(), start));
         }
 
         double Due() => (clock.GetUtcNow() - origin).TotalSeconds * options.Speed;
     }
-
-    private SessionInfo Describe(RaceCar me) => new()
-    {
-        SessionId = Guid.CreateVersion7(),
-        GameVersion = Version!,
-        Capabilities = Capabilities,
-        TrackName = "Simulated Circuit",
-        LayoutName = "Grand Prix",
-        LayoutLengthMeters = (float)Circuit.Instance.Length,
-        // The game's own number, as the connector passes it on.
-        SessionType = (SessionType)options.Session,
-        StartedAtUtc = options.Start?.ToUniversalTime() ?? clock.GetUtcNow(),
-        PlayerName = me.Name,
-        SimDriverId = AccountOf(me),
-        SimSlotId = me.Slot,
-        CarName = me.Model.Name,
-        CarClassName = me.Class.Name,
-        SimCarId = me.Model.Id,
-        SimCarClassId = me.Class.Id,
-        Details = JsonSerializer.SerializeToElement(new RaceRoomSessionDetails
-        {
-            FuelUsageRate = 1,
-            TyreWearRate = 1,
-            SessionIteration = 1,
-            SessionLengthFormat = 0,
-            SessionTimeDurationSeconds = (float)(options.Minutes * 60),
-            MaxIncidentPoints = CarTelemetry.IncidentPointsAllowed,
-            ControlType = 0,
-            Vehicle = new RaceRoomVehicleDetails { CarNumber = me.Slot + 1, SlotId = me.Slot, EngineType = me.Model.Battery is null ? 0 : 2 },
-        }, JsonSerializerOptions.Web),
-    };
-
-    private static LapInfo Describe(RaceCar me, Guid sessionId, double burnt) => new()
-    {
-        SessionId = sessionId,
-        LapNumber = me.CompletedLaps,
-        LapTime = me.PreviousLap,
-        IsValid = me.PreviousLapCounts,
-        Details = RaceRoomDetails.ToJson(new RaceRoomLapDetails((float)burnt)),
-    };
-
-    private SessionStandings Standings(Race race, RaceCar me, Guid sessionId, DateTimeOffset at)
-    {
-        var order = race.Order(me);
-        var yellow = race.Yellow;
-        return new SessionStandings
-        {
-            SessionId = sessionId,
-            CapturedAtUtc = at,
-            SimulationTime = options.Clock + race.Time,
-            SecondsRemaining = race.SecondsLeft,
-            LocalSimDriverId = AccountOf(me),
-            RaceLength = new RaceLength { DurationSeconds = race.Seconds, Unit = RaceLengthUnit.Time },
-            PitWindow = race.PitWindowOf(me),
-            Sectors =
-            [
-                new TrackSector { Start = 0, Yellow = yellow[0] },
-                new TrackSector { Start = (float)Circuit.SectorTwo, Yellow = yellow[1] },
-                new TrackSector { Start = (float)Circuit.SectorThree, Yellow = yellow[2] },
-            ],
-            Drivers = [.. order.Select((car, place) => Standing(race, order, car, place))],
-        };
-    }
-
-    private static DriverStanding Standing(Race race, IReadOnlyList<RaceCar> order, RaceCar car, int place) => new()
-    {
-        SimDriverId = AccountOf(car),
-        SlotId = car.Slot,
-        DisplayName = car.Name,
-        CarNumber = car.Slot + 1,
-        SimCarId = car.Model.Id,
-        SimCarClassId = car.Class.Id,
-        Position = place + 1,
-        PositionInClass = 1 + order.Take(place).Count(other => other.Class == car.Class),
-        CompletedLaps = car.CompletedLaps,
-        TrackPositionFraction = (float)car.Place,
-        Sector = car.Sector,
-        CurrentLapTime = TimeSpan.FromSeconds(race.Time - car.LapStartedAt),
-        PreviousLapTime = car.PreviousLap,
-        BestLapTime = car.BestLap,
-        CurrentLapValid = car.LapCounts,
-        CurrentSectorTimes = [.. car.Splits],
-        PreviousSectorTimes = [.. car.PreviousSplits],
-        BestSectorTimes = [.. car.BestSplits],
-        GapToCarAhead = place == 0 ? null : race.Gap(order[place - 1], car),
-        GapToCarBehind = place == order.Count - 1 ? null : race.Gap(car, order[place + 1]),
-        InPitLane = car.InPitLane,
-        PitLaneState = car.PitLane,
-        PitStopStatus = car.Stops > 0 ? PitStopStatus.Served : PitStopStatus.FourTyresUnserved,
-        PitStopCount = car.Stops,
-        PenaltyCount = car.Penalties,
-        FinishStatus = car.Retired ? DriverFinishStatus.DidNotFinish
-            : car.FinishedAt is not null ? DriverFinishStatus.Finished
-            : DriverFinishStatus.None,
-    };
-
-    // Not a number, so it can never be somebody's real account.
-    private static string AccountOf(RaceCar car) => $"simulated-{car.Slot + 1}";
 }

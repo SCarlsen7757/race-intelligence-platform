@@ -18,6 +18,12 @@ internal static class ProblemResults
         title: "Invalid details",
         detail: $"'details' does not have the expected shape: {reason}");
 
+    /// <summary>403: nobody has driven the session, and this server only stores real ones.</summary>
+    public static IResult SimulatedNotAccepted() => Results.Problem(
+        statusCode: StatusCodes.Status403Forbidden,
+        title: "Simulated session",
+        detail: "This server does not store simulated sessions. A server for tests can allow them with 'Ingest:AllowSimulated'.");
+
     /// <summary>404: no session exists with the given id.</summary>
     public static IResult SessionNotFound(Guid id) => Results.Problem(
         statusCode: StatusCodes.Status404NotFound,

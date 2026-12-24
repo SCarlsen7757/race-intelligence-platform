@@ -1,0 +1,213 @@
+using System.ComponentModel.DataAnnotations;
+using System.Net;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using RaceIntelligence.Collector.Plugins.Ingest.Upload;
+using RaceIntelligence.Core.Telemetry;
+using RaceIntelligence.Ingest.Contracts;
+using RaceIntelligence.Ingest.Contracts.Telemetry;
+using Shouldly;
+
+namespace RaceIntelligence.Simulator.RaceRoom.Tests;
+
+public sealed class FillCommandTests
+{
+    private static readonly FillOptions Two = new() { Weekends = 2, Drivers = 2, Minutes = 2, Cars = "LMP2=3,LMGT3=4" };
+
+    [Fact]
+    public async Task A_second_run_sends_the_same_again()
+    {
+        var first = await StoreAsync(Two);
+        var second = await StoreAsync(Two);
+
+        first.Sessions.Count.ShouldBe(4);
+        first.Sessions.Keys.ShouldBe(second.Sessions.Keys);
+        foreach (var (id, session) in first.Sessions)
+        {
+            var again = second.Sessions[id];
+            session.Samples.ShouldBe(again.Samples);
+            session.Laps.ShouldBe(again.Laps);
+            session.Timing.ShouldBe(again.Timing);
+            session.Ended.ShouldBe(again.Ended);
+        }
+    }
+
+    [Fact]
+    public async Task Every_session_is_whole()
+    {
+        var server = await StoreAsync(Two);
+
+        foreach (var session in server.Sessions.Values)
+        {
+            session.Samples.Select(sample => sample.Number).ShouldBe(Enumerable.Range(0, session.Samples.Count).Select(number => (long)number));
+            session.Laps.ShouldBe(Enumerable.Range(1, session.Laps.Count));
+            session.Laps.ShouldNotBeEmpty();
+            session.Timing.Select(timing => timing.Number).ShouldBe(Enumerable.Range(0, session.Timing.Count));
+            session.Timing.Count.ShouldBeGreaterThan(session.Samples.Count / 40);
+            session.Ended.ShouldNotBeNull().ShouldBeGreaterThan(session.Start.AddMinutes(2));
+        }
+
+        server.Sessions.Values.GroupBy(session => session.Start).Select(race => race.Key)
+            .ShouldBe([Two.Start!.Value, Two.Start.Value.AddDays(7)]);
+        server.Sessions.Values.Select(session => session.Driver).Distinct().Count().ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Another_seed_or_date_gives_other_sessions()
+    {
+        var one = Two with { Weekends = 1 };
+        var ids = (await StoreAsync(one)).Sessions.Keys.ToHashSet();
+
+        (await StoreAsync(one with { Seed = 2 })).Sessions.Keys.ShouldAllBe(id => !ids.Contains(id));
+        (await StoreAsync(one with { Start = one.Start!.Value.AddDays(1) })).Sessions.Keys.ShouldAllBe(id => !ids.Contains(id));
+    }
+
+    [Fact]
+    public async Task It_stops_at_the_first_thing_that_is_not_stored()
+    {
+        var server = new FakeServer { FailsAfter = 3 };
+
+        await Should.ThrowAsync<HttpRequestException>(FillCommand.StoreAsync(Two, server, TextWriter.Null, TestContext.Current.CancellationToken));
+
+        server.Batches.ShouldBe(3);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.NoContent, true)]
+    [InlineData(HttpStatusCode.OK, false)]
+    [InlineData(HttpStatusCode.Unauthorized, false)]
+    [InlineData(HttpStatusCode.Forbidden, false)]
+    [InlineData(HttpStatusCode.NotFound, false)]
+    public async Task Only_a_clear_yes_from_the_server_is_a_yes(HttpStatusCode answer, bool allowed)
+    {
+        using var client = new HttpClient(new Answers(answer)) { BaseAddress = new Uri("http://server/") };
+        var asked = new PermissionToStore(client).AskAsync(TestContext.Current.CancellationToken);
+
+        if (allowed)
+        {
+            await asked;
+        }
+        else
+        {
+            (await Should.ThrowAsync<StoringRefusedException>(asked)).Message.ShouldContain("Nothing was sent");
+        }
+    }
+
+    /// <summary>A key and a race must not follow a redirect to a server that nobody chose.</summary>
+    [Fact]
+    public async Task A_redirect_is_not_followed()
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        await using var server = builder.Build();
+        var elsewhere = 0;
+        server.MapGet("/elsewhere", () =>
+        {
+            elsewhere++;
+            return Results.NoContent();
+        });
+        server.MapFallback(() => Results.Redirect("/elsewhere", preserveMethod: true));
+        await server.StartAsync(TestContext.Current.CancellationToken);
+
+        var host = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
+        host.Configuration["Collector:Ingest:BaseUrl"] = server.Urls.Single() + "/";
+        host.Configuration["Collector:Ingest:ApiKey"] = "key";
+        host.Services.AddSingleton(TimeProvider.System);
+        new SimulatedIngestPlugin().Register(host);
+        using var services = host.Build();
+
+        await Should.ThrowAsync<StoringRefusedException>(services.Services.GetRequiredService<PermissionToStore>().AskAsync(TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<HttpRequestException>(services.Services.GetRequiredService<IIngestClient>()
+            .UpdateSessionAsync(Guid.NewGuid(), new SessionUpdateRequest(SchemaVersion.Current, DateTimeOffset.UtcNow), TestContext.Current.CancellationToken));
+        elsewhere.ShouldBe(0);
+    }
+
+    [Fact]
+    public void The_command_line_has_its_own_defaults()
+    {
+        FillOptions.From([]).ShouldBe(new FillOptions());
+        FillOptions.From(["--weekends", "2", "--drivers", "4", "--cars", "LMP2=4"]).Slots.Order().ShouldBe([0, 1, 2, 3]);
+        Should.Throw<ValidationException>(() => FillOptions.From(["--drivers", "5", "--cars", "LMP2=4"])).Message.ShouldContain("4 cars");
+        Should.Throw<ValidationException>(() => FillOptions.From(["--weekends", "0"]));
+        Should.Throw<ValidationException>(() => FillOptions.From(["--start", "18:00"])).Message.ShouldContain("date");
+        FillOptions.From(["--start", "2025-06-01T12:00:00Z"]).Start.ShouldBe(new DateTimeOffset(2025, 6, 1, 12, 0, 0, TimeSpan.Zero));
+    }
+
+    private static async Task<FakeServer> StoreAsync(FillOptions options)
+    {
+        var server = new FakeServer();
+        await FillCommand.StoreAsync(options, server, TextWriter.Null, TestContext.Current.CancellationToken);
+        return server;
+    }
+
+    private sealed class Answers(HttpStatusCode status) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(status));
+    }
+
+    private sealed class Stored(DateTimeOffset start, string? driver)
+    {
+        public DateTimeOffset Start => start;
+
+        public string? Driver => driver;
+
+        public List<(long Number, DateTimeOffset At, float Speed)> Samples { get; } = [];
+
+        public List<int> Laps { get; } = [];
+
+        public List<(int Number, float? FirstCar)> Timing { get; } = [];
+
+        public DateTimeOffset? Ended { get; set; }
+    }
+
+    private sealed class FakeServer : IIngestClient
+    {
+        public Dictionary<Guid, Stored> Sessions { get; } = [];
+
+        public int FailsAfter { get; init; } = int.MaxValue;
+
+        public int Batches { get; private set; }
+
+        public Task CreateSessionAsync(SessionCreateRequest request, CancellationToken cancellationToken = default)
+        {
+            Sessions.Add(request.SessionId, new Stored(request.StartedAtUtc, request.SimDriverId));
+            return Task.CompletedTask;
+        }
+
+        public Task UpdateSessionAsync(Guid sessionId, SessionUpdateRequest request, CancellationToken cancellationToken = default)
+        {
+            Sessions[sessionId].Ended = request.EndedAtUtc;
+            return Task.CompletedTask;
+        }
+
+        public Task RecordLapAsync(Guid sessionId, LapCompletedRequest request, CancellationToken cancellationToken = default)
+        {
+            Sessions[sessionId].Laps.Add(request.LapNumber);
+            return Task.CompletedTask;
+        }
+
+        public Task<TelemetryBatchResponse> UploadTelemetryBatchAsync<TSample>(Guid sessionId, TelemetryBatchRequest<TSample> batch, CancellationToken cancellationToken = default)
+            where TSample : class, ITelemetrySample
+        {
+            if (Batches == FailsAfter)
+            {
+                throw new HttpRequestException("The server is gone.");
+            }
+
+            Batches++;
+            Sessions[sessionId].Samples.AddRange(batch.Samples.Cast<RaceIntelligence.RaceRoom.Telemetry.RaceRoomReading>()
+                .Select(reading => (reading.SequenceNumber, reading.Timestamp, reading.Sample.Speed)));
+            return Task.FromResult(new TelemetryBatchResponse(batch.Samples.Count, 0, 0));
+        }
+
+        public Task UploadTimingBatchAsync(Guid sessionId, TimingBatchRequest batch, CancellationToken cancellationToken = default)
+        {
+            Sessions[sessionId].Timing.AddRange(batch.Snapshots.Select(snapshot => (snapshot.SnapshotNumber, snapshot.Cars[0].TrackPositionFraction)));
+            return Task.CompletedTask;
+        }
+    }
+}
