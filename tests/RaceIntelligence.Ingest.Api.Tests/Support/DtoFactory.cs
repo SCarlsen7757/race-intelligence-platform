@@ -24,12 +24,12 @@ internal static class DtoFactory
 
     /// <summary>
     /// The simulator this ingest API is configured for, matching <c>Ingest__GameKey</c> in the
-    /// AppHost. A session claiming anything else is refused — see <c>CreateSessionEndpoint</c>.
+    /// AppHost. A session claiming anything else is refused — see <c>CreateRecordingEndpoint</c>.
     /// </summary>
     public const string GameKey = "raceroom";
 
-    /// <summary>Builds a well-formed <see cref="SessionCreateRequest"/>, optionally for a specific session id.</summary>
-    public static SessionCreateRequest SessionCreateRequest(Guid? recordingId = null, int? schemaVersion = null) => new(
+    /// <summary>Builds a well-formed <see cref="RecordingCreateRequest"/>, optionally for a specific session id.</summary>
+    public static RecordingCreateRequest RecordingCreateRequest(Guid? recordingId = null, int? schemaVersion = null) => new(
         SchemaVersion: schemaVersion ?? RaceIntelligence.Ingest.Contracts.SchemaVersion.Current,
         RecordingId: recordingId ?? Guid.CreateVersion7(),
         GameVersion: UniqueGameVersion(),
@@ -38,6 +38,8 @@ internal static class DtoFactory
         LayoutName: "Grand Prix",
         LayoutLengthMeters: 5807f,
         SessionType: 3, // Race
+
+        SessionIteration: 1,
         StartedAtUtc: DateTimeOffset.UtcNow,
         PlayerName: "Test Driver",
         CarName: "Test GT3 Car",

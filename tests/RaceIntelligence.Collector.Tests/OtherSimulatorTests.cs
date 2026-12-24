@@ -78,7 +78,7 @@ public sealed class OtherSimulatorTests
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Configuration["Ingest:GameKey"] = SessionInfoFactory.Create().GameVersion.Game.Key;
         builder.Services.AddSingleton<ICollectorKeys, AnyKey>();
-        builder.Services.AddSingleton<ISessionWriter>(store);
+        builder.Services.AddSingleton<IRecordingWriter>(store);
         builder.Services.AddSingleton<ILapWriter>(store);
         builder.Services.AddSingleton<ITelemetryWriter<FakeSample>>(store);
         var app = builder.Build();
@@ -109,20 +109,20 @@ public sealed class OtherSimulatorTests
         public ValueTask<KeyCheck> CheckAsync(string? key, CancellationToken ct) => new(new KeyAllowed(Owner));
     }
 
-    private sealed class MemoryStore : ISessionWriter, ILapWriter, ITelemetryWriter<FakeSample>
+    private sealed class MemoryStore : IRecordingWriter, ILapWriter, ITelemetryWriter<FakeSample>
     {
         public ConcurrentQueue<SessionInfo> Sessions { get; } = [];
         public ConcurrentQueue<LapInfo> Laps { get; } = [];
         public ConcurrentQueue<FakeSample> Samples { get; } = [];
         public TaskCompletionSource Ended { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public Task<CreateSessionResult> CreateAsync(SessionInfo session, int schemaVersion, SessionUploader uploader, CancellationToken ct)
+        public Task<CreateRecordingResult> CreateAsync(SessionInfo session, int schemaVersion, RecordingUploader uploader, CancellationToken ct)
         {
             Sessions.Enqueue(session);
-            return Task.FromResult<CreateSessionResult>(new SessionCreated());
+            return Task.FromResult<CreateRecordingResult>(new RecordingCreated());
         }
 
-        public Task<bool> UpdateAsync(Guid recordingId, SessionUpdate update, CancellationToken ct)
+        public Task<bool> UpdateAsync(Guid recordingId, RecordingUpdate update, CancellationToken ct)
         {
             Ended.TrySetResult();
             return Task.FromResult(true);

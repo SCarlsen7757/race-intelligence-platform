@@ -8,7 +8,7 @@ namespace RaceIntelligence.Replay.RaceRoom.Playback;
 /// <summary>What is read of a session before it plays.</summary>
 internal sealed record RecordedSession
 {
-    public required StoredSession Session { get; init; }
+    public required StoredRecording Session { get; init; }
     public required IReadOnlyList<LapInfo> Laps { get; init; }
 
     /// <summary>Everybody in the timing. Empty when only the driver's own car was saved.</summary>

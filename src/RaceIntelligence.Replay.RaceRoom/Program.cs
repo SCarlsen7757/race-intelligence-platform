@@ -32,10 +32,10 @@ connectionString = database.ConnectionString;
 builder.Services.AddDbContext<RaceRoomDbContext>(options => options
     .UseNpgsql(connectionString)
     .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
-builder.Services.AddScoped<ISessionReader, SessionReadRepository>();
+builder.Services.AddScoped<IRecordingReader, RecordingReadRepository>();
 builder.Services.AddScoped<ITimingReader>(services =>
     new TimingRepository(services.GetRequiredService<RaceRoomDbContext>()));
-builder.Services.AddScoped<IRecordingReader, RecordingRepository>();
+builder.Services.AddScoped<IPlaybackReader, PlaybackRepository>();
 
 builder.Services.AddOptions<ReplayOptions>()
     .Bind(builder.Configuration.GetSection(ReplayOptions.SectionName))

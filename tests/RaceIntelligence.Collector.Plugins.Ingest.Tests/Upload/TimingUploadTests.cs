@@ -67,7 +67,7 @@ public sealed class TimingUploadTests
         });
 
         var id = _session.RecordingId;
-        _log.ShouldBe([$"CreateSession:{id}", $"UploadBatch:{id}:1", $"UploadTiming:{id}:3", $"UpdateSession:{id}"]);
+        _log.ShouldBe([$"CreateRecording:{id}", $"UploadBatch:{id}:1", $"UploadTiming:{id}:3", $"UpdateRecording:{id}"]);
         var batch = client.UploadedTiming.ShouldHaveSingleItem();
         batch.Entries.Select(entry => entry.DisplayName).ShouldBe(["Anna", "Bo", "Carl"]);
         batch.Snapshots.Select(snapshot => snapshot.Cars.Count).ShouldBe([2, 2, 1]);
@@ -99,7 +99,7 @@ public sealed class TimingUploadTests
         client.RecordedLaps.Count.ShouldBe(6);
         client.UploadedTiming.Count.ShouldBe(attempts);
         var id = _session.RecordingId;
-        _log.Take(5).ShouldBe([$"CreateSession:{id}", $"UploadBatch:{id}:1", $"UploadTiming:{id}:1", $"RecordLap:{id}:1", $"UploadBatch:{id}:1"]);
+        _log.Take(5).ShouldBe([$"CreateRecording:{id}", $"UploadBatch:{id}:1", $"UploadTiming:{id}:1", $"RecordLap:{id}:1", $"UploadBatch:{id}:1"]);
     }
 
     [Theory]

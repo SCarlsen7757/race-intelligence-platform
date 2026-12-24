@@ -5,7 +5,7 @@ namespace RaceIntelligence.Strategy;
 /// <summary>
 /// Input to the strategy engine: the current race state plus the analysis results available for it.
 /// </summary>
-/// <param name="RecordingId">The session being raced.</param>
+/// <param name="RecordingId">The recording of the session being raced.</param>
 /// <param name="CurrentLap">The lap currently being run.</param>
 /// <param name="TotalLaps">Total race laps, when the race is lap-limited.</param>
 /// <param name="LapTimeTrend">Lap-time trend over the current stint, when a model has produced one.</param>

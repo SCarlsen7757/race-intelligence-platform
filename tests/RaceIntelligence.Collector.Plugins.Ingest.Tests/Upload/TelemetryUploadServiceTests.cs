@@ -322,9 +322,9 @@ public class TelemetryUploadServiceTests
         attempts[1].ShouldBeSameAs(attempts[0]);
         attempts[2].ShouldBeSameAs(attempts[0]);
         client.UploadedBatches.SelectMany(b => b.Samples).Select(s => s.SequenceNumber).ShouldBe([1L, 2L, 3L]);
-        log.ShouldBe([$"CreateSession:{id}", $"UploadBatch:{id}:2", $"UploadBatch:{id}:2",
+        log.ShouldBe([$"CreateRecording:{id}", $"UploadBatch:{id}:2", $"UploadBatch:{id}:2",
             $"UploadBatch:{id}:2", $"RecordLap:{id}:1", $"RecordLap:{id}:1", $"UploadBatch:{id}:1",
-            $"UpdateSession:{id}", $"UpdateSession:{id}"]);
+            $"UpdateRecording:{id}", $"UpdateRecording:{id}"]);
         logger.Entries.ShouldNotContain(e => e.Level == LogLevel.Error);
     }
 
@@ -511,8 +511,8 @@ public class TelemetryUploadServiceTests
 
         client.CreatedSessions.Count.ShouldBe(2);
         client.CreatedSessions[0].ShouldBeSameAs(client.CreatedSessions[1]);
-        log.ShouldBe([$"CreateSession:{id}", $"CreateSession:{id}", $"UploadBatch:{id}:1",
-            $"RecordLap:{id}:1", $"UpdateSession:{id}"]);
+        log.ShouldBe([$"CreateRecording:{id}", $"CreateRecording:{id}", $"UploadBatch:{id}:1",
+            $"RecordLap:{id}:1", $"UpdateRecording:{id}"]);
     }
 
     [Fact]

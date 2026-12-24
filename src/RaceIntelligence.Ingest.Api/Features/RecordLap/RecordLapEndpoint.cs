@@ -10,7 +10,7 @@ internal static class RecordLapEndpoint
     internal static void MapRecordLap(this RouteGroupBuilder group) =>
         group.MapPost("/laps", RecordLapAsync);
 
-    /// <summary>Upserts a lap summary by <c>(session id, LapNumber)</c>. 404 if the session is unknown.</summary>
+    /// <summary>Upserts a lap summary by <c>(recording id, LapNumber)</c>. 404 if the recording is unknown.</summary>
     private static async Task<IResult> RecordLapAsync(
         Guid id,
         LapCompletedRequest request,
@@ -22,12 +22,12 @@ internal static class RecordLapEndpoint
             return ProblemResults.SchemaVersionUnsupported(request.SchemaVersion);
         }
 
-        var lap = SessionContractMapper.ToLapInfo(id, request);
+        var lap = RecordingContractMapper.ToLapInfo(id, request);
         var result = await writer.UpsertAsync(lap, ct).ConfigureAwait(false);
         return result switch
         {
             LapRecorded => Results.Ok(new { RecordingId = id, request.LapNumber }),
-            LapSessionMissing => ProblemResults.SessionNotFound(id),
+            LapRecordingMissing => ProblemResults.RecordingNotFound(id),
             InvalidDetails invalid => ProblemResults.InvalidDetails(invalid.Message),
         };
     }

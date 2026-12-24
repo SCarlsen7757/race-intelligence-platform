@@ -16,8 +16,6 @@ public sealed record RaceRoomSessionDetails
 
     public int? GameMode { get; init; }
 
-    public int? SessionIteration { get; init; }
-
     public int? SessionLengthFormat { get; init; }
 
     public int? NumberOfLaps { get; init; }

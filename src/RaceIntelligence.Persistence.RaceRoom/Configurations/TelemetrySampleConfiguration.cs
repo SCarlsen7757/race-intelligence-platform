@@ -18,7 +18,7 @@ public sealed class TelemetrySampleConfiguration : IEntityTypeConfiguration<Tele
         // same order the bulk writer writes them. Nothing is named twice.
         TelemetrySample.ConfigureChannels(builder);
 
-        builder.HasOne<Core.Entities.Session>()
+        builder.HasOne<Core.Entities.Recording>()
             .WithMany()
             .HasForeignKey(t => t.RecordingId)
             .OnDelete(DeleteBehavior.Restrict);
@@ -30,6 +30,6 @@ public sealed class TelemetrySampleConfiguration : IEntityTypeConfiguration<Tele
             .HasMethod("brin");
 
         builder.HasIndex(t => new { t.RecordingId, t.LapNumber })
-            .HasDatabaseName("ix_telemetry_session_lap");
+            .HasDatabaseName("ix_telemetry_recording_lap");
     }
 }

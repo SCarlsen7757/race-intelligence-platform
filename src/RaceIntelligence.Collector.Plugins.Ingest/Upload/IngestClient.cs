@@ -47,43 +47,43 @@ public sealed class IngestClient(HttpClient httpClient) : IIngestClient
     private static readonly MediaTypeHeaderValue MessagePackMediaType = new("application/x-msgpack");
 
     /// <inheritdoc />
-    public async Task CreateSessionAsync(SessionCreateRequest request, CancellationToken cancellationToken = default)
+    public async Task CreateRecordingAsync(RecordingCreateRequest request, CancellationToken cancellationToken = default)
     {
-        using var response = await httpClient.PostAsJsonAsync("api/v1/sessions", request, cancellationToken).ConfigureAwait(false);
-        await EnsureSuccessAsync(response, $"create session {request.RecordingId}", cancellationToken).ConfigureAwait(false);
+        using var response = await httpClient.PostAsJsonAsync("api/v1/recordings", request, cancellationToken).ConfigureAwait(false);
+        await EnsureSuccessAsync(response, $"create recording {request.RecordingId}", cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
-    public async Task UpdateSessionAsync(Guid recordingId, SessionUpdateRequest request, CancellationToken cancellationToken = default)
+    public async Task UpdateRecordingAsync(Guid recordingId, RecordingUpdateRequest request, CancellationToken cancellationToken = default)
     {
-        using var response = await httpClient.PatchAsJsonAsync($"api/v1/sessions/{recordingId}", request, cancellationToken).ConfigureAwait(false);
-        await EnsureSuccessAsync(response, $"update session {recordingId}", cancellationToken).ConfigureAwait(false);
+        using var response = await httpClient.PatchAsJsonAsync($"api/v1/recordings/{recordingId}", request, cancellationToken).ConfigureAwait(false);
+        await EnsureSuccessAsync(response, $"update recording {recordingId}", cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
     public async Task RecordLapAsync(Guid recordingId, LapCompletedRequest request, CancellationToken cancellationToken = default)
     {
-        using var response = await httpClient.PostAsJsonAsync($"api/v1/sessions/{recordingId}/laps", request, cancellationToken).ConfigureAwait(false);
-        await EnsureSuccessAsync(response, $"record lap {request.LapNumber} for session {recordingId}", cancellationToken).ConfigureAwait(false);
+        using var response = await httpClient.PostAsJsonAsync($"api/v1/recordings/{recordingId}/laps", request, cancellationToken).ConfigureAwait(false);
+        await EnsureSuccessAsync(response, $"record lap {request.LapNumber} for recording {recordingId}", cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
     public async Task<TelemetryBatchResponse> UploadTelemetryBatchAsync<TSample>(Guid recordingId, TelemetryBatchRequest<TSample> batch, CancellationToken cancellationToken = default)
         where TSample : class, ITelemetrySample
     {
-        using var response = await PostMessagePackAsync($"api/v1/sessions/{recordingId}/telemetry:batch", batch, cancellationToken).ConfigureAwait(false);
-        await EnsureSuccessAsync(response, $"upload telemetry batch ({batch.Samples.Count} samples) for session {recordingId}", cancellationToken).ConfigureAwait(false);
+        using var response = await PostMessagePackAsync($"api/v1/recordings/{recordingId}/telemetry:batch", batch, cancellationToken).ConfigureAwait(false);
+        await EnsureSuccessAsync(response, $"upload telemetry batch ({batch.Samples.Count} samples) for recording {recordingId}", cancellationToken).ConfigureAwait(false);
 
         var result = await response.Content.ReadFromJsonAsync<TelemetryBatchResponse>(cancellationToken).ConfigureAwait(false);
         return result ?? throw new HttpRequestException(
-            $"Ingest API returned an empty response body for a telemetry batch upload for session {recordingId}.");
+            $"Ingest API returned an empty response body for a telemetry batch upload for recording {recordingId}.");
     }
 
     /// <inheritdoc />
     public async Task UploadTimingBatchAsync(Guid recordingId, TimingBatchRequest batch, CancellationToken cancellationToken = default)
     {
-        using var response = await PostMessagePackAsync($"api/v1/sessions/{recordingId}/timing:batch", batch, cancellationToken).ConfigureAwait(false);
-        await EnsureSuccessAsync(response, $"upload timing ({batch.Snapshots.Count} snapshots) for session {recordingId}", cancellationToken).ConfigureAwait(false);
+        using var response = await PostMessagePackAsync($"api/v1/recordings/{recordingId}/timing:batch", batch, cancellationToken).ConfigureAwait(false);
+        await EnsureSuccessAsync(response, $"upload timing ({batch.Snapshots.Count} snapshots) for recording {recordingId}", cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<HttpResponseMessage> PostMessagePackAsync<T>(string path, T body, CancellationToken cancellationToken)

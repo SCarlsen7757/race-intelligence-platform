@@ -10,17 +10,17 @@ internal static class ListLapsEndpoint
 
     private static async Task<IResult> GetLapsAsync(
         Guid id,
-        ISessionReader sessions,
+        IRecordingReader recordings,
         CancellationToken ct)
     {
-        // Checked separately so an unknown session is a 404 rather than an empty lap list, which
-        // would be indistinguishable from a real session nobody finished a lap in.
-        if (!await sessions.ExistsAsync(id, ct).ConfigureAwait(false))
+        // Checked separately so an unknown recording is a 404 rather than an empty lap list, which
+        // would be indistinguishable from a real one nobody finished a lap in.
+        if (!await recordings.ExistsAsync(id, ct).ConfigureAwait(false))
         {
-            return ProblemResults.SessionNotFound(id);
+            return ProblemResults.RecordingNotFound(id);
         }
 
-        var laps = await sessions.ListLapsAsync(id, ct).ConfigureAwait(false);
+        var laps = await recordings.ListLapsAsync(id, ct).ConfigureAwait(false);
         return Results.Ok(laps.Select(l => l.ToResponse()).ToList());
     }
 }

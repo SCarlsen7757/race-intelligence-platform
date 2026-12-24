@@ -24,7 +24,7 @@ public sealed class ListLapsTests(ReadAppFixture fixture)
         await seed.LapAsync(id, 1, TimeSpan.FromSeconds(93.25));
         await seed.LapAsync(id, 2, TimeSpan.FromSeconds(92));
 
-        var laps = await fixture.ReadClient.GetFromJsonAsync<List<LapResponse>>($"/api/v1/sessions/{id}/laps");
+        var laps = await fixture.ReadClient.GetFromJsonAsync<List<LapResponse>>($"/api/v1/recordings/{id}/laps");
 
         laps.ShouldNotBeNull();
         laps.Select(l => l.LapNumber).ShouldBe([1, 2, 3]);
@@ -38,7 +38,7 @@ public sealed class ListLapsTests(ReadAppFixture fixture)
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
 
-        var response = await fixture.ReadClient.GetAsync($"/api/v1/sessions/{Guid.CreateVersion7()}/laps");
+        var response = await fixture.ReadClient.GetAsync($"/api/v1/recordings/{Guid.CreateVersion7()}/laps");
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }

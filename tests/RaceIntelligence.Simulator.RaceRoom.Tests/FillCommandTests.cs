@@ -135,7 +135,7 @@ public sealed class FillCommandTests
 
         await Should.ThrowAsync<StoringRefusedException>(services.Services.GetRequiredService<PermissionToStore>().AskAsync(TestContext.Current.CancellationToken));
         await Should.ThrowAsync<HttpRequestException>(services.Services.GetRequiredService<IIngestClient>()
-            .UpdateSessionAsync(Guid.NewGuid(), new SessionUpdateRequest(SchemaVersion.Current, DateTimeOffset.UtcNow), TestContext.Current.CancellationToken));
+            .UpdateRecordingAsync(Guid.NewGuid(), new RecordingUpdateRequest(SchemaVersion.Current, DateTimeOffset.UtcNow), TestContext.Current.CancellationToken));
         elsewhere.ShouldBe(0);
     }
 
@@ -186,13 +186,13 @@ public sealed class FillCommandTests
 
         public int Batches { get; private set; }
 
-        public Task CreateSessionAsync(SessionCreateRequest request, CancellationToken cancellationToken = default)
+        public Task CreateRecordingAsync(RecordingCreateRequest request, CancellationToken cancellationToken = default)
         {
             Sessions.Add(request.RecordingId, new Stored(request.StartedAtUtc, request.SimDriverId));
             return Task.CompletedTask;
         }
 
-        public Task UpdateSessionAsync(Guid recordingId, SessionUpdateRequest request, CancellationToken cancellationToken = default)
+        public Task UpdateRecordingAsync(Guid recordingId, RecordingUpdateRequest request, CancellationToken cancellationToken = default)
         {
             Sessions[recordingId].Ended = request.EndedAtUtc;
             return Task.CompletedTask;

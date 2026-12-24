@@ -147,6 +147,6 @@ export interface OperatingWindowRow {
 
 /** One lap of one session. */
 export interface DrivenLap {
-  sessionId: string;
+  recordingId: string;
   lapNumber: number;
 }

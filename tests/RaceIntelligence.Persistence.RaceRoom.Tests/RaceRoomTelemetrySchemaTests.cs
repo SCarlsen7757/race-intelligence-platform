@@ -87,6 +87,6 @@ public sealed class RaceRoomTelemetrySchemaTests
             .Select(index => index.GetDatabaseName())
             .ToList();
 
-        indexNames.ShouldBe(["ix_telemetry_timestamp_brin", "ix_telemetry_session_lap"], ignoreOrder: true);
+        indexNames.ShouldBe(["ix_telemetry_timestamp_brin", "ix_telemetry_recording_lap"], ignoreOrder: true);
     }
 }

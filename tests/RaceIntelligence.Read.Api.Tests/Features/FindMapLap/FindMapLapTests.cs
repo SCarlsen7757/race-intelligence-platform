@@ -16,7 +16,7 @@ public sealed class FindMapLapTests(ReadAppFixture fixture)
         await seed.TelemetryAsync(id, lapNumber: 4, count: 400, hasPositions: true);
         await seed.LapAsync(id, 4);
 
-        var answer = await fixture.ReadClient.GetStringAsync($"/api/v1/sessions/{id}/map-lap");
+        var answer = await fixture.ReadClient.GetStringAsync($"/api/v1/recordings/{id}/map-lap");
 
         answer.ShouldBe($$$"""{"lap":{"recordingId":"{{{id}}}","lapNumber":4}}""");
     }
@@ -26,7 +26,7 @@ public sealed class FindMapLapTests(ReadAppFixture fixture)
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
 
-        var response = await fixture.ReadClient.GetAsync($"/api/v1/sessions/{Guid.NewGuid()}/map-lap");
+        var response = await fixture.ReadClient.GetAsync($"/api/v1/recordings/{Guid.NewGuid()}/map-lap");
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }

@@ -1,9 +1,9 @@
 using RaceIntelligence.Core.Telemetry;
 using RaceIntelligence.Ingest.Api.Auth;
 using RaceIntelligence.Ingest.Api.Features.AcceptsSimulated;
-using RaceIntelligence.Ingest.Api.Features.CreateSession;
+using RaceIntelligence.Ingest.Api.Features.CreateRecording;
 using RaceIntelligence.Ingest.Api.Features.RecordLap;
-using RaceIntelligence.Ingest.Api.Features.UpdateSession;
+using RaceIntelligence.Ingest.Api.Features.UpdateRecording;
 using RaceIntelligence.Ingest.Api.Features.UploadTelemetryBatch;
 using RaceIntelligence.Ingest.Api.Features.UploadTimingBatch;
 
@@ -16,14 +16,14 @@ public static class IngestFeatures
         where TSample : class, ITelemetrySample
     {
         ArgumentNullException.ThrowIfNull(app);
-        var group = app.MapGroup("/api/v1/sessions").WithMetadata(new CollectorKeyRequired());
-        group.MapCreateSession();
+        var group = app.MapGroup("/api/v1/recordings").WithMetadata(new CollectorKeyRequired());
+        group.MapCreateRecording();
         app.MapGroup("").WithMetadata(new CollectorKeyRequired()).MapAcceptsSimulated();
 
-        var session = group.MapGroup("/{id:guid}").AddEndpointFilter<OwnSessionFilter>();
-        session.MapUpdateSession();
-        session.MapRecordLap();
-        session.MapUploadTelemetryBatch<TSample>();
-        session.MapUploadTimingBatch();
+        var recording = group.MapGroup("/{id:guid}").AddEndpointFilter<OwnRecordingFilter>();
+        recording.MapUpdateRecording();
+        recording.MapRecordLap();
+        recording.MapUploadTelemetryBatch<TSample>();
+        recording.MapUploadTimingBatch();
     }
 }

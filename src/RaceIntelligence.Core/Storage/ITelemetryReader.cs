@@ -13,7 +13,7 @@ public interface ITelemetryReader
     /// Reads whole laps, or none of them. The laps are counted and read from one consistent view of
     /// the data, because a collector may still be adding samples.
     /// </summary>
-    /// <param name="recordingId">The session to read.</param>
+    /// <param name="recordingId">The recording to read.</param>
     /// <param name="lapNumbers">The laps to read.</param>
     /// <param name="channels">Names from <see cref="ResolveChannelNames"/>.</param>
     /// <param name="maxSamplesPerLap">Refuse to read a lap with more samples than this.</param>
@@ -26,15 +26,15 @@ public interface ITelemetryReader
         CancellationToken ct);
 
     /// <summary>
-    /// Reads a whole session in steps of the same number of samples, for how something changes over
+    /// Reads a whole recording in steps of the same number of samples, for how something changes over
     /// the laps. A step never has samples of two laps.
     /// </summary>
-    /// <param name="recordingId">The session to read.</param>
+    /// <param name="recordingId">The recording to read.</param>
     /// <param name="channels">Read from the last sample of every step.</param>
     /// <param name="highest">The highest of each step. All of them are numbers, and none is in <paramref name="channels"/>.</param>
     /// <param name="steps">How many steps, and one more for each lap at most.</param>
     /// <param name="ct">Cancellation token.</param>
-    Task<SessionTrend> ReadTrendAsync(
+    Task<RecordingTrend> ReadTrendAsync(
         Guid recordingId,
         IReadOnlyList<string> channels,
         IReadOnlyList<string> highest,
@@ -42,7 +42,7 @@ public interface ITelemetryReader
         CancellationToken ct);
 
     /// <summary>
-    /// The laps that have samples, ascending. Not the same as <see cref="ISessionReader.ListLapsAsync"/>:
+    /// The laps that have samples, ascending. Not the same as <see cref="IRecordingReader.ListLapsAsync"/>:
     /// a lap in progress has samples but no summary yet.
     /// </summary>
     Task<IReadOnlyList<int>> ListSampledLapNumbersAsync(Guid recordingId, CancellationToken ct);
@@ -63,13 +63,13 @@ public sealed record LapsRead(IReadOnlyList<LapSamples> Laps);
 /// <param name="LapNumbers">The requested laps that have no samples.</param>
 public sealed record LapsNotSampled(IReadOnlyList<int> LapNumbers);
 
-/// <summary>A session in steps, in the order they were recorded.</summary>
+/// <summary>A recording in steps, in the order they were recorded.</summary>
 /// <param name="LapNumbers">The lap of each step. Empty when there is no telemetry.</param>
 /// <param name="Channels">
 /// One list for each channel, as long as <paramref name="LapNumbers"/>, with null where a step has no
 /// value. A channel without any is absent.
 /// </param>
-public sealed record SessionTrend(
+public sealed record RecordingTrend(
     IReadOnlyList<int> LapNumbers,
     IReadOnlyDictionary<string, IReadOnlyList<object?>> Channels);
 

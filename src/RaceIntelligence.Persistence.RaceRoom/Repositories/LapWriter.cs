@@ -22,13 +22,13 @@ public sealed class LapWriter(RaceRoomDbContext db) : ILapWriter
 
         // The analysis engine owns quality_score. Neither insert nor update supplies it.
         var affected = await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO laps (session_id, lap_number, lap_time, fuel_used, is_valid)
+            INSERT INTO laps (recording_id, lap_number, lap_time, fuel_used, is_valid)
             SELECT id, {lap.LapNumber}, {lap.LapTime}::interval, {details?.FuelUsed}::real, {lap.IsValid}
-            FROM sessions WHERE id = {lap.RecordingId}
-            ON CONFLICT (session_id, lap_number) DO UPDATE SET
+            FROM recordings WHERE id = {lap.RecordingId}
+            ON CONFLICT (recording_id, lap_number) DO UPDATE SET
                 lap_time = EXCLUDED.lap_time, fuel_used = EXCLUDED.fuel_used, is_valid = EXCLUDED.is_valid
             """, ct).ConfigureAwait(false);
 
-        return affected == 0 ? new LapSessionMissing() : new LapRecorded();
+        return affected == 0 ? new LapRecordingMissing() : new LapRecorded();
     }
 }

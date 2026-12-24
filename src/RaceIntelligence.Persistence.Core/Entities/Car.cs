@@ -37,6 +37,6 @@ public sealed class Car
     /// </summary>
     public required string SimCarId { get; set; }
 
-    /// <summary>Sessions driven in this car.</summary>
-    public ICollection<Session> Sessions { get; set; } = new List<Session>();
+    /// <summary>Recordings driven in this car.</summary>
+    public ICollection<Recording> Recordings { get; set; } = new List<Recording>();
 }

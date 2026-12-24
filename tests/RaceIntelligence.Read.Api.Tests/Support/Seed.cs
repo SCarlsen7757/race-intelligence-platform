@@ -27,7 +27,7 @@ internal sealed class Seed(ReadAppFixture fixture)
     {
         var id = Guid.CreateVersion7();
 
-        var request = new SessionCreateRequest(
+        var request = new RecordingCreateRequest(
             SchemaVersion: RaceIntelligence.Ingest.Contracts.SchemaVersion.Current,
             RecordingId: id,
             // Unique per session so tests never contend on one game_versions row.
@@ -37,6 +37,8 @@ internal sealed class Seed(ReadAppFixture fixture)
             LayoutName: "Grand Prix",
             LayoutLengthMeters: 5807f,
             SessionType: 3,
+
+            SessionIteration: 1,
             StartedAtUtc: startedAt ?? DateTimeOffset.UtcNow,
             PlayerName: playerName ?? "Test Driver",
             CarName: "Test GT3 Car",
@@ -44,9 +46,21 @@ internal sealed class Seed(ReadAppFixture fixture)
             ManufacturerName: "Acme Motors",
             Details: RaceRoomDetails.ToJson(new RaceRoomSessionDetails { FuelUsageRate = 1, TyreWearRate = 3 }));
 
-        var response = await PostJsonAsync("/api/v1/sessions", request);
+        var response = await PostJsonAsync("/api/v1/recordings", request);
         response.EnsureSuccessStatusCode();
 
+        return id;
+    }
+
+    /// <summary>
+    /// Adds what a second driver recorded of a session, and returns the id of that recording. It is not the id of
+    /// the session, so this is what shows when one of the two is used for the other.
+    /// </summary>
+    public async Task<Guid> JoinAsync(Guid sessionId, DateTimeOffset? startedAt = null, string? playerName = null)
+    {
+        var id = await SessionAsync(startedAt, playerName);
+        await fixture.ExecuteAsync("UPDATE recordings SET session_id = $1 WHERE id = $2", sessionId, id);
+        await fixture.ExecuteAsync("DELETE FROM sessions WHERE id = $1", id);
         return id;
     }
 
@@ -72,7 +86,7 @@ internal sealed class Seed(ReadAppFixture fixture)
             IsValid: isValid,
             Details: RaceRoomDetails.ToJson(new RaceRoomLapDetails(FuelUsed)));
 
-        var response = await PostJsonAsync($"/api/v1/sessions/{recordingId}/laps", request);
+        var response = await PostJsonAsync($"/api/v1/recordings/{recordingId}/laps", request);
         response.EnsureSuccessStatusCode();
     }
 
@@ -102,13 +116,13 @@ internal sealed class Seed(ReadAppFixture fixture)
             recordingId,
             samples);
 
-        await PostBatchAsync($"/api/v1/sessions/{recordingId}/telemetry:batch", batch);
+        await PostBatchAsync($"/api/v1/recordings/{recordingId}/telemetry:batch", batch);
     }
 
     /// <summary>Uploads the timing of a session, as a collector does.</summary>
     public async Task TimingAsync(Guid recordingId, IReadOnlyList<TimingEntry> entries, IReadOnlyList<TimingSnapshot> snapshots) =>
         await PostBatchAsync(
-            $"/api/v1/sessions/{recordingId}/timing:batch",
+            $"/api/v1/recordings/{recordingId}/timing:batch",
             new TimingBatchRequest(RaceIntelligence.Ingest.Contracts.SchemaVersion.Current, recordingId, entries, snapshots));
 
     private async Task PostBatchAsync<T>(string path, T batch)

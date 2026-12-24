@@ -33,7 +33,7 @@ public sealed class CollectorKeyMiddlewareTests
 
         // Not a session at all, which would be a 400 if anything had read it.
         using var body = new StringContent("{", Encoding.UTF8, "application/json");
-        using var response = await client.PostAsync("/api/v1/sessions", body, TestContext.Current.CancellationToken);
+        using var response = await client.PostAsync("/api/v1/recordings", body, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(expected);
         (response.Headers.RetryAfter is not null).ShouldBe(expected is HttpStatusCode.ServiceUnavailable);
@@ -47,7 +47,7 @@ public sealed class CollectorKeyMiddlewareTests
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
 
         using var response = await client.PostAsJsonAsync(
-            "/api/v1/sessions", DtoFactory.SessionCreateRequest(), TestContext.Current.CancellationToken);
+            "/api/v1/recordings", DtoFactory.RecordingCreateRequest(), TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
     }
@@ -59,7 +59,7 @@ public sealed class CollectorKeyMiddlewareTests
         builder.Configuration["Ingest:GameKey"] = "raceroom";
         builder.Configuration["Ingest:AllowSimulated"] = allowSimulated ? "true" : null;
         builder.Services.AddSingleton<ICollectorKeys, FakeKeys>();
-        builder.Services.AddSingleton<ISessionWriter, NoSessions>();
+        builder.Services.AddSingleton<IRecordingWriter, NoSessions>();
         builder.Services.AddSingleton<ILapWriter>(_ => throw new NotSupportedException());
         builder.Services.AddSingleton<ITelemetryWriter<Sample>>(_ => throw new NotSupportedException());
         var app = builder.Build();
@@ -83,14 +83,14 @@ public sealed class CollectorKeyMiddlewareTests
         });
     }
 
-    private sealed class NoSessions : ISessionWriter
+    private sealed class NoSessions : IRecordingWriter
     {
-        public Task<CreateSessionResult> CreateAsync(SessionInfo session, int schemaVersion, SessionUploader uploader, CancellationToken ct) =>
-            Task.FromResult<CreateSessionResult>(new SessionCreated());
+        public Task<CreateRecordingResult> CreateAsync(SessionInfo session, int schemaVersion, RecordingUploader uploader, CancellationToken ct) =>
+            Task.FromResult<CreateRecordingResult>(new RecordingCreated());
 
         public Task<Guid?> FindUploaderAsync(Guid recordingId, CancellationToken ct) => throw new NotSupportedException();
 
-        public Task<bool> UpdateAsync(Guid recordingId, SessionUpdate update, CancellationToken ct) => throw new NotSupportedException();
+        public Task<bool> UpdateAsync(Guid recordingId, RecordingUpdate update, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed record Sample(Guid RecordingId, long SequenceNumber, DateTimeOffset Timestamp) : ITelemetrySample;

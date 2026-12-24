@@ -72,6 +72,6 @@ public class ServiceUrlAttributeTests
         // HttpClient.BaseAddress, since that is where the service-discovery handler picks it up.
         using var httpClient = new HttpClient { BaseAddress = new Uri("https+http://ingest-api/") };
 
-        new Uri(httpClient.BaseAddress!, "api/v1/sessions").ToString().ShouldBe("https+http://ingest-api/api/v1/sessions");
+        new Uri(httpClient.BaseAddress!, "api/v1/recordings").ToString().ShouldBe("https+http://ingest-api/api/v1/recordings");
     }
 }

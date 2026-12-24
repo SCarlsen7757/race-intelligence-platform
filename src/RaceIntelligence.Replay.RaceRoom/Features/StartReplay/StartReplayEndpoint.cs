@@ -12,7 +12,7 @@ internal static class StartReplayEndpoint
         await replays.PlayAsync(request.RecordingId, ct).ConfigureAwait(false) switch
         {
             RunningReplay replay => Results.Ok(replay.Status()),
-            SessionMissing => Results.Problem(
+            RecordingMissing => Results.Problem(
                 statusCode: StatusCodes.Status404NotFound, title: "Session not found", detail: "This session is not stored."),
             NothingRecorded => Results.Problem(
                 statusCode: StatusCodes.Status422UnprocessableEntity,

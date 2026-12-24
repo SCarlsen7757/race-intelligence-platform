@@ -22,9 +22,9 @@ public sealed class GameVersionConfiguration : IEntityTypeConfiguration<GameVers
         builder.HasIndex(v => new { v.GameVersionText, v.ApiVersionMajor, v.ApiVersionMinor, v.ConnectorVersion })
             .IsUnique();
 
-        builder.HasMany(v => v.Sessions)
-            .WithOne(s => s.GameVersion)
-            .HasForeignKey(s => s.GameVersionId)
+        builder.HasMany(v => v.Recordings)
+            .WithOne(r => r.GameVersion)
+            .HasForeignKey(r => r.GameVersionId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -14,7 +14,7 @@ export interface Circuit {
 }
 
 /** Where the circuit of a session goes, from a lap that was driven there. */
-export function useCircuit({ map }: SimLaps, track: Track, sessionId: string): Circuit {
+export function useCircuit({ map }: SimLaps, track: Track, recordingId: string): Circuit {
   const [answer, setAnswer] = useState<{ of: string; lap: MappedLap | null | 'failed' } | null>(
     null,
   );
@@ -26,24 +26,24 @@ export function useCircuit({ map }: SimLaps, track: Track, sessionId: string): C
     }
 
     const controller = new AbortController();
-    map.find(sessionId, controller.signal).then(
-      (lap) => setAnswer({ of: sessionId, lap }),
+    map.find(recordingId, controller.signal).then(
+      (lap) => setAnswer({ of: recordingId, lap }),
       () => {
         if (!controller.signal.aborted) {
-          setAnswer({ of: sessionId, lap: 'failed' });
+          setAnswer({ of: recordingId, lap: 'failed' });
         }
       },
     );
 
     return () => controller.abort();
-  }, [map, sessionId, attempt]);
+  }, [map, recordingId, attempt]);
 
-  const found = answer?.of === sessionId ? answer.lap : undefined;
+  const found = answer?.of === recordingId ? answer.lap : undefined;
   const lap = found === 'failed' ? undefined : found;
   const number = lap?.lapNumber;
   const recorded = useMemo(() => (number === undefined ? [] : [number]), [number]);
   const { traces, refused, failed, retry } = useLapTraces({
-    sessionId: lap?.sessionId ?? null,
+    recordingId: lap?.recordingId ?? null,
     recorded,
     sim: map?.reader ?? NO_CHANNELS,
     track,

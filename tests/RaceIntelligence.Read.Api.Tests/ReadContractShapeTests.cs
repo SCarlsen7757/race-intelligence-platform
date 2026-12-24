@@ -86,7 +86,7 @@ public sealed class ReadContractShapeTests
     [Fact]
     public void The_dashboard_declares_the_trend_the_working_ranges_and_the_map_lap_that_are_sent()
     {
-        var trend = new SessionTrend([1], new Dictionary<string, IReadOnlyList<object?>>());
+        var trend = new RecordingTrend([1], new Dictionary<string, IReadOnlyList<object?>>());
         PropertyNames(Serialize(trend)).ShouldBe(
             Declared(WebFile("packages", "shared", "src", "history", "contracts.ts"), "StoredTrend"), ignoreOrder: true);
 

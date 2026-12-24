@@ -158,7 +158,7 @@ internal static class FillCommand
         public long Known { get; private set; }
 
         public Task StartAsync(CancellationToken ct) =>
-            client.CreateSessionAsync(CollectorRequestMapper.ToSessionCreateRequest(view.Session), ct);
+            client.CreateRecordingAsync(CollectorRequestMapper.ToRecordingCreateRequest(view.Session), ct);
 
         public async Task AdvanceAsync(bool standings, CancellationToken ct)
         {
@@ -198,7 +198,7 @@ internal static class FillCommand
 
             await SendSamplesAsync(ct).ConfigureAwait(false);
             await SendTimingAsync(ct).ConfigureAwait(false);
-            await client.UpdateSessionAsync(_id, CollectorRequestMapper.ToSessionEndedRequest(view.Now), ct).ConfigureAwait(false);
+            await client.UpdateRecordingAsync(_id, CollectorRequestMapper.ToRecordingEndedRequest(view.Now), ct).ConfigureAwait(false);
         }
 
         private async Task SendSamplesAsync(CancellationToken ct)

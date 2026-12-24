@@ -8,7 +8,7 @@
  */
 export interface RaceRoomSample {
   // key
-  sessionId?: string;
+  recordingId?: string;
   timestamp?: string;
   sequenceNumber?: number;
   simulationTime?: number;

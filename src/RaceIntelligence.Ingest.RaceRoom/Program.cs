@@ -56,7 +56,7 @@ builder.Services.AddCollectorKeys(builder.Configuration);
 
 builder.Services.AddIngestRateLimiter();
 
-builder.Services.AddScoped<ISessionWriter, RaceRoomSessionWriter>();
+builder.Services.AddScoped<IRecordingWriter, RaceRoomRecordingWriter>();
 builder.Services.AddScoped<ILapWriter, LapWriter>();
 builder.Services.AddScoped<ITimingWriter>(services =>
     new TimingRepository(services.GetRequiredService<RaceRoomDbContext>()));

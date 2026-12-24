@@ -110,7 +110,6 @@ internal sealed class DriverView
         {
             FuelUsageRate = 1,
             TyreWearRate = 1,
-            SessionIteration = 1,
             SessionLengthFormat = 0,
             SessionTimeDurationSeconds = (float)race.Seconds,
             MaxIncidentPoints = CarTelemetry.IncidentPointsAllowed,

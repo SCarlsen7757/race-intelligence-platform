@@ -16,9 +16,9 @@ public sealed class IngestAccessTests(AspireAppFixture fixture)
             Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
         }
 
-        using var message = new HttpRequestMessage(HttpMethod.Post, "/api/v1/sessions")
+        using var message = new HttpRequestMessage(HttpMethod.Post, "/api/v1/recordings")
         {
-            Content = JsonContent.Create(DtoFactory.SessionCreateRequest()),
+            Content = JsonContent.Create(DtoFactory.RecordingCreateRequest()),
         };
 
         using var response = await fixture.ApiClient.SendAsync(message, TestContext.Current.CancellationToken);
@@ -34,9 +34,9 @@ public sealed class IngestAccessTests(AspireAppFixture fixture)
             Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
         }
 
-        using var message = new HttpRequestMessage(HttpMethod.Post, "/api/v1/sessions")
+        using var message = new HttpRequestMessage(HttpMethod.Post, "/api/v1/recordings")
         {
-            Content = JsonContent.Create(DtoFactory.SessionCreateRequest()),
+            Content = JsonContent.Create(DtoFactory.RecordingCreateRequest()),
         };
         message.Headers.Add("X-Api-Key", "not-the-right-key");
 

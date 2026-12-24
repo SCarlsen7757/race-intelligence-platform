@@ -17,7 +17,7 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres unavailable.");
         await using var db = fixture.CreateContext();
-        var id = await SampleFactory.CreateSessionAsync(db);
+        var id = await SampleFactory.CreateRecordingAsync(db);
         var writer = new NpgsqlTelemetryWriter(fixture.DataSource);
         var first = new OperatingWindow(Corner.RearLeft, null, 90f, null, null, null, null, null);
         var later = first with { TyreOptimalCelsius = 95f };
@@ -41,8 +41,8 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres unavailable.");
         await using var db = fixture.CreateContext();
-        var id = await SampleFactory.CreateSessionAsync(db);
-        var other = await SampleFactory.CreateSessionAsync(db);
+        var id = await SampleFactory.CreateRecordingAsync(db);
+        var other = await SampleFactory.CreateRecordingAsync(db);
         var writer = new NpgsqlTelemetryWriter(fixture.DataSource);
         var good = SampleFactory.TelemetryBatch(id, count: 1)[0];
         RaceRoomReading[] bad =
@@ -69,7 +69,7 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
         }
 
         await using var db = fixture.CreateContext();
-        var recordingId = await SampleFactory.CreateSessionAsync(db);
+        var recordingId = await SampleFactory.CreateRecordingAsync(db);
         var samples = SampleFactory.TelemetryBatch(recordingId, count: 50);
 
         var writer = new NpgsqlTelemetryWriter(fixture.DataSource);
@@ -91,7 +91,7 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
         }
 
         await using var db = fixture.CreateContext();
-        var recordingId = await SampleFactory.CreateSessionAsync(db);
+        var recordingId = await SampleFactory.CreateRecordingAsync(db);
         var samples = SampleFactory.TelemetryBatch(recordingId, count: 30);
         var writer = new NpgsqlTelemetryWriter(fixture.DataSource);
 
@@ -117,14 +117,14 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
         }
 
         await using var db = fixture.CreateContext();
-        var recordingId = await SampleFactory.CreateSessionAsync(db);
+        var recordingId = await SampleFactory.CreateRecordingAsync(db);
         var writer = new NpgsqlTelemetryWriter(fixture.DataSource);
 
         var anchor = DateTimeOffset.UtcNow;
         var firstBatch = SampleFactory.TelemetryBatch(recordingId, count: 20, startSequence: 0, anchor: anchor);
         await writer.WriteAsync(recordingId, firstBatch);
 
-        // Shares the same anchor, so sequence numbers 10..19 land on identical (session_id,
+        // Shares the same anchor, so sequence numbers 10..19 land on identical (recording_id,
         // timestamp, sequence_number) keys as the first batch and must be detected as duplicates;
         // 20..29 are genuinely new.
         var secondBatch = SampleFactory.TelemetryBatch(recordingId, count: 20, startSequence: 10, anchor: anchor);
@@ -163,8 +163,8 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
         }
 
         await using var db = fixture.CreateContext();
-        var copyRecordingId = await SampleFactory.CreateSessionAsync(db);
-        var efRecordingId = await SampleFactory.CreateSessionAsync(db);
+        var copyRecordingId = await SampleFactory.CreateRecordingAsync(db);
+        var efRecordingId = await SampleFactory.CreateRecordingAsync(db);
 
         var timestamp = DateTimeOffset.UtcNow;
         var sample = SampleFactory.TelemetrySample(copyRecordingId, sequenceNumber: 7, timestamp: timestamp) with
@@ -260,7 +260,7 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
         }
 
         await using var db = fixture.CreateContext();
-        var recordingId = await SampleFactory.CreateSessionAsync(db);
+        var recordingId = await SampleFactory.CreateRecordingAsync(db);
         var anchor = DateTimeOffset.UtcNow;
 
         var samples = Enumerable.Range(0, 5)

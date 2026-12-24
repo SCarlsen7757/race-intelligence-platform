@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { formatLapTime } from '../format/format';
-import { fetchSessions, type FetchSessionsOptions } from '../history/client';
-import type { StoredSession } from '../history/contracts';
+import { fetchRecordings, type FetchRecordingsOptions } from '../history/client';
+import type { StoredRecording } from '../history/contracts';
 import { sessionTypeName, useSim } from '../sim/sim';
 import { trackLabel } from './trackLabel';
 
@@ -14,26 +14,26 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
 });
 const TIME = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
 
-const dayOf = (session: StoredSession) => DAY.format(new Date(session.startedAtUtc));
-const timeOf = (session: StoredSession) => TIME.format(new Date(session.startedAtUtc));
+const dayOf = (session: StoredRecording) => DAY.format(new Date(session.startedAtUtc));
+const timeOf = (session: StoredRecording) => TIME.format(new Date(session.startedAtUtc));
 
-type Cursor = Pick<FetchSessionsOptions, 'before' | 'beforeId'>;
+type Cursor = Pick<FetchRecordingsOptions, 'before' | 'beforeId'>;
 
 interface Loaded {
-  readonly sessions: readonly StoredSession[];
+  readonly sessions: readonly StoredRecording[];
   /** Where the next page starts. Null on the last page. */
   readonly next: Cursor | null;
 }
 
 /** The page after what is already loaded, together with it. */
 async function readPage(loaded: Loaded | null, signal?: AbortSignal): Promise<Loaded> {
-  const page = await fetchSessions({
+  const page = await fetchRecordings({
     ...loaded?.next,
     ...(signal === undefined ? {} : { signal }),
   });
 
   return {
-    sessions: [...(loaded?.sessions ?? []), ...page.sessions],
+    sessions: [...(loaded?.sessions ?? []), ...page.recordings],
     next:
       page.nextBefore === undefined
         ? null
@@ -102,7 +102,7 @@ export function StoredSessions() {
   );
 }
 
-function StoredTables({ sessions }: { sessions: readonly StoredSession[] }) {
+function StoredTables({ sessions }: { sessions: readonly StoredRecording[] }) {
   if (sessions.length === 0) {
     return <p>None</p>;
   }
@@ -138,7 +138,7 @@ function StoredTables({ sessions }: { sessions: readonly StoredSession[] }) {
                 </th>
               </tr>
               {sessionsThatDay.map((session) => (
-                <StoredRow key={session.sessionId} session={session} />
+                <StoredRow key={session.recordingId} session={session} />
               ))}
             </tbody>
           ))}
@@ -161,7 +161,7 @@ function StoredTables({ sessions }: { sessions: readonly StoredSession[] }) {
             </thead>
             <tbody>
               {empty.map((session) => (
-                <EmptyRow key={session.sessionId} session={session} />
+                <EmptyRow key={session.recordingId} session={session} />
               ))}
             </tbody>
           </table>
@@ -171,7 +171,7 @@ function StoredTables({ sessions }: { sessions: readonly StoredSession[] }) {
   );
 }
 
-function StoredRow({ session }: { session: StoredSession }) {
+function StoredRow({ session }: { session: StoredRecording }) {
   const sim = useSim();
 
   return (
@@ -199,7 +199,7 @@ function StoredRow({ session }: { session: StoredSession }) {
   );
 }
 
-function EmptyRow({ session }: { session: StoredSession }) {
+function EmptyRow({ session }: { session: StoredRecording }) {
   const sim = useSim();
 
   return (
@@ -218,19 +218,19 @@ function EmptyRow({ session }: { session: StoredSession }) {
   );
 }
 
-function SessionLink({ session }: { session: StoredSession }) {
+function SessionLink({ session }: { session: StoredRecording }) {
   return (
     <Link
       className="sessions__link"
       to="/sessions/$sessionId"
-      params={{ sessionId: session.sessionId }}
+      params={{ sessionId: session.recordingId }}
     >
       {trackLabel(session.trackName, session.layoutName)}
     </Link>
   );
 }
 
-function DriverName({ session }: { session: StoredSession }) {
+function DriverName({ session }: { session: StoredRecording }) {
   return (
     <>
       {/* The name used in that session, and not one the driver has changed to since. */}

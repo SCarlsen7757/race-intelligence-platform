@@ -68,8 +68,9 @@ internal static class Recorded
 
     public static RecordedSession Session(bool timing) => new()
     {
-        Session = new StoredSession
+        Session = new StoredRecording
         {
+            SessionId = Guid.CreateVersion7(),
             RecordingId = RecordingId,
             StartedAtUtc = Start,
             PlayerName = "Driver 1",

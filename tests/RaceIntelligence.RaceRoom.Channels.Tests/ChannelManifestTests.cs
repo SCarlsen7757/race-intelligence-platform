@@ -134,7 +134,7 @@ public sealed class ChannelManifestTests
             .Where(channel => !channel.IsNullable)
             .Select(channel => channel.Column)
             .ShouldBe([
-                "session_id", "timestamp", "sequence_number", "simulation_time",
+                "recording_id", "timestamp", "sequence_number", "simulation_time",
                 "lap_number", "sector", "speed", "steering", "engine_rpm", "fuel_left",
             ], ignoreOrder: true);
     }

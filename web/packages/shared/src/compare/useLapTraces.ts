@@ -12,7 +12,7 @@ interface Wanted {
 
 interface Source extends Wanted {
   /** Null while there is no session to load from. */
-  readonly sessionId: string | null;
+  readonly recordingId: string | null;
   /** The laps that have telemetry. */
   readonly recorded: readonly number[];
   readonly sim: TraceReader;
@@ -27,10 +27,10 @@ const nothing = () => NOTHING_LOADED;
 
 /** The laps of one session, as they arrive. */
 export function useLapTraces(source: Source): Traces {
-  const { sessionId, recorded, sim, track, extent } = source;
+  const { recordingId, recorded, sim, track, extent } = source;
   const loader = useMemo(
-    () => (sessionId === null ? null : new LapLoader(sessionId, recorded, sim, track, extent)),
-    [sessionId, recorded, sim, track, extent],
+    () => (recordingId === null ? null : new LapLoader(recordingId, recorded, sim, track, extent)),
+    [recordingId, recorded, sim, track, extent],
   );
 
   return useLoader(loader, source);

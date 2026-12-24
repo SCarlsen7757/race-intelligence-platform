@@ -19,8 +19,8 @@ namespace RaceIntelligence.Collector.Plugins.Ingest.Mapping;
 /// </remarks>
 internal static class CollectorRequestMapper
 {
-    /// <summary>Builds the <c>POST /api/v1/sessions</c> request body for a newly started session.</summary>
-    public static SessionCreateRequest ToSessionCreateRequest(SessionInfo session) => new(
+    /// <summary>Builds the <c>POST /api/v1/recordings</c> request body for a newly started session.</summary>
+    public static RecordingCreateRequest ToRecordingCreateRequest(SessionInfo session) => new(
         SchemaVersion.Current,
         session.RecordingId,
         GameVersionContractMapper.ToDto(session.GameVersion),
@@ -29,6 +29,7 @@ internal static class CollectorRequestMapper
         session.LayoutName,
         session.LayoutLengthMeters,
         (int)session.SessionType,
+        session.SessionIteration,
         session.StartedAtUtc,
         session.PlayerName,
         session.CarName,
@@ -41,15 +42,15 @@ internal static class CollectorRequestMapper
         session.SimDriverId);
 
     /// <summary>
-    /// Builds the <c>PATCH /api/v1/sessions/{id}</c> request body that records a session's end
+    /// Builds the <c>PATCH /api/v1/recordings/{id}</c> request body that records a session's end
     /// time. Every other field is left <see langword="null"/> ("leave unchanged") — the collector
     /// performs no analysis, so it has nothing else to report about a session once it ends.
     /// </summary>
-    public static SessionUpdateRequest ToSessionEndedRequest(DateTimeOffset endedAtUtc) => new(
+    public static RecordingUpdateRequest ToRecordingEndedRequest(DateTimeOffset endedAtUtc) => new(
         SchemaVersion.Current,
         endedAtUtc);
 
-    /// <summary>Builds the <c>POST /api/v1/sessions/{id}/laps</c> request body for a completed lap.</summary>
+    /// <summary>Builds the <c>POST /api/v1/recordings/{id}/laps</c> request body for a completed lap.</summary>
     public static LapCompletedRequest ToLapCompletedRequest(LapInfo lap) => new(
         SchemaVersion.Current,
         lap.LapNumber,

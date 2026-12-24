@@ -22,42 +22,42 @@ public class IngestClientTests
     }
 
     [Fact]
-    public async Task CreateSessionAsync_sends_ApiKey_header_and_posts_to_sessions_route()
+    public async Task CreateRecordingAsync_sends_ApiKey_header_and_posts_to_the_recordings_route()
     {
         var handler = new FakeHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = JsonContent.Create(new { id = Guid.NewGuid() }),
         });
         var client = CreateClient(handler, out var httpClient);
-        var request = new SessionCreateRequest(
+        var request = new RecordingCreateRequest(
             SchemaVersion.Current, Guid.NewGuid(),
             new GameVersionDto("raceroom", "RaceRoom Racing Experience", "1.0", 3, 5, "0.1.0"),
-            0UL, "Track", "Layout", null, 1, DateTimeOffset.UtcNow, null, null, null, null, null);
+            0UL, "Track", "Layout", null, 1, null, DateTimeOffset.UtcNow, null, null, null, null, null);
 
-        await client.CreateSessionAsync(request, TestContext.Current.CancellationToken);
+        await client.CreateRecordingAsync(request, TestContext.Current.CancellationToken);
 
         handler.Requests.ShouldHaveSingleItem();
         var sent = handler.Requests[0];
         sent.Method.ShouldBe(HttpMethod.Post);
-        sent.RequestUri!.AbsolutePath.ShouldBe("/api/v1/sessions");
+        sent.RequestUri!.AbsolutePath.ShouldBe("/api/v1/recordings");
         sent.Headers.GetValues("X-Api-Key").ShouldHaveSingleItem().ShouldBe(ApiKey);
 
         httpClient.Dispose();
     }
 
     [Fact]
-    public async Task UpdateSessionAsync_sends_ApiKey_header_and_patches_the_session_route()
+    public async Task UpdateRecordingAsync_sends_ApiKey_header_and_patches_the_recording_route()
     {
         var handler = new FakeHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
         var client = CreateClient(handler, out var httpClient);
         var recordingId = Guid.NewGuid();
-        var request = new SessionUpdateRequest(SchemaVersion.Current, DateTimeOffset.UtcNow);
+        var request = new RecordingUpdateRequest(SchemaVersion.Current, DateTimeOffset.UtcNow);
 
-        await client.UpdateSessionAsync(recordingId, request, TestContext.Current.CancellationToken);
+        await client.UpdateRecordingAsync(recordingId, request, TestContext.Current.CancellationToken);
 
         var sent = handler.Requests.ShouldHaveSingleItem();
         sent.Method.ShouldBe(HttpMethod.Patch);
-        sent.RequestUri!.AbsolutePath.ShouldBe($"/api/v1/sessions/{recordingId}");
+        sent.RequestUri!.AbsolutePath.ShouldBe($"/api/v1/recordings/{recordingId}");
         sent.Headers.GetValues("X-Api-Key").ShouldHaveSingleItem().ShouldBe(ApiKey);
 
         httpClient.Dispose();
@@ -75,7 +75,7 @@ public class IngestClientTests
 
         var sent = handler.Requests.ShouldHaveSingleItem();
         sent.Method.ShouldBe(HttpMethod.Post);
-        sent.RequestUri!.AbsolutePath.ShouldBe($"/api/v1/sessions/{recordingId}/laps");
+        sent.RequestUri!.AbsolutePath.ShouldBe($"/api/v1/recordings/{recordingId}/laps");
         sent.Headers.GetValues("X-Api-Key").ShouldHaveSingleItem().ShouldBe(ApiKey);
 
         httpClient.Dispose();
@@ -98,7 +98,7 @@ public class IngestClientTests
 
         var sent = handler.Requests.ShouldHaveSingleItem();
         sent.Method.ShouldBe(HttpMethod.Post);
-        sent.RequestUri!.AbsolutePath.ShouldBe($"/api/v1/sessions/{recordingId}/telemetry:batch");
+        sent.RequestUri!.AbsolutePath.ShouldBe($"/api/v1/recordings/{recordingId}/telemetry:batch");
         sent.Headers.GetValues("X-Api-Key").ShouldHaveSingleItem().ShouldBe(ApiKey);
         sent.Content!.Headers.ContentType!.MediaType.ShouldBe("application/x-msgpack");
         sent.Content.Headers.ContentEncoding.ShouldBe(["br"]);

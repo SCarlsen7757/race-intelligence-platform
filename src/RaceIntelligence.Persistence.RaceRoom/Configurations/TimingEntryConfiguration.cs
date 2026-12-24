@@ -12,7 +12,7 @@ public sealed class TimingEntryConfiguration : IEntityTypeConfiguration<TimingEn
     {
         builder.ToTable("timing_entries");
 
-        builder.Property<Guid>(TimingRepository.RecordingId).HasColumnName("session_id");
+        builder.Property<Guid>(TimingRepository.SessionId).HasColumnName("session_id");
         builder.Property(t => t.EntryNumber).HasColumnName("entry_number");
         builder.Property(t => t.IsLocal).HasColumnName("is_local");
         builder.Property(t => t.DisplayName).HasColumnName("display_name");
@@ -21,7 +21,7 @@ public sealed class TimingEntryConfiguration : IEntityTypeConfiguration<TimingEn
         builder.Property(t => t.SimCarClassId).HasColumnName("sim_car_class_id");
         builder.Property(t => t.SimManufacturerId).HasColumnName("sim_manufacturer_id");
 
-        builder.HasKey(TimingRepository.RecordingId, nameof(TimingEntry.EntryNumber));
-        builder.HasOne<Session>().WithMany().HasForeignKey(TimingRepository.RecordingId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasKey(TimingRepository.SessionId, nameof(TimingEntry.EntryNumber));
+        builder.HasOne<Session>().WithMany().HasForeignKey(TimingRepository.SessionId).OnDelete(DeleteBehavior.Restrict);
     }
 }

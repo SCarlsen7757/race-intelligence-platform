@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { formatLapTime, formatSigned } from '../format/format';
-import type { StoredSession } from '../history/contracts';
+import type { StoredRecording } from '../history/contracts';
 import { sessionTypeName, useSim } from '../sim/sim';
 import { fastestLap, sessionLabel, type LapEntry } from './comparison';
 
@@ -18,10 +18,10 @@ interface LapPickerProps {
   /** The reference is from another session, also when that one could not be read. */
   fromOtherSession: boolean;
   /** That session, once it is loaded. */
-  referenceSession: StoredSession | null;
+  referenceSession: StoredRecording | null;
   /** Null when they could not be read. */
-  otherSessions: readonly StoredSession[] | null;
-  onReferenceSession: (sessionId: string | null) => void;
+  otherSessions: readonly StoredRecording[] | null;
+  onReferenceSession: (recordingId: string | null) => void;
   /** Seconds, by the simulator's own lap times. */
   total: number | null;
   /** Seconds by the samples, when they say something else. */
@@ -39,7 +39,7 @@ export function LapPicker(props: LapPickerProps) {
   const { fromOtherSession } = props;
   const { total, sampled } = props;
   const sim = useSim();
-  const label = (session: StoredSession) =>
+  const label = (session: StoredRecording) =>
     sessionLabel(sessionTypeName(sim, session.sessionType), session);
 
   return (
@@ -87,9 +87,9 @@ export function LapPicker(props: LapPickerProps) {
                 <option disabled>Other sessions could not be loaded</option>
               )}
               {otherSessions
-                ?.filter((session) => session.sessionId !== referenceSession?.sessionId)
+                ?.filter((session) => session.recordingId !== referenceSession?.recordingId)
                 .map((session) => (
-                  <option key={session.sessionId} value={session.sessionId}>
+                  <option key={session.recordingId} value={session.recordingId}>
                     {label(session)}, {formatLapTime(session.bestLapMs)}
                   </option>
                 ))}

@@ -62,8 +62,8 @@ public sealed class MigrationsTests(PostgresFixture fixture)
         var connection = db.Database.GetDbConnection();
         await connection.OpenAsync();
 
-        (await PrimaryKeyColumnsAsync(connection, "laps")).ShouldBe(["session_id", "lap_number"]);
-        (await PrimaryKeyColumnsAsync(connection, "telemetry_samples")).ShouldBe(["session_id", "timestamp", "sequence_number"]);
+        (await PrimaryKeyColumnsAsync(connection, "laps")).ShouldBe(["recording_id", "lap_number"]);
+        (await PrimaryKeyColumnsAsync(connection, "telemetry_samples")).ShouldBe(["recording_id", "timestamp", "sequence_number"]);
     }
 
     /// <summary>

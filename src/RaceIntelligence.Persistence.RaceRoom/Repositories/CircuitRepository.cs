@@ -15,24 +15,24 @@ public sealed class CircuitRepository(RaceRoomDbContext db) : ICircuitReader
 
     public async Task<DrivenLap?> FindLapWithPositionsAsync(Guid recordingId, int mostSamples, CancellationToken ct)
     {
-        var layout = await db.Sessions
-            .Where(session => session.Id == recordingId)
-            .Select(session => session.TrackLayoutId)
+        var layout = await db.Recordings
+            .Where(recording => recording.Id == recordingId)
+            .Select(recording => recording.Session!.TrackLayoutId)
             .SingleOrDefaultAsync(ct)
             .ConfigureAwait(false);
 
-        // A session has positions or it has not, so its last sample tells without reading the others.
-        var sessions = db.Sessions
-            .Where(session => session.Id == recordingId || (layout != null && session.TrackLayoutId == layout))
-            .Where(session => db.TelemetrySamples
-                .Where(sample => sample.RecordingId == session.Id)
+        // A recording has positions or it has not, so its last sample tells without reading the others.
+        var recordings = db.Recordings
+            .Where(recording => recording.Id == recordingId || (layout != null && recording.Session!.TrackLayoutId == layout))
+            .Where(recording => db.TelemetrySamples
+                .Where(sample => sample.RecordingId == recording.Id)
                 .OrderByDescending(sample => sample.Timestamp)
                 .Select(sample => sample.WorldPositionX)
                 .FirstOrDefault() != null);
 
         // A lap without a time can go through the pits, and one that is not valid can cut a corner.
         var laps = await db.Laps
-            .Where(lap => lap.LapTime != null && sessions.Any(session => session.Id == lap.RecordingId))
+            .Where(lap => lap.LapTime != null && recordings.Any(recording => recording.Id == lap.RecordingId))
             .OrderByDescending(lap => lap.IsValid)
             .ThenByDescending(lap => lap.RecordingId == recordingId)
             .ThenBy(lap => lap.LapTime)

@@ -133,9 +133,9 @@ public sealed class TelemetryUploadService<TSample>(
 
         if (item is SessionInfo start)
         {
-            SessionCreateRequest? request = null;
+            RecordingCreateRequest? request = null;
             _registrationRejected = !await SendAsync(new("registration", id),
-                () => ingestClient.CreateSessionAsync(request ??= CollectorRequestMapper.ToSessionCreateRequest(start), ct),
+                () => ingestClient.CreateRecordingAsync(request ??= CollectorRequestMapper.ToRecordingCreateRequest(start), ct),
                 ct).ConfigureAwait(false);
             return;
         }
@@ -170,8 +170,8 @@ public sealed class TelemetryUploadService<TSample>(
                 return;
             case SessionEnded end:
                 await FlushSessionAsync(ct).ConfigureAwait(false);
-                await SendAsync(new("session end", id), () => ingestClient.UpdateSessionAsync(id,
-                    CollectorRequestMapper.ToSessionEndedRequest(end.OccurredAtUtc), ct), ct).ConfigureAwait(false);
+                await SendAsync(new("session end", id), () => ingestClient.UpdateRecordingAsync(id,
+                    CollectorRequestMapper.ToRecordingEndedRequest(end.OccurredAtUtc), ct), ct).ConfigureAwait(false);
                 _recordingId = null;
                 return;
         }

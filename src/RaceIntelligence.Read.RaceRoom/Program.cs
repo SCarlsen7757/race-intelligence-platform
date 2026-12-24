@@ -46,9 +46,10 @@ builder.Services.AddDbContext<RaceRoomDbContext>(options => options
     // Nothing here saves, so the change tracker would only ever accumulate. The repositories say
     // AsNoTracking on every query as well; this makes forgetting it harmless rather than slow.
     .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
+builder.Services.AddScoped<IRecordingReader, RecordingReadRepository>();
 builder.Services.AddScoped<ISessionReader, SessionReadRepository>();
 builder.Services.AddScoped<ITelemetryReader, TelemetryReadRepository>();
-builder.Services.AddScoped<IRecordingReader, RecordingRepository>();
+builder.Services.AddScoped<IPlaybackReader, PlaybackRepository>();
 builder.Services.AddScoped<ICircuitReader, CircuitRepository>();
 builder.Services.AddScoped<ITimingReader>(services =>
     new TimingRepository(services.GetRequiredService<RaceRoomDbContext>()));

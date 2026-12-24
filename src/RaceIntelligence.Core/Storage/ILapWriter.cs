@@ -10,6 +10,6 @@ public interface ILapWriter
 
 public sealed record LapRecorded;
 
-public sealed record LapSessionMissing;
+public sealed record LapRecordingMissing;
 
-public union RecordLapResult(LapRecorded, LapSessionMissing, InvalidDetails);
+public union RecordLapResult(LapRecorded, LapRecordingMissing, InvalidDetails);

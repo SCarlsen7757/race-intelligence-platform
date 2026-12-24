@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { fetchSessions } from '../history/client';
-import type { StoredSession } from '../history/contracts';
+import { fetchRecordings } from '../history/client';
+import type { StoredRecording } from '../history/contracts';
 import { lapEntries, type LapEntry } from './comparison';
 import { loadStoredSession } from './storedSession';
 
@@ -8,9 +8,9 @@ import { loadStoredSession } from './storedSession';
 const SESSIONS = 200;
 
 /** The other sessions on the same layout that have a lap to compare with. Null when they cannot be read. */
-export function useOtherSessions(session: StoredSession): readonly StoredSession[] | null {
-  const { sessionId, layoutId } = session;
-  const [sessions, setSessions] = useState<readonly StoredSession[] | null>([]);
+export function useOtherSessions(session: StoredRecording): readonly StoredRecording[] | null {
+  const { recordingId, layoutId } = session;
+  const [sessions, setSessions] = useState<readonly StoredRecording[] | null>([]);
 
   useEffect(() => {
     if (layoutId === undefined) {
@@ -18,12 +18,12 @@ export function useOtherSessions(session: StoredSession): readonly StoredSession
     }
 
     const controller = new AbortController();
-    fetchSessions({ layoutId, limit: SESSIONS, signal: controller.signal }).then(
+    fetchRecordings({ layoutId, limit: SESSIONS, signal: controller.signal }).then(
       (page) =>
         setSessions(
-          page.sessions.filter(
+          page.recordings.filter(
             (other) =>
-              other.sessionId !== sessionId &&
+              other.recordingId !== recordingId &&
               other.bestLapMs !== undefined &&
               other.sampleCount > 0,
           ),
@@ -36,14 +36,14 @@ export function useOtherSessions(session: StoredSession): readonly StoredSession
     );
 
     return () => controller.abort();
-  }, [sessionId, layoutId]);
+  }, [recordingId, layoutId]);
 
   return sessions;
 }
 
 export interface OtherSession {
   readonly id: string;
-  readonly session: StoredSession;
+  readonly session: StoredRecording;
   readonly laps: readonly LapEntry[];
   readonly recorded: readonly number[];
 }

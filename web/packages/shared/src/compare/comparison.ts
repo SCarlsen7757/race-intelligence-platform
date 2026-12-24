@@ -1,4 +1,4 @@
-import type { StoredLap, StoredSession } from '../history/contracts';
+import type { StoredLap, StoredRecording } from '../history/contracts';
 import { largestLosses, type Loss } from '../lap/losses';
 import type { LapTrace, SimLaps } from './simLaps';
 import type { Track } from './track';
@@ -178,7 +178,7 @@ export function around(track: Track, [from, to]: Part): Part {
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 const TIME = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
 
-export function sessionLabel(type: string, session: StoredSession): string {
+export function sessionLabel(type: string, session: StoredRecording): string {
   const start = new Date(session.startedAtUtc);
 
   return `${type} ${DAY.format(start)} ${TIME.format(start)}`;

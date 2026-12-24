@@ -34,7 +34,7 @@ public sealed class JsonShapeTests(ReadAppFixture fixture)
         await seed.LapAsync(id, 1, timed: false);
 
         using var document = JsonDocument.Parse(
-            await fixture.ReadClient.GetStringAsync($"/api/v1/sessions/{id}/laps"));
+            await fixture.ReadClient.GetStringAsync($"/api/v1/recordings/{id}/laps"));
 
         var lap = document.RootElement[0];
 
@@ -52,7 +52,7 @@ public sealed class JsonShapeTests(ReadAppFixture fixture)
         await seed.LapAsync(id, 1, lapTime: TimeSpan.FromSeconds(92.5));
 
         var laps = await fixture.ReadClient.GetFromJsonAsync<List<LapResponse>>(
-            $"/api/v1/sessions/{id}/laps");
+            $"/api/v1/recordings/{id}/laps");
 
         // The other half of the rule: omitting nulls must not omit real values.
         laps.ShouldNotBeNull();
@@ -67,7 +67,7 @@ public sealed class JsonShapeTests(ReadAppFixture fixture)
         var id = await new Seed(fixture).SessionAsync();
 
         using var document = JsonDocument.Parse(
-            await fixture.ReadClient.GetStringAsync($"/api/v1/sessions/{id}"));
+            await fixture.ReadClient.GetStringAsync($"/api/v1/recordings/{id}"));
 
         // endedAtUtc is the honest case here: the seeded session was never ended, and "not ended" has
         // to stay distinguishable from "ended at some default".

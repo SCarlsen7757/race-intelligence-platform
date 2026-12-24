@@ -26,10 +26,15 @@ function SessionRoute() {
     [navigate],
   );
 
-  return <SessionView key={data.session.sessionId} {...data} search={search} onSearch={onSearch} />;
+  return (
+    <SessionView key={data.session.recordingId} {...data} search={search} onSearch={onSearch} />
+  );
 }
 
-/** The route of one stored session, for an app to put in its tree with `sessionId` in the path. */
+/**
+ * The route of one stored session, for an app to put in its tree with `sessionId` in the path. The
+ * list links to what one driver recorded, so it is the id of a recording.
+ */
 export const SESSION_ROUTE = {
   loader: ({ params }: { params: { sessionId: string } }) => loadStoredSession(params.sessionId),
   // Another lap is only another address for what is already here.

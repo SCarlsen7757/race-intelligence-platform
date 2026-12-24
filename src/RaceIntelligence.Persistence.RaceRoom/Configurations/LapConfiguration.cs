@@ -14,10 +14,10 @@ public sealed class LapConfiguration : IEntityTypeConfiguration<Lap>
         builder.ToTable("laps");
 
         // No surrogate key: a lap is uniquely and permanently identified by its position within
-        // its session.
+        // its recording.
         builder.HasKey(l => new { l.RecordingId, l.LapNumber });
 
-        builder.Property(l => l.RecordingId).HasColumnName("session_id");
+        builder.Property(l => l.RecordingId).HasColumnName("recording_id");
         builder.Property(l => l.LapNumber).HasColumnName("lap_number");
         builder.Property(l => l.LapTime).HasColumnName("lap_time").HasColumnType("interval");
         builder.Property<float?>(FuelUsed).HasColumnName("fuel_used");

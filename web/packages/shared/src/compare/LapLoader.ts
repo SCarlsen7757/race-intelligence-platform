@@ -48,7 +48,7 @@ export class LapLoader {
   private snapshot: LoadedLaps = NOTHING_LOADED;
 
   constructor(
-    private readonly sessionId: string,
+    private readonly recordingId: string,
     recorded: readonly number[],
     private readonly sim: TraceReader,
     private readonly track: Track,
@@ -117,7 +117,7 @@ export class LapLoader {
       let failed = false;
       try {
         const answer = await fetchLapsTelemetry(
-          this.sessionId,
+          this.recordingId,
           laps,
           this.sim.channels,
           request.signal,

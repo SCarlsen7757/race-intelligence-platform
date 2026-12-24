@@ -40,6 +40,6 @@ public sealed class Driver
     /// <summary>UTC time this driver row was first created.</summary>
     public DateTimeOffset CreatedAt { get; set; }
 
-    /// <summary>Sessions attributed to this driver.</summary>
-    public ICollection<Session> Sessions { get; set; } = new List<Session>();
+    /// <summary>Recordings attributed to this driver.</summary>
+    public ICollection<Recording> Recordings { get; set; } = new List<Recording>();
 }

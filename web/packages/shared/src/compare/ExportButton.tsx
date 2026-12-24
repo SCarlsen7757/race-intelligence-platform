@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { fetchLapsTelemetry, ReadApiError } from '../history/client';
-import type { StoredSession } from '../history/contracts';
+import type { StoredRecording } from '../history/contracts';
 import { download } from '../ui/download';
 import { channelsOf, lapsCsv, type CsvContent } from './lapsCsv';
 import type { ComparedLaps } from './useComparedLaps';
@@ -25,7 +25,7 @@ export function ExportButton({
   compared: { track, lap, reference, isOther, other, otherFailed },
   content,
 }: {
-  session: StoredSession;
+  session: StoredRecording;
   compared: ComparedLaps;
   content: CsvContent;
 }) {
@@ -48,7 +48,7 @@ export function ExportButton({
       const channels = channelsOf(content);
       const laps = await Promise.all(
         chosen.map(async ({ from, number }) => {
-          const { laps: found } = await fetchLapsTelemetry(from.sessionId, [number], channels);
+          const { laps: found } = await fetchLapsTelemetry(from.recordingId, [number], channels);
           return found.map((samples) => ({ sessionStart: from.startedAtUtc, samples }));
         }),
       );

@@ -21,10 +21,10 @@ namespace RaceIntelligence.Persistence.RaceRoom.Entities;
 /// all of them from one loop over one list makes the mismatch unexpressible.
 /// </para>
 /// <para>
-/// <b>The primary key is <c>(session_id, timestamp, sequence_number)</c>.</b> Timestamp is in it so
+/// <b>The primary key is <c>(recording_id, timestamp, sequence_number)</c>.</b> Timestamp is in it so
 /// the table can become a TimescaleDB hypertable without a key change — the partitioning column has
 /// to be part of every unique index — and <c>sequence_number</c> is in it because it is what makes a
-/// retried upload batch idempotent: it is collector-assigned and monotonic per session, so the same
+/// retried upload batch idempotent: it is collector-assigned and monotonic per recording, so the same
 /// sample re-sent produces the same key and <c>ON CONFLICT DO NOTHING</c> skips it.
 /// </para>
 /// <para>

@@ -4,7 +4,7 @@ using RaceIntelligence.Core.Storage;
 namespace RaceIntelligence.Ingest.Contracts.Telemetry;
 
 /// <summary>
-/// Request body for <c>POST /api/v1/sessions/{id}/timing:batch</c>, in MessagePack. May be sent
+/// Request body for <c>POST /api/v1/recordings/{id}/timing:batch</c>, in MessagePack. May be sent
 /// again after a network failure.
 /// </summary>
 /// <param name="Entries">Everyone the cars in <paramref name="Snapshots"/> name, also when sent before.</param>

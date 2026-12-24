@@ -12,7 +12,7 @@ public sealed class TimingSnapshotConfiguration : IEntityTypeConfiguration<Timin
     {
         builder.ToTable("timing_snapshots");
 
-        builder.Property<Guid>(TimingRepository.RecordingId).HasColumnName("session_id");
+        builder.Property<Guid>(TimingRepository.SessionId).HasColumnName("session_id");
         builder.Property(t => t.SnapshotNumber).HasColumnName("snapshot_number");
         builder.Property(t => t.CapturedAtUtc).HasColumnName("captured_at_utc");
         builder.Property(t => t.SimulationTime).HasColumnName("simulation_time");
@@ -27,10 +27,10 @@ public sealed class TimingSnapshotConfiguration : IEntityTypeConfiguration<Timin
         builder.PrimitiveCollection(t => t.SectorStarts).HasColumnName("sector_starts");
         builder.PrimitiveCollection(t => t.SectorYellows).HasColumnName("sector_yellows");
 
-        builder.HasKey(TimingRepository.RecordingId, nameof(TimingSnapshot.SnapshotNumber));
-        builder.HasOne<Session>().WithMany().HasForeignKey(TimingRepository.RecordingId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasKey(TimingRepository.SessionId, nameof(TimingSnapshot.SnapshotNumber));
+        builder.HasOne<Session>().WithMany().HasForeignKey(TimingRepository.SessionId).OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(t => t.Cars).WithOne()
-            .HasForeignKey(TimingRepository.RecordingId, TimingCarConfiguration.SnapshotNumber)
+            .HasForeignKey(TimingRepository.SessionId, TimingCarConfiguration.SnapshotNumber)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

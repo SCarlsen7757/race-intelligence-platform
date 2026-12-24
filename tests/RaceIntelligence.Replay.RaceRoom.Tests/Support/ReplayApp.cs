@@ -35,13 +35,13 @@ public sealed class ReplayApp(string key = "key") : WebApplicationFactory<Progra
         .UseSetting("Replay:Key", key)
         .UseSetting("Replay:HubUrl", "http://localhost:1/")
         .ConfigureTestServices(services => services
-            .AddScoped<ISessionReader, Sessions>()
+            .AddScoped<IRecordingReader, Sessions>()
             .AddScoped<ITimingReader, Timing>()
-            .AddScoped<IRecordingReader, Telemetry>());
+            .AddScoped<IPlaybackReader, Telemetry>());
 
-    private sealed class Sessions : ISessionReader
+    private sealed class Sessions : IRecordingReader
     {
-        public Task<StoredSession?> FindAsync(Guid id, CancellationToken ct) =>
+        public Task<StoredRecording?> FindAsync(Guid id, CancellationToken ct) =>
             Task.FromResult(id == Missing ? null : Recorded.Session(timing: true).Session with { RecordingId = id });
 
         public Task<IReadOnlyList<LapInfo>> ListLapsAsync(Guid recordingId, CancellationToken ct) =>
@@ -49,8 +49,8 @@ public sealed class ReplayApp(string key = "key") : WebApplicationFactory<Progra
 
         public Task<bool> ExistsAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
 
-        public Task<IReadOnlyList<StoredSession>> ListAsync(
-            int limit, SessionCursor? before, Guid? layoutId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<StoredRecording>> ListAsync(
+            int limit, RecordingCursor? before, Guid? layoutId, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class Timing : ITimingReader
@@ -65,7 +65,7 @@ public sealed class ReplayApp(string key = "key") : WebApplicationFactory<Progra
             throw new NotSupportedException();
     }
 
-    private sealed class Telemetry : IRecordingReader
+    private sealed class Telemetry : IPlaybackReader
     {
         public Task<(DateTimeOffset First, DateTimeOffset Last)?> FindSpanAsync(Guid recordingId, CancellationToken ct) =>
             Task.FromResult<(DateTimeOffset, DateTimeOffset)?>(

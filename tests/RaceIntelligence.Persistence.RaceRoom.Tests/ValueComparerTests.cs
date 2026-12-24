@@ -22,10 +22,13 @@ public sealed class ValueComparerTests(PostgresFixture fixture)
         }
 
         await using var db = fixture.CreateContext();
-        var recordingId = await SampleFactory.CreateSessionAsync(db, SampleFactory.NonTrivialDetails());
+        var recordingId = await SampleFactory.CreateRecordingAsync(db);
+        (await Ef.SingleAsync(db.Recordings, r => r.Id == recordingId)).Details = SampleFactory.NonTrivialDetails();
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
 
-        // Only the session carries jsonb.
-        _ = await Ef.SingleAsync(db.Sessions, s => s.Id == recordingId);
+        // Only the recording carries jsonb.
+        _ = await Ef.SingleAsync(db.Recordings, r => r.Id == recordingId);
 
         db.ChangeTracker.HasChanges().ShouldBeFalse(
             "loading an entity and touching nothing must not be seen as a change; " +

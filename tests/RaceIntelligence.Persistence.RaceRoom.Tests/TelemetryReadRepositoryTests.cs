@@ -14,7 +14,7 @@ public sealed class TelemetryReadRepositoryTests(PostgresFixture fixture)
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         await using var db = fixture.CreateContext();
-        var id = await SampleFactory.CreateSessionAsync(db);
+        var id = await SampleFactory.CreateRecordingAsync(db);
         await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(id, SampleFactory.TelemetryBatch(id, 2));
 
         var laps = (await ReadAsync(db, id, [1], ["camberFl", "tyreWearRr"])).ShouldBeOfType<LapsRead>().Laps;
@@ -29,7 +29,7 @@ public sealed class TelemetryReadRepositoryTests(PostgresFixture fixture)
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         await using var db = fixture.CreateContext();
-        var id = await SampleFactory.CreateSessionAsync(db);
+        var id = await SampleFactory.CreateRecordingAsync(db);
         await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(id, SampleFactory.TelemetryBatch(id, 3));
 
         (await ReadAsync(db, id, [1, 7, 8], [])).ShouldBeOfType<LapsNotSampled>().LapNumbers.ShouldBe([7, 8]);
@@ -41,7 +41,7 @@ public sealed class TelemetryReadRepositoryTests(PostgresFixture fixture)
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         await using var db = fixture.CreateContext();
-        var id = await SampleFactory.CreateSessionAsync(db);
+        var id = await SampleFactory.CreateRecordingAsync(db);
         // 60 samples on lap 1 and 40 on lap 2. The brake is warmest between two of the samples that are read.
         await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(id, [.. SampleFactory.TelemetryBatch(id, 100)
             .Select(reading => reading with
@@ -69,7 +69,7 @@ public sealed class TelemetryReadRepositoryTests(PostgresFixture fixture)
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         await using var db = fixture.CreateContext();
-        var id = await SampleFactory.CreateSessionAsync(db);
+        var id = await SampleFactory.CreateRecordingAsync(db);
 
         var trend = await new TelemetryReadRepository(db).ReadTrendAsync(
             id, ["fuelLeft"], [], 4, TestContext.Current.CancellationToken);

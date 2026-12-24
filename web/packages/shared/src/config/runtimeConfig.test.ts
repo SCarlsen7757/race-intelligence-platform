@@ -62,6 +62,6 @@ describe('runtime origins', () => {
   it('builds read URLs against the injected origin', () => {
     globalThis.__RIP_CONFIG__ = { readUrl: 'https://race-read.example.com' };
 
-    expect(readUrl('/api/v1/sessions')).toBe('https://race-read.example.com/api/v1/sessions');
+    expect(readUrl('/api/v1/recordings')).toBe('https://race-read.example.com/api/v1/recordings');
   });
 });

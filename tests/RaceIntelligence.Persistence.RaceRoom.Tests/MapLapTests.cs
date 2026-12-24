@@ -125,8 +125,9 @@ public sealed class MapLapTests(PostgresFixture fixture)
     private async Task<Guid> DriveAsync(
         RaceRoomDbContext db, Guid? layout, bool hasPositions, float from, params (int Number, double? Seconds, bool IsValid)[] laps)
     {
-        var id = await SampleFactory.CreateSessionAsync(db);
-        (await db.Sessions.FindAsync([id], TestContext.Current.CancellationToken))!.TrackLayoutId = layout;
+        var id = await SampleFactory.CreateRecordingAsync(db);
+        var session = await SampleFactory.SessionOfAsync(db, id);
+        (await db.Sessions.FindAsync([session], TestContext.Current.CancellationToken))!.TrackLayoutId = layout;
         db.Laps.AddRange(laps.Select(lap => new Lap
         {
             RecordingId = id,

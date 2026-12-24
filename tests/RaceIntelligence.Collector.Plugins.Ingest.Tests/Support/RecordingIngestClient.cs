@@ -16,14 +16,14 @@ internal sealed class RecordingIngestClient(List<string>? sharedLog = null) : II
 {
     private readonly List<string> _log = sharedLog ?? [];
 
-    public Func<SessionCreateRequest, CancellationToken, Task>? OnCreate { get; init; }
+    public Func<RecordingCreateRequest, CancellationToken, Task>? OnCreate { get; init; }
     public Func<CancellationToken, Task>? OnLap { get; init; }
     public Func<CancellationToken, Task>? OnUpdate { get; init; }
     public Func<TelemetryBatchRequest<FakeSample>, CancellationToken, Task>? OnUpload { get; init; }
 
-    public List<SessionCreateRequest> CreatedSessions { get; } = [];
+    public List<RecordingCreateRequest> CreatedSessions { get; } = [];
 
-    public List<(Guid RecordingId, SessionUpdateRequest Request)> UpdatedSessions { get; } = [];
+    public List<(Guid RecordingId, RecordingUpdateRequest Request)> UpdatedSessions { get; } = [];
 
     public List<(Guid RecordingId, LapCompletedRequest Request)> RecordedLaps { get; } = [];
 
@@ -43,22 +43,22 @@ internal sealed class RecordingIngestClient(List<string>? sharedLog = null) : II
     /// <summary>Batches that were attempted while <see cref="FailUploadsWith"/> was set, in order.</summary>
     public List<TelemetryBatchRequest<FakeSample>> FailedUploadAttempts { get; } = [];
 
-    public Task CreateSessionAsync(SessionCreateRequest request, CancellationToken cancellationToken = default)
+    public Task CreateRecordingAsync(RecordingCreateRequest request, CancellationToken cancellationToken = default)
     {
         lock (_log)
         {
-            _log.Add($"CreateSession:{request.RecordingId}");
+            _log.Add($"CreateRecording:{request.RecordingId}");
         }
 
         CreatedSessions.Add(request);
         return OnCreate?.Invoke(request, cancellationToken) ?? Task.CompletedTask;
     }
 
-    public Task UpdateSessionAsync(Guid recordingId, SessionUpdateRequest request, CancellationToken cancellationToken = default)
+    public Task UpdateRecordingAsync(Guid recordingId, RecordingUpdateRequest request, CancellationToken cancellationToken = default)
     {
         lock (_log)
         {
-            _log.Add($"UpdateSession:{recordingId}");
+            _log.Add($"UpdateRecording:{recordingId}");
         }
 
         UpdatedSessions.Add((recordingId, request));

@@ -11,20 +11,20 @@ internal sealed record MapLapResponse(DrivenLap? Lap);
 internal static class FindMapLapEndpoint
 {
     internal static void MapFindMapLap(this IEndpointRouteBuilder app) =>
-        app.MapGet("/api/v1/sessions/{id:guid}/map-lap", FindMapLapAsync);
+        app.MapGet("/api/v1/recordings/{id:guid}/map-lap", FindMapLapAsync);
 
     /// <summary>Which lap shows where the session's circuit goes. Its positions are read like those of any other lap.</summary>
     private static async Task<IResult> FindMapLapAsync(
         Guid id,
-        ISessionReader sessions,
+        IRecordingReader recordings,
         ICircuitReader circuits,
         CancellationToken ct) =>
-        await sessions.ExistsAsync(id, ct).ConfigureAwait(false)
+        await recordings.ExistsAsync(id, ct).ConfigureAwait(false)
             ? Results.Ok(new MapLapResponse(await circuits
                 .FindLapWithPositionsAsync(id, TelemetryLimits.MaxSamplesPerLap, ct)
                 .ConfigureAwait(false)))
             : Results.Problem(
                 statusCode: StatusCodes.Status404NotFound,
-                title: "Session not found",
-                detail: $"No session with id '{id}'.");
+                title: "Recording not found",
+                detail: $"No recording with id '{id}'.");
 }

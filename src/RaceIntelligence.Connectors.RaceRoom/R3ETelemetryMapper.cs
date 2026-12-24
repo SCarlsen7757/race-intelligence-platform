@@ -375,7 +375,7 @@ internal static class R3ETelemetryMapper
     /// </para>
     /// <para>
     /// Read every time the slow channel fires rather than on a change check. Four small records a
-    /// second is nothing, and the server keeps the first row per <c>(session, corner, compound)</c>
+    /// second is nothing, and the server keeps the first row per <c>(recording, corner, compound)</c>
     /// and ignores the rest — so "has it changed" is a question storage already answers correctly
     /// and the connector does not have to track.
     /// </para>
@@ -676,7 +676,7 @@ internal static class R3ETelemetryMapper
     /// <summary>Builds a canonical standings snapshot from the raw driver array.</summary>
     /// <param name="drivers">The entries read for this frame, already trimmed to the cars actually present.</param>
     /// <param name="raw">The snapshot the array was read alongside, supplying the local car's identity and the sim clock.</param>
-    /// <param name="recordingId">The session the snapshot belongs to.</param>
+    /// <param name="recordingId">The recording the snapshot belongs to.</param>
     /// <param name="capturedAtUtc">UTC time of capture, as observed by the connector.</param>
     /// <param name="convention">
     /// How this game fills its sector triples, as established by
@@ -827,7 +827,7 @@ internal static class R3ETelemetryMapper
 
     /// <summary>Builds the canonical lap record for a lap that just completed.</summary>
     /// <param name="raw">The snapshot in which the lap counter was observed to have advanced.</param>
-    /// <param name="recordingId">The session the lap belongs to.</param>
+    /// <param name="recordingId">The recording the lap belongs to.</param>
     /// <param name="completedLapNumber">The 1-indexed number of the lap that just completed.</param>
     /// <param name="snapshotDescribesThisLap">
     /// Whether <paramref name="raw"/>'s lap-scoped fields (<c>lap_time_previous_self</c>,
@@ -873,7 +873,6 @@ internal static class R3ETelemetryMapper
         FuelUsageRate = raw.FuelUseActive,
         TyreWearRate = raw.TireWearActive,
         GameMode = raw.GameMode,
-        SessionIteration = raw.SessionIteration,
         SessionLengthFormat = raw.SessionLengthFormat,
         NumberOfLaps = raw.NumberOfLaps,
         SessionTimeDurationSeconds = NullIfNotFinite(raw.SessionTimeDuration),

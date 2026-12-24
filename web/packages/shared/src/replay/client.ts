@@ -4,7 +4,7 @@ import { problemDetail } from '../history/client';
 export interface ReplayStatus {
   replayId: string;
   /** The stored session that is played. */
-  sessionId: string;
+  recordingId: string;
   state: 'Playing' | 'Paused' | 'Ended' | 'Failed';
   speed: number;
   positionSeconds: number;
@@ -27,7 +27,7 @@ const json = (method: 'POST' | 'PATCH', body: unknown): RequestInit => ({
 });
 
 /** Starts playing a stored session, or joins the replay of it that is playing already. */
-export const startReplay = (sessionId: string) => send('/replays', json('POST', { sessionId }));
+export const startReplay = (recordingId: string) => send('/replays', json('POST', { recordingId }));
 
 export const readReplay = (replayId: string) => send(`/replays/${replayId}`);
 

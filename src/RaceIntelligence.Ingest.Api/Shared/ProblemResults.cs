@@ -2,7 +2,7 @@ using RaceIntelligence.Ingest.Contracts;
 
 namespace RaceIntelligence.Ingest.Api.Shared;
 
-/// <summary>Shared RFC 7807 <see cref="ProblemDetails"/> results reused across the session and telemetry endpoints.</summary>
+/// <summary>Shared RFC 7807 <see cref="ProblemDetails"/> results reused across the recording and telemetry endpoints.</summary>
 internal static class ProblemResults
 {
     /// <summary>400: the request body declared a <see cref="SchemaVersion"/> this server does not understand.</summary>
@@ -24,15 +24,15 @@ internal static class ProblemResults
         title: "Simulated session",
         detail: "This server does not store simulated sessions. A server for tests can allow them with 'Ingest:AllowSimulated'.");
 
-    /// <summary>404: no session exists with the given id.</summary>
-    public static IResult SessionNotFound(Guid id) => Results.Problem(
+    /// <summary>404: no recording exists with the given id.</summary>
+    public static IResult RecordingNotFound(Guid id) => Results.Problem(
         statusCode: StatusCodes.Status404NotFound,
-        title: "Session not found",
-        detail: $"No session with id '{id}'.");
+        title: "Recording not found",
+        detail: $"No recording with id '{id}'.");
 
-    /// <summary>403: another driver uploaded the session, and only they may add to it.</summary>
-    public static IResult SessionOfAnotherDriver(Guid id) => Results.Problem(
+    /// <summary>403: another driver made the recording, and only they may add to it.</summary>
+    public static IResult RecordingOfAnotherDriver(Guid id) => Results.Problem(
         statusCode: StatusCodes.Status403Forbidden,
-        title: "Session of another driver",
-        detail: $"Session '{id}' was uploaded with another driver's key.");
+        title: "Recording of another driver",
+        detail: $"Recording '{id}' was uploaded with another driver's key.");
 }

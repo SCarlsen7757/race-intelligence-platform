@@ -58,7 +58,7 @@ public sealed class IngestPluginRegistrationTests
         var client = builder.Build().Services
             .GetRequiredService<IHttpClientFactory>().CreateClient(nameof(IIngestClient));
 
-        var request = client.GetAsync("api/v1/sessions", TestContext.Current.CancellationToken);
+        var request = client.GetAsync("api/v1/recordings", TestContext.Current.CancellationToken);
         var finishedEarly = await Task.WhenAny(request, Task.Delay(TimeSpan.FromSeconds(35), TestContext.Current.CancellationToken));
 
         finishedEarly.ShouldNotBe(

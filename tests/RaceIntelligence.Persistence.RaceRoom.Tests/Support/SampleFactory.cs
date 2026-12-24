@@ -40,27 +40,38 @@ internal static class SampleFactory
             ConnectorVersion = connectorVersion ?? Unique("connector"),
         };
 
-    /// <summary>Persists a game version and a session that references it, returning the session id.</summary>
-    public static async Task<Guid> CreateSessionAsync(RaceRoomDbContext db, JsonElement? details = null)
+    /// <summary>Persists a recording with a game version of its own, returning its id.</summary>
+    /// <param name="sessionId">The session that it is of. A new one by default.</param>
+    public static async Task<Guid> CreateRecordingAsync(RaceRoomDbContext db, Guid? sessionId = null)
     {
         var repo = new GameVersionRepository(db);
         var version = await repo.ResolveOrCreateAsync(UniqueGameVersion()).ConfigureAwait(false);
 
-        var session = new RaceIntelligence.Persistence.Core.Entities.Session
+        if (sessionId is null)
+        {
+            // Not the id of the recording, or a test could not tell when one is used for the other.
+            sessionId = Guid.CreateVersion7();
+            db.Sessions.Add(new() { Id = sessionId.Value, SessionType = SessionType.Race, StartedAt = DateTimeOffset.UtcNow });
+        }
+
+        var recording = new Core.Entities.Recording
         {
             Id = Guid.CreateVersion7(),
+            SessionId = sessionId.Value,
             GameVersionId = version.Id,
-            SessionType = SessionType.Race,
             Capabilities = SimCapabilities.TyreWear | SimCapabilities.TyrePressure,
             SchemaVersion = 1,
-            Details = details,
             StartedAt = DateTimeOffset.UtcNow,
         };
 
-        db.Sessions.Add(session);
+        db.Recordings.Add(recording);
         await db.SaveChangesAsync().ConfigureAwait(false);
-        return session.Id;
+        return recording.Id;
     }
+
+    /// <summary>The session that this is a recording of.</summary>
+    public static async Task<Guid> SessionOfAsync(RaceRoomDbContext db, Guid recordingId) =>
+        (await db.Recordings.FindAsync(recordingId).ConfigureAwait(false))!.SessionId;
 
     /// <summary>Nested object, array, numbers, bool, null.</summary>
     public static JsonElement NonTrivialDetails() => JsonElement.Parse(

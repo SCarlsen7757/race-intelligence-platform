@@ -5,7 +5,10 @@ import { stubFetch, type FetchStub } from '@race-intelligence/shared/testing/stu
 import { renderApp } from '../testing/renderApp';
 
 const ID = '11111111-1111-1111-1111-111111111111';
-const PATH = `/api/v1/sessions/${ID}`;
+const SESSION = '22222222-2222-2222-2222-222222222222';
+const PATH = `/api/v1/recordings/${ID}`;
+/** Of the session, for everybody in it has the same. */
+const TIMING = `/api/v1/sessions/${SESSION}/timing`;
 
 const car = (
   entryNumber: number,
@@ -53,7 +56,8 @@ const serve = (timing: { body: unknown; status?: number }, sessionType = 2, samp
   reads = stubFetch({
     [PATH]: {
       body: {
-        sessionId: ID,
+        recordingId: ID,
+        sessionId: SESSION,
         startedAtUtc: '2026-08-24T18:15:00Z',
         trackName: 'Suzuka',
         playerName: 'Ben Blue',
@@ -65,7 +69,7 @@ const serve = (timing: { body: unknown; status?: number }, sessionType = 2, samp
     },
     [`${PATH}/laps`]: { body: OWN },
     [`${PATH}/telemetry/laps`]: { body: sampled },
-    [`${PATH}/timing`]: timing,
+    [TIMING]: timing,
   });
 };
 
