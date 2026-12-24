@@ -9,8 +9,10 @@ namespace RaceIntelligence.Simulator.RaceRoom;
 /// </summary>
 internal sealed class CarTelemetry(Race race, RaceCar car)
 {
-    // Of the energy in the fuel, this much reaches the wheels.
-    private const double JoulesPerLitre = 10_000_000;
+    private const double JoulesPerLitre = CarModel.JoulesPerLitre;
+
+    // The game gives a new distance on the track only this often, and the same one in between.
+    private const double SecondsOfAPlace = 0.025;
     private const double AirTemperature = 24;
     private const double WheelRadius = 0.33;
     private const double TrackWidth = 1.65;
@@ -20,9 +22,6 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
     private const double MotorPower = 0.2;
 
     private readonly CarModel _model = car.Model;
-
-    // Enough for a lap with the throttle open for two thirds of it.
-    private readonly double _fuelPerLap = car.Model.Power * car.Ideal.Seconds * 0.66 / JoulesPerLitre;
 
     private readonly double[] _tyre = [62, 60, 62, 60];
     private readonly double[] _brake = [180, 180, 150, 150];
@@ -39,7 +38,7 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
     private double _yawAcceleration;
     private double _throttle;
     private double _brakePedal;
-    private double _fuel = Math.Min(car.Model.Tank, car.Model.Power * car.Ideal.Seconds * 0.66 / JoulesPerLitre * (car.StopAfterLap + 2));
+    private double _fuel = car.Fuel;
     private double _charge = 0.7 * (car.Model.Battery ?? 0);
     private double _engine = 70;
     private double _oil = 82;
@@ -48,6 +47,10 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
     private int _lap;
     private int _stops;
     private long _number;
+
+    // The last two places that the game has given, and when.
+    private (double Time, double Distance) _place = (0, car.Distance);
+    private (double Time, double Distance) _placeBefore = (0, car.Distance);
 
     /// <summary>The limits that RaceRoom gives with the tyres that are on the car.</summary>
     public IReadOnlyList<OperatingWindow> Windows =>
@@ -65,17 +68,24 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
     public void Advance()
     {
         const double Step = Race.Step;
+        while (_place.Time + SecondsOfAPlace <= race.Time + 1e-9)
+        {
+            _placeBefore = _place;
+            var time = _place.Time + SecondsOfAPlace;
+            _place = (time, car.Distance - car.Speed * Math.Max(0, race.Time - time));
+        }
+
         var point = Circuit.Instance.PointAt(car.Distance);
         var speed = car.Speed;
-        _along += (Math.Clamp(car.Acceleration, -25, 12) - _along) * 0.2;
-        _side += (speed * speed * point.Curvature - _side) * 0.3;
+        _along += (Math.Clamp(car.Acceleration, -25, 12) - _along) * Share(0.2);
+        _side += (speed * speed * point.Curvature - _side) * Share(0.3);
         var yawRate = speed * point.Curvature;
         _yawAcceleration = (yawRate - _yawRate) / Step;
         _yawRate = yawRate;
 
         var needed = _along + _model.Drag(speed) + CarModel.Gravity * point.Slope;
-        _throttle += (Math.Clamp(needed / (_model.EnginePull(speed) * 0.95), 0, 1) - _throttle) * 0.35;
-        _brakePedal += (Math.Clamp(-needed / (_model.TyreHold(speed) * 0.85), 0, 1) - _brakePedal) * 0.35;
+        _throttle += (Math.Clamp(needed / (_model.EnginePull(speed) * 0.95), 0, 1) - _throttle) * Share(0.35);
+        _brakePedal += (Math.Clamp(-needed / (_model.TyreHold(speed) * 0.85), 0, 1) - _brakePedal) * Share(0.35);
         if (speed < 0.1)
         {
             (_throttle, _brakePedal) = (0, 1);
@@ -94,7 +104,7 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
                 + (wheel % 2 == 0 ? 1 : -1) * (front ? 0.535 : 0.465) * aside;
             _load[wheel] = Math.Max(150, load);
             var travel = (front ? 0.012 : 0.016) + _load[wheel] / _model.SpringRate;
-            _travelSpeed[wheel] = (travel - _travel[wheel]) / Step * 0.3 + _travelSpeed[wheel] * 0.7;
+            _travelSpeed[wheel] += ((travel - _travel[wheel]) / Step - _travelSpeed[wheel]) * Share(0.3);
             _travel[wheel] = travel;
 
             _slip[wheel] = speed < 1 ? 0 : (front ? 0.001 : 0.012 * _throttle * Math.Min(3, 30 / speed)) - (front ? 0.055 : 0.03) * _brakePedal;
@@ -117,12 +127,12 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
         _engine += (86 + 8 * _throttle - speed * 0.06 - _engine) * 0.02 * Step;
         _oil += (98 + 10 * _throttle - _oil) * 0.02 * Step;
         _laneSeconds = car.InPitLane ? _laneSeconds + Step : _laneSeconds;
-        if (car.Stood > 0 && car.Stood >= car.StopSeconds && _stops == 0)
+        if (_stops < car.Serviced)
         {
-            _stops = 1;
+            var stop = car.PitStops[_stops++];
             Array.Clear(_wear);
             Array.Fill(_tyre, 58);
-            _fuel += _fuelPerLap * Math.Max(0, race.ExpectedLaps - car.CompletedLaps - 1);
+            _fuel += stop.Litres;
         }
 
         _fuel = Math.Clamp(_fuel, 1, _model.Tank);
@@ -134,11 +144,19 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
         }
     }
 
-    public RaceRoomTelemetrySample ToSample(Guid sessionId, DateTimeOffset at, double gameTime)
+    /// <param name="sessionId">The session that it belongs to.</param>
+    /// <param name="at">The time of the sample.</param>
+    /// <param name="gameTime">The same in the game's own time.</param>
+    /// <param name="ago">Seconds from then to the step that the race has just taken.</param>
+    public RaceRoomTelemetrySample ToSample(Guid sessionId, DateTimeOffset at, double gameTime, double ago = 0)
     {
-        var point = Circuit.Instance.PointAt(car.Distance);
         var speed = car.Speed;
-        var place = car.Place;
+        // The race may have crossed the line just after this sample.
+        var before = car.CompletedLaps > 0 && race.Time - ago < car.LapStartedAt;
+        var point = Circuit.Instance.PointAt(NotBeforeTheLine(car.Distance - speed * ago));
+        var given = _place.Time <= race.Time - ago + 1e-9 ? _place.Distance : _placeBefore.Distance;
+        var place = NotBeforeTheLine(given) / Circuit.Instance.Length;
+        place -= Math.Floor(place);
         var gear = _model.GearTops.TakeWhile(top => speed >= top * 0.96).Count() is var found && found < _model.GearTops.Count ? found : _model.GearTops.Count - 1;
         var rpm = Math.Max(1500, speed / _model.GearTops[gear] * _model.MaxRpm);
         var steering = Math.Clamp((_model.WheelBase * point.Curvature + 0.0015 * _side) * 3.2, -1, 1);
@@ -157,8 +175,8 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
             Timestamp = at,
             SequenceNumber = _number++,
             SimulationTime = gameTime,
-            LapNumber = car.CompletedLaps + 1,
-            Sector = car.Sector,
+            LapNumber = car.CompletedLaps + (before ? 0 : 1),
+            Sector = before ? 3 : car.Sector,
             Speed = (float)speed,
             Throttle = (float)_throttle,
             Brake = (float)_brakePedal,
@@ -241,9 +259,15 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
 
             // 1 is whole.
             DamageEngine = 1, DamageTransmission = 1, DamageAerodynamics = late > 0.55 ? 0.82f : 1, DamageSuspension = late > 0.55 ? 0.94f : 1,
-            IncidentPoints = (late > 0.2 ? 3 : 0) + (late > 0.55 ? 4 : 0), MaxIncidentPoints = IncidentPointsAllowed,
-            CutTrackWarnings = car.CompletedLaps / 5,
+            IncidentPoints = Math.Min(IncidentPointsAllowed, car.Cuts + 3 * car.Spins), MaxIncidentPoints = IncidentPointsAllowed,
+            CutTrackWarnings = car.Cuts,
         };
+
+        // The place must belong to the lap.
+        double NotBeforeTheLine(double metres) =>
+            car.CompletedLaps == 0 ? metres
+            : before ? Math.Min(metres, car.CompletedLaps * Circuit.Instance.Length - 0.001)
+            : Math.Max(metres, car.CompletedLaps * Circuit.Instance.Length);
 
         // Metres on the track from another car to this one.
         double Behind(RaceCar other) => (car.Place - other.Place + 1) % 1 * Circuit.Instance.Length;
@@ -263,6 +287,9 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
     }
 
     private static OperatingWindow WindowOf(Corner corner, float brakes) => new(corner, 4, 85, 60, 100, brakes, brakes / 2, brakes * 1.5f);
+
+    /// <summary>How much of the way something goes in a step, when it goes this much of it in a sixtieth of a second.</summary>
+    private static double Share(double inASixtieth) => 1 - Math.Pow(1 - inASixtieth, Race.Step * 60);
 
     private static short Flag(bool shown) => shown ? (short)1 : (short)0;
 }

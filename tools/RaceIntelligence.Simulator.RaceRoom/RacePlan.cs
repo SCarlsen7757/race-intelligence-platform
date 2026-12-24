@@ -2,7 +2,7 @@ namespace RaceIntelligence.Simulator.RaceRoom;
 
 internal enum IncidentKind
 {
-    /// <summary>Stands beside the track for a while, with a yellow sector.</summary>
+    /// <summary>Stands beside the track for a while, with a yellow sector. Drivers also spin by themselves.</summary>
     Spin,
 
     /// <summary>Stands beside the track and does not go on.</summary>
@@ -20,10 +20,7 @@ internal sealed record Incident(int Slot, IncidentKind Kind, double At, double S
 
 /// <param name="Car">Its slot is also the slot of the driver.</param>
 /// <param name="GridPlace">0 starts first.</param>
-/// <param name="Pace">1 is as fast as the car can go.</param>
-/// <param name="StopAfterLap">0 is no stop.</param>
-/// <param name="StopSeconds">How long it stands still in its stop.</param>
-internal sealed record Entry(FieldCar Car, string Name, int GridPlace, double Pace, int StopAfterLap, double StopSeconds);
+internal sealed record Entry(FieldCar Car, string Name, int GridPlace, DriverStyle Style, Strategy Strategy);
 
 /// <summary>Everything about a race that is decided before it starts.</summary>
 internal sealed record RacePlan
@@ -48,10 +45,8 @@ internal sealed record RacePlan
 
     public required IReadOnlyList<Incident> Incidents { get; init; }
 
-    /// <summary>Whether a lap of a car does not count, for the screens that must leave it out.</summary>
-    public required Func<int, int, bool> IsInvalid { get; init; }
-
-    public int ExpectedLaps => LapsIn(Seconds, [.. Entries.Select(entry => entry.Car)]);
+    /// <summary>Counts for nobody, for the screens that must leave it out.</summary>
+    public int? InvalidLap { get; init; }
 
     public static RacePlan For(SimulationOptions options) => options.Scenario switch
     {
@@ -71,8 +66,8 @@ internal sealed record RacePlan
         Entries =
         [
             .. cars.Select(car => new Entry(
-                car, NameOf(car), car.Slot, UsualPace(car, cars),
-                LapOfStop(seconds, 0.35 + car.Slot * 7 % 10 * 0.03, cars), 7 + car.Slot % 5)),
+                car, NameOf(car), car.Slot, DriverStyle.Of(car.Slot, UsualPace(car, cars)) with { Mistakes = 0 },
+                Strategy.For(seconds, car.Model, 0.35 + car.Slot * 7 % 10 * 0.03, 0, _ => 5 + car.Slot % 5))),
         ],
         Incidents =
         [
@@ -85,7 +80,7 @@ internal sealed record RacePlan
                 new(4, IncidentKind.Penalty, 0.5 * seconds),
             ]).Where(incident => incident.Slot < cars.Count),
         ],
-        IsInvalid = (_, lap) => lap == 3,
+        InvalidLap = 3,
     };
 
     /// <summary>Another race for every seed, by the same drivers.</summary>
@@ -104,21 +99,18 @@ internal sealed record RacePlan
             Entries =
             [
                 .. cars.Select(car => new Entry(
-                    car, NameOf(car), grid.IndexOf(car), pace[car.Slot],
-                    LapOfStop(seconds, draw.Between(0.33, 0.66, Purpose.StopLap, car.Slot), cars),
-                    draw.Between(6, 13, Purpose.StopSeconds, car.Slot))),
+                    car, NameOf(car), grid.IndexOf(car), DriverStyle.Of(car.Slot, pace[car.Slot]),
+                    Strategy.For(
+                        seconds, car.Model, draw.Between(0.33, 0.66, Purpose.StopLap, car.Slot),
+                        // Not worth it in a short race.
+                        seconds >= 1500 && draw.At(Purpose.ExtraStop, car.Slot) < 0.3 ? 1 : 0,
+                        stop => draw.Between(4, 9, Purpose.StopSeconds, car.Slot, stop)))),
             ],
             Incidents = [.. cars.SelectMany(car => Happens(car.Slot))],
-            IsInvalid = (slot, lap) => draw.At(Purpose.InvalidLap, slot, lap) < 0.05,
         };
 
         IEnumerable<Incident> Happens(int slot)
         {
-            if (Drawn(Purpose.Spin, 0.2) is { } spin)
-            {
-                yield return new(slot, IncidentKind.Spin, spin, draw.Between(3, 9, Purpose.HowLong, slot));
-            }
-
             if (Drawn(Purpose.Retirement, 0.05) is { } end)
             {
                 yield return new(slot, IncidentKind.Retirement, end, 14);
@@ -145,13 +137,4 @@ internal sealed record RacePlan
     /// <summary>The first of a class is its best driver. A large class has as good ones as a small one.</summary>
     private static double UsualPace(FieldCar car, IReadOnlyList<FieldCar> cars) =>
         0.985 - (car.Number - 1) * Math.Min(0.0018, 0.036 / cars.Count(other => other.Class == car.Class));
-
-    private static int LapsIn(double seconds, IReadOnlyList<FieldCar> cars) =>
-        Math.Max(2, (int)(seconds / cars.Min(car => Circuit.Instance.IdealLapOf(car.Model).Seconds)) + 1);
-
-    private static int LapOfStop(double seconds, double share, IReadOnlyList<FieldCar> cars)
-    {
-        var laps = LapsIn(seconds, cars);
-        return Math.Clamp((int)Math.Round(laps * share), 1, Math.Max(1, laps - 1));
-    }
 }

@@ -161,7 +161,11 @@ internal static class FillCommand
         public async Task AdvanceAsync(bool standings, CancellationToken ct)
         {
             view.Advance();
-            _samples.Add(view.Sample());
+            while (view.NextSample() is { } sample)
+            {
+                _samples.Add(sample);
+            }
+
             if (_samples.Count >= SamplesInABatch)
             {
                 await SendSamplesAsync(ct).ConfigureAwait(false);

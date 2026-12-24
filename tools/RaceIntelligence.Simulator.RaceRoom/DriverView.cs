@@ -12,8 +12,10 @@ internal sealed class DriverView
     private readonly Race _race;
     private readonly RaceCar _me;
     private readonly CarTelemetry _telemetry;
+    private readonly SampleTimes _times;
     private bool _windowsReported;
     private int _laps;
+    private double _sampledAt = -1;
 
     public DriverView(SimulationOptions simulation, Race of, int slot, Guid sessionId, DateTimeOffset start)
     {
@@ -21,6 +23,7 @@ internal sealed class DriverView
         _race = of;
         _me = of.Cars[slot];
         _telemetry = new CarTelemetry(of, _me);
+        _times = new SampleTimes(of.Draw, slot);
         Session = Describe(simulation, _me, sessionId, start);
     }
 
@@ -41,22 +44,37 @@ internal sealed class DriverView
     public void Advance() => _telemetry.Advance();
 
     /// <summary>Forgets the laps so far, for somebody who has just joined.</summary>
-    public void Join() => _laps = _me.CompletedLaps;
-
-    public RaceRoomReading Sample()
+    public void Join()
     {
+        _laps = _me.CompletedLaps;
+        _times.SkipTo(_race.Time);
+    }
+
+    /// <summary>The next sample that was taken up to now. The last step can have had none, or two.</summary>
+    public RaceRoomReading? NextSample()
+    {
+        if (_times.Next > _race.Time + 1e-9)
+        {
+            return null;
+        }
+
+        var time = _sampledAt = _times.Take();
         var windows = _windowsReported ? null : _telemetry.Windows;
         _windowsReported = true;
-        return new RaceRoomReading(_telemetry.ToSample(Session.SessionId, Now, _options.Clock + _race.Time), windows)
+        return new RaceRoomReading(_telemetry.ToSample(
+            Session.SessionId, Session.StartedAtUtc + TimeSpan.FromSeconds(time), _options.Clock + time, Math.Max(0, _race.Time - time)), windows)
         {
             Clock = new SessionClock((float)_race.SecondsLeft, ExtraLap: false),
         };
     }
 
-    /// <summary>A lap that was completed since the last time that this was asked.</summary>
+    /// <summary>
+    /// A lap that was completed since the last time that this was asked. As in the connector it comes after
+    /// the first sample of the new lap.
+    /// </summary>
     public LapInfo? NextLap()
     {
-        if (_me.CompletedLaps == _laps)
+        if (_me.CompletedLaps == _laps || _sampledAt < _me.LapStartedAt)
         {
             return null;
         }

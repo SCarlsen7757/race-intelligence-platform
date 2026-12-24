@@ -8,6 +8,11 @@ internal sealed record CarModel
 {
     public const double Gravity = 9.81;
 
+    /// <summary>What a litre of fuel does at the wheels.</summary>
+    public const double JoulesPerLitre = 10_000_000;
+
+    public const double KilogramsPerLitre = 0.75;
+
     public required string Name { get; init; }
 
     /// <summary>With the driver, in kilograms.</summary>

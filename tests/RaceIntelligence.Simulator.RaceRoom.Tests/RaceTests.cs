@@ -201,8 +201,8 @@ public sealed class RaceTests
             laps.TryAdd(car.CompletedLaps, telemetry.ToSample(Guid.Empty, DateTimeOffset.UnixEpoch, race.Time));
         }
 
-        var before = laps[car.StopAfterLap];
-        var after = laps[car.StopAfterLap + 1];
+        var before = laps[car.PitStops[0].AfterLap];
+        var after = laps[car.PitStops[0].AfterLap + 1];
         before.TyreWearFl!.Value.ShouldBeGreaterThan(laps[1].TyreWearFl!.Value);
         before.FuelLeft.ShouldBeLessThan(laps[1].FuelLeft);
         after.TyreWearFl!.Value.ShouldBeLessThan(before.TyreWearFl!.Value);
@@ -238,6 +238,34 @@ public sealed class RaceTests
         race.Order().ShouldNotContain(race.Cars[winner.Slot]);
     }
 
+    /// <summary>Two drivers report the same race, and each takes samples at its own times.</summary>
+    [Fact]
+    public void Looking_at_the_race_does_not_change_it()
+    {
+        for (var seed = 1; seed <= 2; seed++)
+        {
+            var plan = RacePlan.Random(90, FieldOf("LMP2=60"), seed);
+            var seen = new Race(plan);
+            while (!seen.Over)
+            {
+                seen.Advance();
+                seen.Order();
+            }
+
+            seen.Cars.Select(car => (car.Distance, car.FinishedAt)).ShouldBe(Drive(new Race(plan)).Cars.Select(car => (car.Distance, car.FinishedAt)));
+        }
+    }
+
+    [Theory]
+    [InlineData("LMGT3=1")]
+    [InlineData("LMGT3=4")]
+    public void A_race_of_one_lap_has_no_stops(string cars)
+    {
+        var race = Drive(new Race(RacePlan.Random(60, FieldOf(cars), 1)));
+
+        race.Cars.ShouldAllBe(car => car.PitStops.Count == 0 && !car.InPitLane);
+    }
+
     [Fact]
     public void A_car_that_retires_does_not_go_on_after_a_later_spin()
     {
@@ -266,7 +294,7 @@ public sealed class RaceTests
         var race = new Race(RacePlan.Demo(14400, FieldOf("Hypercar=1")));
         var sample = new CarTelemetry(race, race.Cars[0]).ToSample(Guid.Empty, DateTimeOffset.UnixEpoch, 0);
 
-        sample.FuelLeft.ShouldBe(90);
+        sample.FuelLeft.ShouldBeInRange(20, 90);
         sample.VirtualEnergyLeftMj!.Value.ShouldBeLessThanOrEqualTo(sample.VirtualEnergyCapacityMj!.Value);
     }
 
@@ -322,6 +350,91 @@ public sealed class RaceTests
         order = race.Order();
         order[1].CompletedLaps.ShouldBe(order[0].CompletedLaps);
         race.Gap(order[0], order[1]).TotalSeconds.ShouldBe(order[1].FinishedAt!.Value - order[0].FinishedAt!.Value, 0.03);
+    }
+
+    /// <summary>An analysis of drivers needs somebody who is better, steadier or cleaner than somebody else.</summary>
+    [Fact]
+    public void Drivers_differ_in_pace_spread_and_mistakes()
+    {
+        var race = new Race(RacePlan.Random(1800, FieldOf("LMGT3=30"), 1));
+        var laps = LapsOf(race);
+
+        var clean = laps.Where(one => one.Count > 0).Select(one => one.Where(lap => lap.Counts && !lap.WithStop).Select(lap => lap.Seconds).Order().ToList())
+            .Where(one => one.Count > 10).ToList();
+        var middles = clean.Select(one => one[one.Count / 2]).ToList();
+        var spreads = clean.Select(one => one[one.Count * 3 / 4] - one[one.Count / 4]).ToList();
+        (middles.Max() - middles.Min()).ShouldBeInRange(1, 6);
+        spreads.Max().ShouldBeGreaterThan(spreads.Min() * 1.5);
+        spreads.Order().ElementAt(spreads.Count / 2).ShouldBeInRange(0.2, 1.2);
+
+        var spoiled = laps.Where(one => one.Count > 5).Select(one => one.Average(lap => lap.Counts ? 0.0 : 1)).ToList();
+        spoiled.Average().ShouldBeInRange(0.05, 0.25);
+        spoiled.Min().ShouldBeLessThan(0.05);
+        spoiled.Max().ShouldBeInRange(0.2, 0.6);
+        race.Cars.ShouldContain(car => car.Spins > 0);
+        race.Cars.ShouldContain(car => car.Spins == 0);
+    }
+
+    [Fact]
+    public void One_mistake_makes_the_next_one_more_likely()
+    {
+        var draw = new Draw(1);
+        var spoiled = Enumerable.Range(0, 60).Select(person => DriverStyle.Of(person, 0.98)).Select(style =>
+            Enumerable.Range(1, 200).Select(lap => Enumerable.Range(0, 8).Any(corner =>
+                style.Take(draw, lap, corner, 8, 0).Mistake is Mistake.Cut or Mistake.Spin)).ToList());
+        var pairs = spoiled.SelectMany(laps => laps.Zip(laps.Skip(1))).ToList();
+        var after = pairs.Where(pair => pair.First).Average(pair => pair.Second ? 1.0 : 0);
+        var otherwise = pairs.Where(pair => !pair.First).Average(pair => pair.Second ? 1.0 : 0);
+
+        after.ShouldBeGreaterThan(otherwise * 1.5);
+    }
+
+    [Theory]
+    [InlineData(900)]
+    [InlineData(3600)]
+    [InlineData(14400)]
+    public void Every_strategy_brings_the_car_to_the_end(double seconds)
+    {
+        var plan = RacePlan.Random(seconds, Usual, 11);
+
+        foreach (var (car, strategy) in plan.Entries.Select(entry => (entry.Car, entry.Strategy)))
+        {
+            var perLap = Circuit.Instance.IdealLapOf(car.Model).LitresPerLap;
+            strategy.Stops.Select(stop => stop.AfterLap).ShouldBeInOrder(SortDirection.Ascending);
+            strategy.Stops.Select(stop => stop.AfterLap).ShouldBeUnique();
+            var (fuel, lap) = (strategy.Fuel, 0);
+            foreach (var stop in strategy.Stops)
+            {
+                fuel -= (stop.AfterLap - lap) * perLap;
+                fuel.ShouldBeGreaterThan(0, car.Model.Name);
+                (fuel, lap) = (Math.Min(car.Model.Tank, fuel + stop.Litres), stop.AfterLap);
+            }
+
+            (fuel - (seconds / Circuit.Instance.IdealLapOf(car.Model).Seconds * 0.98 - lap) * perLap).ShouldBeGreaterThan(0, car.Model.Name);
+        }
+
+        var stops = plan.Entries.Select(entry => entry.Strategy.Stops.Count).Distinct().Count();
+        stops.ShouldBeGreaterThan(seconds > 1500 ? 1 : 0);
+        plan.Entries.Select(entry => entry.Strategy.Stops[0].AfterLap).Distinct().Count().ShouldBeGreaterThan(2);
+    }
+
+    private static List<List<(double Seconds, bool Counts, bool WithStop)>> LapsOf(Race race)
+    {
+        var laps = race.Cars.Select(_ => new List<(double, bool, bool)>()).ToList();
+        while (!race.Over && race.Time < race.Seconds + 600)
+        {
+            race.Advance();
+            foreach (var car in race.Cars)
+            {
+                if (car.CompletedLaps > laps[car.Slot].Count)
+                {
+                    laps[car.Slot].Add((car.PreviousLap!.Value.TotalSeconds, car.PreviousLapCounts,
+                        laps[car.Slot].Count == 0 || car.PitStops.Any(stop => car.CompletedLaps - stop.AfterLap is 0 or 1)));
+                }
+            }
+        }
+
+        return laps;
     }
 
     private static IReadOnlyList<FieldCar> Usual { get; } = FieldOf(Field.Usual);
