@@ -22,13 +22,22 @@ public sealed class TelemetryUploadService<TSample>(
     where TSample : class, ITelemetrySample
 {
     private readonly List<TSample> _samples = [with(options.Value.MaxBatchSize)];
+    private readonly List<SessionTiming> _timing = [];
     private Guid? _sessionId;
     private bool _registrationRejected;
+    private bool _timingRejected;
+    private int _timingFailures;
     private CancellationTokenSource? _deadline;
 
     // A repeatable 500 can be specific to the payload. Allow another 1+2+4+8+16 seconds
     // of backoff beyond the HTTP policy, without spending that budget on connectivity failures.
     private const int MaxInternalServerErrorRetries = 5;
+
+    // A backlog after an outage can hold much more timing than samples to flush it with.
+    private const int MaxTimingBatchSize = 60;
+
+    // In a row, with samples stored between them.
+    private const int MaxTimingFailures = 3;
 
     // StopAsync runs concurrently with the reader. Publish a snapshot instead of inspecting
     // its mutable batch from the shutdown thread.
@@ -93,7 +102,7 @@ public sealed class TelemetryUploadService<TSample>(
                 }
             }
 
-            await FlushAsync(stoppingToken).ConfigureAwait(false);
+            await FlushSessionAsync(stoppingToken).ConfigureAwait(false);
         }
         finally
         {
@@ -109,14 +118,17 @@ public sealed class TelemetryUploadService<TSample>(
             LapInfo lap => lap.SessionId,
             SessionEnded end => end.SessionId,
             TSample sample => sample.SessionId,
+            SessionTiming timing => timing.SessionId,
             null => throw new InvalidOperationException("Empty archive item."),
         };
 
         if (_sessionId != id)
         {
-            await FlushAsync(ct).ConfigureAwait(false);
+            await FlushSessionAsync(ct).ConfigureAwait(false);
             _sessionId = id;
             _registrationRejected = false;
+            _timingRejected = false;
+            _timingFailures = 0;
         }
 
         if (item is SessionInfo start)
@@ -143,20 +155,28 @@ public sealed class TelemetryUploadService<TSample>(
                     return;
                 }
                 break;
+            case SessionTiming timing when !_timingRejected:
+                _timing.Add(timing);
+                if (_timing.Count >= MaxTimingBatchSize)
+                {
+                    await FlushAsync(ct).ConfigureAwait(false);
+                    return;
+                }
+                break;
             case LapInfo lap:
                 await FlushAsync(ct).ConfigureAwait(false);
                 await SendAsync(new("lap summary", id), () => ingestClient.RecordLapAsync(id,
                     CollectorRequestMapper.ToLapCompletedRequest(lap), ct), ct).ConfigureAwait(false);
                 return;
             case SessionEnded end:
-                await FlushAsync(ct).ConfigureAwait(false);
+                await FlushSessionAsync(ct).ConfigureAwait(false);
                 await SendAsync(new("session end", id), () => ingestClient.UpdateSessionAsync(id,
                     CollectorRequestMapper.ToSessionEndedRequest(end.OccurredAtUtc), ct), ct).ConfigureAwait(false);
                 _sessionId = null;
                 return;
         }
 
-        if (_deadline is null && _samples.Count > 0)
+        if (_deadline is null && (_samples.Count > 0 || _timing.Count > 0))
         {
             _deadline = new CancellationTokenSource(options.Value.MaxBatchAge, timeProvider);
         }
@@ -164,7 +184,8 @@ public sealed class TelemetryUploadService<TSample>(
 
     // These writes are idempotent. Hold the current one across transient failures (including
     // an open HTTP circuit) so later items cannot overtake it or drain into the same outage.
-    private async Task<bool> SendAsync(PendingWrite write, Func<Task> send, CancellationToken ct)
+    private async Task<bool> SendAsync(
+        PendingWrite write, Func<Task> send, CancellationToken ct)
     {
         _pendingWrite = write;
         var seconds = 1;
@@ -215,15 +236,73 @@ public sealed class TelemetryUploadService<TSample>(
         _ => false,
     };
 
+    /// <summary>Leaves nothing for a later flush, because this session gets none.</summary>
+    private async Task FlushSessionAsync(CancellationToken ct)
+    {
+        await FlushAsync(ct).ConfigureAwait(false);
+        while (_sessionId is { } id && _timing.Count > 0)
+        {
+            await SendTimingAsync(id, ct).ConfigureAwait(false);
+        }
+    }
+
     private async Task FlushAsync(CancellationToken ct)
     {
         _deadline?.Dispose();
         _deadline = null;
-        if (_sessionId is not { } id || _samples.Count == 0)
+        if (_sessionId is not { } id)
         {
             return;
         }
 
+        // The driver's own samples first. They must not wait for the timing.
+        if (_samples.Count > 0)
+        {
+            await SendSamplesAsync(id, ct).ConfigureAwait(false);
+        }
+
+        if (_timing.Count > 0)
+        {
+            await SendTimingAsync(id, ct).ConfigureAwait(false);
+        }
+    }
+
+    private async Task SendTimingAsync(Guid id, CancellationToken ct)
+    {
+        var request = new TimingBatchRequest(
+            SchemaVersion.Current,
+            id,
+            [.. _timing.SelectMany(timing => timing.Entries).DistinctBy(entry => entry.EntryNumber)],
+            [.. _timing.Select(timing => timing.Snapshot)]);
+
+        // The samples have just been stored, so an error here is about the timing. Waiting for it would
+        // hold up the samples, so it is tried again after the next ones instead.
+        _pendingWrite = new("timing of all cars", id);
+        try
+        {
+            await ingestClient.UploadTimingBatchAsync(id, request, ct).ConfigureAwait(false);
+            _timing.Clear();
+            _timingFailures = 0;
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested
+            && IsTransient(ex) && ++_timingFailures < MaxTimingFailures)
+        {
+            logger.LogWarning(ex, "Could not store the timing of all cars for {SessionId}. Trying again after the next samples.", id);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            logger.LogError(ex, "Could not store the timing of all cars for {SessionId}. Leaving it out for the rest of the session.", id);
+            _timingRejected = true;
+            _timing.Clear();
+        }
+        finally
+        {
+            _pendingWrite = null;
+        }
+    }
+
+    private async Task SendSamplesAsync(Guid id, CancellationToken ct)
+    {
         var request = new TelemetryBatchRequest<TSample>(SchemaVersion.Current, id, [.. _samples]);
 
         var write = new PendingWrite("telemetry batch", id, request.Samples.Count);

@@ -514,11 +514,124 @@ namespace RaceIntelligence.Persistence.RaceRoom.Migrations
                 table: "tracks",
                 column: "name",
                 unique: true);
+
+            migrationBuilder.CreateTable(
+                name: "timing_entries",
+                columns: table => new
+                {
+                    entry_number = table.Column<int>(type: "integer", nullable: false),
+                    session_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    is_local = table.Column<bool>(type: "boolean", nullable: false),
+                    display_name = table.Column<string>(type: "text", nullable: false),
+                    car_number = table.Column<int>(type: "integer", nullable: true),
+                    sim_car_id = table.Column<string>(type: "text", nullable: true),
+                    sim_car_class_id = table.Column<string>(type: "text", nullable: true),
+                    sim_manufacturer_id = table.Column<string>(type: "text", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_timing_entries", x => new { x.session_id, x.entry_number });
+                    table.ForeignKey(
+                        name: "FK_timing_entries_sessions_session_id",
+                        column: x => x.session_id,
+                        principalTable: "sessions",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "timing_snapshots",
+                columns: table => new
+                {
+                    snapshot_number = table.Column<int>(type: "integer", nullable: false),
+                    session_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    captured_at_utc = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    simulation_time = table.Column<double>(type: "double precision", nullable: true),
+                    seconds_remaining = table.Column<double>(type: "double precision", nullable: true),
+                    race_length_laps = table.Column<int>(type: "integer", nullable: true),
+                    race_length_seconds = table.Column<double>(type: "double precision", nullable: true),
+                    race_length_unit = table.Column<short>(type: "smallint", nullable: false),
+                    pit_window_status = table.Column<short>(type: "smallint", nullable: false),
+                    pit_window_start = table.Column<int>(type: "integer", nullable: true),
+                    pit_window_end = table.Column<int>(type: "integer", nullable: true),
+                    pit_window_unit = table.Column<short>(type: "smallint", nullable: false),
+                    sector_starts = table.Column<float?[]>(type: "real[]", nullable: false),
+                    sector_yellows = table.Column<bool?[]>(type: "boolean[]", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_timing_snapshots", x => new { x.session_id, x.snapshot_number });
+                    table.ForeignKey(
+                        name: "FK_timing_snapshots_sessions_session_id",
+                        column: x => x.session_id,
+                        principalTable: "sessions",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "timing_cars",
+                columns: table => new
+                {
+                    entry_number = table.Column<int>(type: "integer", nullable: false),
+                    session_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    snapshot_number = table.Column<int>(type: "integer", nullable: false),
+                    position = table.Column<int>(type: "integer", nullable: true),
+                    position_in_class = table.Column<int>(type: "integer", nullable: true),
+                    completed_laps = table.Column<int>(type: "integer", nullable: true),
+                    track_position_fraction = table.Column<float>(type: "real", nullable: true),
+                    sector = table.Column<int>(type: "integer", nullable: true),
+                    current_lap_time_ms = table.Column<float>(type: "real", nullable: true),
+                    previous_lap_time_ms = table.Column<float>(type: "real", nullable: true),
+                    best_lap_time_ms = table.Column<float>(type: "real", nullable: true),
+                    current_lap_valid = table.Column<bool>(type: "boolean", nullable: true),
+                    current_sector_times_ms = table.Column<float?[]>(type: "real[]", nullable: false),
+                    previous_sector_times_ms = table.Column<float?[]>(type: "real[]", nullable: false),
+                    best_sector_times_ms = table.Column<float?[]>(type: "real[]", nullable: false),
+                    gap_to_car_ahead_ms = table.Column<float>(type: "real", nullable: true),
+                    gap_to_car_behind_ms = table.Column<float>(type: "real", nullable: true),
+                    in_pit_lane = table.Column<bool>(type: "boolean", nullable: true),
+                    pit_lane_state = table.Column<short>(type: "smallint", nullable: false),
+                    pit_stop_status = table.Column<short>(type: "smallint", nullable: false),
+                    pit_stop_count = table.Column<int>(type: "integer", nullable: true),
+                    finish_status = table.Column<short>(type: "smallint", nullable: false),
+                    penalty_count = table.Column<int>(type: "integer", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_timing_cars", x => new { x.session_id, x.snapshot_number, x.entry_number });
+                    table.ForeignKey(
+                        name: "FK_timing_cars_timing_entries_session_id_entry_number",
+                        columns: x => new { x.session_id, x.entry_number },
+                        principalTable: "timing_entries",
+                        principalColumns: new[] { "session_id", "entry_number" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_timing_cars_timing_snapshots_session_id_snapshot_number",
+                        columns: x => new { x.session_id, x.snapshot_number },
+                        principalTable: "timing_snapshots",
+                        principalColumns: new[] { "session_id", "snapshot_number" },
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_timing_cars_session_id_entry_number",
+                table: "timing_cars",
+                columns: new[] { "session_id", "entry_number" });
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropTable(
+                name: "timing_cars");
+
+            migrationBuilder.DropTable(
+                name: "timing_entries");
+
+            migrationBuilder.DropTable(
+                name: "timing_snapshots");
+
             migrationBuilder.DropTable(
                 name: "laps");
 

@@ -393,6 +393,25 @@ public sealed class R3ETelemetryMapperStandingsTests
     public void Nothing_is_left_to_tell_without_a_clock(int sessionLengthFormat, float remaining) =>
         Clock(sessionLengthFormat, remaining).ShouldBeNull();
 
+    [Theory]
+    [InlineData(0, 754.5f, 754.5)]
+    [InlineData(1, 754.5f, null)]
+    public void The_standings_tell_what_is_left_too(int sessionLengthFormat, float remaining, double? expected)
+    {
+        var raw = new R3ESharedRawBuilder()
+            .InRaceSession("Spa", "Grand Prix")
+            .Configure((ref R3ESharedRaw r) =>
+            {
+                r.SessionLengthFormat = sessionLengthFormat;
+                r.SessionTimeRemaining = remaining;
+            })
+            .Build();
+
+        R3ETelemetryMapper
+            .ToSessionStandings([], in raw, Guid.NewGuid(), DateTimeOffset.UnixEpoch, R3ESectorTimeConvention.Cumulative)
+            .SecondsRemaining.ShouldBe(expected);
+    }
+
     private static SessionClock? Clock(int sessionLengthFormat, float remaining)
     {
         var raw = new R3ESharedRawBuilder()

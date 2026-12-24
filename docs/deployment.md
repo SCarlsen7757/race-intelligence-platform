@@ -91,6 +91,9 @@ For each driver:
 2. Create a key and send it to them. It is shown once.
 3. If you like, link their RaceRoom account. Sessions driven with another account are then marked.
 
+Their sessions also store the name, car and timing of everyone else in the race, but not those people's
+RaceRoom accounts.
+
 If you forget the password, this prints a new one:
 
 ```bash
@@ -121,6 +124,16 @@ same commit.
 
 `--pull` fetches newer base images. Without it, an old .NET image can fail the build with "Requested
 SDK version".
+
+### Add the tables for every car's timing
+
+A RaceRoom database made before 24 December 2026 lacks them. Add them before you start the new version:
+
+```bash
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d raceroom < tools/add-timing-tables.sql
+```
+
+Without them everything else is still stored, but not the timing of the other cars.
 
 ### Start over with empty databases
 

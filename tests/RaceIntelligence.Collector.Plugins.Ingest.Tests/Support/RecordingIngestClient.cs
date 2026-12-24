@@ -29,6 +29,14 @@ internal sealed class RecordingIngestClient(List<string>? sharedLog = null) : II
 
     public List<TelemetryBatchRequest<FakeSample>> UploadedBatches { get; } = [];
 
+    /// <summary>Every attempt, also the failed ones.</summary>
+    public List<TimingBatchRequest> UploadedTiming { get; } = [];
+
+    public Exception? FailTimingWith { get; init; }
+
+    /// <summary>How many attempts <see cref="FailTimingWith"/> is for.</summary>
+    public int FailTimingTimes { get; init; } = int.MaxValue;
+
     /// <summary>Simulates a failure returned by the HTTP resilience pipeline.</summary>
     public Exception? FailUploadsWith { get; set; }
 
@@ -66,6 +74,17 @@ internal sealed class RecordingIngestClient(List<string>? sharedLog = null) : II
 
         RecordedLaps.Add((sessionId, request));
         return OnLap?.Invoke(cancellationToken) ?? Task.CompletedTask;
+    }
+
+    public Task UploadTimingBatchAsync(Guid sessionId, TimingBatchRequest batch, CancellationToken cancellationToken = default)
+    {
+        lock (_log)
+        {
+            _log.Add($"UploadTiming:{sessionId}:{batch.Snapshots.Count}");
+        }
+
+        UploadedTiming.Add(batch);
+        return FailTimingWith is { } failure && UploadedTiming.Count <= FailTimingTimes ? Task.FromException(failure) : Task.CompletedTask;
     }
 
     public async Task<TelemetryBatchResponse> UploadTelemetryBatchAsync<TSample>(Guid sessionId, TelemetryBatchRequest<TSample> request, CancellationToken cancellationToken = default)

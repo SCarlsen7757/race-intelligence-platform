@@ -144,7 +144,7 @@ public sealed class LiveObserver<TSample>(
     }
 
     /// <inheritdoc />
-    public void OnStandings(SessionStandings standings)
+    public void OnStandings(SessionStandings standings, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(standings);
 

@@ -6,8 +6,7 @@ namespace RaceIntelligence.Collector.Abstractions;
 /// <remarks>
 /// <para>
 /// Standings are scoring-granularity and cover the whole field, including cars nobody is collecting
-/// from. Nothing archives them today — they exist to be published live — but the interface is not
-/// live-specific, and a plugin that wanted to record them could.
+/// from. They are published live and, less often, stored with the session.
 /// </para>
 /// <para>
 /// <b>Runs on the collect loop and must return immediately</b>, for the same reason as
@@ -23,8 +22,7 @@ public interface IStandingsObserver
     /// simulator's whole driver array is the single most expensive thing the connector does. The
     /// connector reads at the shortest interval any observer asks for, and — when nothing implements
     /// this interface — does not read the array at all rather than reading it and discarding the
-    /// result. That is what makes an archive-only collector pay nothing for a feature it is not
-    /// using.
+    /// result. So an observer may be given more snapshots than it asked for.
     /// </remarks>
     TimeSpan StandingsInterval { get; }
 
@@ -32,5 +30,6 @@ public interface IStandingsObserver
     /// A standings snapshot has been read. Always a whole snapshot, never a delta: positions and
     /// gaps are only internally consistent as a set.
     /// </summary>
-    void OnStandings(SessionStandings standings);
+    /// <param name="cancellationToken">Unparks an observer that has to wait for room to store it.</param>
+    void OnStandings(SessionStandings standings, CancellationToken cancellationToken);
 }

@@ -1,0 +1,108 @@
+using System.Net;
+using MessagePack;
+using RaceIntelligence.Core.Storage;
+using RaceIntelligence.Identity.Client;
+using RaceIntelligence.Ingest.Api.Tests.Support;
+using RaceIntelligence.Ingest.Contracts;
+using RaceIntelligence.Ingest.Contracts.Telemetry;
+using Shouldly;
+
+namespace RaceIntelligence.Ingest.Api.Tests.Features.UploadTimingBatch;
+
+[Collection(AspireAppCollection.Name)]
+public sealed class UploadTimingBatchTests(AspireAppFixture fixture)
+{
+    private static readonly TimingEntry[] Entries =
+    [
+        new() { EntryNumber = 0, IsLocal = true, DisplayName = "Me" },
+        new() { EntryNumber = 1, IsLocal = false, DisplayName = "Anna" },
+    ];
+
+    private static TimingSnapshot Snapshot(int number, params int[] entries) => new()
+    {
+        SnapshotNumber = number,
+        CapturedAtUtc = DateTimeOffset.UtcNow,
+        Cars = [.. entries.Select(entry => new TimingCar { EntryNumber = entry, Position = entry + 1 })],
+    };
+
+    private async Task<Guid> SessionAsync()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable.");
+        var session = DtoFactory.SessionCreateRequest();
+        (await fixture.PostAsync("/api/v1/sessions", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        return session.SessionId;
+    }
+
+    private Task<HttpStatusCode> PostAsync(Guid session, TimingBatchRequest? batch, string? key = null) =>
+        PostAsync(session, MessagePackSerializer.Serialize(batch, TelemetryMessagePackOptions.Default), key);
+
+    private async Task<HttpStatusCode> PostAsync(Guid session, byte[] body, string? key = null)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/sessions/{session}/timing:batch")
+        {
+            Content = new ByteArrayContent(body),
+        };
+        message.Headers.Add(CollectorKeyFormat.HeaderName, key ?? AspireAppFixture.ApiKey);
+        using var response = await fixture.ApiClient.SendAsync(message, TestContext.Current.CancellationToken);
+        return response.StatusCode;
+    }
+
+    [Fact]
+    public async Task Every_car_is_stored_once_however_often_it_is_sent()
+    {
+        var session = await SessionAsync();
+        var batch = new TimingBatchRequest(SchemaVersion.Current, session, Entries, [Snapshot(0, 0, 1), Snapshot(1, 1, 0)]);
+
+        (await PostAsync(session, batch)).ShouldBe(HttpStatusCode.OK);
+        (await PostAsync(session, batch)).ShouldBe(HttpStatusCode.OK);
+
+        await using var db = await fixture.OpenDatabaseAsync();
+        (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM timing_cars WHERE session_id = @id", ("id", session)))
+            .ShouldBe(4);
+        (await IngestTestRequests.CountAsync(db,
+            "SELECT count(*) FROM timing_entries WHERE session_id = @id AND is_local AND display_name = 'Me'", ("id", session)))
+            .ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_batch_that_does_not_hold_together_is_refused()
+    {
+        var session = await SessionAsync();
+        var good = new TimingBatchRequest(SchemaVersion.Current, session, Entries, [Snapshot(0, 0)]);
+        TimingBatchRequest?[] bad =
+        [
+            null,
+            good with { SchemaVersion = SchemaVersion.Current + 1 },
+            good with { SessionId = Guid.NewGuid() },
+            good with { Entries = [.. Entries, null!] },
+            good with { Snapshots = [null!] },
+            good with { Snapshots = [Snapshot(0) with { Cars = [null!] }] },
+            good with { Snapshots = [Snapshot(0, 2)] },
+        ];
+
+        foreach (var batch in bad)
+        {
+            (await PostAsync(session, batch)).ShouldBe(HttpStatusCode.BadRequest);
+        }
+
+        foreach (var lists in new[] { "null,[]", "[],null", "[]", "[[0,true,null]],[]", "[[0,true]],[]", "[],[[0,0]]" })
+        {
+            var body = MessagePackSerializer.ConvertFromJson($"[{SchemaVersion.Current},\"{session}\",{lists}]");
+            (await PostAsync(session, body)).ShouldBe(HttpStatusCode.BadRequest);
+        }
+
+        (await PostAsync(session, good)).ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Only_whoever_uploads_the_session_may_add_its_timing()
+    {
+        var session = await SessionAsync();
+        var batch = new TimingBatchRequest(SchemaVersion.Current, session, Entries, [Snapshot(0, 0)]);
+
+        (await PostAsync(session, batch, await fixture.AddDriverAsync())).ShouldBe(HttpStatusCode.Forbidden);
+
+        var unknown = Guid.CreateVersion7();
+        (await PostAsync(unknown, batch with { SessionId = unknown })).ShouldBe(HttpStatusCode.NotFound);
+    }
+}

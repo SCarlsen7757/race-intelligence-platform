@@ -67,9 +67,7 @@ public sealed class LiveOptions
     /// <remarks>
     /// Deliberately far slower than <see cref="CollectorOptions.PollInterval"/>. Positions, lap and
     /// sector times and gaps do not change meaningfully between two 60 Hz frames, and reading the
-    /// simulator's whole driver array is a much larger copy than one car's telemetry. With this
-    /// plugin switched off nothing implements <see cref="IStandingsObserver"/>, and the connector is
-    /// told not to read the array at all.
+    /// simulator's whole driver array is a much larger copy than one car's telemetry.
     /// </remarks>
     [Range(typeof(TimeSpan), "00:00:00.020", "00:00:05")]
     public TimeSpan StandingsInterval { get; init; } = TimeSpan.FromMilliseconds(100);

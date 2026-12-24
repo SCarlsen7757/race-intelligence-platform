@@ -729,6 +729,7 @@ internal static class R3ETelemetryMapper
             Drivers = standings,
             PitWindow = ToPitWindow(in raw),
             RaceLength = ToRaceLength(in raw),
+            SecondsRemaining = ToSessionClock(in raw)?.SecondsRemaining,
             Sectors = ToSectors(in raw),
         };
     }

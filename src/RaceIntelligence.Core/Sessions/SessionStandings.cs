@@ -60,6 +60,9 @@ public sealed record SessionStandings
     /// </remarks>
     public RaceLength? RaceLength { get; init; }
 
+    /// <summary>What is left of a session that ends on the clock. Null when it does not, or is not reported.</summary>
+    public double? SecondsRemaining { get; init; }
+
     /// <summary>The sectors of the track, in order from the start line. Empty when they are not reported.</summary>
     public IReadOnlyList<TrackSector> Sectors { get; init; } = [];
 }

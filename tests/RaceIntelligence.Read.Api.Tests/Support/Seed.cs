@@ -1,6 +1,7 @@
 using RaceIntelligence.RaceRoom.Telemetry;
 using System.Net.Http.Json;
 using MessagePack;
+using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Ingest.Contracts;
 using RaceIntelligence.Ingest.Contracts.Telemetry;
 
@@ -95,9 +96,20 @@ internal sealed class Seed(ReadAppFixture fixture)
             sessionId,
             samples);
 
+        await PostBatchAsync($"/api/v1/sessions/{sessionId}/telemetry:batch", batch);
+    }
+
+    /// <summary>Uploads the timing of a session, as a collector does.</summary>
+    public async Task TimingAsync(Guid sessionId, IReadOnlyList<TimingEntry> entries, IReadOnlyList<TimingSnapshot> snapshots) =>
+        await PostBatchAsync(
+            $"/api/v1/sessions/{sessionId}/timing:batch",
+            new TimingBatchRequest(RaceIntelligence.Ingest.Contracts.SchemaVersion.Current, sessionId, entries, snapshots));
+
+    private async Task PostBatchAsync<T>(string path, T batch)
+    {
         byte[] bytes = MessagePackSerializer.Serialize(batch, TelemetryMessagePackOptions.Default);
 
-        using var message = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/sessions/{sessionId}/telemetry:batch")
+        using var message = new HttpRequestMessage(HttpMethod.Post, path)
         {
             Content = new ByteArrayContent(bytes),
         };

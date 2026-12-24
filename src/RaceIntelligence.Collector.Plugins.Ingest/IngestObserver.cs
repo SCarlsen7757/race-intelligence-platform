@@ -9,13 +9,16 @@ namespace RaceIntelligence.Collector.Plugins.Ingest;
 
 /// <summary>Enqueues archive events in capture order. Only the worker performs HTTP requests.</summary>
 public sealed class IngestObserver<TSample>(ITelemetryBuffer<TSample> buffer, ILogger<IngestObserver<TSample>> logger)
-    : ISessionObserver, ISampleObserver<TSample>
+    : ISessionObserver, ISampleObserver<TSample>, IStandingsObserver
     where TSample : class, ITelemetrySample
 {
     // A very long outage can fill even the reserved control slots. Retain the current
     // session locally until the worker has its registration ahead of any dependent items.
     private SessionInfo? _pendingStart;
     private Guid? _activeSessionId;
+    private TimingRecorder? _timing;
+
+    public TimeSpan StandingsInterval => TimingRecorder.Interval;
 
     private bool TryQueueRegistration(CancellationToken ct)
     {
@@ -37,6 +40,7 @@ public sealed class IngestObserver<TSample>(ITelemetryBuffer<TSample> buffer, IL
     {
         _activeSessionId = session.SessionId;
         _pendingStart = session;
+        _timing = new TimingRecorder(session);
         TryQueueRegistration(cancellationToken);
         return ValueTask.CompletedTask;
     }
@@ -65,6 +69,7 @@ public sealed class IngestObserver<TSample>(ITelemetryBuffer<TSample> buffer, IL
         _activeSessionId = null;
         if (TryQueueRegistration(cancellationToken))
         {
+            Write(_timing?.Finish(), cancellationToken);
             buffer.TryWrite(new SessionEnded { SessionId = sessionId, OccurredAtUtc = occurredAtUtc }, cancellationToken);
         }
         else
@@ -81,6 +86,22 @@ public sealed class IngestObserver<TSample>(ITelemetryBuffer<TSample> buffer, IL
         if (_activeSessionId == sample.SessionId && TryQueueRegistration(cancellationToken))
         {
             buffer.TryWrite(sample, cancellationToken);
+        }
+    }
+
+    public void OnStandings(SessionStandings standings, CancellationToken cancellationToken)
+    {
+        if (_activeSessionId == standings.SessionId && TryQueueRegistration(cancellationToken))
+        {
+            Write(_timing?.Add(standings), cancellationToken);
+        }
+    }
+
+    private void Write(SessionTiming? timing, CancellationToken ct)
+    {
+        if (timing is not null)
+        {
+            buffer.TryWrite(timing, ct);
         }
     }
 

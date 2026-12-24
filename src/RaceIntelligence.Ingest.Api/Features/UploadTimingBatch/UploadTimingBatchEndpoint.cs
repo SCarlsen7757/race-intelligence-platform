@@ -1,0 +1,60 @@
+using RaceIntelligence.Core.Storage;
+using RaceIntelligence.Ingest.Api.Shared;
+using RaceIntelligence.Ingest.Contracts;
+using RaceIntelligence.Ingest.Contracts.Telemetry;
+
+namespace RaceIntelligence.Ingest.Api.Features.UploadTimingBatch;
+
+internal static class UploadTimingBatchEndpoint
+{
+    internal static void MapUploadTimingBatch(this RouteGroupBuilder group) =>
+        group.MapPost("/timing:batch", HandleBatchAsync);
+
+    private static async Task<IResult> HandleBatchAsync(
+        Guid id, HttpContext context, ITimingWriter writer, CancellationToken ct)
+    {
+        var (batch, problem) = await BatchBody.ReadAsync<TimingBatchRequest>(context, ct).ConfigureAwait(false);
+        if (batch is null)
+        {
+            return problem!;
+        }
+
+        if (!SchemaVersion.IsSupported(batch.SchemaVersion))
+        {
+            return ProblemResults.SchemaVersionUnsupported(batch.SchemaVersion);
+        }
+
+        if (batch.SessionId != id)
+        {
+            return BatchBody.SessionIdMismatch(id, batch.SessionId);
+        }
+
+        if (FindMissing(batch) is { } missing)
+        {
+            return BatchBody.Missing(missing);
+        }
+
+        var stored = await writer.WriteAsync(id, batch.Entries, batch.Snapshots, ct).ConfigureAwait(false);
+        return Results.Ok(new { stored });
+    }
+
+    // MessagePack refuses null where a member may not be null, but not inside a list.
+    private static string? FindMissing(TimingBatchRequest batch)
+    {
+        if (batch.Entries.Contains(null!) || batch.Snapshots.Contains(null!))
+        {
+            return "an entry or a snapshot";
+        }
+
+        var known = batch.Entries.Select(entry => entry.EntryNumber).ToHashSet();
+        foreach (var car in batch.Snapshots.SelectMany(snapshot => snapshot.Cars))
+        {
+            if (car is null || !known.Contains(car.EntryNumber))
+            {
+                return $"entry {car?.EntryNumber}";
+            }
+        }
+
+        return null;
+    }
+}

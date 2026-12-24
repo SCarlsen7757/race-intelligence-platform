@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Persistence.Core.Entities;
 
 namespace RaceIntelligence.Persistence.Core;
@@ -49,6 +50,14 @@ public abstract class TelemetryDbContext(DbContextOptions options) : DbContext(o
     public DbSet<Session> Sessions => Set<Session>();
 
     public DbSet<Lap> Laps => Set<Lap>();
+
+    // The timing of every car is stored in the shape it is uploaded in. Its session is a shadow
+    // property, because a batch names that once.
+    public DbSet<TimingEntry> TimingEntries => Set<TimingEntry>();
+
+    public DbSet<TimingSnapshot> TimingSnapshots => Set<TimingSnapshot>();
+
+    public DbSet<TimingCar> TimingCars => Set<TimingCar>();
 
     // There is deliberately no telemetry DbSet here. Since #109 the sample is RaceRoom's — a
     // hundred and seventy-five columns naming push-to-pass, DRS and third-spring velocity are not a
