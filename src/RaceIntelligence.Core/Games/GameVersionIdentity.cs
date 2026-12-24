@@ -13,6 +13,9 @@ namespace RaceIntelligence.Core.Games;
 /// </remarks>
 public sealed record GameVersionIdentity
 {
+    /// <summary>The <see cref="ConnectorVersion"/> of the race simulator, whose sessions nobody has driven.</summary>
+    public const string SimulatorConnector = "simulator";
+
     /// <summary>Which simulator this version identity describes.</summary>
     public required GameIdentity Game { get; init; }
 

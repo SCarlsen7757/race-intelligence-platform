@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using RaceIntelligence.Core.Games;
+using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Core.Telemetry;
 using RaceIntelligence.Identity.Client;
@@ -51,13 +53,33 @@ public sealed class CollectorKeyMiddlewareTests
         response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
     }
 
-    private static async Task<WebApplication> StartAsync(bool withKeys)
+    /// <summary>A server for tests says so. Any other one stores only what somebody has driven.</summary>
+    [Theory]
+    [InlineData(false, HttpStatusCode.Forbidden)]
+    [InlineData(true, HttpStatusCode.NoContent)]
+    public async Task Simulated_sessions_are_refused_unless_they_are_allowed(bool allowed, HttpStatusCode expected)
+    {
+        await using var app = await StartAsync(withKeys: true, allowed);
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+        client.DefaultRequestHeaders.Add(CollectorKeyFormat.HeaderName, DtoFactory.GameKey);
+
+        using var answer = await client.GetAsync("/api/v1/simulated", TestContext.Current.CancellationToken);
+        answer.StatusCode.ShouldBe(expected);
+
+        var request = DtoFactory.SessionCreateRequest();
+        request = request with { GameVersion = request.GameVersion with { ConnectorVersion = GameVersionIdentity.SimulatorConnector } };
+        using var created = await client.PostAsJsonAsync("/api/v1/sessions", request, TestContext.Current.CancellationToken);
+        created.StatusCode.ShouldBe(allowed ? HttpStatusCode.OK : HttpStatusCode.Forbidden);
+    }
+
+    private static async Task<WebApplication> StartAsync(bool withKeys, bool allowSimulated = false)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Configuration["Ingest:GameKey"] = "raceroom";
+        builder.Configuration["Ingest:AllowSimulated"] = allowSimulated ? "true" : null;
         builder.Services.AddSingleton<ICollectorKeys, FakeKeys>();
-        builder.Services.AddSingleton<ISessionWriter>(_ => throw new NotSupportedException());
+        builder.Services.AddSingleton<ISessionWriter, NoSessions>();
         builder.Services.AddSingleton<ILapWriter>(_ => throw new NotSupportedException());
         builder.Services.AddSingleton<ITelemetryWriter<Sample>>(_ => throw new NotSupportedException());
         var app = builder.Build();
@@ -79,6 +101,16 @@ public sealed class CollectorKeyMiddlewareTests
             "unavailable" => new KeyCheckUnavailable(),
             _ => new KeyAllowed(new(Guid.NewGuid(), Guid.NewGuid(), "Driver", "Test", [key ?? ""], [])),
         });
+    }
+
+    private sealed class NoSessions : ISessionWriter
+    {
+        public Task<CreateSessionResult> CreateAsync(SessionInfo session, int schemaVersion, SessionUploader uploader, CancellationToken ct) =>
+            Task.FromResult<CreateSessionResult>(new SessionCreated());
+
+        public Task<Guid?> FindUploaderAsync(Guid sessionId, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<bool> UpdateAsync(Guid sessionId, SessionUpdate update, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed record Sample(Guid SessionId, long SequenceNumber, DateTimeOffset Timestamp) : ITelemetrySample;
