@@ -39,11 +39,13 @@ internal sealed class Recording
         var name = session.PlayerName ?? session.DriverName ?? "Driver";
         var own = recorded.Entries.FirstOrDefault(entry => entry.IsLocal)
             ?? recorded.Entries.FirstOrDefault(entry => entry.DisplayName == name);
+        // When the driver is not in the timing, their telemetry must not end up with somebody who is.
+        var slot = own?.EntryNumber ?? recorded.Entries.Select(entry => entry.EntryNumber + 1).DefaultIfEmpty().Max();
         _recorded = recorded;
         _samples = samples;
         _timing = timing;
         _entries = recorded.Entries.ToDictionary(entry => entry.EntryNumber);
-        _ownCar = new OwnCar(session.SessionId, own?.DisplayName ?? name, own?.EntryNumber ?? 0, recorded.Laps);
+        _ownCar = new OwnCar(session.SessionId, own?.DisplayName ?? name, slot, recorded.Laps);
         _extraLap = RaceRoomDetails.FromJson<RaceRoomSessionDetails>(session.Details)?.SessionLengthFormat == 2;
         Session = new SessionInfo
         {
@@ -63,7 +65,7 @@ internal sealed class Recording
             StartedAtUtc = session.StartedAtUtc,
             PlayerName = own?.DisplayName ?? name,
             // Account ids are not stored, so the entry says which row the telemetry belongs to.
-            SimSlotId = own?.EntryNumber ?? 0,
+            SimSlotId = slot,
             Details = session.Details,
         };
     }

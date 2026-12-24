@@ -102,7 +102,7 @@ function Room({ roomId }: { roomId: string }) {
   const session = state !== null && state.roomId === roomId ? state : null;
 
   const { status: replay, change: changeReplay } = useReplay(
-    room?.isReplay === true ? roomId : null,
+    open?.isReplay === true ? roomId : null,
   );
 
   const [selected, setSelected] = useState<string | null>(null);

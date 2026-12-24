@@ -23,8 +23,17 @@ internal static class ControlReplayEndpoint
         }
 
         replay.Watched();
-        replay.Playhead.Speed = request.Speed ?? replay.Playhead.Speed;
-        replay.Playhead.Paused = request.Paused ?? replay.Playhead.Paused;
+        // Only what was asked for, since somebody else can change the other at the same moment.
+        if (request.Speed is { } speed)
+        {
+            replay.Playhead.Speed = speed;
+        }
+
+        if (request.Paused is { } paused)
+        {
+            replay.Playhead.Paused = paused;
+        }
+
         return Results.Ok(replay.Status());
     }
 }

@@ -16,6 +16,7 @@ public sealed class ReplayApp(string key = "key") : WebApplicationFactory<Progra
 {
     public static readonly Guid WithoutTelemetry = Guid.NewGuid();
     public static readonly Guid Missing = Guid.NewGuid();
+    public static readonly Guid StillDriven = Guid.NewGuid();
 
     public async Task<(int Status, JsonElement Body)> SendAsync(HttpMethod method, string path, object? body = null)
     {
@@ -65,7 +66,9 @@ public sealed class ReplayApp(string key = "key") : WebApplicationFactory<Progra
     {
         public Task<(DateTimeOffset First, DateTimeOffset Last)?> FindSpanAsync(Guid sessionId, CancellationToken ct) =>
             Task.FromResult<(DateTimeOffset, DateTimeOffset)?>(
-                sessionId == WithoutTelemetry ? null : (Recorded.At(0), Recorded.At(10)));
+                sessionId == WithoutTelemetry ? null
+                    : sessionId == StillDriven ? (DateTimeOffset.UtcNow.AddMinutes(-9), DateTimeOffset.UtcNow.AddMinutes(-1))
+                    : (Recorded.At(0), Recorded.At(10)));
 
         public Task<IReadOnlyList<RaceRoomTelemetrySample>> ReadSamplesAsync(
             Guid sessionId, RaceRoomTelemetrySample? after, int limit, CancellationToken ct) =>

@@ -45,7 +45,7 @@ const press = (name: string) =>
 
 describe('a replay', () => {
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     FakeWebSocket.instances = [];
     playing = status();
     requests = [];

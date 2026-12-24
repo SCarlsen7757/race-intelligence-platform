@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using RaceIntelligence.Collector.Plugins.Live;
 using RaceIntelligence.Core.Sessions;
+using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Live.Contracts;
 using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.RaceRoom.Telemetry;
@@ -136,6 +137,20 @@ public sealed class PlayerTests
         recording.Session.SimDriverId.ShouldBeNull();
         _sent.Standings[0].Drivers.ShouldAllBe(car => car.SimDriverId == null);
         _sent.Cars.ShouldAllBe(car => car.SimDriverId == null);
+    }
+
+    [Fact]
+    public void Telemetry_of_a_driver_who_is_not_in_the_timing_belongs_to_nobody_in_it()
+    {
+        var recorded = Recorded.Session(timing: true);
+        recorded = recorded with { Entries = [Recorded.Entry(0), Recorded.Entry(2)] };
+
+        var recording = new Recording(
+            recorded,
+            Recorded.Read<RaceRoomTelemetrySample>([], sample => sample.Timestamp),
+            Recorded.Read<TimingSnapshot>([], snapshot => snapshot.CapturedAtUtc));
+
+        recording.Session.SimSlotId.ShouldBe(3);
     }
 
     [Fact]

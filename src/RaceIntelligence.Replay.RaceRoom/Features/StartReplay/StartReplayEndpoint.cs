@@ -18,6 +18,10 @@ internal static class StartReplayEndpoint
                 statusCode: StatusCodes.Status422UnprocessableEntity,
                 title: "Nothing to play",
                 detail: "This session has no telemetry, so it cannot be played."),
+            NotFinished => Results.Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "Not finished",
+                detail: "This session is still being driven. Watch it under Live now."),
             TooManyReplays { Max: var max } => Results.Problem(
                 statusCode: StatusCodes.Status409Conflict,
                 title: "Too many replays",

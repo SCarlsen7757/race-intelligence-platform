@@ -84,6 +84,13 @@ public sealed class LiveRoomRegistry(
         var now = timeProvider.GetUtcNow();
         var key = RoomKey.From(frame, identity.ReplayId);
 
+        // Those who watch a session know it by its id alone, so a replay cannot take one that is in use.
+        if (identity.ReplayId is not null && FindByRoomId(RoomIdFor(key)) is { } taken && taken.Key != key)
+        {
+            logger.LogWarning("Replay {ReplayId} has the id of another session. Ignoring it.", identity.ReplayId);
+            return;
+        }
+
         var room = _rooms.GetOrAdd(key, static (roomKey, createdAt) =>
             new LiveRoom(RoomIdFor(roomKey), roomKey, createdAt), now);
 

@@ -53,7 +53,7 @@ public sealed class StoredTimingTests
         car.CompletedLaps.ShouldBe(completedLaps);
         car.PreviousLapTime.ShouldBe(completedLaps == 0 ? null : TimeSpan.FromSeconds(20));
         (Place(car) > 0.5f).ShouldBe(completedLaps == 0);
-        (car.CurrentLapTime > TimeSpan.FromSeconds(1)).ShouldBe(completedLaps == 0);
+        car.CurrentLapTime.ShouldNotBeNull().TotalSeconds.ShouldBe(completedLaps == 0 ? 19.99 : 0.01, 0.001);
     }
 
     [Fact]

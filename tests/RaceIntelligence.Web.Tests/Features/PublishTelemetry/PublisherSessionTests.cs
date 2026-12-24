@@ -192,6 +192,26 @@ public sealed class PublisherSessionTests
         hub.Rooms.Count.ShouldBe(0);
     }
 
+    [Fact]
+    public async Task A_replay_cannot_take_the_id_of_a_session_that_people_watch()
+    {
+        var hub = new LiveHubFixture();
+        var race = new FakeLiveSocket();
+        race.Push(LiveDtoFactory.Hello());
+        race.Push(LiveDtoFactory.SessionFrame());
+        race.PushClose();
+        await hub.PublishAsync(race);
+        var room = hub.Rooms.BuildRoomList().Rooms.ShouldHaveSingleItem();
+
+        var replay = new FakeLiveSocket();
+        replay.Push(LiveDtoFactory.Hello(replayId: Guid.Parse(room.RoomId)));
+        replay.Push(LiveDtoFactory.SessionFrame());
+        replay.PushClose();
+        await hub.PublishAsync(replay, new ReplayPass("raceroom"));
+
+        hub.Rooms.BuildRoomList().Rooms.ShouldHaveSingleItem().IsReplay.ShouldBeFalse();
+    }
+
     /// <summary>The identity service has never heard of a replay key.</summary>
     [Fact]
     public async Task A_replay_goes_on_when_collector_keys_are_checked_again()

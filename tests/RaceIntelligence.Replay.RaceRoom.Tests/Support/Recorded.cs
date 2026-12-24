@@ -12,7 +12,7 @@ internal static class Recorded
 
     public static readonly Guid SessionId = Guid.Parse("0198b1f0-0000-7000-8000-000000000001");
 
-    public static readonly DateTimeOffset Start = new(2026, 12, 24, 12, 0, 0, TimeSpan.Zero);
+    public static readonly DateTimeOffset Start = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
     public static DateTimeOffset At(double seconds) => Start.AddSeconds(seconds);
 

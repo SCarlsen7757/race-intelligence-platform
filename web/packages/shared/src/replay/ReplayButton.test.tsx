@@ -7,7 +7,32 @@ import {
 } from '@tanstack/react-router';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { LiveRoomSummary } from '../live/contracts';
 import { ReplayButton } from './ReplayButton';
+
+const ROOM = '0198b1f000007000800000000000000a';
+
+/** What the hub says is live. */
+const hub = vi.hoisted(() => {
+  let rooms: { roomId: string }[] = [];
+  const listeners = new Set<() => void>();
+  return {
+    read: () => rooms,
+    listen: (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    say: (...roomIds: string[]) => {
+      rooms = roomIds.map((roomId) => ({ roomId }));
+      listeners.forEach((listener) => listener());
+    },
+  };
+});
+
+vi.mock('../live/useLive', async () => {
+  const { useSyncExternalStore } = await import('react');
+  return { useRooms: () => useSyncExternalStore(hub.listen, hub.read) as LiveRoomSummary[] };
+});
 
 async function renderButton() {
   const root = createRootRoute();
@@ -31,6 +56,8 @@ const press = () => act(async () => screen.getByRole('button', { name: 'Replay' 
 describe('ReplayButton', () => {
   afterEach(() => {
     globalThis.__RIP_CONFIG__ = undefined;
+    hub.say();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -39,15 +66,31 @@ describe('ReplayButton', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('opens the live screen of the replay', async () => {
+  const start = async () => {
     globalThis.__RIP_CONFIG__ = { replays: true };
     vi.stubGlobal('fetch', () =>
       Promise.resolve(Response.json({ replayId: '0198b1f0-0000-7000-8000-00000000000a' })),
     );
     const router = await renderButton();
     await press();
+    return router;
+  };
 
-    expect(router.state.location.pathname).toBe('/rooms/0198b1f000007000800000000000000a');
+  it('opens the live screen once the replay is live', async () => {
+    const router = await start();
+    expect(router.state.location.pathname).toBe('/');
+
+    await act(async () => hub.say('another', ROOM));
+    expect(router.state.location.pathname).toBe(`/rooms/${ROOM}`);
+  });
+
+  it('says so when the replay does not become live', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await start();
+    await act(async () => vi.advanceTimersByTime(10_000));
+
+    expect(screen.getByText(/did not reach the live service/)).toBeDefined();
+    expect(screen.getByRole<HTMLButtonElement>('button').disabled).toBe(false);
   });
 
   it('says why it cannot, and can be tried again', async () => {

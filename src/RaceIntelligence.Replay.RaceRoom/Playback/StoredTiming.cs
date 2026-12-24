@@ -59,12 +59,13 @@ internal static class StoredTiming
             [
                 .. before.Cars
                     .Where(car => entries.ContainsKey(car.EntryNumber))
-                    .Select(car => Standing(entries[car.EntryNumber], car, later?.GetValueOrDefault(car.EntryNumber), share)),
+                    .Select(car => Standing(entries[car.EntryNumber], car, later?.GetValueOrDefault(car.EntryNumber), share, gap)),
             ],
         };
     }
 
-    private static DriverStanding Standing(TimingEntry entry, TimingCar before, TimingCar? after, double share)
+    private static DriverStanding Standing(
+        TimingEntry entry, TimingCar before, TimingCar? after, double share, TimeSpan? gap)
     {
         var place = before.TrackPositionFraction;
         var overTheLine = false;
@@ -93,7 +94,7 @@ internal static class StoredTiming
             TrackPositionFraction = place,
             CompletedLaps = lap.CompletedLaps,
             Sector = lap.Sector,
-            CurrentLapTime = ToTime(CurrentLapMs(before, after, share, overTheLine)),
+            CurrentLapTime = ToTime(CurrentLapMs(before, after, share, gap, overTheLine)),
             PreviousLapTime = ToTime(lap.PreviousLapTimeMs),
             BestLapTime = ToTime(lap.BestLapTimeMs),
             CurrentLapValid = lap.CurrentLapValid,
@@ -115,16 +116,15 @@ internal static class StoredTiming
     }
 
     /// <summary>The time on this lap, which starts again at the line.</summary>
-    private static double? CurrentLapMs(TimingCar before, TimingCar? after, double share, bool overTheLine)
+    private static double? CurrentLapMs(TimingCar before, TimingCar? after, double share, TimeSpan? gap, bool overTheLine)
     {
-        if (overTheLine)
+        if (after?.CurrentLapTimeMs is not { } next || before.CurrentLapTimeMs is not { } last || next >= last)
         {
-            return after!.CurrentLapTimeMs;
+            return Between(before.CurrentLapTimeMs, after?.CurrentLapTimeMs, share);
         }
 
-        return after?.CurrentLapTimeMs >= before.CurrentLapTimeMs
-            ? Between(before.CurrentLapTimeMs, after.CurrentLapTimeMs, share)
-            : before.CurrentLapTimeMs;
+        var milliseconds = gap!.Value.TotalMilliseconds;
+        return overTheLine ? Math.Max(0, next - (1 - share) * milliseconds) : last + share * milliseconds;
     }
 
     private static double? Between(double? before, double? after, double share) =>

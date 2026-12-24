@@ -42,5 +42,6 @@ public sealed class StartReplayTests
 
         (await app.StartAsync(ReplayApp.Missing)).Status.ShouldBe(404);
         (await app.StartAsync(ReplayApp.WithoutTelemetry)).Status.ShouldBe(422);
+        (await app.StartAsync(ReplayApp.StillDriven)).Status.ShouldBe(409);
     }
 }

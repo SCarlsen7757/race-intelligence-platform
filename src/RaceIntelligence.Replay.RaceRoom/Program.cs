@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Persistence.Core.Repositories;
 using RaceIntelligence.Persistence.RaceRoom;
@@ -21,9 +22,14 @@ builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
-// The same read-only login as the read API has.
 var connectionString = builder.Configuration.GetConnectionString("raceintel")
     ?? throw new InvalidOperationException("Connection string 'raceintel' is not configured.");
+// The deployed login can only read. In development there is one login for everything, so the database is
+// also told that this service never writes.
+connectionString = new NpgsqlConnectionStringBuilder(connectionString)
+{
+    Options = "-c default_transaction_read_only=on",
+}.ConnectionString;
 builder.Services.AddDbContext<RaceRoomDbContext>(options => options
     .UseNpgsql(connectionString)
     .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));

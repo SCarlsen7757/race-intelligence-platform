@@ -20,6 +20,12 @@ internal sealed partial class Replays(
     /// <summary>Two minutes.</summary>
     private const int SnapshotsPerPage = 240;
 
+    /// <summary>
+    /// A session without an end is still being uploaded if its data is newer than this. An older one was
+    /// broken off.
+    /// </summary>
+    private static readonly TimeSpan StillDriven = TimeSpan.FromMinutes(5);
+
     /// <summary>How long a page can still ask how a replay ended.</summary>
     private static readonly TimeSpan Remembered = TimeSpan.FromMinutes(10);
 
@@ -62,6 +68,11 @@ internal sealed partial class Replays(
             if (await recordings.FindSpanAsync(sessionId, ct).ConfigureAwait(false) is not var (first, last))
             {
                 return new NothingRecorded();
+            }
+
+            if (session.EndedAtUtc is null && clock.GetUtcNow() - last < StillDriven)
+            {
+                return new NotFinished();
             }
 
             var recorded = new RecordedSession
@@ -200,6 +211,9 @@ internal sealed record SessionMissing;
 /// <summary>The session has no telemetry, so there is nothing to play.</summary>
 internal sealed record NothingRecorded;
 
+/// <summary>The session is still being driven, so what is stored of it changes all the time.</summary>
+internal sealed record NotFinished;
+
 internal sealed record TooManyReplays(int Max);
 
-internal union StartReplayResult(RunningReplay, SessionMissing, NothingRecorded, TooManyReplays);
+internal union StartReplayResult(RunningReplay, SessionMissing, NothingRecorded, NotFinished, TooManyReplays);

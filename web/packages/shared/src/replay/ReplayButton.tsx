@@ -1,13 +1,41 @@
 import { useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { replaysAreOn } from '../config/runtimeConfig';
+import { useRooms } from '../live/useLive';
 import { roomIdOf, startReplay } from './client';
+
+/** The hub normally has it at once. */
+const APPEARS_WITHIN_MS = 10_000;
 
 /** Plays a stored session on the live screens. */
 export function ReplayButton({ sessionId }: { sessionId: string }) {
   const navigate = useNavigate();
+  const rooms = useRooms();
   const [starting, setStarting] = useState(false);
+  const [roomId, setRoomId] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const appeared = rooms.some((room) => room.roomId === roomId);
+
+  // The hub refuses to show a session that it does not know yet, so wait until it is live.
+  useEffect(() => {
+    if (roomId === null) {
+      return;
+    }
+
+    if (appeared) {
+      void navigate({ to: '/rooms/$roomId', params: { roomId } });
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setRoomId(null);
+      setStarting(false);
+      setProblem('The replay started, but did not reach the live service.');
+    }, APPEARS_WITHIN_MS);
+
+    return () => clearTimeout(timer);
+  }, [roomId, appeared, navigate]);
+
   if (!replaysAreOn()) {
     return null;
   }
@@ -16,7 +44,7 @@ export function ReplayButton({ sessionId }: { sessionId: string }) {
     setStarting(true);
     setProblem(null);
     startReplay(sessionId).then(
-      (replay) => void navigate({ to: '/rooms/$roomId', params: { roomId: roomIdOf(replay) } }),
+      (replay) => setRoomId(roomIdOf(replay)),
       (error: unknown) => {
         setStarting(false);
         setProblem(error instanceof Error ? error.message : 'The replay did not start.');

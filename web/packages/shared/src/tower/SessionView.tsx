@@ -12,6 +12,7 @@ import {
   useSessionState,
   useTower,
 } from '../live/useLive';
+import { useReplay } from '../replay/useReplay';
 import { sessionTypeName, useSim } from '../sim/sim';
 import { trackLabel } from '../sessions/trackLabel';
 import { Page } from '../ui/Page';
@@ -57,6 +58,10 @@ export function SessionView() {
   const { connection } = useLive();
   const sim = useSim();
   const rooms = useRooms();
+  // Only to say that somebody is watching. Without that a replay stops.
+  useReplay(
+    rooms.some((room) => room.roomId === roomId && room.isReplay) ? (roomId ?? null) : null,
+  );
   const tower = useTower();
   const sessionState = useSessionState();
   const connected = useConnected();
