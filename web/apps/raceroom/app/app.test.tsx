@@ -189,6 +189,14 @@ describe('the dashboard', () => {
     expect(socket().sent).toContainEqual({ type: 'watchRoom', roomId: 'room-1' });
   });
 
+  it('has a way back from an address that leads nowhere', async () => {
+    const app = await renderApp('/rooms/room-1/nothing');
+    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeDefined();
+
+    await act(async () => screen.getByRole('link', { name: 'Sessions' }).click());
+    expect(app.currentPath()).toBe('/');
+  });
+
   it('reports a lost connection rather than looking live', async () => {
     await renderApp();
     await act(async () => {
