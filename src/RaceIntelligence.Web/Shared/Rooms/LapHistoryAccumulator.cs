@@ -226,9 +226,11 @@ internal sealed class LapHistoryAccumulator
                 }
             }
 
-            // Counted from the last lap on the list. One of them may only have begun to count at a later lap, and
-            // the next timing still has the time of that one.
-            var highest = known.Count > 0 ? known.Keys.Max() : Math.Max(_highestRecorded, other._highestRecorded);
+            // Counted from the last lap on the list, or from where the first of them began. The other may only have
+            // begun to count at a later lap, and the next timing still has the time of that one.
+            var highest = known.Count > 0 ? known.Keys.Max()
+                : _seeded && other._seeded ? Math.Min(_highestRecorded, other._highestRecorded)
+                : _seeded ? _highestRecorded : other._highestRecorded;
             if (!_seeded || highest != _highestRecorded)
             {
                 _lapInProgressValid = other._seeded && highest == other._highestRecorded ? other._lapInProgressValid : null;
@@ -257,11 +259,15 @@ internal sealed class LapHistoryAccumulator
         private static LapRecord Combine(LapRecord ours, LapRecord theirs) => ours with
         {
             LapTimeMs = ours.LapTimeMs ?? theirs.LapTimeMs,
-            SectorMs = theirs.SectorMs.Count(time => time is not null) > ours.SectorMs.Count(time => time is not null)
-                ? theirs.SectorMs
-                : ours.SectorMs,
+            SectorMs = Combine(ours.SectorMs, theirs.SectorMs),
             Valid = ours.Valid ?? theirs.Valid,
         };
+
+        /// <summary>The very same list when there is nothing to add, so that the lap still equals what it was.</summary>
+        private static IReadOnlyList<double?> Combine(IReadOnlyList<double?> ours, IReadOnlyList<double?> theirs) =>
+            theirs.Where((time, sector) => time is not null && ours.ElementAtOrDefault(sector) is null).Any()
+                ? [.. Enumerable.Range(0, Math.Max(ours.Count, theirs.Count)).Select(sector => ours.ElementAtOrDefault(sector) ?? theirs.ElementAtOrDefault(sector))]
+                : ours;
 
         /// <summary>The validity recorded against the newest lap, or null before there is one.</summary>
         public bool? LastCompletedLapValid => _laps.Count > 0 ? _laps[^1].Valid : null;
