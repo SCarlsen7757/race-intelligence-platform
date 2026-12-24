@@ -36,6 +36,20 @@ public sealed class StartReplayTests
     }
 
     [Fact]
+    public async Task A_recording_plays_the_whole_session_that_it_is_of()
+    {
+        await using var app = new ReplayApp();
+
+        var (_, second) = await app.StartAsync(ReplayApp.Together.Second);
+        var (_, first) = await app.StartAsync(ReplayApp.Together.First);
+
+        first.GetProperty("replayId").GetGuid().ShouldBe(second.GetProperty("replayId").GetGuid());
+        second.GetProperty("sessionId").GetGuid().ShouldBe(ReplayApp.Together.First);
+        // From the start of the first to the end of the second, which is on another clock.
+        second.GetProperty("durationSeconds").GetDouble().ShouldBe(13);
+    }
+
+    [Fact]
     public async Task What_is_not_there_cannot_be_played()
     {
         await using var app = new ReplayApp();

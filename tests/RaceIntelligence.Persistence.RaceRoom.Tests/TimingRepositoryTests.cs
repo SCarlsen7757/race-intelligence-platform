@@ -198,7 +198,7 @@ public sealed class TimingRepositoryTests(PostgresFixture fixture)
         });
         var own = await new RecordingReadRepository(db).ListLapsAsync(recording, ct);
         own.Select(lap => (lap.LapNumber, lap.LapTime?.TotalMilliseconds, lap.IsValid)).ShouldBe([(1, 91_000, true), (2, 90_002.5, false)]);
-        var stored = (await new RecordingReadRepository(db).FindAsync(recording, ct)).ShouldNotBeNull();
+        var stored = (await SampleFactory.ReadRecordingAsync(db, recording));
         (stored.EntryNumber, stored.LapCount, stored.BestLapTime).ShouldBe((1, 2, TimeSpan.FromSeconds(91)));
     }
 

@@ -497,6 +497,31 @@ public sealed class SameSessionTests
         _hub.Rooms.Count.ShouldBe(2);
     }
 
+    [Fact]
+    public void Everybody_in_a_replay_is_in_one_room_and_the_timing_goes_on_when_one_leaves()
+    {
+        var replay = Guid.NewGuid();
+        var (one, two) = (LiveDtoFactory.Identity() with { ReplayId = replay }, LiveDtoFactory.Identity() with { ReplayId = replay });
+        var first = LiveDtoFactory.SessionFrame(localSimDriverId: "anna");
+        var second = LiveDtoFactory.SessionFrame(localSimDriverId: "bo");
+        var room = _hub.Rooms.Announce(one, first);
+        _hub.Rooms.Announce(two, second).ShouldBe(room);
+
+        See(one, first);
+        See(two, second);
+        room.GetFocusAvailability("id:anna").ShouldBe(DriverFocusAvailability.Available);
+        room.GetFocusAvailability("id:bo").ShouldBe(DriverFocusAvailability.Available);
+
+        _hub.Rooms.LeaveSession(one, first.RecordingId);
+        See(two, second);
+        room.GetFocusAvailability("id:anna").ShouldBe(DriverFocusAvailability.ObservedOnly);
+        room.Snapshot(_hub.Time.GetUtcNow()).ShouldNotBeNull().Drivers.Count.ShouldBe(2);
+        _hub.Rooms.Count.ShouldBe(1);
+
+        void See(LivePublisherIdentity identity, LiveSessionFrame session) => _hub.Rooms.ApplyStandings(
+            identity, LiveDtoFactory.StandingsFrameOf(session.RecordingId, LiveDtoFactory.Driver("anna"), LiveDtoFactory.Driver("bo")));
+    }
+
     /// <summary>Collectors, viewers and the clean-up are all served at the same time.</summary>
     [Fact]
     public async Task Nothing_waits_for_ever_while_rooms_come_together()

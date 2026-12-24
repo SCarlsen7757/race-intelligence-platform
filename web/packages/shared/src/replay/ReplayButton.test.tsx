@@ -41,7 +41,7 @@ async function renderButton() {
       createRoute({
         getParentRoute: () => root,
         path: '/',
-        component: () => <ReplayButton recordingId="stored" />,
+        component: () => <ReplayButton sessionId="stored" driver={3} />,
       }),
       createRoute({ getParentRoute: () => root, path: '/rooms/$roomId', component: () => null }),
     ]),
@@ -81,7 +81,7 @@ describe('ReplayButton', () => {
     expect(router.state.location.pathname).toBe('/');
 
     await act(async () => hub.say('another', ROOM));
-    expect(router.state.location.pathname).toBe(`/rooms/${ROOM}`);
+    expect(router.state.location.href).toBe(`/rooms/${ROOM}?driver=3`);
   });
 
   it('says so when the replay does not become live', async () => {

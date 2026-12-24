@@ -11,16 +11,6 @@ namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 /// <summary>Reads recordings and their laps without tracking entities.</summary>
 public sealed class RecordingReadRepository(RaceRoomDbContext db) : IRecordingReader
 {
-    /// <summary>One recording with its names resolved, or <see langword="null"/> if it does not exist.</summary>
-    public async Task<StoredRecording?> FindAsync(Guid id, CancellationToken ct = default) =>
-        await db.Recordings
-            .AsNoTracking()
-            .Where(r => r.Id == id)
-            .Select(ToStored(db))
-            .FirstOrDefaultAsync(ct)
-            .ConfigureAwait(false);
-
-    /// <summary>Whether a recording exists. Cheaper than <see cref="FindAsync"/> when only the answer matters.</summary>
     public async Task<bool> ExistsAsync(Guid id, CancellationToken ct = default) =>
         await db.Recordings
             .AsNoTracking()
@@ -67,15 +57,7 @@ public sealed class RecordingReadRepository(RaceRoomDbContext db) : IRecordingRe
         EndedAtUtc = r.EndedAt,
         DriverName = r.Driver == null ? null : r.Driver.DisplayName,
         PlayerName = r.PlayerName,
-        TrackName = r.Session!.TrackLayout == null ? null : r.Session!.TrackLayout.Track!.Name,
-        LayoutName = r.Session!.TrackLayout == null ? null : r.Session!.TrackLayout.Name,
-        LayoutId = r.Session!.TrackLayoutId,
-        // RaceRoom reports a length it does not know as zero or less.
-        LayoutLengthMeters = r.Session!.TrackLayout == null || r.Session!.TrackLayout.LengthMeters <= 0
-            ? null
-            : r.Session!.TrackLayout.LengthMeters,
         CarName = r.Car == null ? null : r.Car.Name,
-        SessionType = r.Session!.SessionType,
         Details = r.Details,
         DriverMismatch = r.DriverMismatch,
         LapCount = r.Laps.Count,

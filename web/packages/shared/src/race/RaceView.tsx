@@ -1,4 +1,4 @@
-import { Link, useNavigate, useParams, type AnyRouter } from '@tanstack/react-router';
+import { Link, useNavigate, useParams, useSearch, type AnyRouter } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { formatClock } from '../format/format';
 import type { TowerRow } from '../live/contracts';
@@ -12,14 +12,21 @@ import {
   useTower,
 } from '../live/useLive';
 import { ReplayControls } from '../replay/ReplayControls';
-import { replayIdOf } from '../replay/client';
+import { driverKeyOf, entryNumberOf, replayIdOf } from '../replay/client';
 import { useReplay } from '../replay/useReplay';
 import { chartsFor, type Chart } from '../layout/catalogue';
 import { EditButtons } from '../layout/EditButtons';
 import { LayoutView } from '../layout/LayoutView';
 import { TabRow } from '../layout/TabRow';
 import { DriverPicker } from './DriverPicker';
-import { leastOf, parseTabSearch, useLayout, useStacked, type Layout } from '../layout/useLayout';
+import {
+  leastOf,
+  parseTabSearch,
+  useLayout,
+  useStacked,
+  type Layout,
+  type TabSearch,
+} from '../layout/useLayout';
 import { trackLabel } from '../sessions/trackLabel';
 import { sessionTypeName, useSim } from '../sim/sim';
 import { Page } from '../ui/Page';
@@ -34,6 +41,12 @@ const NO_DRIVERS: readonly string[] = [];
 
 /** Timing comes ten times a second. This is more than a short network hiccup. */
 const SILENT_AFTER_MS = 3000;
+
+/** What the address says is on screen. */
+interface RaceSearch extends TabSearch {
+  /** In a replay, the number of the driver to begin with. */
+  readonly driver?: number;
+}
 
 /** One live session. What is on screen belongs to it, so another session starts afresh. */
 function RaceView() {
@@ -69,11 +82,15 @@ function RaceView() {
 }
 
 /**
- * The driver to begin with: one with telemetry, or else the leader.
+ * The driver to begin with: the wanted one, or one with telemetry, or else the leader.
  *
  * By key among those with telemetry, so that everybody who opens the session sees the same one.
  */
-function firstDriver(rows: readonly TowerRow[]): string | null {
+function firstDriver(rows: readonly TowerRow[], wanted: string | null): string | null {
+  if (rows.some((row) => row.driverKey === wanted)) {
+    return wanted;
+  }
+
   const keys = rows.filter((row) => row.tier === 'Self').map((row) => row.driverKey);
   return keys.sort()[0] ?? rows[0]?.driverKey ?? null;
 }
@@ -138,7 +155,10 @@ function Room({
     open?.isReplay === true ? replayIdOf(roomId) : null,
   );
 
-  const first = selected === null && rows !== null ? firstDriver(rows) : null;
+  const search: RaceSearch = useSearch({ strict: false });
+  const wanted =
+    replayIdOf(roomId) !== null && search.driver !== undefined ? driverKeyOf(search.driver) : null;
+  const first = selected === null && rows !== null ? firstDriver(rows, wanted) : null;
   useEffect(() => {
     if (first !== null) {
       setSelected(first);
@@ -181,6 +201,7 @@ function Room({
   // The hub keeps a session for a moment after its last message.
   const ended = replay?.state === 'Ended' || replay?.state === 'Failed';
   const closed = ended || (room !== null && open === null);
+  const shown = selected === null ? undefined : entryNumberOf(selected);
   const closedText = room?.isReplay === true ? 'Replay ended' : 'Session closed';
   const isRace = room !== null && room.sessionType === sim.raceSessionType;
   const end = isRace ? raceEnd(session?.raceLength, store.raceClock()) : null;
@@ -215,7 +236,8 @@ function Room({
           {replay !== null && (
             <Link
               to="/sessions/$sessionId"
-              params={{ sessionId: replay.recordingId }}
+              params={{ sessionId: replay.sessionId }}
+              search={(): RaceSearch => (shown === undefined ? {} : { driver: shown })}
               className="button"
             >
               Laps
@@ -270,4 +292,10 @@ function Charts({
 }
 
 /** The route of one live session, for an app to put in its tree with `roomId` in the path. */
-export const RACE_ROUTE = { validateSearch: parseTabSearch, component: RaceView };
+export const RACE_ROUTE = {
+  validateSearch: (search: Record<string, unknown>): RaceSearch => ({
+    ...parseTabSearch(search),
+    ...(Number.isInteger(search.driver) ? { driver: search.driver as number } : {}),
+  }),
+  component: RaceView,
+};

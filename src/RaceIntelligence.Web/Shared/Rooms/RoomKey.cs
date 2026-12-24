@@ -13,7 +13,7 @@ namespace RaceIntelligence.Web.Shared.Rooms;
 /// <param name="SessionType">The simulator's own raw session type value, uninterpreted.</param>
 /// <param name="ReplayId">
 /// Which replay it is, or null for a session being driven now. A replay never shares a room with
-/// anything else, not even with another replay of the same session, and it only ever has the one.
+/// anything else, not even with another replay of the same session. Everybody in it is in the same session.
 /// </param>
 public readonly record struct RoomKey(
     string GameKey,

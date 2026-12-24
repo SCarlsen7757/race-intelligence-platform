@@ -7,8 +7,14 @@ import { roomIdOf, startReplay } from './client';
 /** The hub normally has it at once. */
 const APPEARS_WITHIN_MS = 10_000;
 
+interface ReplayButtonProps {
+  sessionId: string;
+  /** The number of the driver to begin with. */
+  driver: number;
+}
+
 /** Plays a stored session on the live screens. */
-export function ReplayButton({ recordingId }: { recordingId: string }) {
+export function ReplayButton({ sessionId, driver }: ReplayButtonProps) {
   const navigate = useNavigate();
   const rooms = useRooms();
   const [starting, setStarting] = useState(false);
@@ -23,7 +29,7 @@ export function ReplayButton({ recordingId }: { recordingId: string }) {
     }
 
     if (appeared) {
-      void navigate({ to: '/rooms/$roomId', params: { roomId } });
+      void navigate({ to: '/rooms/$roomId', params: { roomId }, search: { driver } } as never);
       return;
     }
 
@@ -34,7 +40,7 @@ export function ReplayButton({ recordingId }: { recordingId: string }) {
     }, APPEARS_WITHIN_MS);
 
     return () => clearTimeout(timer);
-  }, [roomId, appeared, navigate]);
+  }, [roomId, appeared, driver, navigate]);
 
   if (!replaysAreOn()) {
     return null;
@@ -43,7 +49,7 @@ export function ReplayButton({ recordingId }: { recordingId: string }) {
   const start = () => {
     setStarting(true);
     setProblem(null);
-    startReplay(recordingId).then(
+    startReplay(sessionId).then(
       (replay) => setRoomId(roomIdOf(replay)),
       (error: unknown) => {
         setStarting(false);

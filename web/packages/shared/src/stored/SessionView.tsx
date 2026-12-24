@@ -200,9 +200,7 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
     driver: known.cars.find(({ key }) => key === selected) ?? known.cars[0]!,
     select,
   };
-  const replayed = [...(driver?.recordings ?? []), ...session.recordings].find(
-    ({ sampleCount }) => sampleCount > 0,
-  );
+  const canReplay = session.recordings.some(({ sampleCount }) => sampleCount > 0);
 
   return (
     <Page
@@ -216,7 +214,7 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
         .filter((part) => part !== undefined)
         .join(', ')}
       guide={comparing ? 'compare' : ofSim ? 'stored-car' : 'stored-race'}
-      links={replayed !== undefined && <ReplayButton recordingId={replayed.recordingId} />}
+      links={canReplay && <ReplayButton sessionId={session.sessionId} driver={entryNumber} />}
       fill={(!comparing || sampled) && !stacked}
       row={
         <TabRow layout={layout} canEdit={false}>

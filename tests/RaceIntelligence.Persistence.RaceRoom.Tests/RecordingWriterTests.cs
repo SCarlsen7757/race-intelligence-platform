@@ -85,7 +85,10 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
         (await new LapWriter(db).UpsertAsync(lap, ct)).Value.ShouldBeOfType<LapRecorded>();
         var reader = new RecordingReadRepository(db);
 
-        var found = (await reader.FindAsync(session.RecordingId, ct)).ShouldNotBeNull();
+        var stored = (await new SessionReadRepository(db).FindAsync(session.RecordingId, ct)).ShouldNotBeNull();
+        (stored.TrackName, stored.LayoutName, stored.LayoutLengthMeters, stored.SessionType)
+            .ShouldBe((session.TrackName, session.LayoutName, 3934.5, session.SessionType));
+        var found = stored.Recordings.ShouldHaveSingleItem();
         found.ShouldBe(new StoredRecording
         {
             RecordingId = session.RecordingId,
@@ -94,12 +97,7 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
             StartedAtUtc = session.StartedAtUtc,
             DriverName = session.PlayerName,
             PlayerName = session.PlayerName,
-            TrackName = session.TrackName,
-            LayoutName = session.LayoutName,
-            LayoutId = found.LayoutId.ShouldNotBeNull(),
-            LayoutLengthMeters = 3934.5,
             CarName = session.CarName,
-            SessionType = session.SessionType,
             // JsonElement compares by identity, so its content is checked below.
             Details = found.Details,
             LapCount = 1,
@@ -121,15 +119,14 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
         var session = NewSession();
         await CreateAsync(session, ct);
         await using var db = fixture.CreateContext();
-        var reader = new RecordingReadRepository(db);
 
         await AddLapAsync(1, seconds: 90, isValid: false);
         await AddLapAsync(2, seconds: null, isValid: true);
-        (await reader.FindAsync(session.RecordingId, ct)).ShouldNotBeNull().BestLapTime.ShouldBeNull();
+        (await SampleFactory.ReadRecordingAsync(db, session.RecordingId)).BestLapTime.ShouldBeNull();
 
         await AddLapAsync(3, seconds: 93, isValid: true);
         await AddLapAsync(4, seconds: 92, isValid: true);
-        (await reader.FindAsync(session.RecordingId, ct)).ShouldNotBeNull().BestLapTime.ShouldBe(TimeSpan.FromSeconds(92));
+        (await SampleFactory.ReadRecordingAsync(db, session.RecordingId)).BestLapTime.ShouldBe(TimeSpan.FromSeconds(92));
 
         async Task AddLapAsync(int number, double? seconds, bool isValid) =>
             (await new LapWriter(db).UpsertAsync(
@@ -154,7 +151,7 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
         await CreateAsync(second, ct);
 
         await using var db = fixture.CreateContext();
-        var reader = new RecordingReadRepository(db);
+        var reader = new SessionReadRepository(db);
         var stored = (await reader.FindAsync(first.RecordingId, ct)).ShouldNotBeNull();
 
         stored.LayoutLengthMeters.ShouldBeNull();
@@ -202,7 +199,7 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
         (await CreateAsync(session, ct, Uploader with { DriverMismatch = true })).ShouldBeOfType<RecordingCreated>();
 
         await using var db = fixture.CreateContext();
-        (await new RecordingReadRepository(db).FindAsync(session.RecordingId, ct)).ShouldNotBeNull().DriverMismatch.ShouldBeTrue();
+        (await SampleFactory.ReadRecordingAsync(db, session.RecordingId)).DriverMismatch.ShouldBeTrue();
     }
 
     private static readonly RecordingUploader Uploader = new(Guid.CreateVersion7(), DriverMismatch: false);
