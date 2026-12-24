@@ -22,7 +22,8 @@ function LostSoFar({ at, delta }: { at: number; delta: Float64Array }) {
   );
 }
 
-function Row({
+/** One row with its name to the left and its number to the right. */
+export function RowFrame({
   name,
   unit,
   height,
@@ -59,9 +60,25 @@ export function DeltaRow({
   height: number;
 }) {
   return (
-    <Row name="Time lost" unit="s" height={height} value={<LostSoFar at={at} delta={delta} />}>
+    <RowFrame name="Time lost" unit="s" height={height} value={<LostSoFar at={at} delta={delta} />}>
       <DeltaCanvas delta={delta} view={view} />
-    </Row>
+    </RowFrame>
+  );
+}
+
+/** What the lap has, and the other lap under it. Null when there is none to compare with. */
+export function ChannelNumbers({
+  now,
+  reference,
+}: {
+  now: number | undefined;
+  reference: number | null | undefined;
+}) {
+  return (
+    <>
+      <b>{whole(now)}</b>
+      {reference !== null && <span>{whole(reference)}</span>}
+    </>
   );
 }
 
@@ -82,19 +99,19 @@ export function ChannelRow({
   height: number;
 }) {
   return (
-    <Row
+    <RowFrame
       name={row.name}
       unit={row.unit}
       height={height}
       value={
-        <>
-          <b>{whole(lap.values[row.key]?.[at])}</b>
-          {reference !== null && <span>{whole(reference.values[row.key]?.[at])}</span>}
-        </>
+        <ChannelNumbers
+          now={lap.values[row.key]?.[at]}
+          reference={reference && reference.values[row.key]?.[at]}
+        />
       }
     >
       <RowCanvas row={row} lap={lap} reference={reference} view={view} />
-    </Row>
+    </RowFrame>
   );
 }
 
@@ -125,6 +142,21 @@ const DeltaCanvas = memo(function DeltaCanvas({
 /** Room above and below a scale that fits the laps. */
 const ROOM = 0.06;
 
+/** The scale of a row: its own, or one that fits what is given. */
+export function rowRange(
+  { range }: TraceRow,
+  series: readonly ArrayLike<number>[],
+): readonly [number, number] {
+  const fits = series.map((values) => extent([values], 0, values.length - 1));
+  const low = Math.min(...fits.map((fit) => fit?.[0] ?? Infinity));
+  const high = Math.max(...fits.map((fit) => fit?.[1] ?? -Infinity));
+  const [from, to] = low <= high ? [low, high] : [0, 1];
+  const room = Math.max(1, to - from) * ROOM;
+  const furthest = Math.max(Math.abs(from), Math.abs(to), 1) * (1 + ROOM);
+
+  return range === 'centred' ? [-furthest, furthest] : (range ?? [from - room, to + room]);
+}
+
 const RowCanvas = memo(function RowCanvas({
   row,
   lap,
@@ -143,11 +175,6 @@ const RowCanvas = memo(function RowCanvas({
       return null;
     }
 
-    // Of the whole lap, so that zooming in does not change how high anything is.
-    const found = extent(other === null ? [values] : [values, other], 0, values.length - 1);
-    const [low, high] = found ?? [0, 1];
-    const room = Math.max(1, high - low) * ROOM;
-    const furthest = Math.max(Math.abs(low), Math.abs(high), 1) * (1 + ROOM);
     const aid = (trace: LapTrace | null) =>
       row.aid === undefined ? undefined : trace?.values[row.aid];
 
@@ -155,8 +182,8 @@ const RowCanvas = memo(function RowCanvas({
       values,
       reference: other,
       view,
-      range:
-        row.range === 'centred' ? [-furthest, furthest] : (row.range ?? [low - room, high + room]),
+      // Of the whole lap, so that zooming in does not change how high anything is.
+      range: rowRange(row, other === null ? [values] : [values, other]),
       colour: row.colour,
       step: row.step ?? false,
       fill: row.fill ?? false,

@@ -7,6 +7,8 @@ import { GapChart } from './GapChart';
 import { KeyFigures } from './KeyFigures';
 import { LapsDriven } from './LapsDriven';
 import { LiveLap, LiveRows } from './LiveLap';
+import { RecentRows } from './RecentRows';
+import { RECENT_SECONDS } from './recent';
 import type { RaceSession } from './session';
 import { TimingTable } from './TimingTable';
 
@@ -47,7 +49,7 @@ export const RACE_CHARTS: readonly Chart<RaceSession>[] = [
     id: 'gaps',
     name: 'Gaps',
     subject: 'Race',
-    least: { width: 300, height: 150 },
+    least: { width: 280, height: 150 },
     about: 'How far the cars around the driver have been over the last ten laps.',
     Terms: GapTerms,
     missing: ({ isRace, driver }) =>
@@ -75,26 +77,43 @@ export const RACE_CHARTS: readonly Chart<RaceSession>[] = [
   },
 ];
 
-/** One row of the lap in progress by itself. */
-const ROW = {
-  subject: 'Lap in progress',
-  least: { width: 300, height: 90 },
-  missing: needsCollector,
-};
+/** One row by itself. */
+const ROW = { least: { width: 220, height: 90 }, missing: needsCollector };
+const RUNNING = { ...ROW, subject: 'Lap in progress' };
+const RECENT = { ...ROW, subject: `Last ${RECENT_SECONDS} seconds` };
 
 /** All charts for a live session, with those that follow from what a simulator records. */
 export function liveCharts({ laps }: SimDefinition): readonly Chart<RaceSession>[] {
+  const { rows, recent } = laps;
+  const followed = rows.filter(({ key }) => recent.rows.includes(key));
+
   return [
     ...RACE_CHARTS,
     {
-      ...ROW,
+      ...RECENT,
+      id: 'recent',
+      name: recent.name,
+      least: { width: 220, height: 170 },
+      about: `The last ${RECENT_SECONDS} seconds against the lap before.`,
+      Terms: RecentTerms,
+      Component: () => <RecentRows rows={followed} />,
+    },
+    ...rows.map((row) => ({
+      ...RECENT,
+      id: `recent-${row.key}`,
+      name: `${row.name}, last ${RECENT_SECONDS} s`,
+      about: row.about,
+      Component: () => <RecentRows rows={[row]} />,
+    })),
+    {
+      ...RUNNING,
       id: 'running-lap-delta',
       name: 'Time lost',
       about: 'How far the lap is behind the best one.',
       Component: () => <LiveRows delta rows={[]} />,
     },
-    ...laps.rows.map((row) => ({
-      ...ROW,
+    ...rows.map((row) => ({
+      ...RUNNING,
       id: `running-lap-${row.key}`,
       name: row.name,
       about: row.about,
@@ -165,6 +184,23 @@ function LapTerms() {
       </Term>
       <Term name="Time lost" unit="s">
         How far the lap is behind the best one. Missing on a lap that was joined part-way.
+      </Term>
+    </Terms>
+  );
+}
+
+function RecentTerms() {
+  return (
+    <Terms>
+      <Term name={<span className="lap-picker__line" />} label="Solid line">
+        What the driver has just done, with now at the right edge. There is a line for each second.
+      </Term>
+      <Term
+        name={<span className="lap-picker__line lap-picker__line--reference" />}
+        label="Dashed line"
+      >
+        What the driver did at the same places on the lap before, valid or not. Brakes that start to
+        the right of it are later than last time.
       </Term>
     </Terms>
   );

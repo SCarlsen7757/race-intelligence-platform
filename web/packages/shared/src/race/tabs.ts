@@ -16,7 +16,16 @@ export const LIVE_TABS: readonly ReadyTab[] = [
             parts: [
               { size: 0.2, pane: { chart: 'figures' } },
               { size: 0.48, pane: { chart: 'running-lap' } },
-              { size: 0.32, pane: { chart: 'gaps' } },
+              {
+                size: 0.32,
+                pane: {
+                  split: 'row',
+                  parts: [
+                    { size: 0.5, pane: { chart: 'gaps' } },
+                    { size: 0.5, pane: { chart: 'recent' } },
+                  ],
+                },
+              },
             ],
           },
         },
@@ -36,7 +45,10 @@ export const LIVE_TABS: readonly ReadyTab[] = [
       always: ['figures'],
       tabs: [
         { name: 'Timing', charts: ['timing'] },
-        { name: 'Driver', charts: ['circle-of-doom', 'running-lap', 'gaps', 'laps-driven'] },
+        {
+          name: 'Driver',
+          charts: ['circle-of-doom', 'recent', 'running-lap', 'gaps', 'laps-driven'],
+        },
       ],
     },
   },

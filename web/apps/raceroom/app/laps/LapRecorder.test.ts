@@ -85,6 +85,24 @@ describe('LapRecorder', () => {
     expect(unknown.best).not.toBeNull();
   });
 
+  it('has the two laps before the one in progress, also when they do not count', () => {
+    const recorder = new LapRecorder();
+    const numbers = () => recorder.completed.map(({ lap }) => lap.lapNumber);
+    drivenBy(recorder, frames(laps.slice(0, 1)));
+    expect(numbers()).toEqual([]);
+
+    drivenBy(
+      recorder,
+      frames([...laps.slice(0, 3), laps[0]!]).slice(frames(laps.slice(0, 1)).length),
+    );
+    recorder.settle(records([2, 12, false], [3, 12, false]));
+    expect(numbers()).toEqual([3, 2]);
+    expect(trace(recorder.completed[0]!).elapsed[500]).toBeGreaterThan(1);
+
+    recorder.stop();
+    expect(numbers()).toEqual([]);
+  });
+
   it('leaves out a lap with a hole in it', () => {
     const recorder = new LapRecorder();
     const all = frames(laps.slice(0, 3));
@@ -134,6 +152,19 @@ describe('LapRecorder', () => {
     drivenBy(recorder, frames([{ seconds: 14 }, { seconds: 14 }, { seconds: 14 }]));
     recorder.settle(records([2, 14]));
     expect(recorder.best).toBe(best);
+  });
+
+  it('has the last ten seconds, also of a car that is parked', () => {
+    const recorder = new LapRecorder();
+    const [frame] = frames(laps.slice(0, 1));
+    for (let i = 0; i < 40_000; i++) {
+      recorder.push({ ...frame!, simulationTime: 100 + i / 60, brake: i });
+    }
+
+    const { time, channels } = recorder.recent;
+    expect(time.at(-1)! - time[0]!).toBeCloseTo(10, 1);
+    expect(channels.brake!.at(-1)).toBe(39_999);
+    expect(recorder.version).toBeGreaterThanOrEqual(40_000);
   });
 
   it('stops growing when a car is parked', () => {

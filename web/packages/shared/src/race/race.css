@@ -164,7 +164,7 @@
   height: auto;
 }
 
-@media (width < 760px) {
+@container (width < 480px) {
   /* The name has a line of its own there, above the plot. */
   .live-lap .traces__row {
     flex-basis: calc(var(--height) * 1px + 24px);

@@ -2,6 +2,7 @@ import { lapTrace, timeLost } from '../compare/lapTrace';
 import type { LapTrace, RecordedLap, RecordedLaps, SimLaps } from '../compare/simLaps';
 import type { Track } from '../compare/track';
 import type { LiveStore } from '../live/store';
+import { recent, type Recent } from './recent';
 
 const EVERY_MS = 100;
 
@@ -23,6 +24,12 @@ export interface RunningLap {
   readonly track: Track;
   readonly subscribe: (listener: () => void) => () => void;
   readonly get: () => RunningLapView | null;
+  /** The last seconds, as they were when the listeners were last told. */
+  readonly getRecent: () => Recent | null;
+  /** The last seconds, as new as they can be. For what is drawn without React. */
+  readonly recent: () => Recent | null;
+  /** Changes with every sample. */
+  readonly version: () => number;
 }
 
 function latest(lap: LapTrace): number {
@@ -50,8 +57,32 @@ export function followRunningLap(
   let timer: ReturnType<typeof setInterval> | undefined;
   let seen = -1;
   let view: RunningLapView | null = null;
-  let recorded: RecordedLap | null = null;
-  let reference: LapTrace | null = null;
+  let told: Recent | null = null;
+  let last: { readonly version: number; readonly recent: Recent | null } | null = null;
+
+  /** Finished laps do not change, so each is read once. */
+  const traces = new WeakMap<RecordedLap, { readonly trace: LapTrace | null }>();
+  const traceOf = (recorded: RecordedLap): LapTrace | null => {
+    const { lap, before, after } = recorded;
+    const known = traces.get(recorded) ?? { trace: lapTrace(sim, track, lap, before, after) };
+    traces.set(recorded, known);
+
+    return known.trace;
+  };
+
+  const recentNow = (): Recent | null => {
+    const laps = store.lapsFor(driverKey);
+    if (laps === null) {
+      return null;
+    }
+
+    // Several rows ask for the same one.
+    if (last?.version !== laps.version) {
+      last = { version: laps.version, recent: recent(sim, track, laps, traceOf) };
+    }
+
+    return last.recent;
+  };
 
   const read = () => {
     const laps = store.lapsFor(driverKey);
@@ -61,13 +92,7 @@ export function followRunningLap(
 
     seen = laps.version;
     const { running, best } = laps;
-    if ((best?.recorded ?? null) !== recorded) {
-      recorded = best?.recorded ?? null;
-      reference =
-        recorded === null
-          ? null
-          : lapTrace(sim, track, recorded.lap, recorded.before, recorded.after);
-    }
+    const reference = best === null ? null : traceOf(best.recorded);
 
     const lap =
       running === null ? null : lapTrace(sim, track, running.lap, running.before, running.after);
@@ -82,6 +107,7 @@ export function followRunningLap(
             reference,
             delta: reference === null || !lap.started ? null : timeLost(lap, reference),
           };
+    told = recentNow();
     listeners.forEach((listener) => listener());
   };
 
@@ -100,5 +126,8 @@ export function followRunningLap(
       };
     },
     get: () => view,
+    version: () => store.lapsFor(driverKey)?.version ?? 0,
+    getRecent: () => told,
+    recent: recentNow,
   };
 }

@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import { TIME } from '../compare/Measures';
-import { RACE_CHARTS } from '../race/charts';
+import { liveCharts } from '../race/charts';
 import { useSim } from '../sim/sim';
 import { Page } from '../ui/Page';
 import { Term, Terms } from './Terms';
@@ -112,13 +112,17 @@ export function GuideView() {
             </Term>
           </Terms>
 
-          {RACE_CHARTS.map(({ id, name, about, Terms: Explained }) => (
-            <Fragment key={id}>
-              <h3>{name}</h3>
-              <p>{about}</p>
-              {Explained !== undefined && <Explained />}
-            </Fragment>
-          ))}
+          {liveCharts(sim).map(
+            ({ id, name, about, Terms: Explained }) =>
+              // The rest are single rows of these, or rows of Laps.
+              Explained !== undefined && (
+                <Fragment key={id}>
+                  <h3>{name}</h3>
+                  <p>{about}</p>
+                  <Explained />
+                </Fragment>
+              ),
+          )}
         </section>
 
         <section id="layout">

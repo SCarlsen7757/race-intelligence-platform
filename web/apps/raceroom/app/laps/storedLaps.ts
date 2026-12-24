@@ -213,6 +213,8 @@ export const STORED_LAPS: SimLaps = {
     },
   ],
 
+  recent: { name: 'Pedals', rows: ['brake', 'throttle'] },
+
   measures: [
     {
       name: 'Braking starts at',
