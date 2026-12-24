@@ -41,7 +41,7 @@ export function GuideView() {
             <Term name={<span className="best">1:30.000</span>}>
               The fastest valid lap of the session.
             </Term>
-            <Term name={<span className="guide__strip" />} label="Coloured strip">
+            <Term name={<Strip />} label="Coloured strip">
               One lap from start to finish, against the reference. Yellow is where it lost time and
               blue where it won. The stronger the colour, the more. Empty is about the same.
             </Term>
@@ -293,5 +293,32 @@ function Term({
       </dt>
       <dd>{children}</dd>
     </div>
+  );
+}
+
+/** From, to and how strong, in percent of the lap. */
+const STRIP = [
+  ['lost', 12, 22, 1],
+  ['lost', 22, 30, 0.4],
+  ['won', 55, 62, 0.5],
+  ['won', 62, 68, 1],
+] as const;
+
+/** What one lap looks like in the list. */
+function Strip() {
+  return (
+    <svg className="guide__strip" viewBox="0 0 100 10" preserveAspectRatio="none">
+      {STRIP.map(([kind, from, to, strength]) => (
+        <rect
+          key={from}
+          className={kind}
+          x={from}
+          width={to - from}
+          height={10}
+          fill="currentColor"
+          fillOpacity={strength}
+        />
+      ))}
+    </svg>
   );
 }

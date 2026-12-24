@@ -7,18 +7,6 @@
   align-items: start;
 }
 
-.lost {
-  color: var(--lost);
-}
-
-.won {
-  color: var(--won);
-}
-
-.best {
-  color: var(--best);
-}
-
 .compare__state {
   grid-area: state;
   margin: 0;
@@ -71,13 +59,6 @@
 
 .lap-picker select {
   max-width: 100%;
-  min-height: 34px;
-  padding: 5px 6px;
-  border: 1px solid var(--muted);
-  border-radius: 0;
-  background: var(--ground);
-  color: inherit;
-  font: inherit;
 }
 
 .lap-picker__total {
@@ -89,69 +70,28 @@
   position: relative;
 }
 
-.lap-list__table {
-  width: 100%;
-  border-collapse: collapse;
-  font-stretch: var(--condensed);
-  line-height: 1.25;
-}
-
-.lap-list__table :is(th, td) {
-  height: 26px;
-  padding: 0 8px;
-  text-align: right;
-  font-weight: inherit;
-  white-space: nowrap;
-}
-
-.lap-list__table thead th {
-  color: var(--muted);
-}
-
 .lap-list__table :is(th, td):first-child {
   padding-left: 6px;
   text-align: left;
-}
-
-.lap-list__table tbody tr {
-  border-top: 1px solid var(--grid);
 }
 
 .lap-list__table tbody tr:has(button:enabled) {
   cursor: pointer;
 }
 
-.lap-list__table [data-invalid='true'] {
+.lap-list__table [data-invalid='true']:not([data-selected='true']) {
   color: var(--muted);
 }
 
-.lap-list__table [data-selected='true'] :is(th, td):not(.lap-list__strip) {
-  background: var(--ink);
-  color: var(--ground);
-}
-
 .lap-list__table button {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-stretch: inherit;
   cursor: inherit;
-}
-
-.lap-list__table .best {
-  color: var(--best);
-}
-
-.lap-list__table [data-selected='true'] .best {
-  color: inherit;
 }
 
 .lap-list__table .lap-list__strip {
   box-sizing: content-box;
   width: var(--strip);
   padding: 0 0 0 14px;
+  background: var(--ground);
   text-align: left;
   color: var(--muted);
 }
@@ -165,7 +105,7 @@
 /* The marked part, over every strip at once. */
 .lap-list__part {
   position: absolute;
-  top: 26px;
+  top: var(--row);
   right: 0;
   bottom: 0;
   width: var(--strip);
@@ -203,7 +143,7 @@
 .traces__name small {
   display: block;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--small);
   font-weight: 400;
 }
 
@@ -228,7 +168,7 @@
   flex-direction: column;
   justify-content: center;
   padding-left: 10px;
-  font-size: 17px;
+  font-size: var(--title);
   font-stretch: var(--condensed);
   line-height: 1.25;
 }
@@ -243,7 +183,7 @@
 
 .traces__ruler .traces__value {
   justify-content: start;
-  font-size: 15px;
+  font-size: var(--normal);
 }
 
 .traces__sector {
@@ -267,10 +207,7 @@
   top: 26px;
   height: 12px;
   min-width: 6px;
-  padding: 0;
-  border: 0;
   background: var(--lost);
-  cursor: pointer;
 }
 
 /* Easier to hit than it is to see. */
@@ -285,7 +222,7 @@
   position: absolute;
   bottom: 0;
   translate: -50% 0;
-  font-size: 20px;
+  font-size: var(--section);
   font-stretch: var(--condensed);
   font-weight: 750;
   line-height: 1.2;
@@ -333,7 +270,7 @@
   top: 4px;
   translate: -50% 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--small);
   white-space: nowrap;
 }
 
@@ -346,10 +283,9 @@
   padding-top: 2px;
 }
 
-.compare h2,
 .measures caption {
   margin: 0 0 4px;
-  font-size: 16px;
+  font-size: var(--title);
   font-weight: 650;
   line-height: 1.3;
   text-align: left;
@@ -366,13 +302,8 @@
   gap: 14px;
   width: 100%;
   padding: 4px 8px;
-  border: 0;
   border-top: 1px solid var(--grid);
-  background: none;
-  color: inherit;
-  font: inherit;
   font-stretch: var(--condensed);
-  cursor: pointer;
 }
 
 .losses [aria-pressed='true'],
@@ -381,28 +312,13 @@
   color: var(--ground);
 }
 
+/* Nothing in it can be pressed, so a phone needs no more room either. */
 .measures {
-  width: 100%;
-  border-collapse: collapse;
-  font-stretch: var(--condensed);
+  --row: 28px;
 }
 
-.measures :is(th, td) {
-  padding: 3px 8px;
-  text-align: right;
-  font-weight: inherit;
-}
-
-.measures td {
-  white-space: nowrap;
-}
-
-.measures thead {
-  color: var(--muted);
-}
-
-.measures tbody tr {
-  border-top: 1px solid var(--grid);
+.measures th {
+  white-space: normal;
 }
 
 .measures :is(th, td):first-child {
@@ -447,7 +363,6 @@
   .lap-picker select {
     flex: 1;
     min-width: 0;
-    min-height: 44px;
   }
 
   .lap-picker__total {
@@ -490,7 +405,7 @@
   .traces__value {
     flex-direction: row;
     gap: 12px;
-    font-size: 15px;
+    font-size: var(--normal);
   }
 
   .traces__ruler :is(.traces__name, .traces__value),
@@ -508,13 +423,5 @@
 
   .lap-list__gap {
     display: none;
-  }
-
-  .lap-list__table :is(th, td) {
-    height: 40px;
-  }
-
-  .lap-list__part {
-    top: 40px;
   }
 }

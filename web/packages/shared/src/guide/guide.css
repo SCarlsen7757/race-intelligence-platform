@@ -19,14 +19,11 @@
 
 .guide h2 {
   margin: 32px 0 8px;
-  font-size: 20px;
-  font-weight: 650;
+  font-size: var(--section);
 }
 
 .guide h3 {
   margin: 24px 0 4px;
-  font-size: 16px;
-  font-weight: 650;
 }
 
 .guide :is(dl, dd, p) {
@@ -52,7 +49,7 @@
 
 .guide small {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--small);
   font-weight: 400;
 }
 
@@ -65,16 +62,6 @@
   width: 160px;
   height: 17px;
   margin-top: 2px;
-  background: linear-gradient(
-    90deg,
-    transparent 12%,
-    var(--lost) 12% 22%,
-    color-mix(in srgb, var(--lost) 40%, transparent) 22% 30%,
-    transparent 30% 55%,
-    color-mix(in srgb, var(--won) 50%, transparent) 55% 62%,
-    var(--won) 62% 68%,
-    transparent 68%
-  );
 }
 
 .guide__loss {

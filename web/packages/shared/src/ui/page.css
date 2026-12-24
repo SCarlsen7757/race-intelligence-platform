@@ -16,7 +16,7 @@
 
 .page__title {
   margin: 0;
-  font-size: 24px;
+  font-size: var(--page);
   font-weight: 700;
   line-height: 1.1;
 }
@@ -90,15 +90,7 @@
     margin: 0 12px;
   }
 
-  .page__title {
-    font-size: 20px;
-  }
-
   .page__main {
     padding: 12px;
-  }
-
-  .button {
-    min-height: 44px;
   }
 }

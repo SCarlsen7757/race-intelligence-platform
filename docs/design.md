@@ -13,6 +13,10 @@ chart.
 - **No colour of its own.** Colour is for racing and for data. Selected means inverted.
 - **No decoration.** No cards, shadows, gradients, pills, icons, all-caps labels, carbon fibre,
   chequered flags, slanted fonts or fake gauges. A line separates things, and space groups them.
+- **Raw, with sharp edges.** No rounded corners. The space goes to the charts.
+- **Every page looks the same.** What headings, tables, fields and buttons look like is in
+  [`base.css`](../web/packages/shared/src/ui/base.css), and the few sizes of text are in `tokens.css`. A page's
+  own stylesheet only says how it differs. `web/look.test.ts` holds every page to this and to the rule above.
 - **One font, Archivo**, narrower in tables. Its digits are equally wide, so numbers that change do
   not move. It is served by the app itself.
 - **Dark only.** One set of colours to keep right, and one to extend.

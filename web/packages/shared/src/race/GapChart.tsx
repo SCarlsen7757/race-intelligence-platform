@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { colours, useCanvas } from '../compare/useCanvas';
+import { canvasFont, colours, useCanvas } from '../compare/useCanvas';
 import { ticks } from '../compare/scale';
 import type { PlaceLog } from './CarTracker';
 import { gapHistory, type GapPoint } from './gaps';
@@ -118,7 +118,7 @@ function draw(
   const y = (seconds: number) =>
     PADDING + ((seconds - low) / (high - low)) * (bottom - 2 * PADDING);
 
-  g.font = `12px ${getComputedStyle(g.canvas).fontFamily}`;
+  g.font = canvasFont(g.canvas);
   g.textBaseline = 'middle';
   g.lineJoin = 'round';
 

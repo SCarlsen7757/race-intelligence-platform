@@ -5,9 +5,4 @@
 @import '@race-intelligence/shared/guide/guide.css';
 @import '@race-intelligence/shared/ui/legacy.css';
 @import './panels/panels.css';
-
-/* RaceRoom's channels. Each colour is only used in the channel's own row. */
-:root {
-  --brake: #e5405a;
-  --throttle: #4cc38a;
-}
+@import './channels.css';

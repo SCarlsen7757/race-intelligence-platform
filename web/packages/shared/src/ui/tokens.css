@@ -31,5 +31,26 @@
 
   --error: #ff9b8f;
 
+  /* The sizes of text. What is read from across the room is large, and everything else is one of these. */
+  --small: 13px;
+  --normal: 15px;
+  --title: 16px;
+  --section: 20px;
+  --page: 24px;
+  --figure: 46px;
   --condensed: 82%;
+
+  /* The height of a table row, and of everything that can be pressed. */
+  --row: 28px;
+  --control: 34px;
+}
+
+/* A finger needs more room than a mouse. */
+@media (width < 760px) {
+  :root {
+    --page: 20px;
+    --figure: 34px;
+    --row: 40px;
+    --control: 44px;
+  }
 }

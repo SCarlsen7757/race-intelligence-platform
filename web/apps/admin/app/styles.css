@@ -1,17 +1,5 @@
 /* What only the portal has. The palette, page frame and buttons come from the shared stylesheet. */
 
-.field input,
-.field select,
-.new-key input {
-  min-height: 36px;
-  padding: 6px 10px;
-  border: 1px solid var(--muted);
-  border-radius: 0;
-  background: var(--ground);
-  color: inherit;
-  font: inherit;
-}
-
 /* Selected and most important both mean inverted, as everywhere else. */
 .button--primary,
 .button--primary:hover:not(:disabled) {
@@ -26,14 +14,8 @@
 }
 
 .link-button {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
   text-decoration: underline;
   text-underline-offset: 3px;
-  cursor: pointer;
 }
 
 .field {
@@ -44,7 +26,7 @@
 .field label,
 .new-key label {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--small);
 }
 
 .field input:user-invalid {
@@ -54,7 +36,7 @@
 .field__hint {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--small);
 }
 
 .error {
@@ -78,7 +60,7 @@
 
 .gate h1 {
   margin: 0 0 20px;
-  font-size: 24px;
+  font-size: var(--page);
 }
 
 .gate form {
@@ -97,7 +79,7 @@
 
 .drivers h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--section);
 }
 
 .roster,
@@ -128,7 +110,7 @@
 
 .roster__state {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--small);
 }
 
 .roster__state--missing {
@@ -147,11 +129,6 @@
   line-height: 1.5;
 }
 
-.driver__section h3 {
-  margin: 0 0 4px;
-  font-size: 15px;
-}
-
 .driver__section > p {
   margin: 0 0 8px;
   max-width: 65ch;
@@ -163,7 +140,7 @@
   align-items: center;
   gap: 8px;
   width: fit-content;
-  min-height: 36px;
+  min-height: var(--control);
   cursor: pointer;
 }
 
@@ -216,7 +193,7 @@
 }
 
 .inline-form > .link-button {
-  min-height: 36px;
+  min-height: var(--control);
 }
 
 .inline-form > .error {
@@ -246,18 +223,10 @@
 .new-key input {
   flex: 1 1 280px;
   min-width: 0;
-  font-family: ui-monospace, Consolas, monospace;
 }
 
-@media (max-width: 760px) {
+@media (width < 760px) {
   .drivers {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* Large enough that a phone does not zoom in on the field. */
-  .field input,
-  .field select,
-  .new-key input {
-    font-size: 16px;
   }
 }
