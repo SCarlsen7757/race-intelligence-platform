@@ -73,6 +73,27 @@ public sealed class SessionJoinTests
     public void The_same_people_in_a_race_that_was_started_again_are_not_in_the_first(double ahead) =>
         SessionJoin.ClockDifference(SeenBy("Anna", ahead, later: 48, lapSeconds: 45), SeenBy("Bo", lapSeconds: 45)).ShouldBeNull();
 
+    /// <summary>The computer that uploads first must not decide whether they are joined, or by how much.</summary>
+    [Fact]
+    public void It_does_not_matter_who_is_compared_with_whom()
+    {
+        // Only one of them knows how long a lap takes, and so that this is too much for the clocks.
+        var anna = SeenBy("Anna", 24, lapSeconds: 45);
+        var bo = SeenBy("Bo", lapSeconds: 45).Select(car => car with { Laps = [.. car.Laps.Select(lap => lap with { LapTimeMs = null })] }).ToList();
+        SessionJoin.ClockDifference(anna, bo).ShouldBeNull();
+        SessionJoin.ClockDifference(bo, anna).ShouldBeNull();
+
+        TimedCar[] uneven = [Car("Anna", 4.8, laps: 1, records: true), Car("Bo", 7.9, laps: 1), Car("Computer", 12.1, laps: 1), Car("Dora", 5.2, laps: 1)];
+        TimedCar[] even = [Car("Anna", 0, laps: 1), Car("Bo", 3, laps: 1, records: true), Car("Computer", 7, laps: 1), Car("Dora", 0, laps: 1)];
+        Seconds(SessionJoin.ClockDifference(uneven, even)).ShouldNotBeNull().ShouldBe(5, 0.001);
+        Seconds(SessionJoin.ClockDifference(even, uneven)).ShouldNotBeNull().ShouldBe(-5, 0.001);
+
+        // More than two seconds from the first to the last, so two groups have the same number.
+        TimedCar[] wide = [Car("Anna", 0, laps: 1, records: true), Car("Bo", 4, laps: 1), Car("Computer", 9, laps: 1), Car("Dora", 3, laps: 1)];
+        Seconds(SessionJoin.ClockDifference(wide, even)).ShouldBe(1.5);
+        Seconds(SessionJoin.ClockDifference(even, wide)).ShouldBe(-1.5);
+    }
+
     /// <summary>Both race the same computer drivers, who drive the same every time.</summary>
     [Fact]
     public void Two_who_do_not_see_each_other_are_not_in_the_same_race()
@@ -117,6 +138,21 @@ public sealed class SessionJoinTests
         // Before the first lap is done nothing can be compared but the number of them.
         SessionJoin.FindSame(Car("Anna", 700, laps: 0), [before]).ShouldBeNull();
         SessionJoin.FindSame(Car("Anna", 700.4, laps: 1), [before, again]).ShouldBe(again);
+    }
+
+    [Fact]
+    public void Somebody_who_begins_again_after_one_lap_is_another_car()
+    {
+        var before = Car("Anna", 0, laps: 1);
+        before = before with { Entry = before.Entry with { StartedAgain = true } };
+        var again = Car("Anna", 100, laps: 0);
+        var stillInTheFirstLap = Car("Anna", 100.3, laps: 0);
+
+        SessionJoin.FindSame(stillInTheFirstLap, [before]).ShouldBeNull();
+        SessionJoin.FindSame(stillInTheFirstLap, [before, again]).ShouldBe(again);
+        // One collector counts the lap a moment later, and that is not beginning again.
+        var late = before with { Laps = [], Entry = before.Entry with { CompletedLaps = 0, LastSeenAtUtc = before.Entry.LastSeenAtUtc?.AddSeconds(1) } };
+        SessionJoin.FindSame(late, [before]).ShouldBe(before);
     }
 
     [Fact]

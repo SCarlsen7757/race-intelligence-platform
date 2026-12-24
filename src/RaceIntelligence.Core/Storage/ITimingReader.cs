@@ -8,7 +8,8 @@ public interface ITimingReader
 
     /// <summary>
     /// Up to <paramref name="limit"/> snapshots in order, from the beginning or after the one at <paramref name="after"/>.
-    /// Whoever they are from, they have the clock and the numbers of the session.
+    /// Whoever they are from, they have the clock and the numbers of the session. When several drivers recorded it they
+    /// have no time of the game, because each game has its own.
     /// </summary>
     Task<IReadOnlyList<TimingSnapshot>> ReadAsync(Guid sessionId, DateTimeOffset? after, int limit, CancellationToken ct);
 }

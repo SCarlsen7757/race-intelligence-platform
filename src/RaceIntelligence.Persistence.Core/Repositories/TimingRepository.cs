@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using RaceIntelligence.Core.Storage;
@@ -130,12 +131,25 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
             .ToListAsync(ct).ConfigureAwait(false);
         foreach (var visit in visits)
         {
-            if (!stored.Exists(other => other.EntryNumber == visit.EntryNumber && (other.EnteredAtUtc - visit.EnteredAtUtc).Duration() < SameVisit))
+            var known = stored.Find(other => other.EntryNumber == visit.EntryNumber && (other.EnteredAtUtc - visit.EnteredAtUtc).Duration() < SameVisit);
+            if (known is not null)
             {
-                Add(sessionId, visit);
-                stored.Add(visit);
+                // Whoever saw the most of it, and not whoever uploads first.
+                if (Seen(visit).CompareTo(Seen(known)) <= 0)
+                {
+                    continue;
+                }
+
+                db.Entry(known).Property(SessionId).CurrentValue = sessionId;
+                db.Remove(known);
+                stored.Remove(known);
             }
+
+            Add(sessionId, visit);
+            stored.Add(visit);
         }
+
+        static (bool, double, DateTimeOffset) Seen(PitVisit visit) => (visit.Stopped, visit.Seconds, visit.EnteredAtUtc);
     }
 
     /// <param name="laps">With all their columns, also those that only one simulator has.</param>
@@ -244,18 +258,18 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
                                                 AND snapshot.captured_at_utc - recording.clock_ahead + earlier.clock_ahead + {SameMoment}::interval)
             """, ct);
 
-    /// <summary>Looks for others who have recorded this session too. Whoever uploads last finds the other.</summary>
+    /// <summary>Looks for others who have recorded this session too. Whoever uploads last finds the others.</summary>
     private async Task<bool> JoinOthersAsync(Guid sessionId, CancellationToken ct)
     {
         var session = await db.Sessions.AsNoTracking().SingleAsync(session => session.Id == sessionId, ct).ConfigureAwait(false);
         var off = TimeSpan.FromSeconds(SessionJoin.MostClockDifference);
-        var from = await Of<SessionEntry>(sessionId).MinAsync(entry => entry.FirstSeenAtUtc, ct).ConfigureAwait(false) - off;
-        var to = await Of<SessionEntry>(sessionId).MaxAsync(entry => entry.LastSeenAtUtc, ct).ConfigureAwait(false) + off;
+        var first = await Of<SessionEntry>(sessionId).MinAsync(entry => entry.FirstSeenAtUtc, ct).ConfigureAwait(false) - off;
+        var last = await Of<SessionEntry>(sessionId).MaxAsync(entry => entry.LastSeenAtUtc, ct).ConfigureAwait(false) + off;
         var candidates = await db.Sessions.AsNoTracking()
             .Where(other => other.Id != sessionId && other.TrackLayoutId != null && other.TrackLayoutId == session.TrackLayoutId
                 && other.SessionType == session.SessionType
                 && (other.Iteration == null || session.Iteration == null || other.Iteration == session.Iteration)
-                && db.SessionEntries.Any(entry => EF.Property<Guid>(entry, SessionId) == other.Id && entry.LastSeenAtUtc >= from && entry.FirstSeenAtUtc <= to))
+                && db.SessionEntries.Any(entry => EF.Property<Guid>(entry, SessionId) == other.Id && entry.LastSeenAtUtc >= first && entry.FirstSeenAtUtc <= last))
             .Select(other => other.Id)
             .ToListAsync(ct).ConfigureAwait(false);
         if (candidates.Count == 0)
@@ -263,7 +277,6 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
             return false;
         }
 
-        var joined = false;
         var cars = await ListCarsAsync(sessionId, ct).ConfigureAwait(false);
         foreach (var other in candidates)
         {
@@ -273,21 +286,14 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
                 continue;
             }
 
-            joined = true;
-            if (sessionId.CompareTo(other) < 0)
-            {
-                await JoinAsync(sessionId, other, ahead, ct).ConfigureAwait(false);
-            }
-            else
-            {
-                await JoinAsync(other, sessionId, -ahead, ct).ConfigureAwait(false);
-                sessionId = other;
-            }
-
-            cars = await ListCarsAsync(sessionId, ct).ConfigureAwait(false);
+            var (into, from, by) = sessionId.CompareTo(other) < 0 ? (sessionId, other, ahead) : (other, sessionId, -ahead);
+            await JoinAsync(into, from, by, ct).ConfigureAwait(false);
+            // The two know more together, so one that was not certain before can be now.
+            await JoinOthersAsync(into, ct).ConfigureAwait(false);
+            return true;
         }
 
-        return joined;
+        return false;
     }
 
     /// <summary>Moves everything of one session to another, which began earlier.</summary>
@@ -417,6 +423,9 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
     public async Task<IReadOnlyList<TimingSnapshot>> ReadAsync(
         Guid sessionId, DateTimeOffset? after, int limit, CancellationToken ct = default)
     {
+        // One moment for all of it. The session can become part of another one in between.
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct).ConfigureAwait(false);
+        var alone = await db.Recordings.CountAsync(recording => recording.SessionId == sessionId, ct).ConfigureAwait(false) <= 1;
         var rows = await db.TimingSnapshots.AsNoTracking()
             .Include(snapshot => snapshot.Cars)
             .Join(
@@ -438,6 +447,7 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
             .. rows.Select(row => row.Snapshot with
             {
                 CapturedAtUtc = row.At,
+                SimulationTime = alone ? row.Snapshot.SimulationTime : null,
                 Cars =
                 [
                     .. row.Snapshot.Cars

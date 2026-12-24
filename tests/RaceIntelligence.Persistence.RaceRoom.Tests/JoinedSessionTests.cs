@@ -21,7 +21,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     /// <summary>What one driver's collector sees of the race. All of them are in it from the beginning to the end.</summary>
     /// <param name="Ahead">How far its clock is ahead, in seconds.</param>
     /// <param name="Phase">How long after a round moment it looks, in seconds.</param>
-    private sealed record View(string Driver, Guid Id, double Ahead = 0, double Phase = 0, double From = 0, double To = 100)
+    private sealed record View(string Driver, Guid Id, double Ahead = 0, double Phase = 0, double From = 0, double To = 100, bool SeesStops = true)
     {
         private DateTimeOffset At(double seconds) => Noon.AddSeconds(seconds + Ahead);
 
@@ -54,6 +54,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
                         CapturedAtUtc = At(moment),
                         // Tells whose it is, and which car.
                         SecondsRemaining = moment,
+                        SimulationTime = moment - From,
                         Cars = [.. cars.Select(car => new TimingCar
                         {
                             EntryNumber = car.Number, Position = 1 + Array.IndexOf(Drivers, car.Name), CompletedLaps = LapsAt(car.Name, moment),
@@ -72,7 +73,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
                             GameSeconds = Crossing(car.Name, lap) - From,
                         }))],
                     [.. cars.Where(car => car.Name == "Carl" && from <= 45 && 45 < from + seconds)
-                        .Select(car => new PitVisit { EntryNumber = car.Number, EnteredAtUtc = At(45 + Phase), InLap = 3, OutLap = 3, Seconds = 5, Stopped = true })]));
+                        .Select(car => new PitVisit { EntryNumber = car.Number, EnteredAtUtc = At(45 + Phase), InLap = 3, OutLap = 3, Seconds = 5 + Phase, Stopped = SeesStops })]));
             }
 
             return batches;
@@ -86,7 +87,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     /// <summary>Three who begin after each other. The clock of the first is not the one that is ahead.</summary>
     private static async Task<View[]> ThreeAsync(RaceRoomDbContext db, string track) =>
     [
-        await StartAsync(db, track, new View("Anna", default, Ahead: 2)),
+        await StartAsync(db, track, new View("Anna", default, Ahead: 2, SeesStops: false)),
         await StartAsync(db, track, new View("Bo", default, Ahead: -3, Phase: 0.2)),
         await StartAsync(db, track, new View("Carl", default, Ahead: 6, Phase: 0.4, From: 30)),
     ];
@@ -151,7 +152,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
             [
                 $"{car.Entry.DisplayName} grid {car.Entry.GridPosition} laps {car.Entry.CompletedLaps} from {Clock(car.Entry.FirstSeenAtUtc)} to {Clock(car.Entry.LastSeenAtUtc)} by {string.Join(',', car.RecordingIds.Select(id => Name(id)))}",
                 .. car.Laps.Select(lap => $"  lap {lap.LapNumber} at {Clock(lap.CrossedAtUtc)} in {lap.LapTimeMs} {string.Join('/', lap.SectorTimesMs)} valid {lap.IsValid}"),
-                .. car.PitVisits.Select(visit => $"  pits {visit.InLap} for {visit.Seconds}"),
+                .. car.PitVisits.Select(visit => $"  pits {visit.InLap} at {Clock(visit.EnteredAtUtc)} for {visit.Seconds} stopped {visit.Stopped}"),
             ]));
             lines.AddRange((await db.Laps.Where(lap => lap.SessionId == session).ToListAsync(ct))
                 .Select(lap => $"{names[lap.EntryNumber]} {lap.LapNumber} timed by {Name(lap.TimedBy)} driven by {Name(lap.RecordingId)}").Order());
@@ -209,7 +210,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
         lines.ShouldContain("Computer 1 timed by Anna driven by nobody");
         lines.ShouldContain("Bo 2 timed by Anna driven by Bo");
         lines.ShouldContain("  lap 2 at 43.5 in 22000 1000/2000/ valid True", "the sectors are from Bo, and the clock is Anna's");
-        lines.Count(line => line.StartsWith("  pits", StringComparison.Ordinal)).ShouldBe(1);
+        lines.Where(line => line.StartsWith("  pits", StringComparison.Ordinal)).ShouldBe(["  pits 3 at 47.4 for 5.4 stopped True"], "Carl saw the most of it");
         // All of them are Anna's, who sees the whole race.
         lines.Where(line => line.StartsWith("at ", StringComparison.Ordinal)).ShouldAllBe(line => line.Contains(".5 seen") || !line.Contains(".5:"));
         lines.Count(line => line.StartsWith("at ", StringComparison.Ordinal)).ShouldBe(200);
@@ -235,6 +236,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
         apart.ShouldAllBe(seconds => seconds > 0 && seconds < 1.5, "nothing is missing, and no moment is there twice");
         snapshots.Where(snapshot => snapshot.CapturedAtUtc > Noon.AddSeconds(61) && snapshot.CapturedAtUtc < Noon.AddSeconds(69))
             .ShouldAllBe(snapshot => snapshot.CapturedAtUtc.Millisecond % 500 == 200);
+        snapshots.ShouldAllBe(snapshot => snapshot.SimulationTime == null, "each game has its own");
         // In pages the same.
         var paged = new List<TimingSnapshot>();
         while (await new TimingRepository(db).ReadAsync(anna.Id, paged.LastOrDefault()?.CapturedAtUtc, limit: 7, ct) is { Count: > 0 } page)
@@ -243,6 +245,24 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
         }
 
         paged.Select(snapshot => snapshot.CapturedAtUtc).ShouldBe(snapshots.Select(snapshot => snapshot.CapturedAtUtc));
+    }
+
+    /// <summary>Anna has two laps in common with each of the others, which is not enough, and four with both of them together.</summary>
+    [Fact]
+    public async Task Two_that_become_one_can_be_what_a_third_was_waiting_for()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        await using var db = fixture.CreateContext();
+        var views = await ThreeAsync(db, SampleFactory.Unique("track"));
+        views = [views[0], views[1] with { Phase = 0 }, views[2] with { Phase = 0, From = 0 }];
+        var parts = views.Select(view => view.Batches(seconds: 3)).ToList();
+
+        await SendAsync(views[0], parts[0][13], parts[0][14]);
+        await SendAsync(views[1], parts[1][14], parts[1][20], parts[1][21]);
+        (await DescribeAsync(db, views[..2])).ShouldContain("session of Bo");
+        await SendAsync(views[2], parts[2][13], parts[2][20], parts[2][21]);
+
+        (await DescribeAsync(db, views)).Split('\n').Where(line => line.StartsWith("session", StringComparison.Ordinal)).ShouldBe(["session of Anna"]);
     }
 
     [Fact]

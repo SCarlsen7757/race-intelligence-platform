@@ -24,7 +24,8 @@ BEGIN
     END IF;
 
     IF known THEN
-        RAISE EXCEPTION 'This database has the timing of other cars, which can not be converted. Nothing is changed.';
+        RAISE EXCEPTION 'This database has the timing of other cars, which can not be converted. Nothing is changed.'
+            USING HINT = 'Without it the rest can be: TRUNCATE timing_cars, timing_snapshots, timing_entries; and run this again.';
     END IF;
 END $$;
 

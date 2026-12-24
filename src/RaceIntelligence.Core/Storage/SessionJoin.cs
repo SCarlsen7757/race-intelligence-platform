@@ -18,10 +18,14 @@ public static class SessionJoin
     /// <summary>In seconds. Two collectors look at the game at different moments, and one connection is slower.</summary>
     private const double SameMoment = 1;
 
+    /// <summary>One collector can count a lap a moment after the other.</summary>
+    private static readonly TimeSpan MomentBehind = TimeSpan.FromSeconds(5);
+
     /// <summary>In seconds. A clock that is further off is not one that sets itself.</summary>
     public const double MostClockDifference = 30;
 
     /// <summary>How far the clock of the first is ahead of that of the second. Null when they are not known to be the same.</summary>
+    /// <remarks>The other way around it is exactly the opposite, so it does not matter who uploads first.</remarks>
     public static TimeSpan? ClockDifference(IReadOnlyList<TimedCar> one, IReadOnlyList<TimedCar> other)
     {
         if (!SeeEachOther(one, other))
@@ -29,28 +33,29 @@ public static class SessionJoin
             return null;
         }
 
-        var others = other.ToLookup(car => KeyOf(car.Entry));
+        var others = Crossings(other);
         var shared = 0;
         // Of a session that was started again, each lap is at least a whole lap later.
         var most = MostClockDifference;
         List<double> differences = [];
-        foreach (var car in one)
+        foreach (var laps in Crossings(one))
         {
-            foreach (var lap in car.Laps.Where(lap => lap.CrossedAtUtc is not null))
+            var same = others[laps.Key].ToList();
+            if (same.Count == 0)
             {
-                var same = others[KeyOf(car.Entry)].SelectMany(match => match.Laps)
-                    .Where(match => match.LapNumber == lap.LapNumber && match.CrossedAtUtc is not null)
-                    .Select(match => (lap.CrossedAtUtc - match.CrossedAtUtc)!.Value.TotalSeconds)
-                    .ToList();
-                shared += same.Count > 0 ? 1 : 0;
-                most = same.Count > 0 && lap.LapTimeMs is { } time ? Math.Min(most, time / 2000) : most;
-                differences.AddRange(same);
+                continue;
             }
+
+            // Two cars can look the same.
+            shared += Math.Max(laps.Count(), same.Count);
+            most = laps.Concat(same).Min(lap => lap.LapTimeMs / 2000) is { } half ? Math.Min(most, half) : most;
+            differences.AddRange(laps.SelectMany(lap => same, (lap, match) => (lap.CrossedAtUtc - match.CrossedAtUtc)!.Value.TotalSeconds));
         }
 
         differences.RemoveAll(difference => Math.Abs(difference) > most);
         differences.Sort();
-        var (first, count) = (0, 0);
+        // Where the most of them are close together. There can be several such places next to each other.
+        var (first, last, count) = (0, 0, 0);
         for (int from = 0, to = 0; from < differences.Count; from++)
         {
             while (to < differences.Count && differences[to] - differences[from] <= 2 * SameMoment)
@@ -58,14 +63,19 @@ public static class SessionJoin
                 to++;
             }
 
-            if (to - from > count)
-            {
-                (first, count) = (from, to - from);
-            }
+            first = to - from > count ? from : first;
+            last = to - from >= count ? to - 1 : last;
+            count = Math.Max(count, to - from);
         }
 
-        return count >= LeastLaps && count * 2 > shared ? TimeSpan.FromSeconds(differences[first + count / 2]) : null;
+        return count >= LeastLaps && count * 2 > shared
+            ? TimeSpan.FromSeconds((differences[(first + last) / 2] + differences[(first + last + 1) / 2]) / 2)
+            : null;
     }
+
+    private static ILookup<((string, int?, string?) Car, int LapNumber), TimedLap> Crossings(IReadOnlyList<TimedCar> cars) => cars
+        .SelectMany(car => car.Laps.Where(lap => lap.CrossedAtUtc is not null), (car, lap) => (Car: KeyOf(car.Entry), Lap: lap))
+        .ToLookup(lap => (lap.Car, lap.Lap.LapNumber), lap => lap.Lap);
 
     /// <summary>Which car of a session this is, or null when it is none of them.</summary>
     /// <param name="car">In the clock of the session, as the others are.</param>
@@ -75,6 +85,8 @@ public static class SessionJoin
         .Select(other => (Car: other, Agree: Agreeing(car, other)))
         .Where(match => match.Agree is not null)
         .OrderByDescending(match => match.Agree)
+        // Of a driver who has begun again, whoever came later only saw the second one.
+        .ThenBy(match => match.Car.Entry.StartedAgain != car.Entry.StartedAgain)
         .ThenBy(match => match.Car.Entry.EntryNumber)
         .FirstOrDefault().Car;
 
@@ -135,9 +147,10 @@ public static class SessionJoin
             return agree * 2 > shared ? agree : null;
         }
 
-        // The number of laps only goes up, or it is somebody who has begun again. One can be a moment behind.
+        // The number of laps only goes up, or it is somebody who has begun again.
         var (before, last) = one.Entry.LastSeenAtUtc < other.Entry.LastSeenAtUtc ? (one.Entry, other.Entry) : (other.Entry, one.Entry);
-        return last.CompletedLaps + 1 < before.CompletedLaps ? null : 0;
+        var behind = last.LastSeenAtUtc - before.LastSeenAtUtc < MomentBehind ? 1 : 0;
+        return last.CompletedLaps + behind < before.CompletedLaps ? null : 0;
     }
 
     private static (string Name, int? CarNumber, string? Car) KeyOf(SessionEntry entry) =>
