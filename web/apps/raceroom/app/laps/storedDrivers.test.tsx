@@ -215,7 +215,7 @@ describe('a session that several drivers recorded', () => {
 
     // The same lap, which is in the recording of after the crash.
     await act(async () => fireEvent.change(reference(), { target: { value: '2' } }));
-    expect(await screen.findByRole('columnheader', { name: 'Bo lap 2' })).toBeDefined();
+    expect(await screen.findByRole('columnheader', { name: 'Against Bo lap 2' })).toBeDefined();
     expect(requests.some((url) => url.includes(`${BO_AGAIN}/telemetry?`))).toBe(true);
 
     await act(async () => fireEvent.change(reference(), { target: { value: 'own' } }));
