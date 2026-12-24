@@ -212,9 +212,11 @@ it('a number for each lap is a step, with a hole where a lap is missing', () => 
   expect(ofLaps(samples, values, 'average').values[0]).toBe(400);
 });
 
-it('a lap has no number of its own before half of it has been driven', () => {
+it('a lap that was hardly begun has no number of its own afterwards, but it has while it is driven', () => {
   const samples = { count: 3, laps: [1.5, 2.5, 3.4], channels: {} as never, services: [] };
-  const steps = ofLaps(samples, [300, 500, 900], 'highest');
+  const values = [300, 500, 900];
+  expect(lastStep(ofLaps(samples, values, 'highest'))).toBe(900);
+  const steps = ofLaps(samples, values, 'highest', true);
 
   expect(steps).toEqual({ laps: [1, 2, 2, 3], values: [300, 300, 500, 500] });
   expect(lastStep(steps)).toBe(500);

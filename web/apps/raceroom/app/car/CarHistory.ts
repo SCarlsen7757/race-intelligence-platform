@@ -105,7 +105,7 @@ const NEAR_LINE = 0.03;
 const MOVED_BACK = 0.05;
 /** A tyre never gets this much less worn, and the tank never this much fuller, on the track. */
 const NEW_TYRE = 0.02;
-const REFUELLED_LITERS = 1;
+export const REFUELLED_LITERS = 1;
 
 const WEAR = CORNERS.map((corner) => `tyreWear${corner}` as const);
 const PRESSURE = CORNERS.map((corner) => `brakePressure${corner}` as const);
@@ -300,6 +300,8 @@ export function ofLaps(
   { laps, count }: CarSamples,
   values: readonly number[],
   which: 'highest' | 'average',
+  /** Whether the last lap is left out when little of it was driven. Live it is the one to follow. */
+  isOver = false,
 ): { readonly laps: readonly number[]; readonly values: readonly number[] } {
   const driven = new Map<number, number[]>();
   for (let i = 0; i < count; i++) {
@@ -315,7 +317,7 @@ export function ofLaps(
   }
 
   const now = laps[count - 1] ?? 0;
-  if (driven.size > 1 && now % 1 < ENOUGH_OF_LAP) {
+  if (isOver && driven.size > 1 && now % 1 < ENOUGH_OF_LAP) {
     driven.delete(Math.floor(now));
   }
 

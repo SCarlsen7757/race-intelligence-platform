@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { StoredTrend } from '@race-intelligence/shared/history/contracts.ts';
 import { CHANNELS, HIGHEST } from './CarHistory';
+import { BRAKE_TEMPERATURE } from './wheelCharts';
 import { fuelByLap, samplesOf, stintsOf, TREND_CHANNELS, upTo, windowsOn } from './storedSamples';
 
 const STEPS = 40;
@@ -29,6 +30,9 @@ function trend(change: (at: number) => Record<string, number | null> = () => ({}
   };
 }
 
+/** The history with every lap of it, or only some. */
+const drivenOf = (recorded: StoredTrend, laps = [1, 2, 3, 4, 5, 6]) => samplesOf(recorded, laps);
+
 const LAPS = [95, 90, 97, 99, 88, 87].map((seconds, i) => ({
   lapNumber: i + 1,
   lapTimeMs: seconds * 1000,
@@ -44,7 +48,7 @@ describe('a stored car', () => {
   });
 
   it('is how it was at the end of the chosen lap', () => {
-    const samples = samplesOf(trend());
+    const samples = drivenOf(trend());
     const now = upTo(samples, 3);
 
     expect(now.laps[now.count - 1]).toBeCloseTo(3.95, 1);
@@ -53,18 +57,42 @@ describe('a stored car', () => {
   });
 
   it('knows what a lap took from the tank, but not when it was filled up', () => {
-    const used = fuelByLap(samplesOf(trend()));
+    const used = fuelByLap(drivenOf(trend()));
 
     // Lap 6 was not finished. The first lap is measured from the first sample and not from the line.
     expect([...used.keys()]).toEqual([1, 2, 3, 5]);
     expect(used.get(2)).toBeCloseTo(2);
     expect(used.get(5)).toBeCloseTo(2.5);
-    expect(fuelByLap(samplesOf(trend(() => ({ fuelLeft: 0 }))))).toEqual(new Map());
-    expect(fuelByLap(samplesOf(trend(() => ({ fuelLeft: null }))))).toEqual(new Map());
+    expect(fuelByLap(drivenOf(trend(() => ({ fuelLeft: 0 }))))).toEqual(new Map());
+    expect(fuelByLap(drivenOf(trend(() => ({ fuelLeft: null }))))).toEqual(new Map());
+  });
+
+  it('does not show another lap for one without positions', () => {
+    const samples = drivenOf(trend((at) => (at < 2 ? { trackPositionFraction: null } : {})));
+
+    const now = upTo(samples, 1);
+    expect(now.channels.fuelLeft[now.count - 1]).toBeNaN();
+    expect(now.channels.tyreWearFl[now.count - 1]).toBeNaN();
+  });
+
+  it('has only the laps that the page knows of', () => {
+    expect(drivenOf(trend(), [1, 2]).laps.at(-1)).toBeLessThan(3);
+  });
+
+  it('knows what a lap took when only the tyres were changed on it', () => {
+    const used = fuelByLap(drivenOf(trend((at) => ({ fuelLeft: 40 - 2 * at }))));
+
+    expect(used.get(4)).toBeCloseTo(2);
+  });
+
+  it('does not count what a lap that is missing took', () => {
+    const used = fuelByLap(drivenOf(trend(), [1, 3, 4, 5, 6]));
+
+    expect([...used.keys()]).toEqual([5]);
   });
 
   it('has the working range of the tyre that was on', () => {
-    const samples = samplesOf(trend());
+    const samples = drivenOf(trend());
     const windows = [
       { corner: 0, compound: 2, tyreHotCelsius: 95 },
       { corner: 0, compound: 4, tyreHotCelsius: 110 },
@@ -74,11 +102,22 @@ describe('a stored car', () => {
     expect(windowsOn(windows, upTo(samples, 3))).toEqual([windows[0], windows[2]]);
     expect(windowsOn(windows, upTo(samples, 5))).toEqual([windows[1], windows[2]]);
   });
+
+  it('warns of a hot brake only on the lap that it was hot on', () => {
+    // Hot at the very end of lap 2, which is less than a lap before the end of lap 3.
+    const samples = drivenOf(trend((at) => ({ brakeTempFl: at > 2.9 && at < 3 ? 900 : 500 })));
+    const windows = [{ corner: 0, brakeColdCelsius: 275, brakeHotCelsius: 825 }];
+    const read = (lap: number) =>
+      BRAKE_TEMPERATURE.read('Fl', 0, { samples: upTo(samples, lap), windows, finish: null, lap });
+
+    expect(read(2)).toMatchObject({ now: '900', state: 'Hot' });
+    expect(read(3)).toMatchObject({ now: '500', state: null });
+  });
 });
 
 describe('the stints of a stored car', () => {
   it('are between new tyres, with what a lap took of them', () => {
-    const [first, second, ...more] = stintsOf(samplesOf(trend()), LAPS);
+    const [first, second, ...more] = stintsOf(drivenOf(trend()), LAPS);
 
     expect(more).toEqual([]);
     expect([first!.from, first!.to, second!.from, second!.to]).toEqual([1, 3, 4, 6]);
@@ -93,7 +132,7 @@ describe('the stints of a stored car', () => {
 
   it('is one without a stop, and leaves out what was not recorded', () => {
     const none = () => ({ tyreWearFl: null, tyreWearRr: null, fuelLeft: null });
-    const stints = stintsOf(samplesOf(trend(none)), LAPS);
+    const stints = stintsOf(drivenOf(trend(none)), LAPS);
 
     expect(stints).toHaveLength(1);
     expect(stints[0]).toMatchObject({
@@ -104,12 +143,23 @@ describe('the stints of a stored car', () => {
     });
   });
 
+  it('measures wear only where it was reported', () => {
+    const late = (at: number) => ({ tyreWearFl: at < 3 ? null : 0.02 * (at - 1), fuelLeft: null });
+    const once = (at: number) => ({ tyreWearFl: at === 3 ? 0.02 : null, fuelLeft: null });
+    const wearOf = (change: typeof late) =>
+      stintsOf(drivenOf(trend((at) => ({ ...change(at), tyreWearRr: null }))), LAPS)[0]!
+        .wearPerLap[0];
+
+    expect(wearOf(late)).toBeCloseTo(0.02);
+    expect(wearOf(once)).toBeNull();
+  });
+
   it('belong to the next lap when the box is before the line', () => {
     const before = (at: number) => {
       const since = at < 3.95 ? at - 1 : at - 3.95;
       return { tyreWearFl: 0.02 * since, tyreWearRr: null, fuelLeft: null };
     };
-    const stints = stintsOf(samplesOf(trend(before)), LAPS);
+    const stints = stintsOf(drivenOf(trend(before)), LAPS);
 
     expect(stints.map(({ from, to }) => [from, to])).toEqual([
       [1, 3],

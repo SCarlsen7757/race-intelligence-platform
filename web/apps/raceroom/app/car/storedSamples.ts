@@ -4,9 +4,10 @@ import type { OperatingWindowRow } from '../telemetry/contracts';
 import {
   CarHistory,
   CHANNELS,
-  HIGHEST,
   ENOUGH_OF_LAP,
+  HIGHEST,
   lastKnown,
+  REFUELLED_LITERS,
   type CarSamples,
 } from './CarHistory';
 
@@ -16,27 +17,49 @@ export const TREND_CHANNELS: readonly string[] = [
   ...CHANNELS.filter((name) => !HIGHEST.includes(name)),
 ];
 
-/** The history of the car, as if somebody had followed it through the whole session. */
-export function samplesOf({ lapNumbers, channels }: StoredTrend): CarSamples {
+/**
+ * The history of the car, as if somebody had followed it through the whole session.
+ *
+ * Only for the laps that the rest of the page knows of. A session that is still being recorded can have
+ * more by now.
+ */
+export function samplesOf(
+  { lapNumbers, channels }: StoredTrend,
+  known: readonly number[],
+): CarSamples {
   const car = new CarHistory();
   const names = Object.keys(channels);
-  lapNumbers.forEach((lapNumber, i) =>
-    car.push({
-      capturedAtUtc: String(i),
-      sample: {
-        ...Object.fromEntries(names.map((name) => [name, channels[name]![i]])),
-        lapNumber,
-      },
-    }),
-  );
+  lapNumbers.forEach((lapNumber, i) => {
+    if (known.includes(lapNumber)) {
+      car.push({
+        capturedAtUtc: String(i),
+        sample: {
+          ...Object.fromEntries(names.map((name) => [name, channels[name]![i]])),
+          lapNumber,
+        },
+      });
+    }
+  });
 
   return car.samples;
 }
 
+/** Everything unknown, for a lap whose samples do not say where the car was. */
+const unknown = (lap: number): CarSamples => ({
+  count: 1,
+  laps: [lap],
+  channels: Object.fromEntries(
+    CHANNELS.map((name) => [name, [Number.NaN]]),
+  ) as object as CarSamples['channels'],
+  services: [],
+});
+
 /** How it was at the end of a lap. */
 export function upTo(samples: CarSamples, lap: number): CarSamples {
-  const last = samples.laps.findLastIndex((at) => Math.floor(at) <= lap);
-  const count = last < 0 ? samples.count : last + 1;
+  const count = samples.laps.findLastIndex((at) => Math.floor(at) === lap) + 1;
+  if (count === 0) {
+    return unknown(lap);
+  }
 
   return { ...samples, count, services: samples.services.filter((at) => at < count) };
 }
@@ -55,26 +78,39 @@ export function windowsOn(
   );
 }
 
-/** What every whole lap took from the tank. One on which the car was filled up is left out. */
-export function fuelByLap(samples: CarSamples): ReadonlyMap<number, number> {
-  const { laps, count, channels, services } = samples;
-  const filled = services.map((at) => Math.floor(laps[at]!));
-  const used = new Map<number, number>();
-  let before = channels.fuelLeft[0]!;
+/** At the start of a recording, no further than this into the lap, it counts as a whole one. */
+const FROM_THE_LINE = 0.1;
 
-  // The last sample of each lap is as near the line as the first of the next.
+/**
+ * What every whole lap took from the tank. Only those that were seen from line to line, and on which
+ * the car was not filled up.
+ */
+export function fuelByLap({ laps, count, channels }: CarSamples): ReadonlyMap<number, number> {
+  const fuel = channels.fuelLeft;
+  const used = new Map<number, number>();
+  /** What was left at the start line of the lap. */
+  let before = count > 0 && laps[0]! % 1 < FROM_THE_LINE ? fuel[0]! : Number.NaN;
+
   for (let i = 0; i < count - 1; i++) {
-    const lap = Math.floor(laps[i]!);
-    if (Math.floor(laps[i + 1]!) === lap) {
+    const [at, next] = [laps[i]!, laps[i + 1]!];
+    const [left, after] = [fuel[i]!, fuel[i + 1]!];
+    if (after > left + REFUELLED_LITERS) {
+      before = Number.NaN;
+    }
+
+    const lap = Math.floor(at);
+    const line = Math.floor(next);
+    if (line === lap) {
       continue;
     }
 
-    const left = channels.fuelLeft[i]!;
+    const isBeside = line === lap + 1 && next - at < ENOUGH_OF_LAP && after <= left;
+    const atLine = isBeside ? left + ((after - left) * (line - at)) / (next - at) : Number.NaN;
     // Zero is a session that does not use any fuel.
-    if (before > left && !filled.includes(lap)) {
-      used.set(lap, before - left);
+    if (before > atLine) {
+      used.set(lap, before - atLine);
     }
-    before = left;
+    before = atLine;
   }
 
   return used;
@@ -119,12 +155,14 @@ export function stintsOf(samples: CarSamples, laps: readonly StoredLap[]): reado
 
     const within = (values: readonly number[]) =>
       values.slice(start, end).filter((value) => !Number.isNaN(value));
-    const driven = lapOf(end - 1) - lapOf(start);
+    /** Over the part of the stint in which it was reported. */
     const perLap = (values: readonly number[]) => {
-      const known = within(values);
-      return known.length === 0 || driven < LEAST_LAPS
-        ? null
-        : (known.at(-1)! - known[0]!) / driven;
+      const isReported = (value: number, at: number) =>
+        at >= start && at < end && !Number.isNaN(value);
+      const first = values.findIndex(isReported);
+      const last = values.findLastIndex(isReported);
+      const driven = first < 0 ? 0 : lapOf(last) - lapOf(first);
+      return driven < LEAST_LAPS ? null : (values[last]! - values[first]!) / driven;
     };
     const used = perLap(channels.fuelLeft);
     const paces = laps.flatMap(({ lapNumber, lapTimeMs }) =>

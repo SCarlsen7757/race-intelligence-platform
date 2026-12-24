@@ -19,13 +19,17 @@ interface Recording {
   readonly windows: readonly OperatingWindowRow[];
 }
 
-async function load(sessionId: string, signal: AbortSignal): Promise<Recording> {
+async function load(
+  sessionId: string,
+  known: readonly number[],
+  signal: AbortSignal,
+): Promise<Recording> {
   const [trend, windows] = await Promise.all([
     fetchTrend(sessionId, TREND_CHANNELS, HIGHEST, signal),
     getJson<OperatingWindowRow[]>(`/api/v1/sessions/${sessionId}/operating-windows`, signal),
   ]);
 
-  return { samples: samplesOf(trend), windows };
+  return { samples: samplesOf(trend, known), windows };
 }
 
 const StoredLapsContext = createContext<readonly StoredLap[]>([]);
@@ -35,7 +39,7 @@ export const useStoredLaps = () => useContext(StoredLapsContext);
 
 /** Loads the car of a stored session, for the charts in it. */
 export function StoredCar({
-  data: { session, laps },
+  data: { session, laps, sampledLapNumbers },
   lap,
   onLap,
   children,
@@ -49,14 +53,14 @@ export function StoredCar({
     }
 
     const controller = new AbortController();
-    load(sessionId, controller.signal).then(setRecording, () => {
+    load(sessionId, sampledLapNumbers, controller.signal).then(setRecording, () => {
       if (!controller.signal.aborted) {
         setRecording('failed');
       }
     });
 
     return () => controller.abort();
-  }, [sessionId, recording]);
+  }, [sessionId, sampledLapNumbers, recording]);
 
   const view = useMemo((): CarView | null => {
     if (recording === null || recording === 'failed') {

@@ -89,7 +89,7 @@ export const TYRE_GRIP: WheelChart = {
     }
 
     // It comes and goes in every corner, so one moment says nothing about the tyre.
-    const steps = ofLaps(samples, samples.channels[name], 'average');
+    const steps = ofLaps(samples, samples.channels[name], 'average', lap !== undefined);
     return { now: whole(lastStep(steps, lap) * 100), line: steps };
   },
 };
@@ -155,20 +155,26 @@ export const BRAKE_TEMPERATURE: WheelChart = {
   name: 'Brake temperature',
   unit: '\u00b0C',
   scale: { least: 100 },
-  read(corner, wheel, { samples, windows }) {
+  read(corner, wheel, { samples, windows, lap }) {
     const name = `brakeTemp${corner}` as const;
     if (!isKnown(samples, name)) {
       return null;
     }
 
     const window = brakeWindow(windows, wheel);
+    const steps = ofLaps(samples, samples.channels[name], 'highest', lap !== undefined);
+    if (lap !== undefined) {
+      const highest = lastStep(steps, lap);
+      return { now: whole(highest), state: stateOf(highest, highest, window), line: steps, window };
+    }
+
     const { highest, whole: seen } = highestLately(samples, name);
 
     return {
       now: whole(latest(samples, name)),
       // Every brake is cold at the end of a straight, so it is the warmest of the lap that counts.
       state: stateOf(highest, seen ? highest : Number.NaN, window),
-      line: ofLaps(samples, samples.channels[name], 'highest'),
+      line: steps,
       window,
     };
   },
@@ -184,7 +190,7 @@ export const HARDEST_BRAKING: WheelChart = {
       return null;
     }
 
-    const steps = ofLaps(samples, samples.channels[name], 'highest');
+    const steps = ofLaps(samples, samples.channels[name], 'highest', lap !== undefined);
     return { now: formatNumber(lastStep(steps, lap), 1), line: steps };
   },
 };

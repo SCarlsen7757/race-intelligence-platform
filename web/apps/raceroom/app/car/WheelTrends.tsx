@@ -47,7 +47,12 @@ export function WheelTrends({ chart }: { chart: WheelChart }) {
 
   const wheels = useMemo(() => {
     const read = CORNERS.map((corner, wheel) =>
-      chart.read(corner, wheel, { samples, windows, finish }),
+      chart.read(corner, wheel, {
+        samples,
+        windows,
+        finish,
+        ...(lap !== undefined && { lap }),
+      }),
     );
     const known = read.filter((wheel) => wheel !== null);
     if (known.length === 0) {

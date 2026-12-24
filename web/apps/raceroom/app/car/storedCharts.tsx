@@ -12,7 +12,7 @@ import { TrendCanvas } from '@race-intelligence/shared/race/TrendCanvas.tsx';
 import type { SimStored } from '@race-intelligence/shared/stored/simStored.ts';
 import { WHEELS } from '../telemetry/contracts';
 import { Condition, Engine, Fuel, Settings } from './CarTrends';
-import { lastStep, ofLaps, type CarSamples } from './CarHistory';
+import type { CarSamples } from './CarHistory';
 import { useCarView } from './carView';
 import { CAR_TAB } from './charts';
 import { StoredCar, useStoredLaps } from './StoredCar';
@@ -27,7 +27,7 @@ import {
   TYRE_TEMPERATURE,
   TYRE_WEAR,
 } from './wheelCharts';
-import { Missing, WheelTrends, type WheelChart } from './WheelTrends';
+import { Missing, WheelTrends } from './WheelTrends';
 
 /** Laps this many times slower than the best are left out of the line. They have a stop or a mistake in them. */
 const SLOWEST = 1.06;
@@ -183,26 +183,6 @@ function CarStints() {
 const CAR = { subject: 'Car' };
 const OF_WHEELS = { subject: 'Tyres and brakes', least: { width: 230, height: 190 } };
 
-/** At the end of a lap every brake has cooled down on the straight, so that says nothing. */
-const WARMEST_BRAKES: WheelChart = {
-  ...BRAKE_TEMPERATURE,
-  read(corner, wheel, context) {
-    const read = BRAKE_TEMPERATURE.read(corner, wheel, context);
-    return (
-      read && {
-        ...read,
-        now: formatNumber(
-          lastStep(
-            ofLaps(context.samples, context.samples.channels[`brakeTemp${corner}`], 'highest'),
-            context.lap,
-          ),
-          0,
-        ),
-      }
-    );
-  },
-};
-
 /** RaceRoom's charts of the car in a stored session. */
 const CHARTS: readonly Chart<StoredSessionData>[] = [
   {
@@ -279,7 +259,7 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     id: 'brake-temperature',
     name: 'Brake temperature',
     about: 'The warmest each brake was on every lap.',
-    Component: () => <WheelTrends chart={WARMEST_BRAKES} />,
+    Component: () => <WheelTrends chart={BRAKE_TEMPERATURE} />,
   },
   {
     ...OF_WHEELS,

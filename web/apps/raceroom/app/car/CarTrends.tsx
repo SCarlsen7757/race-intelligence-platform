@@ -14,11 +14,12 @@ function trendOf(
   name: CarChannel,
   scale: Scale,
   perLap?: 'highest' | 'average',
+  isOver = false,
 ): TrendDrawing {
   const line =
     perLap === undefined
       ? { laps: samples.laps, values: samples.channels[name], count: samples.count }
-      : ofLaps(samples, samples.channels[name], perLap);
+      : ofLaps(samples, samples.channels[name], perLap, isOver);
 
   return {
     line,
@@ -129,7 +130,7 @@ export function Engine() {
       ENGINE.filter(({ channel }) => isKnown(samples, channel)).map((row) => ({
         ...row,
         drawing: {
-          ...trendOf(samples, row.channel, row.scale, row.perLap),
+          ...trendOf(samples, row.channel, row.scale, row.perLap, lap !== undefined),
           ...(lap !== undefined && { chosen: lap }),
         },
       })),
