@@ -154,7 +154,7 @@ export class RaceRoomStore extends LiveStore {
       entry.frame = null;
       entry.stint = null;
       // If the lap ends before the next frame, nobody saw with how much.
-      entry.lastFuelLeftLiters = Number.NaN;
+      entry.lapNumber = null;
     }
 
     this.cars.forEach((car) => car.interrupt());

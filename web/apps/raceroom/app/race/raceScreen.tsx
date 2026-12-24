@@ -85,6 +85,8 @@ const BOARD_FUEL: Chart<RaceSession> = {
   },
 };
 
+const STOP_REQUESTED = 1;
+
 function Warnings({ driverKey }: { driverKey: string }) {
   const sample = useSlowFrame(driverKey)?.message.sample;
   if (sample === undefined) {
@@ -93,6 +95,7 @@ function Warnings({ driverKey }: { driverKey: string }) {
 
   return (
     <>
+      {sample.pitState === STOP_REQUESTED && <li>Stop requested</li>}
       {STANDING_FLAGS.map(([key, name]) => (sample[key] ?? 0) > 0 && <li key={key}>{name}</li>)}
       {DAMAGE_PARTS.map(({ key, label }) => {
         const percent = Math.round((toCondition(sample[key]) ?? 1) * 100);

@@ -200,8 +200,5 @@ describe('the pit board', () => {
     ] as const;
     expect(board('board-warnings', { flags })).toBe('Flags and warningsYellow S1Green S3');
     expect(board('board-warnings', { flags, stale: true })).toBe('Flags and warningsYellow S1');
-    expect(board('board-warnings', { row: { pitLaneState: 1 } })).toBe(
-      'Flags and warningsStop requested',
-    );
   });
 });

@@ -322,6 +322,7 @@ describe('the Race screen', () => {
       slow({
         sample: {
           flagYellow: 1,
+          pitState: 1,
           damageSuspension: 0.63,
           incidentPoints: 30,
           maxIncidentPoints: 40,
@@ -334,6 +335,7 @@ describe('the Race screen', () => {
     );
     expect(said()).toEqual([
       'Pit window open, lap 12 to lap 20',
+      'Stop requested',
       'Yellow flag',
       'Suspension 63 %',
       'Incidents 30 of 40',

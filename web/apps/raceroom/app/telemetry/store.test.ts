@@ -151,6 +151,8 @@ describe('what a lap cost', () => {
   it('is unknown when the lap ended during an outage', () => {
     const store = driven();
     store.interruptFocus();
+    // The tyres are sent again at once, and they are those of lap 4.
+    store.apply(tyres(0.01));
     store.apply(fast({ lapNumber: 4, fuelLeftLiters: 32.5 }));
     store.apply(laps(90_000, 90_500, 91_000));
 
