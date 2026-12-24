@@ -42,6 +42,28 @@ internal sealed class RaceCar
     /// <summary>The share of the possible speed that the driver now goes for.</summary>
     public double Factor { get; set; }
 
+    /// <summary>Where across the track it is going, and how far it is from the line now, in metres to the right.</summary>
+    public Lane Lane { get; set; }
+    public double Side { get; set; }
+
+    /// <summary>Metres from the start of the lap, when everybody last looked around.</summary>
+    public double LeadPlace { get; set; }
+
+    /// <summary>The most speed that the others leave it.</summary>
+    public double Allowed { get; set; } = double.PositiveInfinity;
+
+    public RaceCar? Passes { get; set; }
+    public RaceCar? PassedBy { get; set; }
+    public double PassBegan { get; set; }
+
+    /// <summary>It lifts to be passed, because the other one is faster or a lap ahead.</summary>
+    public bool LetsBy { get; set; }
+    public bool BlueFlag { get; set; }
+
+    /// <summary>The braking zone in which it last thought about passing.</summary>
+    public int TriedAt { get; set; } = -1;
+    public bool SlowsForPits { get; set; }
+
     /// <summary>For how long the foot stays as it is, and how far down that is, from 0 to 1.</summary>
     public double PedalUntil { get; set; }
     public double PedalPlace { get; set; }
@@ -105,6 +127,12 @@ internal sealed class RaceCar
 
     public bool LapCounts => !LapSpoiled && CompletedLaps + 1 != InvalidLap;
 
+    /// <summary>0 is the first one after the line, also when that is in the next lap.</summary>
+    public int NextCorner => Ideal.Apexes.Count(apex => apex < Place * Circuit.Instance.Length) % Ideal.Apexes.Count;
+
+    /// <summary>After a spin, or for good.</summary>
+    public bool Stands(double time) => Retired || StandsUntil > time;
+
     public PitStop? NextStop => Stops < PitStops.Count ? PitStops[Stops] : null;
 
     public int Sector => Place < Circuit.SectorTwo ? 1 : Place < Circuit.SectorThree ? 2 : 3;
@@ -135,6 +163,7 @@ internal sealed class Race
     private readonly double[] _yellowUntil = [-1, -1, -1];
     private readonly RacePlan _plan;
     private readonly List<Incident> _ahead;
+    private readonly Traffic _traffic;
     private RaceCar[]? _order;
     private long _steps;
 
@@ -159,6 +188,7 @@ internal sealed class Race
                 Distance = -8 - entry.GridPlace * 8,
             }),
         ];
+        _traffic = new Traffic(plan.Draw, Cars);
         foreach (var car in Cars)
         {
             car.Passings.Add(car.Distance, 0);
@@ -229,8 +259,10 @@ internal sealed class Race
     public void Advance()
     {
         Incidents();
+        _traffic.Look(Time);
         foreach (var car in Cars)
         {
+            Traffic.Steer(car);
             Move(car);
             _order = null;
         }
@@ -270,7 +302,7 @@ internal sealed class Race
             return true;
         }
 
-        if (car.InPitLane || car.StandsUntil > Time)
+        if (car.InPitLane || car.StandsUntil > Time || car.Passes is not null)
         {
             return false;
         }
@@ -292,6 +324,12 @@ internal sealed class Race
         }
 
         car.Factor = Math.Min(1, car.Style.Pace - Losses(car));
+        if (car.PassedBy is not null || car.Lane is Lane.Edge)
+        {
+            // Not on the best line.
+            car.Factor *= 0.96;
+        }
+
         FollowPitLane(car);
         if (car.InPitLane)
         {
@@ -335,6 +373,12 @@ internal sealed class Race
         var wish = (WantedSpeed(car, car.Speed * LooksAhead) - car.Speed) / LooksAhead;
         var pull = car.Model.EnginePull(car.Speed);
         var needed = Math.Min(wish, Left(car, car.Factor * car.Factor)) + car.Model.Drag(car.Speed);
+        // Somebody who does not get by in a few seconds is let by.
+        if (car.LetsBy || car.PassedBy is not null && Time - car.PassBegan > 6)
+        {
+            needed = Math.Min(needed, 0.5 * pull);
+        }
+
         // For a little the driver only lifts, and takes the brake where that is not enough.
         var brake = needed < (car.Brake > 0 ? -0.8 : -2) ? Math.Min(1, -needed / car.Model.FullBrake) : 0;
         var throttle = brake > 0 ? 0 : Math.Clamp(needed / pull, 0, 1);
@@ -451,12 +495,12 @@ internal sealed class Race
         var speed = car.Ideal.LimitAt(car.Distance + ahead) * car.Factor;
         if (car.FinishedAt is not null)
         {
-            return speed * 0.7;
+            return Math.Min(speed * 0.7, car.Allowed);
         }
 
-        return car.PitLane is PitLaneState.Requested
-            ? Math.Min(speed, Stopping(PitEntry * _circuit.Length - car.Place * _circuit.Length - ahead, PitSpeed))
-            : speed;
+        var pits = car.PitLane is PitLaneState.Requested ? Stopping((PitEntry - car.Place) * _circuit.Length - ahead, PitSpeed) : double.PositiveInfinity;
+        car.SlowsForPits = car.PitLane is PitLaneState.Requested && (car.SlowsForPits || pits < Math.Min(speed, car.Speed + 5));
+        return Math.Min(Math.Min(speed, pits), car.Allowed);
     }
 
     /// <summary>The lane goes from the end of one lap into the next.</summary>
@@ -465,7 +509,8 @@ internal sealed class Race
         var place = car.Place;
         var before = car.CompletedLaps == car.NextStop?.AfterLap - 1 && car.Distance > 0;
         var after = car.CompletedLaps == car.NextStop?.AfterLap;
-        if (Flagged || car.NextStop is not { } stop || !(before || after))
+        // Who is in the lane when the race ends still drives out of it.
+        if (Flagged && !car.InPitLane || car.NextStop is not { } stop || !(before || after))
         {
             car.PitLane = PitLaneState.OnTrack;
         }
@@ -480,6 +525,10 @@ internal sealed class Race
             car.LapsSinceStop = 0;
             car.PitLane = PitLaneState.OnTrack;
         }
+        else if (car.PitLane is PitLaneState.Exiting)
+        {
+            return;
+        }
         else if (car.Stood >= stop.Seconds)
         {
             if (car.Serviced == car.Stops)
@@ -488,7 +537,11 @@ internal sealed class Race
                 car.Fuel = Math.Min(car.Model.Tank, car.Fuel + stop.Litres);
             }
 
-            car.PitLane = PitLaneState.Exiting;
+            // Not in front of somebody who drives out just now.
+            if (!Cars.Any(other => other.PitLane is PitLaneState.Exiting && (other.Place - PitBox) * _circuit.Length < 15))
+            {
+                car.PitLane = PitLaneState.Exiting;
+            }
         }
         else if (place * _circuit.Length < PitBox * _circuit.Length - 0.2 || car.Speed > 0)
         {
@@ -560,7 +613,8 @@ internal sealed class Race
         car.Cuts++;
         // Kerbs and grass are rough.
         car.Suspension = Math.Max(0.5, car.Suspension - 0.05 * Math.Max(0, drive.Loss));
-        if (drive.Mistake is Mistake.Spin)
+        // Nobody spins into the one next to them.
+        if (drive.Mistake is Mistake.Spin && car.Passes is null)
         {
             car.Spins++;
             car.StandsUntil = Time + drive.Seconds + car.Speed / 11;

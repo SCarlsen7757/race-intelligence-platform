@@ -150,8 +150,6 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
         var pitch = -_along * 0.0011;
         var order = race.Order(car);
         var yellow = race.Yellow[car.Sector - 1];
-        var blue = !car.InPitLane && order.Any(other =>
-            other.Distance - car.Distance > Circuit.Instance.Length / 2 && Behind(other) is > 0 and < 60);
         var window = race.PitWindowOf(car);
 
         return new RaceRoomTelemetrySample
@@ -206,7 +204,7 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
             FrontRollAngle = (float)(roll * 0.9), RearRollAngle = (float)(roll * 1.1),
             FrontWingHeight = (float)(_model.FrontHeight + 0.01 - (_travel[0] + _travel[1]) / 2),
 
-            WorldPositionX = point.X, WorldPositionY = point.Y, WorldPositionZ = point.Z,
+            WorldPositionX = point.X + car.Side * Math.Cos(point.Heading), WorldPositionY = point.Y, WorldPositionZ = point.Z - car.Side * Math.Sin(point.Heading),
             LocalVelocityLongitudinal = (float)speed, LocalVelocityLateral = (float)(-_side * 0.02), LocalVelocityVertical = (float)(speed * point.Slope),
             AccelerationLongitudinal = (float)_along, AccelerationLateral = (float)_side, AccelerationVertical = (float)(_travelSpeed[0] * 6),
             GforceLongitudinal = (float)(_along / CarModel.Gravity), GforceLateral = (float)(_side / CarModel.Gravity), GforceVertical = (float)(1 + _travelSpeed[0] * 6 / CarModel.Gravity),
@@ -238,7 +236,7 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
             PitState = (short)car.PitLane, PitAction = car.PitLane is Core.Sessions.PitLaneState.Stopped ? 6 : 0,
             PitStopsPerformed = car.Stops, PitTotalDurationSeconds = (float)_laneSeconds, PitElapsedTimeSeconds = (float)car.Stood,
 
-            FlagYellow = Flag(yellow), FlagBlue = Flag(blue), FlagBlack = 0, FlagGreen = Flag(race.Time < 10),
+            FlagYellow = Flag(yellow), FlagBlue = Flag(car.BlueFlag || car.LetsBy), FlagBlack = 0, FlagGreen = Flag(race.Time < 10),
             FlagCheckered = Flag(car.FinishedAt is not null), FlagWhite = Flag(race.SecondsLeft == 0 && car.FinishedAt is null),
             FlagBlackAndWhite = 0,
 
@@ -253,9 +251,6 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
             car.CompletedLaps == 0 ? metres
             : before ? Math.Min(metres, car.CompletedLaps * Circuit.Instance.Length - 0.001)
             : Math.Max(metres, car.CompletedLaps * Circuit.Instance.Length);
-
-        // Metres on the track from another car to this one.
-        double Behind(RaceCar other) => (car.Place - other.Place + 1) % 1 * Circuit.Instance.Length;
 
         float? EnergyIn(double litres) => _model.Battery is null ? null : (float)(litres * JoulesPerLitre / 1_000_000);
 
