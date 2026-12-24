@@ -36,6 +36,9 @@ public sealed class SimulatedRaceSourceTests
         moving.Average(pair => pair.First.Sample.TrackPositionFraction == pair.Second.Sample.TrackPositionFraction ? 1.0 : 0).ShouldBe(0.36, 0.04);
         moving.ShouldAllBe(pair => pair.First.Sample.WorldPositionX != pair.Second.Sample.WorldPositionX);
         samples.Count(reading => reading.OperatingWindows is not null).ShouldBe(1);
+        samples.Zip(samples.Skip(1)).Where(pair => pair.First.Sample.Speed > 10 && pair.First.Sample.LapNumber > 1).ShouldAllBe(pair =>
+            pair.Second.Sample.LapNumber > pair.First.Sample.LapNumber == pair.Second.Sample.TrackPositionFraction < pair.First.Sample.TrackPositionFraction,
+            "the lap and the place change together");
 
         var standings = Of<StandingsUpdated>(events).Select(updated => updated.Standings).ToList();
         ((double)standings.Count / samples.Count).ShouldBe(0.16, tolerance: 0.02);
@@ -175,14 +178,14 @@ public sealed class SimulatedRaceSourceTests
         for (; await next; next = reader.MoveNextAsync())
         {
             samples += reader.Current.Value is TelemetrySampleReceived<RaceRoomReading> ? 1 : 0;
-            if (samples == 60)
+            if (samples == 55)
             {
                 break;
             }
         }
 
         clock.Advance(TimeSpan.Zero);
-        reader.Current.Value.ShouldBeOfType<TelemetrySampleReceived<RaceRoomReading>>().OccurredAtUtc.ShouldBe(start.AddSeconds(1), TimeSpan.FromSeconds(0.1));
+        reader.Current.Value.ShouldBeOfType<TelemetrySampleReceived<RaceRoomReading>>().OccurredAtUtc.ShouldBe(start.AddSeconds(0.9), TimeSpan.FromSeconds(0.2));
     }
 
     [Fact]

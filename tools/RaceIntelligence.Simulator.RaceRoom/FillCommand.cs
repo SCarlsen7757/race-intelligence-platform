@@ -161,10 +161,8 @@ internal static class FillCommand
         public async Task AdvanceAsync(bool standings, CancellationToken ct)
         {
             view.Advance();
-            var sampled = false;
             while (view.NextSample() is { } sample)
             {
-                sampled = true;
                 _samples.Add(sample);
             }
 
@@ -173,7 +171,7 @@ internal static class FillCommand
                 await SendSamplesAsync(ct).ConfigureAwait(false);
             }
 
-            if (sampled && view.NextLap() is { } lap)
+            if (view.NextLap() is { } lap)
             {
                 await SendSamplesAsync(ct).ConfigureAwait(false);
                 await client.RecordLapAsync(_id, CollectorRequestMapper.ToLapCompletedRequest(lap), ct).ConfigureAwait(false);
