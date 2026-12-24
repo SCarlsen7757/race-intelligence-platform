@@ -271,6 +271,11 @@ internal sealed class Race
         foreach (var car in Cars)
         {
             car.Passings.Add(car.Distance, Time);
+            if (car.StandsUntil > Time && !car.Retired)
+            {
+                // It may still roll into the next sector.
+                _yellowUntil[car.Sector - 1] = Time + YellowAfter;
+            }
         }
     }
 
@@ -278,15 +283,6 @@ internal sealed class Race
     {
         // One that can't happen yet, because the car is in the pit lane, happens a little later.
         _ahead.RemoveAll(incident => Time >= incident.At && Happens(Cars[incident.Slot], incident));
-
-        foreach (var car in Cars)
-        {
-            if (car.StandsUntil > Time && !car.Retired)
-            {
-                // It may still roll into the next sector.
-                _yellowUntil[car.Sector - 1] = Time + YellowAfter;
-            }
-        }
     }
 
     private bool Happens(RaceCar car, Incident incident)
@@ -324,11 +320,8 @@ internal sealed class Race
         }
 
         car.Factor = Math.Min(1, car.Style.Pace - Losses(car));
-        if (car.PassedBy is not null || car.Lane is Lane.Edge)
-        {
-            // Not on the best line.
-            car.Factor *= 0.96;
-        }
+        // Not on the best line.
+        car.Factor *= car.Lane is Lane.Edge ? 0.92 : car.PassedBy is not null ? 0.95 : 1;
 
         FollowPitLane(car);
         if (car.InPitLane)
@@ -374,13 +367,15 @@ internal sealed class Race
         var pull = car.Model.EnginePull(car.Speed);
         var needed = Math.Min(wish, Left(car, car.Factor * car.Factor)) + car.Model.Drag(car.Speed);
         // Somebody who does not get by in a few seconds is let by.
-        if (car.LetsBy || car.PassedBy is not null && Time - car.PassBegan > 6)
+        if (car.LetsBy || car.PassedBy is not null && Time - car.PassBegan > 3)
         {
             needed = Math.Min(needed, 0.5 * pull);
         }
 
-        // For a little the driver only lifts, and takes the brake where that is not enough.
-        var brake = needed < (car.Brake > 0 ? -0.8 : -2) ? Math.Min(1, -needed / car.Model.FullBrake) : 0;
+        // For a little the driver only lifts, and takes the brake where that is not enough. Behind somebody
+        // else there is no corner to be slow enough for, so lifting does for longer.
+        var lifting = car.Brake > 0 ? 0.8 : car.Allowed < car.Ideal.LimitAt(car.Distance + car.Speed * LooksAhead) * car.Factor ? 5 : 2;
+        var brake = needed < -lifting ? Math.Min(1, -needed / car.Model.FullBrake) : 0;
         var throttle = brake > 0 ? 0 : Math.Clamp(needed / pull, 0, 1);
         if (Time >= car.PedalUntil)
         {
@@ -496,7 +491,8 @@ internal sealed class Race
         var speed = car.Ideal.LimitAt(car.Distance + ahead) * car.Factor;
         if (car.FinishedAt is not null)
         {
-            return Math.Min(speed * 0.7, car.Allowed);
+            // Not in front of those who still race.
+            return Math.Min(speed * (car.Side < -2 ? 0.7 : 0.95), car.Allowed);
         }
 
         var pits = car.PitLane is PitLaneState.Requested ? Stopping((PitEntry - car.Place) * _circuit.Length - ahead, PitSpeed) : double.PositiveInfinity;

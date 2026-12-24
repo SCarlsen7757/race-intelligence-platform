@@ -1,0 +1,87 @@
+using Shouldly;
+using static RaceIntelligence.Simulator.RaceRoom.Tests.Races;
+
+namespace RaceIntelligence.Simulator.RaceRoom.Tests;
+
+public sealed class TrafficTests
+{
+    [Theory]
+    [InlineData("Hypercar=8,LMP2=8,LMGT3=14", 1)]
+    [InlineData("Hypercar=20,LMP2=20,LMGT3=20", 2)]
+    [InlineData("LMGT3=30", 3)]
+    public void No_two_cars_are_in_the_same_place(string cars, int seed)
+    {
+        var race = RaceOf(cars, 900, seed);
+        var length = Circuit.Instance.Length;
+        while (!race.Over)
+        {
+            race.Advance();
+            race.Time.ShouldBeLessThan(1200, "somebody never finishes");
+            var road = race.Cars.Where(car => !car.InPitLane && car.Lane is not Lane.Off).OrderBy(car => car.Place).ToArray();
+            for (var i = 0; i < road.Length; i++)
+            {
+                // More than two next to each other don't fit, so further ahead there is nobody.
+                for (var ahead = 1; ahead <= Math.Min(3, road.Length - 1); ahead++)
+                {
+                    var (one, next) = (road[i], road[(i + ahead) % road.Length]);
+                    var metres = ((next.Place - one.Place + 1) % 1) * length;
+                    (metres < Traffic.CarLength && Math.Abs(one.Side - next.Side) < 1.9)
+                        .ShouldBeFalse($"{one.Slot} and {next.Slot} after {race.Time:0.0} seconds");
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void Cars_pass_each_other_and_a_faster_class_gets_by()
+    {
+        var race = RaceOf("Hypercar=8,LMGT3=20", 1200, 1);
+        var passing = new RaceCar?[race.Cars.Count];
+        var (among, by, blue) = (0, 0, 0);
+        while (!race.Over)
+        {
+            race.Advance();
+            foreach (var car in race.Cars)
+            {
+                if (car.Passes is { } other)
+                {
+                    (race.Time - car.PassBegan).ShouldBeLessThan(25, "every pass comes to an end");
+                    other.PassedBy.ShouldBe(car);
+                    if (passing[car.Slot] != other)
+                    {
+                        (among, by) = car.Class == other.Class ? (among + 1, by) : (among, by + 1);
+                        blue += other.LetsBy ? 1 : 0;
+                    }
+                }
+
+                passing[car.Slot] = car.Passes;
+            }
+        }
+
+        among.ShouldBeInRange(5, 100);
+        by.ShouldBeGreaterThan(100, "each Hypercar laps each LMGT3 more than once");
+        blue.ShouldBeGreaterThanOrEqualTo(by * 9 / 10);
+    }
+
+    [Theory]
+    [InlineData("Hypercar=8,LMP2=8,LMGT3=14")]
+    [InlineData("Hypercar=20,LMP2=20,LMGT3=20")]
+    public void The_others_cost_time_but_not_much(string cars)
+    {
+        var race = Drive(RaceOf(cars, 900, 1));
+        var alone = Drive(RaceOf("LMGT3=1", 900, 1));
+        race.Over.ShouldBeTrue();
+
+        foreach (var car in race.Cars.Where(car => !car.Retired && car.Spins == 0))
+        {
+            // Together with the stops, which a lone car has too.
+            var lap = car.FinishedAt!.Value / car.CompletedLaps;
+            lap.ShouldBeInRange(car.Ideal.Seconds, car.Ideal.Seconds * 1.25, $"{car.Slot}, {car.Model.Name}");
+        }
+
+        alone.Cars[0].BestLap!.Value.ShouldBeLessThan(
+            race.Cars.Where(car => car.Model == alone.Cars[0].Model).Min(car => car.BestLap!.Value) + TimeSpan.FromSeconds(1));
+    }
+
+    private static Race RaceOf(string cars, double seconds, int seed) => new(RacePlan.Random(seconds, FieldOf(cars), seed));
+}

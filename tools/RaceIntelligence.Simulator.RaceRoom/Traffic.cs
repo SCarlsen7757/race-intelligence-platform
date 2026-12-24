@@ -34,6 +34,7 @@ internal sealed class Traffic
     private readonly double _length = Circuit.Instance.Length;
     private readonly RaceCar[] _all;
     private readonly List<RaceCar> _road = [];
+    private readonly List<RaceCar> _leaving = [];
 
     public Traffic(Draw draw, IReadOnlyList<RaceCar> cars)
     {
@@ -49,6 +50,7 @@ internal sealed class Traffic
         // Nearly in order already, because they were the last time.
         SortByPlace();
         _road.Clear();
+        _leaving.Clear();
         foreach (var car in _all)
         {
             car.LeadPlace = car.Place * _length;
@@ -57,6 +59,10 @@ internal sealed class Traffic
             {
                 End(car);
                 (car.Lane, car.Side) = (Lane.Edge, SideOf(Lane.Edge));
+                if (car.PitLane is Core.Sessions.PitLaneState.Exiting)
+                {
+                    _leaving.Add(car);
+                }
             }
             else if (!(car.Lane is Lane.Off && car.Side == SideOf(Lane.Off)) || !car.Stands(time))
             {
@@ -124,27 +130,25 @@ internal sealed class Traffic
             return Lane.Line;
         }
 
-        if (car.FinishedAt is not null || car.SlowsForPits)
-        {
-            return Lane.Edge;
-        }
-
-        return car.Lane is Lane.Edge or Lane.Off && !HasRoom(car) ? Lane.Edge : Lane.Line;
+        var aside = car.Lane is Lane.Edge or Lane.Off;
+        return car.FinishedAt is not null || car.SlowsForPits
+            ? aside || car.Side < 0.5 && HasRoom(car, Lane.Edge) ? Lane.Edge : Lane.Line
+            : aside && !HasRoom(car, Lane.Line) ? Lane.Edge : Lane.Line;
     }
 
-    /// <summary>Nobody has to brake hard when it moves over to the line.</summary>
-    private bool HasRoom(RaceCar car)
+    /// <summary>Nobody has to brake hard when it moves over there.</summary>
+    private bool HasRoom(RaceCar car, Lane lane)
     {
         foreach (var other in _road)
         {
-            if (other == car || other.Lane is Lane.Edge or Lane.Off)
+            if (other == car || other.Lane is Lane.Off || other.Lane is Lane.Edge != lane is Lane.Edge)
             {
                 continue;
             }
 
             var ahead = Metres(car, other);
             var behind = _length - ahead;
-            if (ahead < Smallest + 1 + Closing(car, other) || behind < Smallest + 1 + 0.3 * other.Speed + Closing(other, car))
+            if (ahead < Smallest + 1 + Closing(car, other) || behind < Smallest + 1 + 0.15 * other.Speed + Closing(other, car))
             {
                 return false;
             }
@@ -152,7 +156,7 @@ internal sealed class Traffic
 
         return true;
 
-        static double Closing(RaceCar one, RaceCar next) => Math.Max(0, one.Speed * one.Speed - next.Speed * next.Speed) / (2 * 6);
+        static double Closing(RaceCar one, RaceCar next) => Math.Max(0, one.Speed * one.Speed - next.Speed * next.Speed) / (2 * 8);
     }
 
     private void Follow(int index, double time)
@@ -160,7 +164,16 @@ internal sealed class Traffic
         var car = _road[index];
         if (car.PassedBy is { } passer)
         {
-            GiveWay(car, passer);
+            GiveWay(car, passer, time);
+        }
+
+        if (car.Lane is Lane.Edge)
+        {
+            // That is where they come out of the pits.
+            foreach (var other in _leaving)
+            {
+                Keep(car, other, Metres(car, other));
+            }
         }
 
         for (var step = 1; step < _road.Count; step++)
@@ -177,13 +190,19 @@ internal sealed class Traffic
                 continue;
             }
 
-            var free = metres - Smallest;
-            var keeping = other.Speed + (free - 0.3 * car.Speed) / 1.2;
-            var stopping = Math.Sqrt(other.Speed * other.Speed + 2 * 7 * Math.Max(0, free));
-            car.Allowed = Math.Max(0, Math.Min(car.Allowed, Math.Min(keeping, stopping)));
+            Keep(car, other, metres);
             Try(car, other, metres, time);
             return;
         }
+    }
+
+    /// <summary>A safe distance, and never faster than it can still slow down from.</summary>
+    private static void Keep(RaceCar car, RaceCar other, double metres)
+    {
+        var free = metres - Smallest;
+        var keeping = other.Speed + (free - 0.3 * car.Speed) / 2;
+        var stopping = Math.Sqrt(other.Speed * other.Speed + 2 * 9 * Math.Max(0, free));
+        car.Allowed = Math.Max(0, Math.Min(car.Allowed, Math.Min(keeping, stopping)));
     }
 
     /// <summary>The car would drive into the other one, or into where it is going.</summary>
@@ -213,9 +232,10 @@ internal sealed class Traffic
         }
 
         // How much of a lap time the one behind is faster, as they drive now.
+        var quicker = car.Ideal.Seconds < 0.99 * other.Ideal.Seconds;
         var faster = 1 - car.Ideal.Seconds / car.Factor * other.Factor / other.Ideal.Seconds;
         var laps = car.Distance - other.Distance > _length / 2;
-        if (faster > -0.01 && (laps || car.Class != other.Class && faster > 0.02))
+        if (faster > -0.01 && (laps || quicker))
         {
             other.BlueFlag = true;
             if (seconds < 0.7 && Math.Abs(Circuit.Instance.CurvatureAt(car.Distance + car.Speed)) < 0.012)
@@ -264,15 +284,21 @@ internal sealed class Traffic
     }
 
     /// <summary>A pass that has begun ends well, because the one in front leaves room until the other is clear.</summary>
-    private void GiveWay(RaceCar car, RaceCar passer)
+    private void GiveWay(RaceCar car, RaceCar passer, double time)
     {
+        var late = time - car.PassBegan > 10;
         var ahead = Metres(car, passer);
         if (ahead > _length / 2)
         {
-            if (_length - ahead > 60)
+            // Something held the other one up. It can go back behind this car.
+            var behind = _length - ahead;
+            if (behind > 60 || late && behind > Smallest)
             {
-                // Something held the other one up.
                 End(car);
+            }
+            else if (late)
+            {
+                car.Allowed = 0.93 * passer.Speed;
             }
 
             return;
