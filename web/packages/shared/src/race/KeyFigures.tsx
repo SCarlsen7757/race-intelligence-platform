@@ -22,14 +22,15 @@ export function KeyFigures(props: KeyFiguresProps) {
   const { Figures } = useSim().race;
   const { row } = driver;
   const at = standings.indexOf(driver);
-  const inClass = classes.size > 0 && row.positionInClass != null;
+  const field = [
+    // The replay of an old session has only its own car, somewhere in a field that was never stored.
+    (row.position ?? 0) <= standings.length ? `of ${standings.length}` : null,
+    classes.size > 0 && row.positionInClass != null ? `${row.positionInClass} in class` : null,
+  ].filter((part) => part !== null);
 
   return (
     <dl className="figures">
-      <Figure
-        name="Position"
-        detail={`of ${standings.length}${inClass ? `, ${row.positionInClass} in class` : ''}`}
-      >
+      <Figure name="Position" detail={field.join(', ')}>
         {row.position ?? NOT_REPORTED}
       </Figure>
       {isRace ? (

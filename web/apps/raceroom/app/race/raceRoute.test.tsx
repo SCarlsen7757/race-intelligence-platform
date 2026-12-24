@@ -125,6 +125,16 @@ describe('the Race screen', () => {
     return app;
   };
 
+  /** Such as the replay of a session from before the other cars were stored. */
+  it('does not count the cars when it cannot know them all', async () => {
+    await open();
+    await race(20);
+    expect(figure('Position')).toMatch(/of 4/);
+
+    await race(21, (row) => ({ ...row, position: (row.position ?? 0) + 5 }));
+    expect(figure('Position')).not.toMatch(/of/);
+  });
+
   it('shows a yellow sector, and green when it clears', async () => {
     await open();
     await race(20);
