@@ -1,0 +1,113 @@
+.car-chart {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.trend {
+  flex: 1 1 60px;
+  width: 100%;
+  min-height: 0;
+}
+
+/* Outside what it should be. */
+.car-chart mark,
+.guide mark {
+  padding: 0 5px;
+  background: var(--ink);
+  color: var(--ground);
+  font-weight: 650;
+}
+
+.wheels {
+  display: grid;
+  flex: 1;
+  grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  min-height: 0;
+}
+
+.wheels section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.wheels section p,
+.car-chart__now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  margin: 0 0 2px;
+  white-space: nowrap;
+}
+
+.car-chart small {
+  color: var(--muted);
+}
+
+.car-chart__now b {
+  font-size: var(--section);
+}
+
+.car-rows,
+.car-states {
+  display: grid;
+  min-height: 0;
+  margin: 0;
+  white-space: nowrap;
+}
+
+/* The names and the numbers are only as wide as they have to be, and the lines get the rest. */
+.car-rows {
+  flex: 1;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-auto-rows: minmax(24px, 1fr);
+  gap: 0 12px;
+}
+
+.car-rows > div {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.car-rows .trend {
+  height: calc(100% - 4px);
+}
+
+.car-rows dd,
+.car-states dd {
+  margin: 0;
+}
+
+.car-rows dd {
+  text-align: right;
+}
+
+.car-states {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 14px;
+}
+
+.car-states > div {
+  display: contents;
+}
+
+.car-states small {
+  margin-left: 8px;
+}
+
+/* A word more does not have to push the line down. */
+@container (width < 400px) {
+  .wheels section p {
+    gap: 0 5px;
+    font-stretch: 76%;
+  }
+}
+
+.layout[data-stacked='true'] .wheels section {
+  height: 130px;
+}

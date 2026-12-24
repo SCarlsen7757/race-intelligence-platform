@@ -233,7 +233,7 @@ describe('the layout of the live screen', () => {
     await click(/^Key figures/);
     await click('Move left');
     await click('Done');
-    expect(tabs()).toEqual(['Fuel', 'Race']);
+    expect(tabs()).toEqual(['Race', 'Fuel', 'Car']);
     expect(charts()).toEqual(['Key figures']);
 
     await click('Race', 'link');
@@ -245,12 +245,15 @@ describe('the layout of the live screen', () => {
     await click('Edit');
     await click('Copy');
     await click('Delete');
+    await click('Race', 'link');
+    await click('Delete');
+    await click('Car', 'link');
     await click('Delete');
     expect(screen.getByRole('textbox')).toHaveProperty('value', 'Fuel');
     expect(screen.getByRole('button', { name: 'Delete' })).toHaveProperty('disabled', true);
     await click('Bring back Race');
     await click('Done');
-    expect(tabs()).toEqual(['Fuel', 'Race']);
+    expect(tabs()).toEqual(['Race', 'Fuel']);
   });
 
   it('stays on the same tab when that is moved, also without one in the address', async () => {

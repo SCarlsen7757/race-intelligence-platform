@@ -9,11 +9,9 @@ import { LapsDriven } from './LapsDriven';
 import { LiveLap, LiveRows } from './LiveLap';
 import { RecentRows } from './RecentRows';
 import { RECENT_SECONDS } from './recent';
+import { needsCollector } from './needsCollector';
 import type { RaceSession } from './session';
 import { TimingTable } from './TimingTable';
-
-const needsCollector = ({ telemetry }: RaceSession) =>
-  telemetry ? null : 'Needs a driver with a collector';
 
 /** The live charts that every simulator has. */
 export const RACE_CHARTS: readonly Chart<RaceSession>[] = [
@@ -83,7 +81,7 @@ const RUNNING = { ...ROW, subject: 'Lap in progress' };
 const RECENT = { ...ROW, subject: `Last ${RECENT_SECONDS} seconds` };
 
 /** All charts for a live session, with those that follow from what a simulator records. */
-export function liveCharts({ laps }: SimDefinition): readonly Chart<RaceSession>[] {
+export function liveCharts({ laps, race }: SimDefinition): readonly Chart<RaceSession>[] {
   const { rows, recent } = laps;
   const followed = rows.filter(({ key }) => recent.rows.includes(key));
 
@@ -119,6 +117,7 @@ export function liveCharts({ laps }: SimDefinition): readonly Chart<RaceSession>
       about: row.about,
       Component: () => <LiveRows rows={[row]} />,
     })),
+    ...race.charts,
   ];
 }
 

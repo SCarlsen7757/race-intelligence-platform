@@ -17,6 +17,7 @@ import { chartsFor, type Chart } from '../layout/catalogue';
 import { EditButtons } from '../layout/EditButtons';
 import { LayoutView } from '../layout/LayoutView';
 import { TabRow } from '../layout/TabRow';
+import { DriverPicker } from './DriverPicker';
 import { leastOf, parseTabSearch, useLayout, useStacked, type Layout } from '../layout/useLayout';
 import { trackLabel } from '../sessions/trackLabel';
 import { sessionTypeName, useSim } from '../sim/sim';
@@ -129,7 +130,8 @@ function Room({ roomId }: { roomId: string }) {
 
   const charts = useMemo(() => liveCharts(sim), [sim]);
   const least = useMemo(() => leastOf(new Map(charts.map((chart) => [chart.id, chart]))), [charts]);
-  const layout = useLayout('live', LIVE_TABS);
+  const tabs = useMemo(() => [...LIVE_TABS, ...sim.race.tabs], [sim]);
+  const layout = useLayout('live', tabs);
   const stacked = useStacked(layout, least);
 
   // Only a link from another game's dashboard leads here. Its cars could be named but not read.
@@ -164,7 +166,13 @@ function Room({ roomId }: { roomId: string }) {
       guide="race"
       live
       fill={!stacked}
-      row={<TabRow layout={layout} canEdit={!stacked} />}
+      row={
+        <TabRow layout={layout} canEdit={!stacked}>
+          {rows !== null && rows.length > 0 && selected !== null && (
+            <DriverPicker rows={rows} selected={selected} onSelect={setSelected} />
+          )}
+        </TabRow>
+      }
       stopped={closed ? closedText : silent ? 'No new timing' : null}
       links={
         <>

@@ -1,18 +1,23 @@
 import { Link } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { TabSearch, Layout } from './useLayout';
 
 const LONGEST_NAME = 40;
 
 /** The tabs of a screen, and in Edit what can be done with the one that is shown. */
-export function TabRow({ layout, canEdit }: { layout: Layout; canEdit: boolean }) {
+export function TabRow({
+  layout,
+  canEdit,
+  children,
+}: {
+  layout: Layout;
+  canEdit: boolean;
+  /** What applies to all of the tabs. */
+  children?: ReactNode;
+}) {
   const { tabs, tab, deleted, problem, store, show, edit } = layout;
   const editing = canEdit && layout.editing;
   const at = tabs.indexOf(tab);
-  if (!canEdit && tabs.length === 1 && problem === null) {
-    return null;
-  }
-
   const add = () => {
     show(store.add('New tab', null));
     edit(true);
@@ -24,25 +29,27 @@ export function TabRow({ layout, canEdit }: { layout: Layout; canEdit: boolean }
 
   return (
     <div className="tabs">
-      <nav aria-label="Tabs">
-        {tabs.map(({ id, name }) =>
-          id === tab.id && editing ? (
-            <Rename key={id} name={name} onRename={(next) => store.change(id, { name: next })} />
-          ) : (
-            <Current key={id} current={id === tab.id}>
-              <Link
-                to="."
-                search={(search: TabSearch) => ({ ...search, tab: id })}
-                replace
-                resetScroll={false}
-                aria-current={id === tab.id ? 'page' : undefined}
-              >
-                {name}
-              </Link>
-            </Current>
-          ),
-        )}
-      </nav>
+      {(canEdit || tabs.length > 1) && (
+        <nav aria-label="Tabs">
+          {tabs.map(({ id, name }) =>
+            id === tab.id && editing ? (
+              <Rename key={id} name={name} onRename={(next) => store.change(id, { name: next })} />
+            ) : (
+              <Current key={id} current={id === tab.id}>
+                <Link
+                  to="."
+                  search={(search: TabSearch) => ({ ...search, tab: id })}
+                  replace
+                  resetScroll={false}
+                  aria-current={id === tab.id ? 'page' : undefined}
+                >
+                  {name}
+                </Link>
+              </Current>
+            ),
+          )}
+        </nav>
+      )}
       {canEdit && (
         <button
           type="button"
@@ -97,6 +104,7 @@ export function TabRow({ layout, canEdit }: { layout: Layout; canEdit: boolean }
       <p className="tabs__problem" role="status">
         {problem}
       </p>
+      {children}
     </div>
   );
 }

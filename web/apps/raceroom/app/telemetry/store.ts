@@ -5,6 +5,7 @@ import type {
 import { LiveStore } from '@race-intelligence/shared/live/store.ts';
 import type { RaceRoomSample } from './channels.gen';
 import type { FocusFrame, SlowFrame, StintFrame } from './contracts';
+import { CarHistory } from '../car/CarHistory';
 import { LapRecorder } from '../laps/LapRecorder';
 import { LapTrace } from './lapTrace';
 import { orNaN } from './slowChannels';
@@ -163,6 +164,7 @@ export class RaceRoomStore extends LiveStore {
 
   /** Kept when another driver is followed, so that going back does not lose the best lap. */
   private readonly recorders = new Map<string, LapRecorder>();
+  private readonly cars = new Map<string, CarHistory>();
 
   /**
    * Per-lap derived numbers, per driver.
@@ -235,6 +237,17 @@ export class RaceRoomStore extends LiveStore {
     return recorder;
   }
 
+  /** How the car has been since it was first followed. */
+  carFor(driverKey: string): CarHistory {
+    let car = this.cars.get(driverKey);
+    if (car === undefined) {
+      car = new CarHistory();
+      this.cars.set(driverKey, car);
+    }
+
+    return car;
+  }
+
   /** Frames received for one driver — a dropped-frame readout for the debug corner. */
   framesReceivedFor(driverKey: string): number {
     return this.focus.get(driverKey)?.framesReceived ?? 0;
@@ -265,6 +278,7 @@ export class RaceRoomStore extends LiveStore {
       entry.lastSlowCapturedAtUtc = null;
     }
 
+    this.cars.forEach((car) => car.interrupt());
     super.interruptFocus();
   }
 
@@ -274,6 +288,7 @@ export class RaceRoomStore extends LiveStore {
     this.fuelByLap.clear();
     this.tyreWearByLap.clear();
     this.recorders.clear();
+    this.cars.clear();
     // With the counts, or the next session's first flag would be compared with this one's.
     this.lastEventState.clear();
     const hadEvents = Object.keys(this.events).length > 0;
@@ -352,6 +367,7 @@ export class RaceRoomStore extends LiveStore {
       if (!driverKeys.has(driverKey)) {
         this.focus.delete(driverKey);
         this.recorders.get(driverKey)?.stop();
+        this.cars.get(driverKey)?.interrupt();
       }
     }
 
@@ -490,6 +506,7 @@ export class RaceRoomStore extends LiveStore {
 
     this.pushLapSample(entry, frame);
     this.lapsFor(frame.driverKey).push(frame);
+    this.carFor(frame.driverKey).brake(frame);
   }
 
   /**
@@ -604,6 +621,7 @@ export class RaceRoomStore extends LiveStore {
     this.slowFrames = { ...this.slowFrames, [message.driverKey]: { message } };
 
     this.pushSlowSample(this.ensureFocus(message.driverKey), message);
+    this.carFor(message.driverKey).push(message);
     this.recordEvents(message);
     this.noteClock(message.clock ?? null);
     this.emit();
