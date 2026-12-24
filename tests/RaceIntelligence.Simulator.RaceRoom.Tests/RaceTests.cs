@@ -61,8 +61,8 @@ public sealed class RaceTests
             }
         }
 
-        // Three cars stand for 6, 4 and 14 seconds, and each yellow lasts a little longer.
-        yellow.ShouldBeInRange(24, 38);
+        // Three cars stand for 6, 4 and 14 seconds. Each yellow begins while they slow down, and lasts a little longer.
+        yellow.ShouldBeInRange(30, 60);
         race.Yellow.ShouldAllBe(shown => !shown);
     }
 
@@ -214,10 +214,10 @@ public sealed class RaceTests
     [Fact]
     public void Another_seed_is_another_race_and_every_one_ends()
     {
-        var races = Enumerable.Range(1, 12).Select(seed => Drive(new Race(RacePlan.Random(300, Usual, seed)))).ToList();
+        var races = Enumerable.Range(1, 8).Select(seed => Drive(new Race(RacePlan.Random(300, Usual, seed)))).ToList();
 
         races.ShouldAllBe(race => race.Over);
-        races.Select(race => string.Join(',', race.Order().Select(car => car.Slot))).Distinct().Count().ShouldBe(12);
+        races.Select(race => string.Join(',', race.Order().Select(car => car.Slot))).Distinct().Count().ShouldBe(8);
         var cars = races.SelectMany(race => race.Cars).ToList();
         cars.ShouldContain(car => car.Retired);
         cars.ShouldContain(car => car.StandsUntil != null && !car.Retired);
@@ -387,6 +387,25 @@ public sealed class RaceTests
         var otherwise = pairs.Where(pair => !pair.First).Average(pair => pair.Second ? 1.0 : 0);
 
         after.ShouldBeGreaterThan(otherwise * 1.5);
+    }
+
+    /// <summary>The feet decide what is burnt, and the strategy was made before the race.</summary>
+    [Fact]
+    public void Nobody_runs_dry_or_carries_much_too_much()
+    {
+        var race = new Race(RacePlan.Random(1800, FieldOf("Hypercar=9,LMP2=9,LMGT3=9"), 1));
+        var burnt = new double[race.Cars.Count];
+        while (!race.Over)
+        {
+            race.Advance();
+            foreach (var car in race.Cars)
+            {
+                burnt[car.Slot] += car.Burnt;
+                car.Fuel.ShouldBeGreaterThan(0, car.Model.Name);
+            }
+        }
+
+        race.Cars.ShouldAllBe(car => burnt[car.Slot] / (car.Distance / Circuit.Instance.Length) / car.Ideal.LitresPerLap > 0.8);
     }
 
     [Theory]

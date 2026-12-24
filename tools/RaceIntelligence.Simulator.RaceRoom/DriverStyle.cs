@@ -37,7 +37,7 @@ internal sealed record DriverStyle(int Person, double Pace, double Spread, doubl
             self.Between(0.010, 0.028, Purpose.Spread, person),
             // Most make few, and some make many.
             0.04 + 0.4 * Math.Pow(self.At(Purpose.Mistakes, person), 2),
-            self.Between(0.3, 1, Purpose.Pedal, person));
+            self.Between(0.5, 1, Purpose.Pedal, person));
     }
 
     /// <summary>Usually between -1.5 and 1.5, and more is better. It changes slowly.</summary>

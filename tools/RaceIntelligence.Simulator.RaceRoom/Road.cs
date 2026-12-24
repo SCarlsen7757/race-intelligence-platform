@@ -14,11 +14,11 @@ internal static class Road
         var length = Circuit.Instance.Length;
         var metres = distance - Math.Floor(distance / length) * length;
         var lane = left ? 0 : 1;
-        var bumps = 0.0022 * Noise(metres / 7, lane) + 0.0009 * Noise(metres / 2.5, lane + 2);
+        var bumps = 0.0034 * Noise(metres / 7, lane) + 0.0014 * Noise(metres / 2.5, lane + 2);
         // The wheels on the inside touch the kerb where the corner is tight.
         var inside = left ? -curvature : curvature;
         var kerb = Math.Clamp((inside - 0.012) / 0.01, 0, 1);
-        return bumps + kerb * 0.012 * Math.Max(0, Noise(metres / 4, lane + 4));
+        return bumps + kerb * 0.022 * Math.Max(0, Noise(metres / 4, lane + 4));
     }
 
     /// <summary>Goes back and forth between -1 and 1, about once for every 2.</summary>

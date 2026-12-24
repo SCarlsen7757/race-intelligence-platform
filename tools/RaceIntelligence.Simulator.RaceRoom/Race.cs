@@ -41,10 +41,13 @@ internal sealed class RaceCar
     /// <summary>The share of the possible speed that the driver now goes for.</summary>
     public double Factor { get; set; }
 
-    /// <summary>For how long the foot stays as it is, and whether that is down.</summary>
+    /// <summary>For how long the foot stays as it is, and how far down that is, from 0 to 1.</summary>
     public double PedalUntil { get; set; }
-    public bool PedalDown { get; set; }
+    public double PedalPlace { get; set; }
     public int Pulses { get; set; }
+
+    /// <summary>The engine is let off the wheels until then, to shift down.</summary>
+    public double ShiftsUntil { get; set; }
 
     /// <summary>1 is whole.</summary>
     public double Aerodynamics { get; set; } = 1;
@@ -53,8 +56,11 @@ internal sealed class RaceCar
     public int CompletedLaps { get; set; }
     public int LapsSinceStop { get; set; }
 
-    /// <summary>Litres, about what it has left.</summary>
+    /// <summary>Litres.</summary>
     public double Fuel { get; set; }
+
+    /// <summary>Litres in the last step.</summary>
+    public double Burnt { get; set; }
 
     /// <summary>How long it has stood in its last stop.</summary>
     public double Stood { get; set; }
@@ -300,10 +306,12 @@ internal sealed class Race
 
         Press(car);
         var left = Left(car, 1);
-        var drive = car.Throttle * car.Model.EnginePull(car.Speed);
+        var drive = Time < car.ShiftsUntil ? 0 : car.Throttle * car.Model.EnginePull(car.Speed);
         var brake = car.Brake * car.Model.FullBrake;
         car.Slides = drive > left + 0.1 || brake > left + 0.1;
-        Roll(car, Math.Min(drive, left) - Math.Min(brake, left) - car.Model.Drag(car.Speed));
+        // The engine slows the car down when nothing is pressed.
+        var engine = car.Throttle < 0.02 ? 0.8 : 0;
+        Roll(car, Math.Min(drive, left) - Math.Min(brake + engine, left) - car.Model.Drag(car.Speed));
     }
 
     /// <summary>What the tyres have left for speeding up and slowing down while turning.</summary>
@@ -311,7 +319,7 @@ internal sealed class Race
     private double Left(RaceCar car, double share)
     {
         var hold = car.Model.TyreHold(car.Speed) * share;
-        var side = car.Speed * car.Speed * _circuit.PointAt(car.Distance).Curvature;
+        var side = car.Speed * car.Speed * _circuit.CurvatureAt(car.Distance);
         return Math.Sqrt(Math.Max(0, hold * hold - side * side));
     }
 
@@ -325,23 +333,35 @@ internal sealed class Race
         var wish = (WantedSpeed(car, car.Speed * LooksAhead) - car.Speed) / LooksAhead;
         var pull = car.Model.EnginePull(car.Speed);
         var needed = Math.Min(wish, Left(car, car.Factor * car.Factor)) + car.Model.Drag(car.Speed);
-        var brake = needed < -0.5 ? Math.Min(1, -needed / car.Model.FullBrake) : 0;
+        // For a little the driver only lifts, and takes the brake where that is not enough.
+        var brake = needed < (car.Brake > 0 ? -0.8 : -2) ? Math.Min(1, -needed / car.Model.FullBrake) : 0;
         var throttle = brake > 0 ? 0 : Math.Clamp(needed / pull, 0, 1);
-        if (throttle is > 0.04 and < 0.96)
+        if (Time >= car.PedalUntil)
         {
-            if (Time >= car.PedalUntil)
-            {
-                var pulse = car.Pulses++;
-                car.PedalUntil = Time + _plan.Draw.Between(0.06, 0.28, Purpose.PedalSeconds, car.Slot, pulse);
-                car.PedalDown = _plan.Draw.At(Purpose.Pedal, car.Slot, pulse) < throttle;
-            }
-
-            // More and less than needed in turn, and on average just right.
-            throttle += car.Style.Stabbing * (car.PedalDown ? 1 - throttle : -throttle);
+            var pulse = car.Pulses++;
+            car.PedalUntil = Time + _plan.Draw.Between(0.04, 0.18, Purpose.PedalSeconds, car.Slot, pulse);
+            car.PedalPlace = _plan.Draw.At(Purpose.Pedal, car.Slot, pulse);
         }
 
-        car.Throttle = Towards(car.Throttle, throttle, 25);
-        car.Brake = Towards(car.Brake, brake, brake > car.Brake ? 8 : 5);
+        // More and less than needed in turn, and on average just right.
+        if (throttle is > 0.04 and < 0.96)
+        {
+            throttle += car.Style.Stabbing * (car.PedalPlace < throttle ? 1 - throttle : -throttle);
+        }
+
+        brake = Math.Min(1, brake * (1 + 0.8 * car.Style.Stabbing * (car.PedalPlace - 0.5)));
+        if (brake > 0.1 && car.Model.GearAt(car.Speed) < car.Model.GearAt(car.Speed - car.Acceleration * Step))
+        {
+            car.ShiftsUntil = Time + 0.09;
+        }
+
+        if (Time < car.ShiftsUntil)
+        {
+            throttle = 0.7;
+        }
+
+        car.Throttle = Towards(car.Throttle, throttle, 60);
+        car.Brake = Towards(car.Brake, brake, brake > car.Brake ? 14 : 7);
     }
 
     /// <param name="from">Where the pedal is.</param>
@@ -356,7 +376,10 @@ internal sealed class Race
         var speed = car.Speed = Math.Max(0, car.Speed + acceleration * Step);
         var before = car.Distance;
         car.Distance += speed * Step;
-        car.Fuel = Math.Max(0, car.Fuel - car.Ideal.LitresPerLap * speed * Step / _circuit.Length);
+        // A little also burns without throttle.
+        car.Burnt = car.Retired ? 0
+            : Math.Min(car.Fuel, Math.Max(0.03, car.Throttle) * car.Model.EnginePull(speed) * car.Model.Mass * Math.Max(speed, 20) / CarModel.JoulesPerLitre * Step);
+        car.Fuel -= car.Burnt;
         if (speed > 0 && (before >= 0 || car.Distance >= 0))
         {
             if (Crossed(car, before, Circuit.SectorTwo))
@@ -426,7 +449,6 @@ internal sealed class Race
         var speed = car.Ideal.LimitAt(car.Distance + ahead) * car.Factor;
         if (car.FinishedAt is not null)
         {
-            car.PitLane = PitLaneState.OnTrack;
             return speed * 0.7;
         }
 

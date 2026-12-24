@@ -62,6 +62,18 @@ internal sealed record CarModel
 
     public double TopSpeed => GearTops[^1] * 0.97;
 
+    /// <summary>The first gear is 0.</summary>
+    public int GearAt(double speed)
+    {
+        var gear = 0;
+        while (gear < GearTops.Count - 1 && speed >= GearTops[gear] * 0.96)
+        {
+            gear++;
+        }
+
+        return gear;
+    }
+
     public double Downforce(double speed) => DownforceFactor * speed * speed;
 
     /// <summary>What air and rolling take away, in metres per second squared.</summary>
@@ -133,11 +145,11 @@ internal sealed record CarClass(string Name, string Id, IReadOnlyList<CarModel> 
         MaxRpm = 7800,
         CentreOfGravity = 0.45,
         WheelBase = 2.66,
-        SpringRate = 115_000,
+        SpringRate = 105_000,
         FrontHeight = 0.09,
         RearHeight = 0.115,
         HasAbs = true,
-        TyreStrain = 1,
+        TyreStrain = 1.2,
         Tank = 110,
         BrakeOptimum = 550,
     };

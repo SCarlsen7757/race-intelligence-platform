@@ -36,7 +36,6 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
     private double _side;
     private double _yawRate;
     private double _yawAcceleration;
-    private double _fuel = car.Fuel;
     private double _charge = 0.7 * (car.Model.Battery ?? 0);
     private double _engine = 70;
     private double _oil = 82;
@@ -93,7 +92,7 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
                 + (front ? -1 : 1) * along
                 + (wheel % 2 == 0 ? 1 : -1) * (front ? 0.535 : 0.465) * aside;
             _load[wheel] = Math.Max(150, load);
-            var travel = Math.Max(0.002, (front ? -0.006 : -0.002) + _load[wheel] / _model.SpringRate + Road.BumpAt(car.Distance - (front ? 0 : _model.WheelBase), wheel % 2 == 0, point.Curvature));
+            var travel = Math.Max(0.002, (front ? -0.003 : 0.001) + _load[wheel] / _model.SpringRate + Road.BumpAt(car.Distance - (front ? 0 : _model.WheelBase), wheel % 2 == 0, point.Curvature));
             _travelSpeed[wheel] += ((travel - _travel[wheel]) / Step - _travelSpeed[wheel]) * Share(0.3);
             _travel[wheel] = travel;
 
@@ -102,7 +101,7 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
             _tyre[wheel] += (work * 1.25 - (_tyre[wheel] - AirTemperature) * 0.016) * Step;
             _wear[wheel] = Math.Min(1, _wear[wheel] + work * 0.00028 * Step);
             _dirt[wheel] = Math.Clamp(_dirt[wheel] + (car.StandsUntil > race.Time ? 0.2 : -0.05) * Step, 0, 1);
-            _brake[wheel] += (car.Brake * speed * (front ? 1.9 : 1.35) * _model.BrakeOptimum / 550 - (_brake[wheel] - AirTemperature) * 0.032) * Step;
+            _brake[wheel] += (car.Brake * speed * (front ? 2.9 : 2.05) * _model.BrakeOptimum / 550 - (_brake[wheel] - AirTemperature) * 0.032) * Step;
         }
 
         if (car.CompletedLaps > _lap)
@@ -110,22 +109,17 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
             (_lap, MostBurntInALap, _burnt) = (car.CompletedLaps, Math.Max(MostBurntInALap, _burnt), 0);
         }
 
-        // A little also burns without throttle.
-        var burnt = Math.Max(0.03, car.Throttle) * _model.EnginePull(speed) * _model.Mass * Math.Max(speed, 20) / JoulesPerLitre * Step;
-        _fuel -= burnt;
-        _burnt += burnt;
+        _burnt += car.Burnt;
         _engine += (86 + 8 * car.Throttle - speed * 0.06 - _engine) * 0.02 * Step;
         _oil += (98 + 10 * car.Throttle - _oil) * 0.02 * Step;
         _laneSeconds = car.InPitLane ? _laneSeconds + Step : _laneSeconds;
         if (_stops < car.Serviced)
         {
-            var stop = car.PitStops[_stops++];
+            _stops++;
             Array.Clear(_wear);
             Array.Fill(_tyre, 58);
-            _fuel += stop.Litres;
         }
 
-        _fuel = Math.Clamp(_fuel, 1, _model.Tank);
         if (_model.Battery is { } battery)
         {
             // It is filled while braking, and empties on the straights until little is left.
@@ -147,10 +141,10 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
         var given = _place.Time <= race.Time - ago + 1e-9 ? _place.Distance : _placeBefore.Distance;
         var place = NotBeforeTheLine(given) / Circuit.Instance.Length;
         place -= Math.Floor(place);
-        var gear = _model.GearTops.TakeWhile(top => speed >= top * 0.96).Count() is var found && found < _model.GearTops.Count ? found : _model.GearTops.Count - 1;
+        var gear = _model.GearAt(speed);
         var rpm = Math.Max(1500, speed / _model.GearTops[gear] * _model.MaxRpm);
         // With small corrections all the time, more of them when it is close to sliding.
-        var corrections = Road.Wobble(race.Time * 2.5 + car.Slot * 100) * (0.004 + 0.0012 * Math.Abs(_side)) * Math.Min(1, speed / 20);
+        var corrections = Road.Wobble(race.Time * 5 + car.Slot * 100) * (0.005 + 0.0015 * Math.Abs(_side)) * Math.Min(1, speed / 20);
         var steering = Math.Clamp((_model.WheelBase * point.Curvature + 0.0015 * _side) * 3.2 + corrections, -1, 1);
         var roll = -_side * 0.0016;
         var pitch = -_along * 0.0011;
@@ -175,7 +169,7 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
             Steering = (float)steering,
             Gear = speed < 0.1 ? (short)0 : (short)(gear + 1),
             EngineRpm = (float)rpm,
-            FuelLeft = (float)_fuel,
+            FuelLeft = (float)car.Fuel,
             Position = (short)(1 + order.TakeWhile(other => other != car).Count()),
             TrackPositionFraction = (float)place,
 
@@ -229,7 +223,7 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
             EngineMapSetting = 2, EngineBrakeSetting = 1,
             // Not reported for a car that has none.
             BatteryStateOfChargePercent = _model.Battery is { } battery ? (float)(_charge / battery * 100) : null,
-            VirtualEnergyLeftMj = EnergyIn(_fuel), VirtualEnergyCapacityMj = EnergyIn(_model.Tank), VirtualEnergyPerLapMj = EnergyIn(MostBurntInALap),
+            VirtualEnergyLeftMj = EnergyIn(car.Fuel), VirtualEnergyCapacityMj = EnergyIn(_model.Tank), VirtualEnergyPerLapMj = EnergyIn(MostBurntInALap),
 
             AbsSetting = _model.HasAbs ? (short)4 : null, AbsActive = _model.HasAbs ? car.Slides && car.Brake > 0 && speed > 3 : null,
             TractionControlSetting = 4, TractionControlActive = car.Slides && car.Throttle > 0,

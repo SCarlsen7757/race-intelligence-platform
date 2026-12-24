@@ -9,7 +9,7 @@ internal sealed class IdealLap
     private readonly Circuit _circuit;
     private readonly CarModel _model;
     // People don't brake as late as the tyres would allow.
-    private const double Braking = 0.75;
+    private const double Braking = 0.68;
 
     private readonly double[] _speeds;
     private readonly double[] _limits;
@@ -31,8 +31,8 @@ internal sealed class IdealLap
 
     public double Seconds { get; }
 
-    /// <summary>With the throttle open for two thirds of the lap.</summary>
-    public double LitresPerLap => _model.Power * Seconds * 0.66 / CarModel.JoulesPerLitre;
+    /// <summary>With the throttle open for about half of the lap, and a little to spare.</summary>
+    public double LitresPerLap => _model.Power * Seconds * 0.53 / CarModel.JoulesPerLitre;
 
     /// <summary>Where each corner is slowest, in metres from the line.</summary>
     public IReadOnlyList<double> Apexes { get; }
