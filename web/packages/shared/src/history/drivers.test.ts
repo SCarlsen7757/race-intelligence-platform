@@ -62,6 +62,13 @@ describe('the drivers of a session', () => {
   it('can be told apart when they have the same name', () => {
     const named = (entryNumber: number, displayName: string) => ({ entryNumber, displayName });
 
+    const recordings = [
+      recording('a', { entryNumber: 9, playerName: 'Bo' }),
+      recording('b', { entryNumber: 1, playerName: 'Bo' }),
+    ];
+    expect(
+      driversOf({ recordings } as object as StoredSession).map((one) => one.displayName),
+    ).toEqual(['Bo (2)', 'Bo']);
     expect(withOwnNames([named(9, 'Bo'), named(1, 'Bo'), named(4, 'Anna')])).toEqual([
       named(1, 'Bo'),
       named(4, 'Anna'),

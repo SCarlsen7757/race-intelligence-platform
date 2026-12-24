@@ -8,15 +8,26 @@ import { useOtherSessions } from './useOtherSessions';
 
 export const nameOf = (entry: LapEntry) => `Lap ${entry.number}`;
 
-/** Another session has laps with the same numbers, so its name goes first. */
-export const nameOfReference = (
+/** Others have laps with the same numbers, so what sets this one apart goes first. */
+export function nameOfReference(
   sim: SimDefinition,
+  { session, driver }: StoredSessionData,
   { other }: Pick<ComparedLaps, 'other'>,
   entry: LapEntry,
-) =>
-  other === null
-    ? nameOf(entry)
-    : `${sessionTypeName(sim, other.data.session.sessionType)} lap ${entry.number}`;
+): string {
+  if (other === null) {
+    return nameOf(entry);
+  }
+
+  const { data } = other;
+  const isSomebodyElse =
+    data.session.sessionId === session.sessionId || data.driver?.name !== driver?.name;
+  const name = isSomebodyElse
+    ? (data.driver?.displayName ?? 'Unknown driver')
+    : sessionTypeName(sim, data.session.sessionType);
+
+  return `${name} lap ${entry.number}`;
+}
 
 /** Seconds between the official times of both laps. */
 export const officialDifference = ({ lap, reference }: Pick<ComparedLaps, 'lap' | 'reference'>) =>
@@ -40,7 +51,7 @@ export function ComparedPicker({
 }) {
   const sim = useSim();
   const { entries, lap, isOther, other, referenceLaps, reference } = compared;
-  const otherSessions = useOtherSessions(data);
+  const otherSessions = useOtherSessions(data.session);
 
   return (
     <LapPicker
@@ -50,12 +61,13 @@ export function ComparedPicker({
       referenceLaps={referenceLaps}
       reference={reference}
       lapName={nameOf}
-      referenceLapName={(entry) => nameOfReference(sim, compared, entry)}
+      referenceLapName={(entry) => nameOfReference(sim, data, compared, entry)}
       onReference={(number) => onSearch({ ref: number })}
-      fromOtherSession={isOther}
-      referenceSession={other?.data ?? null}
+      data={data}
+      fromOther={isOther}
+      other={other?.data ?? null}
       otherSessions={otherSessions}
-      onReferenceSession={(id) => onSearch({ refSession: id ?? undefined, ref: undefined })}
+      onOther={(id) => onSearch({ refSession: id ?? undefined, ref: undefined })}
       total={officialDifference(compared)}
       sampled={sampled}
     >

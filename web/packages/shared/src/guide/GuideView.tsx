@@ -33,8 +33,8 @@ export function GuideView() {
               name={<span className="lap-picker__line lap-picker__line--reference" />}
               label="Dashed line"
             >
-              The reference, which the lap is compared with. It can be from another session on the
-              same layout.
+              The reference, which the lap is compared with. It can also be a lap of another driver
+              who sent data, or from another session on the same layout.
             </Term>
             <Term name={<span className="lost">+0.123</span>}>
               Seconds lost to the reference. Always yellow, and with a plus.

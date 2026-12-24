@@ -57,7 +57,8 @@ const Rows = memo(function Rows(props: LapTableProps) {
             To fastest
           </th>
           <th scope="col" className="lap-list__strip">
-            {referenceName !== null && `Against ${referenceName.toLowerCase()}`}
+            {referenceName !== null &&
+              `Against ${reference === null ? referenceName : `lap ${reference}`}`}
           </th>
         </tr>
       </thead>

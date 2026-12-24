@@ -1117,7 +1117,7 @@ describe('comparing the laps of a stored session', () => {
     expect(router.state.location.search).toEqual({ refSession: THERE });
     expect(screen.getByText('+1.300')).toBeDefined();
 
-    await act(async () => fireEvent.change(referenceSelect(), { target: { value: 'this' } }));
+    await act(async () => fireEvent.change(referenceSelect(), { target: { value: 'own' } }));
     expect(await screen.findByRole('columnheader', { name: 'Lap 2' })).toBeDefined();
     expect(router.state.location.search).toEqual({});
   });
@@ -1130,7 +1130,7 @@ describe('comparing the laps of a stored session', () => {
       await screen.findByText('The session of the reference could not be loaded.'),
     ).toBeDefined();
 
-    await act(async () => fireEvent.change(referenceSelect(), { target: { value: 'this' } }));
+    await act(async () => fireEvent.change(referenceSelect(), { target: { value: 'own' } }));
     await marked();
     expect(referenceSelect().value).toBe('2');
     expect(screen.queryByText('The session of the reference could not be loaded.')).toBeNull();

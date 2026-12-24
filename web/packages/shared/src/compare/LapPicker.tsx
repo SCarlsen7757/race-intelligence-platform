@@ -4,26 +4,29 @@ import { driversOf } from '../history/drivers';
 import { sessionTypeName, useSim } from '../sim/sim';
 import { fastestLap, sessionLabel, type LapEntry } from './comparison';
 import type { StoredSessionData } from './storedSession';
-import type { OtherDriver } from './useOtherSessions';
+import { comparable, type OtherDriver } from './useOtherSessions';
 
 interface LapPickerProps {
+  /** Whose laps they are. */
+  data: StoredSessionData;
   laps: readonly LapEntry[];
   lap: LapEntry | null;
   onLap: (lap: number) => void;
-  /** The laps of the session the reference is from. */
+  /** The laps of whoever the reference is from. */
   referenceLaps: readonly LapEntry[];
   reference: LapEntry | null;
-  /** What a lap is called, which tells whose session it is from. */
+  /** What a lap is called, which tells whose it is. */
   lapName: (lap: LapEntry) => string;
   referenceLapName: (lap: LapEntry) => string;
   onReference: (lap: number) => void;
-  /** The reference is from another session, also when that one could not be read. */
-  fromOtherSession: boolean;
-  /** That session, once it is loaded. */
-  referenceSession: StoredSessionData | null;
-  /** Null when they could not be read. */
+  /** The reference is another driver's or from another session, also when that could not be read. */
+  fromOther: boolean;
+  /** Whose it is, once that is loaded. */
+  other: StoredSessionData | null;
+  /** Everybody in the other sessions. Null when they could not be read. */
   otherSessions: readonly OtherDriver[] | null;
-  onReferenceSession: (recordingId: string | null) => void;
+  /** The fastest lap of somebody else, or of the driver again. */
+  onOther: (recordingId: string | null) => void;
   /** Seconds, by the simulator's own lap times. */
   total: number | null;
   /** Seconds by the samples, when they say something else. */
@@ -32,19 +35,32 @@ interface LapPickerProps {
   children: ReactNode;
 }
 
-const THIS_SESSION = 'this';
+const OWN = 'own';
 const tone = (seconds: number) => (seconds > 0 ? 'lost' : 'won');
 
 /** Which lap is compared with which, and the difference between them. */
 export function LapPicker(props: LapPickerProps) {
-  const { laps, lap, reference, referenceLaps, referenceSession, otherSessions } = props;
-  const { fromOtherSession } = props;
+  const { data, laps, lap, reference, referenceLaps, fromOther, other, otherSessions } = props;
   const { total, sampled } = props;
   const sim = useSim();
+  const isAlone = driversOf(data.session).length < 2;
+  const own = isAlone ? 'This session' : (data.driver?.displayName ?? 'Unknown driver');
   const label = ({ session, driver }: Pick<StoredSessionData, 'session' | 'driver'>) => {
+    if (session.sessionId === data.session.sessionId) {
+      return driver?.displayName;
+    }
+
     const name = sessionLabel(sessionTypeName(sim, session.sessionType), session);
-    return driver === null || driversOf(session).length < 2 ? name : `${name}, ${driver.name}`;
+    return driver === null || driversOf(session).length < 2
+      ? name
+      : `${name}, ${driver.displayName}`;
   };
+  const isChoice = ({ session, driver }: OtherDriver) =>
+    session.sessionId !== other?.session.sessionId || driver.entryNumber !== other.entryNumber;
+  const here = comparable(data.session).filter(
+    (one) => one.driver.entryNumber !== data.entryNumber && isChoice(one),
+  );
+  const elsewhere = otherSessions?.filter(isChoice);
 
   return (
     <div className="lap-picker">
@@ -66,7 +82,7 @@ export function LapPicker(props: LapPickerProps) {
             if (Number(value) > 0 || value === '0') {
               props.onReference(Number(value));
             } else {
-              props.onReferenceSession(value === THIS_SESSION ? null : value);
+              props.onOther(value === OWN ? null : value);
             }
           }}
         >
@@ -75,32 +91,28 @@ export function LapPicker(props: LapPickerProps) {
               None
             </option>
           )}
-          {(!fromOtherSession || referenceSession !== null) && (
-            <optgroup label={referenceSession === null ? 'This session' : label(referenceSession)}>
+          {(!fromOther || other !== null) && (
+            <optgroup label={other === null ? own : label(other)}>
               <Laps
                 laps={referenceLaps}
-                without={fromOtherSession ? null : (lap?.number ?? null)}
+                without={fromOther ? null : (lap?.number ?? null)}
                 name={props.referenceLapName}
               />
             </optgroup>
           )}
-          {(fromOtherSession || otherSessions === null || otherSessions.length > 0) && (
-            <optgroup label="Fastest lap of">
-              {fromOtherSession && <option value={THIS_SESSION}>This session</option>}
-              {otherSessions === null && (
-                <option disabled>Other sessions could not be loaded</option>
+          {(fromOther || here.length > 0) && (
+            <optgroup label={isAlone ? 'Fastest lap of' : 'Fastest lap in this session of'}>
+              {fromOther && <option value={OWN}>{own}</option>}
+              <Others others={here} label={label} />
+            </optgroup>
+          )}
+          {elsewhere?.length !== 0 && (
+            <optgroup label="Fastest lap in other sessions">
+              {elsewhere === undefined ? (
+                <option disabled>Could not be loaded</option>
+              ) : (
+                <Others others={elsewhere} label={label} />
               )}
-              {otherSessions
-                ?.filter(
-                  ({ session, driver }) =>
-                    session.sessionId !== referenceSession?.session.sessionId ||
-                    driver.entryNumber !== referenceSession.entryNumber,
-                )
-                .map((other) => (
-                  <option key={other.id} value={other.id}>
-                    {label(other)}, {formatLapTime(other.bestLapMs)}
-                  </option>
-                ))}
             </optgroup>
           )}
         </select>
@@ -114,6 +126,20 @@ export function LapPicker(props: LapPickerProps) {
       {props.children}
     </div>
   );
+}
+
+function Others({
+  others,
+  label,
+}: {
+  others: readonly OtherDriver[];
+  label: (other: OtherDriver) => string | undefined;
+}) {
+  return others.map((other) => (
+    <option key={other.id} value={other.id}>
+      {label(other)}, {formatLapTime(other.bestLapMs)}
+    </option>
+  ));
 }
 
 interface LapsProps {

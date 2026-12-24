@@ -178,9 +178,7 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
         displayName: car.displayName,
         tier: hasTelemetry(car) ? ('Self' as const) : ('Observed' as const),
       })) ??
-      withOwnNames(
-        driversOf(session).map((driver) => ({ ...driver, displayName: driver.name })),
-      ).map(({ entryNumber, displayName, sampleCount }) => ({
+      driversOf(session).map(({ entryNumber, displayName, sampleCount }) => ({
         driverKey: String(entryNumber),
         displayName,
         tier: sampleCount > 0 ? ('Self' as const) : ('Observed' as const),
