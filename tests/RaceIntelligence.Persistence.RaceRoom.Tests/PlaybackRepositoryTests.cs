@@ -49,7 +49,7 @@ public sealed class PlaybackRepositoryTests(PostgresFixture fixture)
         await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(id, SampleFactory.TelemetryBatch(id, 3, anchor: Start));
         (await recording.FindSpanAsync(id, ct)).ShouldBe((Start, Start.AddMilliseconds(40)));
 
-        await new TimingRepository(db).WriteAsync(id, [], [Snapshot(0, 0.01), Snapshot(1, 30)], ct);
+        await new TimingRepository(db).WriteAsync(id, new TimingBatch([], [Snapshot(0, 0.01), Snapshot(1, 30)], [], []), ct);
         (await recording.FindSpanAsync(id, ct)).ShouldBe((Start, Start.AddSeconds(30)));
     }
 

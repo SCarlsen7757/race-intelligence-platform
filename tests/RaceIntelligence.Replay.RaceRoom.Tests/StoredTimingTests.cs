@@ -8,8 +8,8 @@ namespace RaceIntelligence.Replay.RaceRoom.Tests;
 
 public sealed class StoredTimingTests
 {
-    private static readonly Dictionary<int, TimingEntry> Entries =
-        new() { [1] = Recorded.Entry(1), [2] = Recorded.Entry(2) };
+    private static readonly Dictionary<int, CarHistory> Cars =
+        new() { [1] = new(Recorded.Driver(1)), [2] = new(Recorded.Driver(2)) };
 
     private static TimingSnapshot Snapshot(double seconds, params TimingCar[] cars) => new()
     {
@@ -22,7 +22,7 @@ public sealed class StoredTimingTests
     };
 
     private static SessionStandings At(double seconds, TimingSnapshot before, TimingSnapshot? after) =>
-        StoredTiming.At(Recorded.RecordingId, Entries, before, after, Recorded.At(seconds));
+        StoredTiming.At(Recorded.RecordingId, Cars, before, after, Recorded.At(seconds));
 
     private static float Place(DriverStanding car) => car.TrackPositionFraction.ShouldNotBeNull();
 
@@ -62,6 +62,55 @@ public sealed class StoredTimingTests
         car.PreviousLapTime.ShouldBe(completedLaps == 0 ? null : TimeSpan.FromSeconds(20));
         (Place(car) > 0.5f).ShouldBe(completedLaps == 0);
         car.CurrentLapTime.ShouldNotBeNull().TotalSeconds.ShouldBe(completedLaps == 0 ? 19.99 : 0.01, 0.001);
+    }
+
+    /// <summary>What the last and the best lap are after each lap.</summary>
+    [Fact]
+    public void The_last_and_the_best_lap_are_those_of_that_moment()
+    {
+        var car = Recorded.Driver(1);
+        var history = new CarHistory(car with
+        {
+            Entry = car.Entry with { EarlierBestLapTimeMs = 19_500, EarlierBestSectorTimesMs = [19_500] },
+            Laps =
+            [
+                Recorded.Lap(1, 3, 20),
+                Recorded.Lap(1, 4, 18) with { IsValid = false },
+                Recorded.Lap(1, 5, 19) with { IsValid = null },
+                Recorded.Lap(1, 6, null),
+            ],
+        });
+
+        (float?, float?, float?) After(int? laps)
+        {
+            var (last, best, sectors) = history.After(laps, Recorded.At(1_000));
+            return (last?.LapTimeMs, best, sectors.Single());
+        }
+
+        After(null).ShouldBe((null, 19_500, 19_500));
+        After(2).ShouldBe((null, 19_500, 19_500));
+        After(3).ShouldBe((20_000, 19_500, 19_500));
+        After(4).ShouldBe((18_000, 19_500, 19_500));
+        After(5).ShouldBe((19_000, 19_000, 19_000));
+        After(6).ShouldBe((null, 19_000, 19_000));
+        // After the flag, where laps are not counted.
+        After(7).ShouldBe((null, 19_000, 19_000));
+        new CarHistory(car with { Laps = [] }).After(5, Recorded.At(1_000)).ShouldBe((null, null, Array.Empty<float?>()));
+    }
+
+    [Fact]
+    public void A_driver_who_starts_again_does_not_have_the_laps_that_come_later()
+    {
+        var car = Recorded.Driver(1);
+        var history = new CarHistory(car with
+        {
+            Entry = car.Entry with { CountedFromUtc = Recorded.At(480) },
+            Laps = [Recorded.Lap(1, 1, 20)],
+        });
+
+        // Lap 1 of the first start is not stored any more.
+        history.After(1, Recorded.At(100)).Last.ShouldBeNull();
+        history.After(1, Recorded.At(500)).Last!.LapTimeMs.ShouldBe(20_000);
     }
 
     [Fact]

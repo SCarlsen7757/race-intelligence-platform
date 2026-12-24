@@ -55,14 +55,11 @@ public sealed class ReplayApp(string key = "key") : WebApplicationFactory<Progra
 
     private sealed class Timing : ITimingReader
     {
-        public Task<IReadOnlyList<TimingEntry>> ListEntriesAsync(Guid recordingId, CancellationToken ct = default) =>
-            Task.FromResult<IReadOnlyList<TimingEntry>>([]);
+        public Task<IReadOnlyList<TimedCar>> ListCarsAsync(Guid sessionId, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<TimedCar>>([]);
 
         public Task<IReadOnlyList<TimingSnapshot>> ReadAsync(Guid recordingId, int from, int limit, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<TimingSnapshot>>([]);
-
-        public IAsyncEnumerable<TimingMoment> ReadMomentsAsync(Guid recordingId) =>
-            throw new NotSupportedException();
     }
 
     private sealed class Telemetry : IPlaybackReader

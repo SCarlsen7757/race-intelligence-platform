@@ -83,41 +83,26 @@ CREATE TABLE sessions (
     CONSTRAINT "FK_sessions_track_layouts_track_layout_id" FOREIGN KEY (track_layout_id) REFERENCES track_layouts (id) ON DELETE RESTRICT
 );
 
-CREATE TABLE recordings (
-    id uuid NOT NULL,
-    session_id uuid NOT NULL,
-    game_version_id uuid NOT NULL,
-    driver_id uuid,
-    player_name text,
-    uploader_id uuid NOT NULL,
-    driver_mismatch boolean NOT NULL,
-    car_id uuid,
-    sim_car_id text,
-    sim_car_class_id text,
-    sim_manufacturer_id text,
-    capabilities bigint NOT NULL,
-    schema_version integer NOT NULL,
-    details jsonb,
-    started_at timestamp with time zone NOT NULL,
-    ended_at timestamp with time zone,
-    CONSTRAINT "PK_recordings" PRIMARY KEY (id),
-    CONSTRAINT "FK_recordings_cars_car_id" FOREIGN KEY (car_id) REFERENCES cars (id) ON DELETE RESTRICT,
-    CONSTRAINT "FK_recordings_drivers_driver_id" FOREIGN KEY (driver_id) REFERENCES drivers (id) ON DELETE RESTRICT,
-    CONSTRAINT "FK_recordings_game_versions_game_version_id" FOREIGN KEY (game_version_id) REFERENCES game_versions (id) ON DELETE RESTRICT,
-    CONSTRAINT "FK_recordings_sessions_session_id" FOREIGN KEY (session_id) REFERENCES sessions (id) ON DELETE RESTRICT
-);
-
-CREATE TABLE timing_entries (
+CREATE TABLE session_entries (
     entry_number integer NOT NULL,
     session_id uuid NOT NULL,
-    is_local boolean NOT NULL,
     display_name text NOT NULL,
     car_number integer,
     sim_car_id text,
     sim_car_class_id text,
     sim_manufacturer_id text,
-    CONSTRAINT "PK_timing_entries" PRIMARY KEY (session_id, entry_number),
-    CONSTRAINT "FK_timing_entries_sessions_session_id" FOREIGN KEY (session_id) REFERENCES sessions (id) ON DELETE RESTRICT
+    last_seen_at_utc timestamp with time zone,
+    position integer,
+    position_in_class integer,
+    grid_position integer,
+    completed_laps integer,
+    pit_visit_count integer NOT NULL,
+    finish_status smallint NOT NULL,
+    earlier_best_lap_time_ms real,
+    earlier_best_sector_times_ms real[] NOT NULL,
+    counted_from_utc timestamp with time zone,
+    CONSTRAINT "PK_session_entries" PRIMARY KEY (session_id, entry_number),
+    CONSTRAINT "FK_session_entries_sessions_session_id" FOREIGN KEY (session_id) REFERENCES sessions (id) ON DELETE RESTRICT
 );
 
 CREATE TABLE timing_snapshots (
@@ -139,15 +124,84 @@ CREATE TABLE timing_snapshots (
     CONSTRAINT "FK_timing_snapshots_sessions_session_id" FOREIGN KEY (session_id) REFERENCES sessions (id) ON DELETE RESTRICT
 );
 
+CREATE TABLE pit_visits (
+    entry_number integer NOT NULL,
+    visit_number integer NOT NULL,
+    session_id uuid NOT NULL,
+    in_lap integer NOT NULL,
+    out_lap integer NOT NULL,
+    seconds double precision NOT NULL,
+    stopped boolean NOT NULL,
+    CONSTRAINT "PK_pit_visits" PRIMARY KEY (session_id, entry_number, visit_number),
+    CONSTRAINT "FK_pit_visits_session_entries_session_id_entry_number" FOREIGN KEY (session_id, entry_number) REFERENCES session_entries (session_id, entry_number) ON DELETE RESTRICT
+);
+
+CREATE TABLE recordings (
+    id uuid NOT NULL,
+    session_id uuid NOT NULL,
+    entry_number integer NOT NULL,
+    game_version_id uuid NOT NULL,
+    driver_id uuid,
+    player_name text,
+    uploader_id uuid NOT NULL,
+    driver_mismatch boolean NOT NULL,
+    car_id uuid,
+    sim_car_id text,
+    sim_car_class_id text,
+    sim_manufacturer_id text,
+    capabilities bigint NOT NULL,
+    schema_version integer NOT NULL,
+    details jsonb,
+    started_at timestamp with time zone NOT NULL,
+    ended_at timestamp with time zone,
+    CONSTRAINT "PK_recordings" PRIMARY KEY (id),
+    CONSTRAINT "FK_recordings_cars_car_id" FOREIGN KEY (car_id) REFERENCES cars (id) ON DELETE RESTRICT,
+    CONSTRAINT "FK_recordings_drivers_driver_id" FOREIGN KEY (driver_id) REFERENCES drivers (id) ON DELETE RESTRICT,
+    CONSTRAINT "FK_recordings_game_versions_game_version_id" FOREIGN KEY (game_version_id) REFERENCES game_versions (id) ON DELETE RESTRICT,
+    CONSTRAINT "FK_recordings_session_entries_session_id_entry_number" FOREIGN KEY (session_id, entry_number) REFERENCES session_entries (session_id, entry_number) ON DELETE RESTRICT,
+    CONSTRAINT "FK_recordings_sessions_session_id" FOREIGN KEY (session_id) REFERENCES sessions (id) ON DELETE RESTRICT
+);
+
+CREATE TABLE timing_cars (
+    entry_number integer NOT NULL,
+    session_id uuid NOT NULL,
+    snapshot_number integer NOT NULL,
+    position integer,
+    position_in_class integer,
+    completed_laps integer,
+    track_position_fraction real,
+    sector integer,
+    current_lap_time_ms real,
+    current_lap_valid boolean,
+    current_sector_times_ms real[] NOT NULL,
+    gap_to_car_ahead_ms real,
+    gap_to_car_behind_ms real,
+    in_pit_lane boolean,
+    pit_lane_state smallint NOT NULL,
+    pit_stop_status smallint NOT NULL,
+    pit_stop_count integer,
+    finish_status smallint NOT NULL,
+    penalty_count integer,
+    CONSTRAINT "PK_timing_cars" PRIMARY KEY (session_id, snapshot_number, entry_number),
+    CONSTRAINT "FK_timing_cars_session_entries_session_id_entry_number" FOREIGN KEY (session_id, entry_number) REFERENCES session_entries (session_id, entry_number) ON DELETE RESTRICT,
+    CONSTRAINT "FK_timing_cars_timing_snapshots_session_id_snapshot_number" FOREIGN KEY (session_id, snapshot_number) REFERENCES timing_snapshots (session_id, snapshot_number) ON DELETE RESTRICT
+);
+
 CREATE TABLE laps (
-    recording_id uuid NOT NULL,
+    session_id uuid NOT NULL,
+    entry_number integer NOT NULL,
     lap_number integer NOT NULL,
+    recording_id uuid,
     lap_time interval,
+    sector_times_ms real[] NOT NULL,
     quality_score real,
-    is_valid boolean NOT NULL,
+    is_valid boolean,
+    position integer,
+    crossed_at timestamp with time zone,
     fuel_used real,
-    CONSTRAINT "PK_laps" PRIMARY KEY (recording_id, lap_number),
-    CONSTRAINT "FK_laps_recordings_recording_id" FOREIGN KEY (recording_id) REFERENCES recordings (id) ON DELETE RESTRICT
+    CONSTRAINT "PK_laps" PRIMARY KEY (session_id, entry_number, lap_number),
+    CONSTRAINT "FK_laps_recordings_recording_id" FOREIGN KEY (recording_id) REFERENCES recordings (id) ON DELETE RESTRICT,
+    CONSTRAINT "FK_laps_session_entries_session_id_entry_number" FOREIGN KEY (session_id, entry_number) REFERENCES session_entries (session_id, entry_number) ON DELETE RESTRICT
 );
 
 CREATE TABLE operating_windows (
@@ -345,35 +399,6 @@ CREATE TABLE telemetry_samples (
     CONSTRAINT "FK_telemetry_samples_recordings_recording_id" FOREIGN KEY (recording_id) REFERENCES recordings (id) ON DELETE RESTRICT
 );
 
-CREATE TABLE timing_cars (
-    entry_number integer NOT NULL,
-    session_id uuid NOT NULL,
-    snapshot_number integer NOT NULL,
-    position integer,
-    position_in_class integer,
-    completed_laps integer,
-    track_position_fraction real,
-    sector integer,
-    current_lap_time_ms real,
-    previous_lap_time_ms real,
-    best_lap_time_ms real,
-    current_lap_valid boolean,
-    current_sector_times_ms real[] NOT NULL,
-    previous_sector_times_ms real[] NOT NULL,
-    best_sector_times_ms real[] NOT NULL,
-    gap_to_car_ahead_ms real,
-    gap_to_car_behind_ms real,
-    in_pit_lane boolean,
-    pit_lane_state smallint NOT NULL,
-    pit_stop_status smallint NOT NULL,
-    pit_stop_count integer,
-    finish_status smallint NOT NULL,
-    penalty_count integer,
-    CONSTRAINT "PK_timing_cars" PRIMARY KEY (session_id, snapshot_number, entry_number),
-    CONSTRAINT "FK_timing_cars_timing_entries_session_id_entry_number" FOREIGN KEY (session_id, entry_number) REFERENCES timing_entries (session_id, entry_number) ON DELETE RESTRICT,
-    CONSTRAINT "FK_timing_cars_timing_snapshots_session_id_snapshot_number" FOREIGN KEY (session_id, snapshot_number) REFERENCES timing_snapshots (session_id, snapshot_number) ON DELETE RESTRICT
-);
-
 CREATE UNIQUE INDEX "IX_car_classes_name" ON car_classes (name);
 
 CREATE INDEX "IX_cars_car_class_id" ON cars (car_class_id);
@@ -388,6 +413,8 @@ CREATE UNIQUE INDEX "IX_drivers_sim_driver_id" ON drivers (sim_driver_id);
 
 CREATE UNIQUE INDEX "IX_game_versions_game_version_api_version_major_api_version_mi~" ON game_versions (game_version, api_version_major, api_version_minor, connector_version);
 
+CREATE INDEX "IX_laps_recording_id" ON laps (recording_id);
+
 CREATE UNIQUE INDEX "IX_manufacturers_name" ON manufacturers (name);
 
 CREATE UNIQUE INDEX ux_operating_windows_recording_corner_compound ON operating_windows (recording_id, corner, compound) NULLS NOT DISTINCT;
@@ -396,7 +423,7 @@ CREATE INDEX "IX_recordings_car_id" ON recordings (car_id);
 
 CREATE INDEX "IX_recordings_driver_id" ON recordings (driver_id);
 
-CREATE INDEX "IX_recordings_session_id" ON recordings (session_id);
+CREATE INDEX "IX_recordings_session_id_entry_number" ON recordings (session_id, entry_number);
 
 CREATE INDEX ix_recordings_game_version ON recordings (game_version_id);
 

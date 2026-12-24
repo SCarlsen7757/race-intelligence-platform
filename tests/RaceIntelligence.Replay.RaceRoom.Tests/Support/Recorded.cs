@@ -40,10 +40,6 @@ internal static class Recorded
             CompletedLaps = completed,
             TrackPositionFraction = (float)(laps - completed),
             CurrentLapTimeMs = (float)((laps - completed) * LapSeconds * 1000),
-            PreviousLapTimeMs = completed > 0 ? (float)(LapSeconds * 1000) : null,
-            CurrentSectorTimesMs = [],
-            PreviousSectorTimesMs = [],
-            BestSectorTimesMs = [],
         };
     }
 
@@ -59,11 +55,20 @@ internal static class Recorded
         Cars = [Car(1, LapSeconds + number * 0.5), Car(2, LapSeconds + number * 0.5, behind: 2)],
     };
 
-    public static TimingEntry Entry(int number) => new()
+    /// <summary>With laps that each took a second less than the one before.</summary>
+    public static TimedCar Driver(int number, int laps = 3) => new(
+        new SessionEntry { EntryNumber = number, DisplayName = $"Driver {number}", CompletedLaps = laps },
+        HasTelemetry: number == 1,
+        [.. Enumerable.Range(1, laps).Select(lap => Lap(number, lap, LapSeconds + 1 - lap))],
+        []);
+
+    public static TimedLap Lap(int entry, int number, double? seconds) => new()
     {
-        EntryNumber = number,
-        IsLocal = number == 1,
-        DisplayName = $"Driver {number}",
+        EntryNumber = entry,
+        LapNumber = number,
+        LapTimeMs = (float?)seconds * 1000,
+        SectorTimesMs = [(float?)seconds * 1000],
+        IsValid = true,
     };
 
     public static RecordedSession Session(bool timing) => new()
@@ -72,6 +77,7 @@ internal static class Recorded
         {
             SessionId = Guid.CreateVersion7(),
             RecordingId = RecordingId,
+            EntryNumber = 1,
             StartedAtUtc = Start,
             PlayerName = "Driver 1",
             SessionType = SessionType.Race,
@@ -83,7 +89,7 @@ internal static class Recorded
             new LapInfo { RecordingId = RecordingId, LapNumber = 1, LapTime = TimeSpan.FromSeconds(20), IsValid = true },
             new LapInfo { RecordingId = RecordingId, LapNumber = 2, LapTime = TimeSpan.FromSeconds(19), IsValid = false },
         ],
-        Entries = timing ? [Entry(1), Entry(2)] : [],
+        Cars = timing ? [Driver(1), Driver(2)] : [],
         Windows =
         [
             new OperatingWindow(Corner.FrontLeft, 2, 90, 70, 110, null, null, null),

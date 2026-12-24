@@ -35,12 +35,12 @@ public sealed class TwoRecordingsOfOneSessionTests(ReadAppFixture fixture)
             windows: [new(Corner.FrontLeft, Compound: 2, 90f, 70f, 110f, 410f, 200f, 600f)]);
 
         // Sent by the second one, and it belongs to the session that both are in.
-        await seed.TimingAsync(second, [new() { EntryNumber = 1, IsLocal = true, DisplayName = "Bo" }], [new TimingSnapshot
+        await seed.TimingAsync(second, [new() { EntryNumber = 1, DisplayName = "Bo", LastSeenAtUtc = start, CompletedLaps = 4 }], [new TimingSnapshot
         {
             SnapshotNumber = 0,
             CapturedAtUtc = start.AddMinutes(3),
             Cars = [new() { EntryNumber = 1, Position = 1, PitLaneState = PitLaneState.OnTrack, FinishStatus = DriverFinishStatus.None }],
-        }]);
+        }], [new() { EntryNumber = 1, LapNumber = 4, Position = 6 }]);
 
         var recording = (await GetAsync<RecordingSummaryResponse>($"recordings/{second}")).ShouldNotBeNull();
         (recording.RecordingId, recording.SessionId, recording.PlayerName).ShouldBe((second, session, "Bo"));
@@ -56,7 +56,12 @@ public sealed class TwoRecordingsOfOneSessionTests(ReadAppFixture fixture)
         (await GetAsync<OperatingWindow[]>($"recordings/{session}/operating-windows")).ShouldBeEmpty();
         (await fixture.ReadClient.GetStringAsync($"/api/v1/recordings/{second}/map-lap", ct))
             .ShouldBe($$$"""{"lap":{"recordingId":"{{{second}}}","lapNumber":4}}""");
-        (await GetAsync<CarTiming[]>($"sessions/{session}/timing")).ShouldHaveSingleItem().DisplayName.ShouldBe("Bo");
+        (await GetAsync<CarTiming[]>($"sessions/{session}/timing")).ShouldHaveSingleItem()
+            .ShouldSatisfyAllConditions(
+                car => (car.DisplayName, car.IsLocal).ShouldBe(("Bo", true)),
+                car => car.Laps.ShouldHaveSingleItem().ShouldSatisfyAllConditions(
+                    lap => lap.Position.ShouldBe(6),
+                    lap => lap.LapTimeMs.ShouldBe(96_500)));
 
         // A recording is not a session.
         (await fixture.ReadClient.GetAsync($"/api/v1/sessions/{second}/timing", ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);

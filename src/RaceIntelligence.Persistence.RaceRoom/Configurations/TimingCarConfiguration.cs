@@ -22,12 +22,8 @@ public sealed class TimingCarConfiguration : IEntityTypeConfiguration<TimingCar>
         builder.Property(t => t.TrackPositionFraction).HasColumnName("track_position_fraction");
         builder.Property(t => t.Sector).HasColumnName("sector");
         builder.Property(t => t.CurrentLapTimeMs).HasColumnName("current_lap_time_ms");
-        builder.Property(t => t.PreviousLapTimeMs).HasColumnName("previous_lap_time_ms");
-        builder.Property(t => t.BestLapTimeMs).HasColumnName("best_lap_time_ms");
         builder.Property(t => t.CurrentLapValid).HasColumnName("current_lap_valid");
         builder.PrimitiveCollection(t => t.CurrentSectorTimesMs).HasColumnName("current_sector_times_ms");
-        builder.PrimitiveCollection(t => t.PreviousSectorTimesMs).HasColumnName("previous_sector_times_ms");
-        builder.PrimitiveCollection(t => t.BestSectorTimesMs).HasColumnName("best_sector_times_ms");
         builder.Property(t => t.GapToCarAheadMs).HasColumnName("gap_to_car_ahead_ms");
         builder.Property(t => t.GapToCarBehindMs).HasColumnName("gap_to_car_behind_ms");
         builder.Property(t => t.InPitLane).HasColumnName("in_pit_lane");
@@ -38,7 +34,7 @@ public sealed class TimingCarConfiguration : IEntityTypeConfiguration<TimingCar>
         builder.Property(t => t.PenaltyCount).HasColumnName("penalty_count");
 
         builder.HasKey(TimingRepository.SessionId, SnapshotNumber, nameof(TimingCar.EntryNumber));
-        builder.HasOne<TimingEntry>().WithMany()
+        builder.HasOne<SessionEntry>().WithMany()
             .HasForeignKey(TimingRepository.SessionId, nameof(TimingCar.EntryNumber))
             .OnDelete(DeleteBehavior.Restrict);
     }

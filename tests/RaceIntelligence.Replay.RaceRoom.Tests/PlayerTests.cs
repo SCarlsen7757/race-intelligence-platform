@@ -143,11 +143,10 @@ public sealed class PlayerTests
     public void Telemetry_of_a_driver_who_is_not_in_the_timing_belongs_to_nobody_in_it()
     {
         var recorded = Recorded.Session(timing: true);
-        recorded = recorded with { Entries =
-            [
-                Recorded.Entry(0) with { DisplayName = recorded.Session.PlayerName ?? recorded.Session.DriverName! },
-                Recorded.Entry(2),
-            ],
+        var namesake = Recorded.Driver(0);
+        recorded = recorded with
+        {
+            Cars = [namesake with { Entry = namesake.Entry with { DisplayName = recorded.Session.PlayerName! } }, Recorded.Driver(2)],
         };
 
         var recording = new Recording(

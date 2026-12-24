@@ -11,7 +11,7 @@ namespace RaceIntelligence.Persistence.RaceRoom.Tests;
 public sealed class CompositePrimaryKeyTests(PostgresFixture fixture)
 {
     [Fact]
-    public async Task Duplicate_lap_number_within_a_session_is_rejected()
+    public async Task A_second_lap_of_a_car_with_the_same_number_is_rejected()
     {
         if (!fixture.IsAvailable)
         {
@@ -19,13 +19,13 @@ public sealed class CompositePrimaryKeyTests(PostgresFixture fixture)
         }
 
         await using var db = fixture.CreateContext();
-        var recordingId = await SampleFactory.CreateRecordingAsync(db);
+        var session = await SampleFactory.SessionOfAsync(db, await SampleFactory.CreateRecordingAsync(db));
 
-        db.Laps.Add(new Lap { RecordingId = recordingId, LapNumber = 1, IsValid = true });
+        db.Laps.Add(new Lap { SessionId = session, EntryNumber = 1, LapNumber = 1 });
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
 
-        db.Laps.Add(new Lap { RecordingId = recordingId, LapNumber = 1, IsValid = true });
+        db.Laps.Add(new Lap { SessionId = session, EntryNumber = 1, LapNumber = 1 });
         await Should.ThrowAsync<DbUpdateException>(() => db.SaveChangesAsync());
     }
 

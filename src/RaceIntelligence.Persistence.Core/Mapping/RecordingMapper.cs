@@ -18,6 +18,16 @@ public static class RecordingMapper
         StartedAt = info.StartedAtUtc,
     };
 
+    /// <summary>The driver's own car, as far as it is known before there is any timing.</summary>
+    public static SessionEntry ToEntry(CoreSessions.SessionInfo info) => new()
+    {
+        EntryNumber = SessionEntry.Own,
+        DisplayName = info.PlayerName ?? string.Empty,
+        SimCarId = info.SimCarId,
+        SimCarClassId = info.SimCarClassId,
+        SimManufacturerId = info.SimManufacturerId,
+    };
+
     /// <summary>
     /// What one collector has to say about a session. The rows it points at must already have been resolved
     /// via the <c>Repositories/</c> resolve-or-create helpers, because <see cref="CoreSessions.SessionInfo"/>
@@ -41,6 +51,7 @@ public static class RecordingMapper
         {
             Id = info.RecordingId,
             SessionId = sessionId,
+            EntryNumber = SessionEntry.Own,
             GameVersionId = gameVersionId,
             DriverId = driverId,
             PlayerName = info.PlayerName,

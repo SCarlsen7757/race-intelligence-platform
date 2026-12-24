@@ -1,4 +1,4 @@
-namespace RaceIntelligence.Read.Api.Features.GetTiming;
+namespace RaceIntelligence.Collector.Plugins.Ingest;
 
 /// <summary>Counts the seconds of a session in the game's own time, which stands still in a pause.</summary>
 internal sealed class SessionTime

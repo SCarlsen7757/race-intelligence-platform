@@ -78,11 +78,11 @@ public sealed class RecordingReadRepository(RaceRoomDbContext db) : IRecordingRe
         [
             .. rows.Select(row => new LapInfo
             {
-                RecordingId = row.Lap.RecordingId,
+                RecordingId = recordingId,
                 LapNumber = row.Lap.LapNumber,
                 LapTime = row.Lap.LapTime,
                 QualityScore = row.Lap.QualityScore,
-                IsValid = row.Lap.IsValid,
+                IsValid = row.Lap.IsValid == true,
                 Details = row.FuelUsed is null ? null : RaceRoomDetails.ToJson(new RaceRoomLapDetails(row.FuelUsed)),
             }),
         ];
@@ -92,6 +92,7 @@ public sealed class RecordingReadRepository(RaceRoomDbContext db) : IRecordingRe
     {
         RecordingId = r.Id,
         SessionId = r.SessionId,
+        EntryNumber = r.EntryNumber,
         StartedAtUtc = r.StartedAt,
         EndedAtUtc = r.EndedAt,
         DriverName = r.Driver == null ? null : r.Driver.DisplayName,
@@ -108,7 +109,7 @@ public sealed class RecordingReadRepository(RaceRoomDbContext db) : IRecordingRe
         Details = r.Details,
         DriverMismatch = r.DriverMismatch,
         LapCount = r.Laps.Count,
-        BestLapTime = r.Laps.Where(l => l.IsValid).Min(l => l.LapTime),
+        BestLapTime = r.Laps.Where(l => l.IsValid == true).Min(l => l.LapTime),
         SampleCount = db.TelemetrySamples.Count(t => t.RecordingId == r.Id),
     };
 }

@@ -16,6 +16,9 @@ public sealed record StoredRecording
     /// <summary>The session that was recorded, which others can have recorded too.</summary>
     public required Guid SessionId { get; init; }
 
+    /// <summary>The driver's car among the entries of the session.</summary>
+    public required int EntryNumber { get; init; }
+
     public required DateTimeOffset StartedAtUtc { get; init; }
 
     /// <summary><see langword="null"/> if the collector never reported an end.</summary>

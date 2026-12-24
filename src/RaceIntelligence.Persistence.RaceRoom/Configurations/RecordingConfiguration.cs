@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Persistence.Core.Converters;
 using RaceIntelligence.Persistence.Core.Entities;
 
@@ -14,6 +15,7 @@ public sealed class RecordingConfiguration : IEntityTypeConfiguration<Recording>
         builder.HasKey(r => r.Id);
         builder.Property(r => r.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(r => r.SessionId).HasColumnName("session_id").IsRequired();
+        builder.Property(r => r.EntryNumber).HasColumnName("entry_number").IsRequired();
 
         builder.Property(r => r.GameVersionId).HasColumnName("game_version_id").IsRequired();
         builder.Property(r => r.DriverId).HasColumnName("driver_id");
@@ -42,6 +44,10 @@ public sealed class RecordingConfiguration : IEntityTypeConfiguration<Recording>
         builder.Property(r => r.EndedAt).HasColumnName("ended_at");
 
         builder.HasIndex(r => r.GameVersionId).HasDatabaseName("ix_recordings_game_version");
+
+        builder.HasOne<SessionEntry>().WithMany()
+            .HasForeignKey(nameof(Recording.SessionId), nameof(Recording.EntryNumber))
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasMany(r => r.Laps)
             .WithOne(l => l.Recording)

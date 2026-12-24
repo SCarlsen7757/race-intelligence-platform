@@ -79,8 +79,8 @@ internal sealed partial class Replays(
             {
                 Session = session,
                 Laps = await recordings.ListLapsAsync(recordingId, ct).ConfigureAwait(false),
-                Entries = await scope.ServiceProvider.GetRequiredService<ITimingReader>()
-                    .ListEntriesAsync(session.SessionId, ct).ConfigureAwait(false),
+                Cars = await scope.ServiceProvider.GetRequiredService<ITimingReader>()
+                    .ListCarsAsync(session.SessionId, ct).ConfigureAwait(false),
                 Windows = await playback.ListOperatingWindowsAsync(recordingId, ct).ConfigureAwait(false),
             };
             var replay = new RunningReplay(recordingId, new Playhead(first, clock), first, last, clock);

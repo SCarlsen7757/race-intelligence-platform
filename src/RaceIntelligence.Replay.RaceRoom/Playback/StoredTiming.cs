@@ -19,7 +19,7 @@ internal static class StoredTiming
     /// </summary>
     public static SessionStandings At(
         Guid recordingId,
-        IReadOnlyDictionary<int, TimingEntry> entries,
+        IReadOnlyDictionary<int, CarHistory> cars,
         TimingSnapshot before,
         TimingSnapshot? after,
         DateTimeOffset time)
@@ -58,14 +58,14 @@ internal static class StoredTiming
             Drivers =
             [
                 .. before.Cars
-                    .Where(car => entries.ContainsKey(car.EntryNumber))
-                    .Select(car => Standing(entries[car.EntryNumber], car, later?.GetValueOrDefault(car.EntryNumber), share, gap)),
+                    .Where(car => cars.ContainsKey(car.EntryNumber))
+                    .Select(car => Standing(cars[car.EntryNumber], car, later?.GetValueOrDefault(car.EntryNumber), time, share, gap)),
             ],
         };
     }
 
     private static DriverStanding Standing(
-        TimingEntry entry, TimingCar before, TimingCar? after, double share, TimeSpan? gap)
+        CarHistory car, TimingCar before, TimingCar? after, DateTimeOffset time, double share, TimeSpan? gap)
     {
         var place = before.TrackPositionFraction;
         var overTheLine = false;
@@ -81,6 +81,8 @@ internal static class StoredTiming
         }
 
         var lap = overTheLine ? after! : before;
+        var (last, bestMs, bestSectorsMs) = car.After(lap.CompletedLaps, time);
+        var entry = car.Entry;
         return new DriverStanding
         {
             // An entry has one number for the whole session, as a car has one slot in the game.
@@ -95,12 +97,12 @@ internal static class StoredTiming
             CompletedLaps = lap.CompletedLaps,
             Sector = lap.Sector,
             CurrentLapTime = ToTime(CurrentLapMs(before, after, share, gap, overTheLine)),
-            PreviousLapTime = ToTime(lap.PreviousLapTimeMs),
-            BestLapTime = ToTime(lap.BestLapTimeMs),
+            PreviousLapTime = ToTime(last?.LapTimeMs),
+            BestLapTime = ToTime(bestMs),
             CurrentLapValid = lap.CurrentLapValid,
             CurrentSectorTimes = ToTimes(lap.CurrentSectorTimesMs),
-            PreviousSectorTimes = ToTimes(lap.PreviousSectorTimesMs),
-            BestSectorTimes = ToTimes(lap.BestSectorTimesMs),
+            PreviousSectorTimes = ToTimes(last?.SectorTimesMs ?? []),
+            BestSectorTimes = ToTimes(bestSectorsMs),
 
             Position = before.Position,
             PositionInClass = before.PositionInClass,

@@ -11,7 +11,7 @@ namespace RaceIntelligence.Collector.Plugins.Ingest.Buffering;
 public sealed class ChannelTelemetryBuffer<TSample> : ITelemetryBuffer<TSample>
     where TSample : class, ITelemetrySample
 {
-    // Keep room for session and lap boundaries even if samples have filled the queue.
+    // Keep room for session and lap boundaries, and for the result of the session, even if samples have filled the queue.
     private const int ReservedControlSlots = 64;
     private readonly Channel<ArchiveItem<TSample>> _channel;
     private readonly ILogger<ChannelTelemetryBuffer<TSample>> _logger;
@@ -58,7 +58,7 @@ public sealed class ChannelTelemetryBuffer<TSample> : ITelemetryBuffer<TSample>
             }
         }
 
-        bool control = item is SessionInfo or LapInfo or SessionEnded;
+        bool control = item is SessionInfo or LapInfo or SessionEnded or SessionTiming { IsLast: true };
         if ((control || _channel.Reader.Count < _capacity) && _channel.Writer.TryWrite(item))
         {
             if (item is SessionInfo)

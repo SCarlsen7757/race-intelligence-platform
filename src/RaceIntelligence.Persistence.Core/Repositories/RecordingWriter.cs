@@ -71,6 +71,9 @@ public sealed class RecordingWriter(TelemetryDbContext db)
 
         var stored = RecordingMapper.ToSession(session, layout.Id);
         setSimColumns(db.Sessions.Add(stored));
+        var entry = RecordingMapper.ToEntry(session);
+        db.Entry(entry).Property(TimingRepository.SessionId).CurrentValue = stored.Id;
+        db.SessionEntries.Add(entry);
         db.Recordings.Add(RecordingMapper.ToRecording(session, stored.Id, version.Id, driver?.Id, car?.Id, schemaVersion, uploader));
         try
         {
