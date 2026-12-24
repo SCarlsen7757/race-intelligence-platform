@@ -133,11 +133,22 @@ internal sealed class Traffic
             return Lane.Line;
         }
 
+        if (car.Lane is Lane.Off && !HasRoom(car, Lane.Edge))
+        {
+            // It would have to cross the edge.
+            car.Allowed = 0;
+            return Lane.Off;
+        }
+
         var aside = car.Lane is Lane.Edge or Lane.Off;
         return car.FinishedAt is not null || car.SlowsForPits
             ? aside || car.Side < 0.5 && HasRoom(car, Lane.Edge) ? Lane.Edge : Lane.Line
             : aside && !HasRoom(car, Lane.Line) ? Lane.Edge : Lane.Line;
     }
+
+    /// <summary>Nobody is beside it, so it can leave the track.</summary>
+    public bool CanLeaveTheTrack(RaceCar car) => _road.TrueForAll(other =>
+        other == car || other.Lane is not Lane.Edge && Math.Abs(other.Side - car.Side) < Apart || Metres(car, other) is > 15 and var ahead && ahead < _length - 25);
 
     /// <summary>Nobody has to brake hard when it moves over there.</summary>
     private bool HasRoom(RaceCar car, Lane lane)
@@ -217,6 +228,12 @@ internal sealed class Traffic
         }
 
         var apart = Math.Abs(car.Side - other.Side) >= Apart;
+        if (other.Lane is Lane.Off && car.Lane is Lane.Edge)
+        {
+            // It slides across the edge.
+            return other.Side > SideOf(Lane.Edge) - Apart;
+        }
+
         if (car.Passes == other || other.Lane is Lane.Off || car.Lane is Lane.Off)
         {
             return !apart;
@@ -236,9 +253,10 @@ internal sealed class Traffic
 
         // How much of a lap time the one behind is faster, as they drive now.
         var quicker = car.Ideal.Seconds < 0.99 * other.Ideal.Seconds;
+        var slower = other.Ideal.Seconds < 0.99 * car.Ideal.Seconds;
         var faster = 1 - car.Ideal.Seconds / car.Factor * other.Factor / other.Ideal.Seconds;
         var laps = car.Distance - other.Distance > _length / 2;
-        if (faster > -0.01 && (laps || quicker))
+        if (laps && !slower || (laps || quicker) && faster > -0.01)
         {
             other.BlueFlag = true;
             if (seconds < 0.7 && Math.Abs(_circuit.CurvatureAt(car.Distance + car.Speed)) < 0.012)

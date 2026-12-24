@@ -298,7 +298,7 @@ internal sealed class Race
             return true;
         }
 
-        if (car.InPitLane || car.StandsUntil > Time || car.Passes is not null)
+        if (car.InPitLane || car.StandsUntil > Time || car.Passes is not null || !_traffic.CanLeaveTheTrack(car))
         {
             return false;
         }
@@ -534,6 +534,7 @@ internal sealed class Race
                 car.Fuel = Math.Min(car.Model.Tank, car.Fuel + stop.Litres);
             }
 
+            car.Stood += Step;
             // Not in front of somebody who drives out just now.
             if (!Cars.Any(other => other.PitLane is PitLaneState.Exiting && (other.Place - _circuit.PitBox) * _circuit.Length < 15))
             {
@@ -611,7 +612,7 @@ internal sealed class Race
         // Kerbs and grass are rough.
         car.Suspension = Math.Max(0.5, car.Suspension - 0.05 * Math.Max(0, drive.Loss));
         // Nobody spins into the one next to them.
-        if (drive.Mistake is Mistake.Spin && car.Passes is null)
+        if (drive.Mistake is Mistake.Spin && car.Passes is null && _traffic.CanLeaveTheTrack(car))
         {
             car.Spins++;
             car.StandsUntil = Time + drive.Seconds + car.Speed / 11;
