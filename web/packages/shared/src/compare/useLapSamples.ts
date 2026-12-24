@@ -8,9 +8,11 @@ export interface LapSamplesState {
   readonly problem: string | null;
   /** Whether it can help to try again. */
   readonly failed: boolean;
+  /** Asks again, if it failed. */
+  readonly retry: () => void;
 }
 
-const LOADING: LapSamplesState = { samples: null, problem: null, failed: false };
+const LOADING: Omit<LapSamplesState, 'retry'> = { samples: null, problem: null, failed: false };
 
 /** One lap as it was recorded. Keep `channels` the same between renders. */
 export function useLapSamples(
@@ -18,9 +20,8 @@ export function useLapSamples(
   sessionId: string | null,
   lap: number | undefined,
   channels: readonly string[],
-  /** A new number asks again. */
-  attempt: number,
 ): LapSamplesState {
+  const [attempt, setAttempt] = useState(0);
   const wanted =
     sessionId === null || lap === undefined || channels.length === 0
       ? null
@@ -33,7 +34,7 @@ export function useLapSamples(
     }
 
     const controller = new AbortController();
-    const settle = (state: LapSamplesState) => {
+    const settle = (state: typeof LOADING) => {
       if (!controller.signal.aborted) {
         setAnswer({ wanted, state });
       }
@@ -56,5 +57,14 @@ export function useLapSamples(
     return () => controller.abort();
   }, [wanted, sessionId, lap, channels]);
 
-  return answer.wanted === wanted ? answer.state : LOADING;
+  const state = answer.wanted === wanted ? answer.state : LOADING;
+
+  return {
+    ...state,
+    retry: () => {
+      if (state.failed) {
+        setAttempt(attempt + 1);
+      }
+    },
+  };
 }

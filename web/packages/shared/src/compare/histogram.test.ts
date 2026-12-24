@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { binsFor, inOrder, middleOf, sharesBetween, sharesOf } from './histogram';
+import { binsFor, inOrder, insideOf, middleOf, sharesBetween, sharesOf } from './histogram';
 
 const evenly = (from: number, to: number, count = 1000) =>
   inOrder(Array.from({ length: count }, (_, i) => from + ((to - from) * i) / (count - 1)));
@@ -38,6 +38,24 @@ describe('the bins', () => {
     const bins = binsFor({ decimals: 1 }, [inOrder([3, 3, 3])])!;
     expect(sharesOf(inOrder([3, 3, 3]), bins).reduce((sum, share) => sum + share)).toBeCloseTo(100);
     expect(binsFor({}, [inOrder([Number.NaN])])).toBeNull();
+  });
+});
+
+describe('the samples of a part', () => {
+  const inside = (fraction: (number | null)[], part: readonly [number, number] | null) =>
+    fraction.map((_, at) => at).filter(insideOf({ fraction }, part));
+
+  it('are not those of the lap before or after, when the lap counter was late or early', () => {
+    const fraction = [0.98, 0.99, 0, 0.01, 0.5, 0.98, 0.99, 0, 0.01];
+
+    expect(inside(fraction, null)).toEqual([2, 3, 4, 5, 6]);
+    expect(inside(fraction, [0, 0.2])).toEqual([2, 3]);
+    expect(inside(fraction, [0.9, 1])).toEqual([5, 6]);
+  });
+
+  it('are all of them for the whole lap when there are no positions, and none for a part', () => {
+    expect(inside([null, null], null)).toEqual([0, 1]);
+    expect(inside([null, null], [0, 1])).toEqual([]);
   });
 });
 
