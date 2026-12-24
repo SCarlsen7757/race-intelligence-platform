@@ -222,6 +222,11 @@ and careful. Their form comes and goes over several laps, so mistakes come in cl
 track so that the lap does not count, or a spin with a yellow sector. They choose different laps for their stops, and
 the tyres' age and the weight of the fuel change their lap times. In `Demo` they make no mistakes of their own.
 
+They also have to deal with each other. A car keeps its distance to the one ahead and loses time behind a slower one.
+Among cars of a class it takes a braking zone to pass, and it works more often the faster the one behind is. A faster
+class, or a car that is a lap ahead, brings out a blue flag and is let by. After a spin or a stop a car waits beside the
+line for a gap. There is no contact, no slipstream and nobody defends.
+
 The samples come as from the game: in steps of 2.5 ms, about 62 a second, with a short hole now and then, and a new
 distance on the track only 40 times a second.
 

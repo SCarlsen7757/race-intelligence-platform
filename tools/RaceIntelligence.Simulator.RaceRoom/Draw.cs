@@ -25,6 +25,7 @@ internal enum Purpose
     Pedal,
     PedalSeconds,
     Bump,
+    Pass,
 }
 
 /// <summary>
