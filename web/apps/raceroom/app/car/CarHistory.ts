@@ -100,6 +100,15 @@ const PRESSURE = CORNERS.map((corner) => `brakePressure${corner}` as const);
 
 const numeric = (value: number | null | undefined) => value ?? Number.NaN;
 
+/** The higher of the two that are known. */
+export const higher = (one: number, other: number) =>
+  Number.isNaN(one) || other > one ? other : one;
+
+const NO_BRAKING: { readonly lapNumber: number; readonly pressures: readonly number[] } = {
+  lapNumber: Number.NaN,
+  pressures: [NaN, NaN, NaN, NaN],
+};
+
 /** Collects the samples of one car. It is kept while somebody else is followed, with a hole in it. */
 export class CarHistory {
   private laps: number[] = [];
@@ -109,18 +118,30 @@ export class CarHistory {
   private lastTime = -Infinity;
   private lastCaptured: string | null = null;
   private interrupted = false;
-  private hardest: number[] = [NaN, NaN, NaN, NaN];
+  private hardest = NO_BRAKING;
 
   get samples(): CarSamples {
     return this.view;
   }
 
   /** Braking comes and goes between two samples. */
-  brake({ brakePressureKiloNewtons: pressures }: FocusFrame): void {
-    this.hardest = this.hardest.map((most, wheel) => {
-      const now = numeric(pressures[wheel]);
-      return now > most || Number.isNaN(most) ? now : most;
-    });
+  brake({ lapNumber, brakePressureKiloNewtons: pressures }: FocusFrame): void {
+    if (lapNumber !== this.hardest.lapNumber) {
+      // Braked on the way to the line, so it belongs to the lap that has ended.
+      const last = this.laps.length - 1;
+      if (Math.floor(this.laps[last]!) === this.hardest.lapNumber) {
+        this.addBraking(last);
+      }
+
+      this.hardest = { ...NO_BRAKING, lapNumber };
+    }
+
+    this.hardest = {
+      lapNumber,
+      pressures: this.hardest.pressures.map((most, wheel) =>
+        higher(most, numeric(pressures[wheel])),
+      ),
+    };
   }
 
   push({ sample, capturedAtUtc }: SlowFrame): void {
@@ -161,18 +182,14 @@ export class CarHistory {
     for (const name of CHANNELS) {
       this.channels[name].push(numeric(sample[name]));
     }
-    PRESSURE.forEach((name, wheel) => {
-      const most = this.hardest[wheel]!;
-      if (!Number.isNaN(most)) {
-        this.channels[name][this.laps.length - 1] = most;
-      }
-    });
-    this.hardest = [NaN, NaN, NaN, NaN];
+    this.addBraking(this.laps.length - 1);
+    this.hardest = NO_BRAKING;
     this.tell();
   }
 
   /** Nothing is known from here to the next sample. */
   interrupt(): void {
+    this.hardest = NO_BRAKING;
     if (this.laps.length === 0 || this.interrupted) {
       return;
     }
@@ -181,6 +198,13 @@ export class CarHistory {
     this.laps.push(this.laps.at(-1)!);
     CHANNELS.forEach((name) => this.channels[name].push(Number.NaN));
     this.tell();
+  }
+
+  private addBraking(at: number): void {
+    PRESSURE.forEach((name, wheel) => {
+      const values = this.channels[name];
+      values[at] = higher(values[at]!, this.hardest.pressures[wheel]!);
+    });
   }
 
   private isServiced(sample: RaceRoomSample): boolean {
@@ -194,7 +218,7 @@ export class CarHistory {
     this.laps = [];
     this.channels = lists();
     this.services = [];
-    this.hardest = [NaN, NaN, NaN, NaN];
+    this.hardest = NO_BRAKING;
   }
 
   private tell(): void {

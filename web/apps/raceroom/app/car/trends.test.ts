@@ -27,6 +27,7 @@ describe('where a value goes', () => {
     check(expected(samples(5), 10, null, 15, 0)).toBeNull();
     check(expected(samples(5), 10, -2, null, 0)).toBeNull();
     check(expected(samples(), 10, -2, 15, 0)).toBeNull();
+    check(expected(samples(5), Number.NaN, -2, 15, 0)).toBeNull();
   });
 });
 

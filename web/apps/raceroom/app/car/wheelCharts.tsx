@@ -3,6 +3,7 @@ import type { TrendLine } from '@race-intelligence/shared/race/drawTrend.ts';
 import { brakeWindow, tyreWindow } from '../telemetry/slowChannels';
 import {
   changePerLap,
+  higher,
   isKnown,
   ofLaps,
   type CarChannel,
@@ -130,20 +131,23 @@ export const TYRE_WEAR: WheelChart = {
   },
 };
 
-/** The highest since the same place a lap ago. It has braked everywhere by then. */
-function highestLately({ laps, count, channels }: CarSamples, name: CarChannel): number {
+/** The highest since the same place a lap ago, and whether all of that was seen. */
+function highestLately({ laps, count, channels }: CarSamples, name: CarChannel) {
   const now = laps[count - 1]!;
-  if (now - laps[0]! < 1) {
-    return Number.NaN;
-  }
-
   let highest = Number.NaN;
-  for (let i = count - 1; i >= 0 && laps[i]! >= now - 1; i--) {
+  for (let i = count - 1; i >= 0; i--) {
     const value = channels[name][i]!;
-    highest = value <= highest || Number.isNaN(value) ? highest : value;
+    if (Number.isNaN(value)) {
+      break;
+    }
+
+    highest = higher(highest, value);
+    if (laps[i]! <= now - 1) {
+      return { highest, whole: true };
+    }
   }
 
-  return highest;
+  return { highest, whole: false };
 }
 
 export const BRAKE_TEMPERATURE: WheelChart = {
@@ -157,12 +161,12 @@ export const BRAKE_TEMPERATURE: WheelChart = {
     }
 
     const window = brakeWindow(windows, wheel);
-    const highest = highestLately(samples, name);
+    const { highest, whole: seen } = highestLately(samples, name);
 
     return {
       now: whole(latest(samples, name)),
       // Every brake is cold at the end of a straight, so it is the warmest of the lap that counts.
-      state: stateOf(Math.max(highest, latest(samples, name)), highest, window),
+      state: stateOf(highest, seen ? highest : Number.NaN, window),
       line: ofLaps(samples, samples.channels[name], 'highest'),
       window,
     };

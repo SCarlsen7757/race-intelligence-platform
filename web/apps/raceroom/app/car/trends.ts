@@ -51,7 +51,13 @@ export function expect(
   limit: number,
 ): { readonly lap: number; readonly value: number; readonly reached: boolean } | null {
   const now = laps[count - 1];
-  if (now === undefined || perLap === null || finish === null || finish <= now) {
+  if (
+    now === undefined ||
+    Number.isNaN(value) ||
+    perLap === null ||
+    finish === null ||
+    finish <= now
+  ) {
     return null;
   }
 

@@ -126,6 +126,24 @@ describe('the history of a car', () => {
     expect(drive.samples.channels.brakePressureRr).toEqual([0, Number.NaN]);
   });
 
+  it('keeps braking on the lap it was done on, and forgets it when nobody follows the car', () => {
+    const drive = new Drive();
+    const pressed = (lapNumber: number, front: number) =>
+      drive.car.brake(fastFrame({ lapNumber, brakePressureKiloNewtons: [front, 0, 0, 0] }));
+    drive.sample(1.95);
+    pressed(1, 9);
+    pressed(2, 1);
+    drive.sample(2.04);
+    expect(drive.samples.channels.brakePressureFl).toEqual([9, 1]);
+
+    pressed(2, 8);
+    drive.car.interrupt();
+    drive.sample(2.5);
+    pressed(5, 2);
+    drive.sample(5.5);
+    expect(drive.samples.channels.brakePressureFl.slice(3)).toEqual([Number.NaN, 2]);
+  });
+
   it('gives a new object for each sample, so that the screen sees it', () => {
     const drive = new Drive();
     drive.sample(1.5);

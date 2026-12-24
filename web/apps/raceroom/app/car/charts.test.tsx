@@ -106,6 +106,21 @@ describe('the charts of the car', () => {
     expect(wheel('FR')).toBe('FR90Cold');
   });
 
+  it('calls a brake hot at once, and cold only after a whole lap of it', () => {
+    show('brake-temperature', [{ at: 1.5, brakeTempFl: 850, brakeTempFr: 90 }]);
+    expect(wheel('FL')).toBe('FL850Hot');
+    expect(wheel('FR')).toBe('FR90');
+    cleanup();
+
+    // Not reported for a while, so it can have been warm.
+    show('brake-temperature', [
+      { at: 1.5, brakeTempFr: 90 },
+      { at: 2.1 },
+      { at: 3.5, brakeTempFr: 90 },
+    ]);
+    expect(wheel('FR')).toBe('FR90');
+  });
+
   it('has a row for what the engine reports, and none for the rest', () => {
     const { textContent } = show('engine', [
       { at: 1.5, engineTempCelsius: 91.6, turboPressureBar: 0.84 },
