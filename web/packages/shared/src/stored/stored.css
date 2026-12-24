@@ -1,0 +1,98 @@
+/* Stints */
+
+.stints :is(th, td):not(:last-child) {
+  text-align: left;
+}
+
+.stints th:first-child {
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stints button {
+  cursor: inherit;
+}
+
+:is(.stints, .lap-sectors) thead th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--ground);
+}
+
+.stints tbody tr {
+  cursor: pointer;
+}
+
+/* Takes what is left, however much the bars have in them. */
+.stints .stints__bars {
+  width: 100%;
+  max-width: 0;
+  padding-block: 3px;
+}
+
+.stints ol {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The gap between two bars is the stop. */
+.stints li {
+  /* A pace that there is no room for goes to the next line, which is not seen. */
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  /* With the space around it and the line below, as high as any other row. */
+  height: calc(var(--row) - 7px);
+  padding: 0 6px;
+  overflow: hidden;
+  border-right: 3px solid var(--ground);
+  background: var(--rule);
+  line-height: calc(var(--row) - 7px);
+}
+
+.stints [data-selected='true'] li {
+  border-color: var(--ink);
+  background: var(--ground);
+  color: var(--ink);
+}
+
+.stints li b {
+  min-width: 24px;
+}
+
+/* The stints below it on the page say the same. */
+@container (width < 420px) {
+  .timing .timing__stops {
+    display: none;
+  }
+}
+
+/* Laps and sectors */
+
+.lap-sectors :is(th, td):first-child,
+.lap-sectors .lap-sectors__note {
+  text-align: left;
+}
+
+.lap-sectors .lap-sectors__note {
+  width: 100%;
+  color: var(--muted);
+}
+
+.lap-sectors__possible {
+  font-weight: 650;
+}
+
+.lap-sectors [data-invalid='true'] td {
+  color: var(--muted);
+}
+
+@container (width < 420px) {
+  .lap-sectors :is(th, td) {
+    padding: 0 3px;
+  }
+}

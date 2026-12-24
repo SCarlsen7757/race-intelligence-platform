@@ -366,8 +366,10 @@ a stored race can be shown again. An hour with 30 cars is 216,000 rows.
 The other drivers have not asked to be recorded, so the collector never sends their account ids. An
 entry has a number instead, which means nothing outside its session.
 
-`GET /api/v1/sessions/{id}/timing?from=0&limit=600` returns the `entries` and up to 600 `snapshots`.
-`next` is the `from` of the rest, and left out when there is no more.
+`GET /api/v1/sessions/{id}/timing` returns how it went for each car: its place on the grid and at the
+end, its laps with sector times and the place at the end of each, and its visits to the pits. The
+server reads the snapshots in order and only sends the laps, so an hour with 30 cars is a small answer.
+It is an empty list for a session without timing.
 
 ---
 

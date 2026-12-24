@@ -56,6 +56,51 @@ export interface StoredLap {
   readonly details?: unknown;
 }
 
+/** How the session went for one driver. Not every session has this, and then only the own car's laps are known. */
+export interface CarTiming {
+  /** Only means something within the session. */
+  readonly entryNumber: number;
+  /** Whether this is the car that the session's telemetry comes from. */
+  readonly isLocal: boolean;
+  readonly displayName: string;
+  readonly carNumber?: number;
+  readonly simCarId?: string;
+  readonly simCarClassId?: string;
+  /** The last that was reported. */
+  readonly position?: number;
+  readonly positionInClass?: number;
+  /** Absent when the car was not seen before the end of its first lap. */
+  readonly gridPosition?: number;
+  /** `DriverFinishStatus`, as on a row of the live timing. */
+  readonly finishStatus: number;
+  /** Those that were completed while the session was recorded, in order. */
+  readonly laps: readonly LapTiming[];
+  readonly pitVisits: readonly PitVisit[];
+}
+
+/** One completed lap of any car. What was not seen of it is absent. */
+export interface LapTiming {
+  readonly lapNumber: number;
+  /** When it ended, in seconds since the timing began. */
+  readonly crossedAt?: number;
+  /** At the end of it. */
+  readonly position?: number;
+  readonly lapTimeMs?: number;
+  /** Cumulative, so the last is the whole lap. */
+  readonly sectorMs: readonly (number | null)[];
+  readonly isValid?: boolean;
+}
+
+/** One time through the pit lane. */
+export interface PitVisit {
+  readonly inLap: number;
+  readonly outLap: number;
+  /** From one end of the pit lane to the other. */
+  readonly seconds: number;
+  /** Whether it stood still. */
+  readonly stopped: boolean;
+}
+
 /**
  * The samples recorded for one lap, in capture order.
  *

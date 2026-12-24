@@ -210,7 +210,7 @@ describe('the charts of the laps', () => {
   };
 
   it('have everybody from the start', () => {
-    const { lines, laps, range } = positions(story, 'b', names, ['a'])!;
+    const { lines, laps, range } = positions(story.laps, 'b', names, ['a'])!;
 
     expect(laps).toEqual([0, 2]);
     expect(range).toEqual([1, 2]);
@@ -223,7 +223,7 @@ describe('the charts of the laps', () => {
   it('are not there before the first lap', () => {
     const start = { ...story, laps: new Map([['a', booked(1)]]) };
 
-    expect(positions(start, 'a', names, [])).toBeNull();
+    expect(positions(start.laps, 'a', names, [])).toBeNull();
     expect(lapTimes(['a'], {}, names)).toBeNull();
   });
 

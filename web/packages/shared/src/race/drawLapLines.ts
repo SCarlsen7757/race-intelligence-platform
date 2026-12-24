@@ -5,6 +5,8 @@ export interface LapLine {
   readonly name: string;
   /** The chosen driver, drawn on top of the others and stronger. */
   readonly chosen: boolean;
+  /** Stands out from a crowd, but less than the chosen one. */
+  readonly near?: boolean;
   readonly points: readonly { readonly lap: number; readonly value: number }[];
   /** The laps with a stop. */
   readonly stops: readonly number[];
@@ -43,8 +45,9 @@ export function drawLapLines(
   const floor = height - LAPS_HEIGHT;
   const x = (lap: number) => ((lap - from) / Math.max(1, to - from)) * (right - 4);
   const y = (value: number) => PADDING + ((value - top) / (bottom - top)) * (floor - 2 * PADDING);
-  // The chosen one last, so that it is on top.
-  const ordered = [...lines].sort((a, b) => Number(a.chosen) - Number(b.chosen));
+  // What matters the most last, so that it is on top.
+  const weight = ({ chosen, near = false }: LapLine) => (chosen ? 2 : near ? 1 : 0);
+  const ordered = [...lines].sort((a, b) => weight(a) - weight(b));
 
   g.save();
   g.beginPath();
@@ -60,8 +63,8 @@ export function drawLapLines(
   }
 
   g.lineJoin = 'round';
-  for (const { points, stops, chosen } of ordered) {
-    const ink = colour(chosen ? '--ink' : crowd ? '--rule' : '--reference');
+  for (const { points, stops, chosen, near = false } of ordered) {
+    const ink = colour(chosen ? '--ink' : crowd && !near ? '--rule' : '--reference');
     g.strokeStyle = ink;
     g.fillStyle = ink;
     g.lineWidth = chosen ? 2.4 : 1.4;

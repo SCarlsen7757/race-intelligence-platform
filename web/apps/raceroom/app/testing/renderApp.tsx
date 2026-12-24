@@ -11,7 +11,7 @@ import { SimContext } from '@race-intelligence/shared/sim/sim.ts';
 import { ROUTER_DEFAULTS } from '../router';
 import { RACEROOM } from '../sim';
 import { RaceRoomStore } from '../telemetry/store';
-import { COMPARE_ROUTE } from '@race-intelligence/shared/compare/CompareRoute.tsx';
+import { SESSION_ROUTE } from '@race-intelligence/shared/stored/SessionRoute.tsx';
 import { GuideView } from '@race-intelligence/shared/guide/GuideView.tsx';
 import { SessionsView } from '@race-intelligence/shared/sessions/SessionsView.tsx';
 import { RACE_ROUTE } from '@race-intelligence/shared/race/RaceView.tsx';
@@ -52,7 +52,7 @@ function buildRouteTree() {
   const storedSessionRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/sessions/$sessionId',
-    ...COMPARE_ROUTE,
+    ...SESSION_ROUTE,
   });
 
   const guideRoute = createRoute({

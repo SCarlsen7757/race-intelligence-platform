@@ -11,7 +11,13 @@
  * least. Adding one would be a sixth runtime dependency for behaviour the router already has.
  */
 
-import type { StoredLap, StoredTelemetry, StoredSessionPage, StoredSession } from './contracts';
+import type {
+  CarTiming,
+  StoredLap,
+  StoredTelemetry,
+  StoredSessionPage,
+  StoredSession,
+} from './contracts';
 import { readUrl } from './readUrl';
 
 /**
@@ -116,6 +122,11 @@ export function fetchSession(sessionId: string, signal?: AbortSignal): Promise<S
 /** Every lap of one session, in lap order. */
 export function fetchLaps(sessionId: string, signal?: AbortSignal): Promise<StoredLap[]> {
   return getJson<StoredLap[]>(`/api/v1/sessions/${sessionId}/laps`, signal);
+}
+
+/** The laps of everybody in the session. Empty when the timing was not saved. */
+export function fetchTiming(sessionId: string, signal?: AbortSignal): Promise<CarTiming[]> {
+  return getJson<CarTiming[]>(`/api/v1/sessions/${sessionId}/timing`, signal);
 }
 
 /**
