@@ -375,7 +375,8 @@ internal sealed class Race
     private void Roll(RaceCar car, double acceleration)
     {
         car.Acceleration = acceleration;
-        var speed = car.Speed = Math.Max(0, car.Speed + acceleration * Step);
+        // Below a millimetre per second it stands, or rounding would keep it rolling forever.
+        var speed = car.Speed = car.Speed + acceleration * Step is > 0.001 and var next ? next : 0;
         var before = car.Distance;
         car.Distance += speed * Step;
         // A little also burns without throttle.
