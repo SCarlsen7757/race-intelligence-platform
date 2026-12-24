@@ -9,7 +9,7 @@ namespace RaceIntelligence.Simulator.RaceRoom;
 /// </summary>
 internal sealed class CarTelemetry(Race race, RaceCar car, Guid sessionId)
 {
-    private const double FuelPerLap = 1.9;
+    public const double FuelPerLap = 1.9;
     private const double AirTemperature = 24;
     private const double WheelRadius = 0.33;
     private const double WheelBase = 2.7;
@@ -123,6 +123,7 @@ internal sealed class CarTelemetry(Race race, RaceCar car, Guid sessionId)
         var blue = !car.InPitLane && order.Any(other =>
             other.Distance - car.Distance > Circuit.Instance.Length / 2 && Behind(other) is > 0 and < 60);
         var late = race.Time / race.Seconds;
+        var window = race.PitWindowOf(car);
 
         return new RaceRoomTelemetrySample
         {
@@ -203,7 +204,7 @@ internal sealed class CarTelemetry(Race race, RaceCar car, Guid sessionId)
             DrsEquipped = 0, DrsAvailable = 0, DrsEngaged = 0,
             DrsActivationsLeft = 0, DrsActivationsUnlimited = false, DrsActivationsTotal = 0,
 
-            PitWindowStatus = (short)race.PitWindow.Status, PitWindowStart = race.PitWindow.Start, PitWindowEnd = race.PitWindow.End,
+            PitWindowStatus = (short)window.Status, PitWindowStart = window.Start, PitWindowEnd = window.End,
             PitState = (short)car.PitLane, PitAction = car.PitLane is Core.Sessions.PitLaneState.Stopped ? 6 : 0,
             PitStopsPerformed = car.Stops, PitTotalDurationSeconds = (float)_laneSeconds, PitElapsedTimeSeconds = (float)car.Stood,
 

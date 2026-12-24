@@ -19,6 +19,7 @@ internal sealed record SimulationOptions
     public int Driver { get; init; } = Race.SimulatedSlot + 1;
 
     /// <summary>What the race is reported as.</summary>
+    [EnumDataType(typeof(RaceRoomSession))]
     public RaceRoomSession Session { get; init; } = RaceRoomSession.Race;
 
     /// <summary>
@@ -27,6 +28,7 @@ internal sealed record SimulationOptions
     public DateTimeOffset? Start { get; init; }
 
     /// <summary>What the game's clock shows at the start, because no two games agree about it.</summary>
+    [Range(0, 1_000_000)]
     public double Clock { get; init; } = 60;
 
     public static SimulationOptions From(string[] args)

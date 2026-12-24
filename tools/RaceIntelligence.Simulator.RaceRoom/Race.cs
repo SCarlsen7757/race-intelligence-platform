@@ -46,6 +46,9 @@ internal sealed class RaceCar
 
     public double Place => Distance / Circuit.Instance.Length - Math.Floor(Distance / Circuit.Instance.Length);
 
+    /// <summary>One lap does not count, for the screens that must leave it out.</summary>
+    public bool LapCounts => CompletedLaps + 1 != Race.InvalidLap;
+
     public int Sector => Place < Circuit.SectorTwo ? 1 : Place < Circuit.SectorThree ? 2 : 3;
 }
 
@@ -60,6 +63,7 @@ internal sealed class Race
     public const double Step = 1 / 60.0;
     public const string FastClass = "1703";
     public const string SlowClass = "253";
+    public const int InvalidLap = 3;
 
     private const double PitEntry = 0.95;
     private const double PitExit = 0.05;
@@ -80,11 +84,15 @@ internal sealed class Race
 
     private readonly Circuit _circuit = Circuit.Instance;
     private readonly double[] _yellowUntil = [-1, -1, -1];
+    private readonly int _lost;
     private long _steps;
 
-    public Race(double seconds)
+    /// <param name="seconds">How long the race lasts.</param>
+    /// <param name="driver">The slot of the car that sends its telemetry. It never loses its connection.</param>
+    public Race(double seconds, int driver = SimulatedSlot)
     {
         Seconds = seconds;
+        _lost = driver == 8 ? 9 : 8;
         ExpectedLaps = Math.Max(2, (int)(seconds / _circuit.LapTime) + 1);
         Cars =
         [
@@ -118,26 +126,34 @@ internal sealed class Race
 
     public bool Over => Flagged && Cars.All(car => car.Retired || car.FinishedAt is not null);
 
-    /// <summary>Open for the middle third of the race.</summary>
-    public PitWindow PitWindow => new()
+    /// <summary>Open for about the middle third of the race. The game reports it for the driver's own car.</summary>
+    public PitWindow PitWindowOf(RaceCar car)
     {
-        Status = Time < Seconds / 3 || Time > Seconds * 2 / 3 ? PitWindowStatus.Closed : PitWindowStatus.Open,
-        Start = (int)(Seconds / 180),
-        End = (int)Math.Ceiling(Seconds / 90),
-        Unit = PitWindowUnit.Minutes,
-    };
+        var start = (int)(Seconds / 180);
+        var end = (int)Math.Ceiling(Seconds / 90);
+        return new PitWindow
+        {
+            Status = car.PitLane is PitLaneState.Stopped ? PitWindowStatus.Stopped
+                : car.Stops > 0 ? PitWindowStatus.Completed
+                : Time >= start * 60 && Time < end * 60 ? PitWindowStatus.Open
+                : PitWindowStatus.Closed,
+            Start = start,
+            End = end,
+            Unit = PitWindowUnit.Minutes,
+        };
+    }
 
     public IReadOnlyList<bool> Yellow => [.. _yellowUntil.Select(until => Time < until)];
 
-    /// <summary>First to last. A car that has finished keeps its place.</summary>
+    /// <summary>First to last, of those that are connected. A car that has finished keeps its place.</summary>
     public List<RaceCar> Order() =>
     [
-        .. Cars.OrderByDescending(car => car.FinishedAt is null ? car.Distance : car.CompletedLaps * _circuit.Length)
+        .. Cars.Where(car => !IsGone(car)).OrderByDescending(car => car.FinishedAt is null ? car.Distance : car.CompletedLaps * _circuit.Length)
             .ThenBy(car => car.FinishedAt ?? 0),
     ];
 
     /// <summary>Not connected for a moment, so it is missing from the timing.</summary>
-    public bool IsGone(RaceCar car) => car.Slot == 8 && Between(0.6, 25);
+    public bool IsGone(RaceCar car) => car.Slot == _lost && Between(0.6, 25);
 
     public void Advance()
     {
@@ -232,7 +248,7 @@ internal sealed class Race
         car.Splits[2] = car.PreviousLap = TimeSpan.FromSeconds(at - car.LapStartedAt);
         car.PreviousSplits = car.Splits;
         car.Splits = [null, null, null];
-        if (car.BestLap is null || car.PreviousLap < car.BestLap)
+        if (car.LapCounts && (car.BestLap is null || car.PreviousLap < car.BestLap))
         {
             car.BestLap = car.PreviousLap;
             car.BestSplits = car.PreviousSplits;

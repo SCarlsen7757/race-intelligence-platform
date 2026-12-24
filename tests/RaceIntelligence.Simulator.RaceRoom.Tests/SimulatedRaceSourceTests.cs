@@ -35,6 +35,14 @@ public sealed class SimulatedRaceSourceTests
         ((double)standings.Count / samples.Count).ShouldBe(0.1, tolerance: 0.07);
         var laps = Of<LapCompleted>(events).Select(completed => completed.Lap.LapNumber).ToList();
         laps.ShouldBe(Enumerable.Range(1, laps.Count));
+        for (var i = 0; i < events.Count; i++)
+        {
+            if (events[i].Value is LapCompleted { Lap: var lap })
+            {
+                events[i - 1].Value.ShouldBeOfType<TelemetrySampleReceived<RaceRoomReading>>()
+                    .Sample.Sample.LapNumber.ShouldBe(lap.LapNumber + 1, "the connector reports the lap after the first sample of the next");
+            }
+        }
 
         var result = standings[^1].Drivers;
         result.Select(driver => driver.Position).ShouldBe(Enumerable.Range(1, 30).Cast<int?>());
@@ -70,6 +78,18 @@ public sealed class SimulatedRaceSourceTests
         options.ShouldBe(new SimulationOptions { Minutes = 2.5, Speed = 4, Session = RaceRoomSession.Practice });
         SimulationOptions.From([]).ShouldBe(new SimulationOptions());
         Should.Throw<ValidationException>(() => SimulationOptions.From(["--driver", "31"]));
+        Should.Throw<ValidationException>(() => SimulationOptions.From(["--clock", "NaN"]));
+        Should.Throw<ValidationException>(() => SimulationOptions.From(["--session", "-1"]));
+    }
+
+    [Fact]
+    public async Task The_driver_with_the_telemetry_is_always_in_the_timing()
+    {
+        var events = await ReadAsync(new SimulationOptions { Minutes = 2, Driver = 9 });
+
+        var standings = Of<StandingsUpdated>(events).Select(updated => updated.Standings).ToList();
+        standings.ShouldAllBe(moment => moment.Drivers.Any(driver => driver.SimDriverId == moment.LocalSimDriverId));
+        standings.ShouldContain(moment => moment.Drivers.Count == 29);
     }
 
     private static List<T> Of<T>(IEnumerable<TelemetryEvent<RaceRoomReading>> events) => [.. events.Select(item => item.Value).OfType<T>()];

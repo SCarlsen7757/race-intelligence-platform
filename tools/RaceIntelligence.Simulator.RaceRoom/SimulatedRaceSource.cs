@@ -37,7 +37,7 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
     public async IAsyncEnumerable<TelemetryEvent<RaceRoomReading>> ReadAllAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        var race = new Race(options.Minutes * 60);
+        var race = new Race(options.Minutes * 60, options.Driver - 1);
         var me = race.Cars[options.Driver - 1];
         var session = Describe(me);
         var telemetry = new CarTelemetry(race, me, session.SessionId);
@@ -61,12 +61,6 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
                 telemetry.Advance();
                 // The moment that it happens in the race, which runs ahead of the clock on the wall when it is sped up.
                 var at = start + TimeSpan.FromSeconds(race.Time);
-                if (me.CompletedLaps > laps)
-                {
-                    laps = me.CompletedLaps;
-                    yield return new LapCompleted { OccurredAtUtc = at, Lap = Describe(me, session.SessionId) };
-                }
-
                 yield return new TelemetrySampleReceived<RaceRoomReading>
                 {
                     OccurredAtUtc = at,
@@ -77,6 +71,13 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
                         Clock = new SessionClock((float)race.SecondsLeft, ExtraLap: false),
                     },
                 };
+                // After the first sample of the new lap, as the connector does it.
+                if (me.CompletedLaps > laps)
+                {
+                    laps = me.CompletedLaps;
+                    yield return new LapCompleted { OccurredAtUtc = at, Lap = Describe(me, session.SessionId) };
+                }
+
                 if (race.Time >= nextStandings)
                 {
                     nextStandings += standingsInterval > TimeSpan.Zero ? standingsInterval.TotalSeconds : 0.1;
@@ -131,13 +132,13 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
         SessionId = sessionId,
         LapNumber = me.CompletedLaps,
         LapTime = me.PreviousLap,
-        // One that does not count, for the screens that must leave it out.
-        IsValid = me.CompletedLaps != 3,
+        IsValid = me.CompletedLaps != Race.InvalidLap,
+        Details = RaceRoomDetails.ToJson(new RaceRoomLapDetails((float)CarTelemetry.FuelPerLap)),
     };
 
     private SessionStandings Standings(Race race, RaceCar me, Guid sessionId, DateTimeOffset at)
     {
-        var order = race.Order().Where(car => !race.IsGone(car)).ToArray();
+        var order = race.Order().ToArray();
         var yellow = race.Yellow;
         return new SessionStandings
         {
@@ -147,7 +148,7 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
             SecondsRemaining = race.SecondsLeft,
             LocalSimDriverId = AccountOf(me),
             RaceLength = new RaceLength { DurationSeconds = race.Seconds, Unit = RaceLengthUnit.Time },
-            PitWindow = race.PitWindow,
+            PitWindow = race.PitWindowOf(me),
             Sectors =
             [
                 new TrackSector { Start = 0, Yellow = yellow[0] },
@@ -174,7 +175,7 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
         CurrentLapTime = TimeSpan.FromSeconds(race.Time - car.LapStartedAt),
         PreviousLapTime = car.PreviousLap,
         BestLapTime = car.BestLap,
-        CurrentLapValid = car.CompletedLaps != 2,
+        CurrentLapValid = car.LapCounts,
         CurrentSectorTimes = [.. car.Splits],
         PreviousSectorTimes = [.. car.PreviousSplits],
         BestSectorTimes = [.. car.BestSplits],
