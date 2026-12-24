@@ -4,7 +4,7 @@ import type { LapTrace, RecordedLap, RecordedLaps } from '../compare/simLaps';
 import { createTrack } from '../compare/track';
 import type { StoredLapSamples } from '../history/contracts';
 import { driveTestLaps, TEST_LAPS } from '../testing/testLaps';
-import { recent, RECENT_SECONDS, type Recent } from './recent';
+import { recent, RECENT_SECONDS } from './recent';
 
 const track = createTrack(2000);
 const traceOf = ({ lap, before, after }: RecordedLap): LapTrace | null =>
@@ -41,7 +41,7 @@ function at(
   driven: readonly StoredLapSamples[] = laps,
   /** The counter changes this many samples after the line, or before it. */
   late = 0,
-): Recent {
+) {
   const samples = driven.flatMap(({ lapNumber, sampleCount, channels }, lap) => {
     const count = lap === driven.length - 1 ? Math.round(sampleCount * share) : sampleCount;
     return Array.from({ length: count }, (_, i) => ({
@@ -53,7 +53,7 @@ function at(
   const list = <Key extends 'lapNumber' | 'clock' | 'place' | 'effort'>(key: Key, shift = 0) =>
     samples.map((_, i) => (samples[i - shift] ?? samples.at(-1)!)[key]).slice(from);
 
-  return recent(
+  const last = recent(
     TEST_LAPS,
     track,
     {
@@ -67,6 +67,9 @@ function at(
     },
     traceOf,
   )!;
+  const { values, reference } = last.of('effort')!;
+
+  return { time: last.time, values: { effort: values }, reference: { effort: reference } };
 }
 
 describe('the last seconds', () => {
@@ -79,7 +82,7 @@ describe('the last seconds', () => {
 
   it('are compared with the same places on the lap before, whatever the pace', () => {
     const { values, reference } = at(0.6);
-    values.effort!.forEach((value, i) => expect(reference.effort![i]).toBeCloseTo(value - 1000, 1));
+    values.effort.forEach((value, i) => expect(reference.effort[i]).toBeCloseTo(value - 1000, 1));
   });
 
   it('are compared with the lap before that one, for what was driven before the line', () => {
@@ -87,7 +90,7 @@ describe('the last seconds', () => {
     // Lap 3 began five seconds ago.
     const lap = (moment: number) => {
       const i = time.findIndex((each) => each >= moment);
-      return [values.effort![i]!, reference.effort![i]!].map((value) => Math.floor(value / 1000));
+      return [values.effort[i]!, reference.effort[i]!].map((value) => Math.floor(value / 1000));
     };
     expect(lap(-7)).toEqual([2, 1]);
     expect(lap(-3)).toEqual([3, 2]);
@@ -96,19 +99,19 @@ describe('the last seconds', () => {
   it.each([-5, 5])('are not misled by a lap counter that is %i samples off', (late) => {
     for (const share of [0.005, 0.1]) {
       const { values, reference } = at(share, laps, late);
-      values.effort!.forEach((value, i) => {
-        const other = reference.effort![i]!;
+      values.effort.forEach((value, i) => {
+        const other = reference.effort[i]!;
         if (!Number.isNaN(other)) {
           expect(other).toBeCloseTo(value - 1000, 0);
         }
       });
-      expect(reference.effort!.filter(Number.isNaN).length).toBeLessThan(15);
+      expect(reference.effort.filter(Number.isNaN).length).toBeLessThan(15);
     }
   });
 
   it('are not compared with another lap when the one before was not seen', () => {
     const { reference } = at(0.6, [laps[0]!, laps[2]!]);
-    expect(reference.effort!.every(Number.isNaN)).toBe(true);
+    expect(reference.effort.every(Number.isNaN)).toBe(true);
   });
 
   it('go on while the car stands still', () => {
@@ -123,8 +126,8 @@ describe('the last seconds', () => {
 
   it('have nothing to be compared with on the first lap', () => {
     const { values, reference } = at(0.6, laps.slice(0, 1));
-    expect(values.effort!.every(Number.isFinite)).toBe(true);
-    expect(reference.effort!.every(Number.isNaN)).toBe(true);
+    expect(values.effort.every(Number.isFinite)).toBe(true);
+    expect(reference.effort.every(Number.isNaN)).toBe(true);
   });
 
   it('do not join what is on each side of a hole', () => {
@@ -138,7 +141,7 @@ describe('the last seconds', () => {
       ),
     };
     const { time, values } = at(0.5, [...laps.slice(0, 2), holed]);
-    const hole = values.effort!.findIndex(Number.isNaN);
+    const hole = values.effort.findIndex(Number.isNaN);
     expect(hole).toBeGreaterThan(0);
     expect(time[hole + 1]! - time[hole]!).toBeGreaterThan(1);
   });

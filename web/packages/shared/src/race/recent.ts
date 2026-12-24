@@ -8,16 +8,24 @@ export const RECENT_SECONDS = 10;
 /** The lap counter and the place start again at the line, but never more samples apart than this. */
 const NEAR_LINE = 8;
 
-type Series = Readonly<Record<string, readonly number[]>>;
+export interface RecentSeries {
+  readonly values: Float64Array;
+  /** What the lap before had at the same places on the track, and not at the same moments. */
+  readonly reference: Float64Array;
+}
 
 /** The last seconds of driving. All lists are as long as `time`. */
 export interface Recent {
   /** Seconds from now, so never above zero. */
   readonly time: readonly number[];
-  readonly values: Series;
-  /** What the lap before had at the same places on the track, and not at the same moments. */
-  readonly reference: Series;
+  /**
+   * One of the series of {@link LapTrace.values}. Each is worked out when it is first asked for, because
+   * this is read with every frame and a chart shows only a few of them.
+   */
+  readonly of: (name: string) => RecentSeries | undefined;
 }
+
+const HOLE = -1;
 
 /** Reads a lap between two of its places. */
 function valueAt(values: Float32Array, place: number, step: boolean): number {
@@ -70,42 +78,60 @@ export function recent(
   );
 
   const time: number[] = [];
-  const series = [
-    ...Object.entries(lines).map((entry) => [...entry, false] as const),
-    ...Object.entries(steps).map((entry) => [...entry, true] as const),
-  ].map(([name, read, step]) => ({
-    name,
-    read,
-    step,
-    values: [] as number[],
-    reference: [] as number[],
-  }));
-
+  /** The sample at each moment, and where on which lap to find what to compare it with. */
+  const sampleAt: number[] = [];
+  const placeAt: number[] = [];
+  const lapAt: (LapTrace | null | undefined)[] = [];
   for (let i = 0; i < count; i++) {
     const at = samples.time[i]! - now;
     const last = time.at(-1);
     if (last !== undefined && at - last > MAX_GAP_SECONDS) {
       // Nothing is known here, and a line across it would say otherwise.
       time.push(last);
-      series.forEach(({ values, reference }) => {
-        values.push(Number.NaN);
-        reference.push(Number.NaN);
-      });
+      sampleAt.push(HOLE);
+      placeAt.push(Number.NaN);
+      lapAt.push(undefined);
     }
 
     time.push(at);
-    const other = references.get(lap(i) - 1);
-    const place = (fraction[i] ?? Number.NaN) * track.end;
-    for (const { name, read, step, values, reference } of series) {
-      values.push(read[i]!);
-      const known = other?.values[name];
-      reference.push(known === undefined ? Number.NaN : valueAt(known, place, step));
-    }
+    sampleAt.push(i);
+    placeAt.push((fraction[i] ?? Number.NaN) * track.end);
+    lapAt.push(references.get(lap(i) - 1));
   }
 
+  const read = (name: string): RecentSeries | undefined => {
+    const step = !(name in lines);
+    const series = lines[name] ?? steps[name];
+    if (series === undefined) {
+      return undefined;
+    }
+
+    const values = new Float64Array(time.length).fill(Number.NaN);
+    const reference = new Float64Array(time.length).fill(Number.NaN);
+    for (let at = 0; at < sampleAt.length; at++) {
+      const i = sampleAt[at]!;
+      if (i !== HOLE) {
+        values[at] = series[i]!;
+      }
+
+      const other = lapAt[at]?.values[name];
+      if (other !== undefined) {
+        reference[at] = valueAt(other, placeAt[at]!, step);
+      }
+    }
+
+    return { values, reference };
+  };
+
+  const known = new Map<string, RecentSeries | undefined>();
   return {
     time,
-    values: Object.fromEntries(series.map(({ name, values }) => [name, values])),
-    reference: Object.fromEntries(series.map(({ name, reference }) => [name, reference])),
+    of(name) {
+      if (!known.has(name)) {
+        known.set(name, read(name));
+      }
+
+      return known.get(name);
+    },
   };
 }

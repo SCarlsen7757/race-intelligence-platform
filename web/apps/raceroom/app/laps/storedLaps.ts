@@ -209,32 +209,49 @@ const ROWS: readonly TraceRow[] = [
   },
 ];
 
+/**
+ * Series that are read when they are first asked for. The last seconds are read with every frame, and
+ * then only a few of them are shown.
+ */
+function onDemand(
+  readers: Readonly<Record<string, () => Float64Array>>,
+): Readonly<Record<string, Float64Array>> {
+  const series: Record<string, Float64Array> = {};
+  for (const [name, read] of Object.entries(readers)) {
+    let known: Float64Array | undefined;
+    Object.defineProperty(series, name, { enumerable: true, get: () => (known ??= read()) });
+  }
+
+  return series;
+}
+
 /** What every lap is loaded with. */
 const READER: TraceReader = {
   channels: CHANNELS,
 
-  read: (columns, count) => ({
-    time: column(columns, 'simulationTime', count).map(positionTime),
-    recorded: {
-      time: column(columns, 'simulationTime', count),
-      gear: column(columns, 'gear', count),
-    },
-    fraction: column(columns, 'trackPositionFraction', count),
-    lines: {
-      speed: column(columns, 'speed', count, 3.6),
-      brake: column(columns, 'brake', count, 100),
-      throttle: column(columns, 'throttle', count, 100),
-      steering: column(columns, 'steering', count, 100),
-      engineSpeed: column(columns, 'engineRpm', count),
-      clutch: column(columns, 'clutch', count, 100),
-    },
-    steps: {
-      gear: engaged(column(columns, 'gear', count)),
-      sector: column(columns, 'sector', count),
-      abs: column(columns, 'absActive', count),
-      tractionControl: column(columns, 'tractionControlActive', count),
-    },
-  }),
+  read: (columns, count) => {
+    const of = (name: ChannelName, scale?: number) => () => column(columns, name, count, scale);
+
+    return {
+      time: column(columns, 'simulationTime', count).map(positionTime),
+      recorded: onDemand({ time: of('simulationTime'), gear: of('gear') }),
+      fraction: column(columns, 'trackPositionFraction', count),
+      lines: onDemand({
+        speed: of('speed', 3.6),
+        brake: of('brake', 100),
+        throttle: of('throttle', 100),
+        steering: of('steering', 100),
+        engineSpeed: of('engineRpm'),
+        clutch: of('clutch', 100),
+      }),
+      steps: onDemand({
+        gear: () => engaged(of('gear')()),
+        sector: of('sector'),
+        abs: of('absActive'),
+        tractionControl: of('tractionControlActive'),
+      }),
+    };
+  },
 };
 
 /** One of the rows, without the channels of the others. */
