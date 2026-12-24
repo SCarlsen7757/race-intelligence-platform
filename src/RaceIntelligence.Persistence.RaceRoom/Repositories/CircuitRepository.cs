@@ -7,7 +7,13 @@ public sealed class CircuitRepository(RaceRoomDbContext db) : ICircuitReader
     /// <summary>A lap has to have positions in every one of these equal parts, or some of the circuit is missing.</summary>
     private const int Parts = 20;
 
-    public async Task<DrivenLap?> FindLapWithPositionsAsync(Guid sessionId, CancellationToken ct)
+    /// <summary>
+    /// How many samples a part has to have. The lap counter can change a few samples late, and those are
+    /// from the lap beside this one.
+    /// </summary>
+    private const int LeastInPart = 5;
+
+    public async Task<DrivenLap?> FindLapWithPositionsAsync(Guid sessionId, int mostSamples, CancellationToken ct)
     {
         var layout = await db.Sessions
             .Where(session => session.Id == sessionId)
@@ -37,7 +43,7 @@ public sealed class CircuitRepository(RaceRoomDbContext db) : ICircuitReader
         // One at a time, because it reads every sample of a lap and the first one is nearly always whole.
         foreach (var lap in laps)
         {
-            if (await IsWholeAsync(lap, ct).ConfigureAwait(false))
+            if (await IsWholeAsync(lap, mostSamples, ct).ConfigureAwait(false))
             {
                 return lap;
             }
@@ -46,13 +52,17 @@ public sealed class CircuitRepository(RaceRoomDbContext db) : ICircuitReader
         return null;
     }
 
-    private async Task<bool> IsWholeAsync(DrivenLap lap, CancellationToken ct) =>
-        await db.TelemetrySamples
-            .Where(sample => sample.SessionId == lap.SessionId && sample.LapNumber == lap.LapNumber)
-            .Where(sample => sample.WorldPositionX != null
+    private async Task<bool> IsWholeAsync(DrivenLap lap, int mostSamples, CancellationToken ct)
+    {
+        var samples = db.TelemetrySamples
+            .Where(sample => sample.SessionId == lap.SessionId && sample.LapNumber == lap.LapNumber);
+        var parts = await samples
+            .Where(sample => sample.WorldPositionX != null && sample.WorldPositionZ != null
                 && sample.TrackPositionFraction >= 0 && sample.TrackPositionFraction < 1)
-            .Select(sample => Math.Floor((double)sample.TrackPositionFraction!.Value * Parts))
-            .Distinct()
-            .CountAsync(ct)
-            .ConfigureAwait(false) == Parts;
+            .GroupBy(sample => Math.Floor((double)sample.TrackPositionFraction!.Value * Parts))
+            .CountAsync(part => part.Count() >= LeastInPart, ct)
+            .ConfigureAwait(false);
+
+        return parts == Parts && await samples.CountAsync(ct).ConfigureAwait(false) <= mostSamples;
+    }
 }

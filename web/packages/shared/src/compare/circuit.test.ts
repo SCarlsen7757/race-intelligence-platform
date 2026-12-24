@@ -76,6 +76,16 @@ describe('a circuit', () => {
     expect(closestTo(square, [Number.NaN, 9], [0, 40])).toBeNull();
   });
 
+  it('is not known where one of its two values is missing', () => {
+    const cut = { x: square.x, y: square.y.map((up, at) => (at === 5 ? Number.NaN : up)) };
+    expect(placedIn(cut, 200, 200, 10)!.x[5]).toBeNaN();
+  });
+
+  it('ends on the line, also when its start was not recorded', () => {
+    const late = { x: square.x.map((x, at) => (at < 3 ? Number.NaN : x)), y: square.y };
+    expect(closestTo(late, [0, 0], [0, 40])).toEqual({ at: 40, distance: 0 });
+  });
+
   it('goes on over the line, but what is marked does not', () => {
     expect(closestTo(square, [4, 0], [-8, 8])).toEqual({ at: -4, distance: 0 });
     expect(closestTo(square, [0, 3], [36, 46])).toEqual({ at: 43, distance: 0 });
@@ -128,6 +138,15 @@ describe('the colours', () => {
       [[0, 2], 0.2],
       [[2, 3], 1],
     ]);
+  });
+
+  it('are not there where nothing was recorded, also when the rest is all the same', () => {
+    const colour = { id: 'speed', name: 'Speed', rows: ['speed'] };
+    const parts = (speed: number[]) =>
+      strokesOfRows({ rows }, colour, lap({ speed })).map(({ part }) => part);
+
+    expect(parts([Number.NaN, 4, 4, Number.NaN])).toEqual([[1, 3]]);
+    expect(parts([Number.NaN, Number.NaN, Number.NaN])).toEqual([]);
   });
 
   it('of two pedals are only where they are pressed, the first one wider', () => {

@@ -1,5 +1,6 @@
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
+using RaceIntelligence.Read.Api.Features.GetLapTelemetry;
 
 namespace RaceIntelligence.Read.RaceRoom.Features.FindMapLap;
 
@@ -19,7 +20,9 @@ internal static class FindMapLapEndpoint
         ICircuitReader circuits,
         CancellationToken ct) =>
         await sessions.ExistsAsync(id, ct).ConfigureAwait(false)
-            ? Results.Ok(new MapLapResponse(await circuits.FindLapWithPositionsAsync(id, ct).ConfigureAwait(false)))
+            ? Results.Ok(new MapLapResponse(await circuits
+                .FindLapWithPositionsAsync(id, TelemetryLimits.MaxSamplesPerLap, ct)
+                .ConfigureAwait(false)))
             : Results.Problem(
                 statusCode: StatusCodes.Status404NotFound,
                 title: "Session not found",

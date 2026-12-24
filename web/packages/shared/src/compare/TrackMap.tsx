@@ -241,6 +241,8 @@ function usePointer({
   'track' | 'outline' | 'losses' | 'cursor' | 'onPart' | 'onPartDone' | 'onLoss'
 >) {
   const drag = useRef<{
+    /** Another finger does nothing. */
+    readonly pointer: number;
     readonly anchor: number;
     readonly pressed: readonly [number, number];
     /** Goes on below zero or past the end when the pointer goes over the line. */
@@ -265,6 +267,8 @@ function usePointer({
     const closest = find(event, whole);
     return closest !== null && closest.distance <= CLOSE ? closest.at : null;
   };
+  const isOther = ({ pointerId }: PointerEvent) =>
+    drag.current !== null && drag.current.pointer !== pointerId;
   const stop = () => {
     const wasMoved = drag.current?.moved === true;
     drag.current = null;
@@ -276,14 +280,23 @@ function usePointer({
 
   return {
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
-      const at = event.button === 0 ? onTrack(event) : null;
+      const at = event.button === 0 && drag.current === null ? onTrack(event) : null;
       if (at !== null) {
-        drag.current = { anchor: at, pressed: pointOf(event), last: at, moved: false };
+        drag.current = {
+          pointer: event.pointerId,
+          anchor: at,
+          pressed: pointOf(event),
+          last: at,
+          moved: false,
+        };
         event.currentTarget.setPointerCapture(event.pointerId);
       }
     },
     onPointerMove: (event: PointerEvent<HTMLElement>) => {
       const { current } = drag;
+      if (isOther(event)) {
+        return;
+      }
       if (current === null) {
         cursor.set(onTrack(event));
         return;
@@ -305,7 +318,11 @@ function usePointer({
         onPart(next);
       }
     },
-    onPointerUp: () => {
+    onPointerUp: (event: PointerEvent<HTMLElement>) => {
+      if (isOther(event)) {
+        return;
+      }
+
       const at = drag.current?.anchor;
       if (at === undefined || stop()) {
         return;
@@ -317,7 +334,11 @@ function usePointer({
         onLoss(hit);
       }
     },
-    onPointerCancel: stop,
+    onPointerCancel: (event: PointerEvent<HTMLElement>) => {
+      if (!isOther(event)) {
+        stop();
+      }
+    },
     onPointerLeave: (event: PointerEvent<HTMLElement>) => {
       // A finger that is lifted has also left, and its cursor is still wanted.
       if (drag.current === null && event.pointerType === 'mouse') {
