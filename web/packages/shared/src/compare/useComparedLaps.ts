@@ -9,9 +9,10 @@ import {
   type LapEntry,
 } from './comparison';
 import { cornerCandidates } from './cornerTimes';
+import { LapLoader } from './LapLoader';
 import type { StoredSessionData } from './storedSession';
-import { createTrack } from './track';
-import { useLapTraces } from './useLapTraces';
+import { createTrack, type Track } from './track';
+import { useLapTraces, useLoader } from './useLapTraces';
 import { useReferenceSession } from './useOtherSessions';
 
 const NO_LAPS: readonly number[] = [];
@@ -21,20 +22,39 @@ const lapWithNumber = (laps: readonly LapEntry[], number: number | undefined): L
 
 export type ComparedLaps = ReturnType<typeof useComparedLaps>;
 
+export interface OwnLaps {
+  readonly track: Track;
+  readonly loader: LapLoader;
+}
+
+/**
+ * What has been loaded of the session's own laps. For the page to keep, so that they are still there
+ * after a visit to a tab that does not show them. Nothing is loaded before somebody wants a lap.
+ */
+export function useOwnLaps({ session, sampledLapNumbers }: StoredSessionData): OwnLaps {
+  const sim = useSim();
+  const { sessionId, layoutLengthMeters } = session;
+
+  return useMemo(() => {
+    const track = createTrack(layoutLengthMeters);
+    return {
+      track,
+      loader: new LapLoader(sessionId, sampledLapNumbers, sim.laps, track, 'every'),
+    };
+  }, [sessionId, layoutLengthMeters, sampledLapNumbers, sim]);
+}
+
 /**
  * The laps of a session and the two of them that the address is about, with their traces. With
  * `onlyCorners` just the lap that the corners are those of is loaded.
  */
 export function useComparedLaps(
   { session, laps, sampledLapNumbers }: StoredSessionData,
+  { track, loader }: OwnLaps,
   search: CompareSearch,
   onlyCorners: boolean,
 ) {
   const sim = useSim();
-  const track = useMemo(
-    () => createTrack(session.layoutLengthMeters),
-    [session.layoutLengthMeters],
-  );
   const entries = useMemo(() => lapEntries(laps, sampledLapNumbers), [laps, sampledLapNumbers]);
   const lap = lapWithNumber(entries, search.lap) ?? defaultLap(entries);
 
@@ -50,12 +70,7 @@ export function useComparedLaps(
       : defaultReference(entries, lap);
 
   const candidates = useMemo(() => cornerCandidates(entries), [entries]);
-  const own = useLapTraces({
-    sessionId: session.sessionId,
-    recorded: sampledLapNumbers,
-    sim: sim.laps,
-    track,
-    extent: 'every',
+  const own = useLoader(loader, {
     lap: lap?.number,
     reference: isOther ? undefined : reference?.number,
     firstOf: onlyCorners ? candidates : undefined,

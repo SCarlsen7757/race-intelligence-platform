@@ -5,7 +5,12 @@ import { CornerView } from '../compare/CornerView';
 import { sampledCharts } from '../compare/sampledCharts';
 import { SampledView } from '../compare/SampledView';
 import type { StoredSessionData } from '../compare/storedSession';
-import { useComparedLaps, type ComparedLaps } from '../compare/useComparedLaps';
+import {
+  useComparedLaps,
+  useOwnLaps,
+  type ComparedLaps,
+  type OwnLaps,
+} from '../compare/useComparedLaps';
 import type { CarTiming } from '../history/contracts';
 import { chartsFor } from '../layout/catalogue';
 import { LayoutView } from '../layout/LayoutView';
@@ -86,6 +91,7 @@ export function SessionView(props: SessionViewProps) {
   const corners = layout.tab.id === CORNERS_TAB.id;
   const sampled = [HISTOGRAMS, SCATTER].includes(layout.tab.id);
   const comparing = corners || sampled || layout.tab.id === LAPS_TAB.id;
+  const own = useOwnLaps(props);
   const { cars, retry } = useStoredTiming(session.sessionId, !comparing && !ofSim);
 
   const lap = chosenLap(sampledLapNumbers, laps, search.lap);
@@ -146,7 +152,7 @@ export function SessionView(props: SessionViewProps) {
       {(comparing || ofSim) && lap === null ? (
         <p className="compare__state">No telemetry stored</p>
       ) : comparing ? (
-        <OwnLaps {...props} onlyCorners={sampled}>
+        <Compared {...props} own={own} onlyCorners={sampled}>
           {(compared) =>
             corners ? (
               <CornerView
@@ -176,7 +182,7 @@ export function SessionView(props: SessionViewProps) {
               />
             )
           }
-        </OwnLaps>
+        </Compared>
       ) : ofSim ? (
         <sim.stored.Frame data={props} lap={lap!} onLap={onLap}>
           <LayoutView
@@ -247,16 +253,18 @@ function LapChooser({
   );
 }
 
-/** The laps of the driver. They are loaded once for all the tabs that are about them. */
-function OwnLaps({
+/** The laps that are compared. They are only loaded while a tab is about them. */
+function Compared({
   children,
+  own,
   onlyCorners,
   ...props
 }: SessionViewProps & {
+  own: OwnLaps;
   onlyCorners: boolean;
   children: (compared: ComparedLaps) => ReactNode;
 }) {
-  return children(useComparedLaps(props, props.search, onlyCorners));
+  return children(useComparedLaps(props, own, props.search, onlyCorners));
 }
 
 /** What the charts share, whoever is chosen. */
