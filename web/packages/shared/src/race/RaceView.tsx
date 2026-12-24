@@ -138,7 +138,10 @@ function Room({ roomId }: { roomId: string }) {
     );
   }
 
-  const closed = room !== null && open === null;
+  // The hub keeps a session for a moment after its last message.
+  const ended = replay?.state === 'Ended' || replay?.state === 'Failed';
+  const closed = ended || (room !== null && open === null);
+  const closedText = room?.isReplay === true ? 'Replay ended' : 'Session closed';
   const isRace = room !== null && room.sessionType === sim.raceSessionType;
   const end = isRace ? raceEnd(session?.raceLength, store.raceClock()) : null;
 
@@ -157,15 +160,7 @@ function Room({ roomId }: { roomId: string }) {
       }
       guide="race"
       live
-      stopped={
-        closed
-          ? room.isReplay
-            ? 'Replay ended'
-            : 'Session closed'
-          : silent
-            ? 'No new timing'
-            : null
-      }
+      stopped={closed ? closedText : silent ? 'No new timing' : null}
       links={
         <>
           {replay !== null && !closed && <ReplayControls status={replay} onChange={changeReplay} />}

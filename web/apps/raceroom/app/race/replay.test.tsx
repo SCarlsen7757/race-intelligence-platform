@@ -96,10 +96,12 @@ describe('a replay', () => {
   it('says when it has ended, and leads back to the laps', async () => {
     await renderApp(`/rooms/${ROOM}`);
     await deliver(rooms(ROOM));
-    await deliver(rooms());
+    playing = status({ state: 'Ended' });
+    await pass(2100);
 
     expect(screen.getByText('Replay ended')).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+    await deliver(rooms());
     expect(screen.getByRole('link', { name: 'Laps' }).getAttribute('href')).toBe(
       `/sessions/${SESSION}`,
     );
