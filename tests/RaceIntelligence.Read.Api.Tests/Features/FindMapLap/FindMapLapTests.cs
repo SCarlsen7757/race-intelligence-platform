@@ -13,7 +13,7 @@ public sealed class FindMapLapTests(ReadAppFixture fixture)
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync();
-        await seed.TelemetryAsync(id, lapNumber: 4, count: 200, hasPositions: true);
+        await seed.TelemetryAsync(id, lapNumber: 4, count: 400, hasPositions: true);
         await seed.LapAsync(id, 4);
 
         var answer = await fixture.ReadClient.GetStringAsync($"/api/v1/sessions/{id}/map-lap");

@@ -59,7 +59,7 @@ public sealed class MapLapTests(PostgresFixture fixture)
         await using var db = fixture.CreateContext();
         var id = await DriveAsync(db, null, true, from: 0.06f, (1, 80, true));
         await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(id,
-            [.. Enumerable.Range(0, 3).Select(i => Reading(id, 1, 1000 + i, 0.001f * i, hasPositions: true))]);
+            [.. Enumerable.Range(0, 10).Select(i => Reading(id, 1, 1000 + i, 0.001f * i, hasPositions: true))]);
 
         (await FindAsync(db, id)).ShouldBeNull();
     }
@@ -90,7 +90,7 @@ public sealed class MapLapTests(PostgresFixture fixture)
     }
 
     /// <summary>Of a whole lap.</summary>
-    private const int Samples = 200;
+    private const int Samples = 400;
 
     private static Task<DrivenLap?> FindAsync(RaceRoomDbContext db, Guid id, int mostSamples = Samples) =>
         new CircuitRepository(db).FindLapWithPositionsAsync(id, mostSamples, TestContext.Current.CancellationToken);

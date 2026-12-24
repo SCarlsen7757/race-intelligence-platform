@@ -77,8 +77,14 @@ describe('a circuit', () => {
   });
 
   it('is not known where one of its two values is missing', () => {
-    const cut = { x: square.x, y: square.y.map((up, at) => (at === 5 ? Number.NaN : up)) };
-    expect(placedIn(cut, 200, 200, 10)!.x[5]).toBeNaN();
+    const cut = {
+      x: square.x.map((across, at) => (at === 5 ? 1000 : across)),
+      y: square.y.map((up, at) => (at === 5 ? Number.NaN : up)),
+    };
+    const placed = placedIn(cut, 220, 120, 10)!;
+    expect(placed.x[5]).toBeNaN();
+    expect([placed.x[20], placed.y[20]]).toEqual([160, 10]);
+    expect(shapeOf(cut)).toBeCloseTo(1);
   });
 
   it('ends on the line, also when its start was not recorded', () => {
