@@ -1,4 +1,4 @@
-import { redirect, useLoaderData, useNavigate, useSearch } from '@tanstack/react-router';
+import { redirect, useLoaderData, useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { useCallback } from 'react';
 import { parseCompareSearch, withChange } from '../compare/comparison';
 import { loadDriver, recorderOf, type StoredSessionData } from '../compare/storedSession';
@@ -18,6 +18,7 @@ function SessionRoute() {
   const data = useLoaderData({ strict: false, select: (loaded) => loaded as StoredSessionData });
   const search = useSearch({ strict: false, select: (found) => found as SessionSearch });
   const navigate = useNavigate();
+  const router = useRouter();
   const onSearch = useCallback(
     (change: SessionChange) =>
       void navigate({
@@ -29,8 +30,26 @@ function SessionRoute() {
     [navigate],
   );
 
+  const onMoved = useCallback(
+    (recordingId: string) =>
+      navigate({
+        to: '/sessions/$sessionId',
+        params: { sessionId: recordingId },
+        search: (search: SessionSearch) => search,
+        replace: true,
+        // It can be the address that is here already, which only leads there when it is loaded again.
+      }).then(() => router.invalidate()),
+    [navigate, router],
+  );
+
   return (
-    <SessionView key={data.session.sessionId} data={data} search={search} onSearch={onSearch} />
+    <SessionView
+      key={data.session.sessionId}
+      data={data}
+      search={search}
+      onSearch={onSearch}
+      onMoved={onMoved}
+    />
   );
 }
 
@@ -59,7 +78,7 @@ async function load({
 
   // Of a recording, or of a session that has become part of this one. The cars had other numbers there.
   if (id.toLowerCase() !== sessionId) {
-    return show(recorderOf(session, id.toLowerCase()));
+    return show(recorderOf(session, id));
   }
 
   const drivers = driversOf(session);

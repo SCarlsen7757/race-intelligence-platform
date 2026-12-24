@@ -98,7 +98,7 @@ export function LapPicker(props: LapPickerProps) {
                 )
                 .map((other) => (
                   <option key={other.id} value={other.id}>
-                    {label(other)}, {formatLapTime(other.driver.bestLapMs)}
+                    {label(other)}, {formatLapTime(other.bestLapMs)}
                   </option>
                 ))}
             </optgroup>

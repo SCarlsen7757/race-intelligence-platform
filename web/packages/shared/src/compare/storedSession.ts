@@ -80,5 +80,7 @@ export async function loadRecorder(
 
 /** Whose recording it is. The id of a session is also that of its first recording. */
 export const recorderOf = ({ recordings }: StoredSession, recordingId: string): number =>
-  (recordings.find((recording) => recording.recordingId === recordingId) ?? recordings[0]!)
-    .entryNumber;
+  (
+    recordings.find((recording) => recording.recordingId === recordingId.toLowerCase()) ??
+    recordings[0]!
+  ).entryNumber;

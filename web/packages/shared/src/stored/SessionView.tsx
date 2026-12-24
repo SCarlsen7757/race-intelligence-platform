@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { CompareView } from '../compare/CompareView';
 import type { CompareChange, CompareSearch } from '../compare/comparison';
 import { CornerView } from '../compare/CornerView';
@@ -37,7 +37,10 @@ export interface SessionSearch extends CompareSearch, TabSearch {
   readonly driver?: number;
 }
 
-export type SessionChange = CompareChange & { readonly driver?: number; readonly tab?: string };
+export type SessionChange = CompareChange & {
+  readonly driver?: number | undefined;
+  readonly tab?: string;
+};
 
 /** The laps in the address are those of the driver before. */
 const NO_LAPS: SessionChange = { lap: undefined, ref: undefined, refSession: undefined };
@@ -47,6 +50,8 @@ interface SessionViewProps {
   search: SessionSearch;
   /** Changes the address, so that a link shows what is on screen. What is undefined is taken out. */
   onSearch: (change: SessionChange) => void;
+  /** The session has become part of another one, where the driver of this recording has another number. */
+  onMoved: (recordingId: string) => Promise<void>;
 }
 
 /** The comparison of laps. Each is a page of its own, and not made of charts that can be moved. */
@@ -75,7 +80,7 @@ function readyTabs({ laps, stored }: SimDefinition, isRace: boolean): readonly R
 }
 
 /** One stored session: the laps of a driver against each other, and how it went for everybody. */
-export function SessionView({ data, search, onSearch }: SessionViewProps) {
+export function SessionView({ data, search, onSearch, onMoved }: SessionViewProps) {
   const sim = useSim();
   const { session, entryNumber, driver, laps, sampledLapNumbers } = data;
   const isRace = session.sessionType === sim.raceSessionType;
@@ -98,7 +103,7 @@ export function SessionView({ data, search, onSearch }: SessionViewProps) {
   const sampled = [HISTOGRAMS, SCATTER].includes(layout.tab.id);
   const comparing = corners || sampled || layout.tab.id === LAPS_TAB.id;
   const own = useOwnLaps(data);
-  const { cars, retry } = useStoredTiming(session.sessionId);
+  const { cars, reload } = useStoredTiming(session.sessionId);
 
   const lap = chosenLap(sampledLapNumbers, laps, search.lap);
   const onLap = useCallback(
@@ -131,6 +136,24 @@ export function SessionView({ data, search, onSearch }: SessionViewProps) {
       ),
     [entryNumber, driver, laps, isRace],
   );
+  useEffect(() => {
+    if (cars === null || cars === 'failed') {
+      return;
+    }
+
+    const recordingId = driver?.recordings[0]!.recordingId;
+    if (recordingId === undefined) {
+      // Somebody who is not in the session leaves nothing to show.
+      if (search.driver !== undefined && !cars.some((car) => car.entryNumber === entryNumber)) {
+        onSearch({ driver: undefined });
+      }
+    } else if (
+      cars.some((car) => car.recordingIds.includes(recordingId) && car.entryNumber !== entryNumber)
+    ) {
+      // Either of the two can be the older one. Not at the same time, or each could interrupt the other.
+      void onMoved(recordingId).then(reload);
+    }
+  }, [cars, driver, entryNumber, search.driver, onSearch, onMoved, reload]);
   const known = everybody ?? (cars === null || cars === 'failed' ? null : alone);
   const selected = String(entryNumber);
   // Those who sent data are known at once.
@@ -246,7 +269,7 @@ export function SessionView({ data, search, onSearch }: SessionViewProps) {
           {cars === 'failed' ? (
             <>
               <p>The timing could not be loaded.</p>
-              <button type="button" className="button" onClick={retry}>
+              <button type="button" className="button" onClick={reload}>
                 Try again
               </button>
             </>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { fetchSessions } from '../history/client';
 import type { StoredSession } from '../history/contracts';
 import { driversOf, type StoredDriver } from '../history/drivers';
+import { least } from '../race/least';
 import { lapEntries, type LapEntry } from './comparison';
 import { loadRecorder, type StoredSessionData } from './storedSession';
 
@@ -14,6 +15,8 @@ export interface OtherDriver {
   readonly id: string;
   readonly session: StoredSession;
   readonly driver: StoredDriver;
+  /** The fastest valid lap in a recording with telemetry. */
+  readonly bestLapMs: number;
 }
 
 /** Everybody else on the same layout who has a lap to compare with. Null when they cannot be read. */
@@ -35,12 +38,17 @@ export function useOtherSessions({
           sessions.flatMap((session) =>
             driversOf(session)
               .filter(
-                (driver) =>
-                  (session.sessionId !== sessionId || driver.entryNumber !== entryNumber) &&
-                  driver.bestLapMs !== null &&
-                  driver.sampleCount > 0,
+                (driver) => session.sessionId !== sessionId || driver.entryNumber !== entryNumber,
               )
-              .map((driver) => ({ id: driver.recordings[0]!.recordingId, session, driver })),
+              .flatMap((driver) => {
+                const bestLapMs = least(
+                  ...driver.recordings
+                    .filter(({ sampleCount }) => sampleCount > 0)
+                    .map((recording) => recording.bestLapMs),
+                );
+                const id = driver.recordings[0]!.recordingId;
+                return bestLapMs === null ? [] : [{ id, session, driver, bestLapMs }];
+              }),
           ),
         ),
       () => {

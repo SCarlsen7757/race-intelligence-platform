@@ -66,13 +66,16 @@ const DRIVEN = drive(
 );
 
 let requests: string[];
+/** What the read service says of the session and its timing. */
+let session: object;
+let everybody: readonly CarTiming[];
 
 function answer(path: string, query: URLSearchParams): unknown {
   if (path.endsWith('/timing')) {
-    return TIMING;
+    return everybody;
   }
   if (path.startsWith('/api/v1/sessions/')) {
-    return SESSION;
+    return session;
   }
 
   const [, id, rest] = /recordings\/([^/]+)\/(.*)$/.exec(path)!;
@@ -113,6 +116,8 @@ describe('a session that several drivers recorded', () => {
     vi.stubGlobal('innerWidth', 1920);
     localStorage.clear();
     requests = [];
+    session = SESSION;
+    everybody = TIMING;
     vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
       const url = new URL(input as string);
       requests.push(url.pathname + url.search);
@@ -206,6 +211,51 @@ describe('a session that several drivers recorded', () => {
     await choose('0');
     await waitFor(() => expect(lapNames()).toEqual([1, 2, 3]));
     expect((await fuel()).getByText('47.5')).toBeDefined();
+  });
+
+  it('stays with the driver when the session becomes part of another one meanwhile', async () => {
+    // Bo was alone in it when the page began to load, and the timing already knows better.
+    session = { ...SESSION, sessionId: BO, recordings: [recording(BO, 0, 'Bo')] };
+    vi.mocked(fetch).mockImplementation((input) => {
+      const url = new URL(input as string);
+      const body = answer(url.pathname, url.searchParams);
+      if (url.pathname.endsWith('/timing')) {
+        session = SESSION;
+      }
+      return Promise.resolve(Response.json(body));
+    });
+    const { router } = await renderApp(`/sessions/${BO}?tab=race`);
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/sessions/${ANNA}`));
+    expect(router.state.location.search).toEqual({ tab: 'race', driver: 3 });
+    expect(driver().selectedOptions[0]!.textContent).toBe('Bo');
+  });
+
+  it('loads the timing again when that is older than the session', async () => {
+    everybody = [timing(0, 'Bo', [BO, BO_AGAIN]), timing(1, 'Anna', [ANNA])];
+    vi.mocked(fetch).mockImplementation((input) => {
+      const url = new URL(input as string);
+      requests.push(url.pathname);
+      const body = answer(url.pathname, url.searchParams);
+      if (url.pathname.endsWith('/timing')) {
+        everybody = TIMING;
+      }
+      return Promise.resolve(Response.json(body));
+    });
+    const { router } = await renderApp(`/sessions/${ANNA}?tab=race&driver=3`);
+
+    const result = within(await screen.findByRole('region', { name: 'Result' }));
+    await waitFor(() => expect(result.getByText('Carl')).toBeDefined());
+    expect(router.state.location.search).toEqual({ tab: 'race', driver: 3 });
+    expect(driver().selectedOptions[0]!.textContent).toBe('Bo');
+    expect(count('/timing')).toBe(2);
+  });
+
+  it('shows somebody who is there when the address names nobody of the session', async () => {
+    const { router } = await renderApp(`/sessions/${ANNA}?tab=race&driver=999`);
+
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: 'race', driver: 0 }));
+    expect(driver().selectedOptions[0]!.textContent).toBe('Anna');
   });
 
   it('has the laps of a driver without telemetry, and says that there is none', async () => {
