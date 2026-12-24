@@ -39,7 +39,7 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
     private double _yawAcceleration;
     private double _throttle;
     private double _brakePedal;
-    private double _fuel = car.Model.Power * car.Ideal.Seconds * 0.66 / JoulesPerLitre * (car.StopAfterLap + 2);
+    private double _fuel = Math.Min(car.Model.Tank, car.Model.Power * car.Ideal.Seconds * 0.66 / JoulesPerLitre * (car.StopAfterLap + 2));
     private double _charge = 0.7 * (car.Model.Battery ?? 0);
     private double _engine = 70;
     private double _oil = 82;
@@ -125,7 +125,7 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
             _fuel += _fuelPerLap * Math.Max(0, race.ExpectedLaps - car.CompletedLaps - 1);
         }
 
-        _fuel = Math.Max(1, _fuel);
+        _fuel = Math.Clamp(_fuel, 1, _model.Tank);
         if (_model.Battery is { } battery)
         {
             // It is filled while braking, and empties on the straights until little is left.
@@ -220,7 +220,7 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
             EngineMapSetting = 2, EngineBrakeSetting = 1,
             // Not reported for a car that has none.
             BatteryStateOfChargePercent = _model.Battery is { } battery ? (float)(_charge / battery * 100) : null,
-            VirtualEnergyLeftMj = EnergyIn(_fuel), VirtualEnergyCapacityMj = EnergyIn(90), VirtualEnergyPerLapMj = EnergyIn(MostBurntInALap),
+            VirtualEnergyLeftMj = EnergyIn(_fuel), VirtualEnergyCapacityMj = EnergyIn(_model.Tank), VirtualEnergyPerLapMj = EnergyIn(MostBurntInALap),
 
             AbsSetting = _model.HasAbs ? (short)4 : null, AbsActive = _model.HasAbs ? _brakePedal > 0.93 && speed > 12 : null,
             TractionControlSetting = 4, TractionControlActive = _throttle > 0.93 && speed < 28 && Math.Abs(_side) > 4,

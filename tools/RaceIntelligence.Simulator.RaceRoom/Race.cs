@@ -127,7 +127,7 @@ internal sealed class Race
     /// <summary>The leader has crossed the line after the time ran out, so every car now finishes its lap.</summary>
     public bool Flagged { get; private set; }
 
-    public bool Over => Flagged && Cars.All(car => car.Retired || car.FinishedAt is not null);
+    public bool Over => Cars.All(car => car.Retired || car.FinishedAt is not null);
 
     /// <summary>Open for about the middle third of the race. The game reports it for the driver's own car.</summary>
     public PitWindow PitWindowOf(RaceCar car)

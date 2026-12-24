@@ -252,6 +252,25 @@ public sealed class RaceTests
     }
 
     [Fact]
+    public void A_race_ends_when_nobody_is_left_in_it()
+    {
+        var race = Drive(new Race(RacePlan.Demo(300, FieldOf("LMGT3=1")) with { Incidents = [new Incident(0, IncidentKind.Retirement, 60, 14)] }));
+
+        race.Over.ShouldBeTrue();
+        race.Time.ShouldBeLessThan(80);
+    }
+
+    [Fact]
+    public void Nobody_has_more_fuel_than_fits_in_the_car()
+    {
+        var race = new Race(RacePlan.Demo(14400, FieldOf("Hypercar=1")));
+        var sample = new CarTelemetry(race, race.Cars[0]).ToSample(Guid.Empty, DateTimeOffset.UnixEpoch, 0);
+
+        sample.FuelLeft.ShouldBe(90);
+        sample.VirtualEnergyLeftMj!.Value.ShouldBeLessThanOrEqualTo(sample.VirtualEnergyCapacityMj!.Value);
+    }
+
+    [Fact]
     public void A_place_is_left_when_the_car_goes_on_and_those_before_it_were_passed_earlier()
     {
         var passings = new Passings();

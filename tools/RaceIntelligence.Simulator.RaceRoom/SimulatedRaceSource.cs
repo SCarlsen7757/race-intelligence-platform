@@ -39,16 +39,18 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
         var start = session.StartedAtUtc;
         var origin = start;
         // Somebody who joins later has not seen what happened before.
-        while (race.Time < Due() && !race.Over && Due() < race.Seconds + LongestLastLap)
+        var over = Due() > race.Seconds + LongestLastLap;
+        while (!over && race.Time < Due())
         {
             cancellationToken.ThrowIfCancellationRequested();
             race.Advance();
             telemetry.Advance();
+            over = race.Over;
         }
 
-        if (race.Time < Due())
+        if (over)
         {
-            // It is over, so this drives it once more.
+            // Nobody can join it any more, so this drives it once more.
             (race, me, telemetry) = Grid();
             origin = clock.GetUtcNow();
         }

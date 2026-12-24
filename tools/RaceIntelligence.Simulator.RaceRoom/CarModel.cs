@@ -40,6 +40,9 @@ internal sealed record CarModel
     public required double FrontHeight { get; init; }
     public required double RearHeight { get; init; }
 
+    /// <summary>Litres.</summary>
+    public required double Tank { get; init; }
+
     /// <summary>Megajoules in a full battery. Null for a car without one.</summary>
     public double? Battery { get; init; }
     public required bool HasAbs { get; init; }
@@ -87,6 +90,7 @@ internal sealed record CarClass(string Name, string Id, IReadOnlyList<CarModel> 
         RearHeight = 0.098,
         HasAbs = false,
         TyreStrain = 0.72,
+        Tank = 75,
         BrakeOptimum = 620,
     };
 
@@ -103,6 +107,7 @@ internal sealed record CarClass(string Name, string Id, IReadOnlyList<CarModel> 
         MaxRpm = 8300,
         WheelBase = 3.1,
         SpringRate = 250_000,
+        Tank = 90,
         Battery = 4,
         BrakeOptimum = 640,
     };
@@ -125,6 +130,7 @@ internal sealed record CarClass(string Name, string Id, IReadOnlyList<CarModel> 
         RearHeight = 0.115,
         HasAbs = true,
         TyreStrain = 1,
+        Tank = 110,
         BrakeOptimum = 550,
     };
 
