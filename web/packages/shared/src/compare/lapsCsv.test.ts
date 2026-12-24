@@ -75,12 +75,12 @@ it('keeps samples from places that are not known', () => {
 });
 
 it('leaves out a sample from an unknown place on the lap before', () => {
-  const place = [0.998, null, 0.999, 0.001];
+  const place = [null, 0.999, 0.001, 0.002];
   const csv = lapsCsv(createTrack(2000), content, [
     { sessionStart: '', samples: { ...samples, channels: { ...samples.channels, place } } },
   ]);
 
-  expect(lines(csv).slice(1)).toEqual([',3,0,2,1.08,,', '']);
+  expect(lines(csv).slice(1)).toEqual([',3,0,2,,-1,', ',3,0.02,4,1.08,,', '']);
 });
 
 it('says the place in percent when nobody knows how long the track is', () => {
