@@ -47,6 +47,11 @@ if (args is [ResetPasswordCommand.Name, var userName])
     return await ResetPasswordCommand.RunAsync(app.Services, userName, Console.Out);
 }
 
+if (args is [KnownKey.CommandName, var driver])
+{
+    return await KnownKey.RunAsync(app.Services, driver, Console.Out);
+}
+
 app.UseSerilogRequestLogging();
 
 app.MapDefaultEndpoints();
@@ -58,7 +63,7 @@ if (app.Environment.IsDevelopment())
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
     await db.Database.MigrateAsync();
-    await DevelopmentCollector.CreateAsync(scope.ServiceProvider, app.Configuration);
+    await KnownKey.AddAsync(scope.ServiceProvider, "Development");
 }
 
 app.UsePortal();

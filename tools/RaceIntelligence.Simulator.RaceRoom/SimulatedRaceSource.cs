@@ -7,7 +7,7 @@ using RaceIntelligence.RaceRoom.Telemetry;
 namespace RaceIntelligence.Simulator.RaceRoom;
 
 /// <summary>Stands in for RaceRoom, and reports the simulated race as one of its drivers would see it.</summary>
-internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan standingsInterval, TimeProvider clock)
+internal sealed class SimulatedRaceSource(SimulationOptions given, TimeSpan standingsInterval, TimeProvider clock)
     : ITelemetrySource<RaceRoomReading>
 {
     // A session that began longer ago than this after its end is over for certain.
@@ -21,16 +21,48 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
-    public async IAsyncEnumerable<TelemetryEvent<RaceRoomReading>> ReadAllAsync(
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    public IAsyncEnumerable<TelemetryEvent<RaceRoomReading>> ReadAllAsync(CancellationToken cancellationToken = default) =>
+        given.Session is SessionChoice.Endless
+            ? DriveOnAsync(cancellationToken)
+            : DriveAsync(given, given.Start?.ToUniversalTime() ?? clock.GetUtcNow(), onceMore: true, cancellationToken);
+
+    private async IAsyncEnumerable<TelemetryEvent<RaceRoomReading>> DriveOnAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var start = options.Start?.ToUniversalTime() ?? clock.GetUtcNow();
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1), clock);
+        var last = -1;
+        while (true)
+        {
+            // One that is over is not driven once more, because the others don't do that either.
+            var (number, began) = given.Now(clock.GetUtcNow());
+            if (number != last)
+            {
+                last = number;
+                await foreach (var item in DriveAsync(given.Number(number), began, onceMore: false, cancellationToken).ConfigureAwait(false))
+                {
+                    yield return item;
+                }
+            }
+            else
+            {
+                await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <param name="onceMore">Begin again now if it is over already.</param>
+    private async IAsyncEnumerable<TelemetryEvent<RaceRoomReading>> DriveAsync(
+        SimulationOptions options, DateTimeOffset start, bool onceMore, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
         var origin = start;
         DriverView? me = null;
         var weekend = new Weekend(options);
         if (Due() > options.Sessions.Sum(session => session.Seconds + LongestLastLap) || !Join())
         {
-            // Nobody can join it any more, so this drives it once more.
+            if (!onceMore)
+            {
+                yield break;
+            }
+
             weekend = new Weekend(options);
             Next();
             origin = clock.GetUtcNow();

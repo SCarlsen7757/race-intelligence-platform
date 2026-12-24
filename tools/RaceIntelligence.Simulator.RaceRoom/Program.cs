@@ -12,7 +12,9 @@ if (args is ["fill", .. var settings])
 }
 
 var options = SimulationOptions.From(CollectorCommandLine.Expand(args));
-Console.WriteLine(options.Scenario is Scenario.Random
+Console.WriteLine(options.Session is SessionChoice.Endless
+    ? $"One weekend after another, with seed {options.Seed}."
+    : options.Scenario is Scenario.Random
     ? $"This race is number {options.Seed}. --seed {options.Seed} drives it again."
     : $"This is the {options.Scenario} race.");
 CollectorHost.Run<RaceRoomReading>(

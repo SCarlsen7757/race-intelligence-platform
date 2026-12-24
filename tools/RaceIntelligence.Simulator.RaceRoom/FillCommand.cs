@@ -88,12 +88,7 @@ internal static class FillCommand
         for (var number = 0; number < options.Weekends; number++)
         {
             var start = options.Start!.Value.ToUniversalTime().AddDays(7 * number);
-            var simulation = options with
-            {
-                // Another race each time, and no two seeds with a race in common.
-                Seed = unchecked(options.Seed * 1009 + number) & int.MaxValue,
-                Track = options.Track ?? Circuit.All[number % Circuit.All.Count].Name,
-            };
+            var simulation = options.Number(number);
             var (added, known) = (0L, 0L);
             var weekend = new Weekend(simulation);
             while (weekend.Next())

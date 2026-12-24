@@ -132,6 +132,7 @@ web/
   apps/raceroom                          RaceRoom's dashboard (TanStack Start, runs on Node)
   apps/admin                             Admin portal, served by the identity service
 compose.yml, compose.raceroom.yml        The containers: shared, and RaceRoom's own
+compose.raceroom-demo.yml                A server with simulated races, started with deploy/demo.sh
 deploy/                                  Scripts for setting up a server
 channels/                                Each game's telemetry channels, declared once
 tests/                                   One test project per component

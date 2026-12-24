@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using RaceIntelligence.Identity.Api.Auth;
+using RaceIntelligence.Identity.Client;
 using Serilog.Core;
 using Serilog.Events;
 
@@ -30,6 +31,9 @@ public sealed class IdentityApp : WebApplicationFactory<Program>, ILogEventSink
 
     /// <summary>Unique per app, so no real password ends up in the tests.</summary>
     public string AdminPassword { get; } = Guid.NewGuid().ToString("N");
+
+    /// <summary>What <see cref="KnownKey"/> adds. Nothing does so by itself.</summary>
+    public string ChosenKey { get; } = CollectorKeyFormat.Create();
 
     /// <summary>The code from the log, as whoever sets up the portal reads it.</summary>
     public string? SetupCode { get; private set; }
@@ -78,6 +82,7 @@ public sealed class IdentityApp : WebApplicationFactory<Program>, ILogEventSink
         builder.UseSetting("ConnectionStrings:identity", _connectionString);
         builder.UseSetting("Identity:ServiceKey", ServiceKey);
         builder.UseSetting("Identity:Sims:raceroom", "RaceRoom");
+        builder.UseSetting(KnownKey.SettingName, ChosenKey);
         builder.ConfigureTestServices(services => services.AddSingleton<ILogEventSink>(this));
     }
 }

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Worker">
 
-  <!-- For development only: a race that nobody drives, through the real collector. It is never shipped. -->
+  <!-- For development and the demo server: a race that nobody drives, through the real collector. -->
   <ItemGroup>
     <ProjectReference Include="..\..\src\RaceIntelligence.Collector\RaceIntelligence.Collector.csproj" />
     <ProjectReference Include="..\..\src\RaceIntelligence.Collector.Plugins.Ingest\RaceIntelligence.Collector.Plugins.Ingest.csproj" />

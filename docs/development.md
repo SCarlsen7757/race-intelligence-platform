@@ -179,7 +179,7 @@ dotnet run --project tools/RaceIntelligence.Simulator.RaceRoom -- --minutes 15 -
 | `--scenario` | `Random` | `Demo` is always the same race, in which everything happens that a screen has to cope with |
 | `--cars` | `Hypercar=8,LMP2=8,LMGT3=14` | The classes that take part, and how many cars of each. 1 to 60 in all |
 | `--drive` | the middle of the field | Which car sends its telemetry: a class (`LMP2`), a certain car of it (`LMP2:3`) or a type of car (`"Ferrari 499P"`) |
-| `--session` | `Race` | `Practice`, `Qualify`, `Warmup`, or `Weekend` for practice, qualifying and race after each other |
+| `--session` | `Race` | `Practice`, `Qualify`, `Warmup`, `Weekend` for practice, qualifying and race after each other, or `Endless` for one weekend after another. Which of those is on follows from the clock, so everybody with the same settings is in the same one |
 | `--track` | `Circuit` | Three made-up ones: `Circuit` (2.5 km, slow corners), `Valley` (4.2 km, flowing) and `Forest` (6 km, fast) |
 | `--start` | now | Give two simulators the same time, like `2026-12-24T20:00:00Z`, and the same seed to have two drivers in one race. The one that starts later joins where the race is by then |
 | `--clock` | 60 | What the game's clock shows at the start. Two real games never agree about it |
@@ -205,7 +205,8 @@ The same command always makes the same sessions. If it is stopped halfway, run i
 After a change to the simulator itself, fill an empty database instead.
 
 **Simulated sessions must never get among real ones**, because they look like any other and nothing is ever deleted.
-So the ingest API refuses them unless `Ingest:AllowSimulated` is on. The AppHost of Option A turns it on. Never turn it on
+So the ingest API refuses them unless `Ingest:AllowSimulated` is on. The AppHost of Option A and the
+demo server (see [deployment.md](deployment.md#a-demo-server)) turn it on. Never turn it on
 for a server with real sessions. The simulator also asks first, and sends nothing to a server that does not say yes. That
 includes one from before there was such a setting.
 

@@ -243,14 +243,51 @@ public sealed class SimulatedRaceSourceTests
         Of<LapCompleted>(events).Select(completed => completed.Lap.IsValid).Take(4).ShouldBe([true, true, false, true]);
     }
 
+    [Fact]
+    public async Task Without_an_end_everybody_drives_the_weekend_that_the_clock_says()
+    {
+        var endless = new SimulationOptions { Seed = 1, Minutes = 2, Session = SessionChoice.Endless, Cars = "LMP2=3" };
+        var (number, began) = endless.Now(Start);
+        var (next, nextBegan) = endless.Now(began.AddMinutes(20));
+        next.ShouldBeGreaterThan(number);
+
+        // One of them is there from the beginning, and the other one comes in the middle of a race.
+        var there = await SessionsAsync(endless, began, 5);
+        var late = await SessionsAsync(endless with { Drive = "LMP2:3" }, there[2].StartedAtUtc.AddSeconds(30), 3);
+
+        there[0].StartedAtUtc.ShouldBe(began);
+        there.Select(session => (int)session.SessionType).ShouldBe([0, 1, 2, 0, 1]);
+        there.Take(3).Select(session => session.TrackName).Distinct().Count().ShouldBe(1);
+        there[3].TrackName.ShouldNotBe(there[2].TrackName, "the hub would take them for one session");
+        late.Select(session => (session.StartedAtUtc, session.TrackName, session.SessionType))
+            .ShouldBe(there.Skip(2).Select(session => (session.StartedAtUtc, session.TrackName, session.SessionType)));
+    }
+
+    [Fact]
+    public async Task Somebody_who_comes_after_a_weekend_waits_for_the_next_one()
+    {
+        var endless = new SimulationOptions { Seed = 1, Minutes = 2, Session = SessionChoice.Endless, Cars = "LMP2=3" };
+        var (number, _) = endless.Now(Start);
+        var next = Start;
+        while (endless.Now(next).Number == number)
+        {
+            next += TimeSpan.FromSeconds(1);
+        }
+
+        (await SessionsAsync(endless, next.AddSeconds(-2), 1))[0].StartedAtUtc.ShouldBe(next, TimeSpan.FromSeconds(1));
+    }
+
+    private static async Task<List<SessionInfo>> SessionsAsync(SimulationOptions options, DateTimeOffset now, int count) =>
+        Of<SessionStarted>(await ReadAsync(options, now, count)).ConvertAll(started => started.Session);
+
     private static SimulationOptions Demo { get; } = new() { Scenario = Scenario.Demo };
 
     private static List<T> Of<T>(IEnumerable<TelemetryEvent<RaceRoomReading>> events) => [.. events.Select(item => item.Value).OfType<T>()];
 
-    private static async Task<List<TelemetryEvent<RaceRoomReading>>> ReadAsync(SimulationOptions options)
+    private static async Task<List<TelemetryEvent<RaceRoomReading>>> ReadAsync(SimulationOptions options, DateTimeOffset? now = null, int sessions = int.MaxValue)
     {
         var ct = TestContext.Current.CancellationToken;
-        var clock = new FakeTimeProvider(Start);
+        var clock = new FakeTimeProvider(now ?? Start);
         await using var source = new SimulatedRaceSource(options, TimeSpan.FromMilliseconds(100), clock);
         var events = new List<TelemetryEvent<RaceRoomReading>>();
         await using var reader = source.ReadAllAsync(ct).GetAsyncEnumerator(ct);
@@ -269,6 +306,10 @@ public sealed class SimulatedRaceSourceTests
             }
 
             events.Add(reader.Current);
+            if (reader.Current.Value is SessionStarted && --sessions == 0)
+            {
+                return events;
+            }
         }
     }
 }
