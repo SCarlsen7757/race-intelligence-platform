@@ -113,6 +113,9 @@ public sealed class LiveWebSocketConnectionFactory(
         {
             socket.Options.SetRequestHeader("X-Api-Key", _live.ApiKey);
 
+            // Dangerous only for secrets, and the key is not sent on the socket itself.
+            socket.Options.DangerousDeflateOptions = new WebSocketDeflateOptions();
+
             await socket.ConnectAsync(BuildUri(), cancellationToken).ConfigureAwait(false);
 
             var connection = new LiveWebSocketConnection(socket, logger);

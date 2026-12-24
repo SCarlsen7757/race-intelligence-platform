@@ -16,7 +16,7 @@ internal static class WatchSessionEndpoint
             return;
         }
 
-        using var webSocket = await context.WebSockets.AcceptWebSocketAsync().ConfigureAwait(false);
+        using var webSocket = await context.WebSockets.AcceptWebSocketAsync(LiveCompression.Accept).ConfigureAwait(false);
 
         // A much smaller cap than a publisher's: a viewer only ever sends two tiny commands, and
         // this endpoint is the one anybody on the internet can open.

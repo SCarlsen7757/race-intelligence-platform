@@ -154,6 +154,44 @@ public sealed class LiveEndpointsEndToEndTests
         failure.Message.ShouldContain("503");
     }
 
+    /// <summary>The hub may be on a home connection, and the timing is nearly the same every time.</summary>
+    [Fact]
+    public async Task Both_sockets_are_compressed_for_who_offers_it()
+    {
+        await using var server = await LiveHubServer.StartAsync();
+
+        using var publisher = await server.ConnectPublisherAsync();
+        using var viewer = await server.ConnectViewerAsync();
+
+        foreach (var socket in new[] { publisher, viewer })
+        {
+            var headers = socket.HttpResponseHeaders.ShouldNotBeNull();
+            headers.ShouldContainKey("Sec-WebSocket-Extensions");
+            headers["Sec-WebSocket-Extensions"].ShouldHaveSingleItem().ShouldStartWith("permessage-deflate");
+        }
+    }
+
+    /// <summary>
+    /// A command of a few kilobytes on the wire can be megabytes once it is unpacked, and anybody can
+    /// open the viewing socket. The cap has to count what comes out.
+    /// </summary>
+    [Fact]
+    public async Task A_command_that_unpacks_to_more_than_the_cap_ends_the_connection()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var server = await LiveHubServer.StartAsync();
+        using var viewer = await server.ConnectViewerAsync();
+        await LiveHubServer.ReceiveUntilAsync<RoomListMessage>(viewer);
+
+        await viewer.SendAsync(
+            LiveHubServer.Utf8(new string(' ', 4 * 1024 * 1024)), WebSocketMessageType.Text, endOfMessage: true, ct);
+
+        var answer = await viewer.ReceiveAsync(new byte[1024].AsMemory(), ct).AsTask()
+            .WaitAsync(TimeSpan.FromSeconds(10), ct);
+        answer.MessageType.ShouldBe(WebSocketMessageType.Close);
+        viewer.CloseStatus.ShouldBe(WebSocketCloseStatus.MessageTooBig);
+    }
+
     /// <summary>Viewing needs no key at all — that is the whole point of the split.</summary>
     [Fact]
     public async Task Viewing_needs_no_key()
