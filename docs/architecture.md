@@ -352,6 +352,25 @@ A simulator adds columns of its own. RaceRoom's is the fuel used.
 
 ---
 
+### Timing of every car
+
+```
+Entry      who drives which car, and whether it is the one the telemetry comes from
+Snapshot   the time, the time left, the race length, the pit window, the yellow sectors
+Car        its place, laps, place on the lap, lap and sector times, gaps, pits and penalties
+```
+
+About twice a second of the game's own time, for the whole field. It is what the live view shows, so
+a stored race can be shown again. An hour with 30 cars is 216,000 rows.
+
+The other drivers have not asked to be recorded, so the collector never sends their account ids. An
+entry has a number instead, which means nothing outside its session.
+
+`GET /api/v1/sessions/{id}/timing?from=0&limit=600` returns the `entries` and up to 600 `snapshots`.
+`next` is the `from` of the rest, and left out when there is no more.
+
+---
+
 ### Telemetry
 
 High-frequency telemetry samples, with one typed column per channel the simulator reports. This is the
@@ -396,8 +415,8 @@ and mapping together. The host calls one registration method for the service.
 
 | Project | Registration | Features |
 | --- | --- | --- |
-| Ingest.Api | MapIngestFeatures | CreateSession, UpdateSession, RecordLap, UploadTelemetryBatch |
-| Read.Api | MapReadFeatures | ListSessions, GetSession, ListLaps, ListSampledLaps, GetLapTelemetry |
+| Ingest.Api | MapIngestFeatures | CreateSession, UpdateSession, RecordLap, UploadTelemetryBatch, UploadTimingBatch |
+| Read.Api | MapReadFeatures | ListSessions, GetSession, ListLaps, ListSampledLaps, GetLapTelemetry, GetTiming |
 | Identity.Api | MapIdentityFeatures | GetAccount, CreateFirstAdmin, SignIn, SignOut, ListSims, ListPeople, GetPerson, CreatePerson, UpdatePerson, CreateAlias, DeleteAlias, SetUploadPermission, IssueKey, RevokeKey, ResolveKey |
 | Web | MapLiveFeatures | PublishTelemetry, WatchSession, ListRooms |
 | Analysis | Library | EstimateLapTimeTrend |
@@ -471,13 +490,16 @@ path starts buffering stale frames, or the archive path starts dropping telemetr
 share only a lifecycle, and implement whichever of the observer interfaces they consume, each bringing
 its own delivery semantics.
 
-The ingest observer enqueues session registration, samples, operating ranges, laps and session
+The ingest observer enqueues session registration, samples, operating ranges, timing, laps and session
 endings in capture order. One background worker handles HTTP requests. It holds each write
 until it succeeds or fails permanently, retrying transient failures with delays from one to
 thirty seconds. A repeatable HTTP 500 can be specific to one payload, so the worker allows
 five additional retries for that status after the HTTP client's own retry policy. An open
 circuit or connection failure does not consume that budget. Exhausting it or receiving a
 permanent rejection skips the affected write. A failed registration then skips the entire session.
+
+The timing of the other cars never costs the driver's own samples. It is sent after them, and when the
+server cannot store it, it is left out for the rest of the session.
 
 The default `DropWrite` mode keeps the live view responsive. Once the in-memory queue fills,
 the collector counts and logs dropped samples. It reserves 64 additional entries for session

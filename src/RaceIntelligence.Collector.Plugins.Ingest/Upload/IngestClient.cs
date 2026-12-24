@@ -70,17 +70,27 @@ public sealed class IngestClient(HttpClient httpClient) : IIngestClient
     public async Task<TelemetryBatchResponse> UploadTelemetryBatchAsync<TSample>(Guid sessionId, TelemetryBatchRequest<TSample> batch, CancellationToken cancellationToken = default)
         where TSample : class, ITelemetrySample
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        byte[] payload = MessagePackSerializer.Serialize(batch, TelemetryMessagePackOptions.Default);
-        using var content = new ByteArrayContent(payload);
-        content.Headers.ContentType = MessagePackMediaType;
-
-        using var response = await httpClient.PostAsync($"api/v1/sessions/{sessionId}/telemetry:batch", content, cancellationToken).ConfigureAwait(false);
+        using var response = await PostMessagePackAsync($"api/v1/sessions/{sessionId}/telemetry:batch", batch, cancellationToken).ConfigureAwait(false);
         await EnsureSuccessAsync(response, $"upload telemetry batch ({batch.Samples.Count} samples) for session {sessionId}", cancellationToken).ConfigureAwait(false);
 
         var result = await response.Content.ReadFromJsonAsync<TelemetryBatchResponse>(cancellationToken).ConfigureAwait(false);
         return result ?? throw new HttpRequestException(
             $"Ingest API returned an empty response body for a telemetry batch upload for session {sessionId}.");
+    }
+
+    /// <inheritdoc />
+    public async Task UploadTimingBatchAsync(Guid sessionId, TimingBatchRequest batch, CancellationToken cancellationToken = default)
+    {
+        using var response = await PostMessagePackAsync($"api/v1/sessions/{sessionId}/timing:batch", batch, cancellationToken).ConfigureAwait(false);
+        await EnsureSuccessAsync(response, $"upload timing ({batch.Snapshots.Count} snapshots) for session {sessionId}", cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<HttpResponseMessage> PostMessagePackAsync<T>(string path, T body, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var content = new ByteArrayContent(MessagePackSerializer.Serialize(body, TelemetryMessagePackOptions.Default));
+        content.Headers.ContentType = MessagePackMediaType;
+        return await httpClient.PostAsync(path, content, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

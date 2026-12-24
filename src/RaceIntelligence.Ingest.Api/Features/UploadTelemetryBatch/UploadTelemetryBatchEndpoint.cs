@@ -1,5 +1,3 @@
-using MessagePack;
-using Microsoft.AspNetCore.Http.Features;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Core.Telemetry;
 using RaceIntelligence.Ingest.Api.Shared;
@@ -14,14 +12,6 @@ internal static class UploadTelemetryBatchEndpoint
         where TSample : class, ITelemetrySample =>
         group.MapPost("/telemetry:batch", HandleBatchAsync<TSample>);
 
-    /// <summary>
-    /// Largest telemetry batch body accepted, in bytes. A 60 Hz session uploading every few seconds
-    /// produces batches three orders of magnitude smaller than this; the cap exists so a single
-    /// request cannot make the server buffer and decode an
-    /// arbitrarily large payload.
-    /// </summary>
-    private const long MaxBatchBodyBytes = 8 * 1024 * 1024;
-
     private static async Task<IResult> HandleBatchAsync<TSample>(
         Guid id,
         HttpContext context,
@@ -29,37 +19,10 @@ internal static class UploadTelemetryBatchEndpoint
         CancellationToken ct)
         where TSample : class, ITelemetrySample
     {
-        if (context.Request.ContentLength > MaxBatchBodyBytes)
-        {
-            return PayloadTooLarge();
-        }
-
-        // A body sent without a Content-Length (chunked) gets no free pass: lowering the server's
-        // own limit makes the read itself stop at the cap rather than trusting the declared length.
-        var sizeLimit = context.Features.Get<IHttpMaxRequestBodySizeFeature>();
-        if (sizeLimit is { IsReadOnly: false })
-        {
-            sizeLimit.MaxRequestBodySize = MaxBatchBodyBytes;
-        }
-
-        TelemetryBatchRequest<TSample>? batch;
-        try
-        {
-            batch = await MessagePackSerializer.DeserializeAsync<TelemetryBatchRequest<TSample>>(
-                context.Request.Body, TelemetryMessagePackOptions.Default, ct).ConfigureAwait(false);
-        }
-        catch (MessagePackSerializationException ex)
-        {
-            return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Malformed telemetry batch", detail: ex.Message);
-        }
-        catch (BadHttpRequestException)
-        {
-            return PayloadTooLarge();
-        }
-
+        var (batch, problem) = await BatchBody.ReadAsync<TelemetryBatchRequest<TSample>>(context, ct).ConfigureAwait(false);
         if (batch is null)
         {
-            return MissingMember("batch", sampleIndex: null);
+            return problem!;
         }
 
         if (!SchemaVersion.IsSupported(batch.SchemaVersion))
@@ -69,22 +32,19 @@ internal static class UploadTelemetryBatchEndpoint
 
         if (batch.SessionId != id)
         {
-            return Results.Problem(
-                statusCode: StatusCodes.Status400BadRequest,
-                title: "Session id mismatch",
-                detail: $"Route session id '{id}' does not match batch session id '{batch.SessionId}'.");
+            return BatchBody.SessionIdMismatch(id, batch.SessionId);
         }
 
         if (batch.Samples is null)
         {
-            return MissingMember("Samples", sampleIndex: null);
+            return BatchBody.Missing("Samples");
         }
 
         for (var i = 0; i < batch.Samples.Count; i++)
         {
             if (batch.Samples[i] is null)
             {
-                return MissingMember("the sample itself", i);
+                return BatchBody.Missing($"Samples at index {i}");
             }
         }
 
@@ -101,16 +61,4 @@ internal static class UploadTelemetryBatchEndpoint
 
         return Results.Ok(new TelemetryBatchResponse(result.Inserted, result.Duplicates, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
     }
-
-    private static IResult MissingMember(string member, int? sampleIndex) => Results.Problem(
-        statusCode: StatusCodes.Status400BadRequest,
-        title: "Incomplete telemetry batch",
-        detail: sampleIndex is { } index
-            ? $"Sample at index {index} is missing required member '{member}'."
-            : $"The batch is missing required member '{member}'.");
-
-    private static IResult PayloadTooLarge() => Results.Problem(
-        statusCode: StatusCodes.Status413PayloadTooLarge,
-        title: "Telemetry batch too large",
-        detail: $"A telemetry batch body may be at most {MaxBatchBodyBytes} bytes.");
 }

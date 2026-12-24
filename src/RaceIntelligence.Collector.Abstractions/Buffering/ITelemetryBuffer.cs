@@ -1,12 +1,16 @@
 using RaceIntelligence.Core.Sessions;
+using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Collector.Abstractions.Telemetry;
 using RaceIntelligence.Core.Telemetry;
 
 namespace RaceIntelligence.Collector.Abstractions.Buffering;
 
 /// <summary>One ordered archive stream. Samples pass through without another allocation.</summary>
-public union ArchiveItem<TSample>(SessionInfo, LapInfo, TSample, SessionEnded)
+public union ArchiveItem<TSample>(SessionInfo, LapInfo, TSample, SessionTiming, SessionEnded)
     where TSample : class, ITelemetrySample;
+
+/// <summary>The timing of the whole field at one moment, and who the cars in it are.</summary>
+public sealed record SessionTiming(Guid SessionId, IReadOnlyList<TimingEntry> Entries, TimingSnapshot Snapshot);
 
 /// <summary>
 /// A local queue that sits between an <see cref="ITelemetrySource{TSample}"/> (or the collector consuming

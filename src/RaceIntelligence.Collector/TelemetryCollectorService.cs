@@ -91,7 +91,7 @@ public sealed class TelemetryCollectorService<TSample>(
     {
         SessionStarted started => HandleSessionStartedAsync(started, cancellationToken),
         TelemetrySampleReceived<TSample> sample => HandleSampleReceived(sample, cancellationToken),
-        StandingsUpdated standings => HandleStandingsUpdated(standings),
+        StandingsUpdated standings => HandleStandingsUpdated(standings, cancellationToken),
         LapCompleted lap => DispatchSessionAsync(
             observer => observer.OnLapCompletedAsync(lap.Lap, cancellationToken),
             nameof(ISessionObserver.OnLapCompletedAsync)),
@@ -152,13 +152,13 @@ public sealed class TelemetryCollectorService<TSample>(
         return Task.CompletedTask;
     }
 
-    private Task HandleStandingsUpdated(StandingsUpdated standingsUpdated)
+    private Task HandleStandingsUpdated(StandingsUpdated standingsUpdated, CancellationToken cancellationToken)
     {
         foreach (var observer in _standingsObservers)
         {
             try
             {
-                observer.OnStandings(standingsUpdated.Standings);
+                observer.OnStandings(standingsUpdated.Standings, cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

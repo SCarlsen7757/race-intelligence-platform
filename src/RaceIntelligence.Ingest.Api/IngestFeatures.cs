@@ -4,6 +4,7 @@ using RaceIntelligence.Ingest.Api.Features.CreateSession;
 using RaceIntelligence.Ingest.Api.Features.RecordLap;
 using RaceIntelligence.Ingest.Api.Features.UpdateSession;
 using RaceIntelligence.Ingest.Api.Features.UploadTelemetryBatch;
+using RaceIntelligence.Ingest.Api.Features.UploadTimingBatch;
 
 namespace RaceIntelligence.Ingest.Api;
 
@@ -21,5 +22,6 @@ public static class IngestFeatures
         session.MapUpdateSession();
         session.MapRecordLap();
         session.MapUploadTelemetryBatch<TSample>();
+        session.MapUploadTimingBatch();
     }
 }

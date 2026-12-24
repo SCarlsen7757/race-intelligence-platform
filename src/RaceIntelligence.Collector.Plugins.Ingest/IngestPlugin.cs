@@ -98,6 +98,7 @@ public sealed class IngestPlugin<TSample> : ITelemetryPlugin
         builder.Services.AddSingleton<IngestObserver<TSample>>();
         builder.Services.AddSingleton<ISessionObserver>(sp => sp.GetRequiredService<IngestObserver<TSample>>());
         builder.Services.AddSingleton<ISampleObserver<TSample>>(sp => sp.GetRequiredService<IngestObserver<TSample>>());
+        builder.Services.AddSingleton<IStandingsObserver>(sp => sp.GetRequiredService<IngestObserver<TSample>>());
 
         // Register before the collector so shutdown stops the producer before draining the queue.
         builder.Services.AddHostedService<TelemetryUploadService<TSample>>();

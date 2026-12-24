@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using RaceIntelligence.Core.Storage;
+using RaceIntelligence.Persistence.Core.Repositories;
 using RaceIntelligence.Persistence.RaceRoom;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
 using RaceIntelligence.Read.Api;
@@ -47,6 +48,8 @@ builder.Services.AddDbContext<RaceRoomDbContext>(options => options
     .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
 builder.Services.AddScoped<ISessionReader, SessionReadRepository>();
 builder.Services.AddScoped<ITelemetryReader, TelemetryReadRepository>();
+builder.Services.AddScoped<ITimingReader>(services =>
+    new TimingRepository(services.GetRequiredService<RaceRoomDbContext>()));
 
 // Laps are megabytes of numbers, often sent over a home connection. HTTPS is safe to compress here:
 // no answer holds a secret or repeats what the request said.

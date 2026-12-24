@@ -34,4 +34,7 @@ public interface IIngestClient
     /// </summary>
     Task<TelemetryBatchResponse> UploadTelemetryBatchAsync<TSample>(Guid sessionId, TelemetryBatchRequest<TSample> batch, CancellationToken cancellationToken = default)
         where TSample : class, ITelemetrySample;
+
+    /// <summary>Uploads the timing of every car (<c>POST /api/v1/sessions/{id}/timing:batch</c>), in MessagePack.</summary>
+    Task UploadTimingBatchAsync(Guid sessionId, TimingBatchRequest batch, CancellationToken cancellationToken = default);
 }

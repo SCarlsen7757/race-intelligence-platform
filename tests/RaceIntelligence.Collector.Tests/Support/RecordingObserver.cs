@@ -76,7 +76,7 @@ internal sealed class RecordingObserver(
         _calls.Enqueue("streamCompleted");
     }
 
-    public void OnStandings(SessionStandings standings)
+    public void OnStandings(SessionStandings standings, CancellationToken cancellationToken)
     {
         Record("standings", standings.Drivers.Count.ToString());
     }
