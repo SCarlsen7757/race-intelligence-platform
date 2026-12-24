@@ -22,7 +22,11 @@ const CARS = ['Ada Ash', 'Ben Blue', 'Cleo Cole'].map((key, i) => ({
 const tracker = new RaceTracker();
 const updates = [...simulateRace({ cars: CARS, until: 200 })];
 const race = updates.map(({ snapshot }) => tracker.push(snapshot)).at(-1)!;
-const rows = updates.at(-1)!.snapshot.drivers;
+const rows = updates.at(-1)!.snapshot.drivers.map((row) => ({
+  ...row,
+  previousLapMs: 68_500,
+  bestLapMs: 68_000,
+}));
 
 function Alone({ chart }: { chart: Chart<RaceSession> }) {
   const session = useRaceSession();
@@ -126,7 +130,7 @@ describe('the pit board', () => {
     expect(board('board-ahead')).toMatch(/^Car ahead\d+\.\dAda Ash/);
     expect(board('board-behind')).toMatch(/^Car behind\d+\.\dCleo Cole/);
     expect(board('board-laps-left')).toMatch(/^Laps left\d+of 10$/);
-    expect(board('board-last-lap')).toMatch(/^Last lap1:0\d\.\d{3}/);
+    expect(board('board-last-lap')).toBe('Last lap1:08.500+0.500 s on the best');
   });
 
   it('says what only a race has', () => {
