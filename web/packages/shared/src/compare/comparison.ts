@@ -25,6 +25,8 @@ export interface CompareSearch {
   readonly part?: string;
   /** The set of traces. */
   readonly traces?: string;
+  /** What the track map is coloured by. */
+  readonly map?: string;
 }
 
 const LOSSES = 3;
@@ -58,6 +60,7 @@ export const parseCompareSearch = (search: Record<string, unknown>): CompareSear
       refSession: text(search.refSession),
       part: text(search.part),
       traces: text(search.traces),
+      map: text(search.map),
     },
   );
 

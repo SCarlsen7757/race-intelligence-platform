@@ -408,6 +408,10 @@ sessions recorded before anybody thought of it have them too.
 `GET /api/v1/sessions/{id}/operating-windows` is RaceRoom's own, from its read service. It has the
 temperatures that each tyre and brake works best in, for every compound that was used.
 
+`GET /api/v1/sessions/{id}/map-lap` is also RaceRoom's own. It says which lap to draw the circuit from:
+a valid one of the session itself, or of another session on the same layout. The answer has no `lap` when
+nobody has been recorded there with positions. The lap itself is then read like any other.
+
 ---
 
 ## Raw Telemetry Philosophy

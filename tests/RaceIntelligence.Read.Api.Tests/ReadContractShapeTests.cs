@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using RaceIntelligence.Core.Storage;
+using RaceIntelligence.Persistence.RaceRoom.Repositories;
 using RaceIntelligence.RaceRoom.Telemetry;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Read.Api.Features.GetLapTelemetry;
@@ -81,9 +82,9 @@ public sealed class ReadContractShapeTests
         PropertyNames(Serialize(visit)).ShouldBe(Declared(contracts, nameof(PitVisit)), ignoreOrder: true);
     }
 
-    /// <summary>What the Car tab reads, from the shared half and from RaceRoom's own.</summary>
+    /// <summary>What the Car tab and the track map read, from the shared half and from RaceRoom's own.</summary>
     [Fact]
-    public void The_dashboard_declares_the_trend_and_the_working_ranges_that_are_sent()
+    public void The_dashboard_declares_the_trend_the_working_ranges_and_the_map_lap_that_are_sent()
     {
         var trend = new SessionTrend([1], new Dictionary<string, IReadOnlyList<object?>>());
         PropertyNames(Serialize(trend)).ShouldBe(
@@ -92,6 +93,9 @@ public sealed class ReadContractShapeTests
         var window = new OperatingWindow(0, 1, 2, 3, 4, 5, 6, 7);
         PropertyNames(Serialize(window)).ShouldBe(
             Declared(TypeScript("contracts.ts"), "OperatingWindowRow"), ignoreOrder: true);
+
+        PropertyNames(Serialize(new DrivenLap(Guid.Empty, 1))).ShouldBe(
+            Declared(TypeScript("contracts.ts"), "DrivenLap"), ignoreOrder: true);
     }
 
     private static IEnumerable<string> Declared(string contracts, string name)

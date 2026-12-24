@@ -2,6 +2,12 @@ import { rankedLaps, type LapEntry, type Part } from './comparison';
 import type { LapTrace, SimLaps } from './simLaps';
 import type { Track } from './track';
 
+/** 0 is from the line to the first corner. */
+export interface CornerPart {
+  readonly corner: number;
+  readonly part: Part;
+}
+
 /** One part of the lap, on every lap. */
 export interface CornerRow {
   /** 0 is from the line to the first corner, and null is the whole lap. */
@@ -50,7 +56,7 @@ export function cornerParts(
   track: Track,
   entries: readonly LapEntry[],
   traces: ReadonlyMap<number, LapTrace | null>,
-): readonly { readonly corner: number; readonly part: Part }[] | null {
+): readonly CornerPart[] | null {
   const fastest = cornerCandidates(entries)
     .map((lap) => traces.get(lap))
     .find((trace) => trace != null);

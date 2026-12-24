@@ -81,7 +81,7 @@ internal sealed class Seed(ReadAppFixture fixture)
     /// sequence number so a test can tell one sample from another.
     /// </summary>
     public async Task TelemetryAsync(Guid sessionId, int lapNumber, int count, long startSequence = 0,
-        IReadOnlyList<OperatingWindow>? windows = null)
+        IReadOnlyList<OperatingWindow>? windows = null, bool hasPositions = false)
     {
         var anchor = DateTimeOffset.UtcNow;
         var samples = new List<RaceRoomReading>(count);
@@ -89,7 +89,12 @@ internal sealed class Seed(ReadAppFixture fixture)
         for (int i = 0; i < count; i++)
         {
             long sequence = startSequence + i;
-            samples.Add(new RaceRoomReading(Sample(sessionId, sequence, lapNumber, anchor.AddMilliseconds(sequence * 20)), windows));
+            var sample = Sample(sessionId, sequence, lapNumber, anchor.AddMilliseconds(sequence * 20));
+            samples.Add(new RaceRoomReading(
+                hasPositions
+                    ? sample with { WorldPositionX = sequence, WorldPositionZ = sequence, TrackPositionFraction = (i + 0.5f) / count }
+                    : sample with { WorldPositionX = null, WorldPositionZ = null },
+                windows));
         }
 
         var batch = new TelemetryBatchRequest<RaceRoomReading>(

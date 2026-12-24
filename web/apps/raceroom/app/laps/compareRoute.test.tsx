@@ -24,6 +24,8 @@ interface FakeSession {
   layoutId?: string;
   /** What its samples have besides the usual. */
   channels?: (place: number) => Record<string, number | null>;
+  /** The session with a lap to draw the circuit from. Its second lap is the one. */
+  mapFrom?: string;
 }
 
 const summary = (sessionId: string, { type, laps, layoutId = 'layout' }: FakeSession) => ({
@@ -73,6 +75,9 @@ function serve(
         lapTimeMs: durationOf(lap) * 1000,
         isValid: true,
       }));
+    } else if (rest === 'map-lap') {
+      const sessionId = session.mapFrom;
+      body = sessionId === undefined ? {} : { lap: { sessionId, lapNumber: 2 } };
     } else if (rest === 'telemetry/laps') {
       body = session.sampled;
     } else {
@@ -422,6 +427,149 @@ describe('comparing the laps of a stored session', () => {
     expect(await marked()).toBe('100 to 200 m');
   });
 
+  describe('has a track map', () => {
+    /** Round, 200 m from its middle. On screen that is 224 pixels. */
+    const channels = (place: number) => ({
+      worldPositionX: 200 * Math.cos(2 * Math.PI * place),
+      worldPositionZ: 200 * Math.sin(2 * Math.PI * place),
+    });
+    const at = (place: number) => ({
+      clientX: 500 + 224 * Math.cos(2 * Math.PI * place),
+      clientY: 250 - 224 * Math.sin(2 * Math.PI * place),
+      pointerId: 1,
+    });
+    const colour = () => screen.findByLabelText<HTMLSelectElement>('Colour of the track map');
+    const canvas = async () => {
+      await colour();
+      return waitFor(() => {
+        const found = document.querySelector('.track-map canvas');
+        expect(found).not.toBeNull();
+        return found!;
+      });
+    };
+    beforeEach(() => {
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(500);
+    });
+
+    it('of a lap from another session, that shares the cursor and the marked part', async () => {
+      serve({
+        [HERE]: { ...SESSION, mapFrom: THERE },
+        [THERE]: { ...SESSION, channels },
+      });
+      const { router } = await renderApp(`/sessions/${HERE}`);
+      await marked();
+      const map = await canvas();
+
+      fireEvent.pointerMove(map, at(0.25));
+      expect(place().getAttribute('aria-valuetext')).toContain('500 m');
+      fireEvent.pointerMove(map, { clientX: 500, clientY: 250 });
+      expect(place().getAttribute('aria-valuetext')).not.toContain('500 m');
+
+      fireEvent.pointerDown(map, { button: 0, ...at(0.1) });
+      for (const next of [0.15, 0.2, 0.25]) {
+        fireEvent.pointerMove(map, at(next));
+      }
+      // Another finger changes nothing.
+      const second = { ...at(0.6), button: 0, pointerId: 2 };
+      fireEvent.pointerDown(map, second);
+      fireEvent.pointerMove(map, second);
+      fireEvent.pointerUp(map, second);
+      // Over to the other side is not further along the lap.
+      fireEvent.pointerMove(map, at(0.75));
+      await act(async () => fireEvent.pointerUp(map, at(0.75)));
+      const { part } = router.state.location.search as { part: string };
+      const [from, to] = part.split('-').map(Number);
+      expect(from).toBeCloseTo(0.1);
+      expect(to).toBeLessThan(0.34);
+    });
+
+    it('with a choice of what it shows, in the address', async () => {
+      serve({ [HERE]: { ...SESSION, channels, mapFrom: HERE } });
+      const { router } = await renderApp(`/sessions/${HERE}`);
+      await waitFor(async () => expect((await colour()).value).toBe('time'));
+
+      await act(async () => fireEvent.change(await colour(), { target: { value: 'pedals' } }));
+      expect(router.state.location.search).toEqual({ map: 'pedals' });
+      expect((await colour()).closest('.track-map')!.textContent).toContain('Throttle');
+      await act(async () => fireEvent.change(await colour(), { target: { value: 'time' } }));
+      expect(router.state.location.search).toEqual({});
+    });
+
+    it('that can be marked from the line and back', async () => {
+      serve({ [HERE]: { ...SESSION, channels, mapFrom: HERE } });
+      const { router } = await renderApp(`/sessions/${HERE}`);
+      await marked();
+      const map = await canvas();
+
+      fireEvent.pointerDown(map, { button: 0, ...at(0) });
+      for (const next of [0.96, 0.92, 0.9]) {
+        fireEvent.pointerMove(map, at(next));
+      }
+      await act(async () => fireEvent.pointerUp(map, at(0.9)));
+      expect(router.state.location.search).toMatchObject({ part: '0.90000-1.00000' });
+    });
+
+    it('that is held by a finger on the track, while beside it the page moves', async () => {
+      serve({ [HERE]: { ...SESSION, channels, mapFrom: HERE } });
+      await renderApp(`/sessions/${HERE}`);
+      const map = await canvas();
+
+      // False when it was held.
+      expect(fireEvent.touchStart(map, { touches: [at(0.25)] })).toBe(false);
+      expect(fireEvent.touchStart(map, { touches: [{ clientX: 500, clientY: 250 }] })).toBe(true);
+    });
+
+    it('that changes nothing that was asked for while the reference is loading', async () => {
+      serve({ [HERE]: { ...SESSION, channels, mapFrom: HERE }, [THERE]: SESSION });
+      const answer = vi.mocked(fetch).getMockImplementation()!;
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      vi.mocked(fetch).mockImplementation(async (input, init) => {
+        if ((input as string).includes(THERE)) {
+          await held;
+        }
+        return answer(input, init);
+      });
+      const { router } = await renderApp(
+        `/sessions/${HERE}?lap=1&ref=3&refSession=${THERE}&map=gear`,
+      );
+      const map = await canvas();
+
+      await act(async () => fireEvent.change(await colour(), { target: { value: 'speed' } }));
+      fireEvent.pointerDown(map, { button: 0, ...at(0.1) });
+      fireEvent.pointerMove(map, at(0.15));
+      await act(async () => fireEvent.pointerUp(map, at(0.15)));
+      expect(router.state.location.search).toMatchObject({ ref: 3, map: 'speed' });
+
+      await act(async () => release());
+      await waitFor(() => expect(referenceSelect().value).toContain('3'));
+      await waitFor(async () =>
+        expect(within(await colour()).getByText('Time lost')).toBeDefined(),
+      );
+      expect((await colour()).value).toBe('speed');
+    });
+
+    it('or says that there is none', async () => {
+      serve({ [HERE]: SESSION });
+      await renderApp(`/sessions/${HERE}`);
+      expect((await screen.findByText('Track map')).parentElement!.textContent).toContain(
+        'Not recorded',
+      );
+    });
+
+    it.each([503, 404])('that can be asked for again after a %i', async (status) => {
+      let isDown = true;
+      serve({ [HERE]: { ...SESSION, channels, mapFrom: HERE } }, (_laps, asked) =>
+        isDown && asked.includes('worldPositionX') ? { status, detail: 'Down.' } : null,
+      );
+      await renderApp(`/sessions/${HERE}`);
+      expect(await screen.findByText('Could not be loaded')).toBeDefined();
+      isDown = false;
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Try again' })));
+      expect(await canvas()).toBeDefined();
+    });
+  });
+
   it('does all of it with the keyboard too', async () => {
     serve({ [HERE]: SESSION });
     const { router } = await renderApp(`/sessions/${HERE}?part=0.10000-0.20000`);
@@ -453,7 +601,7 @@ describe('comparing the laps of a stored session', () => {
 
     await show('tyres');
 
-    await waitFor(() => expect(screen.getByText(/^Not recorded/)).toBeDefined());
+    await waitFor(() => expect(screen.getByText(/^Not recorded:/)).toBeDefined());
     expect(router.state.location.search).toEqual({ traces: 'tyres' });
     const asked = requests.slice(before).map((url) => new URLSearchParams(url.split('?')[1]));
     expect(asked.map((search) => search.get('lap')).sort()).toEqual(['2', '3']);
@@ -532,7 +680,7 @@ describe('comparing the laps of a stored session', () => {
     ).toBeDefined();
     await waitFor(() => expect(requests.some((url) => url.includes('tyrePressureFl'))).toBe(true));
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
-    expect(screen.queryByText(/^Not recorded/)).toBeNull();
+    expect(screen.queryByText(/^Not recorded:/)).toBeNull();
     expect(traces()).toContain('Pressure FL');
   });
 
@@ -547,7 +695,7 @@ describe('comparing the laps of a stored session', () => {
     await renderApp(`/sessions/${HERE}?refSession=${THERE}&traces=tyres`);
 
     expect(await screen.findByText('These traces could not be loaded.')).toBeDefined();
-    expect(screen.queryByText(/^Not recorded/)).toBeNull();
+    expect(screen.queryByText(/^Not recorded:/)).toBeNull();
     expect(traces()).toHaveLength(10);
   });
 

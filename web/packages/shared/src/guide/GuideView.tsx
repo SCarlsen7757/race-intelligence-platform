@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
 import { TIME } from '../compare/Measures';
+import type { TraceRow } from '../compare/simLaps';
 import type { Chart } from '../layout/catalogue';
 import { liveCharts } from '../race/charts';
 import { useSim } from '../sim/sim';
@@ -95,6 +96,32 @@ export function GuideView() {
             the end of the marked part.
           </p>
 
+          {sim.laps.map !== undefined && (
+            <>
+              <h3>Track map</h3>
+              <Terms>
+                <Term name="Time lost">
+                  Yellow and wide is where the lap lost time to the reference, and blue and thin
+                  where it won. The stronger the colour, the more.
+                </Term>
+                {sim.laps.map.colours.map(({ id, name, rows }) => (
+                  <Term key={id} name={name}>
+                    {explain(sim.laps.rows.filter(({ key }) => rows.includes(key)))}
+                  </Term>
+                ))}
+                <Term name="Numbers">
+                  The corners, as on the Corners tab. With a value that jumps, such as the gear,
+                  they are that value.
+                </Term>
+                <Term name="Line across">The start line, with a triangle that shows the way.</Term>
+                <Term name="Not recorded">
+                  Nobody has driven a timed lap here with a collector that records where the car is.
+                  One such lap gives a map to every session on the same layout.
+                </Term>
+              </Terms>
+            </>
+          )}
+
           <h3>The marked part</h3>
           <Terms>
             {[TIME, ...sim.laps.measures].map((measure) => (
@@ -181,7 +208,10 @@ export function GuideView() {
 
           <h3>Mouse and keys</h3>
           <Terms>
-            <Term name="Drag">Marks a part of the lap. Its edges can be dragged too.</Term>
+            <Term name="Drag">
+              Marks a part of the lap, on the traces or the track map. On the traces its edges can
+              be dragged too.
+            </Term>
             <Term name="Click on a loss">Marks it.</Term>
             <Term name="Double-click, or Enter">
               Zooms in on the marked part, and out again. Escape also zooms out.
@@ -308,6 +338,16 @@ export function GuideView() {
       </div>
     </Page>
   );
+}
+
+/** What the rows look like on the track map. */
+function explain(rows: readonly TraceRow[]): string {
+  const [first, second] = rows;
+  if (first!.fill === true) {
+    return `The harder it is pressed, the stronger the colour.${second === undefined ? '' : ` ${first!.name} is wide and ${second.name.toLowerCase()} is thin.`}`;
+  }
+
+  return 'The brighter, the higher.';
 }
 
 /** Those with something in them to explain. The rest are single rows of these, or of Laps. */

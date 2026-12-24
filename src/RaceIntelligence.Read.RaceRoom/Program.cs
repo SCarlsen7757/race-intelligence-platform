@@ -49,6 +49,7 @@ builder.Services.AddDbContext<RaceRoomDbContext>(options => options
 builder.Services.AddScoped<ISessionReader, SessionReadRepository>();
 builder.Services.AddScoped<ITelemetryReader, TelemetryReadRepository>();
 builder.Services.AddScoped<IRecordingReader, RecordingRepository>();
+builder.Services.AddScoped<ICircuitReader, CircuitRepository>();
 builder.Services.AddScoped<ITimingReader>(services =>
     new TimingRepository(services.GetRequiredService<RaceRoomDbContext>()));
 

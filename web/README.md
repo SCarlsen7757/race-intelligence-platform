@@ -104,6 +104,10 @@ On Laps, two laps are compared under a set of traces. Every lap of the session i
 channels, for the lap times and the losses. A set names the channels of its own, and those are only loaded
 for the two laps on screen. RaceRoom's sets are in `laps/traceSets.ts`.
 
+The track map beside them is `SimLaps.map`. The read service says which lap to draw the circuit from, also
+one from another session on the same layout, and that lap is read like any other. RaceRoom's positions are
+in `laps/circuitMap.ts`. What is pointed at is in a `Cursor`, so that moving it only draws the cursor again.
+
 Corners uses the same laps, which are loaded once for both tabs. It times every lap from one place in
 `SimLaps.corners` to the next, in `compare/cornerTimes.ts`.
 
