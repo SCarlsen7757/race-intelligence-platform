@@ -101,6 +101,7 @@ public class IngestClientTests
         sent.RequestUri!.AbsolutePath.ShouldBe($"/api/v1/sessions/{sessionId}/telemetry:batch");
         sent.Headers.GetValues("X-Api-Key").ShouldHaveSingleItem().ShouldBe(ApiKey);
         sent.Content!.Headers.ContentType!.MediaType.ShouldBe("application/x-msgpack");
+        sent.Content.Headers.ContentEncoding.ShouldBe(["br"]);
         response.ShouldBe(expectedResponse);
 
         httpClient.Dispose();
