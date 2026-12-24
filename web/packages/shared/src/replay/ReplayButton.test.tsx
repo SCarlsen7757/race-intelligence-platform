@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LiveRoomSummary } from '../live/contracts';
 import { ReplayButton } from './ReplayButton';
 
-const ROOM = '0198b1f000007000800000000000000a';
+const ROOM = 'replay-0198b1f000007000800000000000000a';
 
 /** What the hub says is live. */
 const hub = vi.hoisted(() => {

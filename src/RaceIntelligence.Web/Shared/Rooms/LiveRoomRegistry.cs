@@ -84,13 +84,6 @@ public sealed class LiveRoomRegistry(
         var now = timeProvider.GetUtcNow();
         var key = RoomKey.From(frame, identity.ReplayId);
 
-        // Those who watch a session know it by its id alone, so a replay cannot take one that is in use.
-        if (identity.ReplayId is not null && FindByRoomId(RoomIdFor(key)) is { } taken && taken.Key != key)
-        {
-            logger.LogWarning("Replay {ReplayId} has the id of another session. Ignoring it.", identity.ReplayId);
-            return;
-        }
-
         var room = _rooms.GetOrAdd(key, static (roomKey, createdAt) =>
             new LiveRoom(RoomIdFor(roomKey), roomKey, createdAt), now);
 
@@ -234,11 +227,13 @@ public sealed class LiveRoomRegistry(
     }
 
     /// <summary>
-    /// A fresh opaque room id. A replay's is the replay's own, so that whoever started it knows where to look.
+    /// A fresh opaque room id. A replay's has the replay's own id in it, so that whoever started it knows
+    /// where to look, and a word in front, so that it can never be the id of a session being driven.
     /// </summary>
     /// <remarks>
     /// Opaque rather than derived from the room key, so a room id says nothing about the session
     /// and cannot be guessed by someone who knows what track a race is at.
     /// </remarks>
-    private static string RoomIdFor(RoomKey key) => (key.ReplayId ?? Guid.NewGuid()).ToString("n");
+    private static string RoomIdFor(RoomKey key) =>
+        key.ReplayId is { } replayId ? $"replay-{replayId:n}" : Guid.NewGuid().ToString("n");
 }

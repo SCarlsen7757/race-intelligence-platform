@@ -37,8 +37,7 @@ internal sealed class Recording
     {
         var session = recorded.Session;
         var name = session.PlayerName ?? session.DriverName ?? "Driver";
-        var own = recorded.Entries.FirstOrDefault(entry => entry.IsLocal)
-            ?? recorded.Entries.FirstOrDefault(entry => entry.DisplayName == name);
+        var own = recorded.Entries.FirstOrDefault(entry => entry.IsLocal);
         // When the driver is not in the timing, their telemetry must not end up with somebody who is.
         var slot = own?.EntryNumber ?? recorded.Entries.Select(entry => entry.EntryNumber + 1).DefaultIfEmpty().Max();
         _recorded = recorded;

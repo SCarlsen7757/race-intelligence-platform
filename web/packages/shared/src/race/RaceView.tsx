@@ -11,6 +11,7 @@ import {
   useTower,
 } from '../live/useLive';
 import { ReplayControls } from '../replay/ReplayControls';
+import { replayIdOf } from '../replay/client';
 import { useReplay } from '../replay/useReplay';
 import { trackLabel } from '../sessions/trackLabel';
 import { sessionTypeName, useSim } from '../sim/sim';
@@ -102,7 +103,7 @@ function Room({ roomId }: { roomId: string }) {
   const session = state !== null && state.roomId === roomId ? state : null;
 
   const { status: replay, change: changeReplay } = useReplay(
-    open?.isReplay === true ? roomId : null,
+    open?.isReplay === true ? replayIdOf(roomId) : null,
   );
 
   const [selected, setSelected] = useState<string | null>(null);

@@ -6,7 +6,8 @@ import { FakeWebSocket, socket } from '../testing/fakeWebSocket';
 import { renderApp } from '../testing/renderApp';
 
 const ID = '0198b1f0-0000-7000-8000-00000000000a';
-const ROOM = ID.replaceAll('-', '');
+const PATH = `/replays/${ID.replaceAll('-', '')}`;
+const ROOM = `replay-${ID.replaceAll('-', '')}`;
 const SESSION = '0198b1f0-0000-7000-8000-00000000000b';
 
 const status = (more: Partial<ReplayStatus> = {}): ReplayStatus => ({
@@ -78,7 +79,7 @@ describe('a replay', () => {
     await press('4×');
     expect(requests.at(-1)).toEqual({
       method: 'PATCH',
-      path: `/replays/${ROOM}`,
+      path: PATH,
       body: { speed: 4 },
     });
     expect(screen.getByRole('button', { name: '4×', pressed: true })).toBeDefined();
@@ -99,7 +100,7 @@ describe('a replay', () => {
     requests = [];
     await pass(2100);
 
-    expect(requests.filter(({ path }) => path === `/replays/${ROOM}`)).not.toHaveLength(0);
+    expect(requests.filter(({ path }) => path === PATH)).not.toHaveLength(0);
   });
 
   it('says when it has ended, and leads back to the laps', async () => {

@@ -23,8 +23,8 @@ export function KeyFigures(props: KeyFiguresProps) {
   const { row } = driver;
   const at = standings.indexOf(driver);
   const field = [
-    // The replay of an old session has only its own car, somewhere in a field that was never stored.
-    (row.position ?? 0) <= standings.length ? `of ${standings.length}` : null,
+    // One car alone can be anywhere: an old session was stored without the others.
+    standings.length > 1 ? `of ${standings.length}` : null,
     classes.size > 0 && row.positionInClass != null ? `${row.positionInClass} in class` : null,
   ].filter((part) => part !== null);
 

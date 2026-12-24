@@ -118,6 +118,11 @@ internal static class StoredTiming
     /// <summary>The time on this lap, which starts again at the line.</summary>
     private static double? CurrentLapMs(TimingCar before, TimingCar? after, double share, TimeSpan? gap, bool overTheLine)
     {
+        if (overTheLine && after?.CurrentLapTimeMs is null)
+        {
+            return null;
+        }
+
         if (after?.CurrentLapTimeMs is not { } next || before.CurrentLapTimeMs is not { } last || next >= last)
         {
             return Between(before.CurrentLapTimeMs, after?.CurrentLapTimeMs, share);

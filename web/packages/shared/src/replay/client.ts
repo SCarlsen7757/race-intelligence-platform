@@ -2,7 +2,6 @@ import { problemDetail } from '../history/client';
 
 /** One replay, as `RaceIntelligence.Replay.RaceRoom` reports it. */
 export interface ReplayStatus {
-  /** Also the id of its live session. */
   replayId: string;
   /** The stored session that is played. */
   sessionId: string;
@@ -36,5 +35,11 @@ export const readReplay = (replayId: string) => send(`/replays/${replayId}`);
 export const controlReplay = (replayId: string, change: { paused?: boolean; speed?: number }) =>
   send(`/replays/${replayId}`, json('PATCH', change));
 
-/** How a live session names its replay. The hub writes the id without dashes. */
-export const roomIdOf = (replay: ReplayStatus) => replay.replayId.replaceAll('-', '');
+const ROOM = 'replay-';
+
+/** The live session that shows this replay. */
+export const roomIdOf = (replay: ReplayStatus) => ROOM + replay.replayId.replaceAll('-', '');
+
+/** The replay that this live session shows, or null when it is being driven now. */
+export const replayIdOf = (roomId: string) =>
+  roomId.startsWith(ROOM) ? roomId.slice(ROOM.length) : null;

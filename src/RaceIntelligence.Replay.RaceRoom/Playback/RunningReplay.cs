@@ -43,7 +43,7 @@ internal enum ReplayState
     Failed,
 }
 
-/// <param name="ReplayId">Also the id of its room in the live view, there written without dashes.</param>
+/// <param name="ReplayId">Its room in the live view is "replay-" and this without dashes.</param>
 /// <param name="SessionId">The stored session.</param>
 /// <param name="State">Whether it goes on.</param>
 /// <param name="Speed">1, 2 or 4 times as fast as it was driven.</param>

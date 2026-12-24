@@ -42,6 +42,14 @@ public sealed class StoredTimingTests
         standings.Sectors.ShouldBe([new TrackSector { Start = 0, Yellow = true }, new TrackSector { Start = 0.5f }]);
     }
 
+    [Fact]
+    public void A_new_lap_does_not_start_with_the_time_of_the_last_one()
+    {
+        var after = Recorded.Car(1, 20.2) with { CurrentLapTimeMs = null };
+
+        At(0.4, Snapshot(0, Recorded.Car(1, 19.7)), Snapshot(0.5, after)).Drivers.Single().CurrentLapTime.ShouldBeNull();
+    }
+
     [Theory]
     [InlineData(0.29, 0)]
     [InlineData(0.31, 1)]

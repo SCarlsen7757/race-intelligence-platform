@@ -25,7 +25,7 @@ namespace RaceIntelligence.Web.Shared.Rooms;
 /// <param name="SessionIteration">Which session of this type it is.</param>
 /// <param name="ReplayId">
 /// Which replay it is, or null for a session being driven now. A replay never shares a room with
-/// anything else, not even with another replay of the same session.
+/// anything else, not even with another replay of the same session, and it only ever has the one.
 /// </param>
 public readonly record struct RoomKey(
     string GameKey,
@@ -57,16 +57,19 @@ public readonly record struct RoomKey(
 
     /// <inheritdoc />
     public bool Equals(RoomKey other) =>
-        ReplayId == other.ReplayId
-        && SessionType == other.SessionType
+        ReplayId is not null || other.ReplayId is not null
+            ? ReplayId == other.ReplayId
+            : IsSameSession(other);
+
+    private bool IsSameSession(RoomKey other) =>
+        SessionType == other.SessionType
         && SessionIteration == other.SessionIteration
         && string.Equals(GameKey, other.GameKey, StringComparison.OrdinalIgnoreCase)
         && string.Equals(TrackName, other.TrackName, StringComparison.OrdinalIgnoreCase)
         && string.Equals(LayoutName, other.LayoutName, StringComparison.OrdinalIgnoreCase);
 
     /// <inheritdoc />
-    public override int GetHashCode() => HashCode.Combine(
-        ReplayId,
+    public override int GetHashCode() => ReplayId?.GetHashCode() ?? HashCode.Combine(
         SessionType,
         SessionIteration,
         StringComparer.OrdinalIgnoreCase.GetHashCode(GameKey),

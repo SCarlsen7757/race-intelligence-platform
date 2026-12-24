@@ -161,7 +161,7 @@ public sealed class PublisherSessionTests
 
         var rooms = hub.Rooms.BuildRoomList().Rooms;
         rooms.Count.ShouldBe(3);
-        rooms.Where(room => room.IsReplay).Select(room => room.RoomId).ShouldBe([one.ToString("n"), two.ToString("n")], ignoreOrder: true);
+        rooms.Where(room => room.IsReplay).Select(room => room.RoomId).ShouldBe([$"replay-{one:n}", $"replay-{two:n}"], ignoreOrder: true);
 
         Task PublishAsync(LiveHello hello, PublisherPass pass)
         {
@@ -192,24 +192,42 @@ public sealed class PublisherSessionTests
         hub.Rooms.Count.ShouldBe(0);
     }
 
+    /// <summary>Viewers know a session by its id alone.</summary>
     [Fact]
     public async Task A_replay_cannot_take_the_id_of_a_session_that_people_watch()
     {
         var hub = new LiveHubFixture();
-        var race = new FakeLiveSocket();
-        race.Push(LiveDtoFactory.Hello());
-        race.Push(LiveDtoFactory.SessionFrame());
-        race.PushClose();
-        await hub.PublishAsync(race);
-        var room = hub.Rooms.BuildRoomList().Rooms.ShouldHaveSingleItem();
+        await PublishAsync(LiveDtoFactory.Hello(), new CollectorPass(FakeCollectorKeys.Key, FakeCollectorKeys.Owner));
+        var race = hub.Rooms.BuildRoomList().Rooms.ShouldHaveSingleItem();
 
-        var replay = new FakeLiveSocket();
-        replay.Push(LiveDtoFactory.Hello(replayId: Guid.Parse(room.RoomId)));
-        replay.Push(LiveDtoFactory.SessionFrame());
-        replay.PushClose();
-        await hub.PublishAsync(replay, new ReplayPass("raceroom"));
+        await PublishAsync(LiveDtoFactory.Hello(replayId: Guid.Parse(race.RoomId)), new ReplayPass("raceroom"));
 
-        hub.Rooms.BuildRoomList().Rooms.ShouldHaveSingleItem().IsReplay.ShouldBeFalse();
+        hub.Rooms.BuildRoomList().Rooms.Select(room => room.RoomId).ShouldBeUnique();
+        hub.Rooms.FindByRoomId(race.RoomId)!.Summarize().IsReplay.ShouldBeFalse();
+
+        Task PublishAsync(LiveHello hello, PublisherPass pass)
+        {
+            var socket = new FakeLiveSocket();
+            socket.Push(hello);
+            socket.Push(LiveDtoFactory.SessionFrame());
+            socket.PushClose();
+            return hub.PublishAsync(socket, pass);
+        }
+    }
+
+    [Fact]
+    public async Task A_replay_has_one_room_whatever_session_it_says_it_is()
+    {
+        var hub = new LiveHubFixture();
+        var socket = new FakeLiveSocket();
+        socket.Push(LiveDtoFactory.Hello(replayId: Guid.NewGuid()));
+        socket.Push(LiveDtoFactory.SessionFrame());
+        socket.Push(LiveDtoFactory.SessionFrame() with { TrackName = "Another track" });
+        socket.PushClose();
+
+        await hub.PublishAsync(socket, new ReplayPass("raceroom"));
+
+        hub.Rooms.Count.ShouldBe(1);
     }
 
     /// <summary>The identity service has never heard of a replay key.</summary>

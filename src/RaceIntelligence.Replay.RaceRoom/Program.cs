@@ -26,10 +26,9 @@ var connectionString = builder.Configuration.GetConnectionString("raceintel")
     ?? throw new InvalidOperationException("Connection string 'raceintel' is not configured.");
 // The deployed login can only read. In development there is one login for everything, so the database is
 // also told that this service never writes.
-connectionString = new NpgsqlConnectionStringBuilder(connectionString)
-{
-    Options = "-c default_transaction_read_only=on",
-}.ConnectionString;
+var database = new NpgsqlConnectionStringBuilder(connectionString);
+database.Options = $"{database.Options} -c default_transaction_read_only=on".TrimStart();
+connectionString = database.ConnectionString;
 builder.Services.AddDbContext<RaceRoomDbContext>(options => options
     .UseNpgsql(connectionString)
     .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));

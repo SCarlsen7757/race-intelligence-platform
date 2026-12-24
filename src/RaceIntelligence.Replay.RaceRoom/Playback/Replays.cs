@@ -21,10 +21,10 @@ internal sealed partial class Replays(
     private const int SnapshotsPerPage = 240;
 
     /// <summary>
-    /// A session without an end is still being uploaded if its data is newer than this. An older one was
-    /// broken off.
+    /// A session without an end can still go on if its data is newer than this. An older one was broken off.
+    /// Longer than a collector waits for a paused game.
     /// </summary>
-    private static readonly TimeSpan StillDriven = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan StillDriven = TimeSpan.FromMinutes(15);
 
     /// <summary>How long a page can still ask how a replay ended.</summary>
     private static readonly TimeSpan Remembered = TimeSpan.FromMinutes(10);

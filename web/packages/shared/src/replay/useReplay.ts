@@ -31,7 +31,8 @@ export function useReplay(replayId: string | null) {
         if (stopped) {
           return;
         }
-        if (asked === changes.current) {
+        // Once it is over nothing changes any more, so that is always the newest answer.
+        if (asked === changes.current || isOver(answer)) {
           setStatus(answer);
         }
         if (isOver(answer)) {
@@ -64,7 +65,9 @@ export function useReplay(replayId: string | null) {
       controlReplay(replayId, wanted).then(
         (answer) => {
           if (mine === changes.current) {
-            setStatus(answer);
+            setStatus((last) =>
+              last?.replayId === answer.replayId && isOver(last) ? last : answer,
+            );
           }
         },
         () => {},

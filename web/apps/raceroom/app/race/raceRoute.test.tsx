@@ -125,14 +125,18 @@ describe('the Race screen', () => {
     return app;
   };
 
-  /** Such as the replay of a session from before the other cars were stored. */
-  it('does not count the cars when it cannot know them all', async () => {
+  /** Such as in the replay of a session from before the other cars were stored. */
+  it('does not count one car alone', async () => {
     await open();
     await race(20);
     expect(figure('Position')).toMatch(/of 4/);
 
-    await race(21, (row) => ({ ...row, position: (row.position ?? 0) + 5 }));
-    expect(figure('Position')).not.toMatch(/of/);
+    const { snapshot } = [...simulateRace({ cars: CARS, until: 21 })].at(-1)!;
+    await deliver({
+      ...snapshot,
+      drivers: snapshot.drivers.filter((row) => row.driverKey === 'Ada Ash'),
+    });
+    expect(figure('Position')).toMatch(/^\d$/);
   });
 
   it('shows a yellow sector, and green when it clears', async () => {
