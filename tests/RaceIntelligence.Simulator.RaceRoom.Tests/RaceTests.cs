@@ -389,6 +389,21 @@ public sealed class RaceTests
         after.ShouldBeGreaterThan(otherwise * 1.5);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Everybody_comes_out_of_the_pits_again(int seed)
+    {
+        var race = new Race(RacePlan.Random(1200, FieldOf("LMGT3=30"), seed));
+        while (!race.Over && race.Time < 1500)
+        {
+            race.Advance();
+        }
+
+        race.Over.ShouldBeTrue();
+        race.Cars.Where(car => !car.Retired).ShouldAllBe(car => car.Stops == car.PitStops.Count(stop => stop.AfterLap < car.CompletedLaps));
+    }
+
     /// <summary>The feet decide what is burnt, and the strategy was made before the race.</summary>
     [Fact]
     public void Nobody_runs_dry_or_carries_much_too_much()
