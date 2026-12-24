@@ -37,12 +37,56 @@ public sealed class TelemetryReadRepositoryTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task A_trend_has_a_sample_and_the_highest_values_of_every_step()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        await using var db = fixture.CreateContext();
+        var id = await SampleFactory.CreateSessionAsync(db);
+        // 60 samples on lap 1 and 40 on lap 2. The brake is warmest between two of the samples that are read.
+        await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(id, [.. SampleFactory.TelemetryBatch(id, 100)
+            .Select(reading => reading with
+            {
+                Sample = reading.Sample with
+                {
+                    LapNumber = reading.Sample.SequenceNumber < 60 ? 1 : 2,
+                    FuelLeft = 100 - reading.Sample.SequenceNumber,
+                    BrakeTempFl = reading.Sample.SequenceNumber == 33 ? 900 : 400,
+                },
+            })]);
+
+        var trend = await new TelemetryReadRepository(db).ReadTrendAsync(
+            id, ["fuelLeft", "tyreWearRr"], ["brakeTempFl"], 4, TestContext.Current.CancellationToken);
+
+        // Four steps of 25 samples, and the one with the line in it is two.
+        trend.LapNumbers.ShouldBe([1, 1, 1, 2, 2]);
+        trend.Channels.Keys.ShouldBe(["fuelLeft", "brakeTempFl"], "nobody reported the wear of that tyre");
+        trend.Channels["fuelLeft"].ShouldBe([76f, 51f, 41f, 26f, 1f]);
+        trend.Channels["brakeTempFl"].ShouldBe([400f, 900f, 400f, 400f, 400f]);
+    }
+
+    [Fact]
+    public async Task A_trend_is_empty_without_telemetry()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        await using var db = fixture.CreateContext();
+        var id = await SampleFactory.CreateSessionAsync(db);
+
+        var trend = await new TelemetryReadRepository(db).ReadTrendAsync(
+            id, ["fuelLeft"], [], 4, TestContext.Current.CancellationToken);
+
+        trend.LapNumbers.ShouldBeEmpty();
+        trend.Channels.ShouldBeEmpty();
+    }
+
+    [Fact]
     public void A_name_is_a_channel_a_group_or_unknown()
     {
         var reader = new TelemetryReadRepository(null!);
 
         reader.ResolveChannelNames("camberFl").ShouldBe(["camberFl"]);
         reader.ResolveChannelNames("suspension").ShouldNotBeNull().ShouldContain("camberFl");
+        reader.IsNumber("camberFl").ShouldBeTrue();
+        reader.IsNumber("absActive").ShouldBeFalse();
         reader.ResolveChannelNames("camber_fl").ShouldBeNull("a column name is not a channel name");
     }
 

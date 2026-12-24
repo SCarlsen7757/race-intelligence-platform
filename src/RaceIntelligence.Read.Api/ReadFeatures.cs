@@ -1,5 +1,6 @@
 using RaceIntelligence.Read.Api.Features.GetLapTelemetry;
 using RaceIntelligence.Read.Api.Features.GetSession;
+using RaceIntelligence.Read.Api.Features.GetSessionTrend;
 using RaceIntelligence.Read.Api.Features.GetTiming;
 using RaceIntelligence.Read.Api.Features.ListLaps;
 using RaceIntelligence.Read.Api.Features.ListSampledLaps;
@@ -17,6 +18,7 @@ public static class ReadFeatures
         group.MapGetSession();
         group.MapListLaps();
         group.MapGetLapTelemetry();
+        group.MapGetSessionTrend();
         group.MapGetTiming();
         group.MapListSampledLaps();
     }

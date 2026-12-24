@@ -393,6 +393,21 @@ samples. There is no separate total sample limit. Invalid lists, unknown channel
 and exceeded limits return 400. A missing session or any laps without telemetry
 return 404. For an existing session, the error lists every missing lap.
 
+#### Reading a whole session
+
+`GET /api/v1/sessions/{id}/telemetry/trend?channels=fuelLeft&highest=brakeTempFl` reads a session from
+its first lap to its last, for how something changes over the laps. The database splits it into about
+2,000 steps of the same number of samples, so an hour is no larger an answer than ten minutes. `channels`
+are read from one sample of each step. `highest` is for what comes and goes between them, and has the
+highest of all the samples in the step. The answer has `lapNumbers`, one for each step, and a list of the
+same length for each channel.
+
+Stints are not stored. Whoever reads the laps finds them where tyres are new or there is more fuel, so
+sessions recorded before anybody thought of it have them too.
+
+`GET /api/v1/sessions/{id}/operating-windows` is RaceRoom's own, from its read service. It has the
+temperatures that each tyre and brake works best in, for every compound that was used.
+
 ---
 
 ## Raw Telemetry Philosophy
@@ -418,7 +433,8 @@ and mapping together. The host calls one registration method for the service.
 | Project | Registration | Features |
 | --- | --- | --- |
 | Ingest.Api | MapIngestFeatures | CreateSession, UpdateSession, RecordLap, UploadTelemetryBatch, UploadTimingBatch |
-| Read.Api | MapReadFeatures | ListSessions, GetSession, ListLaps, ListSampledLaps, GetLapTelemetry, GetTiming |
+| Read.Api | MapReadFeatures | ListSessions, GetSession, ListLaps, ListSampledLaps, GetLapTelemetry, GetSessionTrend, GetTiming |
+| Read.RaceRoom | MapRaceRoomReadFeatures | ListOperatingWindows |
 | Identity.Api | MapIdentityFeatures | GetAccount, CreateFirstAdmin, SignIn, SignOut, ListSims, ListPeople, GetPerson, CreatePerson, UpdatePerson, CreateAlias, DeleteAlias, SetUploadPermission, IssueKey, RevokeKey, ResolveKey |
 | Web | MapLiveFeatures | PublishTelemetry, WatchSession, ListRooms |
 | Analysis | Library | EstimateLapTimeTrend |

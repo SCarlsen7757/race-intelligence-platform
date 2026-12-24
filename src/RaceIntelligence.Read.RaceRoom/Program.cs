@@ -48,6 +48,7 @@ builder.Services.AddDbContext<RaceRoomDbContext>(options => options
     .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
 builder.Services.AddScoped<ISessionReader, SessionReadRepository>();
 builder.Services.AddScoped<ITelemetryReader, TelemetryReadRepository>();
+builder.Services.AddScoped<IRecordingReader, RecordingRepository>();
 builder.Services.AddScoped<ITimingReader>(services =>
     new TimingRepository(services.GetRequiredService<RaceRoomDbContext>()));
 
@@ -89,6 +90,7 @@ app.MapDefaultEndpoints();
 // database. If the schema is not there, failing to read is the correct outcome.
 
 app.MapReadFeatures();
+app.MapRaceRoomReadFeatures();
 
 app.Run();
 
