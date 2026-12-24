@@ -1,6 +1,6 @@
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
-using RaceIntelligence.Read.Api.Features.GetLapTelemetry;
+using RaceIntelligence.Read.Api.Shared;
 
 namespace RaceIntelligence.Read.RaceRoom.Features.FindMapLap;
 

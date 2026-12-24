@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using RaceIntelligence.RaceRoom.Telemetry;
 using RaceIntelligence.Read.Api.Features.GetLapTelemetry;
+using RaceIntelligence.Read.Api.Shared;
 using RaceIntelligence.Read.Api.Tests.Support;
 using Shouldly;
 
