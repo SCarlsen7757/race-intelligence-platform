@@ -44,14 +44,16 @@ export function LapPicker(props: LapPickerProps) {
   const { total, sampled } = props;
   const sim = useSim();
   const isAlone = driversOf(data.session).length < 2;
-  const own = isAlone ? 'This session' : (data.driver?.name ?? 'Unknown driver');
+  const own = isAlone ? 'This session' : (data.driver?.displayName ?? 'Unknown driver');
   const label = ({ session, driver }: Pick<StoredSessionData, 'session' | 'driver'>) => {
     if (session.sessionId === data.session.sessionId) {
-      return driver?.name;
+      return driver?.displayName;
     }
 
     const name = sessionLabel(sessionTypeName(sim, session.sessionType), session);
-    return driver === null || driversOf(session).length < 2 ? name : `${name}, ${driver.name}`;
+    return driver === null || driversOf(session).length < 2
+      ? name
+      : `${name}, ${driver.displayName}`;
   };
   const isChoice = ({ session, driver }: OtherDriver) =>
     session.sessionId !== other?.session.sessionId || driver.entryNumber !== other.entryNumber;

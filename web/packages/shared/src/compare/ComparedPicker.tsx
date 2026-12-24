@@ -23,7 +23,7 @@ export function nameOfReference(
   const isSomebodyElse =
     data.session.sessionId === session.sessionId || data.driver?.name !== driver?.name;
   const name = isSomebodyElse
-    ? (data.driver?.name ?? 'Unknown driver')
+    ? (data.driver?.displayName ?? 'Unknown driver')
     : sessionTypeName(sim, data.session.sessionType);
 
   return `${name} lap ${entry.number}`;

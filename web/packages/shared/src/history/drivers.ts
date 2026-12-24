@@ -6,6 +6,8 @@ export interface StoredDriver {
   /** Their car in the timing. */
   readonly entryNumber: number;
   readonly name: string;
+  /** Not the same as somebody else's in the session, see {@link withOwnNames}. */
+  readonly displayName: string;
   readonly carName: string | undefined;
   /** See {@link StoredRecording.driverMismatch}. */
   readonly driverMismatch: boolean;
@@ -20,14 +22,24 @@ export interface StoredDriver {
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
 
 /** Everybody who sent data, in the order they began. */
-export const driversOf = ({ recordings }: StoredSession): readonly StoredDriver[] =>
-  [...Map.groupBy(recordings, ({ entryNumber }) => entryNumber)].map(([entryNumber, own]) => {
-    const { playerName, driverName, carName } = own[0]!;
+export function driversOf({ recordings }: StoredSession): readonly StoredDriver[] {
+  const drivers = [...Map.groupBy(recordings, ({ entryNumber }) => entryNumber)];
+  // The name used in that session, and not one the driver has changed to since.
+  const nameOf = ({ playerName, driverName }: StoredRecording) =>
+    playerName ?? driverName ?? 'Unknown driver';
+  const names = new Map(
+    withOwnNames(
+      drivers.map(([entryNumber, own]) => ({ entryNumber, displayName: nameOf(own[0]!) })),
+    ).map(({ entryNumber, displayName }) => [entryNumber, displayName]),
+  );
+
+  return drivers.map(([entryNumber, own]) => {
+    const { carName } = own[0]!;
 
     return {
       entryNumber,
-      // The name used in that session, and not one the driver has changed to since.
-      name: playerName ?? driverName ?? 'Unknown driver',
+      name: nameOf(own[0]!),
+      displayName: names.get(entryNumber)!,
       carName,
       driverMismatch: own.some(({ driverMismatch }) => driverMismatch),
       recordings: own,
@@ -36,6 +48,7 @@ export const driversOf = ({ recordings }: StoredSession): readonly StoredDriver[
       sampleCount: sum(own.map(({ sampleCount }) => sampleCount)),
     };
   });
+}
 
 /**
  * Tells those with the same name apart. Somebody who left and had to begin again from the first lap is
