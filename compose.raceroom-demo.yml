@@ -1,0 +1,112 @@
+# A server that shows simulated RaceRoom races, for trying things out and showing the project to others.
+# It has stored weekends to look at, and a weekend that is always running with two drivers in it.
+#
+#   sh deploy/demo.sh
+#
+# Always use that script. It adds this file to compose.yml and compose.raceroom.yml, under another
+# project name and with settings of its own, so it can run next to a real server and never touches it.
+
+# Both drivers need the same race, so they share everything but the car.
+x-live-driver: &live-driver
+  build: &simulator
+    context: .
+    dockerfile: tools/RaceIntelligence.Simulator.RaceRoom/Dockerfile
+  restart: unless-stopped
+  entrypoint:
+    - dotnet
+    - RaceIntelligence.Simulator.RaceRoom.dll
+    - --session=Endless
+    - --seed=1
+    - --minutes=${RACEROOM_DEMO_MINUTES:-20}
+    - --cars=${RACEROOM_DEMO_CARS:-Hypercar=8,LMP2=8,LMGT3=14}
+    # Only shown. Stored as well, it would fill the disk.
+    - --no-ingest
+  environment:
+    Collector__Live__BaseUrl: http://hub:8080/
+    Collector__Live__ApiKey: ${RACEROOM_DEMO_KEY:?start the demo server with deploy/demo.sh}
+  depends_on:
+    raceroom-demo-key:
+      condition: service_completed_successfully
+    hub:
+      condition: service_started
+
+services:
+  # Lets the simulated drivers in, without anybody opening the admin portal.
+  raceroom-demo-key:
+    build:
+      context: .
+      dockerfile: src/RaceIntelligence.Identity.Api/Dockerfile
+      target: app
+    restart: 'no'
+    command: [add-known-key, Demo]
+    environment:
+      ConnectionStrings__identity: Host=postgres;Database=identity;Username=identity_writer;Password=${IDENTITY_WRITER_PASSWORD}
+      Identity__ServiceKey: ${IDENTITY_SERVICE_KEY}
+      Identity__KnownKey: ${RACEROOM_DEMO_KEY}
+      Identity__Sims__raceroom: RaceRoom
+    depends_on:
+      identity-migrate:
+        condition: service_completed_successfully
+
+  # Makes the history at the first start, which takes a few minutes. Later it finds the note and does
+  # nothing.
+  raceroom-demo-history:
+    build: *simulator
+    # The ingest API may not listen yet. What is stored already is not stored again.
+    restart: on-failure
+    entrypoint: [sh, -c]
+    command:
+      - >-
+        test -e /history/made ||
+        { dotnet RaceIntelligence.Simulator.RaceRoom.dll fill "--weekends=$$WEEKENDS" "--minutes=$$MINUTES" "--cars=$$CARS"
+        && touch /history/made; }
+    environment:
+      WEEKENDS: ${RACEROOM_DEMO_WEEKENDS:-3}
+      MINUTES: ${RACEROOM_DEMO_MINUTES:-20}
+      CARS: ${RACEROOM_DEMO_CARS:-Hypercar=8,LMP2=8,LMGT3=14}
+      Collector__Ingest__BaseUrl: http://raceroom-ingest:8080/
+      Collector__Ingest__ApiKey: ${RACEROOM_DEMO_KEY}
+    volumes:
+      - demo-history:/history
+    depends_on:
+      raceroom-demo-key:
+        condition: service_completed_successfully
+      raceroom-ingest:
+        condition: service_started
+
+  raceroom-demo-driver-1:
+    <<: *live-driver
+    command: ['--drive=${RACEROOM_DEMO_DRIVER_1:-Hypercar}']
+
+  raceroom-demo-driver-2:
+    <<: *live-driver
+    command: ['--drive=${RACEROOM_DEMO_DRIVER_2:-LMGT3}']
+
+  # --- Changed in the services of the other two files ---
+
+  raceroom-ingest:
+    environment:
+      # Never on a server with real sessions, because nothing is ever deleted there.
+      Ingest__AllowSimulated: 'true'
+    # Only the simulator in here uploads.
+    ports: !reset []
+
+  identity:
+    ports: !reset []
+
+  hub:
+    ports: !override
+      - '5344:8080'
+
+  raceroom-read:
+    ports: !override
+      - '5349:8080'
+
+  raceroom-dashboard:
+    ports: !override
+      - '3300:3000'
+
+  cloudflared: !reset null
+
+volumes:
+  demo-history:

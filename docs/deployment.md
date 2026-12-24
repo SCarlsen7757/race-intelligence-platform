@@ -27,6 +27,7 @@ tunnel is included for that.
 - `compose.yml` holds what every game shares: `postgres`, `identity` and `hub`.
 - `compose.raceroom.yml` holds the services that are RaceRoom's own.
 - `.env` says which files are used, and holds the addresses and passwords.
+- `compose.raceroom-demo.yml` is only for the [demo server](#a-demo-server).
 
 ## Set up the server
 
@@ -178,6 +179,36 @@ sh deploy/new-env.sh
 
 Copy the tunnel token and the addresses from `old.env`, and start with `docker compose up -d --build`.
 Last, change the four services in the Cloudflare tunnel to the names [above](#cloudflare-tunnel).
+
+## A demo server
+
+A second server with simulated races, for showing the project to others or trying a new version. It has
+three stored weekends on three made-up tracks, and a weekend that is always running with two drivers in it.
+
+```bash
+sh deploy/demo.sh
+```
+
+Then open <http://localhost:3300>. The stored races take about four minutes the first time, and 1.7 GB. If
+there is no live race, wait a little: there are about two minutes between two weekends.
+
+It has its own containers, database, passwords and ports, so it can run next to a real server, on the same
+computer, without touching it. It needs Docker Compose 2.24.4 or later. It uses the ports 3300, 5344 and 5349, has no tunnel and no admin portal, and
+nobody else can upload to it. The live races are only shown and never stored, so it does not grow.
+
+To open it from another computer, replace `localhost` in the three addresses in `.env.demo` with the
+server's name or address, and run the script again. The cars, the two drivers and the length of the races are in
+that file too.
+
+| | |
+|---|---|
+| Update it after `git pull` | `sh deploy/demo.sh build --pull`, then `sh deploy/demo.sh` |
+| Stop it | `sh deploy/demo.sh stop` |
+| Follow the simulated drivers | `sh deploy/demo.sh logs --follow raceroom-demo-driver-1 raceroom-demo-driver-2` |
+| Remove it with everything in it | `sh deploy/demo.sh down --volumes` |
+
+The history is made once. To make it again, for example after a change to the tables or the simulator, remove
+everything and start again.
 
 ## Database logins
 

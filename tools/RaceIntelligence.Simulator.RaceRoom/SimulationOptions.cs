@@ -36,7 +36,7 @@ internal record SimulationOptions : IValidatableObject
     /// <summary>
     /// When the race began. Two simulators with the same one, and the same seed, are two drivers in the same
     /// race. One that starts later joins it where it is by then. A race that would be over by now is driven
-    /// from its beginning.
+    /// from its beginning. When there is no end to the weekends it is when the very first one began.
     /// </summary>
     public DateTimeOffset? Start { get; init; }
 
@@ -49,7 +49,7 @@ internal record SimulationOptions : IValidatableObject
     /// <summary>What is driven after each other, and for how many seconds.</summary>
     public IReadOnlyList<(RaceRoomSession Kind, double Seconds)> Sessions => Session switch
     {
-        SessionChoice.Weekend =>
+        SessionChoice.Weekend or SessionChoice.Endless =>
         [
             (RaceRoomSession.Practice, Minutes * 30), (RaceRoomSession.Qualify, Minutes * 30), (RaceRoomSession.Race, Minutes * 60),
         ],
@@ -59,6 +59,45 @@ internal record SimulationOptions : IValidatableObject
         _ => [(RaceRoomSession.Race, Minutes * 60)],
     };
 
+    /// <summary>One of many weekends: each has its own seed, and the next track unless one is chosen.</summary>
+    public SimulationOptions Number(int number) => this with
+    {
+        // No two seeds have a weekend in common.
+        Seed = unchecked(Seed * 1009 + number) & int.MaxValue,
+        Track = TrackOf(number).Name,
+    };
+
+    /// <summary>
+    /// Which of the weekends without an end is on, and when it began. It only depends on the clock, so everybody
+    /// with the same options agrees about it, whenever they start.
+    /// </summary>
+    public (int Number, DateTimeOffset Began) Now(DateTimeOffset now)
+    {
+        var first = (Start ?? new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero)).ToUniversalTime();
+        var lengths = Circuit.All.Select((_, number) => Longest(TrackOf(number))).ToList();
+        var seconds = Math.Max(0, (now - first).TotalSeconds);
+        var rounds = (long)(seconds / lengths.Sum());
+        var number = (int)rounds * lengths.Count;
+        var began = rounds * lengths.Sum();
+        for (; seconds >= began + lengths[number % lengths.Count]; number++)
+        {
+            began += lengths[number % lengths.Count];
+        }
+
+        return (number, first + TimeSpan.FromSeconds(began));
+    }
+
+    /// <summary>Whole seconds in which a weekend is certainly over. How long it really takes shows only when it is driven.</summary>
+    private int Longest(Circuit circuit)
+    {
+        var laps = Field.Select(car => circuit.IdealLapOf(car.Model).Seconds).ToList();
+        // Somebody begins a slow lap just before the time runs out. In a race the leader may do so first.
+        var last = 1.2 * laps.Max() + 5;
+        return (int)Math.Ceiling(Sessions.Sum(session => session.Seconds + last + (session.Kind is RaceRoomSession.Race ? laps.Max() : 0) + Weekend.Break));
+    }
+
+    private Circuit TrackOf(int number) => Track is null ? Circuit.All[number % Circuit.All.Count] : Circuit;
+
     public IReadOnlyList<FieldCar> Field => RaceRoom.Field.TryParse(Cars, out var cars, out var error) ? cars : throw new InvalidOperationException(error);
 
     /// <summary>The slot of the car that sends its telemetry.</summary>
@@ -66,6 +105,11 @@ internal record SimulationOptions : IValidatableObject
 
     public virtual IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
+        if (Session is SessionChoice.Endless && Speed != 1)
+        {
+            yield return new ValidationResult("--speed: weekends without an end follow the clock, so they can only run at 1.", [nameof(Speed)]);
+        }
+
         if (Track is not null && Circuit.Find(Track) is null)
         {
             yield return new ValidationResult($"--track: there is no '{Track}'. There are {string.Join(", ", Circuit.All.Select(circuit => circuit.Name))}.", [nameof(Track)]);
@@ -112,6 +156,9 @@ internal enum SessionChoice
 
     /// <summary>Practice, qualifying, and a race that starts in the order of the qualifying.</summary>
     Weekend,
+
+    /// <summary>One weekend after another. Which one is on follows from the clock.</summary>
+    Endless,
 }
 
 /// <summary>RaceRoom's own names and numbers, which are what a session is stored and shown with.</summary>

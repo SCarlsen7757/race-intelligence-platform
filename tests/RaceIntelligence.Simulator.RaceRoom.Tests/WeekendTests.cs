@@ -86,6 +86,34 @@ public sealed class WeekendTests
         }
     }
 
+    /// <summary>Otherwise two who start at different times could be in different ones.</summary>
+    [Fact]
+    public void A_weekend_is_over_before_the_next_one_begins_and_not_long_before()
+    {
+        var endless = new SimulationOptions { Seed = 7, Minutes = 6, Session = SessionChoice.Endless };
+        var (number, began) = endless.Now(new DateTimeOffset(2027, 5, 1, 0, 0, 0, TimeSpan.Zero));
+        for (var count = 0; count < 3; count++)
+        {
+            var next = began;
+            while (endless.Now(next).Number == number)
+            {
+                next = next.AddSeconds(1);
+            }
+
+            var weekend = new Weekend(endless.Number(number));
+            while (weekend.Next())
+            {
+                while (weekend.Advance())
+                {
+                }
+            }
+
+            ((next - began).TotalSeconds - weekend.Time).ShouldBeInRange(0, 180);
+            (number, began) = endless.Now(next);
+            began.ShouldBe(next, TimeSpan.FromSeconds(1));
+        }
+    }
+
     [Fact]
     public void A_track_that_is_not_there_says_which_there_are() =>
         Should.Throw<ValidationException>(() => SimulationOptions.From(["--track", "Spa"])).Message.ShouldContain("Circuit, Valley, Forest");

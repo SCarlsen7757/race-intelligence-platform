@@ -258,9 +258,44 @@ jobs:
             -d '{"sessionId":"00000000-0000-0000-0000-000000000000"}' http://localhost:3000/replays)
           echo "$answer" | grep -q 'Session not found' || { echo "::error::the replay service answered $answer"; exit 1; }
 
+      # Next to the server above, because it must not touch it. Short races, so that it is soon done.
+      - name: Start the demo server
+        env:
+          RACEROOM_DEMO_MINUTES: '4'
+          RACEROOM_DEMO_WEEKENDS: '1'
+        run: |
+          demo() { sh deploy/demo.sh "$@"; }
+          stored() { curl -s "http://localhost:$1/api/v1/sessions" | grep -o '"sessionId"' | wc -l; }
+          # Up to four minutes, for the containers, the history and the pause between two weekends.
+          until_is() {
+            for _ in $(seq 120); do
+              if [ "$($2)" = "$1" ]; then echo "ok $2"; return; fi
+              sleep 2
+            done
+            echo "::error::$2 gave $($2) instead of $1"
+            return 1
+          }
+          history() { docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' race-intelligence-demo-raceroom-demo-history-1; }
+          drivers() { curl -s http://localhost:5344/api/v1/live/rooms | grep -o '"driverName"' | wc -l; }
+          page() { curl -s -o /dev/null -w '%{http_code}' http://localhost:3300/; }
+
+          demo up --detach --build --quiet-pull
+          until_is 'exited 0' history
+          until_is 200 page
+          until_is 2 drivers
+          [ "$(stored 5349)" = 9 ] || { echo "::error::the history has $(stored 5349) sessions instead of 3 drivers in 3"; exit 1; }
+
+          # The history is made once.
+          demo up --detach
+          until_is 'exited 0' history
+          [ "$(docker logs race-intelligence-demo-raceroom-demo-history-1 2>&1 | grep -c 'Everything is stored')" = 1 ] || { echo "::error::the history was made again"; exit 1; }
+          [ "$(stored 5049)" = 0 ] || { echo "::error::the real server has simulated sessions"; exit 1; }
+
       - name: Show the logs
         if: failure()
-        run: docker compose ps --all; docker compose logs
+        run: |
+          docker compose ps --all; docker compose logs
+          if [ -e .env.demo ]; then sh deploy/demo.sh ps --all; sh deploy/demo.sh logs; fi
 
   # The container images, built exactly as a deploy builds them.
   #
@@ -303,6 +338,8 @@ jobs:
           - service: identity-migrate
             dockerfile: src/RaceIntelligence.Identity.Api/Dockerfile
             target: migrate
+          - service: simulator
+            dockerfile: tools/RaceIntelligence.Simulator.RaceRoom/Dockerfile
           - service: dashboard
             dockerfile: web/apps/raceroom/Dockerfile
 

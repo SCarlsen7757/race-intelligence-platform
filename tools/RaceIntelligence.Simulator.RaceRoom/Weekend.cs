@@ -10,7 +10,7 @@ internal sealed class Weekend(SimulationOptions options)
     private const double AfterTheFinish = 5;
 
     // Seconds from the end of one session to the start of the next.
-    private const double Break = 20;
+    public const double Break = 20;
 
     private Race? _race;
     private int _next;
