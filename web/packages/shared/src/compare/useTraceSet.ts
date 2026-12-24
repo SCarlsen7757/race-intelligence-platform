@@ -59,6 +59,8 @@ export function useTraceSet(set: TraceSet, track: Track, lap: ShownLap, referenc
   return {
     lap: own.trace,
     reference: other.trace,
+    /** Whether it can help to try again. */
+    failed: own.failed || other.failed,
     problem:
       own.failed || other.failed
         ? 'These traces could not be loaded.'

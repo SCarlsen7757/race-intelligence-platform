@@ -22,6 +22,8 @@ interface FakeSession {
   finished: number;
   sampled: readonly number[];
   layoutId?: string;
+  /** What its samples have besides the usual. */
+  channels?: Record<string, number>;
 }
 
 const summary = (sessionId: string, { type, laps, layoutId = 'layout' }: FakeSession) => ({
@@ -47,7 +49,8 @@ interface Refusal {
 /** Everything the read service says about these sessions. `refuse` answers a lap request with an error. */
 function serve(
   sessions: Record<string, FakeSession>,
-  refuse: (laps: readonly number[], channels: string) => Refusal | null = () => null,
+  refuse: (laps: readonly number[], channels: string, session: string) => Refusal | null = () =>
+    null,
 ): string[] {
   const requests: string[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
@@ -74,7 +77,7 @@ function serve(
       body = session.sampled;
     } else {
       const asked = url.searchParams.get('lap')!.split(',').map(Number);
-      const refusal = refuse(asked, url.searchParams.get('channels')!);
+      const refusal = refuse(asked, url.searchParams.get('channels')!, id!);
       const samples = drive(session.laps, (time, place) => ({
         simulationTime: time,
         trackPositionFraction: place,
@@ -84,6 +87,7 @@ function serve(
         steering: 0,
         gear: 4,
         sector: 1,
+        ...session.channels,
       }));
       [status, body] =
         refusal === null
@@ -277,6 +281,50 @@ describe('comparing the laps of a stored session', () => {
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Try again' })));
     expect(await screen.findByText('g, calculated')).toBeDefined();
     expect(screen.queryByText('These traces could not be loaded.')).toBeNull();
+  });
+
+  it('reads a set from the session each lap is from, and names only what neither has', async () => {
+    const requests = serve({
+      [HERE]: SESSION,
+      [THERE]: { ...SESSION, channels: { tyrePressureFl: 180 } },
+    });
+    await renderApp(`/sessions/${HERE}?refSession=${THERE}&traces=tyres`);
+
+    expect(
+      await screen.findByText(
+        'Not recorded: Tyre temperature, Pressure FR, Pressure RL, Pressure RR',
+      ),
+    ).toBeDefined();
+    expect(traces()).toEqual(['Time lost', 'Speed', 'Pressure FL']);
+    const from = requests
+      .filter((url) => url.includes('tyrePressureFl'))
+      .map((url) => /sessions\/([^/]+)/.exec(url)![1]);
+    expect(from.sort()).toEqual([HERE, THERE]);
+  });
+
+  it('does not call anything missing before it has seen both laps', async () => {
+    serve(
+      { [HERE]: SESSION, [THERE]: { ...SESSION, channels: { tyrePressureFl: 180 } } },
+      (_laps, channels, session) =>
+        session === THERE && channels.includes('tyrePressureFl')
+          ? { status: 503, detail: 'Down.' }
+          : null,
+    );
+    await renderApp(`/sessions/${HERE}?refSession=${THERE}&traces=tyres`);
+
+    expect(await screen.findByText('These traces could not be loaded.')).toBeDefined();
+    expect(screen.queryByText(/^Not recorded/)).toBeNull();
+    expect(traces()).toHaveLength(10);
+  });
+
+  it('does not offer to try again what was refused', async () => {
+    serve({ [HERE]: SESSION }, (_laps, channels) =>
+      channels.includes('tyrePressureFl') ? { status: 400, detail: 'Too many samples.' } : null,
+    );
+    await renderApp(`/sessions/${HERE}?traces=tyres`);
+
+    expect(await screen.findByText('Too many samples.')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 
   it('compares with a lap of another session on the same layout', async () => {

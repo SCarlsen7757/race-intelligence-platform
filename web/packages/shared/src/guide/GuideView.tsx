@@ -85,7 +85,6 @@ export function GuideView() {
             </Term>
             <Term name="Calculated">
               Worked out from other channels, because the game did not report it on one of the laps.
-              Power and wheel slip always are.
             </Term>
             <Term name="Not recorded">
               Neither lap has it. Sessions from an older collector have fewer channels.

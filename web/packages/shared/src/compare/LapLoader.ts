@@ -114,7 +114,7 @@ export class LapLoader {
           return;
         }
 
-        if (!(cause instanceof ReadApiError) || cause.status >= 500) {
+        if (!(cause instanceof ReadApiError) || cause.status >= 500 || cause.status === 429) {
           failed = true;
         } else if (laps.length > 1) {
           laps.forEach((lap) => this.alone.add(lap));

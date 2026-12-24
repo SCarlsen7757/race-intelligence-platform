@@ -35,47 +35,51 @@ const DRAG = 4;
 const KEY_METERS = 10;
 const KEY_METERS_FAST = 80;
 
-const isRecorded = (values: ArrayLike<number> | undefined) =>
-  values !== undefined && Array.prototype.some.call(values, (value) => !Number.isNaN(value));
+const isRecorded = (values: ArrayLike<number>) =>
+  Array.prototype.some.call(values, (value) => !Number.isNaN(value));
 
 /**
- * What to draw of the rows. Those that neither lap has are named instead, once for a whole group. One
- * that is still loading is there without a line, so that nothing moves when it comes.
+ * What to draw of the rows. Those that no lap on screen has are named instead, once for a whole group.
+ * While one of the laps is still loading, or could not be loaded, nobody knows, and the row stays.
  */
 function useRows(
   rows: readonly TraceRow[],
   lap: LapTrace,
   reference: LapTrace | null,
+  hasReference: boolean,
 ): {
   readonly shown: readonly (readonly [TraceRow, readonly [number, number]])[];
   readonly missing: readonly string[];
 } {
   return useMemo(() => {
-    const seriesOf = ({ key }: TraceRow) =>
-      [lap.values[key], reference?.values[key]].filter((values) => values !== undefined);
-    const shown = rows.filter((row) => {
-      const series = seriesOf(row);
-      return series.length === 0 || series.some(isRecorded);
-    });
+    const laps = hasReference ? [lap, reference] : [lap];
+    const isMissing = ({ key }: TraceRow) =>
+      laps.every((trace) => trace?.values[key] !== undefined && !isRecorded(trace.values[key]));
     const together = (row: TraceRow) =>
-      row.group === undefined ? [row] : shown.filter(({ group }) => group === row.group);
+      row.group === undefined ? [row] : rows.filter(({ group }) => group === row.group);
+    const seriesOf = ({ key }: TraceRow) =>
+      laps.map((trace) => trace?.values[key]).filter((values) => values !== undefined);
 
     return {
-      shown: shown.map((row) => [row, rowRange(row, together(row).flatMap(seriesOf))] as const),
+      shown: rows
+        .filter((row) => !isMissing(row))
+        .map((row) => [row, rowRange(row, together(row).flatMap(seriesOf))] as const),
       missing: [
         ...new Set(
-          rows.filter((row) => !shown.includes(row)).map(({ group, name }) => group ?? name),
+          rows
+            .filter(isMissing)
+            .map((row) => (together(row).every(isMissing) ? (row.group ?? row.name) : row.name)),
         ),
       ],
     };
-  }, [rows, lap, reference]);
+  }, [rows, lap, reference, hasReference]);
 }
 
 /** Every row of the lap over one distance axis, with one cursor and one marked part. */
 export function TraceStack(props: TraceStackProps) {
   const { track, rows, lap, reference, delta, sectors, losses, part, view } = props;
   const [cursor, setCursor] = useState<number | null>(null);
-  const { shown, missing } = useRows(rows, lap, reference);
+  const { shown, missing } = useRows(rows, lap, reference, props.referenceName !== null);
   const [from, to] = view;
   const percent = (position: number) => ((position - from) / (to - from)) * 100;
   const clamp = (position: number) => Math.min(to, Math.max(from, position));

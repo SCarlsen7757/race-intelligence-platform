@@ -10,11 +10,9 @@ import { colours, useCanvas } from './useCanvas';
 export const tone = (seconds: number) => (seconds > 0 ? 'lost' : 'won');
 
 const text = (value: number | undefined, decimals: number): string =>
-  value === undefined
-    ? ''
-    : Number.isNaN(value)
-      ? 'No data'
-      : value.toFixed(decimals).replace('-', '\u2212');
+  value === undefined || Number.isNaN(value)
+    ? 'No data'
+    : value.toFixed(decimals).replace('-', '\u2212');
 
 function LostSoFar({ at, delta }: { at: number; delta: Float64Array }) {
   const seconds = delta[at]!;
@@ -70,19 +68,19 @@ export function DeltaRow({
   );
 }
 
-/** What the lap has, and the other lap under it. Null when there is none to compare with. */
+/** What the lap has, and the other lap under it. Null when there is no such lap, or not yet. */
 export function ChannelNumbers({
   now,
   reference,
   decimals = 0,
 }: {
-  now: number | undefined;
+  now: number | null | undefined;
   reference: number | null | undefined;
   decimals?: number | undefined;
 }) {
   return (
     <>
-      <b>{text(now, decimals)}</b>
+      <b>{now !== null && text(now, decimals)}</b>
       {reference !== null && <span>{text(reference, decimals)}</span>}
     </>
   );
@@ -107,6 +105,8 @@ export function ChannelRow({
   /** The scale it has together with other rows. Without one it has its own. */
   range?: readonly [number, number] | undefined;
 }) {
+  const own = lap.values[row.key];
+  const other = reference?.values[row.key];
   const isCalculated = [lap, reference].some((trace) => trace?.calculated.includes(row.key));
 
   return (
@@ -116,8 +116,8 @@ export function ChannelRow({
       height={height}
       value={
         <ChannelNumbers
-          now={lap.values[row.key]?.[at]}
-          reference={reference && reference.values[row.key]?.[at]}
+          now={own === undefined ? null : own[at]}
+          reference={other === undefined ? null : other[at]}
           decimals={row.decimals}
         />
       }
@@ -185,8 +185,9 @@ const RowCanvas = memo(function RowCanvas({
   range?: readonly [number, number] | undefined;
 }) {
   const drawing = useMemo((): TraceDrawing | null => {
-    const values = lap.values[row.key];
     const other = reference?.values[row.key] ?? null;
+    // Either lap is worth seeing while the other is not there.
+    const values = lap.values[row.key] ?? other?.map(() => Number.NaN);
     if (values === undefined) {
       return null;
     }

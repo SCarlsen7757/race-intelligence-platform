@@ -138,7 +138,9 @@ describe('what is read', () => {
     const lap = read('engine', () => ({ engineTorqueNewtonMetres: 500, engineRpm: 6000 }));
 
     expect(lap.at('power')).toBeCloseTo(314.2, 1);
-    expect(read('engine', () => ({ engineRpm: 6000 })).at('power')).toBeNaN();
+    const without = read('engine', () => ({ engineRpm: 6000 }));
+    expect(without.at('power')).toBeNaN();
+    expect(without.calculated).toEqual([]);
   });
 });
 

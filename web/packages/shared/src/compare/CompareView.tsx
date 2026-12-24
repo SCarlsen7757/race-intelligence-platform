@@ -264,9 +264,11 @@ export function CompareView({
             {shown.problem !== null && (
               <div className="compare__state" role="status">
                 <p>{shown.problem}</p>
-                <button type="button" className="button" onClick={shown.retry}>
-                  Try again
-                </button>
+                {shown.failed && (
+                  <button type="button" className="button" onClick={shown.retry}>
+                    Try again
+                  </button>
+                )}
               </div>
             )}
           </div>

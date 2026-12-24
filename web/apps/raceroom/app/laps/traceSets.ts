@@ -168,7 +168,7 @@ const power: Quantity = {
       unit: 'kW',
       height: 74,
       colour: '--ink',
-      about: 'The torque times the engine speed.',
+      about: 'The torque times the engine speed. Always calculated.',
     },
   ],
   channels: ['engineTorqueNewtonMetres', 'engineRpm'],
@@ -264,7 +264,7 @@ const slip = wheels(
     unit: '%',
     decimals: 1,
     about:
-      'How much faster the wheel turns than the car drives. Far below zero it locks, and far above it spins. A wheel that only rolls can be a few percent from zero, and in a corner the outer wheels go further than the inner ones.',
+      'How much faster the wheel turns than the car drives. Far below zero it locks, and far above it spins. A wheel that only rolls can be a few percent from zero, and in a corner the outer wheels go further than the inner ones. Always calculated.',
   },
   [...ofWheels('wheelSpeed'), 'speed'],
   (wheel, columns, count) => {
@@ -388,7 +388,9 @@ const readerOf = (quantities: readonly Quantity[]): TraceReader => ({
       fraction: column(columns, 'trackPositionFraction', count),
       lines: Object.fromEntries(all.map(({ key, values }) => [key, values])),
       steps: {},
-      calculated: all.filter(({ calculated }) => calculated === true).map(({ key }) => key),
+      calculated: all
+        .filter(({ values, calculated }) => calculated === true && isKnown(values))
+        .map(({ key }) => key),
     };
   },
 });
