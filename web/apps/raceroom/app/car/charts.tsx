@@ -154,8 +154,9 @@ export const CAR_CHARTS: readonly Chart<RaceSession>[] = [
     ...CAR,
     id: 'condition',
     name: 'Condition',
-    least: { width: 200, height: 125 },
-    about: 'How much is left of the engine, the gearbox, the aerodynamics and the suspension.',
+    least: { width: 200, height: 150 },
+    about:
+      'How much is left of the engine, the gearbox, the aerodynamics and the suspension, and the incident points.',
     Component: Condition,
   },
   {

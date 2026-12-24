@@ -66,10 +66,15 @@ export function TimingTable() {
           <th scope="col">{isRace ? 'Leader' : 'Behind'}</th>
           <th scope="col">{isRace ? 'Interval' : 'Laps'}</th>
           {bestSectors?.map((_, i) => (
-            <th key={i} scope="col" className="timing__sector">
+            <th key={i} scope="col" className="timing__more">
               {`S${i + 1}`}
             </th>
           ))}
+          {isRace && (
+            <th scope="col" className="timing__more">
+              Stops
+            </th>
+          )}
           <th scope="col">Last</th>
           <th scope="col">Best</th>
         </tr>
@@ -114,7 +119,17 @@ export function TimingTable() {
                 </>
               )}
               {bestSectors !== null && <Sectors row={row} best={bestSectors} />}
-              <td>{formatLapTime(row.previousLapMs)}</td>
+              {isRace && <td className="timing__more">{stopsOf(row)}</td>}
+              <td>
+                {row.previousLapValid === false ? (
+                  <s>
+                    {formatLapTime(row.previousLapMs)}
+                    <span className="visually-hidden"> not valid</span>
+                  </s>
+                ) : (
+                  formatLapTime(row.previousLapMs)
+                )}
+              </td>
               <td className={isBest ? 'best' : undefined}>{formatLapTime(row.bestLapMs)}</td>
             </tr>
           );
@@ -123,6 +138,14 @@ export function TimingTable() {
     </table>
   );
 }
+
+const SERVED = 2;
+
+/** How many stops, and whether the one that everybody has to make is done. */
+const stopsOf = ({ pitStopCount, pitStopStatus }: TowerRow): string =>
+  [pitStopCount || null, pitStopStatus === SERVED ? 'done' : null]
+    .filter((part) => part !== null)
+    .join(', ');
 
 /** Of the lap in progress as soon as it has one, and until then of the last lap. */
 function Sectors({ row, best }: { row: TowerRow; best: readonly (number | null)[] }) {
@@ -136,7 +159,7 @@ function Sectors({ row, best }: { row: TowerRow; best: readonly (number | null)[
     const isBest = time !== null && fastest !== null && time <= fastest + BEST_TOLERANCE_MS;
 
     return (
-      <td key={i} className={isBest ? 'timing__sector best' : 'timing__sector'}>
+      <td key={i} className={isBest ? 'timing__more best' : 'timing__more'}>
         {time === null ? '' : formatSector(time)}
       </td>
     );

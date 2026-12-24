@@ -13,6 +13,8 @@ const CHANNELS = [
   'throttle',
   'steering',
   'gear',
+  'engineRpm',
+  'clutch',
   'absActive',
   'tractionControlActive',
 ] as const satisfies readonly ChannelName[];
@@ -149,6 +151,8 @@ export const STORED_LAPS: SimLaps = {
       brake: column(columns, 'brake', count, 100),
       throttle: column(columns, 'throttle', count, 100),
       steering: column(columns, 'steering', count, 100),
+      engineSpeed: column(columns, 'engineRpm', count),
+      clutch: column(columns, 'clutch', count, 100),
     },
     steps: {
       gear: engaged(column(columns, 'gear', count)),
@@ -210,6 +214,25 @@ export const STORED_LAPS: SimLaps = {
       colour: '--ink',
       step: true,
       about: 'The gear in use. Neutral during a change is left out.',
+    },
+    {
+      key: 'engineSpeed',
+      name: 'Engine speed',
+      unit: 'rpm',
+      height: 74,
+      alone: true,
+      colour: '--ink',
+      about: 'How fast the engine turns.',
+    },
+    {
+      key: 'clutch',
+      name: 'Clutch',
+      unit: '%',
+      height: 56,
+      alone: true,
+      colour: '--ink',
+      range: [0, 100],
+      about: 'How far the pedal is pressed.',
     },
   ],
 

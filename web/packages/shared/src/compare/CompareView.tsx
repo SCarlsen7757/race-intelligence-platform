@@ -253,7 +253,7 @@ function Comparison({ session, laps, sampledLapNumbers, search, onSearch }: Comp
           <div className="compare__traces">
             <TraceStack
               track={track}
-              rows={sim.laps.rows}
+              rows={sim.laps.rows.filter(({ alone }) => alone !== true)}
               lap={trace}
               lapName={lapName}
               reference={referenceTrace}

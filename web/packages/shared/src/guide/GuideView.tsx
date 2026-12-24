@@ -67,6 +67,7 @@ export function GuideView() {
             {sim.laps.rows.map((row) => (
               <Term key={row.key} name={row.name} unit={row.unit}>
                 {row.about}
+                {row.alone === true && ' A chart for the live screens.'}
               </Term>
             ))}
           </Terms>

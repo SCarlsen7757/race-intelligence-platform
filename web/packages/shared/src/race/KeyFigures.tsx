@@ -41,6 +41,8 @@ export function KeyFigures() {
   );
 }
 
+const STOP_REQUESTED = 1;
+
 /** List items for only what is out of the ordinary, so most of the time there are none. */
 export function Warnings() {
   const { Warnings: SimWarnings } = useSim().race;
@@ -50,6 +52,7 @@ export function Warnings() {
   return (
     <>
       {pitWindow !== null && <li>{pitWindow}</li>}
+      {driver?.row.pitLaneState === STOP_REQUESTED && <li>Stop requested</li>}
       {(driver?.row.penaltyCount ?? 0) > 0 && <li>Penalty</li>}
       {telemetry && driver !== undefined && <SimWarnings driverKey={driver.row.driverKey} />}
     </>
