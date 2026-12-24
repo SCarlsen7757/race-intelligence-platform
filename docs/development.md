@@ -212,6 +212,14 @@ The cars are only roughly like the real ones, and a class is about as fast as it
 in RaceRoom, the live view gets a number for each class and car, and no name. A car reports nothing for what it does
 not have, such as the battery of an LMGT3.
 
+The drivers are the same people in every race. Each has a pace, better and worse corners, and is more or less steady
+and careful. Their form comes and goes over several laps, so mistakes come in clusters: braking too late, leaving the
+track so that the lap does not count, or a spin with a yellow sector. They choose different laps for their stops, and
+the tyres' age and the weight of the fuel change their lap times. In `Demo` they make no mistakes of their own.
+
+The samples come as from the game: in steps of 2.5 ms, about 62 a second, with a short hole now and then, and a new
+distance on the track only 40 times a second.
+
 The physics are simple. They are good enough to see whether a chart works, and say nothing about a real car.
 
 ## Replaying a stored session
