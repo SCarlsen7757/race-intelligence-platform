@@ -4,7 +4,7 @@ using RaceIntelligence.Collector.Plugins.Live;
 using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.RaceRoom.Telemetry;
 
-namespace RaceIntelligence.Collector.RaceRoom;
+namespace RaceIntelligence.Live.RaceRoom;
 
 /// <summary>Decides which RaceRoom channels are watched live, and at which rate.</summary>
 public sealed class RaceRoomLiveProjection : ILiveProjection<RaceRoomReading>

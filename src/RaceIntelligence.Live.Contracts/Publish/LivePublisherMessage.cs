@@ -53,6 +53,10 @@ public abstract record LivePublisherMessage;
 /// The connector's <see cref="RaceIntelligence.Core.Capabilities.SimCapabilities"/> bitmask. The
 /// dashboard renders panels from this rather than branching on <paramref name="GameKey"/>.
 /// </param>
+/// <param name="ReplayId">
+/// Which replay of a stored session this is, or null for a session being driven now. Only a replay
+/// service's key may give one, and it must.
+/// </param>
 [MessagePackObject]
 public sealed record LiveHello(
     [property: Key(0)] int SchemaVersion,
@@ -60,7 +64,8 @@ public sealed record LiveHello(
     [property: Key(2)] string ClientName,
     [property: Key(3)] string ClientVersion,
     [property: Key(4)] string GameKey,
-    [property: Key(5)] ulong Capabilities) : LivePublisherMessage;
+    [property: Key(5)] ulong Capabilities,
+    [property: Key(6)] Guid? ReplayId = null) : LivePublisherMessage;
 
 /// <summary>
 /// Announces the session this client is now publishing, and the room it believes it belongs to.

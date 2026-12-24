@@ -2,7 +2,7 @@ using RaceIntelligence.Collector;
 using RaceIntelligence.Collector.Plugins;
 using RaceIntelligence.Collector.Plugins.Ingest;
 using RaceIntelligence.Collector.Plugins.Live;
-using RaceIntelligence.Collector.RaceRoom;
+using RaceIntelligence.Live.RaceRoom;
 using RaceIntelligence.RaceRoom.Telemetry;
 using RaceIntelligence.Simulator.RaceRoom;
 
@@ -15,7 +15,7 @@ CollectorHost.Run<RaceRoomReading>(
         new PluginCandidate(LiveOptions.PluginId, EnabledByDefault: true, () => new LivePlugin<RaceRoomReading>
         {
             GameKey = RaceRoomGame.Identity.Key,
-            Capabilities = (ulong)SimulatedRaceSource.Declared,
+            Capabilities = (ulong)RaceRoomGame.Capabilities,
             Projection = new RaceRoomLiveProjection(),
         }),
     ],

@@ -2,8 +2,8 @@ using RaceIntelligence.Collector;
 using RaceIntelligence.Collector.Plugins;
 using RaceIntelligence.Collector.Plugins.Ingest;
 using RaceIntelligence.Collector.Plugins.Live;
-using RaceIntelligence.Collector.RaceRoom;
 using RaceIntelligence.Connectors.RaceRoom;
+using RaceIntelligence.Live.RaceRoom;
 using RaceIntelligence.RaceRoom.Telemetry;
 
 // The connector reads a Windows shared-memory block. The projects themselves stay platform-neutral
@@ -16,7 +16,7 @@ CollectorHost.Run<RaceRoomReading>(
         new PluginCandidate(LiveOptions.PluginId, EnabledByDefault: false, () => new LivePlugin<RaceRoomReading>
         {
             GameKey = RaceRoomGame.Identity.Key,
-            Capabilities = (ulong)RaceRoomTelemetrySource.DeclaredCapabilities,
+            Capabilities = (ulong)RaceRoomGame.Capabilities,
             Projection = new RaceRoomLiveProjection(),
         }),
     ],

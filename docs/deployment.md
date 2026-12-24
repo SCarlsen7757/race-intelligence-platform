@@ -16,6 +16,7 @@ collector --- upload -------> raceroom-ingest     :5443
           --- live view ----> hub                 :5044 ---------> live view
                               raceroom-read       :5049 ---------> history
                               raceroom-dashboard  :3000 ---------> the page itself
+                              raceroom-replay                      stored sessions, played live
                               identity            :5051            admin portal, server only
                               postgres
 ```
@@ -135,6 +136,19 @@ docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d raceroom 
 
 Without them everything else is still stored, but not the timing of the other cars.
 
+### Turn on replays
+
+An `.env` made before 24 December 2026 has no key for them. Everything else works, but stored sessions
+have no Replay button. Add a key, which can be any 48 random letters and digits, and start again:
+
+```bash
+echo "RACEROOM_REPLAY_KEY=$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')" >> .env
+docker compose up -d
+```
+
+Anyone who can open the dashboard can start a replay, pause it and change its speed. Two can play at the
+same time.
+
 ### Start over with empty databases
 
 There is no release yet, so a change to the tables is made in the existing migration, and an existing
@@ -173,7 +187,7 @@ Every database has its own, and none of them can open another one:
 |---|---|---|
 | `raceroom_owner` | The migrations | Change tables |
 | `raceroom_writer` | `raceroom-ingest` | Add and change rows, not delete them |
-| `raceroom_reader` | `raceroom-read` | Only read |
+| `raceroom_reader` | `raceroom-read`, `raceroom-replay` | Only read |
 | `identity_owner`, `identity_writer` | The identity service | The same, but the writer may delete |
 
 To change one of these passwords, edit `.env` and run `docker compose up -d`. The administrator's

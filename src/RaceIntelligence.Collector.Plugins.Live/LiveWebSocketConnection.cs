@@ -127,7 +127,8 @@ public sealed class LiveWebSocketConnectionFactory(
                     _live.ClientName ?? Environment.MachineName,
                     ClientVersion,
                     GameKey,
-                    Capabilities),
+                    Capabilities,
+                    ReplayId),
                 cancellationToken).ConfigureAwait(false);
 
             logger.LogInformation("Publishing live telemetry to {Uri} as client {ClientId}.", BuildUri(), _clientId);
@@ -177,6 +178,9 @@ public sealed class LiveWebSocketConnectionFactory(
 
     /// <summary>The connector's declared <see cref="Core.Capabilities.SimCapabilities"/>, as a bitmask.</summary>
     public ulong Capabilities { get; init; }
+
+    /// <summary>Which replay of a stored session is published. Null for a collector.</summary>
+    public Guid? ReplayId { get; init; }
 
     private static string ClientVersion { get; } =
         typeof(LiveWebSocketConnectionFactory).Assembly

@@ -2,7 +2,9 @@
 
   <!-- For development only: a race that nobody drives, through the real collector. It is never shipped. -->
   <ItemGroup>
-    <ProjectReference Include="..\..\src\RaceIntelligence.Collector.RaceRoom\RaceIntelligence.Collector.RaceRoom.csproj" />
+    <ProjectReference Include="..\..\src\RaceIntelligence.Collector\RaceIntelligence.Collector.csproj" />
+    <ProjectReference Include="..\..\src\RaceIntelligence.Collector.Plugins.Ingest\RaceIntelligence.Collector.Plugins.Ingest.csproj" />
+    <ProjectReference Include="..\..\src\RaceIntelligence.Live.RaceRoom\RaceIntelligence.Live.RaceRoom.csproj" />
   </ItemGroup>
 
   <ItemGroup>

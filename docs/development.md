@@ -186,6 +186,27 @@ for the track "Simulated Circuit".
 
 The physics are simple. They are good enough to see whether a chart works, and say nothing about a real car.
 
+## Replaying a stored session
+
+`RaceIntelligence.Replay.RaceRoom` reads a stored session and publishes it to the hub in the way a collector
+does, so the live screens can be tested with a real race. The Replay button is on a stored session's page.
+Option A starts the service. In a container setup it needs `RACEROOM_REPLAY_KEY` in `.env`.
+
+- It only reads the database, and has no way to upload. A replay cannot become a new session.
+- Its key opens replays only, and a collector's key cannot open one. Every replay is a live session of its own,
+  never part of a race that is being driven.
+- The timing is stored twice a second, and the cars move evenly in between.
+- Faster means fewer messages for each lap, not more a second. Four times is the most: beyond that, one lost message
+  would leave a hole in a lap.
+- Browsers reach it through the dashboard's own server (`replayProxy.mjs`), at `/replays`.
+
+| Setting | Default | |
+|---|---|---|
+| `Replay:HubUrl` | `http://localhost:5044/` | The hub, with a slash at the end |
+| `Replay:Key` | *(empty)* | The same as the hub's `Live:ReplayKeys:raceroom`. Without it, replays are off |
+| `Replay:MaxPlaying` | 2 | How many can play at the same time |
+| `Replay:StopsAfter` | `00:02:00` | How long one goes on after the last page that shows it was closed |
+
 ## The RaceRoom shared-memory layout
 
 The structs under `src/RaceIntelligence.Connectors.RaceRoom/Interop/` are a hand-written C# port of
@@ -359,6 +380,7 @@ The hub (`RaceIntelligence.Web`) binds its own settings from the `Live` section.
 | `RoomSweepInterval` | `00:00:05` | How often expired rooms are swept |
 | `MaxPublisherMessageBytes` | `524288` | Largest frame accepted from a collector |
 | `KeyCheckInterval` | `00:00:20` | How often the key of an open publishing connection is checked again |
+| `ReplayKeys:<game>` | *(empty)* | The key that this game's replay service publishes with. It opens replays only. Without one there are none |
 
 It also needs `Identity:BaseUrl` and `Identity:ServiceKey`, as the ingest API does: where the identity
 service is, and the key it accepts from other services.
@@ -381,7 +403,7 @@ Only browsers are constrained by it. A collector connects with a raw `ClientWebS
 the connection, and it means nothing coming from a program. Publishing is guarded by the collector
 key instead.
 
-Two endpoints, with deliberately opposite auth:
+Three endpoints, with deliberately opposite auth:
 
 | Endpoint | Auth | Purpose |
 |---|---|---|
@@ -564,8 +586,9 @@ dashboard** — it is deployed as a Node service of its own, so `npm ci`, `npm r
 else, so running it starts no listener and Node exits 0 immediately, which looks like success.
 `server.mjs` is the entry that hosts it: it serves the handler with `srvx` and serves the hashed
 bundles in `dist/client/` in front of it, since the SSR handler renders references to those files
-but does not serve them. It reads `PORT`, `HOST`, `HUB_URL` and `READ_URL` at run time, and refuses
-to start without the last two.
+but does not serve them. It reads `PORT`, `HOST`, `HUB_URL`, `READ_URL` and `REPLAY_URL` at run time,
+and refuses to start without the two in the middle. `REPLAY_URL` is where this server, not the browser, reaches
+the replay service.
 
 `app/routeTree.gen.ts` is generated from `app/routes/` by the Vite plugin and **is** tracked, so
 `npm run typecheck` works without building first. Adding or renaming a route means committing the

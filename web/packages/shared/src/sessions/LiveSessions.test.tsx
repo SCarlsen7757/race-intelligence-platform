@@ -20,6 +20,7 @@ function room(overrides: Partial<LiveRoomSummary> = {}): LiveRoomSummary {
     layoutName: 'Grand Prix',
     sessionType: 1,
     driverCount: 12,
+    isReplay: false,
     publishers: [
       {
         clientId: 'client-1',
@@ -147,5 +148,12 @@ describe('LiveSessions', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('marks a replay', async () => {
+    await renderList([room({ isReplay: true, trackName: 'Monza' }), room()]);
+
+    expect(screen.getByRole('row', { name: /Monza/ }).textContent).toContain(', replay');
+    expect(screen.getByRole('row', { name: /Spa/ }).textContent).not.toContain('replay');
   });
 });

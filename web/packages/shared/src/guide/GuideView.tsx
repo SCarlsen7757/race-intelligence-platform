@@ -249,6 +249,15 @@ export function GuideView() {
               left.
             </Term>
             <Term name="Stored">Appears once a collector has uploaded it.</Term>
+            <Term name="Replay">
+              Plays a stored session on the live screens, up to four times as fast. Everybody who
+              watches sees the same moment, and anyone of them can pause it or change the speed. It
+              cannot go back. It stops two minutes after the last one has left.
+            </Term>
+            <Term name="Replay with one car">
+              Sessions stored before the timing of everybody was saved only have the driver&apos;s
+              own car.
+            </Term>
             <Term name="Account not linked to the uploader">
               Driven with a {sim.name} account that does not belong to whoever uploaded the session.
             </Term>

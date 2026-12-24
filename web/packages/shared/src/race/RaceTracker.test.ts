@@ -54,6 +54,18 @@ describe('where the cars are', () => {
     expect(Math.abs(placeOf(share) - share)).toBeGreaterThan(0.03);
   });
 
+  it('is by time too when a replay goes four times as fast, and an update gets lost', () => {
+    const tracker = new RaceTracker();
+    const updates = [...simulateRace({ cars: [car('a', { pace: 60.3 })], until: 190 })]
+      .filter((_, i) => i % 4 === 0)
+      // The one before the line at the start of the only whole lap.
+      .filter((update, i, all) => !(update.seconds < 62 && (all[i + 1]?.truth.get('a') ?? 0) >= 1));
+    const state = updates.map(({ snapshot }) => tracker.push(snapshot)).at(-1)!;
+
+    expect(state.byTime).toBe(true);
+    expect(find(state, 'a').laps).toBeCloseTo(updates.at(-1)!.truth.get('a')!, 1);
+  });
+
   it('never jumps a lap at the line, although the lap counter changes later than the place', () => {
     const tracker = new RaceTracker();
     for (const { seconds, snapshot, truth } of simulateRace({ cars: [car('a')], until: 400 })) {

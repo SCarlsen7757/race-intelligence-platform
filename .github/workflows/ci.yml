@@ -92,7 +92,7 @@ jobs:
             tests/RaceIntelligence.Architecture.Tests/RaceIntelligence.Architecture.Tests.csproj
             tests/RaceIntelligence.Collector.Plugins.Ingest.Tests/RaceIntelligence.Collector.Plugins.Ingest.Tests.csproj
             tests/RaceIntelligence.Collector.Plugins.Live.Tests/RaceIntelligence.Collector.Plugins.Live.Tests.csproj
-            tests/RaceIntelligence.Collector.RaceRoom.Tests/RaceIntelligence.Collector.RaceRoom.Tests.csproj
+            tests/RaceIntelligence.Live.RaceRoom.Tests/RaceIntelligence.Live.RaceRoom.Tests.csproj
             tests/RaceIntelligence.Collector.Tests/RaceIntelligence.Collector.Tests.csproj
             tests/RaceIntelligence.Core.Tests/RaceIntelligence.Core.Tests.csproj
             tests/RaceIntelligence.Identity.Tests/RaceIntelligence.Identity.Tests.csproj
@@ -101,6 +101,7 @@ jobs:
             tests/RaceIntelligence.Persistence.RaceRoom.Tests/RaceIntelligence.Persistence.RaceRoom.Tests.csproj
             tests/RaceIntelligence.RaceRoom.Channels.Tests/RaceIntelligence.RaceRoom.Channels.Tests.csproj
             tests/RaceIntelligence.Read.Api.Tests/RaceIntelligence.Read.Api.Tests.csproj
+            tests/RaceIntelligence.Replay.RaceRoom.Tests/RaceIntelligence.Replay.RaceRoom.Tests.csproj
             tests/RaceIntelligence.Simulator.RaceRoom.Tests/RaceIntelligence.Simulator.RaceRoom.Tests.csproj
             tests/RaceIntelligence.Web.Tests/RaceIntelligence.Web.Tests.csproj
           )
@@ -252,6 +253,10 @@ jobs:
           # Refuses an unknown key, which it only can after asking the identity service.
           status=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'X-Api-Key: unknown' http://localhost:5443/api/v1/sessions)
           [ "$status" = 401 ] || { echo "::error::the ingest API answered $status"; exit 1; }
+          # Through the dashboard, with the replay key, and with the read-only database login.
+          answer=$(curl -s -X POST -H 'Origin: http://localhost:3000' -H 'Content-Type: application/json' \
+            -d '{"sessionId":"00000000-0000-0000-0000-000000000000"}' http://localhost:3000/replays)
+          echo "$answer" | grep -q 'Session not found' || { echo "::error::the replay service answered $answer"; exit 1; }
 
       - name: Show the logs
         if: failure()
@@ -290,6 +295,8 @@ jobs:
             target: migrate
           - service: read-api
             dockerfile: src/RaceIntelligence.Read.RaceRoom/Dockerfile
+          - service: replay
+            dockerfile: src/RaceIntelligence.Replay.RaceRoom/Dockerfile
           - service: identity-api
             dockerfile: src/RaceIntelligence.Identity.Api/Dockerfile
             target: app

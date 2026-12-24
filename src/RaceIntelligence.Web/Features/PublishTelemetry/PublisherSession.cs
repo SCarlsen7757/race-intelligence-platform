@@ -39,13 +39,11 @@ public sealed class PublisherSession(
     /// Runs the connection until the collector disconnects, its key is revoked or the host shuts down.
     /// </summary>
     /// <param name="socket">The accepted connection.</param>
-    /// <param name="key">The collector key it was opened with, to check again while it is open.</param>
-    /// <param name="owner">The driver that key belongs to.</param>
+    /// <param name="pass">What it was let in with.</param>
     /// <param name="cancellationToken">Cancelled when the request or the host ends.</param>
-    public async Task RunAsync(ILiveSocket socket, string key, CollectorOwner owner, CancellationToken cancellationToken)
+    public async Task RunAsync(ILiveSocket socket, PublisherPass pass, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(socket);
-        ArgumentNullException.ThrowIfNull(owner);
 
         LivePublisherIdentity? identity = null;
         using var allowed = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -53,24 +51,29 @@ public sealed class PublisherSession(
 
         try
         {
-            var hello = await HandshakeAsync(socket, owner, cancellationToken).ConfigureAwait(false);
+            var hello = await HandshakeAsync(socket, pass, cancellationToken).ConfigureAwait(false);
             if (hello is null)
             {
                 return;
             }
 
             identity = new LivePublisherIdentity(
-                PublisherId(owner.PersonId, hello.ClientId),
+                PublisherId(pass is CollectorPass { Owner.PersonId: var personId } ? personId : Guid.Empty, hello.ClientId),
                 hello.ClientName,
                 hello.ClientVersion,
                 timeProvider.GetUtcNow(),
-                hello.Capabilities);
+                hello.Capabilities,
+                hello.ReplayId);
 
             logger.LogInformation(
                 "Publisher {ClientName} ({ClientId}) of {Driver} connected, running client version {ClientVersion}.",
-                identity.ClientName, identity.ClientId, owner.Name, identity.ClientVersion);
+                identity.ClientName, identity.ClientId, NameOf(pass), identity.ClientVersion);
 
-            recheck = CancelWhenRefusedAsync(key, hello.GameKey, owner.Name, allowed);
+            if (pass is CollectorPass collector)
+            {
+                recheck = CancelWhenRefusedAsync(collector.Key, hello.GameKey, collector.Owner.Name, allowed);
+            }
+
             await PumpAsync(socket, identity, hello.GameKey, allowed.Token).ConfigureAwait(false);
         }
         catch (LiveSocketMessageTooLargeException ex)
@@ -112,7 +115,7 @@ public sealed class PublisherSession(
     /// against a schema this hub does not understand is told so immediately and with a reason,
     /// instead of appearing to connect and then silently publishing nothing.
     /// </remarks>
-    private async Task<LiveHello?> HandshakeAsync(ILiveSocket socket, CollectorOwner owner, CancellationToken cancellationToken)
+    private async Task<LiveHello?> HandshakeAsync(ILiveSocket socket, PublisherPass pass, CancellationToken cancellationToken)
     {
         var payload = await socket.ReceiveAsync(cancellationToken).ConfigureAwait(false);
         if (payload is null)
@@ -143,9 +146,18 @@ public sealed class PublisherSession(
             return null;
         }
 
-        if (!owner.MayUpload(hello.GameKey))
+        // A collector can't pass a race of its own off as a replay, nor a replay end up in a real race.
+        if ((hello.ReplayId is not null) != (pass is ReplayPass))
         {
-            logger.LogWarning("{Driver} may not publish {GameKey}. Refusing.", owner.Name, hello.GameKey);
+            logger.LogWarning("{Driver} may only open the other kind of session. Refusing.", NameOf(pass));
+            await CloseQuietlyAsync(
+                socket, WebSocketCloseStatus.PolicyViolation, "This key is only for the other kind of session.").ConfigureAwait(false);
+            return null;
+        }
+
+        if (!MayPublish(pass, hello.GameKey))
+        {
+            logger.LogWarning("{Driver} may not publish {GameKey}. Refusing.", NameOf(pass), hello.GameKey);
             await CloseQuietlyAsync(
                 socket, WebSocketCloseStatus.PolicyViolation, "This driver may not publish this simulator.").ConfigureAwait(false);
             return null;
@@ -153,6 +165,18 @@ public sealed class PublisherSession(
 
         return hello;
     }
+
+    private static string NameOf(PublisherPass pass) => pass switch
+    {
+        CollectorPass collector => collector.Owner.Name,
+        ReplayPass replay => $"the replay of {replay.GameKey}",
+    };
+
+    private static bool MayPublish(PublisherPass pass, string gameKey) => pass switch
+    {
+        CollectorPass collector => collector.Owner.MayUpload(gameKey),
+        ReplayPass replay => string.Equals(replay.GameKey, gameKey, StringComparison.OrdinalIgnoreCase),
+    };
 
     /// <summary>
     /// The client id is whatever the collector says it is. Mixed with the driver, it cannot be used

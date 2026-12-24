@@ -39,6 +39,8 @@ export interface LiveRoomSummary {
   layoutName: string;
   sessionType: number;
   driverCount: number;
+  /** A stored session that is being played again, and not one that somebody is driving. */
+  isReplay: boolean;
   publishers: LivePublisherSummary[];
   lastUpdatedAtUtc: string;
 }

@@ -1,6 +1,6 @@
 using RaceIntelligence.RaceRoom.Telemetry;
 
-namespace RaceIntelligence.Collector.RaceRoom.Tests.Support;
+namespace RaceIntelligence.Live.RaceRoom.Tests.Support;
 
 /// <summary>Builds minimal-but-valid <see cref="RaceRoomTelemetrySample"/> instances for tests.</summary>
 /// <remarks>

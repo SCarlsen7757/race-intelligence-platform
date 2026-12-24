@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- What RaceRoom's dashboard receives about a car. The collector sends it from the game, and the
+       replay service from storage. -->
+  <ItemGroup>
+    <ProjectReference Include="..\RaceIntelligence.Collector.Plugins.Live\RaceIntelligence.Collector.Plugins.Live.csproj" />
+    <ProjectReference Include="..\RaceIntelligence.RaceRoom.Telemetry\RaceIntelligence.RaceRoom.Telemetry.csproj" />
+  </ItemGroup>
+
+</Project>

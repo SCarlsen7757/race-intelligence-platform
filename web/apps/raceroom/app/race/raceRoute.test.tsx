@@ -26,6 +26,7 @@ const room = (sessionType: number): LiveViewMessage => ({
       layoutName: 'Grand Prix',
       sessionType,
       driverCount: 4,
+      isReplay: false,
       publishers: [],
       lastUpdatedAtUtc: CAPTURED.capturedAtUtc,
     },
@@ -123,6 +124,20 @@ describe('the Race screen', () => {
     await deliver(room(sessionType));
     return app;
   };
+
+  /** Such as in the replay of a session from before the other cars were stored. */
+  it('does not count one car alone', async () => {
+    await open();
+    await race(20);
+    expect(figure('Position')).toMatch(/of 4/);
+
+    const { snapshot } = [...simulateRace({ cars: CARS, until: 21 })].at(-1)!;
+    await deliver({
+      ...snapshot,
+      drivers: snapshot.drivers.filter((row) => row.driverKey === 'Ada Ash'),
+    });
+    expect(figure('Position')).toMatch(/^\d$/);
+  });
 
   it('shows a yellow sector, and green when it clears', async () => {
     await open();

@@ -13,7 +13,7 @@
   <ItemGroup>
     <ProjectReference Include="..\RaceIntelligence.Collector\RaceIntelligence.Collector.csproj" />
     <ProjectReference Include="..\RaceIntelligence.Collector.Plugins.Ingest\RaceIntelligence.Collector.Plugins.Ingest.csproj" />
-    <ProjectReference Include="..\RaceIntelligence.Collector.Plugins.Live\RaceIntelligence.Collector.Plugins.Live.csproj" />
+    <ProjectReference Include="..\RaceIntelligence.Live.RaceRoom\RaceIntelligence.Live.RaceRoom.csproj" />
     <ProjectReference Include="..\RaceIntelligence.Connectors.RaceRoom\RaceIntelligence.Connectors.RaceRoom.csproj" />
   </ItemGroup>
 </Project>

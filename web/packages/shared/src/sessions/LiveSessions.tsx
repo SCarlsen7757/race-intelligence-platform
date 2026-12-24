@@ -51,7 +51,10 @@ export function LiveSessions({ rooms, connected }: LiveSessionsProps) {
                     {trackLabel(room.trackName, room.layoutName)}
                   </Link>
                 </td>
-                <td>{sessionTypeName(sim, room.sessionType)}</td>
+                <td>
+                  {sessionTypeName(sim, room.sessionType)}
+                  {room.isReplay && ', replay'}
+                </td>
                 <td>
                   {/* The hub keeps the session for a moment, so that a driver can come back to it. */}
                   {room.publishers.length === 0

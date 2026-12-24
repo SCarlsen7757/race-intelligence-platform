@@ -23,12 +23,17 @@ namespace RaceIntelligence.Web.Shared.Rooms;
 /// <param name="LayoutName">Layout name as the simulator reports it.</param>
 /// <param name="SessionType">The simulator's own raw session type value, uninterpreted.</param>
 /// <param name="SessionIteration">Which session of this type it is.</param>
+/// <param name="ReplayId">
+/// Which replay it is, or null for a session being driven now. A replay never shares a room with
+/// anything else, not even with another replay of the same session, and it only ever has the one.
+/// </param>
 public readonly record struct RoomKey(
     string GameKey,
     string TrackName,
     string LayoutName,
     int SessionType,
-    int SessionIteration)
+    int SessionIteration,
+    Guid? ReplayId = null)
 {
     /// <summary>Derives the key a session announcement belongs to.</summary>
     /// <remarks>
@@ -37,7 +42,7 @@ public readonly record struct RoomKey(
     /// that silently forked into two because one client reported a trailing space would present as
     /// "the merge does not work", which is a bad thing to have to debug from a race report.
     /// </remarks>
-    public static RoomKey From(LiveSessionFrame frame)
+    public static RoomKey From(LiveSessionFrame frame, Guid? replayId = null)
     {
         ArgumentNullException.ThrowIfNull(frame);
 
@@ -46,11 +51,17 @@ public readonly record struct RoomKey(
             frame.TrackName.Trim(),
             frame.LayoutName.Trim(),
             frame.SessionType,
-            frame.SessionIteration);
+            frame.SessionIteration,
+            replayId);
     }
 
     /// <inheritdoc />
     public bool Equals(RoomKey other) =>
+        ReplayId is not null || other.ReplayId is not null
+            ? ReplayId == other.ReplayId
+            : IsSameSession(other);
+
+    private bool IsSameSession(RoomKey other) =>
         SessionType == other.SessionType
         && SessionIteration == other.SessionIteration
         && string.Equals(GameKey, other.GameKey, StringComparison.OrdinalIgnoreCase)
@@ -58,7 +69,7 @@ public readonly record struct RoomKey(
         && string.Equals(LayoutName, other.LayoutName, StringComparison.OrdinalIgnoreCase);
 
     /// <inheritdoc />
-    public override int GetHashCode() => HashCode.Combine(
+    public override int GetHashCode() => ReplayId?.GetHashCode() ?? HashCode.Combine(
         SessionType,
         SessionIteration,
         StringComparer.OrdinalIgnoreCase.GetHashCode(GameKey),

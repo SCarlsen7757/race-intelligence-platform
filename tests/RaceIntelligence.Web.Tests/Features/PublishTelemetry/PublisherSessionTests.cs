@@ -3,6 +3,7 @@ using RaceIntelligence.Identity.Client;
 using RaceIntelligence.Live.Contracts;
 using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
+using RaceIntelligence.Web.Features.PublishTelemetry;
 using RaceIntelligence.Web.Tests.Support;
 using Shouldly;
 
@@ -146,6 +147,118 @@ public sealed class PublisherSessionTests
         await hub.PublishAsync(socket);
 
         socket.ClosedWith.ShouldBe(WebSocketCloseStatus.PolicyViolation);
+    }
+
+    /// <summary>Two replays of one session, and the session itself, on the same track at the same time.</summary>
+    [Fact]
+    public async Task Every_replay_has_a_room_of_its_own()
+    {
+        var hub = new LiveHubFixture();
+        var (one, two) = (Guid.NewGuid(), Guid.NewGuid());
+        await PublishAsync(LiveDtoFactory.Hello(), new CollectorPass(FakeCollectorKeys.Key, FakeCollectorKeys.Owner));
+        await PublishAsync(LiveDtoFactory.Hello(replayId: one), new ReplayPass("raceroom"));
+        await PublishAsync(LiveDtoFactory.Hello(replayId: two), new ReplayPass("raceroom"));
+
+        var rooms = hub.Rooms.BuildRoomList().Rooms;
+        rooms.Count.ShouldBe(3);
+        rooms.Where(room => room.IsReplay).Select(room => room.RoomId).ShouldBe([$"replay-{one:n}", $"replay-{two:n}"], ignoreOrder: true);
+
+        Task PublishAsync(LiveHello hello, PublisherPass pass)
+        {
+            var socket = new FakeLiveSocket();
+            socket.Push(hello);
+            socket.Push(LiveDtoFactory.SessionFrame());
+            socket.PushClose();
+            return hub.PublishAsync(socket, pass);
+        }
+    }
+
+    [Theory]
+    [InlineData(true, false, "raceroom")]
+    [InlineData(false, true, "raceroom")]
+    [InlineData(true, true, "another-sim")]
+    public async Task A_replay_key_only_opens_replays_of_its_game_and_a_collector_key_none(
+        bool replayKey, bool replay, string gameKey)
+    {
+        var hub = new LiveHubFixture();
+        var socket = new FakeLiveSocket();
+        socket.Push(LiveDtoFactory.Hello(gameKey: gameKey, replayId: replay ? Guid.NewGuid() : null));
+
+        await hub.PublishAsync(socket, replayKey
+            ? new ReplayPass("raceroom")
+            : new CollectorPass(FakeCollectorKeys.Key, FakeCollectorKeys.Owner));
+
+        socket.ClosedWith.ShouldBe(WebSocketCloseStatus.PolicyViolation);
+        hub.Rooms.Count.ShouldBe(0);
+    }
+
+    /// <summary>Viewers know a session by its id alone.</summary>
+    [Fact]
+    public async Task A_replay_cannot_take_the_id_of_a_session_that_people_watch()
+    {
+        var hub = new LiveHubFixture();
+        await PublishAsync(LiveDtoFactory.Hello(), new CollectorPass(FakeCollectorKeys.Key, FakeCollectorKeys.Owner));
+        var race = hub.Rooms.BuildRoomList().Rooms.ShouldHaveSingleItem();
+
+        await PublishAsync(LiveDtoFactory.Hello(replayId: Guid.Parse(race.RoomId)), new ReplayPass("raceroom"));
+
+        hub.Rooms.BuildRoomList().Rooms.Select(room => room.RoomId).ShouldBeUnique();
+        hub.Rooms.FindByRoomId(race.RoomId)!.Summarize().IsReplay.ShouldBeFalse();
+
+        Task PublishAsync(LiveHello hello, PublisherPass pass)
+        {
+            var socket = new FakeLiveSocket();
+            socket.Push(hello);
+            socket.Push(LiveDtoFactory.SessionFrame());
+            socket.PushClose();
+            return hub.PublishAsync(socket, pass);
+        }
+    }
+
+    [Fact]
+    public async Task A_replay_has_one_room_whatever_session_it_says_it_is()
+    {
+        var hub = new LiveHubFixture();
+        var socket = new FakeLiveSocket();
+        socket.Push(LiveDtoFactory.Hello(replayId: Guid.NewGuid()));
+        socket.Push(LiveDtoFactory.SessionFrame());
+        socket.Push(LiveDtoFactory.SessionFrame() with { TrackName = "Another track" });
+        socket.PushClose();
+
+        await hub.PublishAsync(socket, new ReplayPass("raceroom"));
+
+        hub.Rooms.Count.ShouldBe(1);
+    }
+
+    /// <summary>The identity service has never heard of a replay key.</summary>
+    [Fact]
+    public async Task A_replay_goes_on_when_collector_keys_are_checked_again()
+    {
+        var hub = new LiveHubFixture();
+        hub.Keys.Answer = new KeyRefused();
+        var socket = new FakeLiveSocket();
+        socket.Push(LiveDtoFactory.Hello(replayId: Guid.NewGuid()));
+        socket.Push(LiveDtoFactory.SessionFrame());
+        var publishing = hub.PublishAsync(socket, new ReplayPass("raceroom"));
+        await UntilAsync(() => hub.Rooms.Count == 1);
+
+        hub.Time.Advance(3 * hub.Options.Value.KeyCheckInterval);
+
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        publishing.IsCompleted.ShouldBeFalse();
+        hub.Keys.Checks.ShouldBe(0);
+        socket.PushClose();
+        await publishing;
+    }
+
+    [Fact]
+    public void A_game_without_a_replay_key_lets_nobody_in_with_an_empty_one()
+    {
+        var keys = new Dictionary<string, string?> { ["raceroom"] = "replays", ["another-sim"] = "" };
+
+        ReplayPass.From("replays", keys).ShouldBe(new ReplayPass("raceroom"));
+        ReplayPass.From("", keys).ShouldBeNull();
+        ReplayPass.From("replay", keys).ShouldBeNull();
     }
 
     /// <summary>Otherwise the hello would be a way around the permission.</summary>

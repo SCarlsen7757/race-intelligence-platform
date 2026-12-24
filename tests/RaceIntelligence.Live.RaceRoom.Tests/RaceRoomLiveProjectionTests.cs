@@ -1,11 +1,11 @@
 using System.Text.Json;
 using MessagePack;
-using RaceIntelligence.Collector.RaceRoom.Tests.Support;
+using RaceIntelligence.Live.RaceRoom.Tests.Support;
 using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.RaceRoom.Telemetry;
 using Shouldly;
 
-namespace RaceIntelligence.Collector.RaceRoom.Tests;
+namespace RaceIntelligence.Live.RaceRoom.Tests;
 
 /// <summary>
 /// The names here are the ones the RaceRoom frontend reads. Nothing else checks them: the hub passes

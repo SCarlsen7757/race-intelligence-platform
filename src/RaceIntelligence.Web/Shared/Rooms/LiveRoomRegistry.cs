@@ -82,10 +82,10 @@ public sealed class LiveRoomRegistry(
         ArgumentNullException.ThrowIfNull(frame);
 
         var now = timeProvider.GetUtcNow();
-        var key = RoomKey.From(frame);
+        var key = RoomKey.From(frame, identity.ReplayId);
 
         var room = _rooms.GetOrAdd(key, static (roomKey, createdAt) =>
-            new LiveRoom(NewRoomId(), roomKey, createdAt), now);
+            new LiveRoom(RoomIdFor(roomKey), roomKey, createdAt), now);
 
         // A client that changes session mid-connection — qualifying into race — has to leave the
         // room it was in, or it would go on counting as a publisher of a session it no longer sees.
@@ -227,11 +227,13 @@ public sealed class LiveRoomRegistry(
     }
 
     /// <summary>
-    /// A fresh opaque room id.
+    /// A fresh opaque room id. A replay's has the replay's own id in it, so that whoever started it knows
+    /// where to look, and a word in front, so that it can never be the id of a session being driven.
     /// </summary>
     /// <remarks>
     /// Opaque rather than derived from the room key, so a room id says nothing about the session
     /// and cannot be guessed by someone who knows what track a race is at.
     /// </remarks>
-    private static string NewRoomId() => Guid.NewGuid().ToString("n");
+    private static string RoomIdFor(RoomKey key) =>
+        key.ReplayId is { } replayId ? $"replay-{replayId:n}" : Guid.NewGuid().ToString("n");
 }

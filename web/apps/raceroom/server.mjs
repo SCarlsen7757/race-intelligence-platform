@@ -17,7 +17,7 @@
  *      `dist/client/assets/`, but it does not serve them; without the middleware below every page
  *      loads, then dies on its own script tags.
  *
- * Read at run time: PORT, HOST, HUB_URL and READ_URL are all ordinary environment variables.
+ * Read at run time: PORT, HOST, HUB_URL, READ_URL and REPLAY_URL are all ordinary environment variables.
  *
  * HUB_URL and READ_URL used to be compiled into the client bundle instead, because the browser has
  * no environment of its own to read. That made a built image carry one deployment's hostnames and
@@ -34,6 +34,7 @@ import { serve } from 'srvx';
 import { staticMiddleware } from 'srvx/static';
 
 import handler from './dist/server/server.js';
+import { replayProxy } from './replayProxy.mjs';
 
 // Resolved against this file rather than the process's working directory, so the server behaves
 // the same whether it is started from the project directory, from `/app` in the container, or by a
@@ -111,16 +112,21 @@ function requireOrigin(name) {
   return origin;
 }
 
+// Optional, and only for this server: the browser never connects to it. Without it nobody can play a
+// stored session, and the dashboard does not offer it.
+const replayUrl = process.env.REPLAY_URL?.trim() || null;
+
 const runtimeConfig = {
   hubUrl: requireOrigin('HUB_URL'),
   readUrl: requireOrigin('READ_URL'),
+  replays: replayUrl !== null,
 };
 
 // Injected into the head so it is set before any application script runs, rather than served from a
 // /config.json the app would have to fetch — that would be a round trip on the path to opening the
 // live socket, and a moment of rendered UI that does not know where anything is yet.
 //
-// No escaping of the payload, because there is nothing left to escape: both values came from
+// No escaping of the payload, because there is nothing left to escape: both addresses came from
 // `URL.origin` above, which is scheme, host and port only. An origin cannot contain `<`, so it
 // cannot close the script element it is written into. That is a property of requireOrigin, so if
 // this ever carries a value from anywhere else, it needs escaping again.
@@ -153,7 +159,11 @@ const server = serve({
   hostname,
   // Static first: the assets are hashed and immutable, and there is no reason to run a router
   // match over a request for a bundle. Anything not found on disk falls through to SSR.
-  middleware: [staticMiddleware({ dir: clientDir }), injectRuntimeConfig],
+  middleware: [
+    staticMiddleware({ dir: clientDir }),
+    ...(replayUrl === null ? [] : [replayProxy(replayUrl)]),
+    injectRuntimeConfig,
+  ],
   fetch: handler.fetch,
 });
 
@@ -161,3 +171,4 @@ await server.ready();
 console.log(`dashboard listening on http://${hostname}:${port}`);
 console.log(`  hub:  ${runtimeConfig.hubUrl}`);
 console.log(`  read: ${runtimeConfig.readUrl}`);
+console.log(`  replays: ${replayUrl ?? 'off'}`);

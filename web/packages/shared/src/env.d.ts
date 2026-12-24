@@ -20,3 +20,6 @@ declare const __HUB_URL__: string;
  * status as `__HUB_URL__`.
  */
 declare const __READ_URL__: string;
+
+/** Whether the development server passes requests for replays on. */
+declare const __REPLAYS__: boolean;

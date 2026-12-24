@@ -75,6 +75,21 @@ services:
       raceroom-migrate:
         condition: service_completed_successfully
 
+  # Plays stored sessions again on the live screens. It has no address of its own: the dashboard
+  # passes requests on to it.
+  raceroom-replay:
+    build:
+      context: .
+      dockerfile: src/RaceIntelligence.Replay.RaceRoom/Dockerfile
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__raceintel: Host=postgres;Database=raceroom;Username=raceroom_reader;Password=${RACEROOM_READER_PASSWORD}
+      Replay__HubUrl: http://hub:8080/
+      Replay__Key: ${RACEROOM_REPLAY_KEY:-}
+    depends_on:
+      raceroom-migrate:
+        condition: service_completed_successfully
+
   raceroom-dashboard:
     build:
       context: .
@@ -84,6 +99,8 @@ services:
       # Public addresses, because it is the browser that connects to them.
       HUB_URL: ${HUB_ORIGIN:?set HUB_ORIGIN in .env}
       READ_URL: ${RACEROOM_READ_ORIGIN:?set RACEROOM_READ_ORIGIN in .env}
+      # Without a key there are no replays, so the dashboard does not offer them.
+      REPLAY_URL: ${RACEROOM_REPLAY_KEY:+http://raceroom-replay:8080}
     ports:
       - '3000:3000'
 
@@ -94,7 +111,8 @@ services:
     environment:
       Identity__Sims__raceroom: RaceRoom
 
-  # Lets RaceRoom's dashboard read the live view.
+  # Lets RaceRoom's dashboard read the live view, and its replays appear in it.
   hub:
     environment:
+      Live__ReplayKeys__raceroom: ${RACEROOM_REPLAY_KEY:-}
       Live__AllowedOrigins__raceroom: ${RACEROOM_DASHBOARD_ORIGIN}

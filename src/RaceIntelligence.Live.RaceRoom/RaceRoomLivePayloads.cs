@@ -1,6 +1,6 @@
 using RaceIntelligence.RaceRoom.Telemetry;
 
-namespace RaceIntelligence.Collector.RaceRoom;
+namespace RaceIntelligence.Live.RaceRoom;
 
 // What the RaceRoom frontend receives as the payload of a car frame. The hub never reads any of it,
 // so these names are an agreement between this project and the frontend only. A value the simulator
@@ -27,7 +27,7 @@ namespace RaceIntelligence.Collector.RaceRoom;
 /// <param name="AbsActive">Whether ABS is intervening.</param>
 /// <param name="TractionControlSetting">The setting on the dial.</param>
 /// <param name="TractionControlActive">Whether traction control is intervening.</param>
-/// <param name="BrakeBias">Share of braking on the front axle, 0..1.</param>
+/// <param name="BrakeBias">Share of braking on the rear axle, 0..1.</param>
 public sealed record RaceRoomFastPayload(
     double SimulationTime,
     int LapNumber,

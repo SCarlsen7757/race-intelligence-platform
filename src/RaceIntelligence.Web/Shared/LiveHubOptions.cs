@@ -69,4 +69,10 @@ public sealed class LiveHubOptions
     [Required(ErrorMessage = "Live:AllowedOrigins must list the dashboard's origin; an empty list would accept every origin.")]
     [MinLength(1, ErrorMessage = "Live:AllowedOrigins must list the dashboard's origin; an empty list would accept every origin.")]
     public string[] AllowedOrigins { get; init; } = [];
+
+    /// <summary>
+    /// The key of each game's replay service, by game key. A game whose key is missing or empty has no
+    /// replays, and everything else works as usual.
+    /// </summary>
+    public Dictionary<string, string?> ReplayKeys { get; init; } = [];
 }

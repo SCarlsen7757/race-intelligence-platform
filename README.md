@@ -104,6 +104,7 @@ src/
   RaceIntelligence.Connectors.RaceRoom   RaceRoom shared-memory connector
   RaceIntelligence.Collector             Poll loop and plugin host, for any simulator
   RaceIntelligence.Collector.RaceRoom    The RaceRoom collector (runs on the gaming PC)
+  RaceIntelligence.Live.RaceRoom         What RaceRoom sends to the live view
   RaceIntelligence.Collector.Abstractions  Plugin and observer interfaces
   RaceIntelligence.Collector.Plugins.Ingest  Buffering and background upload
   RaceIntelligence.Collector.Plugins.Live    WebSocket publishing to the live hub
@@ -112,6 +113,7 @@ src/
   RaceIntelligence.Ingest.Contracts      Collector-to-API wire, generic over the simulator's sample
   RaceIntelligence.Read.Api              Endpoints for stored sessions
   RaceIntelligence.Read.RaceRoom         RaceRoom's read API
+  RaceIntelligence.Replay.RaceRoom       Plays stored sessions again on the live screens
   RaceIntelligence.Identity              Drivers, keys and admins, in a database of their own
   RaceIntelligence.Identity.Api          Identity service and admin portal
   RaceIntelligence.Identity.Client       How the other services check a collector key

@@ -43,7 +43,8 @@ public sealed class LiveViewContractShapeTests
                         Guid.Empty, "Gaming PC", "Mark", "4242",
                         DateTimeOffset.UnixEpoch, ["TyreWear"]),
                 ],
-                DateTimeOffset.UnixEpoch),
+                DateTimeOffset.UnixEpoch,
+                IsReplay: true),
         ]);
 
         var json = Serialize(message);
@@ -52,7 +53,7 @@ public sealed class LiveViewContractShapeTests
         PropertyNames(json.GetProperty("rooms")[0]).ShouldBe(
             [
                 "roomId", "gameKey", "trackName", "layoutName", "sessionType",
-                "driverCount", "publishers", "lastUpdatedAtUtc",
+                "driverCount", "publishers", "lastUpdatedAtUtc", "isReplay",
             ],
             ignoreOrder: true);
 
