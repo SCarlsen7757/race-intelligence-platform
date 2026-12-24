@@ -448,3 +448,100 @@
     display: none;
   }
 }
+
+/* Corners. The laps scroll under what is said about them all. */
+
+.corners {
+  overflow-x: auto;
+}
+
+.corners table {
+  --corner: 104px;
+  --time: 72px;
+  --number: 68px;
+
+  width: auto;
+}
+
+.corners :is(th, td) {
+  padding: 0 6px;
+}
+
+.corners :is(th, td):nth-child(n + 5) {
+  min-width: 46px;
+  padding: 0;
+}
+
+.corners thead th:nth-child(n + 5) {
+  padding-right: 6px;
+}
+
+.corners :is(th, td):nth-child(-n + 4) {
+  position: sticky;
+  z-index: 1;
+  left: 0;
+  min-width: var(--corner);
+  background: var(--ground);
+}
+
+.corners th:first-child {
+  text-align: left;
+}
+
+.corners :is(th, td):nth-child(2) {
+  left: var(--corner);
+  min-width: var(--time);
+}
+
+.corners :is(th, td):nth-child(3) {
+  left: calc(var(--corner) + var(--time));
+  min-width: var(--number);
+}
+
+.corners :is(th, td):nth-child(4) {
+  left: calc(var(--corner) + var(--time) + var(--number));
+  min-width: var(--number);
+  padding-right: 20px;
+}
+
+.corners small {
+  margin-left: 6px;
+  color: var(--muted);
+}
+
+/* The numbers are read on it, so it is never quite the colour itself. */
+.corners td.corners__loss {
+  background: color-mix(in srgb, var(--lost) calc(var(--strength, 0) * 45%), var(--ground));
+}
+
+.corners [data-invalid='true'],
+.corners [data-invalid='true'] button {
+  color: var(--muted);
+}
+
+.corners button {
+  width: 100%;
+  height: var(--row);
+  padding: 0 6px;
+  text-align: right;
+  cursor: pointer;
+}
+
+.corners tbody tr:last-child > * {
+  border-top: 1px solid var(--rule);
+}
+
+/* Only the corner itself fits beside the laps. */
+@media (width < 760px) {
+  .corners table {
+    --corner: 56px;
+  }
+
+  .corners small {
+    display: none;
+  }
+
+  .corners :is(th, td):nth-child(n + 2):nth-child(-n + 4) {
+    position: static;
+  }
+}

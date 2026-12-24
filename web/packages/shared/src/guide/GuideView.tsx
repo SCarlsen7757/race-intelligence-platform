@@ -104,6 +104,35 @@ export function GuideView() {
             ))}
           </Terms>
 
+          <h3>Corners</h3>
+          <Terms>
+            <Term name="Corner">
+              From just before the braking until just before the braking for the next one, so the
+              straight after a corner belongs to it. They are numbered from the line. A corner
+              without braking is part of the one before it. The fastest lap decides where they are.
+            </Term>
+            <Term name="Line">From the line to the first corner.</Term>
+            <Term name="Lap">
+              The whole lap by the samples. The first lap of a race counts from where the car
+              crosses the line, so it is shorter than its official time.
+            </Term>
+            <Term name="Best" unit="s">
+              The least time in that corner on a valid lap. They are rarely all from the same lap.
+            </Term>
+            <Term name="Usually" unit="s">
+              What the middle one of the valid laps loses to the best. High is a corner where time
+              is lost on most laps. It needs three valid laps.
+            </Term>
+            <Term name="Varies" unit="s">
+              How far apart the middle half of the valid laps are. Low with a high loss is the same
+              mistake every lap. One bad lap hardly changes either.
+            </Term>
+            <Term name={<span className="lost">+0.12</span>}>
+              What a lap loses to the best in that corner. The stronger the colour, the more, up to
+              0.3 s. Choose it to see the two laps there. A grey lap is not valid.
+            </Term>
+          </Terms>
+
           <h3>Mouse and keys</h3>
           <Terms>
             <Term name="Drag">Marks a part of the lap. Its edges can be dragged too.</Term>

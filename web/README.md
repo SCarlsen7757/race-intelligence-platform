@@ -91,12 +91,15 @@ A live session is a row of tabs, and a tab is a screen split into panes with a c
 address names the session and the tab, and the chosen driver belongs to the session, so every chart is
 about the same one.
 
-A stored session has fixed tabs. Laps is the comparison, and Race and Pace are panes with charts from
+A stored session has fixed tabs. Laps and Corners are pages, and Race and Pace are panes with charts from
 `stored/charts.tsx`.
 
 On Laps, two laps are compared under a set of traces. Every lap of the session is loaded with a few
 channels, for the lap times and the losses. A set names the channels of its own, and those are only loaded
 for the two laps on screen. RaceRoom's sets are in `laps/traceSets.ts`.
+
+Corners uses the same laps, which are loaded once for both tabs. It times every lap from one place in
+`SimLaps.corners` to the next, in `compare/cornerTimes.ts`.
 
 Shared charts for a live session are in `race/charts.tsx`, and RaceRoom's own in `race/raceScreen.tsx` and
 `car/charts.tsx`. An entry has a name, a subject, the least size it can be read in, why it has nothing to

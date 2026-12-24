@@ -1,0 +1,91 @@
+import { rankedLaps, type LapEntry, type Part } from './comparison';
+import type { LapTrace, SimLaps } from './simLaps';
+import type { Track } from './track';
+
+/** One part of the lap, on every lap. */
+export interface CornerRow {
+  /** 0 is from the line to the first corner, and null is the whole lap. */
+  readonly corner: number | null;
+  readonly part: Part;
+  /** The fastest of the valid laps here. */
+  readonly best: { readonly lap: number; readonly seconds: number } | null;
+  /** The middle one of what the valid laps lose here. Null when there are too few of them. */
+  readonly usual: number | null;
+  /** How far apart the middle half of the valid laps are. */
+  readonly spread: number | null;
+  /** What each lap loses to the best, in the order of the laps. NaN where it has no time. */
+  readonly losses: readonly number[];
+}
+
+export interface CornerTimes {
+  readonly laps: readonly LapEntry[];
+  readonly rows: readonly CornerRow[];
+}
+
+/** With fewer laps the middle one says nothing. */
+const LEAST_LAPS = 3;
+
+/** The value that a share of the others are below. They have to be in order. */
+function quantile(sorted: readonly number[], share: number): number {
+  const at = (sorted.length - 1) * share;
+  const below = Math.floor(at);
+  const next = sorted[Math.ceil(at)]!;
+
+  return sorted[below]! + (next - sorted[below]!) * (at - below);
+}
+
+/**
+ * Every lap in every corner. A corner lasts until the next one starts, so the rows add up to the lap.
+ *
+ * The corners are those of the fastest lap, whatever is being compared, so that they keep their numbers.
+ * Null when no lap is valid, because then there is nothing to measure the others by.
+ */
+export function cornerTimes(
+  sim: Pick<SimLaps, 'corners'>,
+  track: Track,
+  entries: readonly LapEntry[],
+  traces: ReadonlyMap<number, LapTrace | null>,
+): CornerTimes | null {
+  const fastest = rankedLaps(entries)
+    .map(({ number }) => traces.get(number))
+    .find((trace) => trace != null);
+  if (fastest === undefined) {
+    return null;
+  }
+
+  const laps = entries.filter(({ number }) => traces.get(number) != null);
+  const corners = sim.corners(fastest, track.metresPerStep);
+  const starts = corners[0] === 0 ? corners : [0, ...corners];
+  const first = corners[0] === 0 ? 1 : 0;
+
+  const row = (corner: number | null, part: Part): CornerRow => {
+    const seconds = laps.map(({ number }) => {
+      const { elapsed } = traces.get(number)!;
+      return elapsed[part[1]]! - elapsed[part[0]]!;
+    });
+    const valid = laps
+      .map(({ number, valid }, i) => ({ lap: number, valid, seconds: seconds[i]! }))
+      .filter((lap) => lap.valid && !Number.isNaN(lap.seconds))
+      .sort((a, b) => a.seconds - b.seconds);
+    const best = valid[0] ?? null;
+    const lost = valid.map((lap) => lap.seconds - best!.seconds);
+    const enough = valid.length >= LEAST_LAPS;
+
+    return {
+      corner,
+      part,
+      best: best && { lap: best.lap, seconds: best.seconds },
+      usual: enough ? quantile(lost, 0.5) : null,
+      spread: enough ? quantile(lost, 0.75) - quantile(lost, 0.25) : null,
+      losses: seconds.map((time) => (best === null ? Number.NaN : time - best.seconds)),
+    };
+  };
+
+  return {
+    laps,
+    rows: [
+      ...starts.map((from, i) => row(i + first, [from, starts[i + 1] ?? track.end])),
+      row(null, [0, track.end]),
+    ],
+  };
+}
