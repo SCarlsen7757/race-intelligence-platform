@@ -1,5 +1,5 @@
 import { ClassShape, classColour } from './ClassMark';
-import { labelAt, PIT_LABELS, pointAt, spreadLabels, TRACK_LABELS } from './labels';
+import { labelAt, PIT_LABELS, pointAt, spreadLabels, TRACK_LABELS, trackLabels } from './labels';
 import type { RaceCar } from './RaceTracker';
 import type { SectorFlag } from './SectorFlags';
 import { useRaceSession, type PlannedStop } from './session';
@@ -100,9 +100,12 @@ function Circle() {
   ]
     .map(({ car, share }) => ({ car, share: from + wrap(share - from) }))
     .sort((a, b) => a.share - b.share);
+  // All cars count, so that the labels don't change size when one of them stops.
+  const ring = trackLabels(cars.length);
+  const small = ring !== TRACK_LABELS;
   const spread = spreadLabels(
     labelled.map(({ share }) => share),
-    TRACK_LABELS,
+    ring,
   );
   const inPits = placed
     .filter((car) => car.inPit)
@@ -120,6 +123,7 @@ function Circle() {
   return (
     <svg
       className="doom__circle"
+      data-small={small}
       viewBox="-236 -218 472 436"
       role="img"
       aria-label={[
@@ -160,7 +164,7 @@ function Circle() {
 
       {labelled.map(({ car, share }, i) => {
         const [x, y] = pointAt(share, TRACK);
-        const [u, v] = labelAt(spread[i]!, TRACK_LABELS);
+        const [u, v] = labelAt(spread[i]!, ring);
         return (
           <line
             key={car?.row.driverKey ?? 'rejoin'}
@@ -195,8 +199,8 @@ function Circle() {
       })}
 
       {labelled.map(({ car }, i) => {
-        const [x, y] = labelAt(spread[i]!, TRACK_LABELS);
-        const { width, height } = TRACK_LABELS;
+        const [x, y] = labelAt(spread[i]!, ring);
+        const { width, height } = ring;
         const box = {
           x: x - width / 2,
           y: y - height / 2,
@@ -208,7 +212,7 @@ function Circle() {
           return (
             <g key="rejoin" className="doom__label" data-kind="rejoin">
               <rect {...box} />
-              <text className="doom__alone" x={x} y={y + 5}>
+              <text className="doom__alone" x={x} y={y + (small ? 4 : 5)}>
                 P{rejoin!.position}
               </text>
             </g>
@@ -218,7 +222,7 @@ function Circle() {
         const isDriver = car === driver;
         const index = classOf(car);
         const same = driver === null || index === classOf(driver);
-        const behind = driver === null ? null : secondsBehind(car, driver);
+        const behind = driver === null || small ? null : secondsBehind(car, driver);
         const down =
           driver?.laps == null || car.laps === null ? 0 : Math.floor(driver.laps - car.laps);
 
@@ -236,7 +240,7 @@ function Circle() {
             <text
               className={isDriver || behind === null ? 'doom__alone' : 'doom__name'}
               x={x}
-              y={isDriver || behind === null ? y + 5 : y - 1}
+              y={isDriver || behind === null ? y + (small ? 4 : 5) : y - 1}
             >
               {names.get(car.row.driverKey)}
             </text>
