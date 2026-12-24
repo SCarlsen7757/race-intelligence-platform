@@ -1,10 +1,11 @@
 import { Term, Terms } from '../guide/Terms';
 import type { Chart } from '../layout/catalogue';
 import { useSim, type SimDefinition } from '../sim/sim';
+import { Board, BoardWarnings } from './Board';
 import { CircleOfDoom } from './CircleOfDoom';
 import { ClassMark } from './ClassMark';
 import { GapChart } from './GapChart';
-import { KeyFigures } from './KeyFigures';
+import { BestLap, Gap, KeyFigures, LapsLeft, LastLap, Position } from './KeyFigures';
 import { LapsDriven } from './LapsDriven';
 import { LiveLap, LiveRows } from './LiveLap';
 import { RecentRows } from './RecentRows';
@@ -12,6 +13,11 @@ import { RECENT_SECONDS } from './recent';
 import { needsCollector } from './needsCollector';
 import type { RaceSession } from './session';
 import { TimingTable } from './TimingTable';
+
+const onlyInRace = ({ isRace }: RaceSession) => (isRace ? null : 'Only in a race');
+
+/** One figure by itself. */
+export const BOARD = { subject: 'Pit board', least: { width: 150, height: 110 } };
 
 /** The live charts that every simulator has. */
 export const RACE_CHARTS: readonly Chart<RaceSession>[] = [
@@ -72,6 +78,84 @@ export const RACE_CHARTS: readonly Chart<RaceSession>[] = [
     Terms: LapsDrivenTerms,
     missing: ({ laps }) => (laps.length === 0 ? 'No laps yet' : null),
     Component: LapsDriven,
+  },
+  {
+    id: 'board-warnings',
+    name: 'Flags and warnings',
+    subject: 'Pit board',
+    least: { width: 220, height: 70 },
+    about: 'Yellow sectors and everything else that is out of the ordinary, in large letters.',
+    Terms: BoardTerms,
+    Component: BoardWarnings,
+  },
+  {
+    ...BOARD,
+    id: 'board-position',
+    name: 'Position',
+    about: 'The position of the driver, as large as there is room for.',
+    Component: () => (
+      <Board>
+        <Position />
+      </Board>
+    ),
+  },
+  {
+    ...BOARD,
+    id: 'board-ahead',
+    name: 'Car ahead',
+    about: 'The gap to the car ahead, as large as there is room for.',
+    missing: onlyInRace,
+    Component: () => (
+      <Board>
+        <Gap to="ahead" />
+      </Board>
+    ),
+  },
+  {
+    ...BOARD,
+    id: 'board-behind',
+    name: 'Car behind',
+    about: 'The gap to the car behind, as large as there is room for.',
+    missing: onlyInRace,
+    Component: () => (
+      <Board>
+        <Gap to="behind" />
+      </Board>
+    ),
+  },
+  {
+    ...BOARD,
+    id: 'board-laps-left',
+    name: 'Laps left',
+    about: 'The laps left for the driver, as large as there is room for.',
+    missing: onlyInRace,
+    Component: () => (
+      <Board>
+        <LapsLeft />
+      </Board>
+    ),
+  },
+  {
+    ...BOARD,
+    id: 'board-last-lap',
+    name: 'Last lap',
+    about: 'The last lap time, as large as there is room for.',
+    Component: () => (
+      <Board>
+        <LastLap />
+      </Board>
+    ),
+  },
+  {
+    ...BOARD,
+    id: 'board-best-lap',
+    name: 'Best lap',
+    about: 'The best lap time, as large as there is room for.',
+    Component: () => (
+      <Board>
+        <BestLap />
+      </Board>
+    ),
   },
 ];
 
@@ -211,6 +295,20 @@ function GapTerms() {
       <Term name="Lines">
         The two cars ahead, above zero, and the two behind, below it, over the last ten laps. A line
         always belongs to the same car, also when it has changed position.
+      </Term>
+    </Terms>
+  );
+}
+
+function BoardTerms() {
+  return (
+    <Terms>
+      <Term name="Pit board">
+        This and the key figures, large enough to be read from across the room. Each number is a
+        chart of its own and grows with its place.
+      </Term>
+      <Term name="Yellow S2">
+        Sector 2 is under yellow. It turns green for three seconds when it clears.
       </Term>
     </Terms>
   );

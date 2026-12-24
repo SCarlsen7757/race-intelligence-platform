@@ -124,7 +124,7 @@ describe('the layout of the live screen', () => {
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Move Brake, last 10 s');
 
     await click('Show another chart here: Timing');
-    await click(/^Laps/);
+    await click(/^Laps ?Every/);
     await click('Remove: Gaps');
     expect(charts()).toEqual(['Laps', 'Brake, last 10 s']);
 
@@ -233,7 +233,7 @@ describe('the layout of the live screen', () => {
     await click(/^Key figures/);
     await click('Move left');
     await click('Done');
-    expect(tabs()).toEqual(['Race', 'Fuel', 'Car']);
+    expect(tabs()).toEqual(['Race', 'Car', 'Fuel', 'Pit board']);
     expect(charts()).toEqual(['Key figures']);
 
     await click('Race', 'link');
@@ -245,9 +245,9 @@ describe('the layout of the live screen', () => {
     await click('Edit');
     await click('Copy');
     await click('Delete');
+    await click('Delete');
     await click('Race', 'link');
     await click('Delete');
-    await click('Car', 'link');
     await click('Delete');
     expect(screen.getByRole('textbox')).toHaveProperty('value', 'Fuel');
     expect(screen.getByRole('button', { name: 'Delete' })).toHaveProperty('disabled', true);

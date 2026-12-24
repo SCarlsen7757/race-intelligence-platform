@@ -5,14 +5,20 @@ import {
   NOT_REPORTED,
 } from '@race-intelligence/shared/format/format.ts';
 import { useStoreSlice } from '@race-intelligence/shared/live/useLive.ts';
+import { Board } from '@race-intelligence/shared/race/Board.tsx';
+import { BOARD } from '@race-intelligence/shared/race/charts.tsx';
 import { Figure } from '@race-intelligence/shared/race/Figure.tsx';
+import { needsCollector } from '@race-intelligence/shared/race/needsCollector.ts';
+import { useRaceSession, type RaceSession } from '@race-intelligence/shared/race/session.ts';
 import type { SimRace } from '@race-intelligence/shared/race/simRace.ts';
+import type { Chart } from '@race-intelligence/shared/layout/catalogue.ts';
 import { CAR_CHARTS, CAR_TAB } from '../car/charts';
 import { DAMAGE_PARTS, toCondition } from '../car/damage';
 import { modelFrom } from '../car/fuel';
 import { WHEELS } from '../telemetry/contracts';
 import { useLapSummaries, useRaceRoomStore, useSlowFrame } from '../telemetry/hooks';
 import { STANDING_FLAGS } from '../telemetry/store';
+import { BOARD_TAB } from './boardTab';
 import { nearIncidentLimit } from './incidents';
 
 /** Tenths are what the screen shows, so nothing finer has to draw it again. */
@@ -57,6 +63,27 @@ function Fuel({ driverKey, lapsToGo }: { driverKey: string; lapsToGo: number | n
     </Figure>
   );
 }
+
+/** The fuel as large as its pane. */
+const BOARD_FUEL: Chart<RaceSession> = {
+  ...BOARD,
+  id: 'board-fuel',
+  name: 'Spare fuel',
+  about: 'How many laps the fuel lasts beyond the end, as large as there is room for.',
+  missing: needsCollector,
+  Component: function BoardFuel() {
+    const { selected, lapsToGo } = useRaceSession();
+    return useFuel(selected) === null ? (
+      <p className="pane__missing">
+        <b>Spare fuel</b> No telemetry yet
+      </p>
+    ) : (
+      <Board>
+        <Fuel driverKey={selected} lapsToGo={lapsToGo} />
+      </Board>
+    );
+  },
+};
 
 function Warnings({ driverKey }: { driverKey: string }) {
   const sample = useSlowFrame(driverKey)?.message.sample;
@@ -118,8 +145,8 @@ export const RACE_SCREEN: SimRace = {
     },
   ],
   LapCells,
-  charts: CAR_CHARTS,
-  tabs: [CAR_TAB],
+  charts: [...CAR_CHARTS, BOARD_FUEL],
+  tabs: [CAR_TAB, BOARD_TAB],
   about: [
     {
       name: 'Spare fuel',

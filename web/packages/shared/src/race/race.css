@@ -190,6 +190,88 @@
   min-height: 0;
 }
 
+/* Pit board */
+
+.board {
+  height: 100%;
+  margin: 0;
+  container-type: size;
+}
+
+.board .figure {
+  /* As high as there is room for, unless that is too wide. */
+  --figure: min(54cqh, 175cqw / var(--length));
+  --section: calc(var(--figure) * 0.4);
+
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* The name and the number stay where they are, also when the text below them gets longer. */
+.board .figure b {
+  display: flex;
+  align-items: center;
+  height: 58cqh;
+  margin: 0;
+}
+
+.board .figure b small {
+  align-self: flex-end;
+  margin: 0 0 6cqh 0.3em;
+}
+
+.board dt {
+  font-size: var(--board-name);
+}
+
+.board .figure dd > small {
+  font-size: var(--board-detail);
+  line-height: 1.2;
+}
+
+.board--warnings {
+  display: flex;
+  flex-direction: column;
+}
+
+.board--warnings .race__warnings {
+  flex: 1;
+  align-items: center;
+  gap: 2cqh 14px;
+  margin: 0;
+}
+
+.board--warnings li {
+  padding: 0.1em 0.4em;
+  font-size: var(--board-warning);
+  font-stretch: 78%;
+}
+
+.race__warnings [data-flag='yellow'] {
+  background: var(--flag-yellow);
+}
+
+.race__warnings [data-flag='green'] {
+  background: var(--flag-green);
+}
+
+.layout[data-stacked='true'] .board {
+  height: 130px;
+}
+
+.layout[data-stacked='true'] .board--warnings {
+  --board-warning: var(--section);
+
+  height: auto;
+  container-type: inline-size;
+}
+
+/* Two beside each other, so that a phone shows the whole board at once. */
+.layout[data-stacked='true'] > :has(.board:not(.board--warnings)) {
+  flex: 1 1 40%;
+}
+
 /* On the right, away from what changes the tabs. */
 .driver-picker {
   display: flex;
@@ -206,9 +288,15 @@
 }
 
 @media (width < 760px) {
+  /* The list says it by itself, and this way it fits beside the tabs. */
+  .driver-picker span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
   .driver-picker select {
     min-height: var(--control);
-    max-width: 45vw;
+    max-width: 36vw;
   }
 }
 

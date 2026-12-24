@@ -9,7 +9,7 @@ import { simulateRace } from '../testing/simulatedRace';
 import { testSim } from '../testing/testSim';
 import { RACE_CHARTS } from './charts';
 import { RaceSessionProvider } from './RaceSessionProvider';
-import { RaceTracker } from './RaceTracker';
+import { RaceTracker, type RaceState } from './RaceTracker';
 import { useRaceSession, type RaceSession } from './session';
 
 const CARS = ['Ada Ash', 'Ben Blue', 'Cleo Cole'].map((key, i) => ({
@@ -32,20 +32,32 @@ function Alone({ chart }: { chart: Chart<RaceSession> }) {
 
 function show(
   chart: Chart<RaceSession>,
-  { isRace = true, telemetry = false, selected = 'Ben Blue' } = {},
+  {
+    isRace = true,
+    telemetry = false,
+    selected = 'Ben Blue',
+    stale = false,
+    flags = [],
+  }: {
+    isRace?: boolean;
+    telemetry?: boolean;
+    selected?: string;
+    stale?: boolean;
+    flags?: RaceState['flags'];
+  } = {},
 ) {
   const { container } = render(
     <SimContext value={testSim()}>
       <LiveContext value={{ store: new LiveStore(), connection: {} as LiveConnection }}>
         <RaceSessionProvider
           rows={rows}
-          race={race}
+          race={{ ...race, flags }}
           state={null}
           end={isRace ? { laps: 10 } : null}
           isRace={isRace}
           selected={selected}
           telemetry={telemetry}
-          stale={false}
+          stale={stale}
           select={() => undefined}
         >
           <Alone chart={chart} />
@@ -97,5 +109,36 @@ describe('the charts', () => {
     expect(show(chart('gaps'), { isRace: false })).toBe('Only in a race');
     expect(show(chart('running-lap'))).toBe('Needs a driver with a collector');
     expect(show(chart('laps-driven'))).toBe('No laps yet');
+  });
+});
+
+describe('the pit board', () => {
+  const board = (id: string, session?: Parameters<typeof show>[1]) =>
+    show(
+      RACE_CHARTS.find((chart) => chart.id === id)!,
+      session,
+    );
+
+  afterEach(cleanup);
+
+  it('has the same numbers as the key figures', () => {
+    expect(board('board-position')).toBe('Position2of 3');
+    expect(board('board-ahead')).toMatch(/^Car ahead\d+\.\dAda Ash/);
+    expect(board('board-behind')).toMatch(/^Car behind\d+\.\dCleo Cole/);
+    expect(board('board-laps-left')).toMatch(/^Laps left\d+of 10$/);
+    expect(board('board-last-lap')).toMatch(/^Last lap1:0\d\.\d{3}/);
+  });
+
+  it('says what only a race has', () => {
+    expect(board('board-ahead', { isRace: false })).toBe('Only in a race');
+  });
+
+  it('names the sectors under yellow, and does not call one clear without news', () => {
+    const flags = [
+      { number: 1, flag: 'yellow', part: null },
+      { number: 3, flag: 'green', part: null },
+    ] as const;
+    expect(board('board-warnings', { flags })).toBe('Flags and warningsYellow S1Green S3');
+    expect(board('board-warnings', { flags, stale: true })).toBe('Flags and warningsYellow S1');
   });
 });

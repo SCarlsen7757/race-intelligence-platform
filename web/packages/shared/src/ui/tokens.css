@@ -40,6 +40,11 @@
   --figure: 46px;
   --condensed: 82%;
 
+  /* The pit board fills its pane, so its text follows the pane. */
+  --board-name: clamp(15px, 10cqh, 30px);
+  --board-detail: clamp(13px, 9cqh, 26px);
+  --board-warning: clamp(16px, 38cqh, 60px);
+
   /* The height of a table row, and of everything that can be pressed. */
   --row: 28px;
   --control: 34px;
