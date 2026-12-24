@@ -377,7 +377,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
 
         var body = await response.Content.ReadAsStringAsync();
         using var problem = JsonDocument.Parse(body);
-        problem.RootElement.GetProperty("detail").GetString().ShouldBe($"Session '{id}' has no telemetry for laps 98, 99.");
+        problem.RootElement.GetProperty("detail").GetString().ShouldBe($"Recording '{id}' has no telemetry for laps 98, 99.");
     }
 
     /// <summary>

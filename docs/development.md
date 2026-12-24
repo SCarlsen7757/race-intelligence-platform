@@ -384,10 +384,10 @@ Each driver has their own key. An admin creates the driver in the admin portal, 
 from a simulator, and issues the key. It is shown once, and goes in both `Ingest:ApiKey` and
 `Live:ApiKey` of that driver's collector.
 
-- **A session belongs to the driver whose key created it.** Nobody else can add laps or telemetry to it.
+- **A recording belongs to the driver whose key created it.** Nobody else can add laps or telemetry to it.
 - **Revoking a key takes less than a minute** and does not affect other drivers. An open live
   connection is closed too.
-- **A session driven with another account is stored, but marked.** That needs at least one simulator
+- **A recording driven with another account is stored, but marked.** That needs at least one simulator
   account linked to the driver in the portal. Without one there is nothing to compare.
 - **If the identity service is down**, keys used since the ingest API or the hub last started keep
   working. Other collectors are told to try again, and keep their data meanwhile.
