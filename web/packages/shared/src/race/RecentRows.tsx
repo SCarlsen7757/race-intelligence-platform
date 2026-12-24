@@ -23,9 +23,7 @@ function Rows({ rows, runningLap }: { rows: readonly TraceRow[]; runningLap: Run
     return <p className="race__state">No telemetry yet</p>;
   }
 
-  const compared = rows.some((row) =>
-    now.of(row.key)?.reference.some((value) => !Number.isNaN(value)),
-  );
+  const { compared } = now;
 
   return (
     <div className="live-lap">

@@ -37,6 +37,12 @@ public sealed class LiveViewer
     private readonly ConcurrentDictionary<string, byte> _focusDriverKeys =
         new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// Held while a message is checked and queued, and while the room is changed. Otherwise a message of the
+    /// old room, checked just before the change, could be queued after it and replace one of the new room.
+    /// </summary>
+    private readonly Lock _switching = new();
+
     private string? _roomId;
 
     /// <summary>The queue this viewer's send pump drains.</summary>
@@ -67,14 +73,35 @@ public sealed class LiveViewer
     /// </remarks>
     public void WatchRoom(string? roomId)
     {
-        Volatile.Write(ref _roomId, roomId);
-        UnfocusAll();
-        UnsubscribeAllLapHistory();
+        lock (_switching)
+        {
+            Volatile.Write(ref _roomId, roomId);
+            UnfocusAll();
+            UnsubscribeAllLapHistory();
 
-        // The old room's lap length and pit window are as wrong for the new room as its telemetry
-        // would be, and unlike a tower row a banner carries nothing on screen that would look out of
-        // place against the session the viewer has actually switched to.
-        Queue.ClearSessionState();
+            // The old room's lap length and pit window are as wrong for the new room as its telemetry
+            // would be, and unlike a tower row a banner carries nothing on screen that would look out of
+            // place against the session the viewer has actually switched to.
+            Queue.ClearSessionState();
+        }
+    }
+
+    /// <summary>
+    /// Stops watching a room that has ended and says so, unless the viewer has gone to another one meanwhile.
+    /// </summary>
+    public void EndRoom(string roomId)
+    {
+        ArgumentNullException.ThrowIfNull(roomId);
+
+        lock (_switching)
+        {
+            if (string.Equals(RoomId, roomId, StringComparison.Ordinal))
+            {
+                WatchRoom(null);
+                Queue.OfferError(new LiveErrorMessage(
+                    LiveErrorCodes.RoomClosed, "The session you were watching has finished."));
+            }
+        }
     }
 
     /// <summary>Adds a driver to the set this viewer follows at full rate.</summary>
@@ -140,9 +167,12 @@ public sealed class LiveViewer
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 
-        if (string.Equals(RoomId, snapshot.RoomId, StringComparison.Ordinal))
+        lock (_switching)
         {
-            Queue.OfferTower(snapshot);
+            if (string.Equals(RoomId, snapshot.RoomId, StringComparison.Ordinal))
+            {
+                Queue.OfferTower(snapshot);
+            }
         }
     }
 
@@ -151,9 +181,12 @@ public sealed class LiveViewer
     {
         ArgumentNullException.ThrowIfNull(message);
 
-        if (string.Equals(RoomId, message.RoomId, StringComparison.Ordinal))
+        lock (_switching)
         {
-            Queue.OfferSessionState(message);
+            if (string.Equals(RoomId, message.RoomId, StringComparison.Ordinal))
+            {
+                Queue.OfferSessionState(message);
+            }
         }
     }
 
@@ -165,10 +198,13 @@ public sealed class LiveViewer
         // Both must match. Checking only the driver key would send a viewer frames from a driver
         // with the same key in a room it is not watching, which is possible whenever two sessions
         // contain the same person.
-        if (string.Equals(RoomId, frame.RoomId, StringComparison.Ordinal)
-            && IsFocused(frame.DriverKey))
+        lock (_switching)
         {
-            Queue.OfferCar(frame);
+            if (string.Equals(RoomId, frame.RoomId, StringComparison.Ordinal)
+                && IsFocused(frame.DriverKey))
+            {
+                Queue.OfferCar(frame);
+            }
         }
     }
 
@@ -179,10 +215,13 @@ public sealed class LiveViewer
 
         // Room checked as well as driver, for the same reason focus frames are: two sessions can
         // contain the same person, and a key match alone would deliver another room's stint.
-        if (string.Equals(RoomId, message.RoomId, StringComparison.Ordinal)
-            && IsSubscribedToLapHistory(message.DriverKey))
+        lock (_switching)
         {
-            Queue.OfferLapHistory(message);
+            if (string.Equals(RoomId, message.RoomId, StringComparison.Ordinal)
+                && IsSubscribedToLapHistory(message.DriverKey))
+            {
+                Queue.OfferLapHistory(message);
+            }
         }
     }
 }

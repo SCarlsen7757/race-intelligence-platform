@@ -92,12 +92,12 @@ public sealed class LiveRoomRegistry(
         if (_publisherRooms.TryGetValue(identity.ClientId, out var previous)
             && !ReferenceEquals(previous, room))
         {
-            Broadcast(previous.RemovePublisher(identity.ClientId, now));
+            Update(previous, at => previous.RemovePublisher(identity.ClientId, at));
         }
 
         _publisherRooms[identity.ClientId] = room;
 
-        Broadcast(room.Announce(identity, frame, now));
+        Update(room, at => room.Announce(identity, frame, at));
         viewers.BroadcastRoomList(BuildRoomList());
 
         logger.LogInformation(
@@ -121,7 +121,7 @@ public sealed class LiveRoomRegistry(
             return;
         }
 
-        Broadcast(room.ApplyStandings(clientId, frame, timeProvider.GetUtcNow()));
+        Update(room, at => room.ApplyStandings(clientId, frame, at));
     }
 
     /// <summary>Applies a publisher's car frame and fans it out to viewers focused on that driver.</summary>
@@ -146,7 +146,7 @@ public sealed class LiveRoomRegistry(
             return;
         }
 
-        Broadcast(room.RemovePublisher(clientId, timeProvider.GetUtcNow()));
+        Update(room, at => room.RemovePublisher(clientId, at));
         viewers.BroadcastRoomList(BuildRoomList());
     }
 
@@ -183,7 +183,7 @@ public sealed class LiveRoomRegistry(
             }
 
             removed++;
-            viewers.EvictRoom(room.RoomId);
+            room.InOrder(() => viewers.EvictRoom(room.RoomId));
 
             logger.LogInformation(
                 "Room {RoomId} ({Track} {Layout}) expired after {Expiry} with no frames.",
@@ -197,6 +197,10 @@ public sealed class LiveRoomRegistry(
 
         return removed;
     }
+
+    /// <summary>Changes a room and tells its viewers, in the order in which the changes are made.</summary>
+    private void Update(LiveRoom room, Func<DateTimeOffset, LiveRoomUpdate> change) =>
+        room.InOrder(() => Broadcast(change(timeProvider.GetUtcNow())));
 
     /// <summary>
     /// Fans one applied frame's results out: the session's state, the tower, then any lap that just

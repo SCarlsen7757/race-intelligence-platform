@@ -68,10 +68,10 @@ internal record SimulationOptions : IValidatableObject
     };
 
     /// <summary>
-    /// Which of the weekends without an end is on, and when it began. It only depends on the clock, so everybody
+    /// Which of the weekends without an end is on, when it began and when the next one does. It only depends on the clock, so everybody
     /// with the same options agrees about it, whenever they start.
     /// </summary>
-    public (int Number, DateTimeOffset Began) Now(DateTimeOffset now)
+    public (int Number, DateTimeOffset Began, DateTimeOffset Next) Now(DateTimeOffset now)
     {
         var first = (Start ?? new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero)).ToUniversalTime();
         var lengths = Circuit.All.Select((_, number) => Longest(TrackOf(number))).ToList();
@@ -84,7 +84,7 @@ internal record SimulationOptions : IValidatableObject
             began += lengths[number % lengths.Count];
         }
 
-        return (number, first + TimeSpan.FromSeconds(began));
+        return (number, first + TimeSpan.FromSeconds(began), first + TimeSpan.FromSeconds(began + lengths[number % lengths.Count]));
     }
 
     /// <summary>Whole seconds in which a weekend is certainly over. How long it really takes shows only when it is driven.</summary>

@@ -58,7 +58,20 @@ internal static class KnownKey
             await keys.SetUploadPermissionAsync(person.Id, sim.Key.ToLowerInvariant(), allowed: true, now).ConfigureAwait(false);
         }
 
-        await db.SaveChangesAsync().ConfigureAwait(false);
-        return true;
+        try
+        {
+            await db.SaveChangesAsync().ConfigureAwait(false);
+            return true;
+        }
+        catch (DbUpdateException)
+        {
+            // Somebody else may have added it meanwhile.
+            if (await db.CollectorKeys.AnyAsync(k => k.Digest == digest).ConfigureAwait(false))
+            {
+                return false;
+            }
+
+            throw;
+        }
     }
 }

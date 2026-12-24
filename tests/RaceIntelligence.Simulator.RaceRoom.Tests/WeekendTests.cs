@@ -91,7 +91,7 @@ public sealed class WeekendTests
     public void A_weekend_is_over_before_the_next_one_begins_and_not_long_before()
     {
         var endless = new SimulationOptions { Seed = 7, Minutes = 6, Session = SessionChoice.Endless };
-        var (number, began) = endless.Now(new DateTimeOffset(2027, 5, 1, 0, 0, 0, TimeSpan.Zero));
+        var (number, began, _) = endless.Now(new DateTimeOffset(2027, 5, 1, 0, 0, 0, TimeSpan.Zero));
         for (var count = 0; count < 3; count++)
         {
             var next = began;
@@ -109,7 +109,7 @@ public sealed class WeekendTests
             }
 
             ((next - began).TotalSeconds - weekend.Time).ShouldBeInRange(0, 180);
-            (number, began) = endless.Now(next);
+            (number, began, _) = endless.Now(next);
             began.ShouldBe(next, TimeSpan.FromSeconds(1));
         }
     }

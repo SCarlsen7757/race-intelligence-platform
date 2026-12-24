@@ -69,7 +69,12 @@ function at(
   )!;
   const { values, reference } = last.of('effort')!;
 
-  return { time: last.time, values: { effort: values }, reference: { effort: reference } };
+  return {
+    time: last.time,
+    compared: last.compared,
+    values: { effort: values },
+    reference: { effort: reference },
+  };
 }
 
 describe('the last seconds', () => {
@@ -114,6 +119,16 @@ describe('the last seconds', () => {
     expect(reference.effort.every(Number.isNaN)).toBe(true);
   });
 
+  it('know the lap before also when a car does not report what is shown', () => {
+    const without = laps.map((lap) => ({
+      ...lap,
+      channels: { ...lap.channels, effort: new Array<null>(lap.sampleCount).fill(null) },
+    }));
+    const { compared, reference } = at(0.6, without);
+    expect(reference.effort.every(Number.isNaN)).toBe(true);
+    expect(compared).toBe(true);
+  });
+
   it('go on while the car stands still', () => {
     const still = laps.map((lap) => ({
       ...lap,
@@ -125,7 +140,8 @@ describe('the last seconds', () => {
   });
 
   it('have nothing to be compared with on the first lap', () => {
-    const { values, reference } = at(0.6, laps.slice(0, 1));
+    const { compared, values, reference } = at(0.6, laps.slice(0, 1));
+    expect(compared).toBe(false);
     expect(values.effort.every(Number.isFinite)).toBe(true);
     expect(reference.effort.every(Number.isNaN)).toBe(true);
   });

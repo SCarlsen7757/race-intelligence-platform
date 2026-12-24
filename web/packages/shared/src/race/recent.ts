@@ -18,6 +18,8 @@ export interface RecentSeries {
 export interface Recent {
   /** Seconds from now, so never above zero. */
   readonly time: readonly number[];
+  /** Whether the lap before is known anywhere in it, also if it has nothing in the series that is shown. */
+  readonly compared: boolean;
   /**
    * One of the series of {@link LapTrace.values}. Each is worked out when it is first asked for, because
    * this is read with every frame and a chart shows only a few of them.
@@ -28,7 +30,7 @@ export interface Recent {
 const HOLE = -1;
 
 /** Reads a lap between two of its places. */
-function valueAt(values: Float32Array, place: number, step: boolean): number {
+function valueAt(values: ArrayLike<number>, place: number, step: boolean): number {
   const before = Math.floor(place);
   const value = values[before] ?? Number.NaN;
   const share = place - before;
@@ -126,6 +128,10 @@ export function recent(
   const known = new Map<string, RecentSeries | undefined>();
   return {
     time,
+    compared: placeAt.some((place, at) => {
+      const elapsed = lapAt[at]?.elapsed;
+      return elapsed !== undefined && !Number.isNaN(valueAt(elapsed, place, false));
+    }),
     of(name) {
       if (!known.has(name)) {
         known.set(name, read(name));
