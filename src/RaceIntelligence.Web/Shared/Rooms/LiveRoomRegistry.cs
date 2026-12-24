@@ -92,12 +92,12 @@ public sealed class LiveRoomRegistry(
         if (_publisherRooms.TryGetValue(identity.ClientId, out var previous)
             && !ReferenceEquals(previous, room))
         {
-            Broadcast(previous.RemovePublisher(identity.ClientId, now));
+            Broadcast(previous, previous.RemovePublisher(identity.ClientId, now));
         }
 
         _publisherRooms[identity.ClientId] = room;
 
-        Broadcast(room.Announce(identity, frame, now));
+        Broadcast(room, room.Announce(identity, frame, now));
         viewers.BroadcastRoomList(BuildRoomList());
 
         logger.LogInformation(
@@ -121,7 +121,7 @@ public sealed class LiveRoomRegistry(
             return;
         }
 
-        Broadcast(room.ApplyStandings(clientId, frame, timeProvider.GetUtcNow()));
+        Broadcast(room, room.ApplyStandings(clientId, frame, timeProvider.GetUtcNow()));
     }
 
     /// <summary>Applies a publisher's car frame and fans it out to viewers focused on that driver.</summary>
@@ -146,7 +146,7 @@ public sealed class LiveRoomRegistry(
             return;
         }
 
-        Broadcast(room.RemovePublisher(clientId, timeProvider.GetUtcNow()));
+        Broadcast(room, room.RemovePublisher(clientId, timeProvider.GetUtcNow()));
         viewers.BroadcastRoomList(BuildRoomList());
     }
 
@@ -208,11 +208,12 @@ public sealed class LiveRoomRegistry(
     /// it. Nothing here can block: every offer lands in a per-viewer conflating queue, and this runs
     /// on a publisher's receive loop.
     /// </remarks>
-    private void Broadcast(LiveRoomUpdate update)
+    private void Broadcast(LiveRoom room, LiveRoomUpdate update)
     {
-        if (update.SessionState is { } sessionState)
+        if (update.SessionState is not null)
         {
-            viewers.BroadcastSessionState(sessionState);
+            // As it is by now, because another collector may have changed it since.
+            room.SendSessionState(viewers.BroadcastSessionState);
         }
 
         if (update.Tower is { } tower)

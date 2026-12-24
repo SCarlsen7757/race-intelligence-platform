@@ -260,10 +260,12 @@ jobs:
 
       # Next to the server above, because it must not touch it. Short races, so that it is soon done.
       - name: Start the demo server
-        env:
-          RACEROOM_DEMO_MINUTES: '4'
-          RACEROOM_DEMO_WEEKENDS: '1'
         run: |
+          sh deploy/new-env.sh .env.demo
+          sed -i 's/^\(RACEROOM_DEMO_MINUTES\)=.*/\1=4/; s/^\(RACEROOM_DEMO_WEEKENDS\)=.*/\1=1/' .env.demo
+          # The settings of a real server in the shell are not used.
+          if POSTGRES_PASSWORD=not-the-demo HUB_ORIGIN=http://not-the-demo sh deploy/demo.sh config | grep not-the-demo; then exit 1; fi
+
           demo() { sh deploy/demo.sh "$@"; }
           stored() { curl -s "http://localhost:$1/api/v1/sessions" | grep -o '"sessionId"' | wc -l; }
           # Up to four minutes, for the containers, the history and the pause between two weekends.

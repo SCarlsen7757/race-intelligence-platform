@@ -35,6 +35,9 @@ public sealed class LiveRoom
     private static readonly TimeSpan SourceKeptFor = TimeSpan.FromMilliseconds(500);
 
     private readonly Lock _gate = new();
+
+    /// <summary>Taken before <see cref="_gate"/>, never while holding it.</summary>
+    private readonly Lock _sending = new();
     private readonly Dictionary<Guid, LivePublisherState> _publishers = [];
     private readonly LapHistoryAccumulator _lapHistory = new();
     private readonly SessionClock _clock = new();
@@ -47,6 +50,9 @@ public sealed class LiveRoom
     private bool _outdated;
 
     private DateTimeOffset _lastUpdatedAtUtc;
+
+    /// <summary>When the newest standings came, also when the collector that sent them has left.</summary>
+    private DateTimeOffset _newestStandingsAtUtc;
 
     /// <summary>
     /// One lap of this layout, in meters, once any publisher has reported it.
@@ -169,6 +175,7 @@ public sealed class LiveRoom
 
             state.Standings = LiveStandingsContractMapper.ToCore(frame);
             state.StandingsReceivedAtUtc = nowUtc;
+            _newestStandingsAtUtc = nowUtc;
             _lastUpdatedAtUtc = nowUtc;
 
             return ObserveAndProjectLocked(nowUtc);
@@ -322,7 +329,23 @@ public sealed class LiveRoom
     {
         lock (_gate)
         {
-            return BuildSessionStateLocked(SelectSnapshotLocked());
+            return BuildSessionStateLocked(SelectSourceLocked());
+        }
+    }
+
+    /// <summary>Hands over the session state as it is now, one at a time.</summary>
+    /// <remarks>
+    /// Collectors and viewers are served at the same time, and a change is sent only once. Without this an
+    /// older state could be handed over after a newer one, and then it would stay. <paramref name="send"/> must
+    /// not wait or call the room.
+    /// </remarks>
+    public void SendSessionState(Action<SessionStateMessage> send)
+    {
+        ArgumentNullException.ThrowIfNull(send);
+
+        lock (_sending)
+        {
+            send(SessionState());
         }
     }
 
@@ -377,7 +400,7 @@ public sealed class LiveRoom
         // length and arrives before any standings frame does, so returning early on "no standings
         // yet" would hold the length back until the first snapshot — and, on a room whose publisher
         // went quiet before sending one, forever.
-        var sessionState = TakeChangedSessionStateLocked(standings);
+        var sessionState = TakeChangedSessionStateLocked(source);
 
         if (standings is null)
         {
@@ -439,9 +462,9 @@ public sealed class LiveRoom
     /// registry to broadcast, and a viewer that joins later is answered from
     /// <see cref="SessionState"/> rather than from this.
     /// </remarks>
-    private SessionStateMessage? TakeChangedSessionStateLocked(SessionStandings? standings)
+    private SessionStateMessage? TakeChangedSessionStateLocked(LivePublisherState? source)
     {
-        var current = BuildSessionStateLocked(standings);
+        var current = BuildSessionStateLocked(source);
 
         if (current == _sessionState)
         {
@@ -452,24 +475,37 @@ public sealed class LiveRoom
         return current;
     }
 
-    private SessionStateMessage BuildSessionStateLocked(SessionStandings? standings) => new(
+    private SessionStateMessage BuildSessionStateLocked(LivePublisherState? source) => new(
         RoomId,
         _layoutLengthMeters,
-        standings?.PitWindow is { Exists: true } window ? ToPitWindowState(window, WindowStatusLocked(window)) : null,
-        standings?.RaceLength is { Exists: true } length ? ToRaceLengthState(length) : null);
+        PitWindowLocked(source),
+        source?.Standings?.RaceLength is { Exists: true } length ? ToRaceLengthState(length) : null);
 
     /// <summary>
-    /// Whether the window is open, from a publisher that can tell. The simulator says it about its own car
-    /// until that has made its stop, and after that only that it has.
+    /// The window, and whether it is open from a publisher that can tell. The simulator says it about its own
+    /// car until that has made its stop, and after that only that it has.
     /// </summary>
-    private PitWindowStatus WindowStatusLocked(PitWindow window) =>
-        window.Status is not PitWindowStatus.Completed
-            ? window.Status
-            : KeepingUpLocked()
-                .OrderByDescending(state => state.StandingsReceivedAtUtc)
-                .Select(state => state.Standings!.PitWindow)
-                .FirstOrDefault(other => other is { Exists: true, Status: not PitWindowStatus.Completed })
-                ?.Status ?? window.Status;
+    private PitWindowState? PitWindowLocked(LivePublisherState? source)
+    {
+        var reports = _publishers.Values
+            .Where(state => state.Standings?.PitWindow is { Exists: true })
+            .OrderByDescending(state => state == source)
+            .ThenByDescending(state => state.StandingsReceivedAtUtc)
+            .ToArray();
+        if (reports.Length == 0)
+        {
+            return null;
+        }
+
+        // Against the newest standings ever, or an old report would count again when a collector leaves.
+        var oldestAllowed = _newestStandingsAtUtc - StandingsFreshFor;
+        var telling = reports.FirstOrDefault(state => state.StandingsReceivedAtUtc >= oldestAllowed
+            && state.Standings!.PitWindow!.Status is not PitWindowStatus.Completed);
+
+        return ToPitWindowState(
+            reports[0].Standings!.PitWindow!,
+            telling?.Standings!.PitWindow!.Status ?? PitWindowStatus.Completed);
+    }
 
     /// <summary>
     /// Converts a canonical race length into the browser's view of it.
@@ -529,34 +565,23 @@ public sealed class LiveRoom
 
     private LivePublisherState? SelectSourceLocked()
     {
-        var keepingUp = KeepingUpLocked();
-        if (keepingUp.Length == 0)
+        var reporting = _publishers.Values.Where(state => state.Standings is not null).ToArray();
+        if (reporting.Length == 0)
         {
             return null;
         }
 
-        var newest = keepingUp.Max(state => state.StandingsReceivedAtUtc);
+        var newest = reporting.Max(state => state.StandingsReceivedAtUtc);
+        var oldestAllowed = newest - StandingsFreshFor;
 
-        return keepingUp
+        return reporting
+            .Where(state => state.StandingsReceivedAtUtc >= oldestAllowed)
             .OrderByDescending(state => state.Standings!.Drivers.Count)
             // Two that see equally much would otherwise take turns, and one is always a little behind the other.
             .ThenByDescending(state => state.Identity.ClientId == _sourceId
                 && state.StandingsReceivedAtUtc >= newest - SourceKeptFor)
             .ThenByDescending(state => state.StandingsReceivedAtUtc)
             .First();
-    }
-
-    /// <summary>The publishers whose standings are not far behind the newest ones.</summary>
-    private LivePublisherState[] KeepingUpLocked()
-    {
-        var reporting = _publishers.Values.Where(state => state.Standings is not null).ToArray();
-        if (reporting.Length == 0)
-        {
-            return [];
-        }
-
-        var oldestAllowed = reporting.Max(state => state.StandingsReceivedAtUtc) - StandingsFreshFor;
-        return [.. reporting.Where(state => state.StandingsReceivedAtUtc >= oldestAllowed)];
     }
 
     /// <summary>

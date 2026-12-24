@@ -13,5 +13,9 @@ cd "$(dirname "$0")/.."
 [ -e .env.demo ] || sh deploy/new-env.sh .env.demo
 [ $# -gt 0 ] || set -- up --detach --build
 
+# Compose prefers the shell's variables to those in a file. A shell with the settings of a real server
+# would give the demo its passwords and addresses.
+unset COMPOSE_PROFILES $(grep -oh '${[A-Z0-9_]*' compose.yml compose.raceroom.yml compose.raceroom-demo.yml | tr -d '${')
+
 exec docker compose --project-name race-intelligence-demo --env-file .env.demo \
   --file compose.yml --file compose.raceroom.yml --file compose.raceroom-demo.yml "$@"

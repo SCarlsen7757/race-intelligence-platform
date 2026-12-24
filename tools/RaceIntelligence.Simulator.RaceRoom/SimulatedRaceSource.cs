@@ -24,7 +24,7 @@ internal sealed class SimulatedRaceSource(SimulationOptions given, TimeSpan stan
     public IAsyncEnumerable<TelemetryEvent<RaceRoomReading>> ReadAllAsync(CancellationToken cancellationToken = default) =>
         given.Session is SessionChoice.Endless
             ? DriveOnAsync(cancellationToken)
-            : DriveAsync(given, given.Start?.ToUniversalTime() ?? clock.GetUtcNow(), onceMore: true, cancellationToken);
+            : DriveAsync(given, given.Start?.ToUniversalTime() ?? clock.GetUtcNow(), until: null, cancellationToken);
 
     private async IAsyncEnumerable<TelemetryEvent<RaceRoomReading>> DriveOnAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {
@@ -33,11 +33,11 @@ internal sealed class SimulatedRaceSource(SimulationOptions given, TimeSpan stan
         while (true)
         {
             // One that is over is not driven once more, because the others don't do that either.
-            var (number, began) = given.Now(clock.GetUtcNow());
+            var (number, began, next) = given.Now(clock.GetUtcNow());
             if (number != last)
             {
                 last = number;
-                await foreach (var item in DriveAsync(given.Number(number), began, onceMore: false, cancellationToken).ConfigureAwait(false))
+                await foreach (var item in DriveAsync(given.Number(number), began, next, cancellationToken).ConfigureAwait(false))
                 {
                     yield return item;
                 }
@@ -49,16 +49,19 @@ internal sealed class SimulatedRaceSource(SimulationOptions given, TimeSpan stan
         }
     }
 
-    /// <param name="onceMore">Begin again now if it is over already.</param>
+    /// <param name="until">
+    /// When the next weekend begins. A computer that slept past it leaves this one, so that it is with the others
+    /// again. Without a next one, it begins again now if it is over already.
+    /// </param>
     private async IAsyncEnumerable<TelemetryEvent<RaceRoomReading>> DriveAsync(
-        SimulationOptions options, DateTimeOffset start, bool onceMore, [EnumeratorCancellation] CancellationToken cancellationToken)
+        SimulationOptions options, DateTimeOffset start, DateTimeOffset? until, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var origin = start;
         DriverView? me = null;
         var weekend = new Weekend(options);
         if (Due() > options.Sessions.Sum(session => session.Seconds + LongestLastLap) || !Join())
         {
-            if (!onceMore)
+            if (until is not null)
             {
                 yield break;
             }
@@ -77,6 +80,11 @@ internal sealed class SimulatedRaceSource(SimulationOptions given, TimeSpan stan
                 await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false);
             }
 
+            if (Left())
+            {
+                yield break;
+            }
+
             var race = weekend.Race;
             State = ConnectionState.InSession;
             me!.Join();
@@ -88,6 +96,11 @@ internal sealed class SimulatedRaceSource(SimulationOptions given, TimeSpan stan
             while (on)
             {
                 await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false);
+                if (Left())
+                {
+                    break;
+                }
+
                 var due = Due();
                 while (on && weekend.Time < due)
                 {
@@ -116,9 +129,11 @@ internal sealed class SimulatedRaceSource(SimulationOptions given, TimeSpan stan
             yield return new SessionEnded { OccurredAtUtc = me.Now, SessionId = me.Session.SessionId };
             yield return new ConnectionStateChanged { OccurredAtUtc = me.Now, State = State, Reason = "the session is over" };
         }
-        while (Next());
+        while (!Left() && Next());
 
         double Due() => (clock.GetUtcNow() - origin).TotalSeconds * options.Speed;
+
+        bool Left() => clock.GetUtcNow() >= until;
 
         bool Next()
         {

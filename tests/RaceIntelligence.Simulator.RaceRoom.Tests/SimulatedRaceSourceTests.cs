@@ -248,8 +248,8 @@ public sealed class SimulatedRaceSourceTests
     public async Task Without_an_end_everybody_drives_the_weekend_that_the_clock_says()
     {
         var endless = new SimulationOptions { Seed = 1, Minutes = 2, Session = SessionChoice.Endless, Cars = "LMP2=3" };
-        var (number, began) = endless.Now(Start);
-        var (next, nextBegan) = endless.Now(began.AddMinutes(20));
+        var (number, began, _) = endless.Now(Start);
+        var (next, nextBegan, _) = endless.Now(began.AddMinutes(20));
         next.ShouldBeGreaterThan(number);
 
         // One of them is there from the beginning, and the other one comes in the middle of a race.
@@ -268,7 +268,7 @@ public sealed class SimulatedRaceSourceTests
     public async Task Somebody_who_comes_after_a_weekend_waits_for_the_next_one()
     {
         var endless = new SimulationOptions { Seed = 1, Minutes = 2, Session = SessionChoice.Endless, Cars = "LMP2=3" };
-        var (number, _) = endless.Now(Start);
+        var (number, _, _) = endless.Now(Start);
         var next = Start;
         while (endless.Now(next).Number == number)
         {
@@ -276,6 +276,40 @@ public sealed class SimulatedRaceSourceTests
         }
 
         (await SessionsAsync(endless, next.AddSeconds(-2), 1))[0].StartedAtUtc.ShouldBe(next, TimeSpan.FromSeconds(1));
+    }
+
+    /// <summary>The computer slept, and another driver is in the next weekend already.</summary>
+    [Theory]
+    [InlineData(30)]
+    [InlineData(4000)]
+    public async Task Somebody_who_slept_leaves_the_weekend_that_is_over(int secondsInto)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var endless = new SimulationOptions { Seed = 1, Minutes = 2, Session = SessionChoice.Endless, Cars = "LMP2=3" };
+        var (_, began, next) = endless.Now(Start);
+        var clock = new FakeTimeProvider(began);
+        await using var source = new SimulatedRaceSource(endless, TimeSpan.FromMilliseconds(100), clock);
+        var events = new List<TelemetryEvent<RaceRoomReading>>();
+        await using var reader = source.ReadAllAsync(ct).GetAsyncEnumerator(ct);
+        while (Of<SessionStarted>(events).Count < 2)
+        {
+            var read = reader.MoveNextAsync();
+            while (!read.IsCompleted)
+            {
+                clock.Advance(events.Count > 0 && clock.GetUtcNow() < next ? next.AddSeconds(secondsInto) - clock.GetUtcNow() : TimeSpan.FromSeconds(1));
+                await Task.Yield();
+            }
+
+            (await read).ShouldBeTrue();
+            events.Add(reader.Current);
+        }
+
+        Of<SessionEnded>(events).Count.ShouldBe(1);
+        // Without the rest of the weekend, which would be some twenty thousand.
+        Of<TelemetrySampleReceived<RaceRoomReading>>(events).Count.ShouldBeLessThan(500);
+        var expected = await SessionsAsync(endless with { Drive = "LMP2:3" }, next.AddSeconds(secondsInto), 1);
+        Of<SessionStarted>(events)[1].Session.TrackName.ShouldBe(expected[0].TrackName);
+        Of<SessionStarted>(events)[1].Session.StartedAtUtc.ShouldBe(expected[0].StartedAtUtc);
     }
 
     private static async Task<List<SessionInfo>> SessionsAsync(SimulationOptions options, DateTimeOffset now, int count) =>
