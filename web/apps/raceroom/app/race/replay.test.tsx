@@ -109,24 +109,30 @@ describe('a replay', () => {
     });
     await renderApp(`/rooms/${ROOM}?driver=7`);
     await deliver(rooms(ROOM));
-    await deliver({
-      type: 'towerSnapshot',
-      roomId: ROOM,
-      capturedAtUtc: '2026-01-01T12:00:00Z',
-      sessionSeconds: 0,
-      drivers: [
-        car('slot:3', 'Ada Ash', 'Self'),
-        car('slot:7', 'Bo Birk', 'Self'),
-        car('slot:9', 'Cy Cole', 'Observed'),
-      ],
-    });
+    const see = (...drivers: TowerRow[]) =>
+      deliver({
+        type: 'towerSnapshot',
+        roomId: ROOM,
+        capturedAtUtc: '2026-01-01T12:00:00Z',
+        sessionSeconds: 0,
+        drivers,
+      });
+    const ada = car('slot:3', 'Ada Ash', 'Self');
+    const cy = car('slot:9', 'Cy Cole', 'Observed');
+    await see(ada, cy);
     const laps = () => screen.getByRole('link', { name: 'Laps' }).getAttribute('href');
 
     const picker = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Driver' });
+    expect(picker.value).toBe('slot:3');
+
+    // The wanted driver joined later.
+    const bo = car('slot:7', 'Bo Birk', 'Self');
+    await see(ada, bo, cy);
     expect(picker.value).toBe('slot:7');
     expect(laps()).toBe(`/sessions/${SESSION}?driver=7`);
 
     await act(async () => fireEvent.change(picker, { target: { value: 'slot:9' } }));
+    await see(ada, bo, cy);
     expect(laps()).toBe(`/sessions/${SESSION}?driver=9`);
   });
 

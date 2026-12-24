@@ -72,8 +72,7 @@ internal sealed class Recording
     /// <summary>The next moment that a sample was taken. Null at the end.</summary>
     public DateTimeOffset? NextTime => _samples.NextTime - _clockAhead;
 
-    /// <summary>Whether the driver was recording at this time.</summary>
-    public bool Lasts(DateTimeOffset time) => time >= _stored.First && time <= _stored.Last;
+    public DateTimeOffset Last => _stored.Last;
 
     public ValueTask MoveToAsync(DateTimeOffset time, CancellationToken ct) => 
         _samples.MoveToAsync(time + _clockAhead, ct);

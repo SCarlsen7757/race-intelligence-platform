@@ -146,7 +146,7 @@ internal static class Recorded
         {
             var (_, first, last) = recorded.Single(one => one.Recording == recording);
             return Read<RaceRoomTelemetrySample>(
-                [.. Enumerable.Range((int)(first * 50), (int)((last - first) * 50) + 1).Select(i => Sample(i / 50.0, recording))],
+                [.. Enumerable.Range((int)Math.Round(first * 50), (int)Math.Round((last - first) * 50) + 1).Select(i => Sample(i / 50.0, recording))],
                 sample => sample.Timestamp);
         },
         Read<TimingSnapshot>(timing ? [.. Snapshots(seconds).Select(snapshot => snapshot with { SimulationTime = null })] : [], snapshot => snapshot.CapturedAtUtc));

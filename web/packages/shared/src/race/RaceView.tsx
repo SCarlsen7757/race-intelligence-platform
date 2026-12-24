@@ -1,5 +1,5 @@
 import { Link, useNavigate, useParams, useSearch, type AnyRouter } from '@tanstack/react-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatClock } from '../format/format';
 import type { TowerRow } from '../live/contracts';
 import {
@@ -48,16 +48,27 @@ interface RaceSearch extends TabSearch {
   readonly driver?: number;
 }
 
+interface Choice {
+  readonly roomId: string;
+  readonly driver: string;
+  /** Not when it is only the one to begin with. */
+  readonly byHand: boolean;
+}
+
 /** One live session. What is on screen belongs to it, so another session starts afresh. */
 function RaceView() {
   const { roomId } = useParams<AnyRouter, undefined, false>({ strict: false }) as {
     roomId: string;
   };
 
-  const [choice, setChoice] = useState<{ roomId: string; driver: string } | null>(null);
+  const [choice, setChoice] = useState<Choice | null>(null);
   const whereIs = useWhereRoomIs();
   const movedTo = whereIs(roomId);
-  const selected = choice !== null && whereIs(choice.roomId) === movedTo ? choice.driver : null;
+  const chosen = choice !== null && whereIs(choice.roomId) === movedTo ? choice : null;
+  const choose = useCallback(
+    (driver: string, byHand = true) => setChoice({ roomId, driver, byHand }),
+    [roomId],
+  );
 
   const navigate = useNavigate();
   useEffect(() => {
@@ -75,22 +86,19 @@ function RaceView() {
     <Room
       key={roomId}
       roomId={roomId}
-      selected={selected}
-      setSelected={(driver) => setChoice({ roomId, driver })}
+      selected={chosen?.driver ?? null}
+      byHand={chosen?.byHand === true}
+      setSelected={choose}
     />
   );
 }
 
 /**
- * The driver to begin with: the wanted one, or one with telemetry, or else the leader.
+ * The driver to begin with: one with telemetry, or else the leader.
  *
  * By key among those with telemetry, so that everybody who opens the session sees the same one.
  */
-function firstDriver(rows: readonly TowerRow[], wanted: string | null): string | null {
-  if (rows.some((row) => row.driverKey === wanted)) {
-    return wanted;
-  }
-
+function firstDriver(rows: readonly TowerRow[]): string | null {
   const keys = rows.filter((row) => row.tier === 'Self').map((row) => row.driverKey);
   return keys.sort()[0] ?? rows[0]?.driverKey ?? null;
 }
@@ -129,11 +137,13 @@ function progressText(
 function Room({
   roomId,
   selected,
+  byHand,
   setSelected,
 }: {
   roomId: string;
   selected: string | null;
-  setSelected: (driver: string) => void;
+  byHand: boolean;
+  setSelected: (driver: string, byHand?: boolean) => void;
 }) {
   const { store, connection } = useLive();
   const sim = useSim();
@@ -158,12 +168,14 @@ function Room({
   const search: RaceSearch = useSearch({ strict: false });
   const wanted =
     replayIdOf(roomId) !== null && search.driver !== undefined ? driverKeyOf(search.driver) : null;
-  const first = selected === null && rows !== null ? firstDriver(rows, wanted) : null;
+  // The wanted one can join later than the others.
+  const joined = wanted !== null && rows?.some((row) => row.driverKey === wanted) === true;
+  const first = byHand || rows === null ? null : joined ? wanted : (selected ?? firstDriver(rows));
   useEffect(() => {
-    if (first !== null) {
-      setSelected(first);
+    if (first !== null && first !== selected) {
+      setSelected(first, false);
     }
-  }, [first, setSelected]);
+  }, [first, selected, setSelected]);
 
   const telemetry = rows?.some((row) => row.driverKey === selected && row.tier === 'Self') === true;
   const followed = useMemo(

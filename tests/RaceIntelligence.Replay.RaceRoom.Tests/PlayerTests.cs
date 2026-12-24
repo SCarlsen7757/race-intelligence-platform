@@ -247,6 +247,23 @@ JsonElement.Parse(frame.Payload.Span).GetProperty("trackPositionFraction").GetDo
     }
 
     [Fact]
+    public async Task Everything_that_was_recorded_is_sent_and_only_one_stays_for_the_timing()
+    {
+        // The third only recorded for a moment, which is over before anything is sent at this speed.
+        var player = Play(Recorded.Playing(
+            30, timing: true, (Recorded.Stored(), 0, 10), (Recorded.Stored(entry: 2, Second), 0, 10), (Recorded.Stored(entry: 3, Third), 5.02, 5.04)));
+        _playhead.Speed = 4;
+
+        await RunAsync(player, 5);
+
+        _all.Values.Count(one => one.Session is not null).ShouldBe(1);
+        foreach (var (sent, end) in ((Sent, double)[])[(SentByFirst, 10), (_all[Second], 10), (_all[Third], 5.04)])
+        {
+            sent.Cars.Max(frame => frame.CapturedAtUtc).ShouldBe(Recorded.At(end));
+        }
+    }
+
+    [Fact]
     public async Task Without_timing_the_cars_of_everybody_who_recorded_are_shown_together()
     {
         var player = Play(Recorded.Playing(

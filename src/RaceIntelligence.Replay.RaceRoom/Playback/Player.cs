@@ -40,6 +40,9 @@ internal sealed class Player
     {
         /// <summary>Whether the driver is in the session, as far as the hub knows.</summary>
         public bool Present { get; set; }
+
+        /// <summary>In real time, when the last sample was sent. Nobody comes back after that.</summary>
+        public DateTimeOffset? DoneAt { get; set; }
     }
 
     /// <param name="session">What is played.</param>
@@ -93,7 +96,7 @@ internal sealed class Player
         }
 
         var position = _playhead.Position;
-        await ComeAndGoAsync(position, ct).ConfigureAwait(false);
+        var joined = await JoinAsync(position, ct).ConfigureAwait(false);
         var sessionClock = _session.ClockAt(position);
         foreach (var sender in _senders.Where(sender => sender.Present))
         {
@@ -106,40 +109,55 @@ internal sealed class Player
         var now = _clock.GetUtcNow();
         var paused = _playhead.Paused;
         var ended = _session.NextTime is null;
-        if (now >= _nextStandings || ended || _wasPaused != paused)
+        // Whoever joined may be the only one a moment later.
+        if (now >= _nextStandings || ended || joined || _wasPaused != paused)
         {
             _nextStandings = now + (paused ? PausedInterval : _standingsInterval);
             SendStandings(position, ct);
         }
 
         _wasPaused = paused;
+        await LeaveAsync(position, now, ct).ConfigureAwait(false);
         return !ended;
     }
 
     /// <summary>
-    /// Drivers are in the session for as long as they were recording. There is always somebody, because the
-    /// timing can begin before the first of them and go on after the last.
+    /// Lets those in who have begun to record. The first is there from the beginning, since the timing can
+    /// begin before anybody's telemetry.
     /// </summary>
-    private async ValueTask ComeAndGoAsync(DateTimeOffset position, CancellationToken ct)
+    /// <returns>Whether there was any.</returns>
+    private async ValueTask<bool> JoinAsync(DateTimeOffset position, CancellationToken ct)
     {
-        var recording = _senders.Where(sender => sender.Recording.Lasts(position)).ToList();
-        if (recording.Count == 0)
+        var joining = _senders
+            .Where(sender => !sender.Present && sender.DoneAt is null && sender.Recording.First <= position)
+            .ToList();
+        if (joining.Count == 0 && !_senders.Any(sender => sender.Present))
         {
-            if (_senders.Any(sender => sender.Present))
-            {
-                return;
-            }
-
-            recording = [_senders.MinBy(sender => sender.Recording.First)!];
+            joining = [_senders.MinBy(sender => sender.Recording.First)!];
         }
 
-        foreach (var sender in recording.Where(sender => !sender.Present))
+        foreach (var sender in joining)
         {
             sender.Present = true;
             await sender.Observer.OnSessionStartedAsync(sender.Recording.Session, ct).ConfigureAwait(false);
         }
 
-        foreach (var sender in _senders.Where(sender => sender.Present).Except(recording).ToList())
+        return joining.Count > 0;
+    }
+
+    /// <summary>
+    /// Lets those go who have stopped recording, once what they sent last is on its way. One stays until
+    /// somebody else joins, because the timing can go on after everybody's telemetry.
+    /// </summary>
+    private async ValueTask LeaveAsync(DateTimeOffset position, DateTimeOffset now, CancellationToken ct)
+    {
+        foreach (var sender in _senders.Where(sender => sender.Present && sender.Recording.Last <= position))
+        {
+            sender.DoneAt ??= now;
+        }
+
+        var last = _senders.Where(sender => sender.Present).MaxBy(sender => sender.Recording.Last);
+        foreach (var sender in _senders.Where(sender => sender.Present && sender != last && sender.DoneAt + LastWords <= now).ToList())
         {
             await LeaveAsync(sender, ct).ConfigureAwait(false);
         }
