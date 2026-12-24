@@ -42,6 +42,8 @@ export class LapLoader {
   private readonly alone = new Set<number>();
   private readonly listeners = new Set<() => void>();
   private wanted: readonly number[] = [];
+  /** Instead of the wanted ones, the first of these that has a trace. */
+  private candidates: readonly number[] | null = null;
   private request: AbortController | null = null;
   private snapshot: LoadedLaps = NOTHING_LOADED;
 
@@ -66,6 +68,17 @@ export class LapLoader {
   /** Loads these before any others. */
   want(laps: readonly number[]): void {
     this.wanted = laps;
+    this.candidates = null;
+    this.start();
+  }
+
+  /** Loads the first of these that has a trace, and no others until some are wanted. */
+  wantFirstOf(laps: readonly number[]): void {
+    this.candidates = laps;
+    this.start();
+  }
+
+  private start(): void {
     if (this.request === null) {
       void this.run();
     }
@@ -79,10 +92,15 @@ export class LapLoader {
   private next(): readonly number[] {
     const missing = (lap: number) =>
       this.recorded.has(lap) && !this.edges.has(lap) && !this.refused.has(lap);
-    const beside =
-      this.extent === 'untimed' ? [] : this.wanted.flatMap((lap) => [lap - 1, lap + 1]);
-    const first = [...new Set([...this.wanted, ...beside])].filter(missing);
-    const queue = first.length > 0 || this.extent !== 'every' ? first : this.laps.filter(missing);
+    const candidate = this.candidates?.find(
+      (lap) => !this.refused.has(lap) && this.traces.get(lap) !== null,
+    );
+    const wanted =
+      this.candidates === null ? this.wanted : candidate === undefined ? [] : [candidate];
+    const beside = this.extent === 'untimed' ? [] : wanted.flatMap((lap) => [lap - 1, lap + 1]);
+    const first = [...new Set([...wanted, ...beside])].filter(missing);
+    const everything = this.extent === 'every' && this.candidates === null;
+    const queue = first.length > 0 || !everything ? first : this.laps.filter(missing);
     const alone = queue.find((lap) => this.alone.has(lap));
 
     return alone === undefined ? queue.slice(0, LAPS_PER_REQUEST) : [alone];

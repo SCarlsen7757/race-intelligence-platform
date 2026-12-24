@@ -52,7 +52,7 @@ function crossing(
 }
 
 /** The part of a lap between two crossings that covers the most of it: [first, last]. */
-function longestRun(fraction: ArrayLike<number | null>): [number, number] | null {
+export function longestRun(fraction: ArrayLike<number | null>): [number, number] | null {
   let best: [number, number] | null = null;
   let bestCoverage = 0;
   let start = -1;

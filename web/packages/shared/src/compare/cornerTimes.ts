@@ -37,20 +37,22 @@ function quantile(sorted: readonly number[], share: number): number {
   return sorted[below]! + (next - sorted[below]!) * (at - below);
 }
 
+/** The corners are those of the first of these laps that has a trace. */
+export const cornerCandidates = (entries: readonly LapEntry[]): readonly number[] =>
+  rankedLaps(entries.filter(({ recorded }) => recorded)).map(({ number }) => number);
+
 /**
- * Every lap in every corner. A corner lasts until the next one starts, so the rows add up to the lap.
- *
- * The corners are those of the fastest lap, whatever is being compared, so that they keep their numbers.
- * Null when no lap is valid, because then there is nothing to measure the others by.
+ * The corners of the fastest lap, whatever is being compared, so that they keep their numbers. The
+ * first part is number 0 when it starts on the line and not at a corner. Null when no lap is valid.
  */
-export function cornerTimes(
+export function cornerParts(
   sim: Pick<SimLaps, 'corners'>,
   track: Track,
   entries: readonly LapEntry[],
   traces: ReadonlyMap<number, LapTrace | null>,
-): CornerTimes | null {
-  const fastest = rankedLaps(entries)
-    .map(({ number }) => traces.get(number))
+): readonly { readonly corner: number; readonly part: Part }[] | null {
+  const fastest = cornerCandidates(entries)
+    .map((lap) => traces.get(lap))
     .find((trace) => trace != null);
   if (fastest === undefined) {
     return null;
@@ -59,6 +61,28 @@ export function cornerTimes(
   const corners = sim.corners(fastest, track.metresPerStep);
   const starts = corners.length === 0 || corners[0] === 0 ? corners : [0, ...corners];
   const first = corners[0] === 0 ? 1 : 0;
+
+  return starts.map((from, i) => ({
+    corner: i + first,
+    part: [from, starts[i + 1] ?? track.end],
+  }));
+}
+
+/**
+ * Every lap in every corner. A corner lasts until the next one starts, so the rows add up to the lap.
+ *
+ * Null when no lap is valid, because then there is nothing to measure the others by.
+ */
+export function cornerTimes(
+  sim: Pick<SimLaps, 'corners'>,
+  track: Track,
+  entries: readonly LapEntry[],
+  traces: ReadonlyMap<number, LapTrace | null>,
+): CornerTimes | null {
+  const parts = cornerParts(sim, track, entries, traces);
+  if (parts === null) {
+    return null;
+  }
 
   const row = (corner: number | null, part: Part): CornerRow => {
     const seconds = entries.map(({ number }) => {
@@ -86,9 +110,6 @@ export function cornerTimes(
 
   return {
     laps: entries,
-    rows: [
-      ...starts.map((from, i) => row(i + first, [from, starts[i + 1] ?? track.end])),
-      row(null, [0, track.end]),
-    ],
+    rows: [...parts.map(({ corner, part }) => row(corner, part)), row(null, [0, track.end])],
   };
 }

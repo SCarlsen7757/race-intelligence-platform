@@ -8,6 +8,7 @@ import {
   type CompareSearch,
   type LapEntry,
 } from './comparison';
+import { cornerCandidates } from './cornerTimes';
 import type { StoredSessionData } from './storedSession';
 import { createTrack } from './track';
 import { useLapTraces } from './useLapTraces';
@@ -20,10 +21,14 @@ const lapWithNumber = (laps: readonly LapEntry[], number: number | undefined): L
 
 export type ComparedLaps = ReturnType<typeof useComparedLaps>;
 
-/** The laps of a session and the two of them that the address is about, with their traces. */
+/**
+ * The laps of a session and the two of them that the address is about, with their traces. With
+ * `onlyCorners` just the lap that the corners are those of is loaded.
+ */
 export function useComparedLaps(
   { session, laps, sampledLapNumbers }: StoredSessionData,
   search: CompareSearch,
+  onlyCorners: boolean,
 ) {
   const sim = useSim();
   const track = useMemo(
@@ -44,6 +49,7 @@ export function useComparedLaps(
       ? chosen
       : defaultReference(entries, lap);
 
+  const candidates = useMemo(() => cornerCandidates(entries), [entries]);
   const own = useLapTraces({
     sessionId: session.sessionId,
     recorded: sampledLapNumbers,
@@ -52,6 +58,7 @@ export function useComparedLaps(
     extent: 'every',
     lap: lap?.number,
     reference: isOther ? undefined : reference?.number,
+    firstOf: onlyCorners ? candidates : undefined,
   });
   const others = useLapTraces({
     sessionId: other?.id ?? null,
@@ -59,7 +66,7 @@ export function useComparedLaps(
     sim: sim.laps,
     track,
     extent: 'wanted',
-    lap: reference?.number,
+    lap: onlyCorners ? undefined : reference?.number,
   });
 
   return {

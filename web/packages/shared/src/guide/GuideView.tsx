@@ -133,6 +133,31 @@ export function GuideView() {
             </Term>
           </Terms>
 
+          {sim.laps.distributions.charts.length > 0 && (
+            <>
+              <h3>Histograms</h3>
+              <Terms>
+                <Term name="Height">
+                  How much of the time each value came. Filled is the lap, and dashed is the
+                  reference. The rarest values, one in 400 at each end, are outside the chart.
+                </Term>
+                <Term name="Bold number">
+                  The middle value of the lap: half of the time it was higher. The grey one is of
+                  the reference.
+                </Term>
+                {sim.laps.distributions.charts.map(
+                  ({ id, name, about }) =>
+                    about !== undefined && (
+                      <Term key={id} name={name}>
+                        {about}
+                      </Term>
+                    ),
+                )}
+                <Term name="Part">Only one corner, or the part that is marked on the traces.</Term>
+              </Terms>
+            </>
+          )}
+
           <h3>Mouse and keys</h3>
           <Terms>
             <Term name="Drag">Marks a part of the lap. Its edges can be dragged too.</Term>

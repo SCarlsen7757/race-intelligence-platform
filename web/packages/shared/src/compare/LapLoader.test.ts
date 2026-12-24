@@ -50,6 +50,20 @@ describe('loading laps', () => {
     expect(Math.max(...asked.map((laps) => laps.length))).toBe(8);
   });
 
+  it('can load only the first lap that has a trace, and the rest later', async () => {
+    const asked = serve((laps) => (laps.includes(12) ? 400 : undefined));
+    const loader = new LapLoader('s', upTo(20), TEST_LAPS, track, 'every');
+    loader.wantFirstOf([12, 5, 9]);
+
+    await vi.waitFor(() => expect(loaded(loader)).toContain(5));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(new Set(asked.flat())).toEqual(new Set([12, 11, 13, 5, 4, 6]));
+
+    loader.want([1]);
+    await vi.waitFor(() => expect(loaded(loader)).toHaveLength(19));
+    expect(asked.flat().filter((lap) => lap === 5)).toHaveLength(1);
+  });
+
   it('knows both crossings of a lap, also when its neighbour came in another request', async () => {
     serve();
     const loader = load(upTo(20), [1]);

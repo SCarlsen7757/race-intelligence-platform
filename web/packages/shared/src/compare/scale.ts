@@ -1,9 +1,12 @@
+/** The nearest round number that is no less: 1, 2 or 5 with zeros. */
+export function roundStep(step: number): number {
+  const size = 10 ** Math.floor(Math.log10(step));
+  return [1, 2, 5, 10].map((times) => times * size).find((option) => option >= step * 0.999)!;
+}
+
 /** Round numbers to put on an axis: at least `step` apart, from one end to the other. */
 export function ticks(low: number, high: number, step: number): readonly number[] {
-  const size = 10 ** Math.floor(Math.log10(step));
-  const round = [1, 2, 5, 10]
-    .map((times) => times * size)
-    .find((option) => option >= step * 0.999)!;
+  const round = roundStep(step);
   const first = Math.ceil(low / round - 1e-6);
   const last = Math.floor(high / round + 1e-6);
 

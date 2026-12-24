@@ -16,6 +16,7 @@ export function testSim(overrides: Partial<SimDefinition> = {}): SimDefinition {
       sets: [],
       singles: [],
       recent: { name: 'Recent', rows: [] },
+      distributions: { charts: [], pane: { chart: '' } },
       measures: [],
       sectors: () => [],
       corners: () => [],
