@@ -39,16 +39,18 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
         var start = session.StartedAtUtc;
         var origin = start;
         // Somebody who joins later has not seen what happened before.
-        while (race.Time < Due() && !race.Over && Due() < race.Seconds + LongestLastLap)
+        var over = Due() > race.Seconds + LongestLastLap;
+        while (!over && race.Time < Due())
         {
             cancellationToken.ThrowIfCancellationRequested();
             race.Advance();
             telemetry.Advance();
+            over = race.Over;
         }
 
-        if (race.Time < Due())
+        if (over)
         {
-            // It is over, so this drives it once more.
+            // Nobody can join it any more, so this drives it once more.
             (race, me, telemetry) = Grid();
             origin = clock.GetUtcNow();
         }
@@ -77,7 +79,7 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
                     OccurredAtUtc = at,
                     Sample = new RaceRoomReading(
                         telemetry.ToSample(session.SessionId, at, options.Clock + race.Time),
-                        samples++ == 0 ? CarTelemetry.Windows : null)
+                        samples++ == 0 ? telemetry.Windows : null)
                     {
                         Clock = new SessionClock((float)race.SecondsLeft, ExtraLap: false),
                     },
@@ -109,7 +111,7 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
         (Race, RaceCar, CarTelemetry) Grid()
         {
             var grid = new Race(RacePlan.For(options));
-            var own = grid.Cars[options.Driver - 1];
+            var own = grid.Cars[options.Driver];
             return (grid, own, new CarTelemetry(grid, own));
         }
 
@@ -130,10 +132,10 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
         PlayerName = me.Name,
         SimDriverId = AccountOf(me),
         SimSlotId = me.Slot,
-        CarName = me.ClassId == RacePlan.FastClass ? "Simulated GT3" : "Simulated GT4",
-        CarClassName = me.ClassId == RacePlan.FastClass ? "GT3" : "GT4",
-        SimCarId = CarOf(me),
-        SimCarClassId = me.ClassId,
+        CarName = me.Model.Name,
+        CarClassName = me.Class.Name,
+        SimCarId = me.Model.Id,
+        SimCarClassId = me.Class.Id,
         Details = JsonSerializer.SerializeToElement(new RaceRoomSessionDetails
         {
             FuelUsageRate = 1,
@@ -143,7 +145,7 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
             SessionTimeDurationSeconds = (float)(options.Minutes * 60),
             MaxIncidentPoints = CarTelemetry.IncidentPointsAllowed,
             ControlType = 0,
-            Vehicle = new RaceRoomVehicleDetails { CarNumber = me.Slot + 1, SlotId = me.Slot, EngineType = 0 },
+            Vehicle = new RaceRoomVehicleDetails { CarNumber = me.Slot + 1, SlotId = me.Slot, EngineType = me.Model.Battery is null ? 0 : 2 },
         }, JsonSerializerOptions.Web),
     };
 
@@ -185,10 +187,10 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
         SlotId = car.Slot,
         DisplayName = car.Name,
         CarNumber = car.Slot + 1,
-        SimCarId = CarOf(car),
-        SimCarClassId = car.ClassId,
+        SimCarId = car.Model.Id,
+        SimCarClassId = car.Class.Id,
         Position = place + 1,
-        PositionInClass = 1 + order.Take(place).Count(other => other.ClassId == car.ClassId),
+        PositionInClass = 1 + order.Take(place).Count(other => other.Class == car.Class),
         CompletedLaps = car.CompletedLaps,
         TrackPositionFraction = (float)car.Place,
         Sector = car.Sector,
@@ -213,6 +215,4 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
 
     // Not a number, so it can never be somebody's real account.
     private static string AccountOf(RaceCar car) => $"simulated-{car.Slot + 1}";
-
-    private static string CarOf(RaceCar car) => car.ClassId == RacePlan.FastClass ? "simulated-gt3" : "simulated-gt4";
 }

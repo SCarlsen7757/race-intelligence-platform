@@ -160,15 +160,15 @@ type, or restart the session in-game.
 
 ## A race without RaceRoom
 
-`tools/RaceIntelligence.Simulator.RaceRoom` stands in for the game. It drives a race of 30 cars in two classes
-on a made-up circuit and sends it through the real collector: a grid, pit stops, spins with yellow sectors, a
+`tools/RaceIntelligence.Simulator.RaceRoom` stands in for the game. It drives a race of Hypercar, LMP2 and LMGT3
+cars on a made-up circuit and sends it through the real collector: a grid, pit stops, spins with yellow sectors, a
 retirement, a lost connection and a finish, with a value in every telemetry channel. Every race is another one, and
 the number that it prints drives it again. It needs neither Windows nor the game.
 
 ```powershell
 $env:Collector__Live__BaseUrl = "https://home-server:5444/"
 $env:Collector__Live__ApiKey  = "<your key from the admin portal>"
-dotnet run --project tools/RaceIntelligence.Simulator.RaceRoom -- --minutes 15
+dotnet run --project tools/RaceIntelligence.Simulator.RaceRoom -- --minutes 15 --cars "Hypercar=8,LMGT3=20" --drive LMGT3
 ```
 
 | Setting | Default | |
@@ -177,7 +177,8 @@ dotnet run --project tools/RaceIntelligence.Simulator.RaceRoom -- --minutes 15
 | `--speed` | 1 | 4 drives it in a quarter of the time, with just as many samples |
 | `--seed` | random | The same number gives the same race again |
 | `--scenario` | `Random` | `Demo` is always the same race, in which everything happens that a screen has to cope with |
-| `--driver` | 12 | Which car, 1 to 30, sends its telemetry. Number 12 is called "Simulated" |
+| `--cars` | `Hypercar=8,LMP2=8,LMGT3=14` | The classes that take part, and how many cars of each. 1 to 60 in all |
+| `--drive` | the middle of the field | Which car sends its telemetry: a class (`LMP2`), a certain car of it (`LMP2:3`) or a type of car (`"Ferrari 499P"`) |
 | `--session` | `Race` | `Practice`, `Qualify` or `Warmup` reports it as that instead |
 | `--start` | now | Give two simulators the same time, like `2026-12-24T20:00:00Z`, and the same seed to have two drivers in one race. The one that starts later joins where the race is by then |
 | `--clock` | 60 | What the game's clock shows at the start. Two real games never agree about it |
@@ -185,6 +186,10 @@ dotnet run --project tools/RaceIntelligence.Simulator.RaceRoom -- --minutes 15
 It only shows the race live. `--ingest` also stores it, at `Collector__Ingest__BaseUrl`. **Do that only on a
 server without real sessions**, such as the one that Option A starts: a stored race looks like any other, except
 for the track "Simulated Circuit".
+
+The cars are only roughly like the real ones, and a class is about as fast as it should be against the others. As
+in RaceRoom, the live view gets a number for each class and car, and no name. A car reports nothing for what it does
+not have, such as the battery of an LMGT3.
 
 The physics are simple. They are good enough to see whether a chart works, and say nothing about a real car.
 

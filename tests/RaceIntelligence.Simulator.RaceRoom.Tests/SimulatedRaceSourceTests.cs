@@ -21,7 +21,7 @@ public sealed class SimulatedRaceSourceTests
 
         events[0].Value.ShouldBeOfType<ConnectionStateChanged>().State.ShouldBe(ConnectionState.InSession);
         var session = events[1].Value.ShouldBeOfType<SessionStarted>().Session;
-        session.PlayerName.ShouldBe("Simulated");
+        session.PlayerName.ShouldBe("Eva Petrov");
         ((int)session.SessionType).ShouldBe(2, "the number that RaceRoom has for a race");
         events[^2].Value.ShouldBeOfType<SessionEnded>().SessionId.ShouldBe(session.SessionId);
 
@@ -55,7 +55,7 @@ public sealed class SimulatedRaceSourceTests
     public async Task Two_drivers_with_the_same_start_see_the_same_race_with_different_clocks()
     {
         var one = Of<StandingsUpdated>(await ReadAsync(new SimulationOptions { Seed = 5, Minutes = 1, Start = Start, Clock = 10 }));
-        var two = Of<StandingsUpdated>(await ReadAsync(new SimulationOptions { Seed = 5, Minutes = 1, Start = Start, Clock = 500, Driver = 3 }));
+        var two = Of<StandingsUpdated>(await ReadAsync(new SimulationOptions { Seed = 5, Minutes = 1, Start = Start, Clock = 500, Drive = "LMP2:3" }));
 
         one.Count.ShouldBe(two.Count);
         for (var i = 0; i < one.Count; i += 50)
@@ -78,16 +78,51 @@ public sealed class SimulatedRaceSourceTests
         options.ShouldBe(new SimulationOptions { Minutes = 2.5, Speed = 4, Session = RaceRoomSession.Practice, Seed = 3 });
         SimulationOptions.From(["--scenario", "demo", "--seed", "0"]).ShouldBe(Demo with { Seed = 0 });
         Should.Throw<ValidationException>(() => SimulationOptions.From(["--seed", "-1"]));
-        Should.Throw<ValidationException>(() => SimulationOptions.From(["--driver", "31"]));
         Should.Throw<ValidationException>(() => SimulationOptions.From(["--clock", "NaN"]));
         Should.Throw<ValidationException>(() => SimulationOptions.From(["--session", "-1"]));
+    }
+
+    [Theory]
+    [InlineData("Hypercar=2,LMGT3=4", null, "LMGT3", 2)]
+    [InlineData("Hypercar=2,LMGT3=4", "lmgt3", "LMGT3", 1)]
+    [InlineData("LMGT3=4,Hypercar=2", "LMGT3:4", "LMGT3", 4)]
+    [InlineData("LMGT3=4", "Porsche 911 GT3 R", "LMGT3", 2)]
+    [InlineData("LMGT3=5", "Ferrari 296:2", "LMGT3", 4)]
+    public async Task The_driver_gets_the_car_that_was_asked_for(string cars, string? drive, string carClass, int number)
+    {
+        var options = SimulationOptions.From(["--cars", cars, "--seed", "1", "--minutes", "1", .. drive is null ? [] : (string[])["--drive", drive]]);
+        var events = await ReadAsync(options);
+
+        var car = options.Field[options.Driver];
+        (car.Class.Name, car.Number).ShouldBe((carClass, number));
+        var session = Of<SessionStarted>(events).Single().Session;
+        (session.CarName, session.CarClassName, session.SimCarClassId).ShouldBe((car.Model.Name, carClass, car.Class.Id));
+        var standings = Of<StandingsUpdated>(events)[0].Standings;
+        standings.Drivers.Count.ShouldBe(options.Field.Count);
+        standings.Drivers.Single(driver => driver.SimDriverId == standings.LocalSimDriverId).SimCarId.ShouldBe(car.Model.Id);
+    }
+
+    [Theory]
+    [InlineData("GT4=3", null, "no class 'GT4'")]
+    [InlineData("LMP2=61", null, "1 to 60")]
+    [InlineData("LMP2=0", null, "1 to 60")]
+    [InlineData("LMP2", null, "This is not right: 'LMP2'")]
+    [InlineData("LMP2=3,LMP2=4", null, "each class once")]
+    [InlineData("LMP2=3", "LMP2:4", "LMP2:1 to LMP2:3 (Oreca 07)")]
+    [InlineData("LMP2=3", "LMP2:0", "no 'LMP2:0'")]
+    [InlineData("LMP2=3", "Ferrari 499P", "no 'Ferrari 499P'")]
+    public void A_field_or_a_car_that_cannot_be_says_what_is_wrong(string cars, string? drive, string message)
+    {
+        string[] args = ["--cars", cars, .. drive is null ? [] : (string[])["--drive", drive]];
+
+        Should.Throw<ValidationException>(() => SimulationOptions.From(args)).Message.ShouldContain(message);
     }
 
     [Fact]
     public async Task A_driver_who_is_missing_for_the_others_still_sees_itself()
     {
-        var own = Of<StandingsUpdated>(await ReadAsync(Demo with { Minutes = 2, Driver = 9 }));
-        var other = Of<StandingsUpdated>(await ReadAsync(Demo with { Minutes = 2, Driver = 10 }));
+        var own = Of<StandingsUpdated>(await ReadAsync(Demo with { Minutes = 2, Drive = "LMP2" }));
+        var other = Of<StandingsUpdated>(await ReadAsync(Demo with { Minutes = 2, Drive = "LMP2:2" }));
 
         own.ShouldAllBe(updated => updated.Standings.Drivers.Count == 30);
         own.ShouldAllBe(updated => updated.Standings.Drivers.Any(driver => driver.SimDriverId == updated.Standings.LocalSimDriverId));

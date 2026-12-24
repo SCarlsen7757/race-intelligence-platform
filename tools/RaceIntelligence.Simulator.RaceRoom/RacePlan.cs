@@ -18,30 +18,25 @@ internal enum IncidentKind
 /// <param name="Seconds">How long it lasts.</param>
 internal sealed record Incident(int Slot, IncidentKind Kind, double At, double Seconds = 0);
 
+/// <param name="Car">Its slot is also the slot of the driver.</param>
 /// <param name="GridPlace">0 starts first.</param>
 /// <param name="Pace">1 is as fast as the car can go.</param>
 /// <param name="StopAfterLap">0 is no stop.</param>
 /// <param name="StopSeconds">How long it stands still in its stop.</param>
-internal sealed record Entry(int Slot, string Name, string ClassId, int GridPlace, double Pace, int StopAfterLap, double StopSeconds);
+internal sealed record Entry(FieldCar Car, string Name, int GridPlace, double Pace, int StopAfterLap, double StopSeconds);
 
 /// <summary>Everything about a race that is decided before it starts.</summary>
 internal sealed record RacePlan
 {
-    public const string FastClass = "1703";
-    public const string SlowClass = "253";
-
-    /// <summary>The driver whose name says that the race is simulated.</summary>
-    public const int SimulatedSlot = 11;
-
-    private const int FastCars = 19;
-    private const int AllCars = 30;
-
-    private static readonly string[] FirstNames = ["Ada", "Ben", "Cleo", "Dan", "Eva", "Finn", "Gina", "Hugo", "Ida", "Jon"];
+    private static readonly string[] FirstNames = ["Ada", "Ben", "Cleo", "Dan", "Eva", "Finn", "Gina", "Hugo", "Ida", "Jon", "Kim"];
     private static readonly string[] LastNames =
     [
         "Ashford", "Berg", "Castellanos", "Dietrich", "Eriksen", "Fontaine", "Garcia", "Hoffmann", "Ivanov", "Jansen",
         "Keller", "Lindqvist", "Moreau", "Nakamura", "Olsen", "Petrov", "Quist", "Rossi", "Schmidt", "Tanaka",
         "Ulrich", "Virtanen", "Weber", "Xavier", "Yilmaz", "Zimmermann", "Bianchi", "Smith", "Smits", "van der Berg",
+        "Almeida", "Brandt", "Costa", "Dubois", "Evans", "Fischer", "Gruber", "Horvat", "Iversen", "Johansson",
+        "Kowalski", "Larsen", "Meyer", "Novak", "Okafor", "Pereira", "Quinn", "Ricci", "Svensson", "Tremblay",
+        "Usman", "Visser", "Walsh", "Xu", "Young", "Zeman", "Baker", "Hansen", "Silva", "de Vries",
     ];
 
     /// <summary>How long the race lasts, before the last lap is finished.</summary>
@@ -56,60 +51,64 @@ internal sealed record RacePlan
     /// <summary>Whether a lap of a car does not count, for the screens that must leave it out.</summary>
     public required Func<int, int, bool> IsInvalid { get; init; }
 
-    public int ExpectedLaps => LapsIn(Seconds);
+    public int ExpectedLaps => LapsIn(Seconds, [.. Entries.Select(entry => entry.Car)]);
 
     public static RacePlan For(SimulationOptions options) => options.Scenario switch
     {
-        Scenario.Demo => Demo(options.Minutes * 60),
-        _ => Random(options.Minutes * 60, options.Seed),
+        Scenario.Demo => Demo(options.Minutes * 60, options.Field),
+        _ => Random(options.Minutes * 60, options.Field, options.Seed),
     };
 
     /// <summary>
     /// Always the same race, with everything that a screen has to cope with: spins with a yellow sector, a
-    /// retirement, a lost connection, a penalty, and a third lap that counts for nobody.
+    /// retirement, a lost connection, a penalty, and a third lap that counts for nobody. A small field has
+    /// fewer of them.
     /// </summary>
-    public static RacePlan Demo(double seconds) => new()
+    public static RacePlan Demo(double seconds, IReadOnlyList<FieldCar> cars) => new()
     {
         Seconds = seconds,
         Draw = new Draw(0),
         Entries =
         [
-            .. Enumerable.Range(0, AllCars).Select(slot => new Entry(
-                slot, NameOf(slot), ClassOf(slot), slot, UsualPace(slot),
-                LapOfStop(seconds, 0.35 + slot * 7 % 10 * 0.03), 7 + slot % 5)),
+            .. cars.Select(car => new Entry(
+                car, NameOf(car), car.Slot, UsualPace(car, cars),
+                LapOfStop(seconds, 0.35 + car.Slot * 7 % 10 * 0.03, cars), 7 + car.Slot % 5)),
         ],
         Incidents =
         [
-            new(17, IncidentKind.Spin, 0.25 * seconds, 6),
-            new(5, IncidentKind.Spin, 0.72 * seconds, 4),
-            new(25, IncidentKind.Retirement, 0.45 * seconds, 14),
-            new(8, IncidentKind.LostConnection, 0.6 * seconds, 25),
-            new(4, IncidentKind.Penalty, 0.5 * seconds),
+            .. ((Incident[])
+            [
+                new(17, IncidentKind.Spin, 0.25 * seconds, 6),
+                new(5, IncidentKind.Spin, 0.72 * seconds, 4),
+                new(25, IncidentKind.Retirement, 0.45 * seconds, 14),
+                new(8, IncidentKind.LostConnection, 0.6 * seconds, 25),
+                new(4, IncidentKind.Penalty, 0.5 * seconds),
+            ]).Where(incident => incident.Slot < cars.Count),
         ],
         IsInvalid = (_, lap) => lap == 3,
     };
 
     /// <summary>Another race for every seed, by the same drivers.</summary>
-    public static RacePlan Random(double seconds, int seed)
+    public static RacePlan Random(double seconds, IReadOnlyList<FieldCar> cars, int seed)
     {
         var draw = new Draw(seed);
-        var pace = Enumerable.Range(0, AllCars)
-            .Select(slot => UsualPace(slot) + draw.Between(-0.006, 0.006, Purpose.Pace, slot)).ToArray();
-        // The faster class in front, and in a class about as fast as they are. Nobody qualifies perfectly.
-        var grid = Enumerable.Range(0, AllCars).OrderBy(ClassOf)
-            .ThenByDescending(slot => pace[slot] + draw.Between(-0.004, 0.004, Purpose.GridPlace, slot)).ToList();
+        var pace = cars.Select(car => UsualPace(car, cars) + draw.Between(-0.006, 0.006, Purpose.Pace, car.Slot)).ToArray();
+        // Class after class, and in a class about as fast as they are. Nobody qualifies perfectly.
+        var grid = cars.GroupBy(car => car.Class)
+            .SelectMany(carClass => carClass.OrderByDescending(car => pace[car.Slot] + draw.Between(-0.004, 0.004, Purpose.GridPlace, car.Slot)))
+            .ToList();
         return new RacePlan
         {
             Seconds = seconds,
             Draw = draw,
             Entries =
             [
-                .. Enumerable.Range(0, AllCars).Select(slot => new Entry(
-                    slot, NameOf(slot), ClassOf(slot), grid.IndexOf(slot), pace[slot],
-                    LapOfStop(seconds, draw.Between(0.33, 0.66, Purpose.StopLap, slot)),
-                    draw.Between(6, 13, Purpose.StopSeconds, slot))),
+                .. cars.Select(car => new Entry(
+                    car, NameOf(car), grid.IndexOf(car), pace[car.Slot],
+                    LapOfStop(seconds, draw.Between(0.33, 0.66, Purpose.StopLap, car.Slot), cars),
+                    draw.Between(6, 13, Purpose.StopSeconds, car.Slot))),
             ],
-            Incidents = [.. Enumerable.Range(0, AllCars).SelectMany(Happens)],
+            Incidents = [.. cars.SelectMany(car => Happens(car.Slot))],
             IsInvalid = (slot, lap) => draw.At(Purpose.InvalidLap, slot, lap) < 0.05,
         };
 
@@ -141,17 +140,18 @@ internal sealed record RacePlan
         }
     }
 
-    private static string ClassOf(int slot) => slot < FastCars ? FastClass : SlowClass;
+    private static string NameOf(FieldCar car) => $"{FirstNames[car.Slot % FirstNames.Length]} {LastNames[car.Slot]}";
 
-    private static string NameOf(int slot) => slot == SimulatedSlot ? "Simulated" : $"{FirstNames[slot % 10]} {LastNames[slot]}";
+    /// <summary>The first of a class is its best driver. A large class has as good ones as a small one.</summary>
+    private static double UsualPace(FieldCar car, IReadOnlyList<FieldCar> cars) =>
+        0.985 - (car.Number - 1) * Math.Min(0.0018, 0.036 / cars.Count(other => other.Class == car.Class));
 
-    private static double UsualPace(int slot) => slot < FastCars ? 0.985 - slot * 0.0014 : 0.915 - (slot - FastCars) * 0.002;
+    private static int LapsIn(double seconds, IReadOnlyList<FieldCar> cars) =>
+        Math.Max(2, (int)(seconds / cars.Min(car => Circuit.Instance.IdealLapOf(car.Model).Seconds)) + 1);
 
-    private static int LapsIn(double seconds) => Math.Max(2, (int)(seconds / Circuit.Instance.LapTime) + 1);
-
-    private static int LapOfStop(double seconds, double share)
+    private static int LapOfStop(double seconds, double share, IReadOnlyList<FieldCar> cars)
     {
-        var laps = LapsIn(seconds);
+        var laps = LapsIn(seconds, cars);
         return Math.Clamp((int)Math.Round(laps * share), 1, Math.Max(1, laps - 1));
     }
 }
