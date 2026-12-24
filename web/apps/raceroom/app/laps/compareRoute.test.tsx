@@ -462,6 +462,21 @@ describe('marked moments', () => {
     expect(router.state.location.search).not.toHaveProperty('moments');
   });
 
+  it('can be a low box by keyboard, because every step is meant', async () => {
+    serve({ [HERE]: { ...SESSION, channels } });
+    const { router } = await renderApp(`/sessions/${HERE}?tab=scatter&lap=1`);
+    const chart = await over('Traction circle');
+    const press = async (...keys: string[]) => {
+      keys.forEach((key) => fireEvent.keyDown(chart, { key, shiftKey: true }));
+      await act(async () => fireEvent.keyUp(chart, { key: 'Shift' }));
+      return (router.state.location.search as { moments: string }).moments;
+    };
+
+    expect(await press('ArrowRight', 'ArrowRight')).toMatch(/^scatter-traction_0(_-?[\d.]+){2}__$/);
+    const many = Array<string>(10).fill('ArrowRight');
+    expect(await press('ArrowUp', ...many)).toMatch(/^scatter-traction_0(_-?[\d.]+){4}$/);
+  });
+
   it('load what they are found with, and say so when that fails', async () => {
     let isDown = true;
     const requests = serve({ [HERE]: { ...SESSION, channels } }, (_, asked) =>

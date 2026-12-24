@@ -117,7 +117,7 @@ export function Marking({
     ];
   };
   /** Marks what is between them, but does not say yet that it is final. */
-  const mark = (from: Spot, to: Spot): Selection | null => {
+  const mark = (from: Spot, to: Spot, flat: number): Selection | null => {
     const plot = scale();
     if (plot === null) {
       return null;
@@ -127,7 +127,7 @@ export function Marking({
     const size = (axis: 0 | 1) => Math.abs(from[axis] - to[axis]) * pixels[axis];
     // Also when compared with the other direction, or a small box would be flat in both.
     const isFlat = (axis: 0 | 1) =>
-      size(axis) < FLAT && size(axis) < size(axis === 0 ? 1 : 0) * FLAT_SIDE;
+      size(axis) === 0 || (size(axis) < flat && size(axis) < size(axis === 0 ? 1 : 0) * FLAT_SIDE);
     const next: Selection = {
       chart,
       index,
@@ -162,7 +162,7 @@ export function Marking({
         y === undefined ? 0 : (now[1] - current.anchor[1]) * clientHeight,
       ) >= DRAG;
 
-    return current.moved ? mark(current.anchor, now) : null;
+    return current.moved ? mark(current.anchor, now, FLAT) : null;
   };
   const clear = () => {
     drag.current = null;
@@ -202,7 +202,8 @@ export function Marking({
     );
     if (event.shiftKey) {
       anchor.current ??= start;
-      mark(anchor.current, next);
+      // Every step with a key is meant.
+      mark(anchor.current, next, 0);
     } else {
       anchor.current = null;
     }
