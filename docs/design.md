@@ -68,6 +68,14 @@ chart.
   overlap and never change order.
 - A class has a shape as well as a colour.
 
+## The car
+
+- The four wheels are where they are on the car, all to the same scale, so that one that is different stands out.
+- Where a value should be is a band a little lighter than the ground. Outside it is a word, Hot or Cold, on an
+  inverted field. No colour says it alone, so there is none.
+- What is expected is dashed, and only drawn when there is enough to expect it from.
+- What a car does not report is left out or said in words. It is never zero.
+
 ## Tabs and panes
 
 - A screen is made of charts from a catalogue, and each race engineer decides where they go. Panes fill the

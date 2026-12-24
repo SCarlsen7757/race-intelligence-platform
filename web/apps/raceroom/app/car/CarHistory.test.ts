@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fastFrame } from '../testing/fastFrame';
 import type { RaceRoomSample } from '../telemetry/channels.gen';
-import { CarHistory, changePerLap, highestOfLaps, isKnown, lastChange } from './CarHistory';
+import { CarHistory, changePerLap, isKnown, lastChange, ofLaps } from './CarHistory';
 
 const START = Date.UTC(2026, 0, 1);
 
@@ -168,17 +168,15 @@ describe('the change in a lap', () => {
   });
 });
 
-it('the highest of each lap is a step, with a hole where a lap is missing', () => {
+it('a number for each lap is a step, with a hole where a lap is missing', () => {
   const values = [300, 500, 400, 350, Number.NaN, 450];
-  expect(
-    highestOfLaps(
-      { count: 6, laps: [1.2, 1.5, 1.9, 2.5, 3.5, 4.5], channels: {} as never, services: [] },
-      values,
-    ),
-  ).toEqual({
+  const laps = [1.2, 1.5, 1.9, 2.5, 3.5, 4.5];
+  const samples = { count: 6, laps, channels: {} as never, services: [] };
+  expect(ofLaps(samples, values, 'highest')).toEqual({
     laps: [1, 2, 2, 3, 4, 4, 4.5],
     values: [500, 500, 350, 350, Number.NaN, 450, 450],
   });
+  expect(ofLaps(samples, values, 'average').values[0]).toBe(400);
 });
 
 it('a setting knows what it was before, and until which lap', () => {

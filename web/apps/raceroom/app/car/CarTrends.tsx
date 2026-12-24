@@ -5,7 +5,7 @@ import { useRaceSession } from '@race-intelligence/shared/race/session.ts';
 import { TrendCanvas } from '@race-intelligence/shared/race/TrendCanvas.tsx';
 import { useCar, useLapSummaries } from '../telemetry/hooks';
 import { isKnown, lastChange, type CarChannel, type CarSamples } from './CarHistory';
-import { DAMAGE_PARTS } from './damage';
+import { DAMAGE_PARTS, toCondition } from './damage';
 import { modelFrom } from './fuel';
 import { expect, finishLap, rangeOf, type Scale } from './trends';
 import { Missing } from './WheelTrends';
@@ -88,52 +88,54 @@ interface Row {
   readonly unit: string;
   readonly scale: Scale;
   readonly digits?: number;
+  /** For what goes up and down with the throttle. */
+  readonly perLap?: 'highest' | 'average';
 }
 
 const ENGINE: readonly Row[] = [
   { channel: 'engineTempCelsius', name: 'Water', unit: '\u00b0C', scale: { least: 20 } },
   { channel: 'engineOilTempCelsius', name: 'Oil', unit: '\u00b0C', scale: { least: 20 } },
-  { channel: 'engineOilPressureKpa', name: 'Oil pressure', unit: 'kPa', scale: { least: 100 } },
+  {
+    channel: 'engineOilPressureKpa',
+    name: 'Oil pressure',
+    unit: 'kPa',
+    scale: { least: 100 },
+    perLap: 'average',
+  },
   { channel: 'fuelPressureKpa', name: 'Fuel pressure', unit: 'kPa', scale: { least: 20 } },
-  { channel: 'turboPressureBar', name: 'Turbo', unit: 'bar', scale: { least: 0.5 }, digits: 1 },
+  {
+    channel: 'turboPressureBar',
+    name: 'Turbo',
+    unit: 'bar',
+    scale: { least: 0.5 },
+    digits: 1,
+    perLap: 'highest',
+  },
   { channel: 'batteryStateOfChargePercent', name: 'Battery', unit: '%', scale: { least: 20 } },
   { channel: 'virtualEnergyLeftMj', name: 'Virtual energy', unit: 'MJ', scale: { least: 50 } },
 ];
 
-const CONDITION: Scale = {
-  least: 1,
-  with: [0, 1],
-  within: [0, 1],
-  label: (value) => String(value * 100),
-};
-
-const DAMAGE: readonly Row[] = DAMAGE_PARTS.map(({ key, label }) => ({
-  channel: key,
-  name: label,
-  unit: '%',
-  scale: CONDITION,
-}));
-
-/** One row for each channel that the car has ever reported. */
-function Rows({ name, rows }: { name: string; rows: readonly Row[] }) {
+/** The measurements of the engine that the car has ever reported. */
+export function Engine() {
   const samples = useCar(useRaceSession().selected);
   const shown = useMemo(
     () =>
-      rows
-        .filter(({ channel }) => isKnown(samples, channel))
-        .map((row) => ({ ...row, drawing: trendOf(samples, row.channel, row.scale) })),
-    [rows, samples],
+      ENGINE.filter(({ channel }) => isKnown(samples, channel)).map((row) => ({
+        ...row,
+        drawing: trendOf(samples, row.channel, row.scale),
+      })),
+    [samples],
   );
   if (shown.length === 0) {
-    return <Missing name={name} samples={samples} />;
+    return <Missing name="Engine" samples={samples} />;
   }
 
   return (
     <div className="car-chart">
-      <h2>{name}</h2>
+      <h2>Engine</h2>
       <dl className="car-rows">
-        {shown.map(({ channel, name, unit, scale, digits = 0, drawing }) => {
-          const now = latest(samples, channel) * (scale === CONDITION ? 100 : 1);
+        {shown.map(({ channel, name, unit, digits = 0, drawing }) => {
+          const now = latest(samples, channel);
           return (
             <div key={channel}>
               <dt>
@@ -151,18 +153,17 @@ function Rows({ name, rows }: { name: string; rows: readonly Row[] }) {
   );
 }
 
-export const Engine = () => <Rows name="Engine" rows={ENGINE} />;
-export const Damage = () => <Rows name="Condition" rows={DAMAGE} />;
-
 const offOr = (value: number) => (value === 0 ? 'Off' : value.toFixed(0));
 const count = (value: number) => value.toFixed(0);
 
-/** What the driver can change on the way. */
-const SETTINGS: readonly {
+interface State {
   readonly channel: CarChannel;
   readonly name: string;
   readonly format: (value: number) => string;
-}[] = [
+}
+
+/** What the driver can change on the way. */
+const SETTINGS: readonly State[] = [
   { channel: 'absSetting', name: 'ABS', format: offOr },
   { channel: 'tractionControlSetting', name: 'Traction control', format: offOr },
   // The simulator says how much of it is at the rear. Everybody speaks about the front.
@@ -177,18 +178,24 @@ const SETTINGS: readonly {
   { channel: 'drsActivationsLeft', name: 'DRS left', format: count },
 ];
 
-/** What is set in the car, and what it was before that. */
-export function Settings() {
+const CONDITION: readonly State[] = DAMAGE_PARTS.map(({ key, label }) => ({
+  channel: key,
+  name: label,
+  format: (left) => `${Math.round((toCondition(left) ?? 0) * 100)} %`,
+}));
+
+/** What seldom changes: how it is, and how it was before the last change. */
+function States({ name, states }: { name: string; states: readonly State[] }) {
   const samples = useCar(useRaceSession().selected);
-  const shown = SETTINGS.filter(({ channel }) => isKnown(samples, channel));
+  const shown = states.filter(({ channel }) => isKnown(samples, channel));
   if (shown.length === 0) {
-    return <Missing name="Settings" samples={samples} />;
+    return <Missing name={name} samples={samples} />;
   }
 
   return (
     <div className="car-chart">
-      <h2>Settings</h2>
-      <dl className="car-rows">
+      <h2>{name}</h2>
+      <dl className="car-states">
         {shown.map(({ channel, name, format }) => {
           const now = latest(samples, channel);
           const change = lastChange(samples, channel);
@@ -197,8 +204,6 @@ export function Settings() {
               <dt>{name}</dt>
               <dd>
                 <b>{Number.isNaN(now) ? NOT_REPORTED : format(now)}</b>
-              </dd>
-              <dd>
                 {change !== null && (
                   <small>{`${format(change.from)} until lap ${change.lap}`}</small>
                 )}
@@ -210,3 +215,6 @@ export function Settings() {
     </div>
   );
 }
+
+export const Settings = () => <States name="Settings" states={SETTINGS} />;
+export const Condition = () => <States name="Condition" states={CONDITION} />;

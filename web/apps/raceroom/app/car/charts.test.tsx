@@ -116,7 +116,7 @@ describe('the charts of the car', () => {
   it('gives the condition as what is left', () => {
     expect(
       show('condition', [{ at: 1.5, damageEngine: 1, damageSuspension: 0.4 }]).textContent,
-    ).toBe('ConditionEngine %100Suspension %40');
+    ).toBe('ConditionEngine100 %Suspension40 %');
   });
 
   it('speaks about the brakes at the front, and says what was changed', () => {

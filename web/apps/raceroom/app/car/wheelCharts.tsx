@@ -3,8 +3,8 @@ import type { TrendLine } from '@race-intelligence/shared/race/drawTrend.ts';
 import { brakeWindow, tyreWindow } from '../telemetry/slowChannels';
 import {
   changePerLap,
-  highestOfLaps,
   isKnown,
+  ofLaps,
   type CarChannel,
   type CarSamples,
   type Corner,
@@ -78,11 +78,17 @@ export const TYRE_PRESSURE: WheelChart = {
 export const TYRE_GRIP: WheelChart = {
   name: 'Tyre grip',
   unit: '%',
-  scale: { least: 0.1, with: [1], within: [0, 1], label: percent },
-  read: plain(
-    (corner) => `tyreGrip${corner}`,
-    (value) => whole(value * 100),
-  ),
+  scale: { least: 0.2, within: [0, 1], label: percent },
+  read(corner, _, { samples }) {
+    const name = `tyreGrip${corner}` as const;
+    if (!isKnown(samples, name)) {
+      return null;
+    }
+
+    // It comes and goes in every corner, so one moment says nothing about the tyre.
+    const steps = ofLaps(samples, samples.channels[name], 'average');
+    return { now: whole(steps.values.at(-1)! * 100), line: steps };
+  },
 };
 
 export const TYRE_DIRT: WheelChart = {
@@ -156,7 +162,7 @@ export const BRAKE_TEMPERATURE: WheelChart = {
       now: whole(latest(samples, name)),
       // Every brake is cold at the end of a straight, so it is the warmest of the lap that counts.
       state: stateOf(Math.max(highest, latest(samples, name)), highest, window),
-      line: highestOfLaps(samples, samples.channels[name]),
+      line: ofLaps(samples, samples.channels[name], 'highest'),
       window,
     };
   },
@@ -172,7 +178,7 @@ export const HARDEST_BRAKING: WheelChart = {
       return null;
     }
 
-    const steps = highestOfLaps(samples, samples.channels[name]);
+    const steps = ofLaps(samples, samples.channels[name], 'highest');
     return { now: formatNumber(steps.values.at(-1), 1), line: steps };
   },
 };

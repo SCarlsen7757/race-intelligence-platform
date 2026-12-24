@@ -205,6 +205,13 @@
   color: var(--ink);
 }
 
+@media (width < 760px) {
+  .driver-picker select {
+    min-height: var(--control);
+    max-width: 45vw;
+  }
+}
+
 /* Circle of Doom */
 
 .doom {

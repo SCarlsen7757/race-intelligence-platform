@@ -32,6 +32,8 @@ export interface TrendDrawing {
 const PADDING = 4;
 const LAPS_HEIGHT = 16;
 const LABEL_HEIGHT = 30;
+/** Any lower, and there is only room for the line itself. */
+const SCALE_FROM = 48;
 
 export function drawTrend(
   g: CanvasRenderingContext2D,
@@ -66,7 +68,10 @@ export function drawTrend(
   }
 
   g.strokeStyle = colour('--grid');
-  const levels = ticks(low, high, (high - low) / Math.max(1.2, bottom / LABEL_HEIGHT));
+  const levels =
+    bottom < SCALE_FROM
+      ? []
+      : ticks(low, high, (high - low) / Math.max(1.2, bottom / LABEL_HEIGHT));
   for (const level of levels) {
     const at = Math.round(y(level)) + 0.5;
     g.beginPath();

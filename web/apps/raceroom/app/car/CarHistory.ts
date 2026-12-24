@@ -250,22 +250,36 @@ export function lastChange(
   return null;
 }
 
-/** The highest value on each lap, in steps, as one point for each end of the step. */
-export function highestOfLaps(
+/** One number for each lap, in steps, as one point for each end of the step. */
+export function ofLaps(
   { laps, count }: CarSamples,
   values: readonly number[],
+  which: 'highest' | 'average',
 ): { readonly laps: readonly number[]; readonly values: readonly number[] } {
-  const highest = new Map<number, number>();
+  const driven = new Map<number, number[]>();
   for (let i = 0; i < count; i++) {
-    const value = values[i]!;
     const lap = Math.floor(laps[i]!);
-    if (!Number.isNaN(value) && !(value <= highest.get(lap)!)) {
-      highest.set(lap, value);
+    if (!Number.isNaN(values[i])) {
+      const all = driven.get(lap);
+      if (all === undefined) {
+        driven.set(lap, [values[i]!]);
+      } else {
+        all.push(values[i]!);
+      }
     }
   }
 
   const now = laps[count - 1] ?? 0;
-  const steps = [...highest].flatMap(([lap, value], i, all) => [
+  const numbers = [...driven].map(
+    ([lap, all]) =>
+      [
+        lap,
+        which === 'highest'
+          ? Math.max(...all)
+          : all.reduce((sum, value) => sum + value, 0) / all.length,
+      ] as const,
+  );
+  const steps = numbers.flatMap(([lap, value], i, all) => [
     // A lap that is missing leaves a hole.
     ...(i > 0 && all[i - 1]![0] !== lap - 1 ? [[lap, Number.NaN] as const] : []),
     [lap, value] as const,

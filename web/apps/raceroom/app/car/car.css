@@ -51,34 +51,61 @@
   font-size: var(--section);
 }
 
-.car-rows {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 4px;
+.car-rows,
+.car-states {
+  display: grid;
   min-height: 0;
   margin: 0;
+  white-space: nowrap;
+}
+
+/* The names and the numbers are only as wide as they have to be, and the lines get the rest. */
+.car-rows {
+  flex: 1;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-auto-rows: minmax(24px, 1fr);
+  gap: 0 12px;
 }
 
 .car-rows > div {
   display: grid;
-  flex: 1;
-  grid-template-columns: 110px 46px minmax(0, 1fr);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 10px;
-  min-height: 0;
 }
 
 .car-rows .trend {
-  height: 100%;
+  height: calc(100% - 4px);
 }
 
-.car-rows dd {
+.car-rows dd,
+.car-states dd {
   margin: 0;
 }
 
-.car-rows dt + dd {
+.car-rows dd {
   text-align: right;
+}
+
+.car-states {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 14px;
+}
+
+.car-states > div {
+  display: contents;
+}
+
+.car-states small {
+  margin-left: 8px;
+}
+
+/* A word more does not have to push the line down. */
+@container (width < 400px) {
+  .wheels section p {
+    gap: 0 5px;
+    font-stretch: 76%;
+  }
 }
 
 .layout[data-stacked='true'] .wheels section {

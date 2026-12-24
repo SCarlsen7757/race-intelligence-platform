@@ -104,7 +104,8 @@ export function GuideView() {
           <h2>Race</h2>
           <Terms>
             <Term name="Click on a driver">
-              Shows that driver on the rest of the screen. Any driver can be chosen.
+              Shows that driver on the rest of the screen. Any driver can be chosen, also from the
+              list beside the tabs. It is the same driver on all of them.
             </Term>
             <Term name="No new timing">
               No collector has sent anything for three seconds. What is on the screen is old, and

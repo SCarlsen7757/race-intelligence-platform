@@ -3,7 +3,7 @@ import type { Chart } from '@race-intelligence/shared/layout/catalogue.ts';
 import type { ReadyTab } from '@race-intelligence/shared/layout/TabStore.ts';
 import { needsCollector } from '@race-intelligence/shared/race/needsCollector.ts';
 import type { RaceSession } from '@race-intelligence/shared/race/session.ts';
-import { Damage, Engine, Fuel, Settings } from './CarTrends';
+import { Condition, Engine, Fuel, Settings } from './CarTrends';
 import {
   BRAKE_TEMPERATURE,
   HARDEST_BRAKING,
@@ -75,7 +75,15 @@ export const CAR_CHARTS: readonly Chart<RaceSession>[] = [
     ...WHEELS,
     id: 'tyre-grip',
     name: 'Tyre grip',
-    about: 'How much of its grip each tyre has.',
+    about: 'How much of its grip each tyre has had left, on the average of every lap.',
+    Terms: () => (
+      <Terms>
+        <Term name="Lower than before">
+          The tyre slides more or for longer. In a single corner it goes up and down too much to
+          read.
+        </Term>
+      </Terms>
+    ),
     Component: () => <WheelTrends chart={TYRE_GRIP} />,
   },
   {
@@ -132,21 +140,29 @@ export const CAR_CHARTS: readonly Chart<RaceSession>[] = [
     name: 'Engine',
     least: { width: 220, height: 190 },
     about: 'Temperatures, pressures and energy over the laps. Only what the car reports.',
+    Terms: () => (
+      <Terms>
+        <Term name="Oil pressure, Turbo">
+          The number is now. The line is the average of each lap for the oil pressure and the
+          highest for the turbo.
+        </Term>
+      </Terms>
+    ),
     Component: Engine,
   },
   {
     ...CAR,
     id: 'condition',
     name: 'Condition',
-    least: { width: 220, height: 130 },
+    least: { width: 200, height: 125 },
     about: 'How much is left of the engine, the gearbox, the aerodynamics and the suspension.',
-    Component: Damage,
+    Component: Condition,
   },
   {
     ...CAR,
     id: 'settings',
     name: 'Settings',
-    least: { width: 220, height: 150 },
+    least: { width: 200, height: 190 },
     about: 'Driver aids, brake balance and engine settings, with what was changed last and when.',
     Component: Settings,
   },
@@ -169,8 +185,8 @@ export const CAR_TAB: ReadyTab = {
     parts: [
       column(0.26, ['tyre-temperature', 0.5], ['tyre-pressure', 0.5]),
       column(0.25, ['tyre-wear', 0.5], ['tyre-grip', 0.5]),
-      column(0.25, ['brake-temperature', 0.5], ['hardest-braking', 0.5]),
-      column(0.24, ['fuel', 0.24], ['engine', 0.34], ['condition', 0.2], ['settings', 0.22]),
+      column(0.25, ['brake-temperature', 0.41], ['hardest-braking', 0.36], ['condition', 0.23]),
+      column(0.24, ['fuel', 0.27], ['engine', 0.42], ['settings', 0.31]),
     ],
   },
 };
