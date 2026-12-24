@@ -40,6 +40,9 @@ public enum SessionMatch
     /// <summary>Another time is left, so it has been started again.</summary>
     OtherTime,
 
+    /// <summary>One of them is in a menu and no time is known, so nothing shows that it hasn't been started again since.</summary>
+    TimeUnknown,
+
     /// <summary>The same cars are somewhere else.</summary>
     OtherPlaces,
 }
@@ -117,7 +120,12 @@ public static class SessionMatcher
                 return SessionMatch.NotSeen;
             }
 
-            // Of an old view only this is still true: there can't be more time left now.
+            // Of an old view only the time can still say something: there can't be more of it left now.
+            if (!(one.IsCurrent && other.IsCurrent) && secondsApart is null)
+            {
+                return SessionMatch.TimeUnknown;
+            }
+
             var tooMuch = (one.IsCurrent, other.IsCurrent) switch
             {
                 (true, true) => Math.Abs(secondsApart ?? 0),

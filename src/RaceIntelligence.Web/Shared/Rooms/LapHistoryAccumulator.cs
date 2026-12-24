@@ -79,6 +79,26 @@ internal sealed class LapHistoryAccumulator
         return changed ?? (IReadOnlyList<string>)[];
     }
 
+    /// <summary>Adds what somebody else has seen of the same session. Returns the drivers whose history gained something.</summary>
+    public IReadOnlyList<string> Add(LapHistoryAccumulator other)
+    {
+        List<string> changed = [];
+        foreach (var (key, theirs) in other._drivers)
+        {
+            if (!_drivers.TryGetValue(key, out var ours))
+            {
+                _drivers[key] = ours = new DriverLapHistory();
+            }
+
+            if (ours.Add(theirs))
+            {
+                changed.Add(key);
+            }
+        }
+
+        return changed;
+    }
+
     /// <summary>The laps of all drivers together that have a time.</summary>
     public int TimedLaps => _drivers.Values.Sum(history => history.TimedLaps);
 
@@ -187,6 +207,40 @@ internal sealed class LapHistoryAccumulator
 
             _highestRecorded = completed;
             _lapInProgressValid = driver.CurrentLapValid;
+            return true;
+        }
+
+        public bool Add(DriverLapHistory other)
+        {
+            if (!_seeded || other._highestRecorded > _highestRecorded)
+            {
+                (_seeded, _highestRecorded, _lapInProgressValid) = (other._seeded, other._highestRecorded, other._lapInProgressValid);
+            }
+
+            var known = _laps.ToDictionary(lap => lap.LapNumber);
+            var gained = false;
+            foreach (var lap in other._laps)
+            {
+                if (!known.TryGetValue(lap.LapNumber, out var ours) || (ours.LapTimeMs is null && lap.LapTimeMs is not null))
+                {
+                    known[lap.LapNumber] = lap;
+                    gained = true;
+                }
+            }
+
+            if (!gained)
+            {
+                return false;
+            }
+
+            _laps.Clear();
+            _truncated |= other._truncated;
+            for (var number = known.Keys.Min(); number <= _highestRecorded; number++)
+            {
+                // Neither of them saw the end of the lap when it is in no list.
+                Append(known.GetValueOrDefault(number) ?? new LapRecord(number, null, [], null));
+            }
+
             return true;
         }
 

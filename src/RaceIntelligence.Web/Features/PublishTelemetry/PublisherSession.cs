@@ -238,12 +238,12 @@ public sealed class PublisherSession(
                 break;
 
             case LiveStandingsFrame standings:
-                rooms.ApplyStandings(identity.ClientId, standings);
+                rooms.ApplyStandings(identity, standings);
                 break;
 
             case LiveCarFrame car:
                 LiveCarPayload.ThrowIfInvalid(car);
-                rooms.ApplyCar(identity.ClientId, car);
+                rooms.ApplyCar(identity, car);
                 break;
 
             case LiveGoodbye goodbye:

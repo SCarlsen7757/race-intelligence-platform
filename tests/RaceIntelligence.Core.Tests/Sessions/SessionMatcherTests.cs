@@ -66,6 +66,10 @@ public sealed class SessionMatcherTests
         Compare(before, View("car 2")).ShouldBe(SessionMatch.Same);
         Compare(before, Without(View("car 2"), "car 1")).ShouldBe(SessionMatch.NotSeen);
         Compare(before, View("car 2") with { IsCurrent = false }).ShouldBe(SessionMatch.NotSeen);
+        // The one in the menu saw car 2, who has gone to another server since.
+        Compare(View("car 1") with { IsCurrent = false }, Without(View("car 2"), "car 1")).ShouldBe(SessionMatch.NotSeen);
+        // In a race over laps it can have been started again.
+        Compare(before with { SecondsRemaining = null }, View("car 2")).ShouldBe(SessionMatch.TimeUnknown);
     }
 
     [Fact]

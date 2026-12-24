@@ -5,7 +5,7 @@ import type { TowerRow } from '../live/contracts';
 import {
   useConnected,
   useLive,
-  useMoved,
+  useWhereRoomIs,
   useRace,
   useRooms,
   useSessionState,
@@ -42,15 +42,13 @@ function RaceView() {
   };
 
   const [choice, setChoice] = useState<{ roomId: string; driver: string } | null>(null);
-  const moved = useMoved();
-  const chosenHere =
-    choice?.roomId === roomId || (moved?.movedTo === roomId && moved.roomId === choice?.roomId);
-  const selected = chosenHere ? (choice?.driver ?? null) : null;
+  const whereIs = useWhereRoomIs();
+  const movedTo = whereIs(roomId);
+  const selected = choice !== null && whereIs(choice.roomId) === movedTo ? choice.driver : null;
 
-  const movedTo = moved?.roomId === roomId ? moved.movedTo : null;
   const navigate = useNavigate();
   useEffect(() => {
-    if (movedTo !== null) {
+    if (movedTo !== roomId) {
       void navigate({
         to: '/rooms/$roomId',
         params: { roomId: movedTo },
@@ -58,7 +56,7 @@ function RaceView() {
         replace: true,
       } as never);
     }
-  }, [movedTo, navigate]);
+  }, [movedTo, roomId, navigate]);
 
   return (
     <Room

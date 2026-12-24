@@ -281,19 +281,19 @@ public sealed class LiveRoom
         }
     }
 
-    /// <summary>Takes everybody out, for another room.</summary>
-    internal IReadOnlyList<LivePublisherState> TakePublishers()
+    /// <summary>Takes everybody out, for another room, with the laps that were recorded here.</summary>
+    internal (IReadOnlyList<LivePublisherState> Publishers, LapHistoryAccumulator Laps) TakeAll()
     {
         lock (_gate)
         {
             LivePublisherState[] all = [.. _publishers.Values];
             _publishers.Clear();
-            return all;
+            return (all, _lapHistory);
         }
     }
 
     /// <summary>Lets in everybody from another room that turned out to be the same session.</summary>
-    internal LiveRoomUpdate Join(IReadOnlyList<LivePublisherState> publishers, DateTimeOffset nowUtc)
+    internal LiveRoomUpdate Join(IReadOnlyList<LivePublisherState> publishers, LapHistoryAccumulator laps, DateTimeOffset nowUtc)
     {
         lock (_gate)
         {
@@ -305,7 +305,15 @@ public sealed class LiveRoom
             }
 
             _lastUpdatedAtUtc = nowUtc;
-            return ObserveAndProjectLocked(nowUtc);
+            return ObserveAndProjectLocked(nowUtc, _lapHistory.Add(laps));
+        }
+    }
+
+    internal bool Has(Guid clientId)
+    {
+        lock (_gate)
+        {
+            return _publishers.ContainsKey(clientId);
         }
     }
 
@@ -492,7 +500,7 @@ public sealed class LiveRoom
     /// number. Everything is built here, under the lock, and returned for the caller to broadcast
     /// outside it.
     /// </remarks>
-    private LiveRoomUpdate ObserveAndProjectLocked(DateTimeOffset nowUtc)
+    private LiveRoomUpdate ObserveAndProjectLocked(DateTimeOffset nowUtc, IReadOnlyList<string>? gainedLaps = null)
     {
         var source = SelectSourceLocked();
         var standings = source?.Standings;
@@ -513,6 +521,10 @@ public sealed class LiveRoom
         _shownAtUtc = _outdated ? _shownAtUtc : source.StandingsReceivedAtUtc;
         _clock.Advance(standings, source.StandingsReceivedAtUtc);
         var changedDrivers = _lapHistory.Observe(standings);
+        if (gainedLaps is { Count: > 0 })
+        {
+            changedDrivers = [.. gainedLaps.Union(changedDrivers)];
+        }
 
         LapHistoryMessage[] histories;
         if (changedDrivers.Count == 0)

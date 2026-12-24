@@ -109,6 +109,12 @@ public sealed class LiveRoomRegistry(
 
         lock (_placing)
         {
+            // From a connection that the same collector has already replaced, and that nobody has noticed the end of.
+            if (_placements.TryGetValue(identity.ClientId, out var current) && current.Identity.ConnectedAtUtc > identity.ConnectedAtUtc)
+            {
+                return current.Room;
+            }
+
             var key = RoomKey.From(frame, identity.ReplayId);
             var room = key.ReplayId is null
                 ? _knownSessions.GetValueOrDefault((identity.ClientId, frame.SessionId))
@@ -150,19 +156,32 @@ public sealed class LiveRoomRegistry(
     /// — and the collector re-announces on every connection, so the gap is bounded by a single
     /// frame rather than a whole race.
     /// </remarks>
-    public void ApplyStandings(Guid clientId, LiveStandingsFrame frame)
+    public void ApplyStandings(LivePublisherIdentity identity, LiveStandingsFrame frame)
     {
+        ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(frame);
 
-        // Timing of the session before can still be on its way, and would be compared with the others' of this one.
-        if (!_placements.TryGetValue(clientId, out var placement) || placement.SessionId != frame.SessionId)
+        if (RoomOf(identity, frame.SessionId) is not { } room)
         {
             return;
         }
 
-        var room = placement.Room;
         var first = !room.HasTiming;
-        Update(room, at => room.ApplyStandings(clientId, frame, at));
+        Update(room, at => room.ApplyStandings(identity.ClientId, frame, at));
+        if (!room.Has(identity.ClientId))
+        {
+            // The room became part of another one in the meantime. This can be the last timing before a pause.
+            lock (_placing)
+            {
+                if (RoomOf(identity, frame.SessionId) is not { } joined || joined == room)
+                {
+                    return;
+                }
+
+                room = joined;
+                Update(room, at => room.ApplyStandings(identity.ClientId, frame, at));
+            }
+        }
 
         if (_rooms.Count > 1 && room.Key.ReplayId is null)
         {
@@ -175,16 +194,27 @@ public sealed class LiveRoomRegistry(
     }
 
     /// <summary>Applies a publisher's car frame and fans it out to viewers focused on that driver.</summary>
-    public void ApplyCar(Guid clientId, LiveCarFrame frame)
+    public void ApplyCar(LivePublisherIdentity identity, LiveCarFrame frame)
     {
+        ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(frame);
 
-        if (_placements.TryGetValue(clientId, out var placement)
-            && placement.Room.ApplyCar(clientId, frame, timeProvider.GetUtcNow()) is { } message)
+        if (RoomOf(identity, frame.SessionId)?.ApplyCar(identity.ClientId, frame, timeProvider.GetUtcNow()) is { } message)
         {
             viewers.BroadcastCar(message);
         }
     }
+
+    /// <summary>
+    /// The room that a frame is for. Null for one of the session before or from a connection that was replaced,
+    /// which can both still be on their way.
+    /// </summary>
+    private LiveRoom? RoomOf(LivePublisherIdentity identity, Guid sessionId) =>
+        _placements.TryGetValue(identity.ClientId, out var placement)
+        && ReferenceEquals(placement.Identity, identity)
+        && placement.SessionId == sessionId
+            ? placement.Room
+            : null;
 
     /// <summary>Removes a publisher whose connection has ended.</summary>
     /// <remarks>Only that connection. The collector may be back on a new one before the end of the old one is noticed.</remarks>
@@ -310,8 +340,9 @@ public sealed class LiveRoomRegistry(
         _rooms.TryRemove(goes.RoomId, out _);
 
         IReadOnlyList<LivePublisherState> publishers = [];
-        goes.InOrder(() => publishers = goes.TakePublishers());
-        Update(stays, at => stays.Join(publishers, at));
+        LapHistoryAccumulator laps = new();
+        goes.InOrder(() => (publishers, laps) = goes.TakeAll());
+        Update(stays, at => stays.Join(publishers, laps, at));
 
         foreach (var (client, placement) in _placements.Where(placed => placed.Value.Room == goes).ToArray())
         {

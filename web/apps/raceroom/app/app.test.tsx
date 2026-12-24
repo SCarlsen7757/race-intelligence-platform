@@ -188,6 +188,15 @@ describe('the dashboard', () => {
       socket().deliver({ ...tower, roomId: 'room-2' });
     });
     expect(choose().value).toBe('id:9');
+
+    await act(async () => {
+      socket().deliver({ type: 'roomMoved', roomId: 'room-2', movedTo: 'room-3' });
+    });
+    await act(async () => {
+      socket().deliver({ ...tower, roomId: 'room-3' });
+    });
+    expect(app.currentPath()).toBe('/rooms/room-3');
+    expect(choose().value).toBe('id:9');
   });
 
   /**

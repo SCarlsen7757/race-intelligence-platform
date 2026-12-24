@@ -36,7 +36,7 @@ public sealed class SameSessionTests
 
         public Driver See()
         {
-            hub.Rooms.ApplyStandings(Identity.ClientId, LiveDtoFactory.StandingsFrameOf(
+            hub.Rooms.ApplyStandings(Identity, LiveDtoFactory.StandingsFrameOf(
                 Session, [.. Others.Prepend(id).Select(driver => LiveDtoFactory.Driver(driver, completedLaps: Laps, previousLapTime: TimeSpan.FromSeconds(90)) with { TrackPositionFraction = 0.5f })]) with
             {
                 SecondsRemaining = SecondsRemaining,
@@ -49,7 +49,7 @@ public sealed class SameSessionTests
         /// <summary>The same collector on a new connection.</summary>
         public Driver Reconnect()
         {
-            Identity = Identity with { };
+            Identity = Identity with { ConnectedAtUtc = hub.Time.GetUtcNow() };
             return Announce();
         }
 
@@ -180,6 +180,42 @@ public sealed class SameSessionTests
         anna.Room.HasPublishers.ShouldBeTrue();
     }
 
+    /// <summary>What it had still buffered can come after the new connection has begun, also about the session before.</summary>
+    [Fact]
+    public void An_old_connection_changes_nothing_any_more()
+    {
+        var anna = new Driver(_hub, "anna").Announce();
+        var (old, before) = (anna.Identity, anna.Session);
+        Wait(1);
+        anna.Reconnect().StartAgain(600);
+        Wait(2);
+        var room = anna.Room;
+
+        _hub.Rooms.Announce(old, LiveDtoFactory.SessionFrame(before, localSimDriverId: "anna"));
+        _hub.Rooms.ApplyStandings(old, LiveDtoFactory.StandingsFrameOf(anna.Session, LiveDtoFactory.Driver("anna")));
+        _hub.Rooms.RemovePublisher(old);
+
+        anna.Room.ShouldBe(room);
+        room.HasTiming.ShouldBeFalse();
+        anna.See();
+        room.HasTiming.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void The_telemetry_of_the_session_before_is_not_shown_in_this_one()
+    {
+        var anna = new Driver(_hub, "anna").Announce();
+        var before = anna.Session;
+        anna.StartAgain(600).See();
+        var room = _hub.Rooms.BuildRoomList().Rooms.Single(open => open.Publishers.Count > 0);
+
+        _hub.Rooms.ApplyCar(anna.Identity, LiveDtoFactory.CarFrame(simDriverId: "anna", rate: LiveRate.Slow) with { SessionId = before });
+        _hub.Rooms.FindByRoomId(room.RoomId)!.LatestCarFramesFor("id:anna").ShouldBeEmpty();
+
+        _hub.Rooms.ApplyCar(anna.Identity, LiveDtoFactory.CarFrame(simDriverId: "anna", rate: LiveRate.Slow) with { SessionId = anna.Session });
+        _hub.Rooms.FindByRoomId(room.RoomId)!.LatestCarFramesFor("id:anna").ShouldHaveSingleItem();
+    }
+
     [Fact]
     public void A_goodbye_to_the_session_before_changes_nothing()
     {
@@ -227,7 +263,7 @@ public sealed class SameSessionTests
         anna.StartAgain(600);
         Wait(2);
 
-        _hub.Rooms.ApplyStandings(anna.Identity.ClientId, late);
+        _hub.Rooms.ApplyStandings(anna.Identity, late);
 
         anna.Room.HasTiming.ShouldBeFalse();
     }
@@ -265,6 +301,35 @@ public sealed class SameSessionTests
         }
 
         moved.ShouldBe(new RoomMovedMessage(gone.RoomId, stays.RoomId));
+    }
+
+    /// <summary>Anna was away for the third lap, and Bo came in the second.</summary>
+    [Fact]
+    public void Laps_that_only_one_of_two_rooms_has_are_kept_when_they_become_one()
+    {
+        var anna = new Driver(_hub, "anna", "cy").Announce().See();
+        anna.Laps = 1;
+        anna.See();
+        anna.Laps = 2;
+        anna.See();
+        Wait(5);
+        var bo = new Driver(_hub, "bo", "cy") { Laps = 2 }.Announce().See();
+        foreach (var lap in (int[])[3, 4, 5])
+        {
+            bo.Laps = lap;
+            bo.See();
+        }
+
+        (anna.Others, bo.Others, anna.Laps) = (["bo", "cy"], ["anna", "cy"], 5);
+        var viewer = _hub.AddViewer(bo.Room.RoomId);
+        viewer.SubscribeLapHistory("id:cy");
+        Wait(1.5);
+        bo.See();
+        anna.See();
+
+        anna.Room.ShouldBe(bo.Room);
+        var laps = anna.Room.LapHistoryFor("id:cy")!.Laps;
+        laps.Select(lap => (lap.LapNumber, lap.LapTimeMs)).ShouldBe([(1, 90_000), (2, 90_000), (3, 90_000), (4, 90_000), (5, 90_000)]);
     }
 
     /// <summary>From a bookmark, or a browser that was offline when the rooms became one.</summary>
@@ -316,7 +381,7 @@ public sealed class SameSessionTests
 
         for (var i = 0; i < 3; i++, Wait(1))
         {
-            _hub.Rooms.ApplyStandings(replay.ClientId, LiveDtoFactory.StandingsFrameOf(session.SessionId, LiveDtoFactory.Driver("anna"), LiveDtoFactory.Driver("bo")));
+            _hub.Rooms.ApplyStandings(replay, LiveDtoFactory.StandingsFrameOf(session.SessionId, LiveDtoFactory.Driver("anna"), LiveDtoFactory.Driver("bo")));
             anna.See();
         }
 

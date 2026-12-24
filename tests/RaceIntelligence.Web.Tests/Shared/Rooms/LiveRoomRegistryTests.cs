@@ -50,7 +50,7 @@ public sealed class LiveRoomRegistryTests
         var room = hub.AnnounceRoom(identity);
         var viewer = hub.AddViewer(room.RoomId);
 
-        hub.Rooms.ApplyStandings(identity.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 4));
+        hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(driverCount: 4));
 
         var tower = viewer.Queue.TryRead().ShouldBeOfType<TowerSnapshotMessage>();
         tower.Drivers.Count.ShouldBe(4);
@@ -64,7 +64,7 @@ public sealed class LiveRoomRegistryTests
         hub.AnnounceRoom(identity);
         var viewer = hub.AddViewer("some-other-room");
 
-        hub.Rooms.ApplyStandings(identity.ClientId, LiveDtoFactory.StandingsFrame());
+        hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame());
 
         viewer.Queue.TryRead().ShouldBeNull();
     }
@@ -80,7 +80,7 @@ public sealed class LiveRoomRegistryTests
         var hub = new LiveHubFixture();
         var viewer = hub.AddViewer("anything");
 
-        hub.Rooms.ApplyStandings(Guid.NewGuid(), LiveDtoFactory.StandingsFrame());
+        hub.Rooms.ApplyStandings(LiveDtoFactory.Identity(), LiveDtoFactory.StandingsFrame());
 
         hub.Rooms.Count.ShouldBe(0);
         viewer.Queue.TryRead().ShouldBeNull();
@@ -94,7 +94,7 @@ public sealed class LiveRoomRegistryTests
         var room = hub.AnnounceRoom(identity, localSimDriverId: "4242");
         var viewer = hub.AddViewer(room.RoomId, focusDriverKey: "id:4242");
 
-        hub.Rooms.ApplyCar(identity.ClientId, LiveDtoFactory.CarFrame(simDriverId: "4242"));
+        hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame(simDriverId: "4242"));
 
         viewer.Queue.TryRead().ShouldBeOfType<CarFrameMessage>().DriverKey.ShouldBe("id:4242");
     }
@@ -110,7 +110,7 @@ public sealed class LiveRoomRegistryTests
         var elsewhere = hub.AddViewer(room.RoomId, focusDriverKey: "id:9999");
         var frame = LiveDtoFactory.CarFrame(simDriverId: "4242", LiveRate.Slow, """{"sails":{"main":-1},"heel":null}""");
 
-        hub.Rooms.ApplyCar(identity.ClientId, frame);
+        hub.Rooms.ApplyCar(identity, frame);
 
         var message = focused.Queue.TryRead().ShouldBeOfType<CarFrameMessage>();
         message.Rate.ShouldBe(LiveRate.Slow);
@@ -133,8 +133,8 @@ public sealed class LiveRoomRegistryTests
 
         foreach (var rate in Enum.GetValues<LiveRate>())
         {
-            hub.Rooms.ApplyCar(identity.ClientId, LiveDtoFactory.CarFrame("4242", rate, """{"n":1}"""));
-            hub.Rooms.ApplyCar(identity.ClientId, LiveDtoFactory.CarFrame("4242", rate, """{"n":2}"""));
+            hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame("4242", rate, """{"n":1}"""));
+            hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame("4242", rate, """{"n":2}"""));
         }
 
         var kept = room.LatestCarFramesFor("id:4242");
@@ -155,7 +155,7 @@ public sealed class LiveRoomRegistryTests
         var room = hub.AnnounceRoom(identity, localSimDriverId: "4242");
         var viewer = hub.AddViewer(room.RoomId, focusDriverKey: "id:4242");
 
-        hub.Rooms.ApplyCar(identity.ClientId, LiveDtoFactory.CarFrame(simDriverId: null));
+        hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame(simDriverId: null));
 
         viewer.Queue.TryRead().ShouldBeOfType<CarFrameMessage>().DriverKey.ShouldBe("id:4242");
     }
@@ -174,7 +174,7 @@ public sealed class LiveRoomRegistryTests
             identity, localSimDriverId: null, localSlotId: null, playerName: null);
         var viewer = hub.AddViewer(room.RoomId, focusDriverKey: "id:4242");
 
-        hub.Rooms.ApplyCar(identity.ClientId, LiveDtoFactory.CarFrame(simDriverId: null));
+        hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame(simDriverId: null));
 
         viewer.Queue.TryRead().ShouldBeNull();
     }
@@ -203,7 +203,7 @@ public sealed class LiveRoomRegistryTests
         var room = hub.AnnounceRoom(identity, localSimDriverId: null, localSlotId: 3);
         var viewer = hub.AddViewer(room.RoomId, focusDriverKey: "slot:3");
 
-        hub.Rooms.ApplyCar(identity.ClientId, LiveDtoFactory.CarFrame(simDriverId: null));
+        hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame(simDriverId: null));
 
         viewer.Queue.TryRead().ShouldBeOfType<CarFrameMessage>().DriverKey.ShouldBe("slot:3");
     }
@@ -220,7 +220,7 @@ public sealed class LiveRoomRegistryTests
         var room = hub.AnnounceRoom(identity, localSimDriverId: null, localSlotId: 2);
         var viewer = hub.AddViewer(room.RoomId);
 
-        hub.Rooms.ApplyStandings(identity.ClientId, LiveDtoFactory.StandingsFrame(
+        hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(
             driverCount: 3, useSlotIdsInsteadOfDriverIds: true));
 
         var tower = viewer.Queue.TryRead().ShouldBeOfType<TowerSnapshotMessage>();
@@ -237,7 +237,7 @@ public sealed class LiveRoomRegistryTests
         var room = hub.AnnounceRoom(identity, localSimDriverId: "2");
         var viewer = hub.AddViewer(room.RoomId);
 
-        hub.Rooms.ApplyStandings(identity.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 3));
+        hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(driverCount: 3));
 
         var tower = viewer.Queue.TryRead().ShouldBeOfType<TowerSnapshotMessage>();
         tower.Drivers.Single(row => row.DriverKey == "id:2").Tier.ShouldBe(LiveDataTier.Self);
@@ -344,7 +344,7 @@ public sealed class LiveRoomRegistryTests
 
         hub.Time.Advance(TimeSpan.FromSeconds(5));
         hub.Rooms.ApplyStandings(
-            identity.ClientId,
+            identity,
             LiveDtoFactory.StandingsFrameOf(LiveDtoFactory.SessionId, LiveDtoFactory.Driver(simDriverId: "77")));
         hub.Rooms.RemoveExpiredRooms().ShouldBe(0);
 
@@ -373,7 +373,7 @@ public sealed class LiveRoomRegistryTests
         var identity = LiveDtoFactory.Identity(clientName: "Mark's PC");
         hub.AnnounceRoom(identity, localSimDriverId: "4242");
 
-        hub.Rooms.ApplyStandings(identity.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 12));
+        hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(driverCount: 12));
 
         var room = hub.Rooms.BuildRoomList().Rooms.ShouldHaveSingleItem();
         room.DriverCount.ShouldBe(12);
@@ -398,15 +398,15 @@ public sealed class LiveRoomRegistryTests
         var room = hub.AnnounceRoom(full);
         hub.AnnounceRoom(partial, sharedWith: room);
 
-        hub.Rooms.ApplyStandings(full.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 20));
+        hub.Rooms.ApplyStandings(full, LiveDtoFactory.StandingsFrame(driverCount: 20));
 
         // Arrives later, and would win on freshness alone — but it can see only half the field.
         hub.Time.Advance(TimeSpan.FromSeconds(1));
-        hub.Rooms.ApplyStandings(partial.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 10));
+        hub.Rooms.ApplyStandings(partial, LiveDtoFactory.StandingsFrame(driverCount: 10));
 
         var viewer = hub.AddViewer(room.RoomId);
         hub.Time.Advance(TimeSpan.FromSeconds(1));
-        hub.Rooms.ApplyStandings(partial.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 10));
+        hub.Rooms.ApplyStandings(partial, LiveDtoFactory.StandingsFrame(driverCount: 10));
 
         viewer.Queue.TryRead().ShouldBeOfType<TowerSnapshotMessage>().Drivers.Count.ShouldBe(20);
     }
@@ -423,11 +423,11 @@ public sealed class LiveRoomRegistryTests
         var driving = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(paused);
         hub.AnnounceRoom(driving, sharedWith: room);
-        hub.Rooms.ApplyStandings(paused.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 20));
+        hub.Rooms.ApplyStandings(paused, LiveDtoFactory.StandingsFrame(driverCount: 20));
         var viewer = hub.AddViewer(room.RoomId);
 
         hub.Time.Advance(LiveRoom.StandingsFreshFor + TimeSpan.FromSeconds(1));
-        hub.Rooms.ApplyStandings(driving.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 19));
+        hub.Rooms.ApplyStandings(driving, LiveDtoFactory.StandingsFrame(driverCount: 19));
 
         viewer.Queue.TryRead().ShouldBeOfType<TowerSnapshotMessage>().Drivers.Count.ShouldBe(19);
     }
@@ -439,7 +439,7 @@ public sealed class LiveRoomRegistryTests
         var hub = new LiveHubFixture();
         var paused = LiveDtoFactory.Identity();
         hub.AnnounceRoom(paused);
-        hub.Rooms.ApplyStandings(paused.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 20));
+        hub.Rooms.ApplyStandings(paused, LiveDtoFactory.StandingsFrame(driverCount: 20));
 
         hub.Time.Advance(TimeSpan.FromMinutes(5));
 

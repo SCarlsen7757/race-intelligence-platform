@@ -68,7 +68,7 @@ public sealed class SessionStateTests
     public void The_layout_length_survives_the_publisher_that_reported_it_disconnecting()
     {
         var (hub, room, identity, sessionId) = Room();
-        hub.Rooms.ApplyStandings(identity.ClientId, LiveDtoFactory.StandingsFrame(sessionId));
+        hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(sessionId));
 
         hub.Rooms.RemovePublisher(identity);
 
@@ -88,7 +88,7 @@ public sealed class SessionStateTests
         for (int i = 0; i < 10; i++)
         {
             hub.Rooms.ApplyStandings(
-                identity.ClientId,
+                identity,
                 LiveDtoFactory.StandingsFrameWithWindow(sessionId, PitWindowStatus.Closed));
         }
 
@@ -105,7 +105,7 @@ public sealed class SessionStateTests
         var (hub, room, identity, sessionId) = Room();
         var viewer = hub.AddViewer(room.RoomId);
 
-        hub.Rooms.ApplyStandings(identity.ClientId, LiveDtoFactory.StandingsFrame(sessionId) with
+        hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(sessionId) with
         {
             Sectors = [new LiveTrackSectorDto(0, false), new LiveTrackSectorDto(0.4f, true)],
         });
@@ -144,7 +144,7 @@ public sealed class SessionStateTests
         void Report(LivePublisherIdentity from, bool yellow)
         {
             hub.Time.Advance(TimeSpan.FromSeconds(1));
-            hub.Rooms.ApplyStandings(from.ClientId, LiveDtoFactory.StandingsFrame() with
+            hub.Rooms.ApplyStandings(from, LiveDtoFactory.StandingsFrame() with
             {
                 Sectors = [new LiveTrackSectorDto(0, yellow)],
             });
@@ -167,13 +167,13 @@ public sealed class SessionStateTests
     {
         var (hub, room, identity, sessionId) = Room();
         hub.Rooms.ApplyStandings(
-            identity.ClientId,
+            identity,
             LiveDtoFactory.StandingsFrameWithWindow(sessionId, PitWindowStatus.Closed));
 
         var viewer = hub.AddViewer(room.RoomId);
 
         hub.Rooms.ApplyStandings(
-            identity.ClientId,
+            identity,
             LiveDtoFactory.StandingsFrameWithWindow(sessionId, PitWindowStatus.Open));
 
         var window = SessionStatesFor(viewer).ShouldHaveSingleItem().PitWindow.ShouldNotBeNull();
@@ -202,7 +202,7 @@ public sealed class SessionStateTests
         {
             var (from, status) = i % 2 == 0 ? (waiting, other) : (stopped, PitWindowStatus.Completed);
             hub.Time.Advance(TimeSpan.FromSeconds(1));
-            hub.Rooms.ApplyStandings(from.ClientId, LiveDtoFactory.StandingsFrameWithWindow(sessionId, status));
+            hub.Rooms.ApplyStandings(from, LiveDtoFactory.StandingsFrameWithWindow(sessionId, status));
             room.SessionState().PitWindow.ShouldNotBeNull().Status.ShouldBe(expected);
         }
 
@@ -226,9 +226,9 @@ public sealed class SessionStateTests
         {
             hub.Time.Advance(TimeSpan.FromSeconds(1));
             hub.Rooms.ApplyStandings(
-                knowing.ClientId, LiveDtoFactory.StandingsFrameWithWindow(sessionId, PitWindowStatus.Open));
+                knowing, LiveDtoFactory.StandingsFrameWithWindow(sessionId, PitWindowStatus.Open));
             hub.Time.Advance(TimeSpan.FromSeconds(1));
-            hub.Rooms.ApplyStandings(other.ClientId, nothing);
+            hub.Rooms.ApplyStandings(other, nothing);
 
             room.SessionState().PitWindow.ShouldNotBeNull().Status.ShouldBe(PitWindowStatusView.Open);
         }
@@ -241,10 +241,10 @@ public sealed class SessionStateTests
         var paused = LiveDtoFactory.Identity();
         hub.AnnounceRoom(paused, sharedWith: room);
         hub.Rooms.ApplyStandings(
-            paused.ClientId, LiveDtoFactory.StandingsFrameWithWindow(sessionId, PitWindowStatus.Open));
+            paused, LiveDtoFactory.StandingsFrameWithWindow(sessionId, PitWindowStatus.Open));
         hub.Time.Advance(LiveRoom.StandingsFreshFor + TimeSpan.FromSeconds(1));
         hub.Rooms.ApplyStandings(
-            leaving.ClientId, LiveDtoFactory.StandingsFrameWithWindow(sessionId, PitWindowStatus.Completed));
+            leaving, LiveDtoFactory.StandingsFrameWithWindow(sessionId, PitWindowStatus.Completed));
 
         hub.Rooms.RemovePublisher(leaving);
 
@@ -252,7 +252,7 @@ public sealed class SessionStateTests
         (window.Status, window.Start).ShouldBe((PitWindowStatusView.Unknown, 12));
 
         hub.Rooms.ApplyStandings(
-            paused.ClientId, LiveDtoFactory.StandingsFrameWithWindow(sessionId, PitWindowStatus.Open));
+            paused, LiveDtoFactory.StandingsFrameWithWindow(sessionId, PitWindowStatus.Open));
         room.SessionState().PitWindow.ShouldNotBeNull().Status.ShouldBe(PitWindowStatusView.Open);
     }
 
@@ -269,7 +269,7 @@ public sealed class SessionStateTests
         {
             foreach (var status in statuses)
             {
-                hub.Rooms.ApplyStandings(from.ClientId, LiveDtoFactory.StandingsFrameWithWindow(sessionId, status) with
+                hub.Rooms.ApplyStandings(from, LiveDtoFactory.StandingsFrameWithWindow(sessionId, status) with
                 {
                     Sectors = [new LiveTrackSectorDto(0, status is PitWindowStatus.Completed)],
                 });
@@ -315,7 +315,7 @@ public sealed class SessionStateTests
                 for (int i = 0; !Volatile.Read(ref done); i++)
                 {
                     var status = i % 2 == 0 ? PitWindowStatus.Open : PitWindowStatus.Closed;
-                    hub.Rooms.ApplyStandings(identity.ClientId, LiveDtoFactory.StandingsFrameWithWindow(sessionId, status));
+                    hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrameWithWindow(sessionId, status));
                     begun.Set();
                 }
             },
@@ -371,11 +371,11 @@ public sealed class SessionStateTests
         var paused = LiveDtoFactory.Identity();
         hub.AnnounceRoom(paused, sharedWith: room);
         hub.Rooms.ApplyStandings(
-            paused.ClientId, LiveDtoFactory.StandingsFrameWithWindow(sessionId, PitWindowStatus.Open));
+            paused, LiveDtoFactory.StandingsFrameWithWindow(sessionId, PitWindowStatus.Open));
 
         hub.Time.Advance(LiveRoom.StandingsFreshFor + TimeSpan.FromSeconds(1));
         hub.Rooms.ApplyStandings(
-            stopped.ClientId, LiveDtoFactory.StandingsFrameWithWindow(sessionId, PitWindowStatus.Completed));
+            stopped, LiveDtoFactory.StandingsFrameWithWindow(sessionId, PitWindowStatus.Completed));
 
         room.SessionState().PitWindow.ShouldNotBeNull().Status.ShouldBe(PitWindowStatusView.Unknown);
     }
@@ -389,7 +389,7 @@ public sealed class SessionStateTests
     {
         var (hub, room, identity, sessionId) = Room();
         hub.Rooms.ApplyStandings(
-            identity.ClientId,
+            identity,
             LiveDtoFactory.StandingsFrameWithWindow(sessionId, PitWindowStatus.Open));
 
         room.SessionState().PitWindow.ShouldNotBeNull().Status.ShouldBe(PitWindowStatusView.Open);
@@ -407,7 +407,7 @@ public sealed class SessionStateTests
         var (hub, room, identity, sessionId) = Room();
 
         hub.Rooms.ApplyStandings(
-            identity.ClientId,
+            identity,
             LiveDtoFactory.StandingsFrameWithWindow(sessionId, status));
 
         room.SessionState().PitWindow.ShouldBeNull();
@@ -424,7 +424,7 @@ public sealed class SessionStateTests
         var elsewhere = hub.AddViewer("some-other-room");
 
         hub.Rooms.ApplyStandings(
-            identity.ClientId,
+            identity,
             LiveDtoFactory.StandingsFrameWithWindow(sessionId, PitWindowStatus.Open));
 
         room.RoomId.ShouldNotBe("some-other-room");

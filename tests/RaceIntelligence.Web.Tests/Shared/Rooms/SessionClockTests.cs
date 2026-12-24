@@ -173,7 +173,7 @@ public class SessionClockTests
         TowerSnapshotMessage Report(LivePublisherIdentity from, Guid session, double gameTime, string leader)
         {
             hub.Time.Advance(TimeSpan.FromMilliseconds(50));
-            hub.Rooms.ApplyStandings(from.ClientId, LiveDtoFactory.StandingsFrameOf(
+            hub.Rooms.ApplyStandings(from, LiveDtoFactory.StandingsFrameOf(
                 session, LiveDtoFactory.Driver(simDriverId: "1", displayName: leader, position: 1)) with
             {
                 SimulationTime = gameTime,

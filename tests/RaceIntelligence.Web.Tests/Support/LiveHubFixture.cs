@@ -233,7 +233,7 @@ public static class LiveDtoFactory
         LiveRate rate = LiveRate.Fast,
         string payload = """{"headingDegrees":90.5}""") =>
         new(
-            Guid.NewGuid(),
+            SessionId,
             simDriverId,
             DateTimeOffset.Parse("2026-08-16T12:00:00Z", null),
             rate,
