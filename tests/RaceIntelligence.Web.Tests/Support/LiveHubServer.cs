@@ -105,7 +105,7 @@ public sealed class LiveHubServer : IAsyncDisposable
     /// <summary>Opens a publishing socket, optionally with a wrong or missing key.</summary>
     public async Task<ClientWebSocket> ConnectPublisherAsync(string? apiKey = FakeCollectorKeys.Key)
     {
-        var socket = new ClientWebSocket();
+        var socket = CompressingSocket();
         if (apiKey is not null)
         {
             socket.Options.SetRequestHeader(CollectorKeyFormat.HeaderName, apiKey);
@@ -123,13 +123,22 @@ public sealed class LiveHubServer : IAsyncDisposable
     /// </param>
     public async Task<ClientWebSocket> ConnectViewerAsync(string? origin = null)
     {
-        var socket = new ClientWebSocket();
+        var socket = CompressingSocket();
         if (origin is not null)
         {
             socket.Options.SetRequestHeader("Origin", origin);
         }
 
         await socket.ConnectAsync(SocketUri("/live/view"), TestContext.Current.CancellationToken);
+        return socket;
+    }
+
+    /// <summary>Offers compression, as browsers and the collector do.</summary>
+    private static ClientWebSocket CompressingSocket()
+    {
+        var socket = new ClientWebSocket();
+        socket.Options.DangerousDeflateOptions = new WebSocketDeflateOptions();
+        socket.Options.CollectHttpResponseDetails = true;
         return socket;
     }
 
