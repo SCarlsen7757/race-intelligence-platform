@@ -31,9 +31,16 @@ public sealed class LiveRoom
     /// </summary>
     internal static readonly TimeSpan StandingsFreshFor = TimeSpan.FromSeconds(3);
 
+    /// <summary>How long a publisher keeps the timing without an update, while another sees as much.</summary>
+    private static readonly TimeSpan SourceKeptFor = TimeSpan.FromMilliseconds(500);
+
     private readonly Lock _gate = new();
     private readonly Dictionary<Guid, LivePublisherState> _publishers = [];
     private readonly LapHistoryAccumulator _lapHistory = new();
+    private readonly SessionClock _clock = new();
+
+    /// <summary>The publisher viewers are getting the timing from.</summary>
+    private Guid? _sourceId;
 
     private DateTimeOffset _lastUpdatedAtUtc;
 
@@ -358,7 +365,8 @@ public sealed class LiveRoom
     /// </remarks>
     private LiveRoomUpdate ObserveAndProjectLocked(DateTimeOffset nowUtc)
     {
-        var standings = SelectSnapshotLocked();
+        var source = SelectSourceLocked();
+        var standings = source?.Standings;
 
         // Computed before the standings check, not after. A session announcement carries the lap
         // length and arrives before any standings frame does, so returning early on "no standings
@@ -371,6 +379,8 @@ public sealed class LiveRoom
             return new LiveRoomUpdate(null, [], sessionState);
         }
 
+        _sourceId = source!.Identity.ClientId;
+        _clock.Advance(standings, source.StandingsReceivedAtUtc);
         var changedDrivers = _lapHistory.Observe(standings);
 
         LapHistoryMessage[] histories;
@@ -402,6 +412,7 @@ public sealed class LiveRoom
         return new TowerSnapshotMessage(
             RoomId,
             nowUtc,
+            _clock.Seconds,
             LiveTowerProjector.Project(
                 standings,
                 SelfDriverKeysLocked(),
@@ -492,7 +503,9 @@ public sealed class LiveRoom
     /// without sending standings, and its old view would otherwise win as soon as a car left. With
     /// nothing newer, the last standings stay. Timing is not combined from several publishers.
     /// </remarks>
-    private SessionStandings? SelectSnapshotLocked()
+    private SessionStandings? SelectSnapshotLocked() => SelectSourceLocked()?.Standings;
+
+    private LivePublisherState? SelectSourceLocked()
     {
         var reporting = _publishers.Values.Where(state => state.Standings is not null).ToArray();
         if (reporting.Length == 0)
@@ -500,14 +513,17 @@ public sealed class LiveRoom
             return null;
         }
 
-        var oldestAllowed = reporting.Max(state => state.StandingsReceivedAtUtc) - StandingsFreshFor;
+        var newest = reporting.Max(state => state.StandingsReceivedAtUtc);
+        var oldestAllowed = newest - StandingsFreshFor;
 
         return reporting
             .Where(state => state.StandingsReceivedAtUtc >= oldestAllowed)
             .OrderByDescending(state => state.Standings!.Drivers.Count)
+            // Two that see equally much would otherwise take turns, and one is always a little behind the other.
+            .ThenByDescending(state => state.Identity.ClientId == _sourceId
+                && state.StandingsReceivedAtUtc >= newest - SourceKeptFor)
             .ThenByDescending(state => state.StandingsReceivedAtUtc)
-            .First()
-            .Standings;
+            .First();
     }
 
     /// <summary>

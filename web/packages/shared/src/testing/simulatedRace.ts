@@ -22,7 +22,8 @@ export interface SimulatedRace {
 
 /** Seconds that driving through the pit lane takes longer than staying on the track. */
 export const LANE_SECONDS = 15;
-export const START = Date.parse('2026-01-01T12:00:00Z') / 1000;
+/** The session has been going on for a while when the race starts. */
+export const START = 1000;
 
 const STEP = 0.1;
 const LANE_FROM = 0.95;
@@ -110,7 +111,8 @@ export function* simulateRace({ cars, yellow, until }: SimulatedRace): Generator
       snapshot: {
         type: 'towerSnapshot',
         roomId: 'room',
-        capturedAtUtc: new Date((START + seconds) * 1000).toISOString(),
+        capturedAtUtc: '2026-01-01T12:00:00Z',
+        sessionSeconds: START + seconds,
         drivers: ordered
           .map(({ laps: _laps, ...row }, i) => ({ ...row, position: i + 1 }))
           .filter(({ driverKey }) => {

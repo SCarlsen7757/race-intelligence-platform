@@ -119,6 +119,12 @@ hub *selected*, not from whichever frame arrived, and records idempotently by la
 what keeps it correct when the selection switches between two publishers mid-race: a snapshot from a
 client a lap behind reports a lap already recorded and produces nothing.
 
+**A room has its own clock**, and laps and gaps are timed by it. Each game counts from its own start, so
+the hub adds up the time that passes in the game it takes the timing from, and carries on from there when
+another collector takes over. That is right over an uneven connection, while a game is paused and in a
+fast replay, none of which the hub's own time is. Whether a screen is out of date is still a matter of
+real time.
+
 ---
 
 ## Core Design Principles

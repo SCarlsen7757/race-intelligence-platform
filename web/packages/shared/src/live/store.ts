@@ -20,7 +20,7 @@ import { TraceBuffer } from './traceBuffer';
  * which is a few tens of kilobytes per driver and enough resolution to see an undercut land.
  */
 export const RACE_TRACE_CAPACITY = 7200;
-export const RACE_SAMPLE_INTERVAL_MS = 1000;
+export const RACE_SAMPLE_INTERVAL_SECONDS = 1;
 
 /** One driver's race, as the timeline widget reads it. */
 export interface RaceTraces {
@@ -123,8 +123,8 @@ export class LiveStore {
    */
   private readonly raceTraces = new Map<string, RaceTraces>();
 
-  /** When the race rings last sampled, so the decimation is by elapsed time not by snapshot count. */
-  private lastRaceSampleAtMs = Number.NEGATIVE_INFINITY;
+  /** When the race rings last sampled, in the session's time. */
+  private lastRaceSampleAt = Number.NEGATIVE_INFINITY;
 
   /**
    * The room-wide lap feed — every driver's completed laps, in the order each was noticed.
@@ -140,12 +140,6 @@ export class LiveStore {
   private nextLapFeedId = 1;
 
   private readonly listeners = new Set<() => void>();
-
-  /**
-   * @param now Reads the clock the race rings are thinned against. Injected so a test can drive an
-   * hour of racing through the store without waiting for one.
-   */
-  constructor(private readonly now: () => number = Date.now) {}
 
   /** Subscribes to everything React shows. Never fires for a fast frame. */
   subscribe = (listener: () => void): (() => void) => {
@@ -304,7 +298,7 @@ export class LiveStore {
     this.raceTracker.reset();
     this.race = null;
     this.clock = null;
-    this.lastRaceSampleAtMs = Number.NEGATIVE_INFINITY;
+    this.lastRaceSampleAt = Number.NEGATIVE_INFINITY;
 
     if (this.forgetVisible()) {
       this.emit();
@@ -414,7 +408,7 @@ export class LiveStore {
   }
 
   /**
-   * Adds one sample to every driver's race rings, at most once per {@link RACE_SAMPLE_INTERVAL_MS}.
+   * Adds one sample to every driver's race rings, at most once per {@link RACE_SAMPLE_INTERVAL_SECONDS}.
    *
    * Gap to leader is derived here, once, from the only gap the wire carries — the one to the car
    * ahead. Summed down the running order, so the leader is at zero and everyone else is however far
@@ -426,12 +420,11 @@ export class LiveStore {
    * answer — a gap built on a missing link is a guess — and it draws as a hole.
    */
   private pushRaceSample(snapshot: TowerSnapshotMessage): void {
-    const now = this.now();
-    if (now - this.lastRaceSampleAtMs < RACE_SAMPLE_INTERVAL_MS) {
+    if (snapshot.sessionSeconds - this.lastRaceSampleAt < RACE_SAMPLE_INTERVAL_SECONDS) {
       return;
     }
 
-    this.lastRaceSampleAtMs = now;
+    this.lastRaceSampleAt = snapshot.sessionSeconds;
 
     // By position, because the running order is what the sum walks down. A row without a position
     // cannot be placed in that chain at all.

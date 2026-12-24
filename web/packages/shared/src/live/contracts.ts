@@ -107,6 +107,8 @@ export interface TowerSnapshotMessage {
   type: 'towerSnapshot';
   roomId: string;
   capturedAtUtc: string;
+  /** Seconds the session has been going on, in the time of the game. What laps and gaps are timed by. */
+  sessionSeconds: number;
   drivers: TowerRow[];
 }
 

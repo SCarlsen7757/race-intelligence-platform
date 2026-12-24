@@ -19,7 +19,7 @@ export interface RaceCar {
 
 /** The race after one timing update. Never changes, except that the logs grow. */
 export interface RaceState {
-  /** Seconds on the server's clock. */
+  /** Seconds the session has been going on. */
   readonly at: number;
   /** In the order of the timing. Cars that have finished or retired are left out. */
   readonly cars: readonly RaceCar[];
@@ -46,13 +46,12 @@ export class RaceTracker {
   private stops: readonly MeasuredStop[] = [];
   private roomId: string | null = null;
 
-  push({ roomId, capturedAtUtc, drivers }: TowerSnapshotMessage): RaceState {
+  push({ roomId, sessionSeconds: at, drivers }: TowerSnapshotMessage): RaceState {
     if (roomId !== this.roomId) {
       this.reset();
       this.roomId = roomId;
     }
 
-    const at = Date.parse(capturedAtUtc) / 1000;
     const running = drivers.filter(isRunning);
     for (const row of running) {
       this.follow(at, row);

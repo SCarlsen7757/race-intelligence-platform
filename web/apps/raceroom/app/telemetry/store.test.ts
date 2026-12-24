@@ -19,8 +19,8 @@ import { TYRE_TRACE_CAPACITY } from './traces';
  * dropped driver's rings from being resurrected by a frame still in flight — so every test that
  * feeds it has to say who is being followed first.
  */
-function following(driverKeys: string[], now?: () => number): RaceRoomStore {
-  const store = new RaceRoomStore(now);
+function following(driverKeys: string[]): RaceRoomStore {
+  const store = new RaceRoomStore();
   store.setFollowedDrivers(driverKeys);
 
   return store;
@@ -96,6 +96,7 @@ const tower: TowerSnapshotMessage = {
   type: 'towerSnapshot',
   roomId: 'room',
   capturedAtUtc: '2026-08-16T12:00:00Z',
+  sessionSeconds: 0,
   drivers: [],
 };
 
@@ -809,7 +810,7 @@ describe('RaceRoomStore lap traces', () => {
 
 describe('RaceRoomStore per-lap series', () => {
   it('clears completed laps and departed-driver race history when the room resets', () => {
-    const store = following(['id:2'], () => 0);
+    const store = following(['id:2']);
     for (let step = 0; step <= 100; step++) {
       store.apply(
         focusFrame({

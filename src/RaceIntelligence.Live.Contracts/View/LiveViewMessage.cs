@@ -259,10 +259,15 @@ public enum PitWindowUnitView
 /// </remarks>
 /// <param name="RoomId">The room this describes.</param>
 /// <param name="CapturedAtUtc">When the hub assembled it.</param>
+/// <param name="SessionSeconds">
+/// Seconds the session has been going on since the hub first saw it, in the time of the game. What laps
+/// and gaps are timed by: it stands still while the game does, and runs fast in a fast replay.
+/// </param>
 /// <param name="Drivers">Every known car, sorted by position.</param>
 public sealed record TowerSnapshotMessage(
     string RoomId,
     DateTimeOffset CapturedAtUtc,
+    double SessionSeconds,
     IReadOnlyList<TowerRow> Drivers) : LiveViewMessage;
 
 /// <summary>One row of the merged timing tower.</summary>
