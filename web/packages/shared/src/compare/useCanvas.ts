@@ -80,3 +80,14 @@ export function canvasFont(canvas: HTMLCanvasElement): string {
   const { fontSize, fontFamily } = getComputedStyle(canvas);
   return `${fontSize} ${fontFamily}`;
 }
+
+/** Where to centre a text, so that all of it is on the canvas. */
+export function keepInside(
+  g: CanvasRenderingContext2D,
+  words: string,
+  x: number,
+  width: number,
+): number {
+  const half = g.measureText(words).width / 2;
+  return Math.max(half, Math.min(width - half, x));
+}

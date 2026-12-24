@@ -23,7 +23,7 @@ interface FakeSession {
   sampled: readonly number[];
   layoutId?: string;
   /** What its samples have besides the usual. */
-  channels?: (place: number) => Record<string, number>;
+  channels?: (place: number) => Record<string, number | null>;
 }
 
 const summary = (sessionId: string, { type, laps, layoutId = 'layout' }: FakeSession) => ({
@@ -266,6 +266,74 @@ describe('the histograms of a stored session', () => {
     isDown = false;
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Try again' })));
     expect(await chart('Damper speed')).toBeDefined();
+  });
+});
+
+describe('the scatter charts of a stored session', () => {
+  beforeEach(() => vi.stubGlobal('innerWidth', 1920));
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('say what was not recorded, and what does not happen in the chosen part', async () => {
+    const channels = (place: number) => ({
+      accelerationLateral: 10,
+      brake: place < 0.2 ? 1 : 0,
+      ...Object.fromEntries(['Fl', 'Fr', 'Rl', 'Rr'].map((wheel) => [`wheelSpeed${wheel}`, 49])),
+    });
+    const requests = serve({ [HERE]: { ...SESSION, channels } });
+    await renderApp(`/sessions/${HERE}?tab=scatter&lap=1&part=0.60000-0.80000`);
+
+    const chart = async (name: string) => (await screen.findByRole('region', { name })).textContent;
+    expect(await chart('Slip when braking')).toContain('Not in this part');
+    expect(await chart('Slip when accelerating')).toContain('Calculated');
+    expect(await chart('Sideways G by steering')).toContain('Steering % of full lock');
+    expect(await chart('Downforce by speed')).toContain('Not recorded');
+    // The whole lap is driven with full throttle, but nothing says what the engine gives.
+    expect(await chart('Power by engine speed')).toContain('Not recorded');
+    const loaded = requests.filter((url) => url.includes('wheelSpeedFl'));
+    expect(loaded).toHaveLength(2);
+    expect(loaded[0]).not.toContain('tyreTemp');
+  });
+});
+
+describe('a scatter chart with a condition', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('does not say that a value was not recorded when the driver never met it', async () => {
+    const channels = () => ({ throttle: 0.6, engineRpm: 6000, engineTorqueNewtonMetres: 400 });
+    serve({ [HERE]: { ...SESSION, channels } });
+    await renderApp(`/sessions/${HERE}?tab=scatter&lap=1`);
+
+    const power = await screen.findByRole('region', { name: 'Power by engine speed' });
+    expect(power.textContent).toContain('Not on this lap');
+  });
+
+  it('says that only the lap never met it in this part', async () => {
+    const channels = (from: number) => (place: number) => ({
+      brake: place > from && place < from + 0.2 ? 1 : 0,
+      ...Object.fromEntries(['Fl', 'Fr', 'Rl', 'Rr'].map((wheel) => [`wheelSpeed${wheel}`, 49])),
+    });
+    serve({
+      [HERE]: { ...SESSION, channels: channels(0) },
+      [THERE]: { ...SESSION, channels: channels(0.6) },
+    });
+    const reference = `ref=1&refSession=${THERE}`;
+    await renderApp(`/sessions/${HERE}?tab=scatter&lap=1&${reference}&part=0.60000-0.80000`);
+
+    const slip = await screen.findByRole('region', { name: 'Slip when braking' });
+    expect(slip.textContent).toContain('Speed km/h');
+    expect(slip.textContent).toContain('FLNot in this part');
+  });
+
+  it('says that it was not recorded when nobody knows about the condition', async () => {
+    const channels = () => ({ engineRpm: 6000, engineTorqueNewtonMetres: 400, throttle: null });
+    serve({ [HERE]: { ...SESSION, channels } });
+    await renderApp(`/sessions/${HERE}?tab=scatter&lap=1`);
+
+    const power = await screen.findByRole('region', { name: 'Power by engine speed' });
+    expect(power.textContent).toContain('Not recorded');
   });
 });
 

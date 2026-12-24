@@ -2,7 +2,8 @@ import { useCallback, useMemo, type ReactNode } from 'react';
 import { CompareView } from '../compare/CompareView';
 import type { CompareChange, CompareSearch } from '../compare/comparison';
 import { CornerView } from '../compare/CornerView';
-import { histogramCharts, HistogramView } from '../compare/HistogramView';
+import { sampledCharts } from '../compare/sampledCharts';
+import { SampledView } from '../compare/SampledView';
 import type { StoredSessionData } from '../compare/storedSession';
 import { useComparedLaps, type ComparedLaps } from '../compare/useComparedLaps';
 import type { CarTiming } from '../history/contracts';
@@ -41,15 +42,21 @@ interface SessionViewProps extends StoredSessionData {
 const LAPS_TAB: ReadyTab = { id: 'laps', name: 'Laps', pane: { chart: 'laps' } };
 const CORNERS_TAB: ReadyTab = { id: 'corners', name: 'Corners', pane: { chart: 'corners' } };
 const HISTOGRAMS = 'histograms';
+const SCATTER = 'scatter';
 
 /** The tabs that come with the dashboard, for a race or for anything else. */
 function readyTabs({ laps, stored }: SimDefinition, isRace: boolean): readonly ReadyTab[] {
-  const { charts, pane } = laps.distributions;
+  const { distributions, relations } = laps;
 
   return [
     LAPS_TAB,
     CORNERS_TAB,
-    ...(charts.length === 0 ? [] : [{ id: HISTOGRAMS, name: 'Histograms', pane }]),
+    ...(distributions.charts.length === 0
+      ? []
+      : [{ id: HISTOGRAMS, name: 'Histograms', pane: distributions.pane }]),
+    ...(relations.charts.length === 0
+      ? []
+      : [{ id: SCATTER, name: 'Scatter', pane: relations.pane }]),
     ...(isRace ? [RACE_TAB] : []),
     PACE_TAB,
     ...stored.tabs,
@@ -66,7 +73,7 @@ export function SessionView(props: SessionViewProps) {
     () =>
       leastOf(
         new Map(
-          [...STORED_CHARTS, ...histogramCharts(sim), ...sim.stored.charts].map((chart) => [
+          [...STORED_CHARTS, ...sampledCharts(sim), ...sim.stored.charts].map((chart) => [
             chart.id,
             chart,
           ]),
@@ -77,8 +84,8 @@ export function SessionView(props: SessionViewProps) {
   const stacked = useStacked(layout, least);
   const ofSim = sim.stored.tabs.some(({ id }) => id === layout.tab.id);
   const corners = layout.tab.id === CORNERS_TAB.id;
-  const histograms = layout.tab.id === HISTOGRAMS;
-  const comparing = corners || histograms || layout.tab.id === LAPS_TAB.id;
+  const sampled = [HISTOGRAMS, SCATTER].includes(layout.tab.id);
+  const comparing = corners || sampled || layout.tab.id === LAPS_TAB.id;
   const { cars, retry } = useStoredTiming(session.sessionId, !comparing && !ofSim);
 
   const lap = chosenLap(sampledLapNumbers, laps, search.lap);
@@ -118,7 +125,7 @@ export function SessionView(props: SessionViewProps) {
         .join(', ')}
       guide={comparing ? 'compare' : ofSim ? 'stored-car' : 'stored-race'}
       links={sampledLapNumbers.length > 0 && <ReplayButton sessionId={session.sessionId} />}
-      fill={(!comparing || histograms) && !stacked}
+      fill={(!comparing || sampled) && !stacked}
       row={
         <TabRow layout={layout} canEdit={false}>
           {ofSim && lap !== null && <LapChooser laps={sampledLapNumbers} lap={lap} onLap={onLap} />}
@@ -139,15 +146,15 @@ export function SessionView(props: SessionViewProps) {
       {(comparing || ofSim) && lap === null ? (
         <p className="compare__state">No telemetry stored</p>
       ) : comparing ? (
-        <OwnLaps {...props} onlyCorners={histograms}>
+        <OwnLaps {...props} onlyCorners={sampled}>
           {(compared) =>
             corners ? (
               <CornerView
                 compared={compared}
                 onOpen={(change) => onSearch({ ...change, tab: LAPS_TAB.id })}
               />
-            ) : histograms ? (
-              <HistogramView
+            ) : sampled ? (
+              <SampledView
                 session={session}
                 compared={compared}
                 search={search}
@@ -156,10 +163,10 @@ export function SessionView(props: SessionViewProps) {
               >
                 <LayoutView
                   layout={layout}
-                  charts={chartsFor(histogramCharts(sim), null)}
+                  charts={chartsFor(sampledCharts(sim), null)}
                   stacked={stacked}
                 />
-              </HistogramView>
+              </SampledView>
             ) : (
               <CompareView
                 session={session}

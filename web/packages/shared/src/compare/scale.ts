@@ -22,6 +22,38 @@ export function scaleTicks(low: number, high: number, step: number): readonly nu
   return found.length > 1 || !(high > low) ? found : scaleTicks(low, high, step / 2);
 }
 
+/** As high as a number on a chart is. */
+const NUMBER_HEIGHT = 14;
+
+/**
+ * Where to write the numbers of these lines, so that none is over another or outside the chart. Null
+ * for those without room. They are below their lines, unless only one could be.
+ */
+export function placeNumbers(lines: readonly number[], height: number): readonly (number | null)[] {
+  const placed = lines.map((): number | null => null);
+  const place = (side: number) =>
+    lines.forEach((line, i) => {
+      const at = line + side * (NUMBER_HEIGHT / 2 + 1);
+      const isFree = placed.every(
+        (other) => other === null || Math.abs(other - at) >= NUMBER_HEIGHT,
+      );
+      if (
+        placed[i] === null &&
+        isFree &&
+        Math.abs(at - height / 2) <= (height - NUMBER_HEIGHT) / 2
+      ) {
+        placed[i] = at;
+      }
+    });
+
+  place(1);
+  if (placed.filter((at) => at !== null).length < 2) {
+    place(-1);
+  }
+
+  return placed;
+}
+
 /** The lowest and highest value, over one or more series. Null when there are none. */
 export function extent(
   series: readonly ArrayLike<number>[],

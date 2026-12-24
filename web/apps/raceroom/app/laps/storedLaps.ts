@@ -8,6 +8,7 @@ import type { RaceRoomSample } from '../telemetry/channels.gen';
 import { positionTime } from '../telemetry/positionClock';
 import { column } from './column';
 import { distributionsOf } from './distributions';
+import { relationsOf } from './relations';
 import { traceSets } from './traceSets';
 
 type ChannelName = keyof RaceRoomSample;
@@ -248,6 +249,7 @@ export const STORED_LAPS: SimLaps = {
   rows: ROWS,
   ...TRACES,
   distributions: distributionsOf(TRACES.singles, readerOfRow),
+  relations: relationsOf(ROWS, readerOfRow),
 
   recent: { name: 'Pedals', rows: ['brake', 'throttle'] },
 

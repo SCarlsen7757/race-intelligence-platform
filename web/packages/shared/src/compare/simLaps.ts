@@ -123,6 +123,35 @@ export interface Distribution {
   readonly about?: string;
 }
 
+/** One value against another, sample by sample. */
+export interface Relation {
+  /** Layouts are saved with it, so it never changes. */
+  readonly id: string;
+  readonly name: string;
+  /** The names and scales of the axes. */
+  readonly x: RelationAxis;
+  readonly y: RelationAxis;
+  /** One, or one for each wheel or end of the car. They are drawn to the same scale. */
+  readonly plots: readonly {
+    readonly name: string;
+    /** Series from the reader. */
+    readonly x: string;
+    readonly y: string;
+  }[];
+  readonly reader: TraceReader;
+  /** Only the samples where this series is above a value, such as while a pedal is pressed. */
+  readonly when?: { readonly series: string; readonly above: number };
+  /**
+   * What the line of each lap is: the middle value along the way, or how far it reaches from zero in
+   * every direction. For the latter both axes have the same scale.
+   */
+  readonly line: 'middle' | 'reach';
+  /** For the guide. */
+  readonly about: string;
+}
+
+export type RelationAxis = Pick<TraceRow, 'name' | 'unit' | 'range'>;
+
 /** What an app tells the shared code about the laps of its simulator. */
 export interface SimLaps extends TraceReader {
   /** The rows that every lap has, stored or live. */
@@ -136,6 +165,10 @@ export interface SimLaps extends TraceReader {
   readonly distributions: {
     readonly charts: readonly Distribution[];
     /** The ready-made tab with some of them. */
+    readonly pane: Pane;
+  };
+  readonly relations: {
+    readonly charts: readonly Relation[];
     readonly pane: Pane;
   };
   readonly measures: readonly LapMeasure[];

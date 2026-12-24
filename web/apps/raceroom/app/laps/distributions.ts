@@ -4,6 +4,7 @@ import type {
   TraceReader,
   TraceSet,
 } from '@race-intelligence/shared/compare/simLaps.ts';
+import { column } from './panes';
 
 /** Slower than this the driver and the road move the car, and faster the bumps and the kerbs do. */
 const FAST_DAMPER = 50;
@@ -29,31 +30,14 @@ export function distributionsOf(
     pane: {
       split: 'row',
       parts: [
-        column('suspensionSpeed', 'rideHeight'),
-        column('tyreLoadNewtons', 'camber'),
-        {
-          size: 1 / 3,
-          pane: {
-            split: 'column',
-            parts: [
-              { size: 0.5, pane: { chart: 'histogram-tyreTemperature' } },
-              { size: 0.25, pane: { chart: 'histogram-speed' } },
-              { size: 0.25, pane: { chart: 'histogram-engineSpeed' } },
-            ],
-          },
-        },
+        column(1 / 3, { 'histogram-suspensionSpeed': 0.5, 'histogram-rideHeight': 0.5 }),
+        column(1 / 3, { 'histogram-tyreLoadNewtons': 0.5, 'histogram-camber': 0.5 }),
+        column(1 / 3, {
+          'histogram-tyreTemperature': 0.5,
+          'histogram-speed': 0.25,
+          'histogram-engineSpeed': 0.25,
+        }),
       ],
     },
   };
 }
-
-const column = (...charts: readonly string[]) => ({
-  size: 1 / 3,
-  pane: {
-    split: 'column' as const,
-    parts: charts.map((chart) => ({
-      size: 1 / charts.length,
-      pane: { chart: `histogram-${chart}` },
-    })),
-  },
-});
