@@ -8,10 +8,10 @@ public sealed class CircuitRepository(RaceRoomDbContext db) : ICircuitReader
     private const int Parts = 20;
 
     /// <summary>
-    /// How many samples a part has to have. The lap counter can change a few samples late, and those are
-    /// from the lap beside this one.
+    /// How many samples a part has to have. The lap counter can change some samples late, about five have been
+    /// seen, and those are from the lap beside this one. A part takes seconds, so a whole lap has far more.
     /// </summary>
-    private const int LeastInPart = 5;
+    private const int LeastInPart = 15;
 
     public async Task<DrivenLap?> FindLapWithPositionsAsync(Guid sessionId, int mostSamples, CancellationToken ct)
     {

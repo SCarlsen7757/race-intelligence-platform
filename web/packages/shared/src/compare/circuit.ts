@@ -27,13 +27,24 @@ const ROOM = 0.1;
 export const THIN = 5;
 export const THICK = 9;
 
+/** A place without one of its two values is not known at all. */
+function known({ x, y }: Outline): Outline {
+  const isKnown = (at: number) => !Number.isNaN(x[at]! + y[at]!);
+
+  return {
+    x: x.map((value, at) => (isKnown(at) ? value : Number.NaN)),
+    y: y.map((value, at) => (isKnown(at) ? value : Number.NaN)),
+  };
+}
+
 /** Puts a circuit in the middle of a space, as large as it can be, with north up. */
 export function placedIn(
-  { x, y }: Outline,
+  outline: Outline,
   width: number,
   height: number,
   room: number,
 ): Outline | null {
+  const { x, y } = known(outline);
   const [across, up] = [extent([x], 0, x.length - 1), extent([y], 0, y.length - 1)];
   if (across === null || up === null || width <= 2 * room || height <= 2 * room) {
     return null;
@@ -45,19 +56,15 @@ export function placedIn(
   );
   const middle = ([from, to]: readonly [number, number]) => (from + to) / 2;
 
-  // A place without one of them is not known at all.
-  const isKnown = (at: number) => !Number.isNaN(x[at]! + y[at]!);
-
   return {
-    x: x.map((value, at) =>
-      isKnown(at) ? width / 2 + (value - middle(across)) * scale : Number.NaN,
-    ),
-    y: y.map((value, at) => (isKnown(at) ? height / 2 - (value - middle(up)) * scale : Number.NaN)),
+    x: x.map((value) => width / 2 + (value - middle(across)) * scale),
+    y: y.map((value) => height / 2 - (value - middle(up)) * scale),
   };
 }
 
 /** How wide a circuit is for its height, with some room around it for the numbers. */
-export function shapeOf({ x, y }: Outline): number | null {
+export function shapeOf(outline: Outline): number | null {
+  const { x, y } = known(outline);
   const [across, up] = [extent([x], 0, x.length - 1), extent([y], 0, y.length - 1)];
   if (across === null || up === null) {
     return null;
