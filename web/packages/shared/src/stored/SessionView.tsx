@@ -14,7 +14,7 @@ import { ReplayButton } from '../replay/ReplayButton';
 import { trackLabel } from '../sessions/trackLabel';
 import { sessionTypeName, useSim } from '../sim/sim';
 import { Page } from '../ui/Page';
-import { PACE_TAB, RACE_TAB, STORED_CHARTS } from './charts';
+import { NOT_SAVED, PACE_TAB, RACE_TAB, STORED_CHARTS } from './charts';
 import { ownTiming, raceReport } from './raceReport';
 import { StoredRaceContext, type StoredRace } from './session';
 import { useStoredTiming } from './useStoredTiming';
@@ -100,6 +100,9 @@ export function SessionView(props: SessionViewProps) {
         ) : (
           <CompareView {...props} />
         )
+      ) : race?.timing === false && layout.tab.id === RACE_TAB.id ? (
+        // Once, and not in every pane.
+        <p className="race__state">{NOT_SAVED}</p>
       ) : race !== null ? (
         <StoredRaceContext value={race}>
           <LayoutView layout={layout} charts={chartsFor(STORED_CHARTS, race)} stacked={stacked} />

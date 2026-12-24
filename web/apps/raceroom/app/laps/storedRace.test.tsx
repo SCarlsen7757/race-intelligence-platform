@@ -148,6 +148,11 @@ describe('a stored race', () => {
       ['2', '1:33.000', 'Not valid'],
     ]);
     expect(chart('Best sectors').getByText('The other cars were not saved')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Race' }));
+    // Once for the whole tab.
+    expect(await screen.findByText('The other cars were not saved')).toBeDefined();
+    expect(screen.queryByRole('region', { name: 'Result' })).toBeNull();
   });
 
   it('has no Race tab for a session that is not one', async () => {

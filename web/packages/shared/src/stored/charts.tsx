@@ -11,9 +11,10 @@ import { useStoredRace, type StoredRace } from './session';
 import { Stints } from './Stints';
 
 const NO_LAPS = 'No laps';
+export const NOT_SAVED = 'The other cars were not saved';
 
 const inRace = ({ isRace, timing }: StoredRace) =>
-  !isRace ? 'Only in a race' : timing ? null : 'The other cars were not saved';
+  !isRace ? 'Only in a race' : timing ? null : NOT_SAVED;
 
 function Positions() {
   const { cars, names, driver } = useStoredRace();
@@ -143,7 +144,7 @@ export const STORED_CHARTS: readonly Chart<StoredRace>[] = [
     least: { width: 360, height: 120 },
     about: 'The best sectors of everybody, and the lap they would make together.',
     Terms: SectorTerms,
-    missing: ({ timing }) => (timing ? null : 'The other cars were not saved'),
+    missing: ({ timing }) => (timing ? null : NOT_SAVED),
     Component: BestSectors,
   },
 ];
