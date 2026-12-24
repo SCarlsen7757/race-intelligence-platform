@@ -160,6 +160,10 @@ describe('how fast something changes', () => {
     ]);
   });
 
+  it('is known when there are ten samples a second', () => {
+    expect([...slope([0, 1, 2], [32, 32.1, 32.2], 0)].some(Number.isNaN)).toBe(false);
+  });
+
   it('is not known of one sample alone, or when the clock stands still', () => {
     expect([...slope([1], [0], 0.1)]).toEqual([Number.NaN]);
     expect([...slope([1, 2], [5, 5], 0.1)]).toEqual([Number.NaN, Number.NaN]);
