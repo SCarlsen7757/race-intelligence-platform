@@ -264,6 +264,36 @@ JsonElement.Parse(frame.Payload.Span).GetProperty("trackPositionFraction").GetDo
     }
 
     [Fact]
+    public async Task Who_is_not_in_the_timing_has_their_own_car_while_they_record()
+    {
+        var player = Play(Recorded.Playing(
+            20, timing: true, (Recorded.Stored(), 0, 20), (Recorded.Stored(entry: 3, Third), 5, 10)));
+
+        await RunAsync(player, 4);
+        Cars().ShouldBe([1, 2]);
+        await RunAsync(player, 4);
+        Cars().ShouldBe([1, 2, 3]);
+        await RunAsync(player, 4);
+        Cars().ShouldBe([1, 2]);
+
+        IEnumerable<int?> Cars() => SentByFirst.Standings[^1].Drivers.Select(car => car.SlotId);
+    }
+
+    [Fact]
+    public async Task Without_timing_a_driver_who_came_back_is_there_once()
+    {
+        var player = Play(Recorded.Playing(
+            20, timing: false, (Recorded.Stored(), 0, 10), (Recorded.Stored(id: Third), 11, 20)));
+
+        while (await RunAsync(player, 0.1))
+        {
+        }
+
+        _all.Values.SelectMany(sent => sent.Standings).ShouldAllBe(standings => standings.Drivers.Count == 1);
+        _all[Third].Standings.ShouldNotBeEmpty();
+    }
+
+    [Fact]
     public async Task Without_timing_the_cars_of_everybody_who_recorded_are_shown_together()
     {
         var player = Play(Recorded.Playing(

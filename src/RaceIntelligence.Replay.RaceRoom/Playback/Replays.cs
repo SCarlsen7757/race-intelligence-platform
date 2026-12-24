@@ -52,7 +52,7 @@ internal sealed partial class Replays(
             }
 
             var playing = _replays.Values.Where(replay => replay.IsPlaying).ToList();
-            if (playing.Find(replay => replay.SessionId == session.SessionId) is { } same)
+            if (playing.Find(replay => replay.SessionId == session.SessionId && replay.Recordings == session.Recordings.Count) is { } same)
             {
                 same.Watched();
                 return same;
@@ -81,7 +81,7 @@ internal sealed partial class Replays(
 
             var cars = await scope.ServiceProvider.GetRequiredService<ITimingReader>()
                 .ListCarsAsync(session.SessionId, ct).ConfigureAwait(false);
-            var replay = new RunningReplay(session.SessionId, new Playhead(first, clock), first, last, clock);
+            var replay = new RunningReplay(session.SessionId, session.Recordings.Count, new Playhead(first, clock), first, last, clock);
             _replays[replay.Id] = replay;
             replay.Running = Task.Run(
                 () => RunAsync(replay, new RecordedSession(session, cars, recorded, Samples, Timing(session.SessionId))),

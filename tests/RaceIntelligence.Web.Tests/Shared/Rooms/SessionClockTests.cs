@@ -80,6 +80,11 @@ public class SessionClockTests
         See(Yours, at: 3, gameTime: 14);
         clock.Seconds.ShouldBe(4);
 
+        // One that was on its way for longer than that of the other.
+        See(Mine, at: 3.1, gameTime: 13);
+        See(Mine, at: 3.2, gameTime: 15);
+        clock.Seconds.ShouldBe(5);
+
         void See(Guid recording, double at, double gameTime) => clock.Advance(
             new SessionStandings
             {

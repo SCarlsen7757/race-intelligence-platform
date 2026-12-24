@@ -2,7 +2,7 @@ namespace RaceIntelligence.Replay.RaceRoom.Playback;
 
 /// <summary>One replay, as those who watch it see it.</summary>
 internal sealed class RunningReplay(
-    Guid sessionId, Playhead playhead, DateTimeOffset first, DateTimeOffset last, TimeProvider clock)
+    Guid sessionId, int recordings, Playhead playhead, DateTimeOffset first, DateTimeOffset last, TimeProvider clock)
 {
     private long _lastWatched = clock.GetUtcNow().UtcTicks;
     private volatile ReplayState _outcome;
@@ -10,6 +10,9 @@ internal sealed class RunningReplay(
     /// <summary>Also the id of its room in the hub.</summary>
     public Guid Id { get; } = Guid.NewGuid();
     public Guid SessionId { get; } = sessionId;
+
+    /// <summary>How many the session had when this began. It can get more, which are not in this replay.</summary>
+    public int Recordings { get; } = recordings;
     public Playhead Playhead { get; } = playhead;
     public Task Running { get; set; } = Task.CompletedTask;
     public DateTimeOffset EndedAt { get; private set; }

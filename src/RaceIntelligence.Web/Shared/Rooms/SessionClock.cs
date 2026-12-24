@@ -44,6 +44,10 @@ internal sealed class SessionClock(bool sharedTime = false)
         var passed = (receivedAtUtc - _lastAtUtc).TotalSeconds;
         switch (GameStep(standings))
         {
+            case < 0 when sharedTime:
+                // Only late. What it says has been counted already.
+                return;
+
             case null:
                 Seconds += _last is null ? 0 : passed;
                 break;

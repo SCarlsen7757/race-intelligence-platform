@@ -50,6 +50,18 @@ public sealed class StartReplayTests
     }
 
     [Fact]
+    public async Task Somebody_who_joined_the_stored_session_meanwhile_is_in_a_new_replay()
+    {
+        await using var app = new ReplayApp { IsAlone = true };
+        var (_, alone) = await app.StartAsync(ReplayApp.Together.First);
+
+        app.IsAlone = false;
+        var (_, together) = await app.StartAsync(ReplayApp.Together.First);
+
+        together.GetProperty("replayId").GetGuid().ShouldNotBe(alone.GetProperty("replayId").GetGuid());
+    }
+
+    [Fact]
     public async Task What_is_not_there_cannot_be_played()
     {
         await using var app = new ReplayApp();

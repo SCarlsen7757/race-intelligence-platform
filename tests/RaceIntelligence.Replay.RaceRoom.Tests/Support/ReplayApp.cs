@@ -21,6 +21,9 @@ public sealed class ReplayApp(string key = "key") : WebApplicationFactory<Progra
     /// <summary>Two recordings of one session, by two drivers.</summary>
     public static readonly (Guid First, Guid Second) Together = (Guid.NewGuid(), Guid.NewGuid());
 
+    /// <summary>The second has not joined yet.</summary>
+    public bool IsAlone { get; set; }
+
     public async Task<(int Status, JsonElement Body)> SendAsync(HttpMethod method, string path, object? body = null)
     {
         var ct = TestContext.Current.CancellationToken;
@@ -38,17 +41,19 @@ public sealed class ReplayApp(string key = "key") : WebApplicationFactory<Progra
         .UseSetting("Replay:Key", key)
         .UseSetting("Replay:HubUrl", "http://localhost:1/")
         .ConfigureTestServices(services => services
-            .AddScoped<ISessionReader, Sessions>()
+            .AddScoped<ISessionReader>(_ => new Sessions(this))
             .AddScoped<IRecordingReader, Laps>()
             .AddScoped<ITimingReader, Timing>()
             .AddScoped<IPlaybackReader, Telemetry>());
 
-    private sealed class Sessions : ISessionReader
+    private sealed class Sessions(ReplayApp app) : ISessionReader
     {
         public Task<StoredSession?> FindAsync(Guid id, CancellationToken ct) => Task.FromResult(
             id == Missing ? null
                 : id == Together.First || id == Together.Second
-                    ? Recorded.Session(Recorded.Stored(1, Together.First), Recorded.Stored(2, Together.Second, clockAhead: 5)) with { SessionId = Together.First }
+                    ? Recorded.Session(app.IsAlone
+                        ? [Recorded.Stored(1, Together.First)]
+                        : [Recorded.Stored(1, Together.First), Recorded.Stored(2, Together.Second, clockAhead: 5)]) with { SessionId = Together.First }
                     : Recorded.Session(Recorded.Stored(1, id)) with { SessionId = id });
 
         public Task<IReadOnlyList<StoredSession>> ListAsync(int limit, SessionCursor? before, Guid? layoutId, CancellationToken ct) =>

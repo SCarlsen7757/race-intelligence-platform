@@ -71,15 +71,20 @@ internal sealed class RecordedSession
         : null;
 
     /// <param name="time">In the time of the session.</param>
-    /// <param name="present">Whose own cars are shown when the timing is not known.</param>
-    public SessionStandings? StandingsAt(DateTimeOffset time, IReadOnlyList<Recording> present)
+    /// <param name="driving">Who is recording. Their own cars are shown when the timing does not have them.</param>
+    public SessionStandings? StandingsAt(DateTimeOffset time, IReadOnlyList<Recording> driving)
     {
+        var own = driving.Select(recording => recording.OwnCarAt(time)).OfType<SessionStandings>().ToList();
         if (_timing.Current is { } snapshot && time - snapshot.CapturedAtUtc <= TimingLasts)
         {
-            return StoredTiming.At(present[0].Session.RecordingId, _cars, snapshot, _timing.Next, time);
+            var timed = StoredTiming.At(Recordings[0].Session.RecordingId, _cars, snapshot, _timing.Next, time);
+            var known = timed.Drivers.Select(driver => driver.SlotId).ToHashSet();
+            return timed with
+            {
+                Drivers = [.. timed.Drivers, .. own.SelectMany(standings => standings.Drivers).Where(driver => !known.Contains(driver.SlotId))],
+            };
         }
 
-        var own = present.Select(recording => recording.OwnCarAt(time)).OfType<SessionStandings>().ToList();
         return own.Count == 0 ? null : own[0] with
         {
             // Every computer has a game clock of its own.

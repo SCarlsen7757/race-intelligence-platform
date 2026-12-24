@@ -173,7 +173,8 @@ internal sealed class Player
     private void SendStandings(DateTimeOffset position, CancellationToken ct)
     {
         var present = _senders.Where(sender => sender.Present).ToList();
-        if (_session.StandingsAt(position, [.. present.Select(sender => sender.Recording)]) is not { } standings)
+        var driving = present.Where(sender => sender.DoneAt is null).Select(sender => sender.Recording);
+        if (_session.StandingsAt(position, [.. driving]) is not { } standings)
         {
             return;
         }
