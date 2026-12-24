@@ -53,6 +53,10 @@
     <Project Path="tests/RaceIntelligence.Persistence.RaceRoom.Tests/RaceIntelligence.Persistence.RaceRoom.Tests.csproj" />
     <Project Path="tests/RaceIntelligence.RaceRoom.Channels.Tests/RaceIntelligence.RaceRoom.Channels.Tests.csproj" />
     <Project Path="tests/RaceIntelligence.Read.Api.Tests/RaceIntelligence.Read.Api.Tests.csproj" />
+    <Project Path="tests/RaceIntelligence.Simulator.RaceRoom.Tests/RaceIntelligence.Simulator.RaceRoom.Tests.csproj" />
     <Project Path="tests/RaceIntelligence.Web.Tests/RaceIntelligence.Web.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tools/">
+    <Project Path="tools/RaceIntelligence.Simulator.RaceRoom/RaceIntelligence.Simulator.RaceRoom.csproj" />
   </Folder>
 </Solution>

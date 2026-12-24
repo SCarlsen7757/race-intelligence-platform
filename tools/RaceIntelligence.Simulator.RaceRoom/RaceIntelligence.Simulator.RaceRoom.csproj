@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <!-- For development only: a race that nobody drives, through the real collector. It is never shipped. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\RaceIntelligence.Collector.RaceRoom\RaceIntelligence.Collector.RaceRoom.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="RaceIntelligence.Simulator.RaceRoom.Tests" />
+  </ItemGroup>
+
+</Project>
