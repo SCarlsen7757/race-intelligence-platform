@@ -85,6 +85,46 @@ describe('a stored car', () => {
     expect(used.get(4)).toBeCloseTo(2);
   });
 
+  it('leaves out a lap that was filled up little by little, and one that was not seen from the line', () => {
+    const slowly = (at: number) => ({
+      fuelLeft: 40 - 2 * at + (at < 3.2 ? 0 : 4 * (Math.min(at, 3.4) - 3.2)),
+    });
+    expect([...fuelByLap(drivenOf(trend(slowly))).keys()]).toEqual([1, 2, 4, 5]);
+
+    const late = (at: number) => (at < 1.09 ? { trackPositionFraction: null } : {});
+    expect([...fuelByLap(drivenOf(trend(late))).keys()]).toEqual([2, 3, 5]);
+  });
+
+  it('is still on the lap when it is on the line at the end of it', () => {
+    const samples = drivenOf(
+      trend((at) =>
+        at >= 3 && at < 4
+          ? { trackPositionFraction: null }
+          : at > 2.97 && at < 3
+            ? { trackPositionFraction: 1 }
+            : {},
+      ),
+    );
+    const at = (lap: number) => {
+      const now = upTo(samples, lap);
+      return now.channels.fuelLeft[now.count - 1];
+    };
+
+    expect(at(2)).toBeCloseTo(26.05);
+    expect(at(3)).toBeNaN();
+  });
+
+  it('has no numbers for the only lap when little of it was driven', () => {
+    const samples = drivenOf(
+      trend((at) => (at > 1.2 ? { trackPositionFraction: null } : { brakeTempFl: 90 })),
+    );
+    const windows = [{ corner: 0, brakeColdCelsius: 275 }];
+
+    expect(
+      BRAKE_TEMPERATURE.read('Fl', 0, { samples, windows, finish: null, lap: 1 }),
+    ).toMatchObject({ now: '\u2014', state: null });
+  });
+
   it('does not count what a lap that is missing took', () => {
     const used = fuelByLap(drivenOf(trend(), [1, 3, 4, 5, 6]));
 
@@ -141,6 +181,17 @@ describe('the stints of a stored car', () => {
       fuelPerLap: null,
       wearPerLap: [null, null, null, null],
     });
+  });
+
+  it('are only on laps that the page knows of', () => {
+    const before = (at: number) => ({
+      tyreWearFl: at < 3.95 ? 0.02 * (at - 1) : 0,
+      tyreWearRr: null,
+      fuelLeft: null,
+    });
+    const stints = stintsOf(drivenOf(trend(before), [1, 2, 3]), LAPS);
+
+    expect(stints.map(({ from, to }) => [from, to])).toEqual([[1, 3]]);
   });
 
   it('measures wear only where it was reported', () => {

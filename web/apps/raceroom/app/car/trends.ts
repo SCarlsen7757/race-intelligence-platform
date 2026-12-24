@@ -24,6 +24,10 @@ export function rangeOf(
     ({ values, count = values.length }) => extent([values], 0, count - 1) ?? [],
   );
   const all = [...ends, ...always, ...others.filter((value) => value != null)];
+  if (all.length === 0) {
+    return [0, least];
+  }
+
   const [low, high] = [Math.min(...all), Math.max(...all)];
   const more = Math.max((high - low) * ROOM, (least - (high - low)) / 2);
   const [bottom, top] = [Math.max(within[0], low - more), Math.min(within[1], high + more)];

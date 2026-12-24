@@ -101,11 +101,12 @@ export const NOTHING: CarSamples = {
 
 /** So close to the line, the lap counter and the place do not change in the same sample. */
 const NEAR_LINE = 0.03;
+const LAST_OF_LAP = 1 - 1e-6;
 /** Further back than a car reverses, so it was moved. */
 const MOVED_BACK = 0.05;
 /** A tyre never gets this much less worn, and the tank never this much fuller, on the track. */
 const NEW_TYRE = 0.02;
-export const REFUELLED_LITERS = 1;
+const REFUELLED_LITERS = 1;
 
 const WEAR = CORNERS.map((corner) => `tyreWear${corner}` as const);
 const PRESSURE = CORNERS.map((corner) => `brakePressure${corner}` as const);
@@ -173,7 +174,8 @@ export class CarHistory {
       return;
     }
 
-    const lap = lapNumber + place;
+    // On the line itself it is still on this lap.
+    const lap = lapNumber + Math.min(place, LAST_OF_LAP);
     const last = this.laps.at(-1);
     const atLine = place < NEAR_LINE || place > 1 - NEAR_LINE;
     if (atLine && last !== undefined && (lap < last || lap > last + 0.5)) {
@@ -317,7 +319,7 @@ export function ofLaps(
   }
 
   const now = laps[count - 1] ?? 0;
-  if (isOver && driven.size > 1 && now % 1 < ENOUGH_OF_LAP) {
+  if (isOver && now % 1 < ENOUGH_OF_LAP) {
     driven.delete(Math.floor(now));
   }
 

@@ -7,7 +7,6 @@ import {
   ENOUGH_OF_LAP,
   HIGHEST,
   lastKnown,
-  REFUELLED_LITERS,
   type CarSamples,
 } from './CarHistory';
 
@@ -78,8 +77,8 @@ export function windowsOn(
   );
 }
 
-/** At the start of a recording, no further than this into the lap, it counts as a whole one. */
-const FROM_THE_LINE = 0.1;
+/** No further than this into its first lap, a recording has nearly all of it. */
+const FROM_THE_LINE = 0.03;
 
 /**
  * What every whole lap took from the tank. Only those that were seen from line to line, and on which
@@ -94,7 +93,8 @@ export function fuelByLap({ laps, count, channels }: CarSamples): ReadonlyMap<nu
   for (let i = 0; i < count - 1; i++) {
     const [at, next] = [laps[i]!, laps[i + 1]!];
     const [left, after] = [fuel[i]!, fuel[i + 1]!];
-    if (after > left + REFUELLED_LITERS) {
+    // However little at a time, it never gets more on the track.
+    if (after > left) {
       before = Number.NaN;
     }
 
@@ -146,9 +146,7 @@ export function stintsOf(samples: CarSamples, laps: readonly StoredLap[]): reado
     const isLast = i === starts.length - 1;
     const end = isLast ? count : starts[i + 1]!;
     const from = firstLap(i);
-    const to = isLast
-      ? Math.max(from, Math.floor(lapOf(count - 1) - ENOUGH_OF_LAP))
-      : firstLap(i + 1) - 1;
+    const to = isLast ? Math.floor(lapOf(count - 1) - ENOUGH_OF_LAP) : firstLap(i + 1) - 1;
     if (end <= start || to < from) {
       return [];
     }
