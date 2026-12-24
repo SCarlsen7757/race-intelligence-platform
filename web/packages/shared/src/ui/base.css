@@ -22,7 +22,7 @@ body {
  * What every heading, table and field looks like. A page's own rules only say how it differs, and always
  * win over these.
  */
-:where(h1, h2, h3) {
+:where(:is(h1, h2, h3):not(.page--legacy *)) {
   margin: 0 0 4px;
   font-size: var(--title);
   font-weight: 650;
@@ -39,7 +39,7 @@ body {
   cursor: pointer;
 }
 
-:where(input:not([type='checkbox']), select) {
+:where(:is(input:not([type='checkbox']), select):not(.page--legacy *)) {
   min-height: var(--control);
   padding: 5px 8px;
   border: 1px solid var(--muted);
@@ -51,7 +51,7 @@ body {
 
 /* Any smaller, and a phone zooms in on the field. */
 @media (width < 760px) {
-  :where(input, select) {
+  :where(:is(input, select):not(.page--legacy *)) {
     font-size: var(--title);
   }
 }
