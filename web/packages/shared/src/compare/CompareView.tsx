@@ -1,14 +1,11 @@
 import { useCallback, useMemo, useState } from 'react';
+import type { StoredSession } from '../history/contracts';
 import type { Loss } from '../lap/losses';
 import { sessionTypeName, useSim } from '../sim/sim';
 import {
   around,
-  defaultLap,
-  defaultReference,
   disagreement,
-  fastestLap,
   findLosses,
-  lapEntries,
   readPart,
   writePart,
   type CompareChange,
@@ -20,26 +17,23 @@ import { LapPicker } from './LapPicker';
 import { LapTable } from './LapTable';
 import { timeLost } from './lapTrace';
 import { LossList, Measures } from './Measures';
-import type { StoredSessionData } from './storedSession';
 import type { LapTrace, SimLaps } from './simLaps';
-import { createTrack, type Track } from './track';
+import type { Track } from './track';
 import { TraceStack } from './TraceStack';
-import { useLapTraces } from './useLapTraces';
-import { useOtherSessions, useReferenceSession } from './useOtherSessions';
+import type { ComparedLaps } from './useComparedLaps';
+import { useOtherSessions } from './useOtherSessions';
 import { SetPicker } from './SetPicker';
 import { findSet, useTraceSet } from './useTraceSet';
 
-interface CompareViewProps extends StoredSessionData {
+interface CompareViewProps {
+  session: StoredSession;
+  compared: ComparedLaps;
   search: CompareSearch;
   /** Changes the address, so that a link shows what is on screen. What is undefined is taken out. */
   onSearch: (change: CompareChange) => void;
 }
 
-const NO_LAPS: readonly number[] = [];
 const NO_LOSSES: readonly Loss[] = [];
-
-const lapWithNumber = (laps: readonly LapEntry[], number: number | undefined): LapEntry | null =>
-  laps.find((lap) => lap.recorded && lap.number === number) ?? null;
 
 /** Where the lap lost and won time. */
 function useDifference(
@@ -63,51 +57,10 @@ function useDifference(
 }
 
 /** Any two laps on top of each other, and where the time between them went. */
-export function CompareView({
-  session,
-  laps,
-  sampledLapNumbers,
-  search,
-  onSearch,
-}: CompareViewProps) {
+export function CompareView({ session, compared, search, onSearch }: CompareViewProps) {
   const sim = useSim();
-  const track = useMemo(
-    () => createTrack(session.layoutLengthMeters),
-    [session.layoutLengthMeters],
-  );
-  const entries = useMemo(() => lapEntries(laps, sampledLapNumbers), [laps, sampledLapNumbers]);
-  const lap = lapWithNumber(entries, search.lap) ?? defaultLap(entries);
-
+  const { track, entries, lap, isOther, other, referenceLaps, reference, own, source } = compared;
   const otherSessions = useOtherSessions(session);
-  const isOther = search.refSession !== undefined && search.refSession !== session.sessionId;
-  const answer = useReferenceSession(isOther ? search.refSession : undefined, session.layoutId);
-  const other = answer === 'failed' ? null : answer;
-  const referenceLaps = !isOther ? entries : (other?.laps ?? []);
-  const chosen = lapWithNumber(referenceLaps, search.ref);
-  const reference = isOther
-    ? (chosen ?? fastestLap(referenceLaps.filter((entry) => entry.recorded)))
-    : chosen !== null && chosen !== lap
-      ? chosen
-      : defaultReference(entries, lap);
-
-  const own = useLapTraces({
-    sessionId: session.sessionId,
-    recorded: sampledLapNumbers,
-    sim: sim.laps,
-    track,
-    extent: 'every',
-    lap: lap?.number,
-    reference: isOther ? undefined : reference?.number,
-  });
-  const others = useLapTraces({
-    sessionId: other?.id ?? null,
-    recorded: other?.recorded ?? NO_LAPS,
-    sim: sim.laps,
-    track,
-    extent: 'wanted',
-    lap: reference?.number,
-  });
-  const source = isOther ? others : own;
   const trace = lap === null ? undefined : own.traces.get(lap.number);
   const referenceTrace = reference === null ? null : (source.traces.get(reference.number) ?? null);
 
@@ -176,7 +129,7 @@ export function CompareView({
     if (own.failed || source.failed) {
       return 'The laps could not be loaded.';
     }
-    if (answer === 'failed') {
+    if (compared.otherFailed) {
       return 'The session of the reference could not be loaded.';
     }
 
@@ -227,14 +180,7 @@ export function CompareView({
         {loading && <p>Loading laps…</p>}
         {problem !== null && <p>{problem}</p>}
         {(own.failed || source.failed) && (
-          <button
-            type="button"
-            className="button"
-            onClick={() => {
-              own.retry();
-              others.retry();
-            }}
-          >
+          <button type="button" className="button" onClick={compared.retry}>
             Try again
           </button>
         )}

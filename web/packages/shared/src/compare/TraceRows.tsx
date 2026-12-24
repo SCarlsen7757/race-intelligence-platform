@@ -12,7 +12,7 @@ export const tone = (seconds: number) => (seconds > 0 ? 'lost' : 'won');
 const text = (value: number | undefined, decimals: number): string =>
   value === undefined || Number.isNaN(value)
     ? 'No data'
-    : value.toFixed(decimals).replace('-', '\u2212');
+    : formatSigned(value, decimals).replace('+', '');
 
 function LostSoFar({ at, delta }: { at: number; delta: Float64Array }) {
   const seconds = delta[at]!;

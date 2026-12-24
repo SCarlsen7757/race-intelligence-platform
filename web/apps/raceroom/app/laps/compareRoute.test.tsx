@@ -23,7 +23,7 @@ interface FakeSession {
   sampled: readonly number[];
   layoutId?: string;
   /** What its samples have besides the usual. */
-  channels?: Record<string, number>;
+  channels?: (place: number) => Record<string, number>;
 }
 
 const summary = (sessionId: string, { type, laps, layoutId = 'layout' }: FakeSession) => ({
@@ -87,7 +87,7 @@ function serve(
         steering: 0,
         gear: 4,
         sector: 1,
-        ...session.channels,
+        ...session.channels?.(place),
       }));
       [status, body] =
         refusal === null
@@ -286,7 +286,7 @@ describe('comparing the laps of a stored session', () => {
   it('reads a set from the session each lap is from, and names only what neither has', async () => {
     const requests = serve({
       [HERE]: SESSION,
-      [THERE]: { ...SESSION, channels: { tyrePressureFl: 180 } },
+      [THERE]: { ...SESSION, channels: () => ({ tyrePressureFl: 180 }) },
     });
     await renderApp(`/sessions/${HERE}?refSession=${THERE}&traces=tyres`);
 
@@ -304,7 +304,7 @@ describe('comparing the laps of a stored session', () => {
 
   it('does not call anything missing before it has seen both laps', async () => {
     serve(
-      { [HERE]: SESSION, [THERE]: { ...SESSION, channels: { tyrePressureFl: 180 } } },
+      { [HERE]: SESSION, [THERE]: { ...SESSION, channels: () => ({ tyrePressureFl: 180 }) } },
       (_laps, channels, session) =>
         session === THERE && channels.includes('tyrePressureFl')
           ? { status: 503, detail: 'Down.' }
@@ -325,6 +325,86 @@ describe('comparing the laps of a stored session', () => {
 
     expect(await screen.findByText('Too many samples.')).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  describe('corner by corner', () => {
+    /** Brakes at a quarter and at 0.4 of the lap, so lap 3 loses its time in the second corner. */
+    const braking = (place: number) => ({
+      brake: (place > 0.25 && place < 0.3) || (place > 0.4 && place < 0.43) ? 1 : 0,
+    });
+    const table = () => screen.findByRole('table', { name: 'Corners' });
+
+    it('shows every lap against the best in each corner', async () => {
+      serve({ [HERE]: { ...SESSION, channels: braking } });
+      await renderApp(`/sessions/${HERE}?tab=corners`);
+
+      const rows = within(await table()).getAllByRole('row');
+      expect(rows.slice(1).map((row) => row.querySelector('th')!.textContent.trim())).toEqual([
+        'Line',
+        '1 470 m',
+        '2 770 m',
+        'Lap',
+      ]);
+      expect(screen.getByRole('button', { name: 'Lap 3, corner 2, +0.30' })).toBeDefined();
+      expect(screen.getByRole('button', { name: 'Lap 2, whole lap, Best' })).toBeDefined();
+    });
+
+    it('opens the lap there, against the one that was best', async () => {
+      const requests = serve({ [HERE]: { ...SESSION, channels: braking } });
+      const { router } = await renderApp(`/sessions/${HERE}?tab=corners&ref=1`);
+      await table();
+      const samples = () => requests.filter((url) => url.includes('channels='));
+      const before = samples().length;
+
+      await act(async () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Lap 3, corner 2, +0.30' })),
+      );
+
+      expect(router.state.location.search).toMatchObject({ tab: 'laps', lap: 3, ref: 2 });
+      expect(await marked()).toBe('770 to 2000 m');
+      const time = within(screen.getByRole('table', { name: / m$/ })).getAllByRole('row')[1]!;
+      expect(time.textContent).toContain('+0.300 s');
+      // The laps were there already.
+      expect(samples()).toHaveLength(before);
+    });
+
+    it('opens the best against the next best there, and a whole lap from end to end', async () => {
+      serve({ [HERE]: { ...SESSION, channels: braking } });
+      const { router } = await renderApp(`/sessions/${HERE}?tab=corners`);
+      await table();
+      await act(async () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Lap 2, corner 2, Best' })),
+      );
+      // Lap 3 loses 0.3 s there, and lap 1 twice that.
+      expect(router.state.location.search).toMatchObject({ lap: 2, ref: 3 });
+
+      await act(async () => fireEvent.click(screen.getByRole('link', { name: 'Corners' })));
+      await table();
+      await act(async () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Lap 3, whole lap, +0.30' })),
+      );
+      expect(router.state.location.search).toMatchObject({ lap: 3, ref: 2 });
+      expect(await marked()).toBe('0 to 2000 m');
+    });
+
+    it('moves between the numbers with the arrow keys', async () => {
+      serve({ [HERE]: { ...SESSION, channels: braking } });
+      await renderApp(`/sessions/${HERE}?tab=corners`);
+      await table();
+      const press = (key: string) => fireEvent.keyDown(document.activeElement as Element, { key });
+      const here = () => document.activeElement?.getAttribute('aria-label');
+
+      act(() => screen.getByRole('button', { name: /^Lap 1, line/ }).focus());
+      act(() => void press('ArrowRight'));
+      expect(here()).toMatch(/^Lap 2, line/);
+      act(() => void press('ArrowDown'));
+      expect(here()).toMatch(/^Lap 2, corner 1/);
+      act(() => void press('ArrowLeft'));
+      expect(here()).toMatch(/^Lap 1, corner 1/);
+      act(() => void press('ArrowLeft'));
+      expect(here()).toMatch(/line to corner 1/);
+      expect(document.querySelectorAll('.corners button[tabindex="0"]')).toHaveLength(1);
+    });
   });
 
   it('compares with a lap of another session on the same layout', async () => {

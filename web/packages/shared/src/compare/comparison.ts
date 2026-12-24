@@ -102,10 +102,11 @@ export function lapEntries(
 }
 
 /** Valid laps with a time, fastest first. */
-const ranked = (laps: readonly LapEntry[]): readonly LapEntry[] =>
+export const rankedLaps = (laps: readonly LapEntry[]): readonly LapEntry[] =>
   laps.filter((lap) => lap.valid && lap.timeMs !== null).sort((a, b) => a.timeMs! - b.timeMs!);
 
-export const fastestLap = (laps: readonly LapEntry[]): LapEntry | null => ranked(laps)[0] ?? null;
+export const fastestLap = (laps: readonly LapEntry[]): LapEntry | null =>
+  rankedLaps(laps)[0] ?? null;
 
 /**
  * The lap to open on: the latest valid one. A session without any still has to open on something.
@@ -126,7 +127,7 @@ export const defaultReference = (
   laps: readonly LapEntry[],
   lap: LapEntry | null,
 ): LapEntry | null =>
-  ranked(laps.filter((other) => other.recorded && other.number !== lap?.number))[0] ?? null;
+  rankedLaps(laps.filter((other) => other.recorded && other.number !== lap?.number))[0] ?? null;
 
 /** The places where the most time was lost, largest first. */
 export const findLosses = (
