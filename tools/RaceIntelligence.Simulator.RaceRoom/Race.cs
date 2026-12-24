@@ -7,7 +7,11 @@ internal sealed class RaceCar
 {
     public required int Slot { get; init; }
     public required string Name { get; init; }
-    public required string ClassId { get; init; }
+    public required CarClass Class { get; init; }
+    public required CarModel Model { get; init; }
+
+    /// <summary>What it could do.</summary>
+    public required IdealLap Ideal { get; init; }
 
     /// <summary>1 is as fast as the car can go.</summary>
     public required double Pace { get; init; }
@@ -61,7 +65,7 @@ internal sealed class RaceCar
 }
 
 /// <summary>
-/// A race of 30 cars in two classes, driven in small steps as its plan says. The same plan always gives
+/// A race of cars in up to three classes, driven in small steps as its plan says. The same plan always gives
 /// the same race. It knows nothing about who reports it.
 /// </summary>
 internal sealed class Race
@@ -90,13 +94,15 @@ internal sealed class Race
         [
             .. plan.Entries.Select(entry => new RaceCar
             {
-                Slot = entry.Slot,
+                Slot = entry.Car.Slot,
                 Name = entry.Name,
-                ClassId = entry.ClassId,
+                Class = entry.Car.Class,
+                Model = entry.Car.Model,
+                Ideal = _circuit.IdealLapOf(entry.Car.Model),
                 Pace = entry.Pace,
                 StopAfterLap = entry.StopAfterLap,
                 StopSeconds = entry.StopSeconds,
-                IsInvalid = lap => plan.IsInvalid(entry.Slot, lap),
+                IsInvalid = lap => plan.IsInvalid(entry.Car.Slot, lap),
                 Distance = -8 - entry.GridPlace * 8,
             }),
         ];
@@ -229,7 +235,7 @@ internal sealed class Race
         }
 
         var target = TargetSpeed(car);
-        var speed = Math.Min(target, car.Speed + (Circuit.EnginePull(car.Speed) - Circuit.Drag(car.Speed)) * Step);
+        var speed = Math.Min(target, car.Speed + (car.Model.EnginePull(car.Speed) - car.Model.Drag(car.Speed)) * Step);
         car.Acceleration = (speed - car.Speed) / Step;
         car.Speed = speed;
         var before = car.Distance;
@@ -292,7 +298,7 @@ internal sealed class Race
     {
         var lap = (int)Math.Floor(car.Distance / _circuit.Length);
         var place = car.Place * _circuit.Length;
-        var speed = _circuit.SpeedAt(place) * car.Pace * Form(car, lap, place);
+        var speed = car.Ideal.SpeedAt(place) * car.Pace * Form(car, lap, place);
         if (car.FinishedAt is not null)
         {
             return speed * 0.7;
@@ -352,13 +358,13 @@ internal sealed class Race
     private double Form(RaceCar car, int lap, double place)
     {
         var form = 1 - 0.0008 * car.LapsSinceStop;
-        for (var corner = 0; corner < _circuit.Apexes.Count; corner++)
+        for (var corner = 0; corner < car.Ideal.Apexes.Count; corner++)
         {
-            var away = Math.Abs(Math.IEEERemainder(place - _circuit.Apexes[corner], _circuit.Length));
+            var away = Math.Abs(Math.IEEERemainder(place - car.Ideal.Apexes[corner], _circuit.Length));
             if (away < 70)
             {
                 var chance = _plan.Draw.At(Purpose.Corner, car.Slot, lap, corner);
-                var loss = Math.Pow(chance, 6) * 0.12 + (corner == car.Slot % _circuit.Apexes.Count ? 0.03 : 0);
+                var loss = Math.Pow(chance, 6) * 0.12 + (corner == car.Slot % car.Ideal.Apexes.Count ? 0.03 : 0);
                 form -= loss * Math.Pow(Math.Cos(away / 70 * Math.PI / 2), 2);
             }
         }

@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace RaceIntelligence.Simulator.RaceRoom;
 
 /// <summary>Where a car is on the track, and how the track turns there.</summary>
@@ -9,22 +11,11 @@ namespace RaceIntelligence.Simulator.RaceRoom;
 /// <param name="Slope">Metres up per metre.</param>
 internal readonly record struct TrackPoint(double X, double Y, double Z, double Heading, double Curvature, double Slope);
 
-/// <summary>
-/// A made-up circuit, and the fastest that a GT3 car gets around it: as fast as the tyres hold in the
-/// corners, and accelerating and braking as hard as the car can between them.
-/// </summary>
+/// <summary>A made-up circuit.</summary>
 internal sealed class Circuit
 {
-    public const double Gravity = 9.81;
-    public const double Mass = 1300;
     public const double SectorTwo = 0.34;
     public const double SectorThree = 0.68;
-
-    private const double Grip = 1.45;
-    private const double DownforceFactor = 1.6;
-    private const double DragFactor = 0.62;
-    private const double Power = 400_000;
-    private const double TopSpeed = 74;
 
     // Where the straights would meet, and the radius of the corner that joins them. The line is the first
     // one, in the middle of a straight.
@@ -35,35 +26,26 @@ internal sealed class Circuit
     ];
 
     private readonly TrackPoint[] _points;
-    private readonly double[] _speeds;
+    private readonly ConcurrentDictionary<CarModel, IdealLap> _laps = [];
 
     public static Circuit Instance { get; } = new();
 
     /// <summary>Metres.</summary>
     public double Length { get; }
 
-    /// <summary>Where each corner is slowest, in metres from the line.</summary>
-    public IReadOnlyList<double> Apexes { get; }
-
-    /// <summary>Seconds, at racing speed.</summary>
-    public double LapTime { get; }
-
     private Circuit()
     {
         _points = Trace(out var length);
         Length = length;
-        _speeds = FastestSpeeds();
-        LapTime = Enumerable.Range(0, _speeds.Length).Sum(i => Step * 2 / (_speeds[i] + _speeds[Wrap(i + 1)]));
-        Apexes =
-        [
-            .. Enumerable.Range(0, _speeds.Length)
-                .Where(i => _speeds[i] < TopSpeed * 0.9 && Enumerable.Range(1, 25).All(j =>
-                    _speeds[i] < _speeds[Wrap(i - j)] && _speeds[i] <= _speeds[Wrap(i + j)]))
-                .Select(i => i * Step),
-        ];
     }
 
-    private double Step => Length / _points.Length;
+    /// <summary>About one for every metre.</summary>
+    public IReadOnlyList<TrackPoint> Points => _points;
+
+    /// <summary>Metres between two points.</summary>
+    public double Step => Length / _points.Length;
+
+    public IdealLap IdealLapOf(CarModel model) => _laps.GetOrAdd(model, car => new IdealLap(this, car));
 
     public TrackPoint PointAt(double metres)
     {
@@ -75,27 +57,8 @@ internal sealed class Circuit
             Mix(a.Curvature, b.Curvature, share), Mix(a.Slope, b.Slope, share));
     }
 
-    /// <summary>The fastest speed here, in metres per second.</summary>
-    public double SpeedAt(double metres)
-    {
-        var (i, j, share) = Between(metres);
-        return Mix(_speeds[i], _speeds[j], share);
-    }
-
-    public static double Downforce(double speed) => DownforceFactor * speed * speed;
-
-    /// <summary>What air and rolling take away, in metres per second squared.</summary>
-    public static double Drag(double speed) => 0.15 + DragFactor * speed * speed / Mass;
-
-    /// <summary>What the engine can add, before drag.</summary>
-    public static double EnginePull(double speed) => Math.Min(6.2, Power / (Mass * Math.Max(speed, 1)));
-
-    /// <summary>What the tyres can take in any direction, in metres per second squared.</summary>
-    public static double TyreHold(double speed) => Grip * (Gravity + Downforce(speed) / Mass);
-
-    private int Wrap(int index) => (index % _points.Length + _points.Length) % _points.Length;
-
-    private (int From, int To, double Share) Between(double metres)
+    /// <summary>The points before and after a place, and how far it is between them.</summary>
+    public (int From, int To, double Share) Between(double metres)
     {
         var at = (metres / Length - Math.Floor(metres / Length)) * _points.Length;
         var from = Math.Min((int)at, _points.Length - 1);
@@ -176,40 +139,6 @@ internal sealed class Circuit
             x += stride * Math.Sin(heading);
             z += stride * Math.Cos(heading);
             line.Add((x, z));
-        }
-    }
-
-    private double[] FastestSpeeds()
-    {
-        var speeds = _points.Select(point =>
-        {
-            // The tyres hold more as downforce grows with speed, so solve for it.
-            var spare = Math.Abs(point.Curvature) - Grip * DownforceFactor / Mass;
-            return spare <= 0 ? TopSpeed : Math.Min(TopSpeed, Math.Sqrt(Grip * Gravity / spare));
-        }).ToArray();
-
-        // Twice around, so that the end of the lap fits its beginning.
-        for (var i = 0; i < speeds.Length * 2; i++)
-        {
-            var (from, to) = (i % speeds.Length, (i + 1) % speeds.Length);
-            var pull = Math.Min(EnginePull(speeds[from]), Left(speeds[from], from)) - Drag(speeds[from]);
-            speeds[to] = Math.Min(speeds[to], Math.Sqrt(speeds[from] * speeds[from] + 2 * Math.Max(0, pull) * Step));
-        }
-
-        for (var i = speeds.Length * 2; i > 0; i--)
-        {
-            var (from, to) = (i % speeds.Length, (i - 1) % speeds.Length);
-            var brake = 0.9 * Left(speeds[from], from) + Drag(speeds[from]);
-            speeds[to] = Math.Min(speeds[to], Math.Sqrt(speeds[from] * speeds[from] + 2 * brake * Step));
-        }
-
-        return speeds;
-
-        // What the tyres have left for speeding up and slowing down while turning.
-        double Left(double speed, int at)
-        {
-            var (hold, side) = (TyreHold(speed), speed * speed * _points[at].Curvature);
-            return Math.Sqrt(Math.Max(0, hold * hold - side * side));
         }
     }
 }
