@@ -53,6 +53,29 @@ describe('one lap on the grid', () => {
     values.effort!.forEach((value, at) => expect(value).toBeCloseTo(timed[at]!, 3));
   });
 
+  it('is not known to the line when the recording stops short of it', () => {
+    const [lap] = driveTestLaps([{ seconds: 200 }]);
+    const missing = Math.round((lap!.sampleCount / 200) * 0.8);
+    const { values } = lapTrace(
+      TEST_LAPS,
+      track,
+      {
+        ...lap!,
+        sampleCount: lap!.sampleCount - missing,
+        channels: Object.fromEntries(
+          Object.entries(lap!.channels).map(([name, all]) => [name, all.slice(0, -missing)]),
+        ),
+      },
+      undefined,
+      undefined,
+      true,
+    )!;
+
+    expect(values.effort!.at(0)).not.toBeNaN();
+    expect(values.effort![Math.floor(0.995 * track.end)]).not.toBeNaN();
+    expect(values.effort!.at(-1)).toBeNaN();
+  });
+
   it('is null without positions', () => {
     const { clock, effort } = LAPS[1]!.channels;
     const lap = { ...LAPS[1]!, channels: { clock: clock!, effort: effort! } };

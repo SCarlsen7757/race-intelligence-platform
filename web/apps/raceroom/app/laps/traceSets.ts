@@ -49,7 +49,7 @@ interface Series {
 
 const isKnown = (values: Float64Array) => values.some((value) => !Number.isNaN(value));
 
-/** How fast the values change, for each second. */
+/** How fast the values change, for each second. Nothing is known at the edges of a hole in the recording. */
 export function slope(
   values: ArrayLike<number>,
   time: ArrayLike<number>,
@@ -60,7 +60,13 @@ export function slope(
     return step > 0 && step <= LONGEST_STEP;
   };
 
+  const beforeHole = (i: number) => time[i + 1]! - time[i]! > LONGEST_STEP;
+
   return Float64Array.from({ length: values.length }, (_, i) => {
+    if (beforeHole(i - 1) || beforeHole(i)) {
+      return Number.NaN;
+    }
+
     let from = i;
     let to = i;
     while (from > 0 && joined(from - 1) && (from === i || time[i]! - time[from - 1]! <= seconds)) {

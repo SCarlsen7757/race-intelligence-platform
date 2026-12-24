@@ -13,6 +13,8 @@ interface TraceStackProps {
   lapName: string;
   reference: LapTrace | null;
   referenceName: string | null;
+  /** There is to be a reference, also while nothing is known of it yet. */
+  comparing: boolean;
   /** Seconds behind the reference. */
   delta: Float64Array | null;
   sectors: readonly number[];
@@ -46,13 +48,13 @@ function useRows(
   rows: readonly TraceRow[],
   lap: LapTrace,
   reference: LapTrace | null,
-  hasReference: boolean,
+  comparing: boolean,
 ): {
   readonly shown: readonly (readonly [TraceRow, readonly [number, number]])[];
   readonly missing: readonly string[];
 } {
   return useMemo(() => {
-    const laps = hasReference ? [lap, reference] : [lap];
+    const laps = comparing ? [lap, reference] : [lap];
     const isMissing = ({ key }: TraceRow) =>
       laps.every((trace) => trace?.values[key] !== undefined && !isRecorded(trace.values[key]));
     const together = (row: TraceRow) =>
@@ -72,14 +74,14 @@ function useRows(
         ),
       ],
     };
-  }, [rows, lap, reference, hasReference]);
+  }, [rows, lap, reference, comparing]);
 }
 
 /** Every row of the lap over one distance axis, with one cursor and one marked part. */
 export function TraceStack(props: TraceStackProps) {
   const { track, rows, lap, reference, delta, sectors, losses, part, view } = props;
   const [cursor, setCursor] = useState<number | null>(null);
-  const { shown, missing } = useRows(rows, lap, reference, props.referenceName !== null);
+  const { shown, missing } = useRows(rows, lap, reference, props.comparing);
   const [from, to] = view;
   const percent = (position: number) => ((position - from) / (to - from)) * 100;
   const clamp = (position: number) => Math.min(to, Math.max(from, position));

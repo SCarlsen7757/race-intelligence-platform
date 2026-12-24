@@ -196,6 +196,7 @@ export function CompareView({ session, compared, search, onSearch }: CompareView
               lapName={lapName}
               reference={shown.reference}
               referenceName={referenceName}
+              comparing={reference !== null || (isOther && other === null)}
               delta={delta}
               sectors={sectors}
               losses={losses}
