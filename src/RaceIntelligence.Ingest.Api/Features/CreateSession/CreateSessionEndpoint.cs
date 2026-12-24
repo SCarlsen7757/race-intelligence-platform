@@ -1,6 +1,5 @@
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Ingest.Api.Auth;
-using RaceIntelligence.Ingest.Api.Features.AcceptsSimulated;
 using RaceIntelligence.Ingest.Api.Shared;
 using RaceIntelligence.Ingest.Contracts;
 using RaceIntelligence.Ingest.Contracts.Mapping;
@@ -46,7 +45,7 @@ internal static class CreateSessionEndpoint
             return WrongSimulator(expectedGameKey, gameVersion?.GameKey);
         }
 
-        if (AcceptsSimulatedEndpoint.IsSimulated(gameVersion.ConnectorVersion) && !configuration.AllowsSimulated())
+        if (SimulatedSessions.IsSimulated(gameVersion.ConnectorVersion) && !configuration.AllowsSimulated())
         {
             return ProblemResults.SimulatedNotAccepted();
         }

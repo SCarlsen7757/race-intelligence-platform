@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using RaceIntelligence.Core.Games;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Core.Telemetry;
@@ -53,26 +52,7 @@ public sealed class CollectorKeyMiddlewareTests
         response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
     }
 
-    /// <summary>A server for tests says so. Any other one stores only what somebody has driven.</summary>
-    [Theory]
-    [InlineData(false, HttpStatusCode.Forbidden)]
-    [InlineData(true, HttpStatusCode.NoContent)]
-    public async Task Simulated_sessions_are_refused_unless_they_are_allowed(bool allowed, HttpStatusCode expected)
-    {
-        await using var app = await StartAsync(withKeys: true, allowed);
-        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
-        client.DefaultRequestHeaders.Add(CollectorKeyFormat.HeaderName, DtoFactory.GameKey);
-
-        using var answer = await client.GetAsync("/api/v1/simulated", TestContext.Current.CancellationToken);
-        answer.StatusCode.ShouldBe(expected);
-
-        var request = DtoFactory.SessionCreateRequest();
-        request = request with { GameVersion = request.GameVersion with { ConnectorVersion = GameVersionIdentity.SimulatorConnector } };
-        using var created = await client.PostAsJsonAsync("/api/v1/sessions", request, TestContext.Current.CancellationToken);
-        created.StatusCode.ShouldBe(allowed ? HttpStatusCode.OK : HttpStatusCode.Forbidden);
-    }
-
-    private static async Task<WebApplication> StartAsync(bool withKeys, bool allowSimulated = false)
+    internal static async Task<WebApplication> StartAsync(bool withKeys, bool allowSimulated = false)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
