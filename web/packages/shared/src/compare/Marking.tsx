@@ -22,10 +22,15 @@ const DRAG = 4;
 const EDGE = 0.005;
 /** A box flatter than this is only meant in the other direction. */
 const FLAT = 0.02;
+/** The least number of values along an axis that can be told apart. */
+const FINEST = 1000;
 const KEY_STEPS = 40;
 const KEY_FAST = 5;
 
 const within = (share: number) => Math.min(1, Math.max(0, share));
+
+/** 0.1 + 0.2 is 0.3, and not a little more. */
+const withoutNoise = (value: number) => Number(value.toPrecision(12));
 
 /** The values between two places on an axis. With `bins` it is whole ones. */
 export function endsBetween(
@@ -39,7 +44,12 @@ export function endsBetween(
     from = Math.floor(from * bins + EDGE) / bins;
     to = Math.max(from + 1 / bins, Math.ceil(to * bins - EDGE) / bins);
   }
-  const value = (share: number) => low + share * (high - low);
+  // As fine as can be pointed at, however little the chart shows. Whole bars have their own ends.
+  const step = 10 ** Math.floor(Math.log10((high - low) / FINEST));
+  const value = (share: number) => {
+    const exact = low + share * (high - low);
+    return withoutNoise(bins === undefined ? Math.round(exact / step) * step : exact);
+  };
 
   return [from <= EDGE ? -Infinity : value(from), to >= 1 - EDGE ? Infinity : value(to)];
 }
@@ -105,14 +115,17 @@ export function Marking({
       within(1 - (clientY - box.top) / (box.height * share)),
     ];
   };
-  const mark = (from: Spot, to: Spot) => {
+  /** Marks what is between them, but does not say yet that it is final. */
+  const mark = (from: Spot, to: Spot): Selection | null => {
     const plot = scale();
     if (plot === null) {
-      return;
+      return null;
     }
 
-    const isFlat = (axis: 0 | 1) => Math.abs(from[axis] - to[axis]) < FLAT;
-    setDraft({
+    const size = (axis: 0 | 1) => Math.abs(from[axis] - to[axis]);
+    // A small box is not flat, only small.
+    const isFlat = (axis: 0 | 1) => size(axis) < FLAT && size(axis === 0 ? 1 : 0) >= FLAT;
+    const next: Selection = {
       chart,
       index,
       x:
@@ -125,13 +138,28 @@ export function Marking({
           : isFlat(1)
             ? [-Infinity, Infinity]
             : endsBetween(plot.y, from[1], to[1]),
-    });
+    };
+    setDraft(next);
+    return next;
   };
-  const finish = () => {
+  const finish = (last: Selection | null) => {
     anchor.current = null;
-    if (draft !== null) {
-      onSelect(draft);
+    if (last !== null) {
+      onSelect(last);
     }
+  };
+  /** What a drag has marked when it gets here. Null while it can still be a click. */
+  const dragTo = (event: PointerEvent): Selection | null => {
+    const current = drag.current!;
+    const now = spotOf(event);
+    const { clientWidth, clientHeight } = canvas.current!;
+    current.moved ||=
+      Math.hypot(
+        (now[0] - current.anchor[0]) * clientWidth,
+        y === undefined ? 0 : (now[1] - current.anchor[1]) * clientHeight,
+      ) >= DRAG;
+
+    return current.moved ? mark(current.anchor, now) : null;
   };
   const clear = () => {
     drag.current = null;
@@ -195,33 +223,22 @@ export function Marking({
         }
       }}
       onPointerMove={(event: PointerEvent) => {
-        const { current } = drag;
-        if (current?.pointer !== event.pointerId) {
-          return;
-        }
-
-        const now = spotOf(event);
-        const { clientWidth, clientHeight } = canvas.current!;
-        current.moved ||=
-          Math.hypot(
-            (now[0] - current.anchor[0]) * clientWidth,
-            y === undefined ? 0 : (now[1] - current.anchor[1]) * clientHeight,
-          ) >= DRAG;
-        if (current.moved) {
-          mark(current.anchor, now);
+        if (drag.current?.pointer === event.pointerId) {
+          dragTo(event);
         }
       }}
       onPointerUp={(event: PointerEvent) => {
-        const { current } = drag;
-        if (current?.pointer !== event.pointerId) {
+        if (drag.current?.pointer !== event.pointerId) {
           return;
         }
 
+        // The last move can be missing.
+        const last = dragTo(event);
         drag.current = null;
-        if (current.moved) {
-          finish();
-        } else {
+        if (last === null) {
           clear();
+        } else {
+          finish(last);
         }
       }}
       onPointerCancel={(event: PointerEvent) => {
@@ -233,12 +250,12 @@ export function Marking({
       onKeyDown={keyDown}
       onKeyUp={(event) => {
         if (event.key === 'Shift') {
-          finish();
+          finish(draft);
         }
       }}
       onBlur={() => {
         setSpot(null);
-        finish();
+        finish(draft);
       }}
     >
       <canvas ref={canvas} />

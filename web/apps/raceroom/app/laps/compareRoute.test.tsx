@@ -413,6 +413,19 @@ describe('marked moments', () => {
     expect(search()).not.toHaveProperty('moments');
   });
 
+  it('go to where the button is let go, also in a small box', async () => {
+    serve({ [HERE]: { ...SESSION, channels } });
+    const { router } = await renderApp(`/sessions/${HERE}?tab=scatter`);
+    const chart = await over('Traction circle');
+
+    fireEvent.pointerDown(chart, { button: 0, clientX: 200, clientY: 100, pointerId: 1 });
+    await act(async () => fireEvent.pointerUp(chart, { clientX: 205, clientY: 97, pointerId: 1 }));
+    const { moments, ...laps } = router.state.location.search as Record<string, unknown>;
+    expect(moments).toMatch(/^scatter-traction_0(_-?[\d.]+){4}$/);
+    // Both are named, because another lap can become the fastest.
+    expect(laps).toEqual({ tab: 'scatter', lap: 3, ref: 2 });
+  });
+
   it('are marked by one finger, and not at all when the page takes it over', async () => {
     serve({ [HERE]: { ...SESSION, channels } });
     const { router } = await renderApp(`/sessions/${HERE}?tab=scatter&lap=1`);

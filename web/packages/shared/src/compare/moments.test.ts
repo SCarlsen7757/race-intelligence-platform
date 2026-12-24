@@ -168,6 +168,25 @@ describe('marked moments', () => {
     expect(seconds).toBeCloseTo(0.8);
   });
 
+  it('share the time between samples while the clock stands still', () => {
+    const time = [0, 0, 0.1, 0.1, 0.2, 0.2, 0.3, 0.3, 0.4, 0.4];
+    const alternating = time.map((_, i) => i % 2);
+    const samples = lapOf({ time, across: alternating });
+
+    expect(find('histogram-across_0__1', samples).seconds).toBeCloseTo(0.2);
+    expect(find('histogram-across_0_1_', samples).seconds).toBeCloseTo(0.2);
+  });
+
+  it('go as far back as the car reversed', () => {
+    const place = [0.5, 0.51, 0.52, 0.51, 0.5, 0.49, 0.48, 0.49, 0.5, 0.51];
+    const { stretches } = find(
+      'histogram-across_0__',
+      lapOf({ place, across: Array<number>(10).fill(1) }),
+    );
+
+    expect(stretches).toEqual([[0.48, 0.52]]);
+  });
+
   it('are never more than the bar that they are in', () => {
     const values = Array.from({ length: 400 }, (_, i) => Math.sin(i) * 10);
     const all = inOrder(Float64Array.from(values));
@@ -191,6 +210,11 @@ describe('the values between two places on an axis', () => {
   it('have no end at the edge', () => {
     expect(endsBetween([0, 200], 0, 0.5)).toEqual([-Infinity, 100]);
     expect(endsBetween([0, 200], 0.5, 1)).toEqual([100, Infinity]);
+  });
+
+  it('are written as finely as the chart needs, and no finer', () => {
+    expect(endsBetween([5999, 6001], 0.49, 0.51)).toEqual([5999.98, 6000.02]);
+    expect(endsBetween([-2.5, 2.5], 1 / 3, 2 / 3)).toEqual([-0.833, 0.833]);
   });
 
   it('are whole bars, and at least one', () => {
