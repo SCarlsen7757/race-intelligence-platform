@@ -36,7 +36,6 @@ internal sealed class Circuit
 
     private readonly TrackPoint[] _points;
     private readonly double[] _speeds;
-    private readonly double[] _times;
 
     public static Circuit Instance { get; } = new();
 
@@ -54,13 +53,7 @@ internal sealed class Circuit
         _points = Trace(out var length);
         Length = length;
         _speeds = FastestSpeeds();
-        _times = new double[_speeds.Length + 1];
-        for (var i = 0; i < _speeds.Length; i++)
-        {
-            _times[i + 1] = _times[i] + Step * 2 / (_speeds[i] + _speeds[(i + 1) % _speeds.Length]);
-        }
-
-        LapTime = _times[^1];
+        LapTime = Enumerable.Range(0, _speeds.Length).Sum(i => Step * 2 / (_speeds[i] + _speeds[Wrap(i + 1)]));
         Apexes =
         [
             .. Enumerable.Range(0, _speeds.Length)
@@ -87,13 +80,6 @@ internal sealed class Circuit
     {
         var (i, j, share) = Between(metres);
         return Mix(_speeds[i], _speeds[j], share);
-    }
-
-    /// <summary>Seconds to here at racing speed, counting whole laps.</summary>
-    public double TimeAt(double metres)
-    {
-        var (i, _, share) = Between(metres);
-        return Math.Floor(metres / Length) * LapTime + Mix(_times[i], _times[i + 1], share);
     }
 
     public static double Downforce(double speed) => DownforceFactor * speed * speed;

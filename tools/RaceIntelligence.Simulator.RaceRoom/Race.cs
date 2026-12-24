@@ -16,6 +16,11 @@ internal sealed class RaceCar
     /// <summary>Seconds that it stands still in its stop.</summary>
     public required double StopSeconds { get; init; }
 
+    public required Func<int, bool> IsInvalid { get; init; }
+
+    /// <summary>When it was at every place so far, to measure how far others are behind it.</summary>
+    public Passings Passings { get; } = new();
+
     /// <summary>Metres driven since the line at the start. Negative on the grid.</summary>
     public double Distance { get; set; }
     public double Speed { get; set; }
@@ -30,6 +35,9 @@ internal sealed class RaceCar
 
     /// <summary>It stands beside the track until this moment.</summary>
     public double? StandsUntil { get; set; }
+
+    /// <summary>It retires after standing there.</summary>
+    public bool StandsForGood { get; set; }
     public bool Retired { get; set; }
 
     /// <summary>When it crossed the line for the last time that counts.</summary>
@@ -37,6 +45,7 @@ internal sealed class RaceCar
 
     public double LapStartedAt { get; set; }
     public TimeSpan? PreviousLap { get; set; }
+    public bool PreviousLapCounts { get; set; }
     public TimeSpan? BestLap { get; set; }
     public TimeSpan?[] Splits { get; set; } = [null, null, null];
     public TimeSpan?[] PreviousSplits { get; set; } = [null, null, null];
@@ -46,24 +55,19 @@ internal sealed class RaceCar
 
     public double Place => Distance / Circuit.Instance.Length - Math.Floor(Distance / Circuit.Instance.Length);
 
-    /// <summary>One lap does not count, for the screens that must leave it out.</summary>
-    public bool LapCounts => CompletedLaps + 1 != Race.InvalidLap;
+    public bool LapCounts => !IsInvalid(CompletedLaps + 1);
 
     public int Sector => Place < Circuit.SectorTwo ? 1 : Place < Circuit.SectorThree ? 2 : 3;
 }
 
 /// <summary>
-/// A race of 30 cars in two classes, with everything that a screen has to cope with: a grid, stops,
-/// spins with a yellow sector, a retirement, a lost connection, a penalty, lapped cars and a finish.
-/// The same time always gives the same race.
+/// A race of 30 cars in two classes, driven in small steps as its plan says. The same plan always gives
+/// the same race. It knows nothing about who reports it.
 /// </summary>
 internal sealed class Race
 {
     /// <summary>Seconds, the step of the game.</summary>
     public const double Step = 1 / 60.0;
-    public const string FastClass = "1703";
-    public const string SlowClass = "253";
-    public const int InvalidLap = 3;
 
     private const double PitEntry = 0.95;
     private const double PitExit = 0.05;
@@ -71,48 +75,41 @@ internal sealed class Race
     private const double PitSpeed = 60 / 3.6;
     private const double YellowAfter = 4;
 
-    private static readonly string[] FirstNames = ["Ada", "Ben", "Cleo", "Dan", "Eva", "Finn", "Gina", "Hugo", "Ida", "Jon"];
-    private static readonly string[] LastNames =
-    [
-        "Ashford", "Berg", "Castellanos", "Dietrich", "Eriksen", "Fontaine", "Garcia", "Hoffmann", "Ivanov", "Jansen",
-        "Keller", "Lindqvist", "Moreau", "Nakamura", "Olsen", "Petrov", "Quist", "Rossi", "Schmidt", "Tanaka",
-        "Ulrich", "Virtanen", "Weber", "Xavier", "Yilmaz", "Zimmermann", "Bianchi", "Smith", "Smits", "van der Berg",
-    ];
-
-    /// <summary>The driver whose name says that the race is simulated.</summary>
-    public const int SimulatedSlot = 11;
-
     private readonly Circuit _circuit = Circuit.Instance;
     private readonly double[] _yellowUntil = [-1, -1, -1];
-    private readonly int _lost;
+    private readonly RacePlan _plan;
+    private readonly List<Incident> _ahead;
+    private RaceCar[]? _order;
     private long _steps;
 
-    /// <param name="seconds">How long the race lasts.</param>
-    /// <param name="driver">The slot of the car that sends its telemetry. It never loses its connection.</param>
-    public Race(double seconds, int driver = SimulatedSlot)
+    public Race(RacePlan plan)
     {
-        Seconds = seconds;
-        _lost = driver == 8 ? 9 : 8;
-        ExpectedLaps = Math.Max(2, (int)(seconds / _circuit.LapTime) + 1);
+        _plan = plan;
+        _ahead = [.. plan.Incidents.Where(incident => incident.Kind is not IncidentKind.LostConnection)];
         Cars =
         [
-            .. Enumerable.Range(0, 30).Select(slot => new RaceCar
+            .. plan.Entries.Select(entry => new RaceCar
             {
-                Slot = slot,
-                Name = slot == SimulatedSlot ? "Simulated" : $"{FirstNames[slot % 10]} {LastNames[slot]}",
-                ClassId = slot < 19 ? FastClass : SlowClass,
-                Pace = slot < 19 ? 0.985 - slot * 0.0014 : 0.915 - (slot - 19) * 0.002,
-                StopAfterLap = Math.Clamp((int)Math.Round(ExpectedLaps * (0.35 + slot * 7 % 10 * 0.03)), 1, Math.Max(1, ExpectedLaps - 1)),
-                StopSeconds = 7 + slot % 5,
-                Distance = -8 - slot * 8,
+                Slot = entry.Slot,
+                Name = entry.Name,
+                ClassId = entry.ClassId,
+                Pace = entry.Pace,
+                StopAfterLap = entry.StopAfterLap,
+                StopSeconds = entry.StopSeconds,
+                IsInvalid = lap => plan.IsInvalid(entry.Slot, lap),
+                Distance = -8 - entry.GridPlace * 8,
             }),
         ];
+        foreach (var car in Cars)
+        {
+            car.Passings.Add(car.Distance, 0);
+        }
     }
 
     /// <summary>How long the race lasts, before the last lap is finished.</summary>
-    public double Seconds { get; }
+    public double Seconds => _plan.Seconds;
 
-    public int ExpectedLaps { get; }
+    public int ExpectedLaps => _plan.ExpectedLaps;
 
     public IReadOnlyList<RaceCar> Cars { get; }
 
@@ -146,14 +143,32 @@ internal sealed class Race
     public IReadOnlyList<bool> Yellow => [.. _yellowUntil.Select(until => Time < until)];
 
     /// <summary>First to last, of those that are connected. A car that has finished keeps its place.</summary>
-    public List<RaceCar> Order() =>
+    /// <param name="viewer">Always sees itself, also when nobody else does.</param>
+    public IReadOnlyList<RaceCar> Order(RaceCar? viewer = null)
+    {
+        var order = Everyone();
+        return Array.Exists(order, IsGone) ? Array.FindAll(order, car => car == viewer || !IsGone(car)) : order;
+    }
+
+    /// <summary>Also when it is not connected, because it still is in front.</summary>
+    private RaceCar Leader() => Everyone()[0];
+
+    private RaceCar[] Everyone() => _order ??=
     [
-        .. Cars.Where(car => !IsGone(car)).OrderByDescending(car => car.FinishedAt is null ? car.Distance : car.CompletedLaps * _circuit.Length)
+        .. Cars.OrderByDescending(car => car.FinishedAt is null ? car.Distance : car.CompletedLaps * _circuit.Length)
             .ThenBy(car => car.FinishedAt ?? 0),
     ];
 
     /// <summary>Not connected for a moment, so it is missing from the timing.</summary>
-    public bool IsGone(RaceCar car) => car.Slot == _lost && Between(0.6, 25);
+    public bool IsGone(RaceCar car) => _plan.Incidents.Any(incident =>
+        incident.Kind is IncidentKind.LostConnection && incident.Slot == car.Slot && Time >= incident.At && Time < incident.At + incident.Seconds);
+
+    /// <summary>How long ago the car ahead was where the other one is now. After the finish, where it finished.</summary>
+    public TimeSpan Gap(RaceCar ahead, RaceCar behind)
+    {
+        var (moment, place) = behind.FinishedAt is { } finished ? (finished, behind.CompletedLaps * _circuit.Length) : (Time, behind.Distance);
+        return TimeSpan.FromSeconds(Math.Max(0, moment - ahead.Passings.At(place)));
+    }
 
     public void Advance()
     {
@@ -161,23 +176,20 @@ internal sealed class Race
         foreach (var car in Cars)
         {
             Move(car);
+            _order = null;
         }
 
         _steps++;
+        foreach (var car in Cars)
+        {
+            car.Passings.Add(car.Distance, Time);
+        }
     }
-
-    private bool Between(double share, double seconds) => Time >= share * Seconds && Time < share * Seconds + seconds;
 
     private void Incidents()
     {
-        Spin(Cars[17], 0.25, 6);
-        Spin(Cars[5], 0.72, 4);
-        Spin(Cars[25], 0.45, 14);
-        Cars[25].Retired |= Cars[25].StandsUntil < Time;
-        if (Between(0.5, Step))
-        {
-            Cars[4].Penalties = 1;
-        }
+        // One that can't happen yet, because the car is in the pit lane, happens a little later.
+        _ahead.RemoveAll(incident => Time >= incident.At && Happens(Cars[incident.Slot], incident));
 
         foreach (var car in Cars)
         {
@@ -188,16 +200,32 @@ internal sealed class Race
         }
     }
 
-    private void Spin(RaceCar car, double share, double seconds)
+    private bool Happens(RaceCar car, Incident incident)
     {
-        if (car.StandsUntil is null && Time >= share * Seconds && !car.InPitLane && car.FinishedAt is null)
+        if (car.StandsForGood || car.FinishedAt is not null)
         {
-            car.StandsUntil = Time + seconds;
+            return true;
         }
+
+        if (incident.Kind is IncidentKind.Penalty)
+        {
+            car.Penalties++;
+            return true;
+        }
+
+        if (car.InPitLane || car.StandsUntil > Time)
+        {
+            return false;
+        }
+
+        car.StandsUntil = Time + incident.Seconds;
+        car.StandsForGood = incident.Kind is IncidentKind.Retirement;
+        return true;
     }
 
     private void Move(RaceCar car)
     {
+        car.Retired |= car.StandsForGood && car.StandsUntil < Time;
         if (car.Retired || car.StandsUntil > Time)
         {
             car.Acceleration = -car.Speed / Step;
@@ -246,6 +274,7 @@ internal sealed class Race
 
         var at = MomentAt(car, before, 0);
         car.Splits[2] = car.PreviousLap = TimeSpan.FromSeconds(at - car.LapStartedAt);
+        car.PreviousLapCounts = car.LapCounts;
         car.PreviousSplits = car.Splits;
         car.Splits = [null, null, null];
         if (car.LapCounts && (car.BestLap is null || car.PreviousLap < car.BestLap))
@@ -257,7 +286,7 @@ internal sealed class Race
         car.LapStartedAt = at;
         car.CompletedLaps++;
         car.LapsSinceStop++;
-        Flagged |= at >= Seconds && Order()[0] == car;
+        Flagged |= at >= Seconds && Leader() == car;
         if (Flagged)
         {
             car.FinishedAt = at;
@@ -333,21 +362,12 @@ internal sealed class Race
             var away = Math.Abs(Math.IEEERemainder(place - _circuit.Apexes[corner], _circuit.Length));
             if (away < 70)
             {
-                var chance = Chance(car.Slot, lap, corner);
+                var chance = _plan.Draw.At(Purpose.Corner, car.Slot, lap, corner);
                 var loss = Math.Pow(chance, 6) * 0.12 + (corner == car.Slot % _circuit.Apexes.Count ? 0.03 : 0);
                 form -= loss * Math.Pow(Math.Cos(away / 70 * Math.PI / 2), 2);
             }
         }
 
         return form;
-    }
-
-    /// <summary>From 0 to 1, always the same for the same car, lap and corner.</summary>
-    private static double Chance(int car, int lap, int corner)
-    {
-        var mixed = unchecked((uint)(car * 73_856_093 ^ (lap + 1) * 19_349_663 ^ (corner + 1) * 83_492_791));
-        mixed = unchecked((mixed ^ mixed >> 15) * 2_246_822_519u);
-        mixed = unchecked((mixed ^ mixed >> 13) * 3_266_489_917u);
-        return (mixed ^ mixed >> 16) / (double)uint.MaxValue;
     }
 }

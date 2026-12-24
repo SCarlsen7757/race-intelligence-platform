@@ -7,9 +7,9 @@ namespace RaceIntelligence.Simulator.RaceRoom;
 /// simple physics. The values are believable and fit each other, and that is all they are for.
 /// Wheels are in RaceRoom's order: front left, front right, rear left, rear right.
 /// </summary>
-internal sealed class CarTelemetry(Race race, RaceCar car, Guid sessionId)
+internal sealed class CarTelemetry(Race race, RaceCar car)
 {
-    public const double FuelPerLap = 1.9;
+    private const double FuelPerLap = 1.9;
     private const double AirTemperature = 24;
     private const double WheelRadius = 0.33;
     private const double WheelBase = 2.7;
@@ -37,6 +37,8 @@ internal sealed class CarTelemetry(Race race, RaceCar car, Guid sessionId)
     private double _engine = 70;
     private double _oil = 82;
     private double _laneSeconds;
+    private double _burnt;
+    private int _lap;
     private int _stops;
     private long _number;
 
@@ -50,6 +52,9 @@ internal sealed class CarTelemetry(Race race, RaceCar car, Guid sessionId)
     ];
 
     public static int IncidentPointsAllowed => 50;
+
+    /// <summary>The most litres that a lap has taken so far, because that is what RaceRoom reports.</summary>
+    public double MostBurntInALap { get; private set; }
 
     /// <summary>Follows the car through the step that it has just taken.</summary>
     public void Advance()
@@ -93,7 +98,14 @@ internal sealed class CarTelemetry(Race race, RaceCar car, Guid sessionId)
             _brake[wheel] += (_brakePedal * speed * (front ? 1.9 : 1.35) - (_brake[wheel] - AirTemperature) * 0.032) * Step;
         }
 
-        _fuel -= FuelPerLap / Circuit.Instance.LapTime * (0.25 + 1.3 * _throttle) * Step;
+        if (car.CompletedLaps > _lap)
+        {
+            (_lap, MostBurntInALap, _burnt) = (car.CompletedLaps, Math.Max(MostBurntInALap, _burnt), 0);
+        }
+
+        var burnt = FuelPerLap / Circuit.Instance.LapTime * (0.25 + 1.3 * _throttle) * Step;
+        _fuel -= burnt;
+        _burnt += burnt;
         _engine += (86 + 8 * _throttle - speed * 0.06 - _engine) * 0.02 * Step;
         _oil += (98 + 10 * _throttle - _oil) * 0.02 * Step;
         _laneSeconds = car.InPitLane ? _laneSeconds + Step : _laneSeconds;
@@ -108,7 +120,7 @@ internal sealed class CarTelemetry(Race race, RaceCar car, Guid sessionId)
         _fuel = Math.Max(1, _fuel);
     }
 
-    public RaceRoomTelemetrySample ToSample(DateTimeOffset at, double gameTime)
+    public RaceRoomTelemetrySample ToSample(Guid sessionId, DateTimeOffset at, double gameTime)
     {
         var point = Circuit.Instance.PointAt(car.Distance);
         var speed = car.Speed;
@@ -118,7 +130,7 @@ internal sealed class CarTelemetry(Race race, RaceCar car, Guid sessionId)
         var steering = Math.Clamp((WheelBase * point.Curvature + 0.0015 * _side) * 3.2, -1, 1);
         var roll = -_side * 0.0016;
         var pitch = -_along * 0.0011;
-        var order = race.Order();
+        var order = race.Order(car);
         var yellow = race.Yellow[car.Sector - 1];
         var blue = !car.InPitLane && order.Any(other =>
             other.Distance - car.Distance > Circuit.Instance.Length / 2 && Behind(other) is > 0 and < 60);
@@ -141,7 +153,7 @@ internal sealed class CarTelemetry(Race race, RaceCar car, Guid sessionId)
             Gear = speed < 0.1 ? (short)0 : (short)(gear + 1),
             EngineRpm = (float)rpm,
             FuelLeft = (float)_fuel,
-            Position = (short)(order.IndexOf(car) + 1),
+            Position = (short)(1 + order.TakeWhile(other => other != car).Count()),
             TrackPositionFraction = (float)place,
 
             TyreGripFl = GripOf(0), TyreGripFr = GripOf(1), TyreGripRl = GripOf(2), TyreGripRr = GripOf(3),

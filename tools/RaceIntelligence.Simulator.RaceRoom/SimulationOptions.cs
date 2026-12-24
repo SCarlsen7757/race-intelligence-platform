@@ -16,14 +16,23 @@ internal sealed record SimulationOptions
 
     /// <summary>Which of the 30 cars sends its telemetry. Number 12 is the driver called "Simulated".</summary>
     [Range(1, 30)]
-    public int Driver { get; init; } = Race.SimulatedSlot + 1;
+    public int Driver { get; init; } = RacePlan.SimulatedSlot + 1;
+
+    /// <summary>The same number gives the same race again.</summary>
+    [Range(0, int.MaxValue)]
+    public int Seed { get; init; } = System.Random.Shared.Next(1_000_000);
+
+    [EnumDataType(typeof(Scenario))]
+    public Scenario Scenario { get; init; } = Scenario.Random;
 
     /// <summary>What the race is reported as.</summary>
     [EnumDataType(typeof(RaceRoomSession))]
     public RaceRoomSession Session { get; init; } = RaceRoomSession.Race;
 
     /// <summary>
-    /// When the race began. Two simulators with the same one are two drivers in the same race.
+    /// When the race began. Two simulators with the same one, and the same seed, are two drivers in the same
+    /// race. One that starts later joins it where it is by then. A race that would be over by now is driven
+    /// from its beginning.
     /// </summary>
     public DateTimeOffset? Start { get; init; }
 
@@ -37,6 +46,15 @@ internal sealed record SimulationOptions
         Validator.ValidateObject(options, new ValidationContext(options), validateAllProperties: true);
         return options;
     }
+}
+
+internal enum Scenario
+{
+    /// <summary>Another race for every seed.</summary>
+    Random,
+
+    /// <summary>Always the same race, in which everything happens that a screen has to cope with.</summary>
+    Demo,
 }
 
 /// <summary>RaceRoom's own names and numbers, which are what a session is stored and shown with.</summary>
