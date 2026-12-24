@@ -161,26 +161,15 @@ public sealed class LiveRoomRegistry(
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(frame);
 
-        if (RoomOf(identity, frame.RecordingId) is not { } room)
+        var first = false;
+        var room = ApplyToRoomOf(identity, candidate =>
+        {
+            first = !candidate.HasTiming;
+            return Update(candidate, at => candidate.ApplyStandings(identity, frame, at));
+        });
+        if (room is null)
         {
             return;
-        }
-
-        var first = !room.HasTiming;
-        Update(room, at => room.ApplyStandings(identity.ClientId, frame, at));
-        if (!room.Has(identity.ClientId))
-        {
-            // The room became part of another one in the meantime. This can be the last timing before a pause.
-            lock (_placing)
-            {
-                if (RoomOf(identity, frame.RecordingId) is not { } joined || joined == room)
-                {
-                    return;
-                }
-
-                room = joined;
-                Update(room, at => room.ApplyStandings(identity.ClientId, frame, at));
-            }
         }
 
         if (_rooms.Count > 1 && room.Key.ReplayId is null)
@@ -199,22 +188,38 @@ public sealed class LiveRoomRegistry(
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(frame);
 
-        if (RoomOf(identity, frame.RecordingId)?.ApplyCar(identity.ClientId, frame, timeProvider.GetUtcNow()) is { } message)
+        CarFrameMessage? message = null;
+        ApplyToRoomOf(identity, room => room.ApplyCar(identity, frame, timeProvider.GetUtcNow(), out message));
+        if (message is not null)
         {
             viewers.BroadcastCar(message);
         }
     }
 
-    /// <summary>
-    /// The room that a frame is for. Null for one of the session before or from a connection that was replaced,
-    /// which can both still be on their way.
-    /// </summary>
-    private LiveRoom? RoomOf(LivePublisherIdentity identity, Guid recordingId) =>
-        _placements.TryGetValue(identity.ClientId, out var placement)
-        && ReferenceEquals(placement.Identity, identity)
-        && placement.RecordingId == recordingId
-            ? placement.Room
-            : null;
+    /// <summary>Hands a frame to the room that its publisher is in. The room decides whether it still counts.</summary>
+    /// <param name="identity">The connection that the frame came from.</param>
+    /// <param name="apply">Applies it to a room, and says whether it was for that one.</param>
+    /// <returns>The room that took it, or null.</returns>
+    private LiveRoom? ApplyToRoomOf(LivePublisherIdentity identity, Func<LiveRoom, bool> apply)
+    {
+        if (!_placements.TryGetValue(identity.ClientId, out var placement))
+        {
+            return null;
+        }
+
+        if (apply(placement.Room))
+        {
+            return placement.Room;
+        }
+
+        // The room may just have become part of another one, and this can be the last frame before a pause.
+        lock (_placing)
+        {
+            return _placements.TryGetValue(identity.ClientId, out var now) && now.Room != placement.Room && apply(now.Room)
+                ? now.Room
+                : null;
+        }
+    }
 
     /// <summary>Removes a publisher whose connection has ended.</summary>
     /// <remarks>Only that connection. The collector may be back on a new one before the end of the old one is noticed.</remarks>
@@ -417,8 +422,20 @@ public sealed class LiveRoomRegistry(
     }
 
     /// <summary>Changes a room and tells its viewers, in the order in which the changes are made.</summary>
-    private void Update(LiveRoom room, Func<DateTimeOffset, LiveRoomUpdate> change) =>
-        room.InOrder(() => Broadcast(change(timeProvider.GetUtcNow())));
+    /// <returns>Whether there was a change to make.</returns>
+    private bool Update(LiveRoom room, Func<DateTimeOffset, LiveRoomUpdate?> change)
+    {
+        var changed = false;
+        room.InOrder(() =>
+        {
+            if (change(timeProvider.GetUtcNow()) is { } update)
+            {
+                changed = true;
+                Broadcast(update);
+            }
+        });
+        return changed;
+    }
 
     /// <summary>
     /// Fans one applied frame's results out: the session's state, the tower, then any lap that just

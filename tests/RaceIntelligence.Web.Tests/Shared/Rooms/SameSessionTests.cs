@@ -1,3 +1,4 @@
+using RaceIntelligence.Live.Contracts.Mapping;
 using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
 using RaceIntelligence.Web.Shared.Rooms;
@@ -332,6 +333,57 @@ public sealed class SameSessionTests
         laps.Select(lap => (lap.LapNumber, lap.LapTimeMs)).ShouldBe([(1, 90_000), (2, 90_000), (3, 90_000), (4, 90_000), (5, 90_000)]);
     }
 
+    [Fact]
+    public void A_lap_that_two_have_seen_gets_what_only_one_of_them_knows()
+    {
+        var timed = Laps((1, null, null), (2, TimeSpan.FromSeconds(90), null));
+        var judged = Laps((1, null, false), (2, null, false));
+
+        timed.Add(judged).ShouldBe(["id:cy"]);
+
+        var lap = timed.SnapshotFor("id:cy").Laps.ShouldHaveSingleItem();
+        (lap.LapNumber, lap.LapTimeMs, lap.Valid).ShouldBe((2, 90_000, false));
+        timed.Add(judged).ShouldBeEmpty();
+
+        static LapHistoryAccumulator Laps(params (int Completed, TimeSpan? Time, bool? Valid)[] seen)
+        {
+            var laps = new LapHistoryAccumulator();
+            foreach (var (completed, time, valid) in seen)
+            {
+                laps.Observe(LiveStandingsContractMapper.ToCore(LiveDtoFactory.StandingsFrameOf(
+                    Guid.NewGuid(), LiveDtoFactory.Driver("cy", completedLaps: completed, previousLapTime: time, currentLapValid: valid))));
+            }
+
+            return laps;
+        }
+    }
+
+    /// <summary>Bo came in the fifth lap, so his room only counts from there on. The time of that lap is in the next timing.</summary>
+    [Fact]
+    public void A_lap_that_ends_while_two_rooms_become_one_is_not_lost()
+    {
+        var anna = new Driver(_hub, "anna", "cy").Announce().See();
+        foreach (var lap in (int[])[1, 2])
+        {
+            anna.Laps = lap;
+            anna.See();
+        }
+
+        Wait(5);
+        var bo = new Driver(_hub, "bo", "anna", "cy") { Laps = 5 }.Announce().See();
+        (anna.Others, anna.Laps) = (["bo", "cy"], 2);
+        Wait(1.5);
+        anna.See();
+        bo.See();
+        bo.Room.ShouldBe(anna.Room);
+
+        Wait(5);
+        bo.See();
+
+        bo.Room.LapHistoryFor("id:cy")!.Laps.Select(lap => (lap.LapNumber, lap.LapTimeMs))
+            .ShouldBe([(1, 90_000), (2, 90_000), (3, null), (4, null), (5, 90_000)]);
+    }
+
     /// <summary>From a bookmark, or a browser that was offline when the rooms became one.</summary>
     [Fact]
     public async Task The_address_of_a_room_that_is_gone_leads_to_the_one_it_became_part_of()
@@ -346,12 +398,18 @@ public sealed class SameSessionTests
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand(second.RoomId));
 
+        // A browser that comes back says all it was watching at once, and can't know yet that the room is gone.
+        socket.PushCommand(new FocusDriverCommand("id:anna"));
+        socket.PushCommand(new SubscribeLapHistoryCommand("id:anna"));
+
         var running = _hub.CreateViewerSession().RunAsync(socket, TestContext.Current.CancellationToken);
         await socket.WaitForSendsAsync(2);
         socket.PushClose();
         await running;
 
-        socket.DrainViewMessages().OfType<RoomMovedMessage>().ShouldHaveSingleItem().ShouldBe(new RoomMovedMessage(second.RoomId, first.RoomId));
+        var messages = socket.DrainViewMessages();
+        messages.OfType<RoomMovedMessage>().ShouldHaveSingleItem().ShouldBe(new RoomMovedMessage(second.RoomId, first.RoomId));
+        messages.OfType<LiveErrorMessage>().ShouldBeEmpty();
     }
 
     [Fact]
