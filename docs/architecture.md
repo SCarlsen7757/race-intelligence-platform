@@ -320,7 +320,7 @@ Recording   the session, the driver, player name, car, game version, uploader, s
 ```
 
 A **session** is what everybody on the game server has in common. A **recording** is what one driver's
-collector sends about it. Laps and telemetry belong to a recording, and the timing of all cars to the
+collector sends about it. Telemetry belongs to a recording, and the timing and the laps of all cars to the
 session. The collector gives out the id of the recording, and only its uploader can add to it. For now
 each recording still gets a session of its own ([0005](decisions/0005-sessions-and-recordings.md)).
 
@@ -346,33 +346,40 @@ sim produced the value. When querying, note that `-1` sorts below `0`: use
 ### Laps
 
 ```
-Lap Number
-Lap Time
-Valid
-Quality Score
+Entry, lap number   whose lap it is
+Lap time, valid
+Sector times        cumulative, so the last is the whole lap
+Position, crossed   at the end of it
+Recording           whose telemetry has it, if anybody's
+Quality score
 ```
 
-A simulator adds columns of its own. RaceRoom's is the fuel used.
+One row for each lap of **every** car, whoever recorded it. The collector works the laps out from the timing, which
+it sees more often than it stores it, and sends each once. A driver's own collector also reports their own laps, and
+it decides about the time and whether the lap was valid.
+
+A simulator adds columns of its own. RaceRoom's is the fuel used, which is only known of drivers who record.
 
 ---
 
 ### Timing of every car
 
 ```
-Entry      who drives which car, and whether it is the one the telemetry comes from
+Entry      who drives which car, their place on the grid and at the end, how they finished
+Pit visit  the lap in, the lap out, the time in the pit lane, whether the car stood still
 Snapshot   the time, the time left, the race length, the pit window, the yellow sectors
-Car        its place, laps, place on the lap, lap and sector times, gaps, pits and penalties
+Car        its place, laps, place on the lap, the time on this lap, gaps, pits and penalties
 ```
 
-About twice a second of the game's own time, for the whole field. It is what the live view shows, so
-a stored race can be shown again. An hour with 30 cars is 216,000 rows.
+Snapshots are taken about twice a second of the game's own time, for the whole field. They are what the live view
+shows, so a stored race can be shown again. An hour with 30 cars is 216,000 rows, so a snapshot does not repeat
+what only changes once a lap: the last and the best lap are found among the laps.
 
 The other drivers have not asked to be recorded, so the collector never sends their account ids. An
-entry has a number instead, which means nothing outside its session.
+entry has a number instead, which means nothing outside its session. A recording says which entry its driver is.
 
 `GET /api/v1/sessions/{id}/timing` returns how it went for each car: its place on the grid and at the
-end, its laps with sector times and the place at the end of each, and its visits to the pits. The
-server reads the snapshots in order and only sends the laps, so an hour with 30 cars is a small answer.
+end, its laps with sector times and the place at the end of each, and its visits to the pits.
 It is an empty list for a session without timing.
 
 ---
@@ -525,7 +532,8 @@ circuit or connection failure does not consume that budget. Exhausting it or rec
 permanent rejection skips the affected write. A failed registration then skips the entire session.
 
 The timing of the other cars must not cost the driver's own samples. It is sent after them, and when the
-server cannot store it, it is kept and sent again after the next ones. After three failures in a row it is
+server cannot store it, it is kept and sent again after the next ones. Finished laps travel with it, and one that
+finds the queue full goes with the next. After three failures in a row it is
 left out for the rest of the session.
 
 The default `DropWrite` mode keeps the live view responsive. Once the in-memory queue fills,
