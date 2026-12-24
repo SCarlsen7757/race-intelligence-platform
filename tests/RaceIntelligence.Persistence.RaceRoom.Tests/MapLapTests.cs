@@ -41,6 +41,18 @@ public sealed class MapLapTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task A_lap_that_was_only_recorded_in_part_is_not_used()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        await using var db = fixture.CreateContext();
+        var layout = await LayoutAsync(db);
+        var id = await DriveAsync(db, layout, true, (2, 90, true));
+        var late = await DriveAsync(db, layout, true, from: 0.5f, (1, 80, true));
+
+        (await FindAsync(db, late)).ShouldBe(new DrivenLap(id, 2));
+    }
+
+    [Fact]
     public async Task A_session_without_a_known_layout_only_has_its_own_laps()
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
@@ -71,8 +83,13 @@ public sealed class MapLapTests(PostgresFixture fixture)
         return layout.Id;
     }
 
+    private Task<Guid> DriveAsync(
+        RaceRoomDbContext db, Guid? layout, bool hasPositions, params (int Number, double? Seconds, bool IsValid)[] laps) =>
+        DriveAsync(db, layout, hasPositions, from: 0, laps);
+
+    /// <summary>Recorded from a place on each lap until its end.</summary>
     private async Task<Guid> DriveAsync(
-        RaceRoomDbContext db, Guid? layout, bool hasPositions, params (int Number, double? Seconds, bool IsValid)[] laps)
+        RaceRoomDbContext db, Guid? layout, bool hasPositions, float from, params (int Number, double? Seconds, bool IsValid)[] laps)
     {
         var id = await SampleFactory.CreateSessionAsync(db);
         (await db.Sessions.FindAsync([id], TestContext.Current.CancellationToken))!.TrackLayoutId = layout;
@@ -85,11 +102,14 @@ public sealed class MapLapTests(PostgresFixture fixture)
         }));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var samples = laps.Select(lap => new RaceRoomReading(SampleFactory.TelemetrySample(id, lap.Number) with
-        {
-            LapNumber = lap.Number,
-            WorldPositionX = hasPositions ? 12 : null,
-        }));
+        var places = Enumerable.Range(0, 40).Select(i => (i + 0.5f) / 40).Where(place => place >= from).ToArray();
+        var samples = laps.SelectMany(lap => places.Select((place, i) =>
+            new RaceRoomReading(SampleFactory.TelemetrySample(id, lap.Number * places.Length + i) with
+            {
+                LapNumber = lap.Number,
+                TrackPositionFraction = place,
+                WorldPositionX = hasPositions ? 12 : null,
+            })));
         await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(id, [.. samples]);
         return id;
     }

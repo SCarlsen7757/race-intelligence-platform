@@ -62,15 +62,22 @@ export function shapeOf({ x, y }: Outline): number | null {
   return (width * (1 + ROOM)) / (up[1] - up[0] + width * ROOM);
 }
 
-/** The place on the track that is closest to a point, and how far it is from it. Null when none is known. */
+/** The place in a line that goes round and round. */
+const wrapped = (at: number, end: number) => ((at % end) + end) % end;
+
+/**
+ * The place on the track that is closest to a point, and how far it is from it. Null when none is known.
+ * A part can go on over the line, and then its places are below zero or past the end.
+ */
 export function closestTo(
   { x, y }: Outline,
   [left, top]: readonly [number, number],
   [from, to]: Part,
 ): { readonly at: number; readonly distance: number } | null {
   let closest: { at: number; distance: number } | null = null;
-  for (let at = Math.max(0, from); at <= Math.min(to, x.length - 1); at++) {
-    const distance = Math.hypot(x[at]! - left, y[at]! - top);
+  for (let at = from; at <= to; at++) {
+    const place = wrapped(at, x.length - 1);
+    const distance = Math.hypot(x[place]! - left, y[place]! - top);
     if (distance < (closest?.distance ?? Infinity)) {
       closest = { at, distance };
     }
@@ -79,8 +86,28 @@ export function closestTo(
   return closest;
 }
 
-/** The place in a line that goes round and round. */
-const wrapped = (at: number, end: number) => ((at % end) + end) % end;
+/** The place on the lap of one that can be past the line. */
+export const onLap = (at: number, end: number): number =>
+  at >= 0 && at <= end ? at : wrapped(at, end);
+
+/**
+ * What is marked from one place to another, where the second can be past the line. A part cannot go
+ * over the line, so then it is the longer side of it. Null when they are the same place.
+ */
+export function partBetween(anchor: number, at: number, end: number): Part | null {
+  const [from, to] = [Math.min(anchor, at), Math.max(anchor, at)];
+  if (from === to) {
+    return null;
+  }
+  if (from >= 0 && to <= end) {
+    return [from, to];
+  }
+
+  const line = from < 0 ? 0 : end;
+  return line - from > to - line
+    ? [Math.max(0, wrapped(from, end)), end]
+    : [0, Math.min(end, to - line)];
+}
 
 /**
  * How far the track turns at a place, measured over some places to each side. Above zero is to the
@@ -109,20 +136,22 @@ export function sharpestIn(outline: Outline, [from, to]: Part, reach: number): n
   return sharpest;
 }
 
-/** A point beside the track, on the outside of the turn. */
+/** A point beside the track, on the outside of the turn. Null where the track is not known. */
 export function beside(
   outline: Outline,
   at: number,
   reach: number,
   distance: number,
-): readonly [number, number] {
+): readonly [number, number] | null {
   const { x, y } = outline;
   const end = x.length - 1;
   const [before, after] = [wrapped(at - reach, end), wrapped(at + reach, end)];
   const [alongX, alongY] = [x[after]! - x[before]!, y[after]! - y[before]!];
   const side = ((turnAt(outline, at, reach) > 0 ? 1 : -1) * distance) / Math.hypot(alongX, alongY);
 
-  return [x[at]! + alongY * side, y[at]! - alongX * side];
+  const place = [x[at]! + alongY * side, y[at]! - alongX * side] as const;
+
+  return place.some(Number.isNaN) ? null : place;
 }
 
 /** Puts places next to each other together, as long as they look the same. */

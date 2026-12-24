@@ -490,6 +490,60 @@ describe('comparing the laps of a stored session', () => {
       expect(router.state.location.search).toEqual({});
     });
 
+    it('that can be marked from the line and back', async () => {
+      serve({ [HERE]: { ...SESSION, channels, mapFrom: HERE } });
+      const { router } = await renderApp(`/sessions/${HERE}`);
+      await marked();
+      const map = await canvas();
+
+      fireEvent.pointerDown(map, { button: 0, ...at(0) });
+      for (const next of [0.96, 0.92, 0.9]) {
+        fireEvent.pointerMove(map, at(next));
+      }
+      await act(async () => fireEvent.pointerUp(map, at(0.9)));
+      expect(router.state.location.search).toMatchObject({ part: '0.90000-1.00000' });
+    });
+
+    it('that is held by a finger on the track, while beside it the page moves', async () => {
+      serve({ [HERE]: { ...SESSION, channels, mapFrom: HERE } });
+      await renderApp(`/sessions/${HERE}`);
+      const map = await canvas();
+
+      // False when it was held.
+      expect(fireEvent.touchStart(map, { touches: [at(0.25)] })).toBe(false);
+      expect(fireEvent.touchStart(map, { touches: [{ clientX: 500, clientY: 250 }] })).toBe(true);
+    });
+
+    it('that changes nothing that was asked for while the reference is loading', async () => {
+      serve({ [HERE]: { ...SESSION, channels, mapFrom: HERE }, [THERE]: SESSION });
+      const answer = vi.mocked(fetch).getMockImplementation()!;
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      vi.mocked(fetch).mockImplementation(async (input, init) => {
+        if ((input as string).includes(THERE)) {
+          await held;
+        }
+        return answer(input, init);
+      });
+      const { router } = await renderApp(
+        `/sessions/${HERE}?lap=1&ref=3&refSession=${THERE}&map=gear`,
+      );
+      const map = await canvas();
+
+      await act(async () => fireEvent.change(await colour(), { target: { value: 'speed' } }));
+      fireEvent.pointerDown(map, { button: 0, ...at(0.1) });
+      fireEvent.pointerMove(map, at(0.15));
+      await act(async () => fireEvent.pointerUp(map, at(0.15)));
+      expect(router.state.location.search).toMatchObject({ ref: 3, map: 'speed' });
+
+      await act(async () => release());
+      await waitFor(() => expect(referenceSelect().value).toContain('3'));
+      await waitFor(async () =>
+        expect(within(await colour()).getByText('Time lost')).toBeDefined(),
+      );
+      expect((await colour()).value).toBe('speed');
+    });
+
     it('or says that there is none', async () => {
       serve({ [HERE]: SESSION });
       await renderApp(`/sessions/${HERE}`);
@@ -498,10 +552,10 @@ describe('comparing the laps of a stored session', () => {
       );
     });
 
-    it('that can be asked for again when it could not be loaded', async () => {
+    it.each([503, 404])('that can be asked for again after a %i', async (status) => {
       let isDown = true;
       serve({ [HERE]: { ...SESSION, channels, mapFrom: HERE } }, (_laps, asked) =>
-        isDown && asked.includes('worldPositionX') ? { status: 503, detail: 'Down.' } : null,
+        isDown && asked.includes('worldPositionX') ? { status, detail: 'Down.' } : null,
       );
       await renderApp(`/sessions/${HERE}`);
       expect(await screen.findByText('Could not be loaded')).toBeDefined();

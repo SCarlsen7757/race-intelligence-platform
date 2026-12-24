@@ -92,7 +92,12 @@ export function CompareView({ session, compared, search, onSearch }: CompareView
   const selectLap = useCallback((number: number) => onSearch({ lap: number }), [onSearch]);
   /** Names both laps, so that a link to a place does not depend on what the defaults become. */
   const markPart = (next: Part) =>
-    onSearch({ lap: lap?.number, ref: reference?.number, part: writePart(track, next) });
+    onSearch({
+      lap: lap?.number,
+      // The one that was asked for stays, while its session is loading.
+      ref: reference?.number ?? search.ref,
+      part: writePart(track, next),
+    });
 
   /** Moves the zoom, when it is somewhere else. */
   const showPart = (next: Part) => {

@@ -54,6 +54,10 @@ export function drawTrackMap(
   /** A line straight over the track. */
   const across = (at: number, length: number) => {
     const [left, right] = [beside(track, at, 1, length / 2), beside(track, at, 1, -length / 2)];
+    if (left === null || right === null) {
+      return;
+    }
+
     g.beginPath();
     g.moveTo(...left);
     g.lineTo(...right);
@@ -69,7 +73,10 @@ export function drawTrackMap(
   }
 
   follow([0, end]);
-  g.closePath();
+  // Only when both ends are known, or it would be a straight across the circuit.
+  if (!Number.isNaN(x[end]!) && !Number.isNaN(x[0]!)) {
+    g.lineTo(x[0]!, y[0]!);
+  }
   g.lineWidth = THIN;
   g.strokeStyle = colour('--rule');
   g.stroke();
@@ -96,27 +103,31 @@ export function drawTrackMap(
   const [ahead, start] = [Math.min(end, reach), beside(track, 0, reach, NUMBER_DISTANCE)];
   const direction = Math.atan2(y[ahead]! - y[0]!, x[ahead]! - x[0]!);
   g.fillStyle = colour('--ink');
-  g.save();
-  g.translate(...start);
-  g.rotate(direction);
-  g.beginPath();
-  g.moveTo(8, 0);
-  g.lineTo(-4, -5);
-  g.lineTo(-4, 5);
-  g.fill();
-  g.restore();
+  if (start !== null) {
+    g.save();
+    g.translate(...start);
+    g.rotate(direction);
+    g.beginPath();
+    g.moveTo(8, 0);
+    g.lineTo(-4, -5);
+    g.lineTo(-4, 5);
+    g.fill();
+    g.restore();
+  }
 
   g.font = canvasFont(g.canvas);
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.lineWidth = 3;
   g.strokeStyle = colour('--ground');
-  const written: (readonly [number, number])[] = [start];
+  const written: (readonly [number, number])[] = start === null ? [] : [start];
   for (const { at, text } of numbers) {
     const place = beside(track, at, reach, NUMBER_DISTANCE);
-    const isFree = written.every(
-      ([left, top]) => Math.hypot(place[0] - left, place[1] - top) >= BETWEEN_NUMBERS,
-    );
+    const isFree =
+      place !== null &&
+      written.every(
+        ([left, top]) => Math.hypot(place[0] - left, place[1] - top) >= BETWEEN_NUMBERS,
+      );
     if (isFree) {
       g.strokeText(text, ...place);
       g.fillText(text, ...place);

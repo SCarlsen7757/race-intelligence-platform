@@ -90,7 +90,11 @@ internal sealed class Seed(ReadAppFixture fixture)
         {
             long sequence = startSequence + i;
             var sample = Sample(sessionId, sequence, lapNumber, anchor.AddMilliseconds(sequence * 20));
-            samples.Add(new RaceRoomReading(sample with { WorldPositionX = hasPositions ? sequence : null }, windows));
+            samples.Add(new RaceRoomReading(
+                hasPositions
+                    ? sample with { WorldPositionX = sequence, TrackPositionFraction = (i + 0.5f) / count }
+                    : sample with { WorldPositionX = null },
+                windows));
         }
 
         var batch = new TelemetryBatchRequest<RaceRoomReading>(

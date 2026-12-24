@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, type PointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type PointerEvent } from 'react';
 import { useSim } from '../sim/sim';
 import type { Loss } from '../lap/losses';
 import type { Part } from './comparison';
@@ -11,6 +11,8 @@ import type { Track } from './track';
 import {
   closestTo,
   numbersOf,
+  onLap,
+  partBetween,
   shapeOf,
   sharpestIn,
   strokesOfRows,
@@ -84,7 +86,8 @@ export function TrackMap(props: TrackMapProps) {
           aria-label="Colour of the track map"
           value={chosen.id}
           onChange={({ target }) =>
-            onColour(target.value === choices[0]!.id ? undefined : target.value)
+            // Which one comes first depends on what is loaded, so only this one goes without saying.
+            onColour(target.value === TIME.id ? undefined : target.value)
           }
         >
           {choices.map(({ id, name }) => (
@@ -177,6 +180,31 @@ function Plot(props: PlotProps) {
   );
   const pointer = usePointer(props);
 
+  useEffect(() => {
+    const element = canvas.current!;
+    // A finger on the track marks it, also straight up and down. Beside it, it moves the page.
+    const hold = (event: TouchEvent) => {
+      const [touch] = event.touches;
+      const { left, top } = element.getBoundingClientRect();
+      const placed = placedOn(outline, element.clientWidth, element.clientHeight);
+      if (event.touches.length > 1 || touch === undefined || placed === null) {
+        return;
+      }
+
+      const closest = closestTo(
+        placed,
+        [touch.clientX - left, touch.clientY - top],
+        [0, track.end],
+      );
+      if (closest !== null && closest.distance <= CLOSE) {
+        event.preventDefault();
+      }
+    };
+    element.addEventListener('touchstart', hold, { passive: false });
+
+    return () => element.removeEventListener('touchstart', hold);
+  }, [canvas, outline, track]);
+
   return (
     <>
       <canvas ref={canvas} aria-hidden="true" {...pointer} />
@@ -215,6 +243,7 @@ function usePointer({
   const drag = useRef<{
     readonly anchor: number;
     readonly pressed: readonly [number, number];
+    /** Goes on below zero or past the end when the pointer goes over the line. */
     last: number;
     moved: boolean;
   } | null>(null);
@@ -264,14 +293,16 @@ function usePointer({
       current.moved ||= Math.hypot(left - current.pressed[0], top - current.pressed[1]) >= DRAG;
       const jump = Math.round(track.end * JUMP);
       const at = find(event, [current.last - jump, current.last + jump])?.at;
-      if (!current.moved || at === undefined) {
+      // Once around is as far as it goes.
+      if (!current.moved || at === undefined || Math.abs(at - current.anchor) > track.end) {
         return;
       }
 
       current.last = at;
-      cursor.set(at);
-      if (at !== current.anchor) {
-        onPart(at < current.anchor ? [at, current.anchor] : [current.anchor, at]);
+      cursor.set(onLap(at, track.end));
+      const next = partBetween(current.anchor, at, track.end);
+      if (next !== null) {
+        onPart(next);
       }
     },
     onPointerUp: () => {

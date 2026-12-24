@@ -57,7 +57,8 @@ export function useCircuit({ map }: SimLaps, track: Track, sessionId: string): C
     missing: map === undefined || lap === null || trace === null,
     failed: found === 'failed' || failed || refused.size > 0,
     retry: () => {
-      if (found === 'failed') {
+      // A lap that was refused can be gone, and then there may be another.
+      if (found === 'failed' || refused.size > 0) {
         setAnswer(null);
         setAttempt(attempt + 1);
       } else {

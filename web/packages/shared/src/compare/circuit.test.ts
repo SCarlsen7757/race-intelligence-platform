@@ -3,6 +3,8 @@ import {
   beside,
   closestTo,
   numbersOf,
+  onLap,
+  partBetween,
   placedIn,
   shapeOf,
   sharpestIn,
@@ -57,15 +59,35 @@ describe('a circuit', () => {
   });
 
   it('has its numbers on the outside of a corner', () => {
-    const [x, y] = beside(square, 10, 2, 3);
+    const [x, y] = beside(square, 10, 2, 3)!;
     expect(x).toBeLessThan(0);
     expect(y).toBeGreaterThan(10);
   });
 
+  it('has no numbers where nothing was recorded', () => {
+    const cut = { x: square.x.map((x, at) => (at < 3 ? Number.NaN : x)), y: square.y };
+    expect(beside(cut, 0, 2, 3)).toBeNull();
+    expect(beside(cut, 10, 2, 3)).not.toBeNull();
+  });
+
   it('is found by the closest place, but only in the part that is asked about', () => {
     expect(closestTo(square, [4, 9], [0, 40])).toEqual({ at: 14, distance: 1 });
-    expect(closestTo(square, [4, 9], [25, 99])!.at).toBeGreaterThanOrEqual(25);
-    expect(closestTo(square, [4, 9], [50, 60])).toBeNull();
+    expect(closestTo(square, [4, 9], [25, 39])!.at).toBeGreaterThanOrEqual(25);
+    expect(closestTo(square, [Number.NaN, 9], [0, 40])).toBeNull();
+  });
+
+  it('goes on over the line, but what is marked does not', () => {
+    expect(closestTo(square, [4, 0], [-8, 8])).toEqual({ at: -4, distance: 0 });
+    expect(closestTo(square, [0, 3], [36, 46])).toEqual({ at: 43, distance: 0 });
+    expect([onLap(-4, 40), onLap(43, 40), onLap(40, 40)]).toEqual([36, 3, 40]);
+
+    expect(partBetween(12, 5, 40)).toEqual([5, 12]);
+    expect(partBetween(0, -4, 40)).toEqual([36, 40]);
+    expect(partBetween(1, -4, 40)).toEqual([36, 40]);
+    expect(partBetween(9, -4, 40)).toEqual([0, 9]);
+    expect(partBetween(40, 43, 40)).toEqual([0, 3]);
+    expect(partBetween(38, 43, 40)).toEqual([0, 3]);
+    expect(partBetween(7, 7, 40)).toBeNull();
   });
 });
 
