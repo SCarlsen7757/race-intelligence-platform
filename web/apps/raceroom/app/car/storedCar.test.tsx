@@ -114,7 +114,7 @@ describe('the car in a stored session', () => {
   it('is loaded once for all visits to its tabs, and again with the page', async () => {
     serve({ body: BODY }, [1, 2, 3], { [`${PATH}/timing`]: { body: [] } });
     const asked = () => reads.requested.filter((url) => url === TREND);
-    const { unmount } = await renderApp(`/sessions/${ID}?tab=car`);
+    const { router, unmount } = await renderApp(`/sessions/${ID}?tab=car`);
     await screen.findByRole('region', { name: 'Fuel' });
     const show = (tab: string) =>
       act(async () => fireEvent.click(screen.getByRole('link', { name: tab })));
@@ -125,10 +125,14 @@ describe('the car in a stored session', () => {
     expect(pane('Fuel').getByText('26.4')).toBeDefined();
     expect(asked()).toHaveLength(1);
 
+    await act(async () => router.invalidate());
+    await screen.findByRole('region', { name: 'Fuel' });
+    expect(asked()).toHaveLength(2);
+
     unmount();
     await renderApp(`/sessions/${ID}?tab=car`);
     await screen.findByRole('region', { name: 'Fuel' });
-    expect(asked()).toHaveLength(2);
+    expect(asked()).toHaveLength(3);
   });
 
   it('can try again when it could not be loaded', async () => {

@@ -51,9 +51,9 @@ export function StoredCar({
   children,
 }: ComponentProps<SimStored['Frame']>) {
   const { sessionId } = session;
-  const [recording, setRecording] = useState<Recording | 'failed' | null>(
-    () => recordings.get(session) ?? null,
-  );
+  // Of which session it is, because the page can load that again while this is on screen.
+  const [answer, setAnswer] = useState<{ of: object; is: Recording | 'failed' } | null>(null);
+  const recording = recordings.get(session) ?? (answer?.of === session ? answer.is : null);
 
   useEffect(() => {
     if (recording !== null) {
@@ -64,11 +64,11 @@ export function StoredCar({
     load(sessionId, sampledLapNumbers, controller.signal).then(
       (loaded) => {
         recordings.set(session, loaded);
-        setRecording(loaded);
+        setAnswer({ of: session, is: loaded });
       },
       () => {
         if (!controller.signal.aborted) {
-          setRecording('failed');
+          setAnswer({ of: session, is: 'failed' });
         }
       },
     );
@@ -99,7 +99,7 @@ export function StoredCar({
         {recording === 'failed' ? (
           <>
             <p>The car could not be loaded.</p>
-            <button type="button" className="button" onClick={() => setRecording(null)}>
+            <button type="button" className="button" onClick={() => setAnswer(null)}>
               Try again
             </button>
           </>
