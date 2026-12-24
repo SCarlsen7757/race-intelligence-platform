@@ -158,6 +158,34 @@ Disconnected  →  WaitingForSimulator  →  Connected  →  InSession
 A session ends when you return to the menus, pass the checkered flag, change track/layout/session
 type, or restart the session in-game.
 
+## A race without RaceRoom
+
+`tools/RaceIntelligence.Simulator.RaceRoom` stands in for the game. It drives a race of 30 cars in two classes
+on a made-up circuit and sends it through the real collector: a grid, pit stops, spins with yellow sectors, a
+retirement, a lost connection and a finish, with a value in every telemetry channel. The same settings always
+give the same race. It needs neither Windows nor the game.
+
+```powershell
+$env:Collector__Live__BaseUrl = "https://home-server:5444/"
+$env:Collector__Live__ApiKey  = "<your key from the admin portal>"
+dotnet run --project tools/RaceIntelligence.Simulator.RaceRoom -- --minutes 15
+```
+
+| Setting | Default | |
+|---|---|---|
+| `--minutes` | 15 | How long the race lasts, in the game's own time |
+| `--speed` | 1 | 4 drives it in a quarter of the time, with just as many samples |
+| `--driver` | 12 | Which car, 1 to 30, sends its telemetry. Number 12 is called "Simulated" |
+| `--session` | `Race` | `Practice`, `Qualify` or `Warmup` reports it as that instead |
+| `--start` | now | Give two simulators the same time, like `2026-12-24T20:00:00Z`, to have two drivers in one race |
+| `--clock` | 60 | What the game's clock shows at the start. Two real games never agree about it |
+
+It only shows the race live. `--ingest` also stores it, at `Collector__Ingest__BaseUrl`. **Do that only on a
+server without real sessions**, such as the one that Option A starts: a stored race looks like any other, except
+for the track "Simulated Circuit".
+
+The physics are simple. They are good enough to see whether a chart works, and say nothing about a real car.
+
 ## The RaceRoom shared-memory layout
 
 The structs under `src/RaceIntelligence.Connectors.RaceRoom/Interop/` are a hand-written C# port of
