@@ -72,21 +72,34 @@ public sealed class ReadContractShapeTests
     {
         var contracts = WebFile("packages", "shared", "src", "history", "contracts.ts");
 
-        IEnumerable<string> Declared(string name)
-        {
-            var body = contracts[contracts.IndexOf($"export interface {name} {{", StringComparison.Ordinal)..];
-            body = body[..body.IndexOf("\n}", StringComparison.Ordinal)];
-            return Regex.Matches(body, @"^\s{2}readonly (\w+)\??:", RegexOptions.Multiline)
-                .Select(match => match.Groups[1].Value);
-        }
-
         var lap = new LapTiming(1, null, null, null, [], null);
         var visit = new PitVisit(1, 2, 25, Stopped: true);
         var car = new CarTiming(1, true, "", null, null, null, null, null, null, null, DriverFinishStatus.None, [lap], [visit]);
 
-        PropertyNames(Serialize(car)).ShouldBe(Declared(nameof(CarTiming)), ignoreOrder: true);
-        PropertyNames(Serialize(lap)).ShouldBe(Declared(nameof(LapTiming)), ignoreOrder: true);
-        PropertyNames(Serialize(visit)).ShouldBe(Declared(nameof(PitVisit)), ignoreOrder: true);
+        PropertyNames(Serialize(car)).ShouldBe(Declared(contracts, nameof(CarTiming)), ignoreOrder: true);
+        PropertyNames(Serialize(lap)).ShouldBe(Declared(contracts, nameof(LapTiming)), ignoreOrder: true);
+        PropertyNames(Serialize(visit)).ShouldBe(Declared(contracts, nameof(PitVisit)), ignoreOrder: true);
+    }
+
+    /// <summary>What the Car tab reads, from the shared half and from RaceRoom's own.</summary>
+    [Fact]
+    public void The_dashboard_declares_the_trend_and_the_working_ranges_that_are_sent()
+    {
+        var trend = new SessionTrend([1], new Dictionary<string, IReadOnlyList<object?>>());
+        PropertyNames(Serialize(trend)).ShouldBe(
+            Declared(WebFile("packages", "shared", "src", "history", "contracts.ts"), "StoredTrend"), ignoreOrder: true);
+
+        var window = new OperatingWindow(0, 1, 2, 3, 4, 5, 6, 7);
+        PropertyNames(Serialize(window)).ShouldBe(
+            Declared(TypeScript("contracts.ts"), "OperatingWindowRow"), ignoreOrder: true);
+    }
+
+    private static IEnumerable<string> Declared(string contracts, string name)
+    {
+        var body = contracts[contracts.IndexOf($"export interface {name} {{", StringComparison.Ordinal)..];
+        body = body[..body.IndexOf("\n}", StringComparison.Ordinal)];
+        return Regex.Matches(body, @"^\s{2}(?:readonly )?(\w+)\??:", RegexOptions.Multiline)
+            .Select(match => match.Groups[1].Value);
     }
 
     /// <summary>One list per channel, and a missing value is a null in its place, never left out.</summary>

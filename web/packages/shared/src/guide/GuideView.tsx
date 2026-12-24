@@ -168,6 +168,30 @@ export function GuideView() {
           <Charts charts={STORED_CHARTS} />
         </section>
 
+        {sim.stored.charts.length > 0 && (
+          <section id="stored-car">
+            <h2>A stored car</h2>
+            <p>
+              The tab Car of a stored session. It is the car that the telemetry is from, and most of
+              the charts are like the live ones.
+            </p>
+            <Terms>
+              <Term name="Lap">
+                The numbers in all of the charts are from the end of this lap. Choose it from the
+                list, or click on a lap in a chart. The bar below the lines shows which it is.
+              </Term>
+              <Term name="—">
+                There is no number for that lap. Where the chart has one for each lap, at least half
+                of it has to be driven.
+              </Term>
+              <Term name="Not recorded">
+                The car does not report it, or the recording is from before it was saved.
+              </Term>
+            </Terms>
+            <Charts charts={sim.stored.charts} />
+          </section>
+        )}
+
         <section id="race">
           <h2>Live</h2>
           <Terms>

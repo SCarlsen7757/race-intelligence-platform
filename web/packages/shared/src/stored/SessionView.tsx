@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { CompareView } from '../compare/CompareView';
 import type { CompareChange, CompareSearch } from '../compare/comparison';
 import { CornerView } from '../compare/CornerView';
@@ -41,18 +41,32 @@ const CORNERS_TAB: ReadyTab = { id: 'corners', name: 'Corners', pane: { chart: '
 const TABS = [LAPS_TAB, CORNERS_TAB, PACE_TAB];
 const TABS_OF_RACE = [LAPS_TAB, CORNERS_TAB, RACE_TAB, PACE_TAB];
 
-const least = leastOf(new Map(STORED_CHARTS.map((chart) => [chart.id, chart])));
-
 /** One stored session: its laps against each other, and how it went for everybody. */
 export function SessionView(props: SessionViewProps) {
   const sim = useSim();
   const { session, laps, sampledLapNumbers, search, onSearch } = props;
   const isRace = session.sessionType === sim.raceSessionType;
-  const layout = useLayout('stored', isRace ? TABS_OF_RACE : TABS);
+  const layout = useLayout('stored', [...(isRace ? TABS_OF_RACE : TABS), ...sim.stored.tabs]);
+  const least = useMemo(
+    () =>
+      leastOf(new Map([...STORED_CHARTS, ...sim.stored.charts].map((chart) => [chart.id, chart]))),
+    [sim],
+  );
   const stacked = useStacked(layout, least);
+  const ofSim = sim.stored.tabs.some(({ id }) => id === layout.tab.id);
   const corners = layout.tab.id === CORNERS_TAB.id;
   const comparing = corners || layout.tab.id === LAPS_TAB.id;
-  const { cars, retry } = useStoredTiming(session.sessionId, !comparing);
+  const { cars, retry } = useStoredTiming(session.sessionId, !comparing && !ofSim);
+
+  const lap = chosenLap(sampledLapNumbers, laps, search.lap);
+  const onLap = useCallback(
+    (number: number) => {
+      if (sampledLapNumbers.includes(number)) {
+        onSearch({ lap: number });
+      }
+    },
+    [sampledLapNumbers, onSearch],
+  );
 
   const driverName = session.playerName ?? session.driverName ?? 'Unknown driver';
   const known = useMemo(
@@ -79,12 +93,13 @@ export function SessionView(props: SessionViewProps) {
       ]
         .filter((part) => part !== undefined)
         .join(', ')}
-      guide={comparing ? 'compare' : 'stored-race'}
+      guide={comparing ? 'compare' : ofSim ? 'stored-car' : 'stored-race'}
       links={sampledLapNumbers.length > 0 && <ReplayButton sessionId={session.sessionId} />}
       fill={!comparing && !stacked}
       row={
         <TabRow layout={layout} canEdit={false}>
-          {!comparing && race !== null && race.cars.length > 1 && (
+          {ofSim && lap !== null && <LapChooser laps={sampledLapNumbers} lap={lap} onLap={onLap} />}
+          {!comparing && !ofSim && race !== null && race.cars.length > 1 && (
             <DriverPicker
               rows={race.cars.map(({ key, displayName, isLocal }) => ({
                 driverKey: key,
@@ -98,12 +113,18 @@ export function SessionView(props: SessionViewProps) {
         </TabRow>
       }
     >
-      {comparing ? (
-        sampledLapNumbers.length === 0 ? (
-          <p className="compare__state">No telemetry stored</p>
-        ) : (
-          <OwnLaps {...props} corners={corners} />
-        )
+      {(comparing || ofSim) && lap === null ? (
+        <p className="compare__state">No telemetry stored</p>
+      ) : comparing ? (
+        <OwnLaps {...props} corners={corners} />
+      ) : ofSim ? (
+        <sim.stored.Frame data={props} lap={lap!} onLap={onLap}>
+          <LayoutView
+            layout={layout}
+            charts={chartsFor(sim.stored.charts, props)}
+            stacked={stacked}
+          />
+        </sim.stored.Frame>
       ) : race?.timing === false && layout.tab.id === RACE_TAB.id ? (
         // Once, and not in every pane.
         <p className="race__state">{NOT_SAVED}</p>
@@ -126,6 +147,43 @@ export function SessionView(props: SessionViewProps) {
         </div>
       )}
     </Page>
+  );
+}
+
+/** The one in the address, or else the last that was finished. Null without any telemetry. */
+function chosenLap(
+  sampled: readonly number[],
+  finished: StoredSessionData['laps'],
+  wanted: number | undefined,
+): number | null {
+  if (wanted !== undefined && sampled.includes(wanted)) {
+    return wanted;
+  }
+
+  const last = finished.findLast(({ lapNumber }) => sampled.includes(lapNumber));
+  return last?.lapNumber ?? sampled.at(-1) ?? null;
+}
+
+function LapChooser({
+  laps,
+  lap,
+  onLap,
+}: {
+  laps: readonly number[];
+  lap: number;
+  onLap: (lap: number) => void;
+}) {
+  return (
+    <label className="driver-picker">
+      <span>Lap</span>
+      <select value={lap} onChange={(event) => onLap(Number(event.target.value))}>
+        {laps.map((number) => (
+          <option key={number} value={number}>
+            {number}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

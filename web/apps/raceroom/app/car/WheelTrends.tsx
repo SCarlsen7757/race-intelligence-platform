@@ -1,12 +1,12 @@
 import { useMemo, type ReactNode } from 'react';
+import { NOT_REPORTED } from '@race-intelligence/shared/format/format.ts';
 import type { TrendLine } from '@race-intelligence/shared/race/drawTrend.ts';
-import { useRaceSession } from '@race-intelligence/shared/race/session.ts';
 import { TrendCanvas } from '@race-intelligence/shared/race/TrendCanvas.tsx';
 import type { OperatingWindow, OperatingWindowRow } from '../telemetry/contracts';
 import { WHEELS } from '../telemetry/contracts';
-import { useCar, useSlowFrame } from '../telemetry/hooks';
 import { CORNERS, type CarSamples, type Corner } from './CarHistory';
-import { finishLap, rangeOf, type Scale } from './trends';
+import { useCarView } from './carView';
+import { rangeOf, viewOf, type Scale } from './trends';
 
 /** One wheel of a chart. */
 export interface WheelTrend {
@@ -26,6 +26,8 @@ export interface WheelContext {
   readonly windows: readonly OperatingWindowRow[] | undefined;
   /** The lap number at which the driver's race ends. */
   readonly finish: number | null;
+  /** The lap that was chosen in a stored session. */
+  readonly lap?: number;
 }
 
 /** A chart of the four wheels. */
@@ -41,10 +43,7 @@ export interface WheelChart {
 
 /** One channel for each wheel, where the wheels are on the car, all to the same scale. */
 export function WheelTrends({ chart }: { chart: WheelChart }) {
-  const { selected, lapsToGo } = useRaceSession();
-  const samples = useCar(selected);
-  const windows = useSlowFrame(selected)?.message.operatingWindows;
-  const finish = finishLap(samples, lapsToGo);
+  const { samples, now, windows, finish, lap, onLap } = useCarView();
 
   const wheels = useMemo(() => {
     const read = CORNERS.map((corner, wheel) =>
@@ -60,12 +59,7 @@ export function WheelTrends({ chart }: { chart: WheelChart }) {
       chart.scale,
       known.flatMap(({ window, expected }) => [window?.cold, window?.hot, expected?.value]),
     );
-    const from = samples.laps[0]!;
-    const now = samples.laps[samples.count - 1]!;
-    const view = [
-      from,
-      Math.max(from + 1, now, chart.toFinish === true && finish !== null ? finish : 0),
-    ] as const;
+    const view = viewOf(samples, chart.toFinish === true ? finish : null);
     const stops = samples.services.map((at) => samples.laps[at]!);
 
     return read.map(
@@ -82,13 +76,27 @@ export function WheelTrends({ chart }: { chart: WheelChart }) {
             expected: wheel.expected ?? null,
             ...(chart.scale.label && { label: chart.scale.label }),
             named: i >= 2,
+            ...(lap !== undefined && { chosen: lap }),
           },
         },
     );
-  }, [chart, samples, windows, finish]);
+  }, [chart, samples, windows, finish, lap]);
+
+  const numbers = useMemo(
+    () =>
+      CORNERS.map((corner, wheel) =>
+        chart.read(corner, wheel, {
+          samples: now,
+          windows,
+          finish,
+          ...(lap !== undefined && { lap }),
+        }),
+      ),
+    [chart, now, windows, finish, lap],
+  );
 
   if (samples.count === 0 || wheels === null) {
-    return <Missing name={chart.name} samples={samples} />;
+    return <Missing name={chart.name} />;
   }
 
   return (
@@ -102,16 +110,16 @@ export function WheelTrends({ chart }: { chart: WheelChart }) {
             <p>
               <span>{WHEELS[i]}</span>
               {wheel === null ? (
-                <small>Not reported</small>
+                <small>{lap === undefined ? 'Not reported' : 'Not recorded'}</small>
               ) : (
                 <>
-                  <b>{wheel.now}</b>
-                  {wheel.state != null && <mark>{wheel.state}</mark>}
-                  {wheel.detail != null && <small>{wheel.detail}</small>}
+                  <b>{numbers[i]?.now ?? NOT_REPORTED}</b>
+                  {numbers[i]?.state != null && <mark>{numbers[i].state}</mark>}
+                  {numbers[i]?.detail != null && <small>{numbers[i].detail}</small>}
                 </>
               )}
             </p>
-            {wheel !== null && <TrendCanvas drawing={wheel.drawing} />}
+            {wheel !== null && <TrendCanvas drawing={wheel.drawing} onLap={onLap} />}
           </section>
         ))}
       </div>
@@ -120,10 +128,16 @@ export function WheelTrends({ chart }: { chart: WheelChart }) {
 }
 
 /** Says why there is no chart. */
-export function Missing({ name, samples }: { name: string; samples: CarSamples }) {
+export function Missing({ name }: { name: string }) {
+  const { samples, lap } = useCarView();
   return (
     <p className="pane__missing">
-      <b>{name}</b> {samples.count === 0 ? 'No telemetry yet' : 'Not reported by this car'}
+      <b>{name}</b>{' '}
+      {lap !== undefined
+        ? 'Not recorded'
+        : samples.count === 0
+          ? 'No telemetry yet'
+          : 'Not reported by this car'}
     </p>
   );
 }

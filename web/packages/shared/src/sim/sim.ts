@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react';
 import type { SimLaps } from '../compare/simLaps';
 import type { SimRace } from '../race/simRace';
+import type { SimStored } from '../stored/simStored';
 
 /**
  * What an app tells the shared code about its simulator.
@@ -21,6 +22,8 @@ export interface SimDefinition {
   laps: SimLaps;
   /** What only its own cars report, for the Race screen. */
   race: SimRace;
+  /** What only its own cars report, for a stored session. */
+  stored: SimStored;
 }
 
 export const SimContext = createContext<SimDefinition | null>(null);

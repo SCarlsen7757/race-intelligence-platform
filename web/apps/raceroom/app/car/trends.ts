@@ -35,6 +35,15 @@ export function rangeOf(
   ];
 }
 
+/** The laps on the axis. There is always at least one. */
+export function viewOf(
+  { laps, count }: CarSamples,
+  finish: number | null = null,
+): readonly [from: number, to: number] {
+  const from = laps[0]!;
+  return [from, Math.max(from + 1, laps[count - 1]!, finish ?? 0)];
+}
+
 /** The lap number that the race ends at the start of, for this car. It is a whole one, so it seldom changes. */
 export function finishLap({ laps, count }: CarSamples, lapsToGo: number | null): number | null {
   return lapsToGo === null || lapsToGo <= 0 || count === 0

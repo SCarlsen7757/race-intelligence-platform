@@ -1,0 +1,361 @@
+import { useMemo } from 'react';
+import type { StoredSessionData } from '@race-intelligence/shared/compare/storedSession.ts';
+import {
+  formatLapTime,
+  formatNumber,
+  NOT_REPORTED,
+} from '@race-intelligence/shared/format/format.ts';
+import { Term, Terms } from '@race-intelligence/shared/guide/Terms.tsx';
+import type { StoredLap } from '@race-intelligence/shared/history/contracts.ts';
+import type { Chart } from '@race-intelligence/shared/layout/catalogue.ts';
+import { TrendCanvas } from '@race-intelligence/shared/race/TrendCanvas.tsx';
+import type { SimStored } from '@race-intelligence/shared/stored/simStored.ts';
+import { WHEELS } from '../telemetry/contracts';
+import { Condition, Engine, Fuel, Settings } from './CarTrends';
+import { lastStep, ofLaps, type CarSamples } from './CarHistory';
+import { useCarView } from './carView';
+import { CAR_TAB } from './charts';
+import { StoredCar, useStoredLaps } from './StoredCar';
+import { fuelByLap, stintsOf } from './storedSamples';
+import { rangeOf, viewOf, type Scale } from './trends';
+import {
+  BRAKE_TEMPERATURE,
+  HARDEST_BRAKING,
+  TYRE_DIRT,
+  TYRE_GRIP,
+  TYRE_PRESSURE,
+  TYRE_TEMPERATURE,
+  TYRE_WEAR,
+} from './wheelCharts';
+import { Missing, WheelTrends, type WheelChart } from './WheelTrends';
+
+/** Laps this many times slower than the best are left out of the line. They have a stop or a mistake in them. */
+const SLOWEST = 1.06;
+
+/** Something with one number for each lap. */
+interface OfLap {
+  readonly name: string;
+  readonly unit: string;
+  /** By lap. One without a number is absent. */
+  readonly read: (laps: readonly StoredLap[], samples: CarSamples) => ReadonlyMap<number, number>;
+  readonly format: (value: number) => string;
+  /** Whether it counts for less on a lap that is not valid. */
+  readonly judged?: boolean;
+  /** Whether a lap belongs in the line, among all that have a number. */
+  readonly ordinary?: (value: number, all: readonly number[]) => boolean;
+  readonly scale: Scale;
+}
+
+const LAP_TIME: OfLap = {
+  name: 'Lap time',
+  unit: '',
+  read: (laps) =>
+    new Map(
+      laps.flatMap(({ lapNumber, lapTimeMs }) =>
+        lapTimeMs === undefined ? [] : [[lapNumber, lapTimeMs] as const],
+      ),
+    ),
+  format: formatLapTime,
+  judged: true,
+  ordinary: (value, all) => value <= Math.min(...all) * SLOWEST,
+  scale: { least: 1000, label: (value) => formatLapTime(value).slice(0, -2) },
+};
+
+const FUEL_USED: OfLap = {
+  name: 'Fuel used',
+  unit: 'L',
+  // From the tank. What RaceRoom reports for a lap is its own estimate of the use.
+  read: (_, samples) => fuelByLap(samples),
+  format: (value) => formatNumber(value, 2),
+  scale: { least: 0.5, within: [0, Infinity] },
+};
+
+/** One step for each lap, on the same laps as the other charts of the car. */
+function LapSteps({ chart }: { chart: OfLap }) {
+  const { samples, lap: chosen, onLap } = useCarView();
+  const laps = useStoredLaps();
+  const values = useMemo(() => chart.read(laps, samples), [chart, laps, samples]);
+  const drawing = useMemo(() => {
+    const all = [...values.values()];
+    const steps = Array.from({ length: Math.max(0, ...values.keys()) }, (_, i) => {
+      const value = values.get(i + 1);
+      const shown =
+        value !== undefined && (chart.ordinary?.(value, all) ?? true) ? value : Number.NaN;
+      return [[i + 1, shown] as const, [i + 2, shown] as const];
+    }).flat();
+    if (samples.count === 0 || all.length === 0) {
+      return null;
+    }
+
+    const line = { laps: steps.map(([lap]) => lap), values: steps.map(([, value]) => value) };
+    return {
+      line,
+      view: viewOf(samples),
+      range: rangeOf([line], chart.scale),
+      stops: samples.services.map((at) => samples.laps[at]!),
+      named: true,
+      ...(chosen !== undefined && { chosen }),
+      ...(chart.scale.label && { label: chart.scale.label }),
+    };
+  }, [chart, values, samples, chosen]);
+  if (drawing === null) {
+    return <Missing name={chart.name} />;
+  }
+
+  const value = chosen === undefined ? undefined : values.get(chosen);
+  const isInvalid = laps.some(({ lapNumber, isValid }) => lapNumber === chosen && !isValid);
+
+  return (
+    <div className="car-chart">
+      <h2>
+        {chart.name} {chart.unit !== '' && <small>{chart.unit}</small>}
+      </h2>
+      <p className="car-chart__now">
+        <b>{value === undefined ? NOT_REPORTED : chart.format(value)}</b>
+        {chart.judged === true && isInvalid && <small>Not valid</small>}
+      </p>
+      <TrendCanvas drawing={drawing} onLap={onLap} />
+    </div>
+  );
+}
+
+/** What every set of tyres did. */
+function CarStints() {
+  const { samples } = useCarView();
+  const laps = useStoredLaps();
+  const stints = useMemo(
+    () => (samples.count === 0 ? [] : stintsOf(samples, laps)),
+    [samples, laps],
+  );
+  if (stints.length === 0) {
+    return <Missing name="Stints" />;
+  }
+
+  return (
+    <table className="car-stints">
+      <thead>
+        <tr>
+          <th scope="col" rowSpan={2}>
+            Laps
+          </th>
+          <th scope="col" rowSpan={2}>
+            Lap time
+          </th>
+          <th scope="col" rowSpan={2}>
+            Fuel, L
+          </th>
+          <th scope="colgroup" colSpan={4}>
+            Wear, %
+          </th>
+          <th scope="colgroup" colSpan={4}>
+            Tyre, °C
+          </th>
+        </tr>
+        <tr>
+          {['wear', 'temperature'].flatMap((group) =>
+            WHEELS.map((wheel) => (
+              <th key={group + wheel} scope="col">
+                {wheel}
+              </th>
+            )),
+          )}
+        </tr>
+      </thead>
+      <tbody>
+        {stints.map(({ from, to, paceMs, fuelPerLap, wearPerLap, temperature }) => (
+          <tr key={from}>
+            <th scope="row">{from === to ? from : `${from} to ${to}`}</th>
+            <td>{formatLapTime(paceMs)}</td>
+            <td>{formatNumber(fuelPerLap, 2)}</td>
+            {wearPerLap.map((wear, i) => (
+              <td key={WHEELS[i]}>{formatNumber(wear && wear * 100, 1)}</td>
+            ))}
+            {temperature.map((celsius, i) => (
+              <td key={WHEELS[i]}>{formatNumber(celsius, 0)}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+const CAR = { subject: 'Car' };
+const OF_WHEELS = { subject: 'Tyres and brakes', least: { width: 230, height: 190 } };
+
+/** At the end of a lap every brake has cooled down on the straight, so that says nothing. */
+const WARMEST_BRAKES: WheelChart = {
+  ...BRAKE_TEMPERATURE,
+  read(corner, wheel, context) {
+    const read = BRAKE_TEMPERATURE.read(corner, wheel, context);
+    return (
+      read && {
+        ...read,
+        now: formatNumber(
+          lastStep(
+            ofLaps(context.samples, context.samples.channels[`brakeTemp${corner}`], 'highest'),
+            context.lap,
+          ),
+          0,
+        ),
+      }
+    );
+  },
+};
+
+/** RaceRoom's charts of the car in a stored session. */
+const CHARTS: readonly Chart<StoredSessionData>[] = [
+  {
+    ...CAR,
+    id: 'car-lap-time',
+    name: 'Lap time',
+    least: { width: 200, height: 120 },
+    about: 'The laps of the car, over the same axis as everything else about it.',
+    Terms: () => (
+      <Terms>
+        <Term name="Gap in the line">
+          A lap that was more than 6 % slower than the best, such as one with a stop.
+        </Term>
+      </Terms>
+    ),
+    Component: () => <LapSteps chart={LAP_TIME} />,
+  },
+  {
+    ...CAR,
+    id: 'car-stints',
+    name: 'Stints',
+    least: { width: 430, height: 110 },
+    about: 'How each set of tyres did.',
+    Terms: () => (
+      <Terms>
+        <Term name="Lap time">
+          The middle one. The laps from the grid, into the pits and out of them do not count.
+        </Term>
+        <Term name="Fuel, Wear">
+          For each lap, on average. A new stint begins with new tyres or more fuel.
+        </Term>
+        <Term name="Tyre">The middle of the tread, on average.</Term>
+      </Terms>
+    ),
+    Component: CarStints,
+  },
+  {
+    ...OF_WHEELS,
+    id: 'tyre-temperature',
+    name: 'Tyre temperature',
+    about: 'The tread of each tyre over the laps, with the range it works best in.',
+    Component: () => <WheelTrends chart={TYRE_TEMPERATURE} />,
+  },
+  {
+    ...OF_WHEELS,
+    id: 'tyre-pressure',
+    name: 'Tyre pressure',
+    about: 'The pressure in each tyre over the laps.',
+    Component: () => <WheelTrends chart={TYRE_PRESSURE} />,
+  },
+  {
+    ...OF_WHEELS,
+    id: 'tyre-wear',
+    name: 'Tyre wear',
+    about: 'How much of each tyre was gone.',
+    Component: () => <WheelTrends chart={TYRE_WEAR} />,
+  },
+  {
+    ...OF_WHEELS,
+    id: 'tyre-grip',
+    name: 'Tyre grip',
+    about: 'How much of its grip each tyre had left, on the average of every lap.',
+    Component: () => <WheelTrends chart={TYRE_GRIP} />,
+  },
+  {
+    ...OF_WHEELS,
+    id: 'tyre-dirt',
+    name: 'Dirt on the tyres',
+    about: 'How much dirt each tyre had picked up.',
+    Component: () => <WheelTrends chart={TYRE_DIRT} />,
+  },
+  {
+    ...OF_WHEELS,
+    id: 'brake-temperature',
+    name: 'Brake temperature',
+    about: 'The warmest each brake was on every lap.',
+    Component: () => <WheelTrends chart={WARMEST_BRAKES} />,
+  },
+  {
+    ...OF_WHEELS,
+    id: 'hardest-braking',
+    name: 'Hardest braking',
+    about: 'The most each brake was pressed with on every lap.',
+    Component: () => <WheelTrends chart={HARDEST_BRAKING} />,
+  },
+  {
+    ...CAR,
+    id: 'fuel',
+    name: 'Fuel',
+    least: { width: 200, height: 130 },
+    about: 'The fuel in the tank.',
+    Component: Fuel,
+  },
+  {
+    ...CAR,
+    id: 'fuel-used',
+    name: 'Fuel used',
+    least: { width: 200, height: 120 },
+    about: 'What every lap took. A lap on which the car was filled up is left out.',
+    Component: () => <LapSteps chart={FUEL_USED} />,
+  },
+  {
+    ...CAR,
+    id: 'engine',
+    name: 'Engine',
+    least: { width: 220, height: 190 },
+    about: 'Temperatures, pressures and energy over the laps. Only what was recorded.',
+    Component: Engine,
+  },
+  {
+    ...CAR,
+    id: 'condition',
+    name: 'Condition',
+    least: { width: 200, height: 100 },
+    about:
+      'How much was left of the engine, the gearbox, the aerodynamics and the suspension, and the incident points.',
+    Component: Condition,
+  },
+  {
+    ...CAR,
+    id: 'settings',
+    name: 'Settings',
+    least: { width: 200, height: 150 },
+    about: 'Driver aids, brake balance and engine settings, with what was changed last and when.',
+    Component: Settings,
+  },
+];
+
+const column = (size: number, ...parts: readonly (readonly [chart: string, size: number])[]) => ({
+  size,
+  pane: {
+    split: 'column' as const,
+    parts: parts.map(([chart, share]) => ({ size: share, pane: { chart } })),
+  },
+});
+
+/** What RaceRoom adds to a stored session. */
+export const STORED_CAR: SimStored = {
+  charts: CHARTS,
+  tabs: [
+    {
+      id: CAR_TAB.id,
+      name: CAR_TAB.name,
+      pane: {
+        split: 'row',
+        parts: [
+          column(0.25, ['car-lap-time', 0.2], ['tyre-temperature', 0.4], ['tyre-pressure', 0.4]),
+          column(0.27, ['car-stints', 0.2], ['tyre-wear', 0.4], ['tyre-grip', 0.4]),
+          column(0.25, ['fuel-used', 0.2], ['brake-temperature', 0.4], ['hardest-braking', 0.4]),
+          column(0.23, ['fuel', 0.2], ['engine', 0.35], ['settings', 0.25], ['condition', 0.2]),
+        ],
+      },
+    },
+  ],
+  Frame: StoredCar,
+};

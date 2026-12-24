@@ -15,6 +15,7 @@ import type {
   CarTiming,
   StoredLap,
   StoredTelemetry,
+  StoredTrend,
   StoredSessionPage,
   StoredSession,
 } from './contracts';
@@ -48,7 +49,7 @@ export class ReadApiError extends Error {
  * this endpoint serves at most 36000 at a time" is worth surfacing rather than replacing with
  * "request failed".
  */
-async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   // `signal` spread in only when present: `exactOptionalPropertyTypes` is on, and `RequestInit`
   // types the field as `AbortSignal | null` rather than optional-undefined.
   const response = await fetch(readUrl(path), {
@@ -137,6 +138,22 @@ export function fetchTiming(sessionId: string, signal?: AbortSignal): Promise<Ca
  */
 export function fetchSampledLapNumbers(sessionId: string, signal?: AbortSignal): Promise<number[]> {
   return getJson<number[]>(`/api/v1/sessions/${sessionId}/telemetry/laps`, signal);
+}
+
+/**
+ * How a whole session went, in about 2,000 steps. For the channels in `highest` it is the highest of
+ * each step, and for the others one sample.
+ */
+export function fetchTrend(
+  sessionId: string,
+  channels: readonly string[],
+  highest: readonly string[],
+  signal?: AbortSignal,
+): Promise<StoredTrend> {
+  return getJson<StoredTrend>(
+    `/api/v1/sessions/${sessionId}/telemetry/trend?channels=${channels.join(',')}&highest=${highest.join(',')}`,
+    signal,
+  );
 }
 
 /** Reads the named channels for several laps. The service returns distinct laps in ascending order. */

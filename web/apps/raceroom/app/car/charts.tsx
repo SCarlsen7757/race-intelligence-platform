@@ -4,6 +4,7 @@ import type { ReadyTab } from '@race-intelligence/shared/layout/TabStore.ts';
 import { needsCollector } from '@race-intelligence/shared/race/needsCollector.ts';
 import type { RaceSession } from '@race-intelligence/shared/race/session.ts';
 import { Condition, Engine, Fuel, Settings } from './CarTrends';
+import { LiveCar } from './carView';
 import {
   BRAKE_TEMPERATURE,
   HARDEST_BRAKING,
@@ -18,8 +19,8 @@ import { WheelTrends } from './WheelTrends';
 const CAR = { subject: 'Car', missing: needsCollector };
 const WHEELS = { ...CAR, subject: 'Tyres and brakes', least: { width: 230, height: 190 } };
 
-/** RaceRoom's charts of the car. */
-export const CAR_CHARTS: readonly Chart<RaceSession>[] = [
+/** Without where the car comes from. */
+const CHARTS: readonly Chart<RaceSession>[] = [
   {
     ...WHEELS,
     id: 'tyre-temperature',
@@ -168,6 +169,16 @@ export const CAR_CHARTS: readonly Chart<RaceSession>[] = [
     Component: Settings,
   },
 ];
+
+/** RaceRoom's charts of the car that is followed. */
+export const CAR_CHARTS: readonly Chart<RaceSession>[] = CHARTS.map((chart) => ({
+  ...chart,
+  Component: () => (
+    <LiveCar>
+      <chart.Component />
+    </LiveCar>
+  ),
+}));
 
 const column = (size: number, ...parts: readonly (readonly [chart: string, size: number])[]) => ({
   size,

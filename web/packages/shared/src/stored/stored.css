@@ -96,3 +96,8 @@
     padding: 0 3px;
   }
 }
+
+/* A click chooses the lap. */
+.trend[data-choose='true'] {
+  cursor: pointer;
+}

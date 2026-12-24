@@ -5,6 +5,7 @@ import {
   changePerLap,
   higher,
   isKnown,
+  lastStep,
   ofLaps,
   type CarChannel,
   type CarSamples,
@@ -81,7 +82,7 @@ export const TYRE_GRIP: WheelChart = {
   name: 'Tyre grip',
   unit: '%',
   scale: { least: 0.2, within: [0, 1], label: percent },
-  read(corner, _, { samples }) {
+  read(corner, _, { samples, lap }) {
     const name = `tyreGrip${corner}` as const;
     if (!isKnown(samples, name)) {
       return null;
@@ -89,7 +90,7 @@ export const TYRE_GRIP: WheelChart = {
 
     // It comes and goes in every corner, so one moment says nothing about the tyre.
     const steps = ofLaps(samples, samples.channels[name], 'average');
-    return { now: whole(steps.values.at(-1)! * 100), line: steps };
+    return { now: whole(lastStep(steps, lap) * 100), line: steps };
   },
 };
 
@@ -177,13 +178,13 @@ export const HARDEST_BRAKING: WheelChart = {
   name: 'Hardest braking',
   unit: 'kN',
   scale: { least: 2, with: [0], within: [0, Infinity] },
-  read(corner, _, { samples }) {
+  read(corner, _, { samples, lap }) {
     const name = `brakePressure${corner}` as const;
     if (!isKnown(samples, name)) {
       return null;
     }
 
     const steps = ofLaps(samples, samples.channels[name], 'highest');
-    return { now: formatNumber(steps.values.at(-1), 1), line: steps };
+    return { now: formatNumber(lastStep(steps, lap), 1), line: steps };
   },
 };
