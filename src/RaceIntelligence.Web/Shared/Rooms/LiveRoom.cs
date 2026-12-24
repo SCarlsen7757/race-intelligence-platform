@@ -333,19 +333,19 @@ public sealed class LiveRoom
         }
     }
 
-    /// <summary>Hands over the session state as it is now, one at a time.</summary>
+    /// <summary>Changes or reads the room and hands the result to viewers, one at a time.</summary>
     /// <remarks>
-    /// Collectors and viewers are served at the same time, and a change is sent only once. Without this an
-    /// older state could be handed over after a newer one, and then it would stay. <paramref name="send"/> must
-    /// not wait or call the room.
+    /// Collectors and viewers are served at the same time. Without this an older message could be handed over
+    /// after a newer one, and a session state would then stay, because a change is sent only once.
+    /// <paramref name="send"/> must not wait, and not do the same for another room.
     /// </remarks>
-    public void SendSessionState(Action<SessionStateMessage> send)
+    public void InOrder(Action send)
     {
         ArgumentNullException.ThrowIfNull(send);
 
         lock (_sending)
         {
-            send(SessionState());
+            send();
         }
     }
 

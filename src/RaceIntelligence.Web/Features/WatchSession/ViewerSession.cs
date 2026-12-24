@@ -185,19 +185,22 @@ public sealed class ViewerSession(
 
         viewer.WatchRoom(roomId);
 
-        // Before the tower, and unconditionally. The change-detecting broadcast only fires when
-        // something moves, so a viewer joining a race whose pit window opened ten minutes ago would
-        // otherwise never be told it is open — and every average speed in the tower would stay blank
-        // until some publisher happened to re-announce the session.
-        room.SendSessionState(viewer.Queue.OfferSessionState);
-
-        // Sent immediately rather than waiting for the next publisher frame. At the tower's rate
-        // that wait is only ~100 ms, but a viewer switching rooms would see an empty table for it,
-        // and a room whose publisher has gone quiet would show nothing at all.
-        if (room.Snapshot(timeProvider.GetUtcNow()) is { } snapshot)
+        room.InOrder(() =>
         {
-            viewer.Queue.OfferTower(snapshot);
-        }
+            // Before the tower, and unconditionally. The change-detecting broadcast only fires when
+            // something moves, so a viewer joining a race whose pit window opened ten minutes ago would
+            // otherwise never be told it is open — and every average speed in the tower would stay blank
+            // until some publisher happened to re-announce the session.
+            viewer.OfferSessionState(room.SessionState());
+
+            // Sent immediately rather than waiting for the next publisher frame. At the tower's rate
+            // that wait is only ~100 ms, but a viewer switching rooms would see an empty table for it,
+            // and a room whose publisher has gone quiet would show nothing at all.
+            if (room.Snapshot(timeProvider.GetUtcNow()) is { } snapshot)
+            {
+                viewer.OfferTower(snapshot);
+            }
+        });
     }
 
     private void FocusDriver(LiveViewer viewer, string driverKey)
@@ -269,7 +272,7 @@ public sealed class ViewerSession(
             return;
         }
 
-        if (room.LapHistoryFor(driverKey) is not { } history)
+        if (room.LapHistoryFor(driverKey) is null)
         {
             viewer.Queue.OfferError(new LiveErrorMessage(
                 LiveErrorCodes.UnknownDriver, "That driver is not in this session."));
@@ -279,8 +282,15 @@ public sealed class ViewerSession(
         viewer.SubscribeLapHistory(driverKey);
 
         // Sent straight away rather than waiting for the driver's next lap, which on a long circuit
-        // is minutes of an empty panel — and would be forever for a driver who has finished.
-        viewer.Queue.OfferLapHistory(history);
+        // is minutes of an empty panel — and would be forever for a driver who has finished. Read after
+        // subscribing, or a lap that ends in between would be missing until the next one.
+        room.InOrder(() =>
+        {
+            if (room.LapHistoryFor(driverKey) is { } history)
+            {
+                viewer.OfferLapHistory(history);
+            }
+        });
     }
 
     /// <summary>

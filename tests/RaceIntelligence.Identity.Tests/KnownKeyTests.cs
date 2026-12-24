@@ -18,7 +18,8 @@ public sealed class KnownKeyTests(IdentityPostgresFixture fixture)
         var app = fixture.App();
         var key = app.ChosenKey;
 
-        var output = TextWriter.Synchronized(new StringWriter());
+        var written = new StringWriter();
+        var output = TextWriter.Synchronized(written);
         // At the same time, as when the server is started twice.
         var codes = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(() => KnownKey.RunAsync(app.Services, "Demo", output))));
         codes.ShouldAllBe(code => code == 0);
@@ -27,7 +28,8 @@ public sealed class KnownKeyTests(IdentityPostgresFixture fixture)
 
         (await KnownKey.RunAsync(app.Services, "Demo", output)).ShouldBe(0);
         (await OwnerOfAsync(key)).KeyId.ShouldBe(owner.KeyId);
-        output.ToString()!.ShouldNotContain(key);
+        written.ToString().ShouldContain("Demo can upload now.");
+        written.ToString().ShouldNotContain(key);
     }
 
     [Fact]

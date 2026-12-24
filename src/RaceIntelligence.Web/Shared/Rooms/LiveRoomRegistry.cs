@@ -92,12 +92,12 @@ public sealed class LiveRoomRegistry(
         if (_publisherRooms.TryGetValue(identity.ClientId, out var previous)
             && !ReferenceEquals(previous, room))
         {
-            Broadcast(previous, previous.RemovePublisher(identity.ClientId, now));
+            Update(previous, at => previous.RemovePublisher(identity.ClientId, at));
         }
 
         _publisherRooms[identity.ClientId] = room;
 
-        Broadcast(room, room.Announce(identity, frame, now));
+        Update(room, at => room.Announce(identity, frame, at));
         viewers.BroadcastRoomList(BuildRoomList());
 
         logger.LogInformation(
@@ -121,7 +121,7 @@ public sealed class LiveRoomRegistry(
             return;
         }
 
-        Broadcast(room, room.ApplyStandings(clientId, frame, timeProvider.GetUtcNow()));
+        Update(room, at => room.ApplyStandings(clientId, frame, at));
     }
 
     /// <summary>Applies a publisher's car frame and fans it out to viewers focused on that driver.</summary>
@@ -146,7 +146,7 @@ public sealed class LiveRoomRegistry(
             return;
         }
 
-        Broadcast(room, room.RemovePublisher(clientId, timeProvider.GetUtcNow()));
+        Update(room, at => room.RemovePublisher(clientId, at));
         viewers.BroadcastRoomList(BuildRoomList());
     }
 
@@ -198,6 +198,10 @@ public sealed class LiveRoomRegistry(
         return removed;
     }
 
+    /// <summary>Changes a room and tells its viewers, in the order in which the changes are made.</summary>
+    private void Update(LiveRoom room, Func<DateTimeOffset, LiveRoomUpdate> change) =>
+        room.InOrder(() => Broadcast(change(timeProvider.GetUtcNow())));
+
     /// <summary>
     /// Fans one applied frame's results out: the session's state, the tower, then any lap that just
     /// completed.
@@ -208,12 +212,11 @@ public sealed class LiveRoomRegistry(
     /// it. Nothing here can block: every offer lands in a per-viewer conflating queue, and this runs
     /// on a publisher's receive loop.
     /// </remarks>
-    private void Broadcast(LiveRoom room, LiveRoomUpdate update)
+    private void Broadcast(LiveRoomUpdate update)
     {
-        if (update.SessionState is not null)
+        if (update.SessionState is { } sessionState)
         {
-            // As it is by now, because another collector may have changed it since.
-            room.SendSessionState(viewers.BroadcastSessionState);
+            viewers.BroadcastSessionState(sessionState);
         }
 
         if (update.Tower is { } tower)

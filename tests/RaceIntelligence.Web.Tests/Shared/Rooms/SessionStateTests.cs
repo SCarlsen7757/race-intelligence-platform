@@ -268,7 +268,10 @@ public sealed class SessionStateTests
         {
             foreach (var status in statuses)
             {
-                hub.Rooms.ApplyStandings(from.ClientId, LiveDtoFactory.StandingsFrameWithWindow(sessionId, status));
+                hub.Rooms.ApplyStandings(from.ClientId, LiveDtoFactory.StandingsFrameWithWindow(sessionId, status) with
+                {
+                    Sectors = [new LiveTrackSectorDto(0, status is PitWindowStatus.Completed)],
+                });
             }
         }
 
@@ -279,11 +282,55 @@ public sealed class SessionStateTests
                 Task.Run(() => Report(first, PitWindowStatus.Closed, PitWindowStatus.Completed, PitWindowStatus.Closed, PitWindowStatus.Completed), ct),
                 Task.Run(() => Report(second, PitWindowStatus.Open, PitWindowStatus.Closed, PitWindowStatus.Completed, PitWindowStatus.Open), ct));
 
-            if (SessionStatesFor(viewer).LastOrDefault() is { } last)
+            while (viewer.Queue.TryRead() is { } message)
             {
-                last.ShouldBe(room.SessionState(), $"round {round}");
+                if (message is SessionStateMessage state)
+                {
+                    state.ShouldBe(room.SessionState(), $"round {round}");
+                }
+                else if (message is TowerSnapshotMessage tower)
+                {
+                    tower.Sectors.ShouldBe(room.Snapshot(hub.Time.GetUtcNow())!.Sectors, $"round {round}");
+                }
             }
         }
+    }
+
+    /// <summary>The page would throw away the state of the old room, and never get that of the new one.</summary>
+    [Fact]
+    public async Task A_viewer_who_changes_room_keeps_what_the_new_one_sent()
+    {
+        var (hub, room, identity, sessionId) = Room();
+        var other = hub.AnnounceRoom(LiveDtoFactory.Identity(), track: "Monza");
+        var viewer = hub.AddViewer();
+        var ct = TestContext.Current.CancellationToken;
+
+        var done = false;
+        var sending = Task.Run(
+            () =>
+            {
+                for (int i = 0; !Volatile.Read(ref done); i++)
+                {
+                    var status = i % 2 == 0 ? PitWindowStatus.Open : PitWindowStatus.Closed;
+                    hub.Rooms.ApplyStandings(identity.ClientId, LiveDtoFactory.StandingsFrameWithWindow(sessionId, status));
+                }
+            },
+            ct);
+
+        var wrong = 0;
+        for (int round = 0; round < 100_000; round++)
+        {
+            viewer.WatchRoom(room.RoomId);
+            Thread.SpinWait(round % 50);
+            viewer.WatchRoom(other.RoomId);
+            viewer.OfferSessionState(other.SessionState());
+            Thread.SpinWait(50);
+            wrong += SessionStatesFor(viewer).Count(state => state.RoomId != other.RoomId);
+        }
+
+        Volatile.Write(ref done, true);
+        await sending;
+        wrong.ShouldBe(0);
     }
 
     /// <summary>The driver who has yet to stop is in a menu, and the window may have closed since.</summary>
