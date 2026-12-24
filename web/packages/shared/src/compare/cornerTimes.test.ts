@@ -87,6 +87,40 @@ describe('the time in each corner', () => {
     expect(rows.map(({ usual }) => usual === null)).toEqual([false, false, true, true]);
   });
 
+  it('has a column for a lap that could not be read', () => {
+    const entries = [1, 2, 3].map((number) => ({
+      number,
+      timeMs: 60_000,
+      valid: true,
+      recorded: number !== 2,
+    }));
+    const { laps, rows } = cornerTimes(
+      sim,
+      track,
+      entries,
+      new Map([
+        [1, lap(10, 20, 30)],
+        [3, lap(10, 21, 30)],
+      ]),
+    )!;
+
+    expect(laps).toHaveLength(3);
+    expect(rows[1]!.losses).toEqual([expect.closeTo(0), Number.NaN, expect.closeTo(1)]);
+    expect(rows[1]!.second).toBe(3);
+  });
+
+  it('has only the whole lap when nobody braked', () => {
+    const entries = [{ number: 1, timeMs: 60_000, valid: true, recorded: true }];
+    const { rows } = cornerTimes(
+      { corners: () => [] },
+      track,
+      entries,
+      new Map([[1, lap(10, 20, 30)]]),
+    )!;
+
+    expect(rows.map(({ corner }) => corner)).toEqual([null]);
+  });
+
   it('is nothing without a valid lap', () => {
     expect(table([lap(10, 20, 30)], [1])).toBeNull();
   });

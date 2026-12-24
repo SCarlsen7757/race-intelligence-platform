@@ -9,13 +9,6 @@ import type { ComparedLaps } from './useComparedLaps';
 /** What is lost in one corner to be shown as strongly as it can be. */
 const FULL_COLOUR_SECONDS = 0.3;
 
-const STEPS: Record<string, readonly [down: number, right: number]> = {
-  ArrowUp: [-1, 0],
-  ArrowDown: [1, 0],
-  ArrowLeft: [0, -1],
-  ArrowRight: [0, 1],
-};
-
 const rowName = ({ corner }: CornerRow): string =>
   corner === null ? 'Lap' : corner === 0 ? 'Line' : String(corner);
 
@@ -77,33 +70,28 @@ function CornerTable({
   );
   const reached = stop !== null && cells.includes(stop) ? stop : cells[0];
 
+  /** Left and right go on in the next row, so that every number can be reached. */
   const move = (event: KeyboardEvent) => {
-    const step = STEPS[event.key];
-    const from = (event.target as HTMLElement).dataset.cell?.split('-').map(Number);
-    if (step === undefined || from === undefined) {
+    const from = (event.target as HTMLElement).dataset.cell;
+    if (from === undefined || !event.key.startsWith('Arrow')) {
       return;
     }
 
+    const lap = from.split('-')[1];
+    const isAcross = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
+    const along = isAcross ? cells : cells.filter((cell) => cell.split('-')[1] === lap);
+    const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
+    const next = along[along.indexOf(from) + step];
     event.preventDefault();
-    let [row, lap] = [from[0]! + step[0], from[1]! + step[1]];
-    // Over the laps without a time.
-    while (rows[row] !== undefined && laps[lap] !== undefined) {
-      const next = table.current!.querySelector<HTMLElement>(`[data-cell="${row}-${lap}"]`);
-      if (next !== null) {
-        next.focus();
-        return;
-      }
-      [row, lap] = [row + step[0], lap + step[1]];
-    }
+    table.current!.querySelector<HTMLElement>(`[data-cell="${next}"]`)?.focus();
   };
 
-  const open = ({ corner, part, best }: CornerRow, lap: number) =>
+  const open = ({ part, best, second }: CornerRow, lap: number) =>
     onOpen({
       lap,
-      // The best itself is compared with whatever is next.
-      ref: best!.lap === lap ? undefined : best!.lap,
+      ref: (best!.lap === lap ? second : best!.lap) ?? undefined,
       refSession: undefined,
-      part: corner === null ? undefined : writePart(track, part),
+      part: writePart(track, part),
     });
 
   return (

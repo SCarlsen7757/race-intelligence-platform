@@ -9,6 +9,8 @@ export interface CornerRow {
   readonly part: Part;
   /** The fastest of the valid laps here. */
   readonly best: { readonly lap: number; readonly seconds: number } | null;
+  /** The lap that is best after that one. */
+  readonly second: number | null;
   /** The middle one of what the valid laps lose here. Null when there are too few of them. */
   readonly usual: number | null;
   /** How far apart the middle half of the valid laps are. */
@@ -18,6 +20,7 @@ export interface CornerRow {
 }
 
 export interface CornerTimes {
+  /** Every lap of the session, also those without a time in any corner. */
   readonly laps: readonly LapEntry[];
   readonly rows: readonly CornerRow[];
 }
@@ -53,17 +56,16 @@ export function cornerTimes(
     return null;
   }
 
-  const laps = entries.filter(({ number }) => traces.get(number) != null);
   const corners = sim.corners(fastest, track.metresPerStep);
-  const starts = corners[0] === 0 ? corners : [0, ...corners];
+  const starts = corners.length === 0 || corners[0] === 0 ? corners : [0, ...corners];
   const first = corners[0] === 0 ? 1 : 0;
 
   const row = (corner: number | null, part: Part): CornerRow => {
-    const seconds = laps.map(({ number }) => {
-      const { elapsed } = traces.get(number)!;
-      return elapsed[part[1]]! - elapsed[part[0]]!;
+    const seconds = entries.map(({ number }) => {
+      const elapsed = traces.get(number)?.elapsed;
+      return elapsed === undefined ? Number.NaN : elapsed[part[1]]! - elapsed[part[0]]!;
     });
-    const valid = laps
+    const valid = entries
       .map(({ number, valid }, i) => ({ lap: number, valid, seconds: seconds[i]! }))
       .filter((lap) => lap.valid && !Number.isNaN(lap.seconds))
       .sort((a, b) => a.seconds - b.seconds);
@@ -75,6 +77,7 @@ export function cornerTimes(
       corner,
       part,
       best: best && { lap: best.lap, seconds: best.seconds },
+      second: valid[1]?.lap ?? null,
       usual: enough ? quantile(lost, 0.5) : null,
       spread: enough ? quantile(lost, 0.75) - quantile(lost, 0.25) : null,
       losses: seconds.map((time) => (best === null ? Number.NaN : time - best.seconds)),
@@ -82,7 +85,7 @@ export function cornerTimes(
   };
 
   return {
-    laps,
+    laps: entries,
     rows: [
       ...starts.map((from, i) => row(i + first, [from, starts[i + 1] ?? track.end])),
       row(null, [0, track.end]),

@@ -368,6 +368,25 @@ describe('comparing the laps of a stored session', () => {
       expect(samples()).toHaveLength(before);
     });
 
+    it('opens the best against the next best there, and a whole lap from end to end', async () => {
+      serve({ [HERE]: { ...SESSION, channels: braking } });
+      const { router } = await renderApp(`/sessions/${HERE}?tab=corners`);
+      await table();
+      await act(async () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Lap 2, corner 2, Best' })),
+      );
+      // Lap 3 loses 0.3 s there, and lap 1 twice that.
+      expect(router.state.location.search).toMatchObject({ lap: 2, ref: 3 });
+
+      await act(async () => fireEvent.click(screen.getByRole('link', { name: 'Corners' })));
+      await table();
+      await act(async () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Lap 3, whole lap, +0.30' })),
+      );
+      expect(router.state.location.search).toMatchObject({ lap: 3, ref: 2 });
+      expect(await marked()).toBe('0 to 2000 m');
+    });
+
     it('moves between the numbers with the arrow keys', async () => {
       serve({ [HERE]: { ...SESSION, channels: braking } });
       await renderApp(`/sessions/${HERE}?tab=corners`);
@@ -381,8 +400,9 @@ describe('comparing the laps of a stored session', () => {
       act(() => void press('ArrowDown'));
       expect(here()).toMatch(/^Lap 2, corner 1/);
       act(() => void press('ArrowLeft'));
-      act(() => void press('ArrowLeft'));
       expect(here()).toMatch(/^Lap 1, corner 1/);
+      act(() => void press('ArrowLeft'));
+      expect(here()).toMatch(/line to corner 1/);
       expect(document.querySelectorAll('.corners button[tabindex="0"]')).toHaveLength(1);
     });
   });
