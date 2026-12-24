@@ -24,7 +24,7 @@ internal sealed class DriverView
         _me = of.Cars[slot];
         _telemetry = new CarTelemetry(of, _me);
         _times = new SampleTimes(of.Draw, slot);
-        Session = Describe(simulation, _me, sessionId, start);
+        Session = Describe(of, _me, sessionId, start);
     }
 
     public static GameVersionIdentity Version { get; } = new()
@@ -83,7 +83,7 @@ internal sealed class DriverView
         return Lap();
     }
 
-    private static SessionInfo Describe(SimulationOptions options, RaceCar me, Guid sessionId, DateTimeOffset start) => new()
+    private static SessionInfo Describe(Race race, RaceCar me, Guid sessionId, DateTimeOffset start) => new()
     {
         SessionId = sessionId,
         GameVersion = Version,
@@ -92,7 +92,7 @@ internal sealed class DriverView
         LayoutName = "Grand Prix",
         LayoutLengthMeters = (float)me.Circuit.Length,
         // The game's own number, as the connector passes it on.
-        SessionType = (SessionType)options.Session,
+        SessionType = (SessionType)race.Kind,
         StartedAtUtc = start,
         PlayerName = me.Name,
         SimDriverId = AccountOf(me),
@@ -107,7 +107,7 @@ internal sealed class DriverView
             TyreWearRate = 1,
             SessionIteration = 1,
             SessionLengthFormat = 0,
-            SessionTimeDurationSeconds = (float)(options.Minutes * 60),
+            SessionTimeDurationSeconds = (float)race.Seconds,
             MaxIncidentPoints = CarTelemetry.IncidentPointsAllowed,
             ControlType = 0,
             Vehicle = new RaceRoomVehicleDetails { CarNumber = me.Slot + 1, SlotId = me.Slot, EngineType = me.Model.Battery is null ? 0 : 2 },
@@ -170,8 +170,8 @@ internal sealed class DriverView
         GapToCarBehind = place == order.Count - 1 ? null : _race.Gap(car, order[place + 1]),
         InPitLane = car.InPitLane,
         PitLaneState = car.PitLane,
-        PitStopStatus = car.Stops > 0 ? PitStopStatus.Served : PitStopStatus.FourTyresUnserved,
-        PitStopCount = car.Stops,
+        PitStopStatus = car.StopsMade > 0 ? PitStopStatus.Served : PitStopStatus.FourTyresUnserved,
+        PitStopCount = car.StopsMade,
         PenaltyCount = car.Penalties,
         FinishStatus = car.Retired ? DriverFinishStatus.DidNotFinish
             : car.FinishedAt is not null ? DriverFinishStatus.Finished

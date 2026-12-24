@@ -234,7 +234,7 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
 
             PitWindowStatus = (short)window.Status, PitWindowStart = window.Start, PitWindowEnd = window.End,
             PitState = (short)car.PitLane, PitAction = car.PitLane is Core.Sessions.PitLaneState.Stopped ? 6 : 0,
-            PitStopsPerformed = car.Stops, PitTotalDurationSeconds = (float)_laneSeconds, PitElapsedTimeSeconds = (float)car.Stood,
+            PitStopsPerformed = car.StopsMade, PitTotalDurationSeconds = (float)_laneSeconds, PitElapsedTimeSeconds = (float)car.Stood,
 
             FlagYellow = Flag(yellow), FlagBlue = Flag(car.BlueFlag || car.LetsBy), FlagBlack = 0, FlagGreen = Flag(race.Time < 10),
             FlagCheckered = Flag(car.FinishedAt is not null), FlagWhite = Flag(race.SecondsLeft == 0 && car.FinishedAt is null),

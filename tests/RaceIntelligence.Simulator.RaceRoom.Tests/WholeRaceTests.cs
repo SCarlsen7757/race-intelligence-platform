@@ -70,7 +70,7 @@ public sealed class WholeRaceTests
         // Behind somebody else they use less.
         foreach (var car in race.Cars)
         {
-            (burnt[car.Slot] / (car.Distance / Circuit.Instance.Length) / car.Ideal.LitresPerLap).ShouldBeInRange(0.75, 1, car.Model.Name);
+            (burnt[car.Slot] / (car.Distance / Circuit.Usual.Length) / car.Ideal.LitresPerLap).ShouldBeInRange(0.75, 1, car.Model.Name);
         }
     }
 

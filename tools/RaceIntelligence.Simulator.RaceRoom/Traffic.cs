@@ -169,9 +169,10 @@ internal sealed class Traffic
         }
 
         return true;
-
-        static double Closing(RaceCar one, RaceCar next) => Math.Max(0, one.Speed * one.Speed - next.Speed * next.Speed) / (2 * 8);
     }
+
+    /// <summary>The metres that the one behind needs to come down to the speed of the next.</summary>
+    private static double Closing(RaceCar one, RaceCar next) => Math.Max(0, one.Speed * one.Speed - next.Speed * next.Speed) / (2 * 8);
 
     private void Follow(int index, double time)
     {
@@ -255,7 +256,7 @@ internal sealed class Traffic
         var quicker = car.Ideal.Seconds < 0.99 * other.Ideal.Seconds;
         var slower = other.Ideal.Seconds < 0.99 * car.Ideal.Seconds;
         var faster = 1 - car.Ideal.Seconds / car.Factor * other.Factor / other.Ideal.Seconds;
-        var laps = car.Distance - other.Distance > _length / 2;
+        var laps = car.InRuns ? other.OutLap || other.InLap : car.Distance - other.Distance > _length / 2;
         if (laps && !slower || (laps || quicker) && faster > -0.01)
         {
             other.BlueFlag = true;
@@ -313,7 +314,7 @@ internal sealed class Traffic
         {
             // Something held the other one up. It can go back behind this car.
             var behind = _length - ahead;
-            if (behind > 60 || late && behind > Smallest)
+            if (behind > 60 || late && behind > Smallest + 1 + 0.15 * passer.Speed + Closing(passer, car))
             {
                 End(car);
             }

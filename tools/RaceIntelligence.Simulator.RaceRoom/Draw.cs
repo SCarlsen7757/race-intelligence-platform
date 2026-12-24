@@ -26,18 +26,21 @@ internal enum Purpose
     PedalSeconds,
     Bump,
     Pass,
+    RunLaps,
+    RunPause,
 }
 
 /// <summary>
 /// The random numbers of one race. The same question always has the same answer, in any order, so the
 /// same seed gives the same race whoever looks at it.
 /// </summary>
-internal readonly record struct Draw(int Seed)
+/// <param name="Part">0 is the race. Practice and qualifying are other numbers, so that nobody makes the same mistakes in them.</param>
+internal readonly record struct Draw(int Seed, int Part = 0)
 {
     /// <summary>From 0 up to 1.</summary>
     public double At(Purpose purpose, int car, int lap = 0, int corner = 0)
     {
-        var mixed = Mix((uint)Seed);
+        var mixed = Mix((uint)Seed | (ulong)Part << 32);
         mixed = Mix(mixed ^ (uint)purpose);
         mixed = Mix(mixed ^ (uint)car);
         mixed = Mix(mixed ^ (uint)lap);

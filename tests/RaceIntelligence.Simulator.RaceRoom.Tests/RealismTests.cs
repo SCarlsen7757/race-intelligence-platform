@@ -67,7 +67,7 @@ public sealed class RealismTests
                 car.Suspension.ShouldBeInRange(0.5, 1);
                 (car.PitLane is PitLaneState.Stopped && car.Speed > 0).ShouldBeFalse("it serves the car before it stands");
                 var along = (car.Speed - before[car.Slot]) / Race.Step;
-                var side = car.Speed * car.Speed * Circuit.Instance.PointAt(car.Distance).Curvature;
+                var side = car.Speed * car.Speed * Circuit.Usual.PointAt(car.Distance).Curvature;
                 var tyres = along + (along < 0 ? car.Model.Drag(before[car.Slot]) : 0);
                 Math.Sqrt(tyres * tyres + side * side).ShouldBeLessThan(car.Model.TyreHold(before[car.Slot]) * 1.05 + 0.3, $"{car.Model.Name} at {car.Distance:0} m");
                 along.ShouldBeLessThan(car.Model.EnginePull(before[car.Slot]) + 0.01);
@@ -80,7 +80,7 @@ public sealed class RealismTests
     private static List<RaceRoomTelemetrySample> Drive(int seed, int slot)
     {
         var options = new SimulationOptions { Seed = seed, Minutes = 18, Cars = "LMGT3=20" };
-        var race = new Race(RacePlan.For(options));
+        var race = new Race(RacePlan.For(options, RaceRoomSession.Race, options.Minutes * 60));
         var view = new DriverView(options, race, slot, Guid.Empty, DateTimeOffset.UnixEpoch);
         var car = race.Cars[slot];
         var pits = car.PitStops[0].AfterLap;

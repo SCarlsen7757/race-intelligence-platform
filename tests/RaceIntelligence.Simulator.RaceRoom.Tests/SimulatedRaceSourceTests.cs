@@ -84,7 +84,7 @@ public sealed class SimulatedRaceSourceTests
     {
         var options = SimulationOptions.From(CollectorCommandLine.Expand(["--live", "--minutes", "2.5", "--speed", "4", "--session", "Practice", "--seed", "3", "--ingest"]));
 
-        options.ShouldBe(new SimulationOptions { Minutes = 2.5, Speed = 4, Session = RaceRoomSession.Practice, Seed = 3 });
+        options.ShouldBe(new SimulationOptions { Minutes = 2.5, Speed = 4, Session = SessionChoice.Practice, Seed = 3 });
         SimulationOptions.From(["--scenario", "demo", "--seed", "0"]).ShouldBe(Demo with { Seed = 0 });
         Should.Throw<ValidationException>(() => SimulationOptions.From(["--seed", "-1"]));
         Should.Throw<ValidationException>(() => SimulationOptions.From(["--clock", "NaN"]));
@@ -148,6 +148,22 @@ public sealed class SimulatedRaceSourceTests
         standings[0].CapturedAtUtc.ShouldBe(Start, TimeSpan.FromSeconds(3));
         standings[0].Drivers.ShouldAllBe(driver => driver.Position == 30 || driver.CompletedLaps > 0);
         Of<LapCompleted>(events)[0].Lap.LapNumber.ShouldBeGreaterThan(1);
+    }
+
+    [Fact]
+    public async Task A_weekend_is_reported_as_three_sessions_and_can_be_joined_in_the_second()
+    {
+        var weekend = new SimulationOptions { Seed = 5, Minutes = 4, Session = SessionChoice.Weekend, Cars = "LMP2=4" };
+        var all = Of<SessionStarted>(await ReadAsync(weekend)).Select(started => started.Session).ToList();
+        all.Select(session => (int)session.SessionType).ShouldBe([0, 1, 2]);
+
+        // While the others are in the middle of the qualifying.
+        var late = all[1].StartedAtUtc - all[0].StartedAtUtc + TimeSpan.FromSeconds(30);
+        var events = await ReadAsync(weekend with { Start = Start - late });
+        var joined = Of<SessionStarted>(events).Select(started => started.Session).ToList();
+        joined.Select(session => (int)session.SessionType).ShouldBe([1, 2]);
+        joined.Select(session => session.StartedAtUtc + late).ShouldBe(all.Skip(1).Select(session => session.StartedAtUtc));
+        Of<SessionEnded>(events).Select(ended => ended.SessionId).ShouldBe(joined.Select(session => session.SessionId));
     }
 
     [Fact]

@@ -15,7 +15,7 @@ namespace RaceIntelligence.Simulator.RaceRoom.Tests;
 
 public sealed class FillCommandTests
 {
-    private static readonly FillOptions Two = new() { Weekends = 2, Drivers = 2, Minutes = 2, Cars = "LMP2=3,LMGT3=4" };
+    private static readonly FillOptions Two = new() { Weekends = 2, Drivers = 2, Minutes = 2, Session = SessionChoice.Race, Cars = "LMP2=3,LMGT3=4" };
 
     [Fact]
     public async Task A_second_run_sends_the_same_again()
@@ -53,6 +53,18 @@ public sealed class FillCommandTests
         server.Sessions.Values.GroupBy(session => session.Start).Select(race => race.Key)
             .ShouldBe([Two.Start!.Value, Two.Start.Value.AddDays(7)]);
         server.Sessions.Values.Select(session => session.Driver).Distinct().Count().ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task A_weekend_is_three_sessions_after_each_other()
+    {
+        var server = await StoreAsync(Two with { Weekends = 1, Minutes = 6, Session = SessionChoice.Weekend });
+
+        var sessions = server.Sessions.Values.GroupBy(session => session.Start).OrderBy(session => session.Key).ToList();
+        sessions.Select(session => session.Count()).ShouldBe([2, 2, 2]);
+        sessions[0].Key.ShouldBe(Two.Start!.Value);
+        sessions.Zip(sessions.Skip(1)).ShouldAllBe(pair => pair.Second.Key > pair.First.Max(session => session.Ended));
+        server.Sessions.Values.ShouldAllBe(session => session.Laps.Count > 0);
     }
 
     [Fact]

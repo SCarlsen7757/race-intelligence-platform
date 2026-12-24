@@ -6,7 +6,7 @@ namespace RaceIntelligence.Simulator.RaceRoom;
 /// <summary>What the race on the command line should be like. Anything else there goes to the collector.</summary>
 internal record SimulationOptions : IValidatableObject
 {
-    /// <summary>How long the race lasts, in the game's own time.</summary>
+    /// <summary>How long the race lasts, in the game's own time. In a weekend, practice and qualifying take half of it each.</summary>
     [Range(1, 240)]
     public double Minutes { get; init; } = 15;
 
@@ -27,9 +27,11 @@ internal record SimulationOptions : IValidatableObject
     [EnumDataType(typeof(Scenario))]
     public Scenario Scenario { get; init; } = Scenario.Random;
 
-    /// <summary>What the race is reported as.</summary>
-    [EnumDataType(typeof(RaceRoomSession))]
-    public RaceRoomSession Session { get; init; } = RaceRoomSession.Race;
+    [EnumDataType(typeof(SessionChoice))]
+    public SessionChoice Session { get; init; } = SessionChoice.Race;
+
+    /// <summary>The name of a circuit. <c>null</c> is the usual one.</summary>
+    public string? Track { get; init; }
 
     /// <summary>
     /// When the race began. Two simulators with the same one, and the same seed, are two drivers in the same
@@ -42,6 +44,21 @@ internal record SimulationOptions : IValidatableObject
     [Range(0, 1_000_000)]
     public double Clock { get; init; } = 60;
 
+    public Circuit Circuit => Track is null ? Circuit.Usual : Circuit.Find(Track) ?? throw new InvalidOperationException($"There is no track '{Track}'.");
+
+    /// <summary>What is driven after each other, and for how many seconds.</summary>
+    public IReadOnlyList<(RaceRoomSession Kind, double Seconds)> Sessions => Session switch
+    {
+        SessionChoice.Weekend =>
+        [
+            (RaceRoomSession.Practice, Minutes * 30), (RaceRoomSession.Qualify, Minutes * 30), (RaceRoomSession.Race, Minutes * 60),
+        ],
+        SessionChoice.Practice => [(RaceRoomSession.Practice, Minutes * 60)],
+        SessionChoice.Qualify => [(RaceRoomSession.Qualify, Minutes * 60)],
+        SessionChoice.Warmup => [(RaceRoomSession.Warmup, Minutes * 60)],
+        _ => [(RaceRoomSession.Race, Minutes * 60)],
+    };
+
     public IReadOnlyList<FieldCar> Field => RaceRoom.Field.TryParse(Cars, out var cars, out var error) ? cars : throw new InvalidOperationException(error);
 
     /// <summary>The slot of the car that sends its telemetry.</summary>
@@ -49,6 +66,11 @@ internal record SimulationOptions : IValidatableObject
 
     public virtual IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
+        if (Track is not null && Circuit.Find(Track) is null)
+        {
+            yield return new ValidationResult($"--track: there is no '{Track}'. There are {string.Join(", ", Circuit.All.Select(circuit => circuit.Name))}.", [nameof(Track)]);
+        }
+
         if (!RaceRoom.Field.TryParse(Cars, out var cars, out var error))
         {
             yield return new ValidationResult($"--cars: {error}", [nameof(Cars)]);
@@ -79,6 +101,17 @@ internal enum Scenario
 
     /// <summary>Always the same race, in which everything happens that a screen has to cope with.</summary>
     Demo,
+}
+
+internal enum SessionChoice
+{
+    Race,
+    Practice,
+    Qualify,
+    Warmup,
+
+    /// <summary>Practice, qualifying, and a race that starts in the order of the qualifying.</summary>
+    Weekend,
 }
 
 /// <summary>RaceRoom's own names and numbers, which are what a session is stored and shown with.</summary>

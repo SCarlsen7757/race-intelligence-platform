@@ -47,5 +47,32 @@ internal sealed record Strategy(double Fuel, IReadOnlyList<PitStop> Stops)
             ]);
     }
 
+    /// <summary>
+    /// Runs of a few laps, with a pause in the box before each of them. The first and the last lap of a run
+    /// are slow ones, out of the pits and back in.
+    /// </summary>
+    /// <param name="laps">The fast laps of each run.</param>
+    /// <param name="pause">Seconds in the box before it.</param>
+    public static Strategy Runs(Circuit circuit, double seconds, CarModel model, Func<int, int> laps, Func<int, double> pause)
+    {
+        var ideal = circuit.IdealLapOf(model);
+        var stops = new List<PitStop>();
+        var (time, lap) = (0.0, 0);
+        // Those that don't fit any more are never driven.
+        for (var run = 0; time < seconds; run++)
+        {
+            var most = Math.Max(1, (int)(model.Tank / ideal.LitresPerLap) - 3);
+            var length = Math.Min(laps(run), most) + 2;
+            var wait = pause(run);
+            stops.Add(new PitStop(lap, (length + 0.5) * ideal.LitresPerLap, wait));
+            lap += length;
+            time += wait + length * ideal.Seconds;
+        }
+
+        // To come back from the last run, and stay.
+        stops.Add(new PitStop(lap, 0, double.PositiveInfinity));
+        return new Strategy(0.5 * ideal.LitresPerLap, stops);
+    }
+
     private static int LapsIn(double seconds, IdealLap ideal) => (int)(seconds * UsualPace / ideal.Seconds) + 1;
 }
