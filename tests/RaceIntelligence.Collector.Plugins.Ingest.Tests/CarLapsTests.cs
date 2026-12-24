@@ -263,6 +263,17 @@ public sealed class CarLapsTests
     }
 
     [Fact]
+    public void The_sectors_of_a_lap_without_a_time_are_kept()
+    {
+        var noTime = On(3) with { PreviousLapTime = null, PreviousSectorTimes = [Ms(30_000), Ms(60_000), null] };
+
+        var lap = After((0, On(2)), (0.1, noTime), (0.2, noTime with { PreviousSectorTimes = [] })).Laps[^1];
+
+        lap.LapTimeMs.ShouldBeNull();
+        lap.SectorTimesMs.ShouldBe([30_000, 60_000, null]);
+    }
+
+    [Fact]
     public void Two_laps_of_the_same_time_are_two_laps_and_one_without_a_time_is_one()
     {
         var same = On(3) with { PreviousLapTime = On(2).PreviousLapTime };

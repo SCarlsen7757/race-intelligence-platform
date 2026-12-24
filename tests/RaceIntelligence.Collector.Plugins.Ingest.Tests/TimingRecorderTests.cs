@@ -131,11 +131,10 @@ public sealed class TimingRecorderTests
         recorder.Add(Standings(100.1, Anna(5))).ShouldBeNull();
         // Its times could still change for a second.
         recorder.Add(Standings(100.6, Anna(5)))!.Laps.ShouldHaveSingleItem().LapNumber.ShouldBe(4);
-        recorder.Add(Standings(101.05, Anna(5)))!.Laps.ShouldBeEmpty();
-        recorder.Add(Standings(101.2, Anna(5))).ShouldBeNull();
-        // Gone, and the lap still needs to say whose it is.
-        recorder.Add(Standings(101.3)).ShouldBeNull();
-        var timing = recorder.Add(Standings(101.5))!;
+        recorder.Add(Standings(100.7, Anna(5))).ShouldBeNull();
+        // Gone, so nothing more comes. The lap still needs to say whose it is.
+        recorder.Add(Standings(100.8)).ShouldBeNull();
+        var timing = recorder.Add(Standings(101.1))!;
 
         timing.Snapshot.Cars.ShouldBeEmpty();
         timing.Entries.ShouldHaveSingleItem().CompletedLaps.ShouldBe(5);

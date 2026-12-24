@@ -63,15 +63,11 @@ internal sealed class TimingRecorder(SessionInfo session)
     /// <summary>What has not been stored of the end of the session. It has the result.</summary>
     public SessionTiming? Finish()
     {
-        foreach (var (number, car) in _cars)
+        var known = _laps.Count;
+        CloseAllBut([]);
+        if (_laps.Count > known)
         {
-            var known = _laps.Count;
-            car.Close();
-            if (_laps.Count > known)
-            {
-                _seen.Add(number);
-                _skipped ??= _newest;
-            }
+            _skipped ??= _newest;
         }
 
         return _skipped is { } snapshot ? ToTiming(snapshot) with { IsLast = true } : null;
@@ -84,6 +80,18 @@ internal sealed class TimingRecorder(SessionInfo session)
         _visits.InsertRange(0, timing.PitVisits);
         _seen.UnionWith(timing.Entries.Select(entry => entry.EntryNumber));
         _skipped ??= timing.Snapshot;
+    }
+
+    /// <summary>For cars of which nothing more comes, at least for now.</summary>
+    private void CloseAllBut(HashSet<int> here)
+    {
+        foreach (var (number, car) in _cars)
+        {
+            if (!here.Contains(number) && car.Close())
+            {
+                _seen.Add(number);
+            }
+        }
     }
 
     private SessionTiming ToTiming(TimingSnapshot snapshot)
@@ -127,6 +135,8 @@ internal sealed class TimingRecorder(SessionInfo session)
             _seen.Add(number);
             cars.Add(ToCar(number, driver));
         }
+
+        CloseAllBut(here);
 
         return new TimingSnapshot
         {

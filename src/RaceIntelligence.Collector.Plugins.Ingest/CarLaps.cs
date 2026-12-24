@@ -39,17 +39,18 @@ internal sealed class CarLaps(int number, DateTimeOffset start, List<TimedLap> l
     /// <summary>How the session has gone so far.</summary>
     public SessionEntry Entry { get; private set; } = new() { EntryNumber = number, DisplayName = string.Empty };
 
-    /// <summary>Gives out a lap that still waits for its times. For when nothing more comes.</summary>
-    public void Close()
+    /// <summary>Gives out a lap that still waits for its times. False if there is none.</summary>
+    public bool Close()
     {
         if (_open is not { } open)
         {
-            return;
+            return false;
         }
 
         _crossedAt = open.CrossedAt ?? _crossedAt + open.Lap.LapTimeMs / 1000;
         laps.Add(open.Lap with { CrossedAtUtc = start.AddSeconds(_crossedAt) });
         _open = null;
+        return true;
     }
 
     /// <summary>Takes in the next moment. <paramref name="at"/> is in seconds and never goes back.</summary>
@@ -161,11 +162,16 @@ internal sealed class CarLaps(int number, DateTimeOffset start, List<TimedLap> l
     }
 
     /// <summary>With the newest times. Those that are known are not replaced by nothing.</summary>
-    private static TimedLap WithTimes(TimedLap lap, DriverStanding car) => car.PreviousLapTime is null ? lap : lap with
+    private static TimedLap WithTimes(TimedLap lap, DriverStanding car)
     {
-        LapTimeMs = car.PreviousLapTime.ToMs(),
-        SectorTimesMs = car.PreviousSectorTimes.ToMs(),
-    };
+        var knowsLess = car.PreviousLapTime is null
+            && (lap.LapTimeMs is not null || car.PreviousSectorTimes.All(sector => sector is null));
+        return knowsLess ? lap : lap with
+        {
+            LapTimeMs = car.PreviousLapTime.ToMs(),
+            SectorTimesMs = car.PreviousSectorTimes.ToMs(),
+        };
+    }
 
     /// <summary>When the car crossed the line, which was between the last moment and this one. Null if they don't say.</summary>
     private double? CrossedAt(double at, DriverStanding car)
