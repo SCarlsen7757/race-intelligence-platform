@@ -78,6 +78,9 @@ public sealed class LiveHubFixture
     }
 
     /// <summary>Announces a session for a publisher and returns the room it landed in.</summary>
+    /// <param name="sharedWith">
+    /// The room of somebody who is known to be in the same session, for tests that are not about finding that out.
+    /// </param>
     public LiveRoom AnnounceRoom(
         LivePublisherIdentity identity,
         string track = "Spa",
@@ -86,28 +89,33 @@ public sealed class LiveHubFixture
         int sessionIteration = 1,
         string? localSimDriverId = null,
         int? localSlotId = null,
-        string? playerName = "Mark")
+        string? playerName = "Mark",
+        LiveRoom? sharedWith = null)
     {
-        Rooms.Announce(identity, LiveDtoFactory.SessionFrame(
+        var frame = LiveDtoFactory.SessionFrame(
             track: track,
             layout: layout,
             sessionType: sessionType,
             sessionIteration: sessionIteration,
             localSimDriverId: localSimDriverId,
             localSlotId: localSlotId,
-            playerName: playerName));
+            playerName: playerName);
+        if (sharedWith is null)
+        {
+            return Rooms.Announce(identity, frame);
+        }
 
-        var summary = Rooms.BuildRoomList().Rooms
-            .First(room => string.Equals(room.TrackName, track, StringComparison.Ordinal)
-                && room.SessionType == sessionType);
-
-        return Rooms.FindByRoomId(summary.RoomId)!;
+        Rooms.Place(identity, frame, sharedWith);
+        return sharedWith;
     }
 }
 
 /// <summary>Builds the wire and canonical shapes the hub tests exercise.</summary>
 public static class LiveDtoFactory
 {
+    /// <summary>What everything is about that doesn't say otherwise.</summary>
+    public static readonly Guid SessionId = Guid.Parse("11111111-2222-3333-4444-555555555555");
+
     public static LivePublisherIdentity Identity(
         Guid? clientId = null,
         string clientName = "Gaming PC",
@@ -133,15 +141,13 @@ public static class LiveDtoFactory
         string track = "Spa",
         string layout = "Grand Prix",
         int sessionType = 3,
-        int sessionIteration = 1,
+        int? sessionIteration = 1,
         string? localSimDriverId = null,
-        string rosterFingerprint = "fingerprint",
-        int rosterSize = 2,
         int? localSlotId = null,
         string? playerName = "Mark",
         string gameKey = "raceroom") =>
         new(
-            sessionId ?? Guid.NewGuid(),
+            sessionId ?? SessionId,
             gameKey,
             track,
             layout,
@@ -151,8 +157,6 @@ public static class LiveDtoFactory
             DateTimeOffset.Parse("2026-08-16T12:00:00Z", null),
             playerName,
             localSimDriverId,
-            rosterFingerprint,
-            rosterSize,
             localSlotId);
 
     /// <summary>A standings frame whose drivers are numbered 1..<paramref name="driverCount"/>.</summary>
@@ -169,7 +173,7 @@ public static class LiveDtoFactory
         DateTimeOffset? capturedAtUtc = null,
         bool useSlotIdsInsteadOfDriverIds = false) =>
         new(
-            sessionId ?? Guid.NewGuid(),
+            sessionId ?? SessionId,
             capturedAtUtc ?? DateTimeOffset.Parse("2026-08-16T12:00:00Z", null),
             SimulationTime: 42.0,
             localSimDriverId,
@@ -229,7 +233,7 @@ public static class LiveDtoFactory
         LiveRate rate = LiveRate.Fast,
         string payload = """{"headingDegrees":90.5}""") =>
         new(
-            Guid.NewGuid(),
+            SessionId,
             simDriverId,
             DateTimeOffset.Parse("2026-08-16T12:00:00Z", null),
             rate,

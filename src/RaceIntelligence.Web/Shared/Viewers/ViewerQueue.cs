@@ -217,7 +217,12 @@ public sealed class ViewerQueue
     /// Queues an error. Unlike the data streams these accumulate, because each one answers a
     /// different command and a later error does not restate an earlier one.
     /// </summary>
-    public void OfferError(LiveErrorMessage message)
+    public void OfferError(LiveErrorMessage message) => OfferAnswer(message);
+
+    /// <summary>Queues where the viewer's room has gone. It is not repeated either.</summary>
+    public void OfferRoomMoved(RoomMovedMessage message) => OfferAnswer(message);
+
+    private void OfferAnswer(LiveViewMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);
 

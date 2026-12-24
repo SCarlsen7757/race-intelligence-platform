@@ -62,6 +62,24 @@ export function useSessionState() {
   return useStoreSlice(store, store.getSessionState);
 }
 
+/** Finds the room that another one is part of by now, which is the same one if it never moved. */
+export function useWhereRoomIs(): (roomId: string) => string {
+  const { store } = useLive();
+  const moved = useStoreSlice(store, store.getMoved);
+  return useCallback(
+    (roomId) => {
+      let at = roomId;
+      // Each room moves once, so this ends.
+      for (let next = moved[at]; next !== undefined; next = moved[at]) {
+        at = next;
+      }
+
+      return at;
+    },
+    [moved],
+  );
+}
+
 export function useLastError() {
   const { store } = useLive();
   return useStoreSlice(store, store.getLastError);

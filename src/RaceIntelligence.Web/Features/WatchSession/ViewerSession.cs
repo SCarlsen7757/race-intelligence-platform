@@ -209,30 +209,62 @@ public sealed class ViewerSession(
             }
         });
 
-        void SayUnknown() => viewer.Queue.OfferError(new LiveErrorMessage(
-            LiveErrorCodes.UnknownRoom, "That session is no longer live."));
+        void SayUnknown()
+        {
+            if (rooms.MovedTo(roomId) is { } movedTo)
+            {
+                viewer.SendOn(roomId, movedTo);
+                return;
+            }
+
+            viewer.Queue.OfferError(new LiveErrorMessage(
+                LiveErrorCodes.UnknownRoom, "That session is no longer live."));
+        }
+    }
+
+    /// <summary>
+    /// The room that a viewer watches. When there is none it is told so, but not while it is on its way to the
+    /// room that the last one became part of.
+    /// </summary>
+    private LiveRoom? WatchedRoom(LiveViewer viewer, string pickFirst)
+    {
+        if (viewer.RoomId is not { } roomId)
+        {
+            if (!viewer.WasSentOn)
+            {
+                viewer.Queue.OfferError(new LiveErrorMessage(LiveErrorCodes.NotWatchingRoom, pickFirst));
+            }
+
+            return null;
+        }
+
+        var room = rooms.FindByRoomId(roomId);
+        if (room is null && rooms.MovedTo(roomId) is null)
+        {
+            viewer.Queue.OfferError(new LiveErrorMessage(LiveErrorCodes.UnknownRoom, "That session is no longer live."));
+        }
+
+        return room;
     }
 
     private void FocusDriver(LiveViewer viewer, string driverKey)
     {
-        if (viewer.RoomId is not { } roomId)
+        if (WatchedRoom(viewer, "Pick a session before following a driver in it.") is not { } room)
         {
-            viewer.Queue.OfferError(new LiveErrorMessage(
-                LiveErrorCodes.NotWatchingRoom, "Pick a session before following a driver in it."));
-            return;
-        }
-
-        if (rooms.FindByRoomId(roomId) is not { } room)
-        {
-            viewer.Queue.OfferError(new LiveErrorMessage(
-                LiveErrorCodes.UnknownRoom, "That session is no longer live."));
             return;
         }
 
         // Answered explicitly rather than by silence. A driver with no client running looks
         // identical in the tower to one whose telemetry simply has not arrived yet, and a viewer
         // that clicked a row deserves to be told which it is instead of watching an empty panel.
-        switch (room.GetFocusAvailability(driverKey))
+        var availability = room.GetFocusAvailability(driverKey);
+        if (availability is not DriverFocusAvailability.Available && rooms.MovedTo(room.RoomId) is not null)
+        {
+            // Everybody has just gone to another room, and so will the viewer.
+            return;
+        }
+
+        switch (availability)
         {
             case DriverFocusAvailability.Available:
                 viewer.Focus(driverKey);
@@ -268,17 +300,8 @@ public sealed class ViewerSession(
     /// </remarks>
     private void SubscribeLapHistory(LiveViewer viewer, string driverKey)
     {
-        if (viewer.RoomId is not { } roomId)
+        if (WatchedRoom(viewer, "Pick a session before following a driver's laps in it.") is not { } room)
         {
-            viewer.Queue.OfferError(new LiveErrorMessage(
-                LiveErrorCodes.NotWatchingRoom, "Pick a session before following a driver's laps in it."));
-            return;
-        }
-
-        if (rooms.FindByRoomId(roomId) is not { } room)
-        {
-            viewer.Queue.OfferError(new LiveErrorMessage(
-                LiveErrorCodes.UnknownRoom, "That session is no longer live."));
             return;
         }
 

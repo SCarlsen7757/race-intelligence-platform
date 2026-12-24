@@ -123,4 +123,16 @@ public sealed class LiveViewerRegistry
             viewer.EndRoom(roomId);
         }
     }
+
+    /// <summary>Sends every viewer of a room that has become part of another one there.</summary>
+    public void MoveRoom(string roomId, string movedTo)
+    {
+        ArgumentNullException.ThrowIfNull(roomId);
+        ArgumentNullException.ThrowIfNull(movedTo);
+
+        foreach (var viewer in _viewers.Keys)
+        {
+            viewer.MoveRoom(roomId, movedTo);
+        }
+    }
 }

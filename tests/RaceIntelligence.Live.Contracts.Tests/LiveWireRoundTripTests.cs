@@ -52,8 +52,6 @@ public sealed class LiveWireRoundTripTests
             StartedAtUtc: new DateTimeOffset(2026, 8, 16, 12, 0, 0, TimeSpan.Zero),
             PlayerName: "Mark",
             LocalSimDriverId: "4242",
-            RosterFingerprint: "0123456789abcdef0123456789abcdef",
-            RosterSize: 20,
             LocalSlotId: 7);
 
         RoundTrip(frame).ShouldBe(frame);
@@ -98,7 +96,7 @@ public sealed class LiveWireRoundTripTests
         LivePublisherMessage[] messages =
         [
             new LiveHello(LiveSchemaVersion.Current, Guid.NewGuid(), "rig", "0.1.0", "raceroom", 0),
-            new LiveSessionFrame(Guid.NewGuid(), "raceroom", "Spa", "GP", null, 3, 1, DateTimeOffset.UnixEpoch, null, null, "", 0, null),
+            new LiveSessionFrame(Guid.NewGuid(), "raceroom", "Spa", "GP", null, 3, 1, DateTimeOffset.UnixEpoch, null, null, null),
             LiveStandingsContractMapper.ToFrame(LiveDtoFactory.FullyPopulatedStandings()),
             new LiveCarFrame(Guid.NewGuid(), "4242", DateTimeOffset.UnixEpoch, LiveRate.Fast, "{}"u8.ToArray()),
             new LiveGoodbye(Guid.NewGuid(), null),
@@ -127,6 +125,7 @@ public sealed class LiveWireRoundTripTests
         restored.LocalSimDriverId.ShouldBe(original.LocalSimDriverId);
         restored.PitWindow.ShouldBe(original.PitWindow);
         restored.RaceLength.ShouldBe(original.RaceLength);
+        restored.SecondsRemaining.ShouldNotBeNull().ShouldBe(original.SecondsRemaining!.Value);
         restored.Drivers.Count.ShouldBe(original.Drivers.Count);
 
         for (int i = 0; i < restored.Drivers.Count; i++)

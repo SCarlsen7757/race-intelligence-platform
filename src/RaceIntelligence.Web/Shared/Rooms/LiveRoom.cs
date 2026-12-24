@@ -31,6 +31,12 @@ public sealed class LiveRoom
     /// </summary>
     internal static readonly TimeSpan StandingsFreshFor = TimeSpan.FromSeconds(3);
 
+    /// <summary>
+    /// A publisher that sent nothing for this long is behind the others. Its driver is in a menu, as standings
+    /// normally arrive ten times a second.
+    /// </summary>
+    private static readonly TimeSpan CurrentFor = TimeSpan.FromSeconds(1);
+
     /// <summary>How long a publisher keeps the timing without an update, while another sees as much.</summary>
     private static readonly TimeSpan SourceKeptFor = TimeSpan.FromMilliseconds(500);
 
@@ -85,6 +91,7 @@ public sealed class LiveRoom
 
         RoomId = roomId;
         Key = key;
+        CreatedAtUtc = createdAtUtc;
         _lastUpdatedAtUtc = createdAtUtc;
     }
 
@@ -93,6 +100,11 @@ public sealed class LiveRoom
 
     /// <summary>The session identity this room represents.</summary>
     public RoomKey Key { get; }
+
+    public DateTimeOffset CreatedAtUtc { get; }
+
+    /// <summary>When it was last checked whether another room is the same session. Only the registry uses it.</summary>
+    internal DateTimeOffset? ComparedAtUtc { get; set; }
 
     /// <summary>
     /// When the hub last received anything for this room, by <b>server</b> clock.
@@ -126,6 +138,18 @@ public sealed class LiveRoom
         }
     }
 
+    /// <summary>Whether anybody has ever sent timing.</summary>
+    public bool HasTiming
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _newestStandingsAtUtc != default;
+            }
+        }
+    }
+
     /// <summary>
     /// Adds or updates a publisher's session announcement.
     /// </summary>
@@ -137,7 +161,10 @@ public sealed class LiveRoom
 
         lock (_gate)
         {
-            if (!_publishers.TryGetValue(identity.ClientId, out var state))
+            // What it saw of another session, or before it was away, says nothing about this one.
+            if (!_publishers.TryGetValue(identity.ClientId, out var state)
+                || !ReferenceEquals(state.Identity, identity)
+                || state.Session?.SessionId != frame.SessionId)
             {
                 state = new LivePublisherState(identity);
                 _publishers[identity.ClientId] = state;
@@ -161,16 +188,16 @@ public sealed class LiveRoom
     /// <summary>
     /// Applies a standings snapshot from a publisher.
     /// </summary>
-    /// <returns>What viewers should now be sent. Empty if the publisher is unknown here.</returns>
-    public LiveRoomUpdate ApplyStandings(Guid clientId, LiveStandingsFrame frame, DateTimeOffset nowUtc)
+    /// <returns>What viewers should now be sent. Null if it is not for this room, see <see cref="PublisherOfLocked"/>.</returns>
+    public LiveRoomUpdate? ApplyStandings(LivePublisherIdentity identity, LiveStandingsFrame frame, DateTimeOffset nowUtc)
     {
         ArgumentNullException.ThrowIfNull(frame);
 
         lock (_gate)
         {
-            if (!_publishers.TryGetValue(clientId, out var state))
+            if (PublisherOfLocked(identity, frame.SessionId) is not { } state)
             {
-                return LiveRoomUpdate.None;
+                return null;
             }
 
             state.Standings = LiveStandingsContractMapper.ToCore(frame);
@@ -185,20 +212,26 @@ public sealed class LiveRoom
     /// <summary>
     /// Turns a publisher's car frame into the message for the row it belongs to.
     /// </summary>
-    /// <returns>
-    /// The message to broadcast, or <see langword="null"/> when the publisher is unknown here or
-    /// its simulator reports no identity for the car it is driving. There is then no tower row to
-    /// attach the telemetry to, and guessing one would show a race engineer another driver's car.
-    /// </returns>
-    public CarFrameMessage? ApplyCar(Guid clientId, LiveCarFrame frame, DateTimeOffset nowUtc)
+    /// <param name="identity">The connection that it came from.</param>
+    /// <param name="frame">The frame.</param>
+    /// <param name="nowUtc">When it came.</param>
+    /// <param name="message">
+    /// The message to broadcast, or <see langword="null"/> when the simulator reports no identity for
+    /// the car it is driving. There is then no tower row to attach the telemetry to, and guessing one
+    /// would show a race engineer another driver's car.
+    /// </param>
+    /// <returns>False if it is not for this room, see <see cref="PublisherOfLocked"/>.</returns>
+    public bool ApplyCar(LivePublisherIdentity identity, LiveCarFrame frame, DateTimeOffset nowUtc, out CarFrameMessage? message)
     {
         ArgumentNullException.ThrowIfNull(frame);
 
+        message = null;
+
         lock (_gate)
         {
-            if (!_publishers.TryGetValue(clientId, out var state))
+            if (PublisherOfLocked(identity, frame.SessionId) is not { } state)
             {
-                return null;
+                return false;
             }
 
             // Fast frames are not kept: the next one arrives before anybody could ask for it.
@@ -209,11 +242,25 @@ public sealed class LiveRoom
 
             _lastUpdatedAtUtc = nowUtc;
 
-            return LocalDriverKeyFor(state, frame.SimDriverId) is { } driverKey
-                ? ToMessage(driverKey, frame)
-                : null;
+            if (LocalDriverKeyFor(state, frame.SimDriverId) is { } driverKey)
+            {
+                message = ToMessage(driverKey, frame);
+            }
+
+            return true;
         }
     }
+
+    /// <summary>
+    /// Who a frame is from. Null for one from a connection that was replaced or of the session before, which can
+    /// both still be on their way, and for somebody who has gone to another room.
+    /// </summary>
+    private LivePublisherState? PublisherOfLocked(LivePublisherIdentity identity, Guid sessionId) =>
+        _publishers.TryGetValue(identity.ClientId, out var state)
+        && ReferenceEquals(state.Identity, identity)
+        && state.Session?.SessionId == sessionId
+            ? state
+            : null;
 
     /// <summary>
     /// The last medium and slow frame for a driver, for a viewer that has just focused them.
@@ -252,6 +299,80 @@ public sealed class LiveRoom
         {
             return _publishers.Remove(clientId) ? ObserveAndProjectLocked(nowUtc) : LiveRoomUpdate.None;
         }
+    }
+
+    /// <summary>Takes everybody out, for another room, with the laps that were recorded here.</summary>
+    internal (IReadOnlyList<LivePublisherState> Publishers, LapHistoryAccumulator Laps) TakeAll()
+    {
+        lock (_gate)
+        {
+            LivePublisherState[] all = [.. _publishers.Values];
+            _publishers.Clear();
+            return (all, _lapHistory);
+        }
+    }
+
+    /// <summary>Lets in everybody from another room that turned out to be the same session.</summary>
+    internal LiveRoomUpdate Join(IReadOnlyList<LivePublisherState> publishers, LapHistoryAccumulator laps, DateTimeOffset nowUtc)
+    {
+        lock (_gate)
+        {
+            foreach (var state in publishers)
+            {
+                _publishers[state.Identity.ClientId] = state;
+                _layoutLengthMeters ??= state.Session?.LayoutLengthMeters is > 0f and var length ? length : null;
+                _newestStandingsAtUtc = state.StandingsReceivedAtUtc > _newestStandingsAtUtc ? state.StandingsReceivedAtUtc : _newestStandingsAtUtc;
+            }
+
+            _lastUpdatedAtUtc = nowUtc;
+            return ObserveAndProjectLocked(nowUtc, _lapHistory.Add(laps));
+        }
+    }
+
+    /// <summary>What each publisher sees, for those that have sent timing.</summary>
+    internal IReadOnlyList<(LivePublisherIdentity Identity, SessionView View)> Views(DateTimeOffset nowUtc)
+    {
+        lock (_gate)
+        {
+            return [.. _publishers.Values.Where(state => state.Standings is not null).Select(state => (state.Identity, ViewOf(state, nowUtc)))];
+        }
+    }
+
+    /// <summary>How many laps this room has the times of.</summary>
+    internal int LapsRecorded
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _lapHistory.TimedLaps;
+            }
+        }
+    }
+
+    private static SessionView ViewOf(LivePublisherState state, DateTimeOffset nowUtc)
+    {
+        var standings = state.Standings!;
+        var own = LocalDriverKeyFor(state, standings.LocalSimDriverId);
+        Dictionary<string, double?> cars = [];
+        foreach (var driver in standings.Drivers)
+        {
+            cars[KeyOf(driver)] = driver.TrackPositionFraction;
+        }
+
+        return new SessionView
+        {
+            Me = standings.Drivers.FirstOrDefault(driver => LiveTowerProjector.DriverKeyFor(driver) == own) is { } me ? KeyOf(me) : null,
+            Cars = cars,
+            Iteration = state.Session?.SessionIteration,
+            SecondsRemaining = standings.SecondsRemaining is { } seconds && double.IsFinite(seconds) ? seconds : null,
+            IsCurrent = nowUtc - state.StandingsReceivedAtUtc <= CurrentFor,
+        };
+
+        // A slot alone could be another driver in another session.
+        static string KeyOf(DriverStanding driver) => string.IsNullOrEmpty(driver.SimDriverId)
+            ? $"{LiveTowerProjector.DriverKeyFor(driver)} {driver.DisplayName}"
+            : LiveTowerProjector.DriverKeyFor(driver);
     }
 
     /// <summary>Whether a driver key exists in this room and has a publisher supplying full-rate telemetry.</summary>
@@ -391,7 +512,7 @@ public sealed class LiveRoom
     /// number. Everything is built here, under the lock, and returned for the caller to broadcast
     /// outside it.
     /// </remarks>
-    private LiveRoomUpdate ObserveAndProjectLocked(DateTimeOffset nowUtc)
+    private LiveRoomUpdate ObserveAndProjectLocked(DateTimeOffset nowUtc, IReadOnlyList<string>? gainedLaps = null)
     {
         var source = SelectSourceLocked();
         var standings = source?.Standings;
@@ -412,6 +533,10 @@ public sealed class LiveRoom
         _shownAtUtc = _outdated ? _shownAtUtc : source.StandingsReceivedAtUtc;
         _clock.Advance(standings, source.StandingsReceivedAtUtc);
         var changedDrivers = _lapHistory.Observe(standings);
+        if (gainedLaps is { Count: > 0 })
+        {
+            changedDrivers = [.. gainedLaps.Union(changedDrivers)];
+        }
 
         LapHistoryMessage[] histories;
         if (changedDrivers.Count == 0)

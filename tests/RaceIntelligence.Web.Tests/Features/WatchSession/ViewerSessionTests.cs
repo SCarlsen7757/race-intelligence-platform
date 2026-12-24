@@ -58,7 +58,7 @@ public sealed class ViewerSessionTests
         var hub = new LiveHubFixture();
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity);
-        hub.Rooms.ApplyStandings(identity.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 6));
+        hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(driverCount: 6));
 
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand(room.RoomId));
@@ -84,7 +84,7 @@ public sealed class ViewerSessionTests
         var hub = new LiveHubFixture();
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity);
-        hub.Rooms.ApplyStandings(identity.ClientId, LiveDtoFactory.StandingsFrame());
+        hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame());
 
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand(room.RoomId));
@@ -119,7 +119,7 @@ public sealed class ViewerSessionTests
         var hub = new LiveHubFixture();
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity, localSimDriverId: "2");
-        hub.Rooms.ApplyStandings(identity.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 3));
+        hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(driverCount: 3));
 
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand(room.RoomId));
@@ -130,7 +130,7 @@ public sealed class ViewerSessionTests
         // Room list, then the tower answering the watch. Once both have arrived the focus command
         // has necessarily been processed too, since commands are handled in order.
         await socket.WaitForSendsAsync(2);
-        hub.Rooms.ApplyCar(identity.ClientId, LiveDtoFactory.CarFrame(simDriverId: "2"));
+        hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame(simDriverId: "2"));
 
         await socket.WaitForSendsAsync(3);
         socket.PushClose();
@@ -151,7 +151,7 @@ public sealed class ViewerSessionTests
         var hub = new LiveHubFixture();
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity, localSimDriverId: "2");
-        hub.Rooms.ApplyStandings(identity.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 3));
+        hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(driverCount: 3));
 
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand(room.RoomId));
@@ -169,7 +169,7 @@ public sealed class ViewerSessionTests
         var hub = new LiveHubFixture();
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity, localSimDriverId: "2");
-        hub.Rooms.ApplyStandings(identity.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 3));
+        hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(driverCount: 3));
 
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand(room.RoomId));
@@ -196,12 +196,12 @@ public sealed class ViewerSessionTests
 
         var first = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(first, localSimDriverId: "1");
-        hub.Rooms.ApplyStandings(first.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 3));
+        hub.Rooms.ApplyStandings(first, LiveDtoFactory.StandingsFrame(driverCount: 3));
 
         // The same session announced by a second machine, so "id:2" is Self-tier as well.
         var second = LiveDtoFactory.Identity();
         hub.AnnounceRoom(second, localSimDriverId: "2");
-        hub.Rooms.ApplyStandings(second.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 3));
+        hub.Rooms.ApplyStandings(second, LiveDtoFactory.StandingsFrame(driverCount: 3));
 
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand(room.RoomId));
@@ -214,8 +214,8 @@ public sealed class ViewerSessionTests
         // focus commands have necessarily been processed by the time those two have arrived.
         await socket.WaitForSendsAsync(2);
 
-        hub.Rooms.ApplyCar(first.ClientId, LiveDtoFactory.CarFrame(simDriverId: "1"));
-        hub.Rooms.ApplyCar(second.ClientId, LiveDtoFactory.CarFrame(simDriverId: "2"));
+        hub.Rooms.ApplyCar(first, LiveDtoFactory.CarFrame(simDriverId: "1"));
+        hub.Rooms.ApplyCar(second, LiveDtoFactory.CarFrame(simDriverId: "2"));
 
         await socket.WaitForSendsAsync(4);
         socket.PushClose();
@@ -243,8 +243,8 @@ public sealed class ViewerSessionTests
         {
             var identity = LiveDtoFactory.Identity();
             identities.Add(identity);
-            room = hub.AnnounceRoom(identity, localSimDriverId: i.ToString());
-            hub.Rooms.ApplyStandings(identity.ClientId, LiveDtoFactory.StandingsFrame(driverCount: DriverCount));
+            room = hub.AnnounceRoom(identity, localSimDriverId: i.ToString(), sharedWith: room);
+            hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(driverCount: DriverCount));
         }
 
         var socket = new FakeLiveSocket();
@@ -262,7 +262,7 @@ public sealed class ViewerSessionTests
 
         for (int i = 1; i <= DriverCount; i++)
         {
-            hub.Rooms.ApplyCar(identities[i - 1].ClientId, LiveDtoFactory.CarFrame(simDriverId: i.ToString()));
+            hub.Rooms.ApplyCar(identities[i - 1], LiveDtoFactory.CarFrame(simDriverId: i.ToString()));
         }
 
         await socket.WaitForSendsAsync(2 + DriverCount);
@@ -287,11 +287,11 @@ public sealed class ViewerSessionTests
 
         var first = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(first, localSimDriverId: "1");
-        hub.Rooms.ApplyStandings(first.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 3));
+        hub.Rooms.ApplyStandings(first, LiveDtoFactory.StandingsFrame(driverCount: 3));
 
         var second = LiveDtoFactory.Identity();
         hub.AnnounceRoom(second, localSimDriverId: "2");
-        hub.Rooms.ApplyStandings(second.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 3));
+        hub.Rooms.ApplyStandings(second, LiveDtoFactory.StandingsFrame(driverCount: 3));
 
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand(room.RoomId));
@@ -302,8 +302,8 @@ public sealed class ViewerSessionTests
         var running = hub.CreateViewerSession().RunAsync(socket, TestContext.Current.CancellationToken);
         await socket.WaitForSendsAsync(2);
 
-        hub.Rooms.ApplyCar(first.ClientId, LiveDtoFactory.CarFrame(simDriverId: "1"));
-        hub.Rooms.ApplyCar(second.ClientId, LiveDtoFactory.CarFrame(simDriverId: "2"));
+        hub.Rooms.ApplyCar(first, LiveDtoFactory.CarFrame(simDriverId: "1"));
+        hub.Rooms.ApplyCar(second, LiveDtoFactory.CarFrame(simDriverId: "2"));
 
         await socket.WaitForSendsAsync(3);
         socket.PushClose();
@@ -325,7 +325,7 @@ public sealed class ViewerSessionTests
         var hub = new LiveHubFixture();
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity, localSimDriverId: "2");
-        hub.Rooms.ApplyStandings(identity.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 3));
+        hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(driverCount: 3));
 
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand(room.RoomId));
@@ -348,7 +348,7 @@ public sealed class ViewerSessionTests
         var hub = new LiveHubFixture();
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity, localSimDriverId: "2");
-        hub.Rooms.ApplyStandings(identity.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 3));
+        hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(driverCount: 3));
 
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand(room.RoomId));
@@ -368,7 +368,7 @@ public sealed class ViewerSessionTests
         var hub = new LiveHubFixture();
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity, localSimDriverId: "2");
-        hub.Rooms.ApplyStandings(identity.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 3));
+        hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(driverCount: 3));
 
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand(room.RoomId));
@@ -425,12 +425,12 @@ public sealed class ViewerSessionTests
 
         var first = LiveDtoFactory.Identity();
         var firstRoom = hub.AnnounceRoom(first, track: "Spa", localSimDriverId: "2");
-        hub.Rooms.ApplyStandings(first.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 3));
+        hub.Rooms.ApplyStandings(first, LiveDtoFactory.StandingsFrame(driverCount: 3));
 
         // A different session whose publisher happens to carry the same simulator driver id.
         var second = LiveDtoFactory.Identity();
         var secondRoom = hub.AnnounceRoom(second, track: "Monza", localSimDriverId: "2");
-        hub.Rooms.ApplyStandings(second.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 3));
+        hub.Rooms.ApplyStandings(second, LiveDtoFactory.StandingsFrame(driverCount: 3));
 
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand(firstRoom.RoomId));
@@ -445,7 +445,7 @@ public sealed class ViewerSessionTests
         var collected = await socket.CollectUntilAsync(message =>
             message is TowerSnapshotMessage tower && tower.RoomId == secondRoom.RoomId);
 
-        hub.Rooms.ApplyCar(second.ClientId, LiveDtoFactory.CarFrame(simDriverId: "2"));
+        hub.Rooms.ApplyCar(second, LiveDtoFactory.CarFrame(simDriverId: "2"));
         await Task.Delay(50, TestContext.Current.CancellationToken);
 
         socket.PushClose();
@@ -516,7 +516,7 @@ public sealed class ViewerSessionTests
         // or the test would never finish.
         for (int i = 0; i < 1_000; i++)
         {
-            hub.Rooms.ApplyStandings(identity.ClientId, LiveDtoFactory.StandingsFrame(driverCount: 20));
+            hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(driverCount: 20));
         }
 
         // Released and given time to drain everything it holds *before* the socket closes. Closing

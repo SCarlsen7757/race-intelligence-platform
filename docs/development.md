@@ -182,6 +182,7 @@ dotnet run --project tools/RaceIntelligence.Simulator.RaceRoom -- --minutes 15 -
 | `--session` | `Race` | `Practice`, `Qualify`, `Warmup`, `Weekend` for practice, qualifying and race after each other, or `Endless` for one weekend after another. Which of those is on follows from the clock, so everybody with the same settings is in the same one |
 | `--track` | `Circuit` | Three made-up ones: `Circuit` (2.5 km, slow corners), `Valley` (4.2 km, flowing) and `Forest` (6 km, fast) |
 | `--start` | now | Give two simulators the same time, like `2026-12-24T20:00:00Z`, and the same seed to have two drivers in one race. The one that starts later joins where the race is by then |
+| `--server` | 1 | 1 to 9. Another server on the same track, with other people and another race, to see that the live view keeps them apart |
 | `--clock` | 60 | What the game's clock shows at the start. Two real games never agree about it |
 
 It only shows the race live. `--ingest` also stores it, at `Collector__Ingest__BaseUrl`.

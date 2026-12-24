@@ -28,7 +28,7 @@ public static class LiveTowerProjector
     /// <param name="standings">The snapshot to project.</param>
     /// <param name="selfDriverKeys">
     /// Driver keys whose own machine is publishing, as produced by
-    /// <see cref="LiveRosterFingerprint.KeyFor"/>. Those rows are marked
+    /// <see cref="LiveDriverKey.KeyFor"/>. Those rows are marked
     /// <see cref="LiveDataTier.Self"/>.
     /// </param>
     /// <param name="previousLapValidFor">
@@ -53,7 +53,7 @@ public static class LiveTowerProjector
         var rows = new List<TowerRow>(standings.Drivers.Count);
         foreach (var driver in standings.Drivers)
         {
-            string key = LiveRosterFingerprint.KeyFor(driver);
+            string key = LiveDriverKey.KeyFor(driver);
             rows.Add(ToRow(
                 driver,
                 key,
@@ -71,12 +71,12 @@ public static class LiveTowerProjector
         return rows;
     }
 
-    /// <summary>The key a driver is known by within a room. See <see cref="LiveRosterFingerprint.KeyFor"/>.</summary>
+    /// <summary>The key a driver is known by within a room. See <see cref="LiveDriverKey.KeyFor"/>.</summary>
     /// <remarks>
     /// The same key viewers subscribe with, so a focus subscription keeps resolving when two
     /// clients are in one room.
     /// </remarks>
-    public static string DriverKeyFor(DriverStanding driver) => LiveRosterFingerprint.KeyFor(driver);
+    public static string DriverKeyFor(DriverStanding driver) => LiveDriverKey.KeyFor(driver);
 
     /// <summary>
     /// The driver key a publisher's local car maps to, or <see langword="null"/> when nothing it
@@ -101,7 +101,7 @@ public static class LiveTowerProjector
     /// </para>
     /// </remarks>
     public static string? DriverKeyForLocalCar(string? simDriverId, int? slotId, string? displayName) =>
-        LiveRosterFingerprint.KeyFor(simDriverId, slotId, displayName);
+        LiveDriverKey.KeyFor(simDriverId, slotId, displayName);
 
     private static TowerRow ToRow(
         DriverStanding driver,

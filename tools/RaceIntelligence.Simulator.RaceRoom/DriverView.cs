@@ -24,7 +24,7 @@ internal sealed class DriverView
         _me = of.Cars[slot];
         _telemetry = new CarTelemetry(of, _me);
         _times = new SampleTimes(of.Draw, slot);
-        Session = Describe(of, _me, sessionId, start);
+        Session = Describe(of, _me, sessionId, start, simulation.Server);
     }
 
     public static GameVersionIdentity Version { get; } = new()
@@ -36,6 +36,9 @@ internal sealed class DriverView
     };
 
     public SessionInfo Session { get; }
+
+    /// <summary>How long after a round moment this driver's collector looks at the timing, as a share of the time in between.</summary>
+    public double Moment => _race.Draw.At(Purpose.Moment, _me.Slot);
 
     /// <summary>The moment that it is in the race, which runs ahead of the clock on the wall when it is sped up.</summary>
     public DateTimeOffset Now => Session.StartedAtUtc + TimeSpan.FromSeconds(_race.Time);
@@ -83,7 +86,7 @@ internal sealed class DriverView
         return Lap();
     }
 
-    private static SessionInfo Describe(Race race, RaceCar me, Guid sessionId, DateTimeOffset start) => new()
+    private static SessionInfo Describe(Race race, RaceCar me, Guid sessionId, DateTimeOffset start, int server) => new()
     {
         SessionId = sessionId,
         GameVersion = Version,
@@ -93,9 +96,11 @@ internal sealed class DriverView
         LayoutLengthMeters = (float)me.Circuit.Length,
         // The game's own number, as the connector passes it on.
         SessionType = (SessionType)race.Kind,
+        SessionTypeName = race.Kind.ToString(),
+        SessionIteration = 1,
         StartedAtUtc = start,
         PlayerName = me.Name,
-        SimDriverId = AccountOf(me),
+        SimDriverId = AccountOf(me, server),
         SimSlotId = me.Slot,
         CarName = me.Model.Name,
         CarClassName = me.Class.Name,
@@ -133,7 +138,7 @@ internal sealed class DriverView
             CapturedAtUtc = Now,
             SimulationTime = _options.Clock + _race.Time,
             SecondsRemaining = _race.SecondsLeft,
-            LocalSimDriverId = AccountOf(_me),
+            LocalSimDriverId = Session.SimDriverId,
             RaceLength = new RaceLength { DurationSeconds = _race.Seconds, Unit = RaceLengthUnit.Time },
             PitWindow = _race.PitWindowOf(_me),
             Sectors =
@@ -148,7 +153,7 @@ internal sealed class DriverView
 
     private DriverStanding Standing(IReadOnlyList<RaceCar> order, RaceCar car, int place) => new()
     {
-        SimDriverId = AccountOf(car),
+        SimDriverId = AccountOf(car, _options.Server),
         SlotId = car.Slot,
         DisplayName = car.Name,
         CarNumber = car.Slot + 1,
@@ -157,7 +162,7 @@ internal sealed class DriverView
         Position = place + 1,
         PositionInClass = 1 + order.Take(place).Count(other => other.Class == car.Class),
         CompletedLaps = car.CompletedLaps,
-        TrackPositionFraction = (float)car.Place,
+        TrackPositionFraction = (float)PlaceOf(car),
         Sector = car.Sector,
         CurrentLapTime = TimeSpan.FromSeconds(_race.Time - car.LapStartedAt),
         PreviousLapTime = car.PreviousLap,
@@ -178,6 +183,17 @@ internal sealed class DriverView
             : DriverFinishStatus.None,
     };
 
+    /// <summary>
+    /// Where this driver's game shows a car. The others come over the network, so they are a little behind, and every
+    /// game has them in another place.
+    /// </summary>
+    private double PlaceOf(RaceCar car)
+    {
+        var delay = car == _me ? 0 : _race.Draw.Between(0.05, 0.3, Purpose.Delay, _me.Slot, car.Slot);
+        // Not back over the line, as the lap is already counted.
+        return Math.Max(0, car.Place - delay * car.Speed / _race.Circuit.Length);
+    }
+
     // Not a number, so it can never be somebody's real account.
-    private static string AccountOf(RaceCar car) => $"simulated-{car.Slot + 1}";
+    private static string AccountOf(RaceCar car, int server) => server == 1 ? $"simulated-{car.Slot + 1}" : $"simulated-{server}-{car.Slot + 1}";
 }

@@ -485,6 +485,8 @@ internal static class R3ETelemetryMapper
             // through the enum's underlying type); a later analysis pass, which knows the sim, is
             // expected to rewrite it to the canonical numbering.
             SessionType = (SessionType)raw.SessionType,
+            SessionTypeName = Enum.GetName((R3ESessionType)raw.SessionType),
+            SessionIteration = NullIfNegative(raw.SessionIteration),
             StartedAtUtc = startedAtUtc,
             PlayerName = NullIfEmpty(DecodeUtf8Name(raw.PlayerName)),
             // The stable account id behind that display name. VehicleInfo.UserId is the driver

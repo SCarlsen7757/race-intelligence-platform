@@ -61,22 +61,42 @@ public sealed class SimulatedRaceSourceTests
     }
 
     [Fact]
-    public async Task Two_drivers_with_the_same_start_see_the_same_race_with_different_clocks()
+    public async Task Two_drivers_with_the_same_start_see_the_same_race_almost_alike()
     {
         var one = Of<StandingsUpdated>(await ReadAsync(new SimulationOptions { Seed = 5, Minutes = 1, Start = Start, Clock = 10 }));
         var two = Of<StandingsUpdated>(await ReadAsync(new SimulationOptions { Seed = 5, Minutes = 1, Start = Start, Clock = 500, Drive = "LMP2:3" }));
 
-        one.Count.ShouldBe(two.Count);
-        for (var i = 0; i < one.Count; i += 50)
+        // They don't look at the same moments, and each sees the others a little late.
+        var exactlyAlike = 0;
+        for (var i = 0; i < Math.Min(one.Count, two.Count); i += 50)
         {
-            two[i].Standings.Drivers.Select(Seen).ShouldBe(one[i].Standings.Drivers.Select(Seen));
-            (two[i].Standings.SimulationTime - one[i].Standings.SimulationTime)!.Value.ShouldBe(490, 1e-6);
+            (two[i].Standings.SimulationTime - one[i].Standings.SimulationTime)!.Value.ShouldBe(490, 0.2);
+            two[i].Standings.Drivers.Select(driver => driver.DisplayName).ShouldBe(one[i].Standings.Drivers.Select(driver => driver.DisplayName), ignoreOrder: true);
+            foreach (var driver in one[i].Standings.Drivers)
+            {
+                var (here, there) = (driver.TrackPositionFraction!.Value, two[i].Standings.Drivers.Single(other => other.SlotId == driver.SlotId).TrackPositionFraction!.Value);
+                exactlyAlike += here == there ? 1 : 0;
+                Math.Min(Math.Abs(here - there), 1 - Math.Abs(here - there)).ShouldBeLessThan(0.02f);
+            }
         }
 
-        two[0].Standings.LocalSimDriverId.ShouldNotBe(one[0].Standings.LocalSimDriverId);
+        // Only those that stand on the grid or beside the track.
+        exactlyAlike.ShouldBeInRange(30, 60);
 
-        static (string, int?, float?, bool?) Seen(DriverStanding driver) =>
-            (driver.DisplayName, driver.CompletedLaps, driver.TrackPositionFraction, driver.InPitLane);
+        two[0].Standings.LocalSimDriverId.ShouldNotBe(one[0].Standings.LocalSimDriverId);
+    }
+
+    [Fact]
+    public void Nobody_is_on_two_servers()
+    {
+        var there = Enumerable.Range(1, 9).Select(server =>
+        {
+            var options = new SimulationOptions { Seed = 5, Server = server, Cars = "LMGT3=60" };
+            return new DriverView(options, new Race(RacePlan.For(options, RaceRoomSession.Race, 60)), slot: 0, Guid.NewGuid(), Start).Standings().Drivers;
+        }).ToList();
+
+        there.SelectMany(drivers => drivers.Select(driver => driver.SimDriverId)).ShouldBeUnique();
+        there.SelectMany(drivers => drivers.Select(driver => driver.DisplayName)).ShouldBeUnique();
     }
 
     [Fact]

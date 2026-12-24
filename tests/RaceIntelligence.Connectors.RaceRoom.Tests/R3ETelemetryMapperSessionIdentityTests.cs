@@ -41,6 +41,16 @@ public class R3ETelemetryMapperSessionIdentityTests
             DateTimeOffset.UtcNow);
     }
 
+    [Fact]
+    public void ToSessionInfo_NamesTheSessionAndSaysWhichOfItsKindItIs()
+    {
+        var practice = MapSessionInfo(builder => builder.WithSessionType(R3ESessionType.Practice).WithSessionIteration(-1));
+        var second = MapSessionInfo(builder => builder.WithSessionIteration(2));
+
+        (practice.SessionTypeName, practice.SessionIteration).ShouldBe(("Practice", null));
+        (second.SessionTypeName, second.SessionIteration).ShouldBe(("Race", 2));
+    }
+
     private static SessionInfo MapSessionInfoWithUserIds(int vehicleUserId, int playerUserId) =>
         MapSessionInfo(b => b.Configure((ref R3ESharedRaw raw) =>
         {

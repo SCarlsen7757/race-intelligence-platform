@@ -24,6 +24,13 @@ internal record SimulationOptions : IValidatableObject
     [Range(0, int.MaxValue)]
     public int Seed { get; init; } = System.Random.Shared.Next(1_000_000);
 
+    /// <summary>Which game server the race is on. Another one has other people in it and another race.</summary>
+    [Range(1, 9)]
+    public int Server { get; init; } = 1;
+
+    /// <summary>What everything in the race follows from.</summary>
+    public int RaceSeed => unchecked(Seed + (Server - 1) * 7919) & int.MaxValue;
+
     [EnumDataType(typeof(Scenario))]
     public Scenario Scenario { get; init; } = Scenario.Random;
 

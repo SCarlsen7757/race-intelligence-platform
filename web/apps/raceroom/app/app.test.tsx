@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   LiveViewMessage,
@@ -164,6 +164,39 @@ describe('the dashboard', () => {
 
     expect(screen.getByRole('row', { name: /Mark Carlsen.*1:42\.500/ })).toBeDefined();
     expect(screen.getByRole('row', { name: /Rival/ })).toBeDefined();
+  });
+
+  /** Two drivers can each get a room before the hub sees that they are in the same race. */
+  it('goes along to the room that this one became part of, with the same driver', async () => {
+    const app = await renderApp('/rooms/room-1');
+    await act(async () => {
+      socket().deliver(roomList);
+      socket().deliver(tower);
+    });
+    const choose = () => screen.getByRole<HTMLSelectElement>('combobox', { name: /driver/i });
+    await act(async () => {
+      fireEvent.change(choose(), { target: { value: 'id:9' } });
+    });
+
+    await act(async () => {
+      socket().deliver({ type: 'roomMoved', roomId: 'room-1', movedTo: 'room-2' });
+    });
+    expect(app.currentPath()).toBe('/rooms/room-2');
+    expect(allSent()).toContainEqual({ type: 'watchRoom', roomId: 'room-2' });
+
+    await act(async () => {
+      socket().deliver({ ...tower, roomId: 'room-2' });
+    });
+    expect(choose().value).toBe('id:9');
+
+    await act(async () => {
+      socket().deliver({ type: 'roomMoved', roomId: 'room-2', movedTo: 'room-3' });
+    });
+    await act(async () => {
+      socket().deliver({ ...tower, roomId: 'room-3' });
+    });
+    expect(app.currentPath()).toBe('/rooms/room-3');
+    expect(choose().value).toBe('id:9');
   });
 
   /**

@@ -21,7 +21,7 @@ namespace RaceIntelligence.Collector.Plugins.Live.Tests.Support;
 internal sealed class RecordingLiveOutbox : ILiveOutbox
 {
     private readonly Lock _gate = new();
-    private readonly List<(SessionInfo Session, string RosterFingerprint, int RosterSize)> _startedSessions = [];
+    private readonly List<SessionInfo> _startedSessions = [];
     private readonly List<SessionStandings> _publishedStandings = [];
     private readonly List<LiveCarFrame> _publishedCarFrames = [];
     private readonly List<(Guid SessionId, string? Reason)> _endedSessions = [];
@@ -30,7 +30,7 @@ internal sealed class RecordingLiveOutbox : ILiveOutbox
     public bool IsEnabled => true;
 
     /// <summary>Sessions announced via <see cref="PublishSessionStarted"/>, in order.</summary>
-    public IReadOnlyList<(SessionInfo Session, string RosterFingerprint, int RosterSize)> StartedSessions
+    public IReadOnlyList<SessionInfo> StartedSessions
     {
         get
         {
@@ -78,11 +78,11 @@ internal sealed class RecordingLiveOutbox : ILiveOutbox
     }
 
     /// <inheritdoc />
-    public void PublishSessionStarted(SessionInfo session, string rosterFingerprint, int rosterSize)
+    public void PublishSessionStarted(SessionInfo session)
     {
         lock (_gate)
         {
-            _startedSessions.Add((session, rosterFingerprint, rosterSize));
+            _startedSessions.Add(session);
         }
     }
 

@@ -58,6 +58,7 @@ internal static class LiveDtoFactory
 
     public static SessionStandings FullyPopulatedStandings() => new()
     {
+        SecondsRemaining = 754.25,
         SessionId = Guid.Parse("11111111-2222-3333-4444-555555555555"),
         CapturedAtUtc = new DateTimeOffset(2026, 8, 16, 12, 34, 56, 789, TimeSpan.Zero),
         SimulationTime = 123.5,

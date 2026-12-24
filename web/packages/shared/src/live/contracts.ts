@@ -262,6 +262,13 @@ export interface LapHistoryMessage {
   truncated: boolean;
 }
 
+/** The room turned out to be the same session as another one. The drivers keep their keys. */
+export interface RoomMovedMessage {
+  type: 'roomMoved';
+  roomId: string;
+  movedTo: string;
+}
+
 export interface LiveErrorMessage {
   type: 'error';
   code: LiveErrorCode;
@@ -274,6 +281,7 @@ export type LiveViewMessage =
   | TowerSnapshotMessage
   | CarFrameMessage
   | LapHistoryMessage
+  | RoomMovedMessage
   | LiveErrorMessage;
 
 /** Mirrors `LiveErrorCodes`. Branch on these, never on the message text. */

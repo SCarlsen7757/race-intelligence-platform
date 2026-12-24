@@ -144,6 +144,13 @@ public sealed class LiveViewContractShapeTests
     /// read the lap count of a timed session would count down to a flag that is not there.
     /// </summary>
     [Fact]
+    public void A_room_that_moved_says_where_to()
+    {
+        Serialize(new RoomMovedMessage("room-1", "room-2")).GetRawText()
+            .ShouldBe("""{"type":"roomMoved","roomId":"room-1","movedTo":"room-2"}""");
+    }
+
+    [Fact]
     public void The_race_length_unit_crosses_as_a_name_and_keeps_both_figures()
     {
         var length = Serialize(new SessionStateMessage(

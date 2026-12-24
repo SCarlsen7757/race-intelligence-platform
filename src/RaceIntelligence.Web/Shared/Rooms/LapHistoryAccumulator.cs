@@ -79,6 +79,29 @@ internal sealed class LapHistoryAccumulator
         return changed ?? (IReadOnlyList<string>)[];
     }
 
+    /// <summary>Adds what somebody else has seen of the same session. Returns the drivers whose history gained something.</summary>
+    public IReadOnlyList<string> Add(LapHistoryAccumulator other)
+    {
+        List<string> changed = [];
+        foreach (var (key, theirs) in other._drivers)
+        {
+            if (!_drivers.TryGetValue(key, out var ours))
+            {
+                _drivers[key] = ours = new DriverLapHistory();
+            }
+
+            if (ours.Add(theirs))
+            {
+                changed.Add(key);
+            }
+        }
+
+        return changed;
+    }
+
+    /// <summary>The laps of all drivers together that have a time.</summary>
+    public int TimedLaps => _drivers.Values.Sum(history => history.TimedLaps);
+
     /// <summary>Whether this driver has been seen in a snapshot at all.</summary>
     /// <remarks>
     /// Separate from "has laps": a driver who has been seen but completed nothing has an empty
@@ -134,6 +157,8 @@ internal sealed class LapHistoryAccumulator
         /// </remarks>
         private bool? _lapInProgressValid;
 
+        public int TimedLaps => _laps.Count(lap => lap.LapTimeMs is not null);
+
         public bool Observe(DriverStanding driver)
         {
             // Without a lap count there is no edge to trigger on. Ignored entirely rather than
@@ -169,6 +194,7 @@ internal sealed class LapHistoryAccumulator
             // longer than a lap, and then the laps it missed are recorded with their timings
             // unknown rather than silently absent. Only the newest is described by this snapshot,
             // so giving the others its numbers would attribute one lap's time to several.
+            bool? validity = completed == _highestRecorded + 1 ? _lapInProgressValid : null;
             for (int lapNumber = _highestRecorded + 1; lapNumber <= completed; lapNumber++)
             {
                 bool describedByThisSnapshot = lapNumber == completed;
@@ -177,13 +203,71 @@ internal sealed class LapHistoryAccumulator
                     lapNumber,
                     describedByThisSnapshot ? LiveTowerProjector.ToMilliseconds(driver.PreviousLapTime) : null,
                     describedByThisSnapshot ? LiveTowerProjector.ToMilliseconds(driver.PreviousSectorTimes) : [],
-                    describedByThisSnapshot ? _lapInProgressValid : null));
+                    describedByThisSnapshot ? validity : null));
             }
 
             _highestRecorded = completed;
             _lapInProgressValid = driver.CurrentLapValid;
             return true;
         }
+
+        public bool Add(DriverLapHistory other)
+        {
+            var known = _laps.ToDictionary(lap => lap.LapNumber);
+            var gained = false;
+            foreach (var theirs in other._laps)
+            {
+                var ours = known.GetValueOrDefault(theirs.LapNumber);
+                var both = ours is null ? theirs : Combine(ours, theirs);
+                if (both != ours)
+                {
+                    known[theirs.LapNumber] = both;
+                    gained = true;
+                }
+            }
+
+            // Counted from the last lap on the list, or from where the first of them began. The other may only have
+            // begun to count at a later lap, and the next timing still has the time of that one.
+            var highest = known.Count > 0 ? known.Keys.Max()
+                : _seeded && other._seeded ? Math.Min(_highestRecorded, other._highestRecorded)
+                : _seeded ? _highestRecorded : other._highestRecorded;
+            if (!_seeded || highest != _highestRecorded)
+            {
+                _lapInProgressValid = other._seeded && highest == other._highestRecorded ? other._lapInProgressValid : null;
+            }
+
+            _highestRecorded = highest;
+            _seeded |= other._seeded;
+
+            if (!gained)
+            {
+                return false;
+            }
+
+            _laps.Clear();
+            _truncated |= other._truncated;
+            for (var number = known.Keys.Min(); number <= _highestRecorded; number++)
+            {
+                // Neither of them saw the end of the lap when it is in no list.
+                Append(known.GetValueOrDefault(number) ?? new LapRecord(number, null, [], null));
+            }
+
+            return true;
+        }
+
+        /// <summary>One lap that two have seen, with what only one of them knows.</summary>
+        private static LapRecord Combine(LapRecord ours, LapRecord theirs) => ours with
+        {
+            LapTimeMs = ours.LapTimeMs ?? theirs.LapTimeMs,
+            SectorMs = Combine(ours.SectorMs, theirs.SectorMs),
+            Valid = ours.Valid ?? theirs.Valid,
+        };
+
+        /// <summary>The very same list when there is nothing to add, so that the lap still equals what it was.</summary>
+        private static IReadOnlyList<double?> Combine(IReadOnlyList<double?> ours, IReadOnlyList<double?> theirs) =>
+            theirs.Where((time, sector) => time is not null && ours.ElementAtOrDefault(sector) is null).Any()
+                ? [.. Enumerable.Range(0, Math.Max(ours.Count, theirs.Count)).Select(sector => ours.ElementAtOrDefault(sector) ?? theirs.ElementAtOrDefault(sector))]
+                : ours;
 
         /// <summary>The validity recorded against the newest lap, or null before there is one.</summary>
         public bool? LastCompletedLapValid => _laps.Count > 0 ? _laps[^1].Valid : null;
