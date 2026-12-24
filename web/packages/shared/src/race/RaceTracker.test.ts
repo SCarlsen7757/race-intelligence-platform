@@ -96,6 +96,26 @@ describe('where the cars are', () => {
     expect(placeOf(share!)).toBeCloseTo((from + 0.5) % 1, 2);
   });
 
+  it('does not time a lap with a jump in it that nobody saw', () => {
+    const tracker = new RaceTracker();
+    const [last] = [...simulateRace({ cars: [car('a')], until: 97 })]
+      .map(({ snapshot }) => ({ snapshot, state: tracker.push(snapshot) }))
+      .slice(-1);
+
+    // Four seconds without the car, which then is most of a lap further on.
+    let state = last!.state;
+    for (let i = 0; i <= 50; i++) {
+      const { sessionSeconds, drivers } = last!.snapshot;
+      state = tracker.push({
+        ...last!.snapshot,
+        sessionSeconds: sessionSeconds + 4 + i / 10,
+        drivers: [{ ...drivers[0]!, trackPositionFraction: (0.97 + i / 600) % 1 }],
+      });
+    }
+
+    expect(find(state, 'a').pace).toBeCloseTo(PACE, 0);
+  });
+
   it('starts again in another room', () => {
     const tracker = new RaceTracker();
     let last: RaceState | null = null;

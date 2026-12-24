@@ -35,6 +35,8 @@ const SURE = 0.1;
 const LOST_SECONDS = 5;
 /** Laps a second that no car can drive, not even on the shortest layout. */
 const JUMP = 0.1;
+/** The same for a car whose laps are known: this many times its average speed. */
+const JUMP_PACE = 3;
 /** What a place may be off by, in laps. */
 const JUMP_SLACK = 0.02;
 /** Longer than this between two updates, and the moment on the line is a guess. */
@@ -72,6 +74,7 @@ export class CarTracker {
   private at = Number.NaN;
   private fraction: number | null = null;
   private crossedAt: number | null = null;
+  private quickest: number | null = null;
 
   private pitThisLap = false;
   private inPit = false;
@@ -108,8 +111,9 @@ export class CarTracker {
     this.fraction = place;
 
     const moved = previous === null ? 0 : place - previous;
+    const limit = this.quickest === null ? JUMP : Math.min(JUMP, JUMP_PACE / this.quickest);
     const jumped =
-      Math.min(Math.abs(moved), 1 - Math.abs(moved)) > JUMP * (at - previousAt) + JUMP_SLACK;
+      Math.min(Math.abs(moved), 1 - Math.abs(moved)) > limit * (at - previousAt) + JUMP_SLACK;
     const lost = previous === null || at - previousAt > LOST_SECONDS || jumped;
     const back = !lost && moved > WRAP;
     if (lost) {
@@ -162,6 +166,7 @@ export class CarTracker {
         pit: this.pitThisLap,
         first: this.completed === 0,
       });
+      this.quickest = Math.min(this.quickest ?? Infinity, crossedAt - this.crossedAt);
       visit = this.inPit || !this.pitThisLap ? null : this.finishVisit();
     } else {
       this.visits = 0;

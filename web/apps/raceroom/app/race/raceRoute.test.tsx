@@ -349,6 +349,30 @@ describe('the Race screen', () => {
     expect(figure('Position')).toBe('1of 2');
   });
 
+  it('does not say that a sector is clear when the timing has stopped', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await open();
+    const [first] = simulateRace({ cars: CARS, until: 0 });
+    for (const [seconds, yellow] of [
+      [1, true],
+      [2, false],
+    ] as const) {
+      await deliver({
+        ...first!.snapshot,
+        sessionSeconds: first!.snapshot.sessionSeconds + seconds,
+        sectors: [
+          { start: 0, yellow },
+          { start: 0.5, yellow: true },
+        ],
+      });
+    }
+    expect(screen.getByRole('img', { name: /Yellow S2, Green S1/ })).toBeDefined();
+
+    await act(async () => vi.advanceTimersByTime(3100));
+    expect(screen.queryByRole('img', { name: /Green/ })).toBeNull();
+    expect(screen.getByRole('img', { name: /Yellow S2/ })).toBeDefined();
+  });
+
   it('says when the timing has stopped, and is still about the race when the hub has closed it', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     await open();

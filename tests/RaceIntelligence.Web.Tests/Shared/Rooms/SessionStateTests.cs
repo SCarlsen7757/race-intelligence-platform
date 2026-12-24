@@ -121,6 +121,45 @@ public sealed class SessionStateTests
         towers.ShouldHaveSingleItem().Sectors.ShouldBe([new TrackSectorState(0, false), new TrackSectorState(0.4f, true)]);
     }
 
+    [Fact]
+    public void The_view_that_is_left_when_a_collector_leaves_does_not_clear_its_yellow()
+    {
+        var (hub, room, remaining, _) = Room();
+        var leaving = LiveDtoFactory.Identity();
+        hub.AnnounceRoom(leaving);
+        var viewer = hub.AddViewer(room.RoomId);
+
+        IReadOnlyList<TrackSectorState>? Shown()
+        {
+            IReadOnlyList<TrackSectorState>? sectors = null;
+            while (viewer.Queue.TryRead() is { } message)
+            {
+                sectors = message is TowerSnapshotMessage tower ? tower.Sectors : sectors;
+            }
+
+            return sectors;
+        }
+
+        void Report(LivePublisherIdentity from, bool yellow)
+        {
+            hub.Time.Advance(TimeSpan.FromSeconds(1));
+            hub.Rooms.ApplyStandings(from.ClientId, LiveDtoFactory.StandingsFrame(Guid.NewGuid()) with
+            {
+                Sectors = [new LiveTrackSectorDto(0, yellow)],
+            });
+        }
+
+        Report(remaining, yellow: false);
+        Report(leaving, yellow: true);
+        Shown().ShouldBe([new TrackSectorState(0, true)]);
+
+        hub.Rooms.RemovePublisher(leaving.ClientId);
+        Shown().ShouldBeNull();
+
+        Report(remaining, yellow: false);
+        Shown().ShouldBe([new TrackSectorState(0, false)]);
+    }
+
     /// <summary>The change everybody in the session is waiting for has to reach them.</summary>
     [Fact]
     public void A_window_opening_is_broadcast()
