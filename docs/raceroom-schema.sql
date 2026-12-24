@@ -466,6 +466,10 @@ START TRANSACTION;
 DO $$
 DECLARE writer record;
 BEGIN
+    IF to_regclass('recordings') IS NULL THEN
+        RAISE EXCEPTION 'This database is from before 24 December 2026. Convert it with tools/split-sessions.sql first.';
+    END IF;
+
     FOR writer IN
         SELECT grantee FROM information_schema.role_table_grants
         WHERE table_schema = current_schema() AND table_name = 'recordings' AND privilege_type = 'INSERT'

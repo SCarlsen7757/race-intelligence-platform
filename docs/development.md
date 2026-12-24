@@ -200,12 +200,15 @@ dotnet run --project tools/RaceIntelligence.Simulator.RaceRoom -- fill --weekend
 There is a weekend every week from 3 January 2026 on, or from the date in `--start`: 10 minutes of practice, 10 of
 qualifying and a race of 20, each week on the next track. `--weekends` (3), `--drivers` (3) and `--minutes` (20) say how
 much of it there is. The other settings work as above, and `--drive` picks the first of the drivers. It says how much space it needs before it
-starts. The default is about 1.6 GB and takes four minutes, much of it waiting for the rate limit of the ingest API.
+starts. The default is about 1.4 GB and takes a few minutes, much of it waiting for the rate limit of the ingest API.
+
+The drivers are in the same races, so three drivers and three weekends give nine sessions with three recordings each. As in
+real life the clocks of their computers are up to 10 seconds wrong, and they look at the timing at different moments.
 
 The same command always makes the same sessions. If it is stopped halfway, run it again: it adds what is missing.
 After a change to the simulator itself, fill an empty database instead.
 
-**Simulated sessions must never get among real ones**, because they look like any other and nothing is ever deleted.
+**Simulated sessions must never get among real ones**, because they look like any other and nothing takes them out again.
 So the ingest API refuses them unless `Ingest:AllowSimulated` is on. The AppHost of Option A and the
 demo server (see [deployment.md](deployment.md#a-demo-server)) turn it on. Never turn it on
 for a server with real sessions. The simulator also asks first, and sends nothing to a server that does not say yes. That

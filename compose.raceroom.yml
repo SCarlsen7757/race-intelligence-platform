@@ -16,7 +16,7 @@ services:
       OWNER_PASSWORD: ${RACEROOM_OWNER_PASSWORD:?set RACEROOM_OWNER_PASSWORD in .env}
       WRITER_PASSWORD: ${RACEROOM_WRITER_PASSWORD:?set RACEROOM_WRITER_PASSWORD in .env}
       READER_PASSWORD: ${RACEROOM_READER_PASSWORD:?set RACEROOM_READER_PASSWORD in .env}
-      # No DELETE: recorded data is permanent.
+      # No DELETE: recorded data is permanent. A migration adds it for the tables that sessions share.
       WRITER_GRANTS: SELECT, INSERT, UPDATE
     volumes:
       - ./deploy/create-database.sh:/create-database.sh:ro

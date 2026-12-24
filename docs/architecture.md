@@ -321,8 +321,11 @@ Recording   the session, the driver, player name, car, game version, uploader, s
 
 A **session** is what everybody on the game server has in common. A **recording** is what one driver's
 collector sends about it. Telemetry belongs to a recording, and the timing and the laps of all cars to the
-session. The collector gives out the id of the recording, and only its uploader can add to it. For now
-each recording still gets a session of its own ([0005](decisions/0005-sessions-and-recordings.md)).
+session. The collector gives out the id of the recording, and only its uploader can add to it.
+
+Everybody who drives together ends up in one session. The ingest API finds out by itself, from when each car
+crossed the line (`SessionJoin`), and so also learns how far the clocks of the drivers' computers are apart. How
+that works and what it can't do is in [0005](decisions/0005-sessions-and-recordings.md).
 
 **Fuel usage rate** and **tyre wear rate** are session rules, configured
 independently — a session can run 3x tyre wear with fuel consumption switched off
@@ -356,7 +359,8 @@ Quality score
 
 One row for each lap of **every** car, whoever recorded it. The collector works the laps out from the timing, which
 it sees more often than it stores it, and sends each once. A driver's own collector also reports their own laps, and
-it decides about the time and whether the lap was valid.
+it decides about the time and whether the lap was valid. When several drivers record, the earliest recording decides
+about the rest, and the others fill in what it does not know.
 
 A simulator adds columns of its own. RaceRoom's is the fuel used, which is only known of drivers who record.
 
@@ -373,14 +377,17 @@ Car        its place, laps, place on the lap, the time on this lap, gaps, pits a
 
 Snapshots are taken about twice a second of the game's own time, for the whole field. They are what the live view
 shows, so a stored race can be shown again. An hour with 30 cars is 216,000 rows, so a snapshot does not repeat
-what only changes once a lap: the last and the best lap are found among the laps.
+what only changes once a lap: the last and the best lap are found among the laps. When several drivers record,
+each moment is still stored once.
 
 The other drivers have not asked to be recorded, so the collector never sends their account ids. An
-entry has a number instead, which means nothing outside its session. A recording says which entry its driver is.
+entry has a number instead, which means nothing outside its session. A recording says which entry its driver is, and
+`recording_entries` which one is meant by each number that its collector uses.
 
 `GET /api/v1/sessions/{id}/timing` returns how it went for each car: its place on the grid and at the
 end, its laps with sector times and the place at the end of each, and its visits to the pits.
-It is an empty list for a session without timing.
+It is an empty list for a session without timing. The end of a lap is given in the time of the game, which stands
+still in a pause, or in that of the session when several drivers recorded it. Then nobody could pause.
 
 ---
 
