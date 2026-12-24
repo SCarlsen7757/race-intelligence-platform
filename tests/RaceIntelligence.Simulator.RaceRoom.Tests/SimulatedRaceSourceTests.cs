@@ -17,7 +17,7 @@ public sealed class SimulatedRaceSourceTests
     [InlineData(4)]
     public async Task A_race_is_reported_from_start_to_end_and_just_as_detailed_when_it_is_sped_up(double speed)
     {
-        var events = await ReadAsync(new SimulationOptions { Minutes = 2, Speed = speed });
+        var events = await ReadAsync(Demo with { Minutes = 2, Speed = speed });
 
         events[0].Value.ShouldBeOfType<ConnectionStateChanged>().State.ShouldBe(ConnectionState.InSession);
         var session = events[1].Value.ShouldBeOfType<SessionStarted>().Session;
@@ -54,8 +54,8 @@ public sealed class SimulatedRaceSourceTests
     [Fact]
     public async Task Two_drivers_with_the_same_start_see_the_same_race_with_different_clocks()
     {
-        var one = Of<StandingsUpdated>(await ReadAsync(new SimulationOptions { Minutes = 1, Start = Start, Clock = 10 }));
-        var two = Of<StandingsUpdated>(await ReadAsync(new SimulationOptions { Minutes = 1, Start = Start, Clock = 500, Driver = 3 }));
+        var one = Of<StandingsUpdated>(await ReadAsync(new SimulationOptions { Seed = 5, Minutes = 1, Start = Start, Clock = 10 }));
+        var two = Of<StandingsUpdated>(await ReadAsync(new SimulationOptions { Seed = 5, Minutes = 1, Start = Start, Clock = 500, Driver = 3 }));
 
         one.Count.ShouldBe(two.Count);
         for (var i = 0; i < one.Count; i += 50)
@@ -73,24 +73,83 @@ public sealed class SimulatedRaceSourceTests
     [Fact]
     public void The_command_line_mixes_with_the_collectors_own()
     {
-        var options = SimulationOptions.From(CollectorCommandLine.Expand(["--live", "--minutes", "2.5", "--speed", "4", "--session", "Practice", "--ingest"]));
+        var options = SimulationOptions.From(CollectorCommandLine.Expand(["--live", "--minutes", "2.5", "--speed", "4", "--session", "Practice", "--seed", "3", "--ingest"]));
 
-        options.ShouldBe(new SimulationOptions { Minutes = 2.5, Speed = 4, Session = RaceRoomSession.Practice });
-        SimulationOptions.From([]).ShouldBe(new SimulationOptions());
+        options.ShouldBe(new SimulationOptions { Minutes = 2.5, Speed = 4, Session = RaceRoomSession.Practice, Seed = 3 });
+        SimulationOptions.From(["--scenario", "demo", "--seed", "0"]).ShouldBe(Demo with { Seed = 0 });
+        Should.Throw<ValidationException>(() => SimulationOptions.From(["--seed", "-1"]));
         Should.Throw<ValidationException>(() => SimulationOptions.From(["--driver", "31"]));
         Should.Throw<ValidationException>(() => SimulationOptions.From(["--clock", "NaN"]));
         Should.Throw<ValidationException>(() => SimulationOptions.From(["--session", "-1"]));
     }
 
     [Fact]
-    public async Task The_driver_with_the_telemetry_is_always_in_the_timing()
+    public async Task A_driver_who_is_missing_for_the_others_still_sees_itself()
     {
-        var events = await ReadAsync(new SimulationOptions { Minutes = 2, Driver = 9 });
+        var own = Of<StandingsUpdated>(await ReadAsync(Demo with { Minutes = 2, Driver = 9 }));
+        var other = Of<StandingsUpdated>(await ReadAsync(Demo with { Minutes = 2, Driver = 10 }));
 
-        var standings = Of<StandingsUpdated>(events).Select(updated => updated.Standings).ToList();
-        standings.ShouldAllBe(moment => moment.Drivers.Any(driver => driver.SimDriverId == moment.LocalSimDriverId));
-        standings.ShouldContain(moment => moment.Drivers.Count == 29);
+        own.ShouldAllBe(updated => updated.Standings.Drivers.Count == 30);
+        own.ShouldAllBe(updated => updated.Standings.Drivers.Any(driver => driver.SimDriverId == updated.Standings.LocalSimDriverId));
+        other.ShouldContain(updated => updated.Standings.Drivers.Count == 29);
     }
+
+    [Fact]
+    public async Task Somebody_who_starts_later_joins_the_race_where_it_is_by_then()
+    {
+        var events = await ReadAsync(Demo with { Minutes = 5, Start = Start.AddMinutes(-3) });
+
+        Of<SessionStarted>(events).Single().Session.StartedAtUtc.ShouldBe(Start.AddMinutes(-3));
+        var standings = Of<StandingsUpdated>(events).Select(updated => updated.Standings).ToList();
+        standings[0].CapturedAtUtc.ShouldBe(Start, TimeSpan.FromSeconds(3));
+        standings[0].Drivers.ShouldAllBe(driver => driver.Position == 30 || driver.CompletedLaps > 0);
+        Of<LapCompleted>(events)[0].Lap.LapNumber.ShouldBeGreaterThan(1);
+    }
+
+    [Fact]
+    public async Task A_race_of_last_week_is_driven_from_its_beginning_and_not_all_at_once()
+    {
+        var start = Start.AddDays(-7);
+        var clock = new FakeTimeProvider(Start);
+        var ct = TestContext.Current.CancellationToken;
+        await using var source = new SimulatedRaceSource(Demo with { Minutes = 1, Start = start }, TimeSpan.FromSeconds(1), clock);
+        await using var reader = source.ReadAllAsync(ct).GetAsyncEnumerator(ct);
+        (await reader.MoveNextAsync()).ShouldBeTrue();
+        reader.Current.Value.ShouldBeOfType<ConnectionStateChanged>().OccurredAtUtc.ShouldBe(start);
+        (await reader.MoveNextAsync()).ShouldBeTrue();
+
+        var next = reader.MoveNextAsync();
+        next.IsCompleted.ShouldBeFalse("nothing has happened yet");
+        clock.Advance(TimeSpan.FromSeconds(1));
+        var samples = 0;
+        for (; await next; next = reader.MoveNextAsync())
+        {
+            samples += reader.Current.Value is TelemetrySampleReceived<RaceRoomReading> ? 1 : 0;
+            if (samples == 60)
+            {
+                break;
+            }
+        }
+
+        clock.Advance(TimeSpan.Zero);
+        reader.Current.Value.ShouldBeOfType<TelemetrySampleReceived<RaceRoomReading>>().OccurredAtUtc.ShouldBe(start.AddSeconds(1), TimeSpan.FromSeconds(0.1));
+    }
+
+    [Fact]
+    public async Task The_fuel_of_a_lap_is_the_most_that_was_burnt_in_one()
+    {
+        var events = await ReadAsync(Demo with { Minutes = 5 });
+
+        var samples = Of<TelemetrySampleReceived<RaceRoomReading>>(events).Select(received => received.Sample.Sample).ToList();
+        var laps = Of<LapCompleted>(events).Take(2).Select(completed => completed.Lap).ToList();
+        var burnt = laps.Select(lap => samples.Where(sample => sample.LapNumber == lap.LapNumber).ToList())
+            .Select(inLap => (double)inLap[0].FuelLeft - inLap[^1].FuelLeft).ToList();
+        laps[0].Details!.Value.GetProperty("fuelUsed").GetDouble().ShouldBe(burnt[0], 0.01);
+        laps[1].Details!.Value.GetProperty("fuelUsed").GetDouble().ShouldBe(burnt.Max(), 0.01);
+        Of<LapCompleted>(events).Select(completed => completed.Lap.IsValid).Take(4).ShouldBe([true, true, false, true]);
+    }
+
+    private static SimulationOptions Demo { get; } = new() { Scenario = Scenario.Demo };
 
     private static List<T> Of<T>(IEnumerable<TelemetryEvent<RaceRoomReading>> events) => [.. events.Select(item => item.Value).OfType<T>()];
 

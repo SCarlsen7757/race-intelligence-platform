@@ -31,24 +31,37 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
     public async IAsyncEnumerable<TelemetryEvent<RaceRoomReading>> ReadAllAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        var race = new Race(options.Minutes * 60, options.Driver - 1);
+        var race = new Race(RacePlan.For(options));
         var me = race.Cars[options.Driver - 1];
         var session = Describe(me);
         var telemetry = new CarTelemetry(race, me, session.SessionId);
         var start = session.StartedAtUtc;
+        var origin = start;
+        if (clock.GetUtcNow() - start > TimeSpan.FromSeconds(race.Seconds / options.Speed))
+        {
+            origin = clock.GetUtcNow();
+        }
+
+        // Somebody who joins later has not seen what happened before.
+        while (race.Time < Due() && !race.Over)
+        {
+            race.Advance();
+            telemetry.Advance();
+        }
 
         State = ConnectionState.InSession;
-        yield return new ConnectionStateChanged { OccurredAtUtc = start, State = State };
-        yield return new SessionStarted { OccurredAtUtc = start, Session = session };
+        var joined = start + TimeSpan.FromSeconds(race.Time);
+        yield return new ConnectionStateChanged { OccurredAtUtc = joined, State = State };
+        yield return new SessionStarted { OccurredAtUtc = joined, Session = session };
 
-        var laps = 0;
+        var laps = me.CompletedLaps;
         var samples = 0;
-        var nextStandings = 0.0;
+        var nextStandings = race.Time;
         double? overAt = null;
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(16), clock);
         while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
         {
-            var due = (clock.GetUtcNow() - start).TotalSeconds * options.Speed;
+            var due = Due();
             while (race.Time < due)
             {
                 race.Advance();
@@ -69,7 +82,7 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
                 if (me.CompletedLaps > laps)
                 {
                     laps = me.CompletedLaps;
-                    yield return new LapCompleted { OccurredAtUtc = at, Lap = Describe(me, session.SessionId) };
+                    yield return new LapCompleted { OccurredAtUtc = at, Lap = Describe(me, session.SessionId, telemetry.MostBurntInALap) };
                 }
 
                 if (race.Time >= nextStandings)
@@ -88,6 +101,8 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
                 }
             }
         }
+
+        double Due() => (clock.GetUtcNow() - origin).TotalSeconds * options.Speed;
     }
 
     private SessionInfo Describe(RaceCar me) => new()
@@ -104,8 +119,8 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
         PlayerName = me.Name,
         SimDriverId = AccountOf(me),
         SimSlotId = me.Slot,
-        CarName = me.ClassId == Race.FastClass ? "Simulated GT3" : "Simulated GT4",
-        CarClassName = me.ClassId == Race.FastClass ? "GT3" : "GT4",
+        CarName = me.ClassId == RacePlan.FastClass ? "Simulated GT3" : "Simulated GT4",
+        CarClassName = me.ClassId == RacePlan.FastClass ? "GT3" : "GT4",
         SimCarId = CarOf(me),
         SimCarClassId = me.ClassId,
         Details = JsonSerializer.SerializeToElement(new RaceRoomSessionDetails
@@ -121,18 +136,18 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
         }, JsonSerializerOptions.Web),
     };
 
-    private static LapInfo Describe(RaceCar me, Guid sessionId) => new()
+    private static LapInfo Describe(RaceCar me, Guid sessionId, double burnt) => new()
     {
         SessionId = sessionId,
         LapNumber = me.CompletedLaps,
         LapTime = me.PreviousLap,
-        IsValid = me.CompletedLaps != Race.InvalidLap,
-        Details = RaceRoomDetails.ToJson(new RaceRoomLapDetails((float)CarTelemetry.FuelPerLap)),
+        IsValid = me.PreviousLapCounts,
+        Details = RaceRoomDetails.ToJson(new RaceRoomLapDetails((float)burnt)),
     };
 
     private SessionStandings Standings(Race race, RaceCar me, Guid sessionId, DateTimeOffset at)
     {
-        var order = race.Order().ToArray();
+        var order = race.Order(me);
         var yellow = race.Yellow;
         return new SessionStandings
         {
@@ -153,7 +168,7 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
         };
     }
 
-    private static DriverStanding Standing(Race race, RaceCar[] order, RaceCar car, int place) => new()
+    private static DriverStanding Standing(Race race, IReadOnlyList<RaceCar> order, RaceCar car, int place) => new()
     {
         SimDriverId = AccountOf(car),
         SlotId = car.Slot,
@@ -173,8 +188,8 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
         CurrentSectorTimes = [.. car.Splits],
         PreviousSectorTimes = [.. car.PreviousSplits],
         BestSectorTimes = [.. car.BestSplits],
-        GapToCarAhead = place == 0 ? null : Gap(order[place - 1], car),
-        GapToCarBehind = place == order.Length - 1 ? null : Gap(car, order[place + 1]),
+        GapToCarAhead = place == 0 ? null : race.Gap(order[place - 1], car),
+        GapToCarBehind = place == order.Count - 1 ? null : race.Gap(car, order[place + 1]),
         InPitLane = car.InPitLane,
         PitLaneState = car.PitLane,
         PitStopStatus = car.Stops > 0 ? PitStopStatus.Served : PitStopStatus.FourTyresUnserved,
@@ -185,13 +200,8 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
             : DriverFinishStatus.None,
     };
 
-    private static TimeSpan Gap(RaceCar ahead, RaceCar behind) => ahead.FinishedAt is { } first && behind.FinishedAt is { } next
-        ? TimeSpan.FromSeconds(Math.Max(0, next - first))
-        : TimeSpan.FromSeconds(Math.Max(
-            0, (Circuit.Instance.TimeAt(ahead.Distance) - Circuit.Instance.TimeAt(behind.Distance)) / behind.Pace));
-
     // Not a number, so it can never be somebody's real account.
     private static string AccountOf(RaceCar car) => $"simulated-{car.Slot + 1}";
 
-    private static string CarOf(RaceCar car) => car.ClassId == Race.FastClass ? "simulated-gt3" : "simulated-gt4";
+    private static string CarOf(RaceCar car) => car.ClassId == RacePlan.FastClass ? "simulated-gt3" : "simulated-gt4";
 }

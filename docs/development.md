@@ -162,8 +162,8 @@ type, or restart the session in-game.
 
 `tools/RaceIntelligence.Simulator.RaceRoom` stands in for the game. It drives a race of 30 cars in two classes
 on a made-up circuit and sends it through the real collector: a grid, pit stops, spins with yellow sectors, a
-retirement, a lost connection and a finish, with a value in every telemetry channel. The same settings always
-give the same race. It needs neither Windows nor the game.
+retirement, a lost connection and a finish, with a value in every telemetry channel. Every race is another one, and
+the number that it prints drives it again. It needs neither Windows nor the game.
 
 ```powershell
 $env:Collector__Live__BaseUrl = "https://home-server:5444/"
@@ -175,9 +175,11 @@ dotnet run --project tools/RaceIntelligence.Simulator.RaceRoom -- --minutes 15
 |---|---|---|
 | `--minutes` | 15 | How long the race lasts, in the game's own time |
 | `--speed` | 1 | 4 drives it in a quarter of the time, with just as many samples |
+| `--seed` | random | The same number gives the same race again |
+| `--scenario` | `Random` | `Demo` is always the same race, in which everything happens that a screen has to cope with |
 | `--driver` | 12 | Which car, 1 to 30, sends its telemetry. Number 12 is called "Simulated" |
 | `--session` | `Race` | `Practice`, `Qualify` or `Warmup` reports it as that instead |
-| `--start` | now | Give two simulators the same time, like `2026-12-24T20:00:00Z`, to have two drivers in one race |
+| `--start` | now | Give two simulators the same time, like `2026-12-24T20:00:00Z`, and the same seed to have two drivers in one race. The one that starts later joins where the race is by then |
 | `--clock` | 60 | What the game's clock shows at the start. Two real games never agree about it |
 
 It only shows the race live. `--ingest` also stores it, at `Collector__Ingest__BaseUrl`. **Do that only on a
