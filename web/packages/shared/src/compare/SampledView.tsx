@@ -10,7 +10,9 @@ import {
   type Part,
 } from './comparison';
 import type { CornerPart } from './cornerTimes';
+import { ExportButton, exportKey } from './ExportButton';
 import { insideOf } from './histogram';
+import { contentOfCharts } from './lapsCsv';
 import { conditionOn, writeSelection, type Selection } from './moments';
 import { MomentsLabel } from './MomentsLabel';
 import type { IsMoment, TraceReader } from './simLaps';
@@ -70,6 +72,8 @@ export function SampledView({
 }) {
   const { laps } = useSim();
   const { track, lap, reference, isOther, other } = compared;
+  const distributions = laps.distributions.charts.filter(({ id }) => shown.includes(id));
+  const relations = laps.relations.charts.filter(({ id }) => shown.includes(id));
   const names = shown.join();
   const channels = useMemo(
     () => [
@@ -164,6 +168,12 @@ export function SampledView({
             </select>
           </label>
         )}
+        <ExportButton
+          key={exportKey(compared)}
+          session={session}
+          compared={compared}
+          content={contentOfCharts(distributions, relations)}
+        />
       </ComparedPicker>
       <div className="compare__state" role="status">
         {isLoading && <p>Loading laps…</p>}

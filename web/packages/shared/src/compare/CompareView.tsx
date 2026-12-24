@@ -14,6 +14,8 @@ import {
 } from './comparison';
 import { ComparedPicker, nameOf, nameOfReference, officialDifference } from './ComparedPicker';
 import { Cursor } from './cursor';
+import { ExportButton, exportKey } from './ExportButton';
+import { contentOfSet } from './lapsCsv';
 import { LapTable } from './LapTable';
 import { timeLost } from './lapTrace';
 import { LossList, Measures } from './Measures';
@@ -175,6 +177,12 @@ export function CompareView({ session, compared, search, onSearch }: CompareView
       >
         <MomentsLabel marked={found} onSearch={onSearch} />
         <SetPicker laps={sim.laps} set={set} onSet={(traces) => onSearch({ traces })} />
+        <ExportButton
+          key={exportKey(compared)}
+          session={session}
+          compared={compared}
+          content={contentOfSet(sim.laps, set)}
+        />
       </ComparedPicker>
 
       <div className="compare__state" role="status">

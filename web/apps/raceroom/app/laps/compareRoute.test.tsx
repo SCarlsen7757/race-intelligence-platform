@@ -497,6 +497,97 @@ describe('marked moments', () => {
   });
 });
 
+describe('exporting laps', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  /** What was saved, by the name of the file. */
+  const catchFiles = () => {
+    const files: Record<string, Blob> = {};
+    let last: Blob;
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: (blob: Blob) => {
+          last = blob;
+          return 'blob:file';
+        },
+        revokeObjectURL: () => {},
+      }),
+    );
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      files[this.download] = last;
+    });
+    return files;
+  };
+  const press = async () =>
+    act(async () => fireEvent.click(await screen.findByRole('button', { name: 'Export CSV' })));
+  const read = async (file: Blob) =>
+    (await file.text()).split('\r\n').map((line) => line.split(','));
+
+  it('saves both laps with the traces on screen, also from another session', async () => {
+    const files = catchFiles();
+    serve({ [HERE]: SESSION, [THERE]: SESSION });
+    await renderApp(`/sessions/${HERE}?lap=3&ref=2&refSession=${THERE}`);
+    await marked();
+    await press();
+
+    await waitFor(() => expect(Object.keys(files)).toEqual(['suzuka-grand-prix-lap-3-lap-2.csv']));
+    const lines = await read(files['suzuka-grand-prix-lap-3-lap-2.csv']!);
+    expect(lines[0]!.slice(1)).toEqual([
+      'Lap',
+      'Time (s)',
+      'Place (m)',
+      'Speed (km/h)',
+      'Brake (%)',
+      'Throttle (%)',
+      'Steering (% of full lock)',
+      'Gear',
+    ]);
+    expect(lines[1]!.slice(1, 3)).toEqual(['3', '0']);
+    expect(lines[1]!.slice(4)).toEqual(['180', '0', '100', '0', '4']);
+    expect([...new Set(lines.slice(1, -1).map((line) => line[1]))]).toEqual(['3', '2']);
+    // 50 samples a second.
+    expect(lines.filter((line) => line[1] === '2')).toHaveLength(2000);
+  });
+
+  it('has the charts of the tab, and nothing about what is limited or marked', async () => {
+    const files = catchFiles();
+    serve({ [HERE]: { ...SESSION, channels: () => ({ engineRpm: 6000 }) } });
+    await renderApp(`/sessions/${HERE}?tab=histograms&lap=1&when=braking&part=0.1-0.2`);
+    await press();
+
+    await waitFor(() => expect(Object.keys(files)).toHaveLength(1));
+    const [head, ...lines] = await read(Object.values(files)[0]!);
+    expect(head).toContain('Engine speed (rpm)');
+    expect(head).toContain('Damper FL (mm/s)');
+    expect(lines.filter((line) => line[1] === '1')).toHaveLength(2050);
+    expect(lines[0]![head!.indexOf('Engine speed (rpm)')]).toBe('6000');
+  });
+
+  it('says so when it fails, and can be done again', async () => {
+    const files = catchFiles();
+    let isDown = false;
+    serve({ [HERE]: SESSION }, () => (isDown ? { status: 503, detail: 'Down.' } : null));
+    await renderApp(`/sessions/${HERE}`);
+    await marked();
+
+    isDown = true;
+    await press();
+    expect(await screen.findByText('The laps could not be exported.')).toBeDefined();
+    expect(files).toEqual({});
+
+    isDown = false;
+    await press();
+    await waitFor(() => expect(Object.keys(files)).toHaveLength(1));
+    expect(screen.queryByText('The laps could not be exported.')).toBeNull();
+  });
+});
+
 describe('comparing the laps of a stored session', () => {
   beforeEach(() => {
     // jsdom lays nothing out, and a mouse position only means something on a surface with a width.

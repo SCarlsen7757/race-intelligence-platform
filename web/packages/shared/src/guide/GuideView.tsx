@@ -253,6 +253,14 @@ export function GuideView() {
             <Term name="Left and right">Move the cursor 10 m. With Ctrl 80 m.</Term>
             <Term name="Shift, left and right">Mark a part from the cursor.</Term>
           </Terms>
+          <h3>Export CSV</h3>
+          <p>
+            Saves both laps with what is on screen as a file for other programs: a line for each
+            sample as it was recorded, all along the lap whatever is marked. The time counts from
+            the first sample of the lap. Numbers have a point and are separated by commas, so in
+            Excel open it with Data, From Text/CSV.
+          </p>
+
           <p>
             Send the address in the browser to somebody, and they see the same laps, the same part
             and the same moments.

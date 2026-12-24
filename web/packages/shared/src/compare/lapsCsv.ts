@@ -1,0 +1,120 @@
+import type { StoredLapSamples } from '../history/contracts';
+import { insideOf } from './histogram';
+import type { Distribution, Relation, SimLaps, TraceReader, TraceRow, TraceSet } from './simLaps';
+import { placeUnit, placeValue, type Track } from './track';
+
+type CsvColumn = Pick<TraceRow, 'key' | 'name' | 'unit'>;
+
+/** What to write of each lap. */
+export interface CsvContent {
+  readonly columns: readonly CsvColumn[];
+  /** A column is read by the first of them that has it. */
+  readonly readers: readonly TraceReader[];
+}
+
+export interface CsvLap {
+  /** Tells laps with the same number in two sessions apart. */
+  readonly sessionStart: string;
+  readonly samples: StoredLapSamples;
+}
+
+/** The rows of a set of traces. */
+export const contentOfSet = (laps: SimLaps, { rows, reader }: TraceSet): CsvContent => ({
+  columns: rows,
+  readers: reader === null ? [laps] : [reader, laps],
+});
+
+/** Everything that these charts are drawn from. */
+export function contentOfCharts(
+  distributions: readonly Distribution[],
+  relations: readonly Relation[],
+): CsvContent {
+  const axes = relations.flatMap(({ x, y, plots }) =>
+    [
+      { axis: x, side: 'x' as const },
+      { axis: y, side: 'y' as const },
+    ].flatMap(({ axis, side }) =>
+      plots.map((plot) => ({
+        key: plot[side],
+        // The same series in every plot is not one for each wheel.
+        name: plots.some((other) => other[side] !== plot[side])
+          ? `${axis.name} ${plot.name}`
+          : axis.name,
+        unit: axis.unit,
+      })),
+    ),
+  );
+  const columns = new Map<string, CsvColumn>();
+  for (const column of [...distributions.flatMap(({ rows }) => rows), ...axes]) {
+    if (!columns.has(column.key)) {
+      columns.set(column.key, column);
+    }
+  }
+
+  return {
+    columns: [...columns.values()],
+    readers: [...distributions, ...relations].map(({ reader }) => reader),
+  };
+}
+
+export const channelsOf = ({ readers }: CsvContent): readonly string[] => [
+  ...new Set(readers.flatMap(({ channels }) => channels)),
+];
+
+/** Telemetry has no more digits than this, and the rest is only noise from converting units. */
+const DIGITS = 7;
+
+const written = (value: number | undefined): string =>
+  value === undefined || !Number.isFinite(value) ? '' : String(Number(value.toPrecision(DIGITS)));
+
+const quoted = (text: string) => (/[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text);
+
+/** One line for every sample as it was recorded, one lap after the other. */
+export function lapsCsv(
+  track: Track,
+  { columns, readers }: CsvContent,
+  laps: readonly CsvLap[],
+): string {
+  const read = laps.map(({ sessionStart, samples }) => {
+    const readings = readers.map((reader) => reader.read(samples.channels, samples.sampleCount));
+    const found = columns.map(({ key }) => {
+      const reading = readings.find(({ lines, steps }) => key in lines || key in steps);
+      return {
+        values: reading?.lines[key] ?? reading?.steps[key] ?? [],
+        isCalculated: reading?.calculated?.includes(key) ?? false,
+      };
+    });
+
+    return { sessionStart, samples, found, reading: readings[0]! };
+  });
+
+  const head = [
+    'Session',
+    'Lap',
+    'Time (s)',
+    `Place (${placeUnit(track)})`,
+    ...columns.map(({ name, unit }, i) => {
+      const calculated = read.some(({ found }) => found[i]!.isCalculated) ? 'calculated' : '';
+      const about = [unit, calculated].filter((part) => part !== '').join(', ');
+      return about === '' ? name : `${name} (${about})`;
+    }),
+  ];
+
+  const lines = read.flatMap(({ sessionStart, samples, found, reading: { time, fraction } }) => {
+    const isInside = insideOf({ fraction }, null);
+    const inLap = Array.from({ length: samples.sampleCount }, (_, at) => at).filter(isInside);
+    const start = time[inLap[0] ?? 0] ?? Number.NaN;
+
+    return inLap.map((at) =>
+      [
+        sessionStart,
+        samples.lapNumber,
+        written(time[at]! - start),
+        written(placeValue(track, fraction[at]! * track.end)),
+        ...found.map(({ values }) => written(values[at])),
+      ].join(','),
+    );
+  });
+
+  return [head.map(quoted).join(','), ...lines, ''].join('\r\n');
+}
