@@ -59,7 +59,7 @@ function isWhole({ before, lap, after }: RecordedLap): boolean {
 }
 
 /**
- * Keeps the lap a car is on, and the best lap seen.
+ * Keeps the lap a car is on, the two before it, and the best lap seen.
  *
  * Whether a lap counts is only known a little after it ended, so the last one waits for that. Nothing
  * older is kept, which is the limit on how much memory a driver takes.
@@ -72,6 +72,7 @@ export class LapRecorder implements RecordedLaps {
     readonly before: StoredLapSamples | undefined;
   } | null = null;
   private records: readonly LapRecord[] = [];
+  private finished: readonly RecordedLap[] = [];
   private bestLap: { readonly recorded: RecordedLap; readonly timeMs: number } | null = null;
   private pushed = 0;
 
@@ -81,6 +82,10 @@ export class LapRecorder implements RecordedLaps {
 
   get best(): { readonly recorded: RecordedLap; readonly timeMs: number } | null {
     return this.bestLap;
+  }
+
+  get completed(): readonly RecordedLap[] {
+    return this.finished;
   }
 
   get running(): RecordedLap | null {
@@ -99,6 +104,7 @@ export class LapRecorder implements RecordedLaps {
     if (this.current !== null && this.current.lapNumber !== frame.lapNumber) {
       // It began before anybody was watching, unless it was seen from the line. That is checked later.
       this.waiting = { lap: this.current, before: this.before };
+      this.finished = [{ ...this.waiting, after: undefined }, ...this.finished.slice(0, 1)];
       this.before = lapEdges(this.current).tail;
       this.current = null;
     }
@@ -133,6 +139,7 @@ export class LapRecorder implements RecordedLaps {
     this.records = [];
     this.before = undefined;
     this.waiting = null;
+    this.finished = [];
     this.pushed++;
   }
 

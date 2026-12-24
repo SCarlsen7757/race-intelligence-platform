@@ -12,8 +12,13 @@ function paint(element: HTMLCanvasElement, draw: Draw): void {
   // Not everywhere yet, and then a zoomed chart is only less sharp.
   const zoom = (element as { currentCSSZoom?: number }).currentCSSZoom ?? 1;
   const scale = window.devicePixelRatio * zoom;
-  element.width = Math.round(width * scale);
-  element.height = Math.round(height * scale);
+  const [across, down] = [Math.round(width * scale), Math.round(height * scale)];
+  if (element.width === across && element.height === down) {
+    context.reset();
+  } else {
+    element.width = across;
+    element.height = down;
+  }
   context.scale(scale, scale);
   draw(context, width, height);
 }
@@ -38,6 +43,28 @@ export function useCanvas(draw: Draw) {
 
     return () => observer.disconnect();
   }, []);
+
+  return canvas;
+}
+
+/** Draws a canvas again in every frame for which there is a new version. Keep both the same between renders. */
+export function useMovingCanvas(draw: Draw, version: () => number) {
+  const canvas = useCanvas(draw);
+
+  useEffect(() => {
+    let seen = version();
+    const next = () => {
+      const now = version();
+      if (now !== seen) {
+        seen = now;
+        paint(canvas.current!, draw);
+      }
+      frame = requestAnimationFrame(next);
+    };
+    let frame = requestAnimationFrame(next);
+
+    return () => cancelAnimationFrame(frame);
+  }, [canvas, draw, version]);
 
   return canvas;
 }

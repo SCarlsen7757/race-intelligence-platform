@@ -7,6 +7,10 @@ export interface TraceDrawing {
   readonly values: ArrayLike<number>;
   readonly reference: ArrayLike<number> | null;
   readonly view: Part;
+  /** Where each value is, in the unit of `view`. Without it that is its number in the list. */
+  readonly places?: ArrayLike<number>;
+  /** Lines from top to bottom, at these places. */
+  readonly marks?: readonly number[];
   readonly range: readonly [number, number];
   readonly colour: string;
   readonly step?: boolean;
@@ -39,12 +43,14 @@ export function drawTrace(
   colour: (name: string) => string,
   trace: TraceDrawing,
 ): void {
-  const { values, reference, view, range } = trace;
+  const { values, reference, view, range, places } = trace;
   const [low, high] = range;
-  const [from, to] = view;
+  const [left, right] = view;
+  const [from, to] = places === undefined ? view : [0, places.length - 1];
   const hasAid = trace.aid !== undefined || trace.referenceAid !== undefined;
   const top = PADDING + (hasAid ? AID_ROOM : 0);
-  const x = (position: number) => ((position - from) / (to - from)) * width;
+  const across = (place: number) => ((place - left) / (right - left)) * width;
+  const x = (i: number) => across(places === undefined ? i : places[i]!);
   const y = (value: number) => top + (1 - (value - low) / (high - low)) * (height - PADDING - top);
   const labels = ticks(low, high, (high - low) / Math.max(1.5, height / LABEL_HEIGHT - 0.5));
 
@@ -87,6 +93,13 @@ export function drawTrace(
     g.beginPath();
     g.moveTo(0, line);
     g.lineTo(width, line);
+    g.stroke();
+  }
+  for (const mark of trace.marks ?? []) {
+    const line = Math.round(across(mark)) + 0.5;
+    g.beginPath();
+    g.moveTo(line, 0);
+    g.lineTo(line, height);
     g.stroke();
   }
 

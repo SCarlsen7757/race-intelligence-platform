@@ -71,6 +71,8 @@ export interface RecordedLaps {
   /** The lap in progress. It grows, so read it now and do not keep it. */
   readonly running: RecordedLap | null;
   readonly best: { readonly recorded: RecordedLap; readonly timeMs: number } | null;
+  /** The two laps before the one in progress, newest first, whether they count or not. */
+  readonly completed: readonly RecordedLap[];
 }
 
 /** What an app tells the shared code about the laps of its simulator. */
@@ -79,6 +81,8 @@ export interface SimLaps {
   readonly channels: readonly string[];
   readonly read: (columns: LapColumns, sampleCount: number) => LapReading;
   readonly rows: readonly TraceRow[];
+  /** The rows that are worth following second by second, by their keys, and what they are together. */
+  readonly recent: { readonly name: string; readonly rows: readonly string[] };
   readonly measures: readonly LapMeasure[];
   /** Where the second sector starts, then the third, as positions in the trace. */
   readonly sectors: (lap: LapTrace) => readonly number[];
