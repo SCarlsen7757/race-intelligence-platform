@@ -23,10 +23,14 @@ export function pointAt(share: number, radius: number): Point {
   return [radius * Math.cos(angle), radius * Math.sin(angle)];
 }
 
-/** The middle of a label. Labels are wide, so at the sides they are further out. */
+/** How far out the middle of a label is. Labels are wide, so at the sides they are further out. */
+const labelRadius = ({ radius, width, height }: LabelRing, x: number, y: number): number =>
+  radius + (width / 2) * Math.abs(x) + (height / 2) * Math.abs(y);
+
+/** The middle of a label. */
 export function labelAt(share: number, ring: LabelRing): Point {
   const [x, y] = pointAt(share, 1);
-  const radius = ring.radius + (ring.width / 2) * Math.abs(x) + (ring.height / 2) * Math.abs(y);
+  const radius = labelRadius(ring, x, y);
   return [x * radius, y * radius];
 }
 
@@ -35,7 +39,7 @@ function needed(share: number, ring: LabelRing): number {
   const [x, y] = pointAt(share, 1);
   const beside = (ring.width + SPACE) / Math.max(0.01, Math.abs(y));
   const above = (ring.height + SPACE) / Math.max(0.01, Math.abs(x));
-  return Math.min(beside, above) / (2 * Math.PI * Math.hypot(...labelAt(share, ring)));
+  return Math.min(beside, above) / (2 * Math.PI * labelRadius(ring, x, y));
 }
 
 /**

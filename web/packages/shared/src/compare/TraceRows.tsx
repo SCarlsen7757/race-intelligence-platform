@@ -204,6 +204,11 @@ export function rowRange(
   { range, decimals = 0 }: TraceRow,
   series: readonly ArrayLike<number>[],
 ): readonly [number, number] {
+  if (range !== undefined && range !== 'centred') {
+    // Without looking at the laps. The moving rows ask in every frame.
+    return range;
+  }
+
   const fits = series.map((values) => extent([values], 0, values.length - 1));
   const low = Math.min(...fits.map((fit) => fit?.[0] ?? Infinity));
   const high = Math.max(...fits.map((fit) => fit?.[1] ?? -Infinity));
@@ -213,7 +218,7 @@ export function rowRange(
   const room = Math.max(step, to - from) * ROOM;
   const furthest = Math.max(Math.abs(from), Math.abs(to), step) * (1 + ROOM);
 
-  return range === 'centred' ? [-furthest, furthest] : (range ?? [from - room, to + room]);
+  return range === 'centred' ? [-furthest, furthest] : [from - room, to + room];
 }
 
 const RowCanvas = memo(function RowCanvas({
