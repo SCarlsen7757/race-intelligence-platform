@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import type { Ends, Selection } from './moments';
+import { writeWithin, type Ends, type Selection } from './moments';
 import { useMarks } from './SampledView';
 import type { RelationAxis } from './simLaps';
 import { colours, useCanvas } from './useCanvas';
@@ -42,7 +42,8 @@ export function endsBetween(
 ): Ends {
   let [from, to] = [Math.min(one, other), Math.max(one, other)];
   if (bins !== undefined) {
-    from = Math.floor(from * bins + EDGE) / bins;
+    // At the far edge it is the last bar, because there is none after it.
+    from = Math.min(bins - 1, Math.floor(from * bins + EDGE)) / bins;
     to = Math.max(from + 1 / bins, Math.ceil(to * bins - EDGE) / bins);
   }
   // As fine as can be pointed at, however little the chart shows. Whole bars have their own ends.
@@ -59,7 +60,7 @@ const valueAt = (
   { name, unit }: Pick<RelationAxis, 'name' | 'unit'>,
   [low, high]: Ends,
   share: number,
-) => `${name} ${Number((low + share * (high - low)).toPrecision(3))} ${unit}`.trim();
+) => `${name} ${writeWithin(low + share * (high - low), high - low)} ${unit}`.trim();
 
 /** Over a chart: marks some of its values, with the mouse, a finger or the keyboard. */
 export function Marking({

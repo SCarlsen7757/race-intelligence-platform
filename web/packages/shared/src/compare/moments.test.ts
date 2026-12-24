@@ -16,6 +16,7 @@ const reader: TraceReader = {
       lines: { across: of('across'), up: of('up'), pedal: of('pedal') },
       steps: {},
       calculated: [],
+      ...(columns.taken !== undefined && { recorded: { time: of('taken') } }),
     };
   },
 };
@@ -168,6 +169,22 @@ describe('marked moments', () => {
     expect(seconds).toBeCloseTo(0.8);
   });
 
+  it('do not last over a gap that only shows in when the samples were recorded', () => {
+    // The clock says when the car was moved, which was a little before the sample was taken.
+    const time = [0, 0.1, 0.35, 0.45];
+    const across = [1, 1, 1, 1];
+    const of = (taken: number[]) =>
+      find('histogram-across_0__', lapOf({ time, taken, across }, time.length));
+
+    const holed = of([0, 0.1, 0.3625, 0.4625]);
+    expect(holed.stretches).toHaveLength(2);
+    expect(holed.seconds).toBeCloseTo(0.2);
+
+    const whole = of([0.2, 0.31, 0.56, 0.66]);
+    expect(whole.stretches).toHaveLength(1);
+    expect(whole.seconds).toBeCloseTo(0.45);
+  });
+
   it('share the time between samples while the clock stands still', () => {
     const time = [0, 0, 0.1, 0.1, 0.2, 0.2, 0.3, 0.3, 0.4, 0.4];
     const alternating = time.map((_, i) => i % 2);
@@ -246,5 +263,23 @@ describe('the values between two places on an axis', () => {
     expect(endsBetween([0, 200], 0.31, 0.44, 10)).toEqual([60, 100]);
     expect(endsBetween([0, 200], 0.41, 0.42, 10)).toEqual([80, 100]);
     expect(endsBetween([0, 200], 0.4, 0.5, 10)).toEqual([80, 100]);
+  });
+
+  it('are the first or the last bar at the edges', () => {
+    expect(endsBetween([0, 200], 0, 0, 10)).toEqual([-Infinity, 20]);
+    expect(endsBetween([0, 200], 1, 1, 10)).toEqual([180, Infinity]);
+  });
+
+  it.each([
+    ['5999_6001', 'Across 5999 to 6001 km/h'],
+    ['12010_12013', 'Across 12010 to 12013 km/h'],
+    ['100_120', 'Across 100 to 120 km/h'],
+    ['12.3456_87.2222', 'Across 12.3 to 87.2 km/h'],
+    ['-0.25_0.1', 'Across \u22120.25 to 0.1 km/h'],
+    ['5999_', 'Across over 5999 km/h'],
+    ['_33.3333333333', 'Across under 33.333 km/h'],
+    ['5_5', 'Across 5 to 5 km/h'],
+  ])('are written so that they can be told apart: %s', (ends, name) => {
+    expect(finderOf(LAPS, readSelection(`histogram-across_0_${ends}`)!)!.name).toBe(name);
   });
 });

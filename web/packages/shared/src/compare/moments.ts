@@ -57,7 +57,15 @@ const seriesOf = (reading: LapReading, key: string): ArrayLike<number> =>
 
 const isIn = (value: number | undefined, [from, to]: Ends) => value! >= from && value! < to;
 
-const short = (value: number) => String(Number(value.toPrecision(3))).replace('-', '\u2212');
+const written = (value: number, digits: number) =>
+  String(Number(value.toPrecision(digits))).replace('-', '\u2212');
+
+/** Rounded, but never so much that another value a hundredth of the width away looks the same. */
+export function writeWithin(value: number, width: number): string {
+  const step = 10 ** Math.floor(Math.log10(width / 100));
+  // Nothing to go by when the width is zero.
+  return written(step > 0 ? Math.round(value / step) * step : value, 12);
+}
 
 /** Such as "Speed 100 to 120 km/h". */
 function describe(name: string, unit: string, [from, to]: Ends): string {
@@ -65,10 +73,10 @@ function describe(name: string, unit: string, [from, to]: Ends): string {
     from === -Infinity
       ? to === Infinity
         ? 'any'
-        : `under ${short(to)}`
+        : `under ${written(to, 5)}`
       : to === Infinity
-        ? `over ${short(from)}`
-        : `${short(from)} to ${short(to)}`;
+        ? `over ${written(from, 5)}`
+        : `${writeWithin(from, to - from)} to ${writeWithin(to, to - from)}`;
 
   return `${name} ${range}${unit === '' || range === 'any' ? '' : ` ${unit}`}`;
 }
@@ -143,14 +151,18 @@ export interface Moments {
   readonly seconds: number;
 }
 
-/** With more time than this between two samples, something is missing there. */
-const LONGEST_STEP_SECONDS = 0.25;
+/** With more time than this between two samples, something is missing there. 0.56 - 0.31 is a little over 0.25. */
+const LONGEST_STEP_SECONDS = 0.25 + 1e-6;
 
 /**
  * How long each sample lasts. A clock can stand still for a few samples, when the simulator sends more often
  * than it moves the car. They then share the time until it goes on.
+ *
+ * What is missing is judged by when the samples were recorded. The other clock is rounded to when the car
+ * was moved, and that can hide a gap.
  */
-function lengthsOf(time: ArrayLike<number>, count: number): Float64Array {
+function lengthsOf({ time, recorded }: LapReading, count: number): Float64Array {
+  const taken = recorded?.time ?? time;
   const lengths = new Float64Array(count);
   let first = 0;
   for (let next = 1; next < count; next++) {
@@ -159,7 +171,7 @@ function lengthsOf(time: ArrayLike<number>, count: number): Float64Array {
     }
 
     const step = time[next]! - time[first]!;
-    if (step > 0 && step <= LONGEST_STEP_SECONDS) {
+    if (step > 0 && taken[next]! - taken[next - 1]! <= LONGEST_STEP_SECONDS) {
       lengths.fill(step / (next - first), first, next);
     }
     first = next;
@@ -175,7 +187,7 @@ export function momentsOf(
   samples: StoredLapSamples,
 ): Moments {
   const reading = reader.read(samples.channels, samples.sampleCount);
-  const { fraction, time } = reading;
+  const { fraction } = reading;
   const isInLap = insideOf(reading, null);
   const isFound = find(reading);
   const isMet = condition === null ? () => true : conditionOn(condition, samples);
@@ -183,7 +195,7 @@ export function momentsOf(
     Number(isInLap(at) && isFound(at) && isMet(at)),
   );
 
-  const lengths = lengthsOf(time, samples.sampleCount);
+  const lengths = lengthsOf(reading, samples.sampleCount);
   const stretches: [number, number][] = [];
   let seconds = 0;
   /** Whether the last stretch goes on until this sample. */
