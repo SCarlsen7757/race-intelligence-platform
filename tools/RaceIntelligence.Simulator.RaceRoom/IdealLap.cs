@@ -29,6 +29,8 @@ internal sealed class IdealLap
         ];
     }
 
+    public Circuit Circuit => _circuit;
+
     public double Seconds { get; }
 
     /// <summary>With the throttle open for about half of the lap, and a little to spare.</summary>

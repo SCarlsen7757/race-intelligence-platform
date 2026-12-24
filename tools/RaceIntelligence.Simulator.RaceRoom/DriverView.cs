@@ -88,9 +88,9 @@ internal sealed class DriverView
         SessionId = sessionId,
         GameVersion = Version,
         Capabilities = RaceRoomGame.Capabilities,
-        TrackName = "Simulated Circuit",
+        TrackName = me.Circuit.TrackName,
         LayoutName = "Grand Prix",
-        LayoutLengthMeters = (float)Circuit.Instance.Length,
+        LayoutLengthMeters = (float)me.Circuit.Length,
         // The game's own number, as the connector passes it on.
         SessionType = (SessionType)options.Session,
         StartedAtUtc = start,

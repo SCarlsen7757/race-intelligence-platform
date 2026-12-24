@@ -13,6 +13,8 @@ internal sealed class RaceCar
     /// <summary>What it could do.</summary>
     public required IdealLap Ideal { get; init; }
 
+    public Circuit Circuit => Ideal.Circuit;
+
     public required DriverStyle Style { get; init; }
 
     public required IReadOnlyList<PitStop> PitStops { get; init; }
@@ -123,12 +125,12 @@ internal sealed class RaceCar
 
     public bool InPitLane => PitLane is PitLaneState.Entering or PitLaneState.Stopped or PitLaneState.Exiting;
 
-    public double Place => Distance / Circuit.Instance.Length - Math.Floor(Distance / Circuit.Instance.Length);
+    public double Place => Distance / Circuit.Length - Math.Floor(Distance / Circuit.Length);
 
     public bool LapCounts => !LapSpoiled && CompletedLaps + 1 != InvalidLap;
 
     /// <summary>0 is the first one after the line, also when that is in the next lap.</summary>
-    public int NextCorner => Ideal.Apexes.Count(apex => apex < Place * Circuit.Instance.Length) % Ideal.Apexes.Count;
+    public int NextCorner => Ideal.Apexes.Count(apex => apex < Place * Circuit.Length) % Ideal.Apexes.Count;
 
     /// <summary>After a spin, or for good.</summary>
     public bool Stands(double time) => Retired || StandsUntil > time;
@@ -150,16 +152,13 @@ internal sealed class Race
     /// <summary>Seconds.</summary>
     public const double Step = 0.01;
 
-    private const double PitEntry = 0.95;
-    private const double PitExit = 0.05;
-    private const double PitBox = 0.02;
     private const double PitSpeed = 60 / 3.6;
     private const double YellowAfter = 4;
 
     // Metres before and after the slowest point of a corner.
     private const double CornerReach = 70;
 
-    private readonly Circuit _circuit = Circuit.Instance;
+    private readonly Circuit _circuit;
     private readonly double[] _yellowUntil = [-1, -1, -1];
     private readonly RacePlan _plan;
     private readonly List<Incident> _ahead;
@@ -170,6 +169,7 @@ internal sealed class Race
     public Race(RacePlan plan)
     {
         _plan = plan;
+        _circuit = plan.Circuit;
         _ahead = [.. plan.Incidents.Where(incident => incident.Kind is not IncidentKind.LostConnection)];
         Cars =
         [
@@ -188,7 +188,7 @@ internal sealed class Race
                 Distance = -8 - entry.GridPlace * 8,
             }),
         ];
-        _traffic = new Traffic(plan.Draw, Cars);
+        _traffic = new Traffic(plan.Draw, _circuit, Cars);
         foreach (var car in Cars)
         {
             car.Passings.Add(car.Distance, 0);
@@ -495,7 +495,7 @@ internal sealed class Race
             return Math.Min(speed * (car.Side < -2 ? 0.7 : 0.95), car.Allowed);
         }
 
-        var pits = car.PitLane is PitLaneState.Requested ? Stopping((PitEntry - car.Place) * _circuit.Length - ahead, PitSpeed) : double.PositiveInfinity;
+        var pits = car.PitLane is PitLaneState.Requested ? Stopping((_circuit.PitEntry - car.Place) * _circuit.Length - ahead, PitSpeed) : double.PositiveInfinity;
         car.SlowsForPits = car.PitLane is PitLaneState.Requested && (car.SlowsForPits || pits < Math.Min(speed, car.Speed + 5));
         return Math.Min(Math.Min(speed, pits), car.Allowed);
     }
@@ -514,9 +514,9 @@ internal sealed class Race
         else if (before)
         {
             car.Stood = 0;
-            car.PitLane = place >= PitEntry ? PitLaneState.Entering : place > 0.5 ? PitLaneState.Requested : PitLaneState.OnTrack;
+            car.PitLane = place >= _circuit.PitEntry ? PitLaneState.Entering : place > 0.5 ? PitLaneState.Requested : PitLaneState.OnTrack;
         }
-        else if (place >= PitExit)
+        else if (place >= _circuit.PitExit)
         {
             car.Stops++;
             car.LapsSinceStop = 0;
@@ -535,12 +535,12 @@ internal sealed class Race
             }
 
             // Not in front of somebody who drives out just now.
-            if (!Cars.Any(other => other.PitLane is PitLaneState.Exiting && (other.Place - PitBox) * _circuit.Length < 15))
+            if (!Cars.Any(other => other.PitLane is PitLaneState.Exiting && (other.Place - _circuit.PitBox) * _circuit.Length < 15))
             {
                 car.PitLane = PitLaneState.Exiting;
             }
         }
-        else if (place * _circuit.Length < PitBox * _circuit.Length - 0.2 || car.Speed > 0)
+        else if (place * _circuit.Length < _circuit.PitBox * _circuit.Length - 0.2 || car.Speed > 0)
         {
             car.PitLane = PitLaneState.Entering;
         }
@@ -555,7 +555,7 @@ internal sealed class Race
     {
         PitLaneState.Stopped => 0,
         PitLaneState.Entering when car.CompletedLaps == car.NextStop?.AfterLap =>
-            (PitBox - car.Place) * _circuit.Length is > 0.2 and var metres ? Math.Min(PitSpeed, Math.Max(0.5, Stopping(metres, 0))) : 0,
+            (_circuit.PitBox - car.Place) * _circuit.Length is > 0.2 and var metres ? Math.Min(PitSpeed, Math.Max(0.5, Stopping(metres, 0))) : 0,
         _ => PitSpeed,
     };
 

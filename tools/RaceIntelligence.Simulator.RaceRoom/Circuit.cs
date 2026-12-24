@@ -11,33 +11,67 @@ namespace RaceIntelligence.Simulator.RaceRoom;
 /// <param name="Slope">Metres up per metre.</param>
 internal readonly record struct TrackPoint(double X, double Y, double Z, double Heading, double Curvature, double Slope);
 
-/// <summary>A made-up circuit.</summary>
+/// <summary>A made-up circuit. There are three, and none of them is like a real one.</summary>
 internal sealed class Circuit
 {
     public const double SectorTwo = 0.34;
     public const double SectorThree = 0.68;
 
-    // Where the straights would meet, and the radius of the corner that joins them. The line is the first
-    // one, in the middle of a straight.
-    private static readonly (double X, double Z, double Radius)[] Corners =
-    [
-        (0, 0, 0), (450, 0, 32), (500, 230, 55), (240, 160, 40), (215, 430, 48),
-        (-70, 480, 95), (-130, 210, 19), (-330, 310, 60), (-430, 0, 36),
-    ];
+    // Metres from the line.
+    private const double PitLaneBefore = 127;
+    private const double PitLaneAfter = 127;
+    private const double Box = 51;
+
 
     private readonly TrackPoint[] _points;
     private readonly ConcurrentDictionary<CarModel, IdealLap> _laps = [];
 
-    public static Circuit Instance { get; } = new();
+    /// <param name="name">What it is chosen by.</param>
+    /// <param name="corners">
+    /// Where the straights would meet, and the radius of the corner that joins them. The line is the first
+    /// one, in the middle of a straight.
+    /// </param>
+    private Circuit(string name, params (double X, double Z, double Radius)[] corners)
+    {
+        Name = name;
+        _points = Trace(corners, out var length);
+        Length = length;
+    }
+
+    public static IReadOnlyList<Circuit> All { get; } =
+    [
+        // Short, with slow corners.
+        new("Circuit",
+            (0, 0, 0), (450, 0, 32), (500, 230, 55), (240, 160, 40), (215, 430, 48),
+            (-70, 480, 95), (-130, 210, 19), (-330, 310, 60), (-430, 0, 36)),
+
+        // One corner flows into the next.
+        new("Valley",
+            (0, 0, 0), (430, 0, 70), (540, 260, 90), (370, 430, 60), (560, 650, 110), (420, 910, 80), (120, 830, 120),
+            (60, 560, 70), (-180, 620, 90), (-330, 900, 60), (-620, 760, 100), (-560, 420, 130), (-680, 180, 70), (-430, 0, 80)),
+
+        // Long straights and fast corners, with a few slow ones between them.
+        new("Forest",
+            (0, 0, 0), (750, 0, 45), (850, 330, 160), (740, 620, 30), (860, 860, 40), (930, 1300, 200), (560, 1560, 120),
+            (100, 1480, 60), (-180, 1120, 220), (-130, 780, 35), (-420, 640, 50), (-760, 780, 180), (-930, 350, 90), (-760, 0, 40)),
+    ];
+
+    /// <summary>The first one, for when nobody chooses.</summary>
+    public static Circuit Usual => All[0];
+
+    public string Name { get; }
+
+    public string TrackName => $"Simulated {Name}";
 
     /// <summary>Metres.</summary>
     public double Length { get; }
 
-    private Circuit()
-    {
-        _points = Trace(out var length);
-        Length = length;
-    }
+    /// <summary>The pit lane begins before the line and ends after it. These are shares of a lap.</summary>
+    public double PitEntry => 1 - PitLaneBefore / Length;
+    public double PitExit => PitLaneAfter / Length;
+    public double PitBox => Box / Length;
+
+    public static Circuit? Find(string name) => All.FirstOrDefault(circuit => circuit.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>About one for every metre.</summary>
     public IReadOnlyList<TrackPoint> Points => _points;
@@ -76,12 +110,12 @@ internal sealed class Circuit
     private static double Turn(double from, double to) => Math.IEEERemainder(to - from, 2 * Math.PI);
 
     /// <summary>A smooth line through the corners, with a point for about every metre.</summary>
-    private static TrackPoint[] Trace(out double length)
+    private static TrackPoint[] Trace((double X, double Z, double Radius)[] corners, out double length)
     {
         var fine = new List<(double X, double Z)>();
-        for (var i = 0; i < Corners.Length; i++)
+        for (var i = 0; i < corners.Length; i++)
         {
-            Round(Corners[(i + Corners.Length - 1) % Corners.Length], Corners[i], Corners[(i + 1) % Corners.Length], fine);
+            Round(corners[(i + corners.Length - 1) % corners.Length], corners[i], corners[(i + 1) % corners.Length], fine);
         }
 
         var along = new double[fine.Count + 1];

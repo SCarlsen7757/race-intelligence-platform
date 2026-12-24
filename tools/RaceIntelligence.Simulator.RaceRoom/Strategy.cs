@@ -15,9 +15,9 @@ internal sealed record Strategy(double Fuel, IReadOnlyList<PitStop> Stops)
     /// <param name="share">When the stop is, as a share of the race. Several are spread over it.</param>
     /// <param name="extra">Stops that are not needed, for fresh tyres.</param>
     /// <param name="service">Seconds that a stop takes besides filling up.</param>
-    public static Strategy For(double seconds, CarModel model, double share, int extra, Func<int, double> service)
+    public static Strategy For(Circuit circuit, double seconds, CarModel model, double share, int extra, Func<int, double> service)
     {
-        var ideal = Circuit.Instance.IdealLapOf(model);
+        var ideal = circuit.IdealLapOf(model);
         var laps = LapsIn(seconds, ideal);
         var tank = Math.Max(1, (int)(model.Tank / ideal.LitresPerLap) - 2);
         var count = Math.Min(laps - 1, Math.Max(1, (laps + tank - 1) / tank - 1) + extra);

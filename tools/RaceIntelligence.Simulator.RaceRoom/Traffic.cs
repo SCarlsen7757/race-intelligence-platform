@@ -31,14 +31,17 @@ internal sealed class Traffic
     private const double Reach = 250;
 
     private readonly Draw _draw;
-    private readonly double _length = Circuit.Instance.Length;
+    private readonly Circuit _circuit;
+    private readonly double _length;
     private readonly RaceCar[] _all;
     private readonly List<RaceCar> _road = [];
     private readonly List<RaceCar> _leaving = [];
 
-    public Traffic(Draw draw, IReadOnlyList<RaceCar> cars)
+    public Traffic(Draw draw, Circuit circuit, IReadOnlyList<RaceCar> cars)
     {
         _draw = draw;
+        _circuit = circuit;
+        _length = circuit.Length;
         _all = [.. cars];
     }
 
@@ -238,7 +241,7 @@ internal sealed class Traffic
         if (faster > -0.01 && (laps || quicker))
         {
             other.BlueFlag = true;
-            if (seconds < 0.7 && Math.Abs(Circuit.Instance.CurvatureAt(car.Distance + car.Speed)) < 0.012)
+            if (seconds < 0.7 && Math.Abs(_circuit.CurvatureAt(car.Distance + car.Speed)) < 0.012)
             {
                 Begin(car, other, time);
             }

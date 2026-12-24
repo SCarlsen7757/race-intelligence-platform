@@ -7,11 +7,11 @@ internal static class Road
 
     /// <summary>How far it pushes a wheel up, in metres.</summary>
     /// <param name="distance">Metres driven.</param>
+    /// <param name="length">Of the lap.</param>
     /// <param name="left">The left and the right wheels don't meet the same bumps.</param>
     /// <param name="curvature">Positive turns right.</param>
-    public static double BumpAt(double distance, bool left, double curvature)
+    public static double BumpAt(double distance, double length, bool left, double curvature)
     {
-        var length = Circuit.Instance.Length;
         var metres = distance - Math.Floor(distance / length) * length;
         var lane = left ? 0 : 1;
         var bumps = 0.0034 * Noise(metres / 7, lane) + 0.0014 * Noise(metres / 2.5, lane + 2);
