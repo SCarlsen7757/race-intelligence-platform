@@ -120,9 +120,8 @@ public sealed class LiveViewerRegistry
 
         foreach (var viewer in _viewers.Keys)
         {
-            if (string.Equals(viewer.RoomId, roomId, StringComparison.Ordinal))
+            if (viewer.StopWatching(roomId))
             {
-                viewer.WatchRoom(null);
                 viewer.Queue.OfferError(new LiveErrorMessage(
                     LiveErrorCodes.RoomClosed,
                     "The session you were watching has finished."));

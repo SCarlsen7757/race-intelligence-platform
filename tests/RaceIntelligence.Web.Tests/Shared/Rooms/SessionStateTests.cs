@@ -305,32 +305,59 @@ public sealed class SessionStateTests
         var viewer = hub.AddViewer();
         var ct = TestContext.Current.CancellationToken;
 
+        // A thread of its own, which is known to be sending before the first change of room.
         var done = false;
-        var sending = Task.Run(
+        using var begun = new ManualResetEventSlim();
+        var sending = Task.Factory.StartNew(
             () =>
             {
                 for (int i = 0; !Volatile.Read(ref done); i++)
                 {
                     var status = i % 2 == 0 ? PitWindowStatus.Open : PitWindowStatus.Closed;
                     hub.Rooms.ApplyStandings(identity.ClientId, LiveDtoFactory.StandingsFrameWithWindow(sessionId, status));
+                    begun.Set();
                 }
             },
-            ct);
+            ct,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default);
 
-        var wrong = 0;
-        for (int round = 0; round < 100_000; round++)
+        try
         {
-            viewer.WatchRoom(room.RoomId);
-            Thread.SpinWait(round % 50);
-            viewer.WatchRoom(other.RoomId);
-            viewer.OfferSessionState(other.SessionState());
-            Thread.SpinWait(50);
-            wrong += SessionStatesFor(viewer).Count(state => state.RoomId != other.RoomId);
+            begun.Wait(ct);
+            for (int round = 0; round < 100_000; round++)
+            {
+                viewer.WatchRoom(room.RoomId);
+                Thread.SpinWait(round % 50);
+                viewer.WatchRoom(other.RoomId);
+                viewer.OfferSessionState(other.SessionState());
+                Thread.SpinWait(50);
+                var states = SessionStatesFor(viewer);
+                if (states.Count != 1 || states[0].RoomId != other.RoomId)
+                {
+                    Assert.Fail($"Round {round}: {string.Join(", ", states)}");
+                }
+            }
         }
+        finally
+        {
+            Volatile.Write(ref done, true);
+            await sending;
+        }
+    }
 
-        Volatile.Write(ref done, true);
-        await sending;
-        wrong.ShouldBe(0);
+    [Fact]
+    public void A_session_that_ends_does_not_take_a_viewer_out_of_another()
+    {
+        var (hub, room, _, _) = Room();
+        var other = hub.AnnounceRoom(LiveDtoFactory.Identity(), track: "Monza");
+        var viewer = hub.AddViewer(other.RoomId);
+
+        viewer.StopWatching(room.RoomId).ShouldBeFalse();
+        viewer.RoomId.ShouldBe(other.RoomId);
+
+        viewer.StopWatching(other.RoomId).ShouldBeTrue();
+        viewer.RoomId.ShouldBeNull();
     }
 
     /// <summary>The driver who has yet to stop is in a menu, and the window may have closed since.</summary>

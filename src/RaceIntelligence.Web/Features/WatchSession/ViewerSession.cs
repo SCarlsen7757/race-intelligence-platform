@@ -183,10 +183,11 @@ public sealed class ViewerSession(
             return;
         }
 
-        viewer.WatchRoom(roomId);
-
         room.InOrder(() =>
         {
+            // In here, or a tower that is being sent to the others could come before the session state.
+            viewer.WatchRoom(roomId);
+
             // Before the tower, and unconditionally. The change-detecting broadcast only fires when
             // something moves, so a viewer joining a race whose pit window opened ten minutes ago would
             // otherwise never be told it is open — and every average speed in the tower would stay blank

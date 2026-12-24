@@ -86,6 +86,24 @@ public sealed class LiveViewer
         }
     }
 
+    /// <summary>Stops watching a room, unless the viewer has gone to another one meanwhile.</summary>
+    /// <returns>Whether it was watching that room.</returns>
+    public bool StopWatching(string roomId)
+    {
+        ArgumentNullException.ThrowIfNull(roomId);
+
+        lock (_switching)
+        {
+            if (!string.Equals(RoomId, roomId, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            WatchRoom(null);
+            return true;
+        }
+    }
+
     /// <summary>Adds a driver to the set this viewer follows at full rate.</summary>
     /// <remarks>
     /// Re-stating an existing focus is a no-op rather than an error: a dashboard replaying its
