@@ -103,10 +103,18 @@ export function lapsCsv(
   const lines = read.flatMap(({ sessionStart, samples, found, reading }) => {
     const { fraction, time: positionTime, recorded: { time = positionTime } = {} } = reading;
     const isInside = insideOf({ fraction }, null);
-    // Where the car was can be unknown, and the rest of the sample is still from this lap.
-    const inLap = Array.from({ length: samples.sampleCount }, (_, at) => at).filter(
-      (at) => isInside(at) || !Number.isFinite(fraction[at] ?? Number.NaN),
-    );
+    const every = Array.from({ length: samples.sampleCount }, (_, at) => at);
+    const isUnknown = (at: number) => !Number.isFinite(fraction[at] ?? Number.NaN);
+    let first = every.findIndex(isInside);
+    let last = every.findLastIndex(isInside);
+    // Where the car was can be unknown at the ends, and the rest of the sample is still from this lap.
+    while (first > 0 && isUnknown(first - 1)) {
+      first--;
+    }
+    while (last < every.length - 1 && isUnknown(last + 1)) {
+      last++;
+    }
+    const inLap = every.slice(first, last + 1);
     const start = time[inLap[0] ?? 0] ?? Number.NaN;
 
     return inLap.map((at) =>
