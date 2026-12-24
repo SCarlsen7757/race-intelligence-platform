@@ -36,6 +36,15 @@ beforeEach(() => localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
 
 describe('tabs', () => {
+  it('have an id that an address cannot take for a number', () => {
+    vi.spyOn(crypto, 'getRandomValues').mockImplementation((bytes) => {
+      (bytes as unknown as Uint8Array).set([0x12, 0x34, 0xe5, 0x67, 0x89, 0x01]);
+      return bytes;
+    });
+
+    expect(Number(open().add('Mine', A))).toBeNaN();
+  });
+
   it('begin as the ones that come with the dashboard, and those are not saved', () => {
     expect(names(open())).toEqual(['Race', 'Car']);
     expect(localStorage).toHaveLength(0);

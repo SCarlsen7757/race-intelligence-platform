@@ -85,11 +85,14 @@ function readSaved(text: string): SavedTab | null {
   }
 }
 
-/** Short, and as good as never the same twice. `randomUUID` does not work over plain HTTP. */
+/**
+ * Short, and as good as never the same twice. `randomUUID` does not work over plain HTTP.
+ *
+ * Begins with a letter. In an address, one like 1234e567 would be read as a number.
+ */
 function newId(): string {
-  return Array.from(crypto.getRandomValues(new Uint8Array(6)), (byte) =>
-    byte.toString(16).padStart(2, '0'),
-  ).join('');
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  return `t${Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
 }
 
 /**
