@@ -120,12 +120,7 @@ public sealed class LiveViewerRegistry
 
         foreach (var viewer in _viewers.Keys)
         {
-            if (viewer.StopWatching(roomId))
-            {
-                viewer.Queue.OfferError(new LiveErrorMessage(
-                    LiveErrorCodes.RoomClosed,
-                    "The session you were watching has finished."));
-            }
+            viewer.EndRoom(roomId);
         }
     }
 }

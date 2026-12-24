@@ -183,7 +183,7 @@ public sealed class LiveRoomRegistry(
             }
 
             removed++;
-            viewers.EvictRoom(room.RoomId);
+            room.InOrder(() => viewers.EvictRoom(room.RoomId));
 
             logger.LogInformation(
                 "Room {RoomId} ({Track} {Layout}) expired after {Expiry} with no frames.",

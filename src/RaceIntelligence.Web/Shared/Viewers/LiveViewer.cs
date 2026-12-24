@@ -86,21 +86,21 @@ public sealed class LiveViewer
         }
     }
 
-    /// <summary>Stops watching a room, unless the viewer has gone to another one meanwhile.</summary>
-    /// <returns>Whether it was watching that room.</returns>
-    public bool StopWatching(string roomId)
+    /// <summary>
+    /// Stops watching a room that has ended and says so, unless the viewer has gone to another one meanwhile.
+    /// </summary>
+    public void EndRoom(string roomId)
     {
         ArgumentNullException.ThrowIfNull(roomId);
 
         lock (_switching)
         {
-            if (!string.Equals(RoomId, roomId, StringComparison.Ordinal))
+            if (string.Equals(RoomId, roomId, StringComparison.Ordinal))
             {
-                return false;
+                WatchRoom(null);
+                Queue.OfferError(new LiveErrorMessage(
+                    LiveErrorCodes.RoomClosed, "The session you were watching has finished."));
             }
-
-            WatchRoom(null);
-            return true;
         }
     }
 

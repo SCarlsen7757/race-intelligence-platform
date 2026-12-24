@@ -1,6 +1,7 @@
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
+using RaceIntelligence.Web.Shared;
 using RaceIntelligence.Web.Shared.Rooms;
 using RaceIntelligence.Web.Shared.Viewers;
 using RaceIntelligence.Web.Tests.Support;
@@ -324,7 +325,7 @@ public sealed class SessionStateTests
 
         try
         {
-            begun.Wait(ct);
+            begun.Wait(TimeSpan.FromSeconds(30), ct).ShouldBeTrue();
             for (int round = 0; round < 100_000; round++)
             {
                 viewer.WatchRoom(room.RoomId);
@@ -353,11 +354,13 @@ public sealed class SessionStateTests
         var other = hub.AnnounceRoom(LiveDtoFactory.Identity(), track: "Monza");
         var viewer = hub.AddViewer(other.RoomId);
 
-        viewer.StopWatching(room.RoomId).ShouldBeFalse();
+        viewer.EndRoom(room.RoomId);
         viewer.RoomId.ShouldBe(other.RoomId);
+        viewer.Queue.TryRead().ShouldBeNull();
 
-        viewer.StopWatching(other.RoomId).ShouldBeTrue();
+        viewer.EndRoom(other.RoomId);
         viewer.RoomId.ShouldBeNull();
+        viewer.Queue.TryRead().ShouldBeOfType<LiveErrorMessage>().Code.ShouldBe(LiveErrorCodes.RoomClosed);
     }
 
     /// <summary>The driver who has yet to stop is in a menu, and the window may have closed since.</summary>

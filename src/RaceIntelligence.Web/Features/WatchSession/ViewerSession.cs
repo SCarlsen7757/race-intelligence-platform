@@ -178,13 +178,19 @@ public sealed class ViewerSession(
     {
         if (rooms.FindByRoomId(roomId) is not { } room)
         {
-            viewer.Queue.OfferError(new LiveErrorMessage(
-                LiveErrorCodes.UnknownRoom, "That session is no longer live."));
+            SayUnknown();
             return;
         }
 
         room.InOrder(() =>
         {
+            // It may have been removed while waiting for its turn, and then nobody would say that it ended.
+            if (rooms.FindByRoomId(roomId) is null)
+            {
+                SayUnknown();
+                return;
+            }
+
             // In here, or a tower that is being sent to the others could come before the session state.
             viewer.WatchRoom(roomId);
 
@@ -202,6 +208,9 @@ public sealed class ViewerSession(
                 viewer.OfferTower(snapshot);
             }
         });
+
+        void SayUnknown() => viewer.Queue.OfferError(new LiveErrorMessage(
+            LiveErrorCodes.UnknownRoom, "That session is no longer live."));
     }
 
     private void FocusDriver(LiveViewer viewer, string driverKey)
