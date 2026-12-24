@@ -31,7 +31,7 @@ function valueAt(values: Float32Array, place: number, step: boolean): number {
 /** The end of some laps in a row as one list per channel. */
 function tail(laps: readonly RecordedLap[], channels: readonly string[]) {
   let count = 0;
-  const parts = [];
+  const parts: { lap: RecordedLap['lap']; taken: number }[] = [];
   for (const { lap } of laps) {
     const taken = Math.min(lap.sampleCount, SAMPLES - count);
     parts.unshift({ lap, taken });

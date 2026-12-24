@@ -23,6 +23,7 @@
 
 .compare__traces {
   grid-area: traces;
+  container-type: inline-size;
 }
 
 .compare__details {
@@ -370,6 +371,21 @@
     margin-left: 0;
   }
 
+  .measures :is(th, td) {
+    padding-inline: 5px;
+  }
+
+  .losses button {
+    padding-block: 11px;
+  }
+
+  .lap-list__gap {
+    display: none;
+  }
+}
+
+/* In a narrow pane too, and not only on a phone. */
+@container (width < 480px) {
   /* Names and values on a line of their own above each plot, so that nothing covers it. */
   .traces {
     --name: 0px;
@@ -411,18 +427,6 @@
 
   .traces__ruler :is(.traces__name, .traces__value),
   .traces__axis :is(.traces__name, .traces__value) {
-    display: none;
-  }
-
-  .measures :is(th, td) {
-    padding-inline: 5px;
-  }
-
-  .losses button {
-    padding-block: 11px;
-  }
-
-  .lap-list__gap {
     display: none;
   }
 }

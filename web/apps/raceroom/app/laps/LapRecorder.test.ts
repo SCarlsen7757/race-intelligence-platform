@@ -85,6 +85,24 @@ describe('LapRecorder', () => {
     expect(unknown.best).not.toBeNull();
   });
 
+  it('has the two laps before the one in progress, also when they do not count', () => {
+    const recorder = new LapRecorder();
+    const numbers = () => recorder.completed.map(({ lap }) => lap.lapNumber);
+    drivenBy(recorder, frames(laps.slice(0, 1)));
+    expect(numbers()).toEqual([]);
+
+    drivenBy(
+      recorder,
+      frames([...laps.slice(0, 3), laps[0]!]).slice(frames(laps.slice(0, 1)).length),
+    );
+    recorder.settle(records([2, 12, false], [3, 12, false]));
+    expect(numbers()).toEqual([3, 2]);
+    expect(trace(recorder.completed[0]!).elapsed[500]).toBeGreaterThan(1);
+
+    recorder.stop();
+    expect(numbers()).toEqual([]);
+  });
+
   it('leaves out a lap with a hole in it', () => {
     const recorder = new LapRecorder();
     const all = frames(laps.slice(0, 3));

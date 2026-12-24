@@ -49,7 +49,7 @@ export const RACE_CHARTS: readonly Chart<RaceSession>[] = [
     id: 'gaps',
     name: 'Gaps',
     subject: 'Race',
-    least: { width: 300, height: 150 },
+    least: { width: 280, height: 150 },
     about: 'How far the cars around the driver have been over the last ten laps.',
     Terms: GapTerms,
     missing: ({ isRace, driver }) =>
@@ -78,7 +78,7 @@ export const RACE_CHARTS: readonly Chart<RaceSession>[] = [
 ];
 
 /** One row by itself. */
-const ROW = { least: { width: 260, height: 90 }, missing: needsCollector };
+const ROW = { least: { width: 220, height: 90 }, missing: needsCollector };
 const RUNNING = { ...ROW, subject: 'Lap in progress' };
 const RECENT = { ...ROW, subject: `Last ${RECENT_SECONDS} seconds` };
 
@@ -93,7 +93,7 @@ export function liveCharts({ laps }: SimDefinition): readonly Chart<RaceSession>
       ...RECENT,
       id: 'recent',
       name: recent.name,
-      least: { width: 260, height: 150 },
+      least: { width: 220, height: 170 },
       about: `The last ${RECENT_SECONDS} seconds against the lap before.`,
       Terms: RecentTerms,
       Component: () => <RecentRows rows={followed} />,

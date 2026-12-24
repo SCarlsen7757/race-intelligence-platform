@@ -92,6 +92,7 @@ describe('the layout of the live screen', () => {
       'Key figures',
       'Lap in progress',
       'Gaps',
+      'Pedals',
       'Circle of Doom',
       'Laps',
     ]);
@@ -99,7 +100,7 @@ describe('the layout of the live screen', () => {
     expect(screen.queryByRole('button', { name: /^Move/ })).toBeNull();
 
     await click('Edit');
-    expect(screen.getAllByRole('separator')).toHaveLength(5);
+    expect(screen.getAllByRole('separator')).toHaveLength(6);
     await click('Done');
     expect(screen.queryAllByRole('separator')).toEqual([]);
     expect(localStorage).toHaveLength(0);
@@ -116,28 +117,28 @@ describe('the layout of the live screen', () => {
     await mine('timing', 'gaps');
     await click('Edit');
     await click('Add a chart below: Gaps');
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'brake pedal' } });
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'brake, last' } });
     expect(screen.getByRole('dialog').querySelectorAll('section button')).toHaveLength(1);
-    await click(/^Brake/);
-    expect(charts()).toEqual(['Timing', 'Gaps', 'Brake']);
-    expect(document.activeElement?.getAttribute('aria-label')).toBe('Move Brake');
+    await click(/^Brake, last/);
+    expect(charts()).toEqual(['Timing', 'Gaps', 'Brake, last 10 s']);
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Move Brake, last 10 s');
 
     await click('Show another chart here: Timing');
     await click(/^Laps/);
     await click('Remove: Gaps');
-    expect(charts()).toEqual(['Laps', 'Brake']);
+    expect(charts()).toEqual(['Laps', 'Brake, last 10 s']);
 
     cleanup();
     await open('/rooms/room?tab=mine');
-    expect(charts()).toEqual(['Laps', 'Brake']);
+    expect(charts()).toEqual(['Laps', 'Brake, last 10 s']);
 
     await click('Edit');
     await click('Remove: Laps');
-    await click('Remove: Brake');
+    await click('Remove: Brake, last 10 s');
     expect(screen.getByRole('button', { name: 'Add a chart' })).toBeTruthy();
     await click('Undo');
     await click('Undo');
-    expect(charts()).toEqual(['Laps', 'Brake']);
+    expect(charts()).toEqual(['Laps', 'Brake, last 10 s']);
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveProperty('disabled', true);
   });
 
@@ -236,7 +237,7 @@ describe('the layout of the live screen', () => {
     expect(charts()).toEqual(['Key figures']);
 
     await click('Race', 'link');
-    expect(charts()).toHaveLength(6);
+    expect(charts()).toHaveLength(7);
     cleanup();
     await open(`/rooms/room?tab=${id}`);
     expect(charts()).toEqual(['Key figures']);
@@ -261,12 +262,12 @@ describe('the layout of the live screen', () => {
     await click('Edit');
     await click('Move right');
     expect(screen.getByRole('textbox')).toHaveProperty('value', 'Race');
-    expect(charts()).toHaveLength(6);
+    expect(charts()).toHaveLength(7);
   });
 
   it('opens on a tab that this browser has, when an address is about another one', async () => {
     await open('/rooms/room?tab=of-a-friend');
-    expect(charts()).toHaveLength(6);
+    expect(charts()).toHaveLength(7);
   });
 
   it('keeps a chart that this version does not know, and says so', async () => {
