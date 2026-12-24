@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
+import type { LapSource } from './DriverLoader';
 import { LapLoader, NOTHING_LOADED, type Extent, type LoadedLaps } from './LapLoader';
 import type { TraceReader } from './simLaps';
 import type { Track } from './track';
@@ -25,7 +26,7 @@ type Traces = LoadedLaps & { readonly retry: () => void };
 const never = () => () => {};
 const nothing = () => NOTHING_LOADED;
 
-/** The laps of one session, as they arrive. */
+/** The laps of one recording, as they arrive. */
 export function useLapTraces(source: Source): Traces {
   const { recordingId, recorded, sim, track, extent } = source;
   const loader = useMemo(
@@ -37,7 +38,7 @@ export function useLapTraces(source: Source): Traces {
 }
 
 /** The same from a loader that somebody else keeps. It only loads while this is on screen. */
-export function useLoader(loader: LapLoader | null, { lap, reference, firstOf }: Wanted): Traces {
+export function useLoader(loader: LapSource | null, { lap, reference, firstOf }: Wanted): Traces {
   const load = useCallback(
     () =>
       firstOf === undefined

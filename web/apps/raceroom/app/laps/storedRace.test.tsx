@@ -5,10 +5,9 @@ import { stubFetch, type FetchStub } from '@race-intelligence/shared/testing/stu
 import { renderApp } from '../testing/renderApp';
 
 const ID = '11111111-1111-1111-1111-111111111111';
-const SESSION = '22222222-2222-2222-2222-222222222222';
 const PATH = `/api/v1/recordings/${ID}`;
 /** Of the session, for everybody in it has the same. */
-const TIMING = `/api/v1/sessions/${SESSION}/timing`;
+const TIMING = `/api/v1/sessions/${ID}/timing`;
 
 const car = (
   entryNumber: number,
@@ -54,17 +53,23 @@ const OWN: readonly StoredLap[] = [
 let reads: FetchStub;
 const serve = (timing: { body: unknown; status?: number }, sessionType = 2, sampled = [1]) => {
   reads = stubFetch({
-    [PATH]: {
+    [`/api/v1/sessions/${ID}`]: {
       body: {
-        recordingId: ID,
-        sessionId: SESSION,
+        sessionId: ID,
         startedAtUtc: '2026-08-24T18:15:00Z',
         trackName: 'Suzuka',
-        playerName: 'Ben Blue',
         sessionType,
-        driverMismatch: false,
-        lapCount: 2,
-        sampleCount: 1,
+        recordings: [
+          {
+            recordingId: ID,
+            entryNumber: 2,
+            startedAtUtc: '2026-08-24T18:15:00Z',
+            playerName: 'Ben Blue',
+            driverMismatch: false,
+            lapCount: 2,
+            sampleCount: sampled.length,
+          },
+        ],
       },
     },
     [`${PATH}/laps`]: { body: OWN },
@@ -129,14 +134,12 @@ describe('a stored race', () => {
     expect(router.state.location.search).toEqual({ tab: 'pace', driver: 1 });
   });
 
-  it('only asks for the timing when it is shown', async () => {
+  it('asks for the timing once, whatever is shown', async () => {
     serve({ body: FIELD }, 2, []);
     await renderApp(`/sessions/${ID}`);
 
     expect(screen.getByText('No telemetry stored')).toBeDefined();
     const asked = () => reads.requested.filter((url) => url.endsWith('/timing')).length;
-    expect(asked()).toBe(0);
-
     fireEvent.click(screen.getByRole('link', { name: 'Race' }));
     await screen.findByRole('region', { name: 'Result' });
     expect(asked()).toBe(1);

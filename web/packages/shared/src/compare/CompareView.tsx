@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useState } from 'react';
-import type { StoredRecording } from '../history/contracts';
 import type { Loss } from '../lap/losses';
 import { useSim } from '../sim/sim';
 import {
@@ -20,6 +19,7 @@ import { LapTable } from './LapTable';
 import { timeLost } from './lapTrace';
 import { LossList, Measures } from './Measures';
 import type { LapTrace, SimLaps } from './simLaps';
+import type { StoredSessionData } from './storedSession';
 import type { Track } from './track';
 import { TraceStack } from './TraceStack';
 import { TrackMap } from './TrackMap';
@@ -32,7 +32,7 @@ import { SetPicker } from './SetPicker';
 import { findSet, useTraceSet } from './useTraceSet';
 
 interface CompareViewProps {
-  session: StoredRecording;
+  data: StoredSessionData;
   compared: ComparedLaps;
   search: CompareSearch;
   /** Changes the address, so that a link shows what is on screen. What is undefined is taken out. */
@@ -63,9 +63,11 @@ function useDifference(
 }
 
 /** Any two laps on top of each other, and where the time between them went. */
-export function CompareView({ session, compared, search, onSearch }: CompareViewProps) {
+export function CompareView({ data, compared, search, onSearch }: CompareViewProps) {
   const sim = useSim();
-  const { track, entries, lap, isOther, other, reference, own, source } = compared;
+  const { session } = data;
+  const { track, entries, lap, lapFrom, isOther, other, reference, referenceFrom, own, source } =
+    compared;
   const trace = lap === null ? undefined : own.traces.get(lap.number);
   const referenceTrace = reference === null ? null : (source.traces.get(reference.number) ?? null);
 
@@ -73,17 +75,17 @@ export function CompareView({ session, compared, search, onSearch }: CompareView
   const shown = useTraceSet(
     set,
     track,
-    { recordingId: session.recordingId, number: lap?.number, trace: trace ?? null },
+    { recordingId: lapFrom?.recordingId ?? null, number: lap?.number, trace: trace ?? null },
     {
-      recordingId: isOther ? (other?.id ?? null) : session.recordingId,
+      recordingId: referenceFrom?.recordingId ?? null,
       number: reference?.number,
       trace: referenceTrace,
     },
   );
 
-  const circuit = useCircuit(sim.laps, track, session.recordingId);
+  const circuit = useCircuit(sim.laps, track, session.recordings[0]!.recordingId);
   const corners = useSettledCorners(compared);
-  const found = useMoments(session.recordingId, lap?.number, search);
+  const found = useMoments(lapFrom?.recordingId ?? null, lap?.number, search);
   const [cursor] = useState(() => new Cursor());
   const { delta, losses, sectors } = useDifference(sim.laps, track, trace ?? null, referenceTrace);
 
@@ -170,7 +172,7 @@ export function CompareView({ session, compared, search, onSearch }: CompareView
   return (
     <div className="compare">
       <ComparedPicker
-        session={session}
+        data={data}
         compared={compared}
         sampled={delta === null ? null : disagreement(official, delta)}
         onSearch={onSearch}

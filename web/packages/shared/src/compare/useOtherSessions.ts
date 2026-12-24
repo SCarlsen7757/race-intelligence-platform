@@ -1,16 +1,30 @@
 import { useEffect, useState } from 'react';
-import { fetchRecordings } from '../history/client';
-import type { StoredRecording } from '../history/contracts';
+import { fetchSessions } from '../history/client';
+import type { StoredSession } from '../history/contracts';
+import { driversOf, type StoredDriver } from '../history/drivers';
+import { least } from '../race/least';
 import { lapEntries, type LapEntry } from './comparison';
-import { loadStoredSession } from './storedSession';
+import { loadRecorder, type StoredSessionData } from './storedSession';
 
 /** The most the read service gives at once. Older sessions than these are not offered. */
 const SESSIONS = 200;
 
-/** The other sessions on the same layout that have a lap to compare with. Null when they cannot be read. */
-export function useOtherSessions(session: StoredRecording): readonly StoredRecording[] | null {
-  const { recordingId, layoutId } = session;
-  const [sessions, setSessions] = useState<readonly StoredRecording[] | null>([]);
+/** Somebody whose laps can be the reference. */
+export interface OtherDriver {
+  /** Of a recording, which finds the session and the driver. */
+  readonly id: string;
+  readonly session: StoredSession;
+  readonly driver: StoredDriver;
+  /** The fastest valid lap in a recording with telemetry. */
+  readonly bestLapMs: number;
+}
+
+/** Everybody else on the same layout who has a lap to compare with. Null when they cannot be read. */
+export function useOtherSessions({
+  session: { sessionId, layoutId },
+  entryNumber,
+}: StoredSessionData): readonly OtherDriver[] | null {
+  const [others, setOthers] = useState<readonly OtherDriver[] | null>([]);
 
   useEffect(() => {
     if (layoutId === undefined) {
@@ -18,34 +32,43 @@ export function useOtherSessions(session: StoredRecording): readonly StoredRecor
     }
 
     const controller = new AbortController();
-    fetchRecordings({ layoutId, limit: SESSIONS, signal: controller.signal }).then(
-      (page) =>
-        setSessions(
-          page.recordings.filter(
-            (other) =>
-              other.recordingId !== recordingId &&
-              other.bestLapMs !== undefined &&
-              other.sampleCount > 0,
+    fetchSessions({ layoutId, limit: SESSIONS, signal: controller.signal }).then(
+      ({ sessions }) =>
+        setOthers(
+          sessions.flatMap((session) =>
+            driversOf(session)
+              .filter(
+                (driver) => session.sessionId !== sessionId || driver.entryNumber !== entryNumber,
+              )
+              .flatMap((driver) => {
+                const bestLapMs = least(
+                  ...driver.recordings
+                    .filter(({ sampleCount }) => sampleCount > 0)
+                    .map((recording) => recording.bestLapMs),
+                );
+                const id = driver.recordings[0]!.recordingId;
+                return bestLapMs === null ? [] : [{ id, session, driver, bestLapMs }];
+              }),
           ),
         ),
       () => {
         if (!controller.signal.aborted) {
-          setSessions(null);
+          setOthers(null);
         }
       },
     );
 
     return () => controller.abort();
-  }, [recordingId, layoutId]);
+  }, [sessionId, layoutId, entryNumber]);
 
-  return sessions;
+  return others;
 }
 
 export interface OtherSession {
+  /** What the address says. */
   readonly id: string;
-  readonly session: StoredRecording;
+  readonly data: StoredSessionData;
   readonly laps: readonly LapEntry[];
-  readonly recorded: readonly number[];
 }
 
 /** The session the reference is from. Null while it is loading. */
@@ -61,17 +84,12 @@ export function useReferenceSession(
     }
 
     const controller = new AbortController();
-    loadStoredSession(id, controller.signal).then(
-      ({ session, laps, sampledLapNumbers }) =>
+    loadRecorder(id, controller.signal).then(
+      (data) =>
         setLoaded(
           // A link can name any session, but only laps of the same layout line up.
-          layoutId !== undefined && session.layoutId === layoutId
-            ? {
-                id,
-                session,
-                laps: lapEntries(laps, sampledLapNumbers),
-                recorded: sampledLapNumbers,
-              }
+          layoutId !== undefined && data.session.layoutId === layoutId
+            ? { id, data, laps: lapEntries(data.laps, data.sampledLapNumbers) }
             : { id, failed: true },
         ),
       () => {

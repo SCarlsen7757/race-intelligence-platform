@@ -384,6 +384,9 @@ The other drivers have not asked to be recorded, so the collector never sends th
 entry has a number instead, which means nothing outside its session. A recording says which entry its driver is, and
 `recording_entries` which one is meant by each number that its collector uses.
 
+`GET /api/v1/sessions` lists the sessions, newest first, each with everybody who recorded it.
+`GET /api/v1/sessions/{id}` is one of them, also by the id of one of its recordings.
+
 `GET /api/v1/sessions/{id}/timing` returns how it went for each car: its place on the grid and at the
 end, its laps with sector times and the place at the end of each, and its visits to the pits.
 It is an empty list for a session without timing. The end of a lap is given in the time of the game, which stands

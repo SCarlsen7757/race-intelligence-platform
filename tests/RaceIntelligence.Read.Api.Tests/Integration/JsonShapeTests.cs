@@ -67,11 +67,11 @@ public sealed class JsonShapeTests(ReadAppFixture fixture)
         var id = await new Seed(fixture).SessionAsync();
 
         using var document = JsonDocument.Parse(
-            await fixture.ReadClient.GetStringAsync($"/api/v1/recordings/{id}"));
+            await fixture.ReadClient.GetStringAsync($"/api/v1/sessions/{id}"));
 
-        // endedAtUtc is the honest case here: the seeded session was never ended, and "not ended" has
+        // endedAtUtc is the honest case here: the seeded recording was never ended, and "not ended" has
         // to stay distinguishable from "ended at some default".
-        document.RootElement.TryGetProperty("endedAtUtc", out _).ShouldBeFalse();
+        document.RootElement.GetProperty("recordings")[0].TryGetProperty("endedAtUtc", out _).ShouldBeFalse();
         document.RootElement.TryGetProperty("trackName", out _).ShouldBeTrue();
     }
 }

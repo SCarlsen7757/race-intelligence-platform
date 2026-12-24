@@ -8,34 +8,47 @@ import {
 } from 'react';
 import { fetchTrend, getJson } from '@race-intelligence/shared/history/client.ts';
 import type { StoredLap } from '@race-intelligence/shared/history/contracts.ts';
+import type { StoredSessionData } from '@race-intelligence/shared/compare/storedSession.ts';
 import type { SimStored } from '@race-intelligence/shared/stored/simStored.ts';
 import type { OperatingWindowRow } from '../telemetry/contracts';
 import { HIGHEST, type CarSamples } from './CarHistory';
 import { CarViewProvider, type CarView } from './carView';
-import { samplesOf, TREND_CHANNELS, upTo, windowsOn } from './storedSamples';
+import { samplesOf, TREND_CHANNELS, upTo, windowsOf, windowsOn } from './storedSamples';
 
-interface Recording {
+interface Driven {
   readonly samples: CarSamples;
   readonly windows: readonly OperatingWindowRow[];
 }
 
 /**
- * What has been loaded, for as long as the page has the session. Another visit to the tab needs nothing
+ * What has been loaded, for as long as the page has the driver. Another visit to the tab needs nothing
  * new, and opening the page again loads the session again, and with it this.
  */
-const recordings = new WeakMap<object, Recording>();
+const cars = new WeakMap<StoredSessionData, Driven>();
 
 async function load(
-  recordingId: string,
-  known: readonly number[],
+  { parts, recordingOf }: StoredSessionData,
   signal: AbortSignal,
-): Promise<Recording> {
-  const [trend, windows] = await Promise.all([
-    fetchTrend(recordingId, TREND_CHANNELS, HIGHEST, signal),
-    getJson<OperatingWindowRow[]>(`/api/v1/recordings/${recordingId}/operating-windows`, signal),
-  ]);
+): Promise<Driven> {
+  const loaded = await Promise.all(
+    parts
+      // One without telemetry has no history to ask for.
+      .filter(({ sampledLapNumbers }) => sampledLapNumbers.length > 0)
+      .map(async ({ recording, sampledLapNumbers }) => {
+        const { recordingId } = recording;
+        const [trend, windows] = await Promise.all([
+          fetchTrend(recordingId, TREND_CHANNELS, HIGHEST, signal),
+          getJson<OperatingWindowRow[]>(
+            `/api/v1/recordings/${recordingId}/operating-windows`,
+            signal,
+          ),
+        ]);
+        const known = sampledLapNumbers.filter((lap) => recordingOf.get(lap) === recording);
+        return { trend, windows, known: new Set(known) };
+      }),
+  );
 
-  return { samples: samplesOf(trend, known), windows };
+  return { samples: samplesOf(loaded), windows: windowsOf(loaded.map(({ windows }) => windows)) };
 }
 
 const StoredLapsContext = createContext<readonly StoredLap[]>([]);
@@ -43,60 +56,54 @@ const StoredLapsContext = createContext<readonly StoredLap[]>([]);
 /** The laps that were finished. */
 export const useStoredLaps = () => useContext(StoredLapsContext);
 
-/** Loads the car of a stored session, for the charts in it. */
-export function StoredCar({
-  data: { session, laps, sampledLapNumbers },
-  lap,
-  onLap,
-  children,
-}: ComponentProps<SimStored['Frame']>) {
-  const { recordingId } = session;
-  // Of which session it is, because the page can load that again while this is on screen.
-  const [answer, setAnswer] = useState<{ of: object; is: Recording | 'failed' } | null>(null);
-  const recording = recordings.get(session) ?? (answer?.of === session ? answer.is : null);
+/** Loads the car of a driver in a stored session, for the charts in it. */
+export function StoredCar({ data, lap, onLap, children }: ComponentProps<SimStored['Frame']>) {
+  // Whose it is, because the page can go on to another driver while this is on screen.
+  const [answer, setAnswer] = useState<{ of: object; is: Driven | 'failed' } | null>(null);
+  const car = cars.get(data) ?? (answer?.of === data ? answer.is : null);
 
   useEffect(() => {
-    if (recording !== null) {
+    if (car !== null) {
       return;
     }
 
     const controller = new AbortController();
-    load(recordingId, sampledLapNumbers, controller.signal).then(
+    load(data, controller.signal).then(
       (loaded) => {
-        recordings.set(session, loaded);
-        setAnswer({ of: session, is: loaded });
+        cars.set(data, loaded);
+        setAnswer({ of: data, is: loaded });
       },
       () => {
         if (!controller.signal.aborted) {
-          setAnswer({ of: session, is: 'failed' });
+          setAnswer({ of: data, is: 'failed' });
         }
       },
     );
 
     return () => controller.abort();
-  }, [session, recordingId, sampledLapNumbers, recording]);
+  }, [data, car]);
 
   const view = useMemo((): CarView | null => {
-    if (recording === null || recording === 'failed') {
+    if (car === null || car === 'failed') {
       return null;
     }
 
-    const now = upTo(recording.samples, lap);
+    const now = upTo(car.samples, lap);
     return {
-      samples: recording.samples,
+      samples: car.samples,
       now,
-      windows: windowsOn(recording.windows, now),
+      windows: windowsOn(car.windows, now),
       finish: null,
       burnPerLap: null,
       lap,
       onLap,
     };
-  }, [recording, lap, onLap]);
+  }, [car, lap, onLap]);
 
   if (view === null) {
     return (
       <div className="race__state" role="status">
-        {recording === 'failed' ? (
+        {car === 'failed' ? (
           <>
             <p>The car could not be loaded.</p>
             <button type="button" className="button" onClick={() => setAnswer(null)}>
@@ -111,7 +118,7 @@ export function StoredCar({
   }
 
   return (
-    <StoredLapsContext value={laps}>
+    <StoredLapsContext value={data.laps}>
       <CarViewProvider value={view}>{children}</CarViewProvider>
     </StoredLapsContext>
   );

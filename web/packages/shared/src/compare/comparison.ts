@@ -1,4 +1,4 @@
-import type { StoredLap, StoredRecording } from '../history/contracts';
+import type { StoredLap, StoredSession } from '../history/contracts';
 import { largestLosses, type Loss } from '../lap/losses';
 import type { LapTrace, SimLaps } from './simLaps';
 import type { Track } from './track';
@@ -19,7 +19,7 @@ export interface LapEntry {
 export interface CompareSearch {
   readonly lap?: number;
   readonly ref?: number;
-  /** The session the reference is from, when it is another one. */
+  /** The recording the reference is from, when it is somebody else's or from another session. */
   readonly refSession?: string;
   /** The marked part, as two lap fractions. */
   readonly part?: string;
@@ -92,7 +92,7 @@ export function readPart(track: Track, text: string | undefined): Part | null {
   return from! < to! && to! <= track.end ? [from!, to!] : null;
 }
 
-/** Every lap the session knows of, in order. */
+/** Every lap that is known of a driver, in order. */
 export function lapEntries(
   laps: readonly StoredLap[],
   recorded: readonly number[],
@@ -178,7 +178,7 @@ export function around(track: Track, [from, to]: Part): Part {
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 const TIME = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
 
-export function sessionLabel(type: string, session: StoredRecording): string {
+export function sessionLabel(type: string, session: StoredSession): string {
   const start = new Date(session.startedAtUtc);
 
   return `${type} ${DAY.format(start)} ${TIME.format(start)}`;

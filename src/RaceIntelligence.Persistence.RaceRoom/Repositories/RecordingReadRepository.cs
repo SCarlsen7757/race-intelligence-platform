@@ -11,43 +11,12 @@ namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 /// <summary>Reads recordings and their laps without tracking entities.</summary>
 public sealed class RecordingReadRepository(RaceRoomDbContext db) : IRecordingReader
 {
-    /// <summary>Continue in descending start time and id order, including ties across pages.</summary>
-    public async Task<IReadOnlyList<StoredRecording>> ListAsync(
-        int limit,
-        RecordingCursor? before,
-        Guid? layoutId,
-        CancellationToken ct)
-    {
-        var query = db.Recordings.AsNoTracking();
-
-        if (layoutId is { } layout)
-        {
-            query = query.Where(r => r.Session!.TrackLayoutId == layout);
-        }
-
-        if (before is { } cursor)
-        {
-            query = cursor.RecordingId is { } id
-                ? query.Where(r => r.StartedAt < cursor.StartedAt ||
-                    (r.StartedAt == cursor.StartedAt && r.Id.CompareTo(id) < 0))
-                : query.Where(r => r.StartedAt < cursor.StartedAt);
-        }
-
-        return await query
-            .OrderByDescending(r => r.StartedAt)
-            .ThenByDescending(r => r.Id)
-            .Take(limit)
-            .Select(Projection())
-            .ToListAsync(ct)
-            .ConfigureAwait(false);
-    }
-
     /// <summary>One recording with its names resolved, or <see langword="null"/> if it does not exist.</summary>
     public async Task<StoredRecording?> FindAsync(Guid id, CancellationToken ct = default) =>
         await db.Recordings
             .AsNoTracking()
             .Where(r => r.Id == id)
-            .Select(Projection())
+            .Select(ToStored(db))
             .FirstOrDefaultAsync(ct)
             .ConfigureAwait(false);
 
@@ -88,7 +57,7 @@ public sealed class RecordingReadRepository(RaceRoomDbContext db) : IRecordingRe
         ];
     }
 
-    private Expression<Func<Recording, StoredRecording>> Projection() => r => new StoredRecording
+    internal static Expression<Func<Recording, StoredRecording>> ToStored(RaceRoomDbContext db) => r => new StoredRecording
     {
         RecordingId = r.Id,
         SessionId = r.SessionId,

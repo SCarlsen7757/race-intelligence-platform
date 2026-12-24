@@ -4,10 +4,10 @@ using RaceIntelligence.Read.Api.Shared;
 using RaceIntelligence.Read.Api.Tests.Support;
 using Shouldly;
 
-namespace RaceIntelligence.Read.Api.Tests.Features.GetRecording;
+namespace RaceIntelligence.Read.Api.Tests.Features.GetSession;
 
 [Collection(ReadAppCollection.Name)]
-public sealed class GetRecordingTests(ReadAppFixture fixture)
+public sealed class GetSessionTests(ReadAppFixture fixture)
 {
     [Fact]
     public async Task a_seeded_session_comes_back_with_its_names_resolved()
@@ -16,16 +16,18 @@ public sealed class GetRecordingTests(ReadAppFixture fixture)
 
         var id = await new Seed(fixture).SessionAsync(playerName: "Ayrton");
 
-        var session = await fixture.ReadClient.GetFromJsonAsync<RecordingSummaryResponse>($"/api/v1/recordings/{id}");
+        var session = await fixture.ReadClient.GetFromJsonAsync<SessionResponse>($"/api/v1/sessions/{id}");
 
         session.ShouldNotBeNull();
-        session.RecordingId.ShouldBe(id);
+        session.SessionId.ShouldBe(id);
         session.TrackName.ShouldBe("Suzuka");
         session.LayoutName.ShouldBe("Grand Prix");
         session.LayoutId.ShouldNotBeNull();
         session.LayoutLengthMeters.ShouldBe(5807);
-        session.CarName.ShouldBe("Test GT3 Car");
-        session.PlayerName.ShouldBe("Ayrton");
+        var recording = session.Recordings.ShouldHaveSingleItem();
+        recording.RecordingId.ShouldBe(id);
+        recording.CarName.ShouldBe("Test GT3 Car");
+        recording.PlayerName.ShouldBe("Ayrton");
     }
 
     [Fact]
@@ -33,7 +35,7 @@ public sealed class GetRecordingTests(ReadAppFixture fixture)
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
 
-        var response = await fixture.ReadClient.GetAsync($"/api/v1/recordings/{Guid.CreateVersion7()}");
+        var response = await fixture.ReadClient.GetAsync($"/api/v1/sessions/{Guid.CreateVersion7()}");
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
@@ -50,13 +52,13 @@ public sealed class GetRecordingTests(ReadAppFixture fixture)
         await seed.LapAsync(id, 3, TimeSpan.FromSeconds(80), isValid: false);
         await seed.TelemetryAsync(id, lapNumber: 1, count: 5);
 
-        var session = await fixture.ReadClient.GetFromJsonAsync<RecordingSummaryResponse>($"/api/v1/recordings/{id}");
+        var session = await fixture.ReadClient.GetFromJsonAsync<SessionResponse>($"/api/v1/sessions/{id}");
 
-        session.ShouldNotBeNull();
-        session.LapCount.ShouldBe(3);
-        session.BestLapMs.ShouldBe(93_500);
+        var recording = session.ShouldNotBeNull().Recordings.ShouldHaveSingleItem();
+        recording.LapCount.ShouldBe(3);
+        recording.BestLapMs.ShouldBe(93_500);
         // The number that decides whether a session is worth opening: laps without samples chart
         // nothing.
-        session.SampleCount.ShouldBe(5);
+        recording.SampleCount.ShouldBe(5);
     }
 }

@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import type { StoredLapSamples, StoredRecording } from '../history/contracts';
+import type { StoredLapSamples } from '../history/contracts';
 import { useSim } from '../sim/sim';
 import { ComparedPicker } from './ComparedPicker';
 import {
@@ -16,6 +16,7 @@ import { contentOfCharts } from './lapsCsv';
 import { conditionOn, writeSelection, type Selection } from './moments';
 import { MomentsLabel } from './MomentsLabel';
 import type { IsMoment, TraceReader } from './simLaps';
+import type { StoredSessionData } from './storedSession';
 import { useMoments } from './useMoments';
 import { formatPlace, formatStretch, type Track } from './track';
 import type { ComparedLaps } from './useComparedLaps';
@@ -55,14 +56,14 @@ export const useMarks = () => useContext(MarksContext)!;
  * The charts are its children.
  */
 export function SampledView({
-  session,
+  data,
   compared,
   search,
   shown,
   onSearch,
   children,
 }: {
-  session: StoredRecording;
+  data: StoredSessionData;
   compared: ComparedLaps;
   search: CompareSearch;
   /** The charts on screen. Only what they need is loaded. */
@@ -71,7 +72,8 @@ export function SampledView({
   children: ReactNode;
 }) {
   const { laps } = useSim();
-  const { track, lap, reference, isOther, other } = compared;
+  const { track, lap, lapFrom, reference, referenceFrom, isOther, other } = compared;
+  const recordingId = lapFrom?.recordingId ?? null;
   const distributions = laps.distributions.charts.filter(({ id }) => shown.includes(id));
   const relations = laps.relations.charts.filter(({ id }) => shown.includes(id));
   const names = shown.join();
@@ -89,13 +91,9 @@ export function SampledView({
     ],
     [laps, names],
   );
-  const own = useLapSamples(session.recordingId, lap?.number, channels);
-  const others = useLapSamples(
-    isOther ? (other?.id ?? null) : session.recordingId,
-    reference?.number,
-    channels,
-  );
-  const found = useMoments(session.recordingId, lap?.number, search, {
+  const own = useLapSamples(recordingId, lap?.number, channels);
+  const others = useLapSamples(referenceFrom?.recordingId ?? null, reference?.number, channels);
+  const found = useMoments(recordingId, lap?.number, search, {
     channels,
     samples: own.samples,
   });
@@ -158,7 +156,7 @@ export function SampledView({
 
   return (
     <div className="sampled">
-      <ComparedPicker session={session} compared={compared} onSearch={onSearch}>
+      <ComparedPicker data={data} compared={compared} onSearch={onSearch}>
         <MomentsLabel marked={found} onSearch={onSearch} />
         <PartPicker track={track} corners={corners ?? []} marked={marked} onSearch={onSearch} />
         {laps.conditions.length > 0 && (
@@ -179,7 +177,7 @@ export function SampledView({
         )}
         <ExportButton
           key={exportKey(compared)}
-          session={session}
+          session={data.session}
           compared={compared}
           content={contentOfCharts(distributions, relations)}
         />

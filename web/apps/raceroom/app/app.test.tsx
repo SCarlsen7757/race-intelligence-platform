@@ -77,7 +77,7 @@ describe('the dashboard', () => {
   beforeEach(() => {
     FakeWebSocket.instances = [];
     vi.stubGlobal('WebSocket', FakeWebSocket);
-    reads = stubFetch({ '/api/v1/recordings': { body: { recordings: [] } } });
+    reads = stubFetch({ '/api/v1/sessions': { body: { sessions: [] } } });
   });
 
   afterEach(() => {
@@ -110,7 +110,7 @@ describe('the dashboard', () => {
   /** Watching a race must not depend on the service that keeps the old ones. */
   it('shows live sessions while the stored ones cannot be read', async () => {
     reads.restore();
-    reads = stubFetch({ '/api/v1/recordings': { status: 503, body: {} } });
+    reads = stubFetch({ '/api/v1/sessions': { status: 503, body: {} } });
 
     await renderApp();
     await act(async () => {

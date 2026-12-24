@@ -1,10 +1,10 @@
 using RaceIntelligence.Read.Api.Features.GetLapTelemetry;
-using RaceIntelligence.Read.Api.Features.GetRecording;
 using RaceIntelligence.Read.Api.Features.GetRecordingTrend;
+using RaceIntelligence.Read.Api.Features.GetSession;
 using RaceIntelligence.Read.Api.Features.GetTiming;
 using RaceIntelligence.Read.Api.Features.ListLaps;
-using RaceIntelligence.Read.Api.Features.ListRecordings;
 using RaceIntelligence.Read.Api.Features.ListSampledLaps;
+using RaceIntelligence.Read.Api.Features.ListSessions;
 
 namespace RaceIntelligence.Read.Api;
 
@@ -16,14 +16,15 @@ public static class ReadFeatures
 
         // What one driver recorded.
         var recordings = app.MapGroup("/api/v1/recordings");
-        recordings.MapListRecordings();
-        recordings.MapGetRecording();
         recordings.MapListLaps();
         recordings.MapGetLapTelemetry();
         recordings.MapGetRecordingTrend();
         recordings.MapListSampledLaps();
 
         // What is the same for everybody who was in it.
-        app.MapGroup("/api/v1/sessions").MapGetTiming();
+        var sessions = app.MapGroup("/api/v1/sessions");
+        sessions.MapListSessions();
+        sessions.MapGetSession();
+        sessions.MapGetTiming();
     }
 }

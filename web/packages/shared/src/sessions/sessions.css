@@ -57,6 +57,12 @@
 .sessions__table .sessions__number {
   text-align: right;
   padding-right: 32px;
+  white-space: nowrap;
+}
+
+/* One of several, that only breaks between them. */
+.sessions__name {
+  white-space: nowrap;
 }
 
 /* On a phone the headings go, so the unit is written after the number. */

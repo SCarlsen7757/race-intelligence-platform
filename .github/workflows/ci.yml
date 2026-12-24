@@ -248,7 +248,7 @@ jobs:
           }
           check http://localhost:5051/ 200                    # admin portal
           check http://localhost:5044/api/v1/live/rooms 200   # hub
-          check http://localhost:5049/api/v1/recordings 200   # read API, and its database login
+          check http://localhost:5049/api/v1/sessions 200     # read API, and its database login
           check http://localhost:3000/ 200                    # dashboard
           # Refuses an unknown key, which it only can after asking the identity service.
           status=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'X-Api-Key: unknown' http://localhost:5443/api/v1/recordings)
@@ -267,7 +267,7 @@ jobs:
           if POSTGRES_PASSWORD=not-the-demo HUB_ORIGIN=http://not-the-demo sh deploy/demo.sh config | grep not-the-demo; then exit 1; fi
 
           demo() { sh deploy/demo.sh "$@"; }
-          stored() { curl -s "http://localhost:$1/api/v1/recordings" | grep -o '"recordingId"' | wc -l; }
+          stored() { curl -s "http://localhost:$1/api/v1/sessions" | grep -o '"recordingId"' | wc -l; }
           # Up to four minutes, for the containers, the history and the pause between two weekends.
           until_is() {
             for _ in $(seq 120); do
@@ -285,7 +285,7 @@ jobs:
           until_is 'exited 0' history
           until_is 200 page
           until_is 2 drivers
-          [ "$(stored 5349)" = 9 ] || { echo "::error::the history has $(stored 5349) sessions instead of 3 drivers in 3"; exit 1; }
+          [ "$(stored 5349)" = 9 ] || { echo "::error::the history has $(stored 5349) recordings instead of 3 drivers in 3 sessions"; exit 1; }
 
           # The history is made once.
           demo up --detach

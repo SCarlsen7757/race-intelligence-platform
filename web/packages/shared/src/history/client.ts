@@ -16,8 +16,8 @@ import type {
   StoredLap,
   StoredTelemetry,
   StoredTrend,
-  StoredRecordingPage,
-  StoredRecording,
+  StoredSessionPage,
+  StoredSession,
 } from './contracts';
 import { readUrl } from './readUrl';
 
@@ -82,8 +82,8 @@ export async function problemDetail(response: Response): Promise<string> {
   return `Request failed with status ${response.status}.`;
 }
 
-/** Options for {@link fetchRecordings}. */
-export interface FetchRecordingsOptions {
+/** Options for {@link fetchSessions}. */
+export interface FetchSessionsOptions {
   /** How many to return. The server clamps this, and refuses anything outside its range. */
   readonly limit?: number;
   /** Exclusive start-time filter, or the timestamp from the previous page. */
@@ -95,10 +95,8 @@ export interface FetchRecordingsOptions {
   readonly signal?: AbortSignal;
 }
 
-/** A page of recordings, newest first. */
-export function fetchRecordings(
-  options: FetchRecordingsOptions = {},
-): Promise<StoredRecordingPage> {
+/** A page of sessions, newest first. */
+export function fetchSessions(options: FetchSessionsOptions = {}): Promise<StoredSessionPage> {
   const query = new URLSearchParams();
   if (options.limit !== undefined) {
     query.set('limit', String(options.limit));
@@ -114,15 +112,12 @@ export function fetchRecordings(
   }
 
   const suffix = query.size > 0 ? `?${query.toString()}` : '';
-  return getJson<StoredRecordingPage>(`/api/v1/recordings${suffix}`, options.signal);
+  return getJson<StoredSessionPage>(`/api/v1/sessions${suffix}`, options.signal);
 }
 
-/** What one driver recorded. Throws a {@link ReadApiError} with `isNotFound` when there is no such recording. */
-export function fetchRecording(
-  recordingId: string,
-  signal?: AbortSignal,
-): Promise<StoredRecording> {
-  return getJson<StoredRecording>(`/api/v1/recordings/${recordingId}`, signal);
+/** One session, by its own id or that of a recording of it. Throws a {@link ReadApiError} with `isNotFound` when there is none. */
+export function fetchSession(id: string, signal?: AbortSignal): Promise<StoredSession> {
+  return getJson<StoredSession>(`/api/v1/sessions/${id}`, signal);
 }
 
 /** Every lap of its driver, in lap order. */

@@ -4,7 +4,7 @@ using RaceIntelligence.Core.Storage;
 using RaceIntelligence.RaceRoom.Telemetry;
 using RaceIntelligence.Read.Api.Features.GetTiming;
 using RaceIntelligence.Read.Api.Features.ListLaps;
-using RaceIntelligence.Read.Api.Features.ListRecordings;
+using RaceIntelligence.Read.Api.Features.ListSessions;
 using RaceIntelligence.Read.Api.Shared;
 using RaceIntelligence.Read.Api.Tests.Support;
 using Shouldly;
@@ -41,12 +41,14 @@ public sealed class TwoRecordingsOfOneSessionTests(ReadAppFixture fixture)
             Cars = [new() { EntryNumber = SessionEntry.Own, Position = 1, PitLaneState = PitLaneState.OnTrack, FinishStatus = DriverFinishStatus.None }],
         }], [new() { EntryNumber = SessionEntry.Own, LapNumber = 4, Position = 6 }]);
 
-        var recording = (await GetAsync<RecordingSummaryResponse>($"recordings/{second}")).ShouldNotBeNull();
-        (recording.RecordingId, recording.SessionId, recording.PlayerName).ShouldBe((second, session, "Bo"));
-        recording.StartedAtUtc.ShouldBe(start.AddMinutes(3), TimeSpan.FromMilliseconds(1));
-        (recording.TrackName, recording.LapCount, recording.SampleCount).ShouldBe(("Suzuka", 1, 400));
-        var listed = (await GetAsync<RecordingPageResponse>("recordings?limit=100")).ShouldNotBeNull().Recordings;
-        listed.Where(row => row.SessionId == session).Select(row => row.RecordingId).ShouldBe([second, session]);
+        var found = (await GetAsync<SessionResponse>($"sessions/{second}")).ShouldNotBeNull();
+        (found.SessionId, found.TrackName).ShouldBe((session, "Suzuka"));
+        found.StartedAtUtc.ShouldBe(start, TimeSpan.FromMilliseconds(1));
+        found.Recordings.Select(recording => (recording.RecordingId, recording.PlayerName, recording.LapCount, recording.SampleCount, recording.EntryNumber))
+            .ShouldBe([(session, "Anna", 1, 5, 0), (second, "Bo", 1, 400, 1)]);
+        var listed = (await GetAsync<SessionPageResponse>("sessions?limit=100")).ShouldNotBeNull().Sessions;
+        listed.ShouldNotContain(row => row.SessionId == second);
+        listed.Single(row => row.SessionId == session).Recordings.Select(recording => recording.RecordingId).ShouldBe([session, second]);
 
         (await GetAsync<LapResponse[]>($"recordings/{second}/laps")).ShouldHaveSingleItem().LapNumber.ShouldBe(4);
         (await GetAsync<int[]>($"recordings/{second}/telemetry/laps")).ShouldBe([4]);

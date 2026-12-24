@@ -111,7 +111,7 @@ describe('the Race screen', () => {
     FakeWebSocket.instances = [];
     vi.stubGlobal('WebSocket', FakeWebSocket);
     vi.stubGlobal('innerWidth', 1920);
-    reads = stubFetch({ '/api/v1/recordings': { body: { recordings: [] } } });
+    reads = stubFetch({ '/api/v1/sessions': { body: { sessions: [] } } });
   });
 
   afterEach(() => {

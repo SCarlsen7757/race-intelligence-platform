@@ -28,20 +28,27 @@ const BODY = {
 };
 
 let reads: FetchStub;
-const serve = (trend: StubResponse, sampled = [1, 2, 3], more = {}) => {
+const serve = (trend: StubResponse, sampled = [1, 2, 3]) => {
   reads = stubFetch({
-    [PATH]: {
+    [`/api/v1/sessions/${ID}`]: {
       body: {
-        recordingId: ID,
         sessionId: ID,
         startedAtUtc: '2026-08-24T18:15:00Z',
         trackName: 'Suzuka',
         sessionType: 2,
-        driverMismatch: false,
-        lapCount: 2,
-        sampleCount: 1,
+        recordings: [
+          {
+            recordingId: ID,
+            entryNumber: 0,
+            startedAtUtc: '2026-08-24T18:15:00Z',
+            driverMismatch: false,
+            lapCount: 2,
+            sampleCount: 1,
+          },
+        ],
       },
     },
+    [`/api/v1/sessions/${ID}/timing`]: { body: [] },
     [`${PATH}/laps`]: {
       body: [
         { lapNumber: 1, lapTimeMs: 95_000, isValid: true },
@@ -51,7 +58,6 @@ const serve = (trend: StubResponse, sampled = [1, 2, 3], more = {}) => {
     [`${PATH}/telemetry/laps`]: { body: sampled },
     [`${PATH}/operating-windows`]: { body: [] },
     [TREND]: trend,
-    ...more,
   });
 };
 
@@ -74,7 +80,7 @@ describe('the car in a stored session', () => {
     reads.restore();
   });
 
-  it('shows how it was at the end of the last finished lap, and does not ask for the timing', async () => {
+  it('shows how it was at the end of the last finished lap', async () => {
     serve({ body: BODY });
     await renderApp(`/sessions/${ID}?tab=car`);
 
@@ -91,7 +97,6 @@ describe('the car in a stored session', () => {
       'RRNot recorded',
     );
     expect(screen.getByRole('region', { name: 'Tyre grip' }).textContent).toContain('Not recorded');
-    expect(reads.requested).not.toContain(`${PATH}/timing`);
   });
 
   it('shows the lap that is chosen, which is in the address', async () => {
@@ -113,7 +118,7 @@ describe('the car in a stored session', () => {
   });
 
   it('is loaded once for all visits to its tabs, and again with the page', async () => {
-    serve({ body: BODY }, [1, 2, 3], { [`${PATH}/timing`]: { body: [] } });
+    serve({ body: BODY });
     const asked = () => reads.requested.filter((url) => url === TREND);
     const { router, unmount } = await renderApp(`/sessions/${ID}?tab=car`);
     await screen.findByRole('region', { name: 'Fuel' });

@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 import { formatLapTime, formatSigned } from '../format/format';
-import type { StoredRecording } from '../history/contracts';
+import { driversOf } from '../history/drivers';
 import { sessionTypeName, useSim } from '../sim/sim';
 import { fastestLap, sessionLabel, type LapEntry } from './comparison';
+import type { StoredSessionData } from './storedSession';
+import type { OtherDriver } from './useOtherSessions';
 
 interface LapPickerProps {
   laps: readonly LapEntry[];
@@ -18,9 +20,9 @@ interface LapPickerProps {
   /** The reference is from another session, also when that one could not be read. */
   fromOtherSession: boolean;
   /** That session, once it is loaded. */
-  referenceSession: StoredRecording | null;
+  referenceSession: StoredSessionData | null;
   /** Null when they could not be read. */
-  otherSessions: readonly StoredRecording[] | null;
+  otherSessions: readonly OtherDriver[] | null;
   onReferenceSession: (recordingId: string | null) => void;
   /** Seconds, by the simulator's own lap times. */
   total: number | null;
@@ -39,8 +41,10 @@ export function LapPicker(props: LapPickerProps) {
   const { fromOtherSession } = props;
   const { total, sampled } = props;
   const sim = useSim();
-  const label = (session: StoredRecording) =>
-    sessionLabel(sessionTypeName(sim, session.sessionType), session);
+  const label = ({ session, driver }: Pick<StoredSessionData, 'session' | 'driver'>) => {
+    const name = sessionLabel(sessionTypeName(sim, session.sessionType), session);
+    return driver === null || driversOf(session).length < 2 ? name : `${name}, ${driver.name}`;
+  };
 
   return (
     <div className="lap-picker">
@@ -87,10 +91,14 @@ export function LapPicker(props: LapPickerProps) {
                 <option disabled>Other sessions could not be loaded</option>
               )}
               {otherSessions
-                ?.filter((session) => session.recordingId !== referenceSession?.recordingId)
-                .map((session) => (
-                  <option key={session.recordingId} value={session.recordingId}>
-                    {label(session)}, {formatLapTime(session.bestLapMs)}
+                ?.filter(
+                  ({ session, driver }) =>
+                    session.sessionId !== referenceSession?.session.sessionId ||
+                    driver.entryNumber !== referenceSession.entryNumber,
+                )
+                .map((other) => (
+                  <option key={other.id} value={other.id}>
+                    {label(other)}, {formatLapTime(other.bestLapMs)}
                   </option>
                 ))}
             </optgroup>

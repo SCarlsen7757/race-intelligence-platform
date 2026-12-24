@@ -8,28 +8,37 @@
  */
 
 /**
- * What one driver recorded of a session, as the picker needs it.
+ * One stored session and who recorded it.
  *
  * `sessionType` is the **simulator's own raw code**, untranslated — exactly as it arrives over the
  * live socket, and for the same reason.
  */
+export interface StoredSession {
+  readonly sessionId: string;
+  /** When the first recording of it began. */
+  readonly startedAtUtc: string;
+  readonly trackName?: string;
+  readonly layoutName?: string;
+  /** The same for every session on one layout, whose laps can be compared. */
+  readonly layoutId?: string;
+  readonly layoutLengthMeters?: number;
+  readonly sessionType: number;
+  /** In the order they began. There is always at least one. */
+  readonly recordings: readonly StoredRecording[];
+}
+
+/** What one driver recorded of a session. */
 export interface StoredRecording {
   readonly recordingId: string;
-  /** The session that was recorded, which others can have recorded too. */
-  readonly sessionId: string;
+  /** The driver's car in the timing of the session. */
+  readonly entryNumber: number;
   readonly startedAtUtc: string;
   readonly endedAtUtc?: string;
   /** The driver's current display name. */
   readonly driverName?: string;
   /** The name reported for this session specifically — what to show if the driver has since renamed. */
   readonly playerName?: string;
-  readonly trackName?: string;
-  readonly layoutName?: string;
-  /** The same for every session on one layout, whose laps can be compared. */
-  readonly layoutId?: string;
-  readonly layoutLengthMeters?: number;
   readonly carName?: string;
-  readonly sessionType: number;
   /** What this simulator reports about a session that others may not. Only its own code reads it. */
   readonly details?: unknown;
   /** Driven with a simulator account that is known not to belong to whoever uploaded it. */
@@ -41,9 +50,9 @@ export interface StoredRecording {
   readonly sampleCount: number;
 }
 
-/** A page of recordings, newest first. */
-export interface StoredRecordingPage {
-  readonly recordings: readonly StoredRecording[];
+/** A page of sessions, newest first. */
+export interface StoredSessionPage {
+  readonly sessions: readonly StoredSession[];
   /** Send both cursor fields as before and beforeId. Both are absent on the last page. */
   readonly nextBefore?: string;
   readonly nextBeforeId?: string;

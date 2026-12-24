@@ -1,5 +1,5 @@
 import { SECTOR_COUNT, toPerSector } from '../format/sectors';
-import type { CarTiming, LapTiming, StoredLap } from '../history/contracts';
+import type { CarTiming, LapTiming, StoredLap, StoredSession } from '../history/contracts';
 import { least } from '../race/least';
 import { median } from '../race/median';
 import { together } from '../race/together';
@@ -30,16 +30,29 @@ export interface CarReport extends CarTiming {
   readonly stints: readonly Stint[];
 }
 
+/** The cars without the recordings that nothing but the timing came from. */
+export function withTelemetry(
+  cars: readonly CarTiming[],
+  { recordings }: StoredSession,
+): readonly CarTiming[] {
+  const empty = new Set(
+    recordings.filter(({ sampleCount }) => sampleCount === 0).map(({ recordingId }) => recordingId),
+  );
+
+  return cars.map((car) => ({
+    ...car,
+    recordingIds: car.recordingIds.filter((id) => !empty.has(id)),
+  }));
+}
+
 export const hasTelemetry = ({ recordingIds }: CarTiming) => recordingIds.length > 0;
 
 /** The driver's own laps, for a session that was stored without the timing. */
 export const ownTiming = (
-  { recordingId, name }: { readonly recordingId: string; readonly name: string },
+  car: Pick<CarTiming, 'entryNumber' | 'recordingIds' | 'displayName'>,
   laps: readonly StoredLap[],
 ): CarTiming => ({
-  entryNumber: 0,
-  recordingIds: [recordingId],
-  displayName: name,
+  ...car,
   finishStatus: -1,
   completedLaps: laps.at(-1)?.lapNumber ?? 0,
   laps: laps.map(({ lapNumber, lapTimeMs, isValid }) => ({

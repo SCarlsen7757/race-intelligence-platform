@@ -1,16 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { fetchTiming } from '../history/client';
 import type { CarTiming } from '../history/contracts';
 
-/** Everybody's laps, fetched when they are first needed. Null while they are loading. */
-export function useStoredTiming(
-  sessionId: string,
-  needed: boolean,
-): { readonly cars: readonly CarTiming[] | 'failed' | null; readonly retry: () => void } {
+/** Everybody's laps. Null while they are loading. For a component that has the same session all the time. */
+export function useStoredTiming(sessionId: string): {
+  readonly cars: readonly CarTiming[] | 'failed' | null;
+  /** Asks for them again. */
+  readonly reload: () => void;
+} {
   const [cars, setCars] = useState<readonly CarTiming[] | 'failed' | null>(null);
 
   useEffect(() => {
-    if (!needed || cars !== null) {
+    if (cars !== null) {
       return;
     }
 
@@ -22,7 +23,7 @@ export function useStoredTiming(
     });
 
     return () => controller.abort();
-  }, [sessionId, needed, cars]);
+  }, [sessionId, cars]);
 
-  return { cars, retry: () => setCars(null) };
+  return { cars, reload: useCallback(() => setCars(null), []) };
 }
