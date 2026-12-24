@@ -167,6 +167,8 @@ interface State {
   readonly channel: CarChannel;
   readonly name: string;
   readonly format: (value: number) => string;
+  /** The most there can be of it. */
+  readonly of?: CarChannel;
 }
 
 /** What the driver can change on the way. */
@@ -185,11 +187,14 @@ const SETTINGS: readonly State[] = [
   { channel: 'drsActivationsLeft', name: 'DRS left', format: count },
 ];
 
-const CONDITION: readonly State[] = DAMAGE_PARTS.map(({ key, label }) => ({
-  channel: key,
-  name: label,
-  format: (left) => `${Math.round((toCondition(left) ?? 0) * 100)} %`,
-}));
+const CONDITION: readonly State[] = [
+  ...DAMAGE_PARTS.map(({ key, label }) => ({
+    channel: key,
+    name: label,
+    format: (left: number) => `${Math.round((toCondition(left) ?? 0) * 100)} %`,
+  })),
+  { channel: 'incidentPoints', name: 'Incidents', format: count, of: 'maxIncidentPoints' },
+];
 
 /** What seldom changes: how it is, and how it was before the last change. */
 function States({ name, states }: { name: string; states: readonly State[] }) {
@@ -203,14 +208,18 @@ function States({ name, states }: { name: string; states: readonly State[] }) {
     <div className="car-chart">
       <h2>{name}</h2>
       <dl className="car-states">
-        {shown.map(({ channel, name, format }) => {
+        {shown.map(({ channel, name, format, of }) => {
+          const most = of === undefined ? Number.NaN : latest(samples, of);
           const now = latest(samples, channel);
           const change = lastChange(samples, channel);
           return (
             <div key={channel}>
               <dt>{name}</dt>
               <dd>
-                <b>{Number.isNaN(now) ? NOT_REPORTED : format(now)}</b>
+                <b>
+                  {Number.isNaN(now) ? NOT_REPORTED : format(now)}
+                  {most > 0 && ` of ${format(most)}`}
+                </b>
                 {change !== null && (
                   <small>{`${format(change.from)} until lap ${change.lap}`}</small>
                 )}

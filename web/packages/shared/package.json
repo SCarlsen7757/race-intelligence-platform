@@ -13,8 +13,6 @@
     "@fontsource-variable/archivo": "^5.3.1",
     "@tanstack/react-router": "^1.171.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "react-grid-layout": "^3.1.0",
-    "uplot": "^1.6.32"
+    "react-dom": "^19.3.1"
   }
 }

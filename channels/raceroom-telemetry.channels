@@ -16,7 +16,7 @@
 #   tread  <name> <column> <clrType> <storeType>    expands to twelve: corner x inner/middle/outer
 #
 # A clrType ending in ? is a nullable column; anything else is NOT NULL. The group is what the read
-# API's ?channels= allowlist offers as a coarse selector, and what a widget asks for.
+# API's ?channels= allowlist offers as a coarse selector, and what a chart asks for.
 #
 # Order is the contract. Position in this file decides the MessagePack key, the column order in the
 # table, and the COPY write order — all three derived, none hand-numbered. Reordering is free while

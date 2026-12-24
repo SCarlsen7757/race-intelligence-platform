@@ -43,7 +43,7 @@
 
 /* Only where there is room for them besides the names. */
 @container (width < 600px) {
-  .timing .timing__sector {
+  .timing .timing__more {
     display: none;
   }
 }

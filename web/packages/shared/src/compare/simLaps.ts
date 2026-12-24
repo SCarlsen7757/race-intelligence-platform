@@ -33,6 +33,8 @@ export interface TraceRow {
   readonly height: number;
   /** How high it is on the Race screen. Without one it is not shown there. */
   readonly raceHeight?: number;
+  /** Only a chart of its own, and not in the stack where laps are compared. */
+  readonly alone?: boolean;
   /** The colour's name in the stylesheet. */
   readonly colour: string;
   /** Fixed ends of the scale, or as far to each side of zero. Otherwise it fits the laps on screen. */

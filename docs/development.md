@@ -482,7 +482,7 @@ The frontends live in `web/`, as npm workspaces with one lockfile:
 | Folder | Holds |
 |---|---|
 | `web/packages/shared` | Everything that is the same for every game: the hub connection, rooms, timing tower, laps, wall grid and charts |
-| `web/apps/raceroom` | RaceRoom's dashboard: its telemetry store, its widgets and its own image |
+| `web/apps/raceroom` | RaceRoom's dashboard: its telemetry store, its charts and its own image |
 
 Shared code never names a game. An app describes its own in a `SimDefinition`, and ESLint refuses an
 import from `packages/shared` into an app. A dashboard lists only its own game's sessions and reads
@@ -597,10 +597,9 @@ regenerated file; CI checks that it is current.
 ### How it stays fast
 
 The focus stream runs at the collector's full poll rate, and **that data never goes through React
-state**. The socket writes into a plain store — plain fields and `Float32Array` ring buffers — and
-the focus panel reads it from `requestAnimationFrame` loops that paint the pedal bars to canvas and
-the trace through uPlot. React state holds only the slow-changing half: the room list, the tower,
-lap history, slow frames, errors. A `setState` per focus frame would mean a render cycle 60 times a
+state**. The socket writes into the plain fields of a store, and the charts read it from
+`requestAnimationFrame` loops that draw on a canvas. React state holds only the slow-changing half:
+the room list, the timing, lap history, slow frames, errors. A `setState` per focus frame would mean a render cycle 60 times a
 second, which drops frames on a laptop well before it does on a desktop.
 
 Damage is sent at roughly 1 Hz precisely so it can go through React like the rest: it changes on

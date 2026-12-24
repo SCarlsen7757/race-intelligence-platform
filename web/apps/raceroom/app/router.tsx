@@ -1,16 +1,11 @@
+import { Page } from '@race-intelligence/shared/ui/Page.tsx';
 import { createRouter } from '@tanstack/react-router';
 import { routeTree } from './routeTree.gen';
 
-/**
- * Router options the tests share with the real router.
- *
- * Empty, and worth keeping as the seam rather than deleting: it held
- * `pathParamsAllowedCharacters` for the colon and comma in `/rooms/abc/id:4242,id:7`, back when a
- * path segment named the drivers. Nothing in a path needs unencoded punctuation now — a room id is
- * a bare hex guid — and which cars are being watched is state belonging to the room rather than to
- * the URL.
- */
-export const ROUTER_DEFAULTS = {};
+/** Router options the tests share with the real router. */
+export const ROUTER_DEFAULTS = {
+  defaultNotFoundComponent: () => <Page title="Page not found">{null}</Page>,
+};
 
 /**
  * The router TanStack Start boots, on the server and in the browser.

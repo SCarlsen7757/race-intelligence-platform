@@ -48,6 +48,8 @@ const CHANNELS = [
   'damageTransmission',
   'damageAerodynamics',
   'damageSuspension',
+  'incidentPoints',
+  'maxIncidentPoints',
   'absSetting',
   'tractionControlSetting',
   'brakeBias',

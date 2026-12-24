@@ -158,11 +158,11 @@ too, typed end to end.
 
 So a simulator now brings a connector, a channel manifest, an ingest contract, a schema and a read
 API — and the manifest generates most of the middle three. The collector's plugin host, the live
-hub's own job (rooms, viewers, fan-out) and the shared frontend package — timing tower, lap history,
-pit wall grid — stay simulator-agnostic.
+hub's own job (rooms, viewers, fan-out) and the shared frontend package — the race, the laps, tabs
+and panes — stay simulator-agnostic.
 
 Each simulator also has its own dashboard app in `web/apps/`, with its own telemetry store and
-widgets. A widget declares the capabilities it needs — see [docs/architecture.md](docs/architecture.md).
+charts — see [web/README.md](web/README.md).
 
 ---
 

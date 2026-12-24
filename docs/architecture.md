@@ -691,16 +691,14 @@ work can start before multi-simulator support is finished, and probably will.
 - Live hub: publisher and viewer sockets, room registry, timing tower *(built)*
 - Dashboard: TanStack Start on its own origin, the room in the URL, timing tower with expandable
   per-lap rows *(built)*
-- The pit wall: one page the engineer arranges, out of a capability-gated widget catalogue, saved
-  per simulator and exportable as a file *(built)*
+- Tabs of charts that the engineer arranges, out of a catalogue of ready-made ones *(built; sharing
+  them as a file is not)*
 - Three rate classes on the wire — fast, medium and slow — in one car frame whose payload belongs to
   the simulator, so the hub never needs to know what a car reports *(built)*
-- Charts whose channels can be toggled per tile, so one widget can be narrowed to a single corner
-  *(built)*
 - Merging several collectors in one session into one enriched view
-- Comparing several cars at once: the wall draws the selected car today, and the widgets are keyed
-  by driver so the overlay is additive. Needs the hub's focus cap raised and, at that point,
-  probably a viewer that asks for only the channels its wall shows
+- Comparing the telemetry of several cars at once: the charts are about the selected driver today.
+  Needs the hub's focus cap raised and, at that point, probably a viewer that asks for only the
+  channels its charts show
 - A historical read API, which is what the second half of the telemetry chart backlog waits on —
   every scatter, histogram and cross-session view needs stored telemetry rather than a rolling
   window

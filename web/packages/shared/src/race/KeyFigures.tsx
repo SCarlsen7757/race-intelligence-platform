@@ -2,8 +2,8 @@ import { formatLapTime, formatSigned, NOT_REPORTED } from '../format/format';
 import { BEST_TOLERANCE_MS } from '../format/sectors';
 import type { TowerRow } from '../live/contracts';
 import { useSim } from '../sim/sim';
-import { formatPitWindow } from '../tower/PitWindowBanner';
 import { Figure } from './Figure';
+import { formatPitWindow } from './formatPitWindow';
 import { useRaceSession } from './session';
 import { closing, levelOn } from './standings';
 

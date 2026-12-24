@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useSyncExternalStore } from 'react';
 import type { LapHistoryMessage } from './contracts';
 import type { LiveConnection } from './connection';
-import type { LapFeedEntry, LiveStore } from './store';
+import type { LiveStore } from './store';
 
 export interface LiveContextValue {
   store: LiveStore;
@@ -73,19 +73,6 @@ export function useConnected() {
 }
 
 /**
- * Which focused drivers are actually streaming, as opposed to merely subscribed.
- *
- * The one exception to "nothing here observes focus frames", and it is a narrow one: the store
- * emits when a driver gains or loses its first frame, never on the frames in between. A subscribed
- * driver with nothing arriving yet is a click that has not visibly registered, and telling those
- * apart is the whole reason this exists.
- */
-export function useFocusReady() {
-  const { store } = useLive();
-  return useStoreSlice(store, store.getFocusReadyKeys);
-}
-
-/**
  * One driver's completed laps, or null until the hub has answered.
  *
  * Reads out of the per-driver map rather than subscribing per driver, because the messages
@@ -98,15 +85,4 @@ export function useLapHistory(driverKey: string): LapHistoryMessage | null {
   const read = useCallback(() => store.getLapHistories()[driverKey] ?? null, [store, driverKey]);
 
   return useStoreSlice(store, read);
-}
-
-/**
- * The room-wide lap feed — every driver's completed laps, in the order each was noticed.
- *
- * A store-level slice, not per driver: the feed is already the whole room's
- * activity in one ordered list, and splitting it per driver would just mean re-merging it here.
- */
-export function useLapFeed(): readonly LapFeedEntry[] {
-  const { store } = useLive();
-  return useStoreSlice(store, store.getLapFeed);
 }

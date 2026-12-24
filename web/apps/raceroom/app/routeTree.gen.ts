@@ -13,7 +13,6 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as GuideRouteImport } from './routes/guide'
 import { Route as RoomsRoomIdRouteImport } from './routes/rooms.$roomId'
 import { Route as SessionsSessionIdRouteImport } from './routes/sessions.$sessionId'
-import { Route as RoomsRoomIdWallRouteImport } from './routes/rooms.$roomId_.wall'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -35,25 +34,18 @@ const SessionsSessionIdRoute = SessionsSessionIdRouteImport.update({
   path: '/sessions/$sessionId',
   getParentRoute: () => rootRouteImport,
 } as any)
-const RoomsRoomIdWallRoute = RoomsRoomIdWallRouteImport.update({
-  id: '/rooms/$roomId_/wall',
-  path: '/rooms/$roomId/wall',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/guide': typeof GuideRoute
   '/rooms/$roomId': typeof RoomsRoomIdRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRoute
-  '/rooms/$roomId/wall': typeof RoomsRoomIdWallRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/guide': typeof GuideRoute
   '/rooms/$roomId': typeof RoomsRoomIdRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRoute
-  '/rooms/$roomId/wall': typeof RoomsRoomIdWallRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -61,30 +53,13 @@ export interface FileRoutesById {
   '/guide': typeof GuideRoute
   '/rooms/$roomId': typeof RoomsRoomIdRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRoute
-  '/rooms/$roomId_/wall': typeof RoomsRoomIdWallRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths:
-    | '/'
-    | '/guide'
-    | '/rooms/$roomId'
-    | '/sessions/$sessionId'
-    | '/rooms/$roomId/wall'
+  fullPaths: '/' | '/guide' | '/rooms/$roomId' | '/sessions/$sessionId'
   fileRoutesByTo: FileRoutesByTo
-  to:
-    | '/'
-    | '/guide'
-    | '/rooms/$roomId'
-    | '/sessions/$sessionId'
-    | '/rooms/$roomId/wall'
-  id:
-    | '__root__'
-    | '/'
-    | '/guide'
-    | '/rooms/$roomId'
-    | '/sessions/$sessionId'
-    | '/rooms/$roomId_/wall'
+  to: '/' | '/guide' | '/rooms/$roomId' | '/sessions/$sessionId'
+  id: '__root__' | '/' | '/guide' | '/rooms/$roomId' | '/sessions/$sessionId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -92,7 +67,6 @@ export interface RootRouteChildren {
   GuideRoute: typeof GuideRoute
   RoomsRoomIdRoute: typeof RoomsRoomIdRoute
   SessionsSessionIdRoute: typeof SessionsSessionIdRoute
-  RoomsRoomIdWallRoute: typeof RoomsRoomIdWallRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -125,13 +99,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SessionsSessionIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/rooms/$roomId_/wall': {
-      id: '/rooms/$roomId_/wall'
-      path: '/rooms/$roomId/wall'
-      fullPath: '/rooms/$roomId/wall'
-      preLoaderRoute: typeof RoomsRoomIdWallRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -140,7 +107,6 @@ const rootRouteChildren: RootRouteChildren = {
   GuideRoute: GuideRoute,
   RoomsRoomIdRoute: RoomsRoomIdRoute,
   SessionsSessionIdRoute: SessionsSessionIdRoute,
-  RoomsRoomIdWallRoute: RoomsRoomIdWallRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

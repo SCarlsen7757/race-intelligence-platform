@@ -24,6 +24,8 @@ const CHANNELS = {
   throttle: (frame) => frame.throttle,
   steering: (frame) => frame.steering,
   gear: (frame) => frame.gear,
+  engineRpm: (frame) => frame.engineRpm,
+  clutch: (frame) => frame.clutch,
   absActive: (frame) => frame.absActive,
   tractionControlActive: (frame) => frame.tractionControlActive,
 } as const satisfies Partial<

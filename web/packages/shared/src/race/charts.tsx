@@ -268,6 +268,12 @@ function TimingTerms() {
         Seconds since the leader was where the car is now, or the whole laps it is behind.
       </Term>
       <Term name="Interval">The same to the car in front. The simulator reports this one.</Term>
+      <Term name="Stops">
+        When the chart is wide enough. Done means that the stop everybody has to make is made.
+      </Term>
+      <Term name={<s>1:16.138</s>} label="Struck through">
+        The lap did not count.
+      </Term>
       <Term name="S1, S2, S3">
         In practice and qualifying, when the chart is wide enough: the sectors of the lap being
         driven, and of the last lap until the first one is there.

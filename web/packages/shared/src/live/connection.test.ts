@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pedalFrame, TraceStore } from '../testing/traceStore';
 import { LiveConnection } from './connection';
-import type { LiveViewCommand, LiveViewMessage } from './contracts';
+import type { LiveViewCommand, LiveViewMessage, TowerSnapshotMessage } from './contracts';
+import { LiveStore } from './store';
 
 /**
  * A scriptable stand-in for the browser's WebSocket, as `app.test.tsx` uses.
  *
  * Duplicated rather than shared because the two tests want different things from it: that one
  * drives the whole app through the router, this one holds a connection and a store side by side so
- * it can ask what a dropped socket did to the rings. Extracting a common fake would couple an
+ * it can ask what a dropped socket did to the race so far. Extracting a common fake would couple an
  * integration test to a unit test for four lines of code.
  */
 class FakeWebSocket {
@@ -50,16 +50,24 @@ function socket(): FakeWebSocket {
   return instance;
 }
 
-/** A connection already watching a room and following one driver, with a frame in its rings. */
-function watching(): { store: TraceStore; connection: LiveConnection } {
-  const store = new TraceStore();
+const timing = (sessionSeconds: number): TowerSnapshotMessage => ({
+  type: 'towerSnapshot',
+  roomId: 'room-1',
+  capturedAtUtc: '2026-08-16T12:00:00Z',
+  sessionSeconds,
+  drivers: [],
+});
+
+/** A connection already watching a room and following one driver, some way into the race. */
+function watching(): { store: LiveStore; connection: LiveConnection } {
+  const store = new LiveStore();
   const connection = new LiveConnection(store);
 
   connection.connect();
   socket().onopen?.();
   connection.watchRoom('room-1');
   connection.focusDrivers(['id:2']);
-  socket().deliver(pedalFrame('id:2', { throttle: 1 }));
+  socket().deliver(timing(10));
 
   return { store, connection };
 }
@@ -76,21 +84,17 @@ describe('LiveConnection', () => {
     vi.unstubAllGlobals();
   });
 
-  /**
-   * The bug this file exists to pin. `socket.onclose` used to call `resetFocus`, so a two-second
-   * hiccup mid-stint reconnected into the same room and restarted a sixty-second pedal trace from
-   * empty — discarding the client's half of the bargain the hub's room expiry exists to keep.
-   */
-  it('keeps the traces when the socket drops and comes back to the same room', () => {
+  /** The hub keeps the room for a while, so a short outage is the same race. */
+  it('keeps the race so far when the socket drops and comes back to the same room', () => {
     const { store, connection } = watching();
+    const forgets = vi.spyOn(store, 'resetFocus');
 
     socket().close();
     vi.advanceTimersByTime(1000);
     socket().onopen?.();
-    socket().deliver(pedalFrame('id:2', { throttle: 0.25 }));
 
-    // The frame before the drop, the gap it left, and the frame after it.
-    expect([...store.tracesFor('id:2').throttle.toArray()]).toEqual([1, Number.NaN, 0.25]);
+    expect(forgets).not.toHaveBeenCalled();
+    expect(store.getRace()?.at).toBe(10);
 
     connection.dispose();
   });
@@ -109,22 +113,18 @@ describe('LiveConnection', () => {
   });
 
   /** A driver key only means something inside a room, so the one place that clears is still right. */
-  it('clears the traces on a room switch', () => {
+  it('forgets the race on a room switch', () => {
     const { store, connection } = watching();
 
     connection.watchRoom('room-2');
 
-    expect(store.tracesFor('id:2').throttle.length).toBe(0);
+    expect(store.getRace()).toBeNull();
 
     connection.dispose();
   });
 
-  /**
-   * Down longer than the hub's thirty-second room expiry and the room is genuinely gone. The
-   * replayed `watchRoom` is refused, and that refusal has to cost the rings what the disconnect
-   * deliberately did not.
-   */
-  it('clears the traces when the reconnect finds the room gone', () => {
+  /** Down longer than the hub keeps a room, so the replayed `watchRoom` is refused. */
+  it('forgets the race when the reconnect finds the room gone', () => {
     const { store, connection } = watching();
 
     socket().close();
@@ -132,16 +132,12 @@ describe('LiveConnection', () => {
     socket().onopen?.();
     socket().deliver({ type: 'error', code: 'unknownRoom', message: 'No such room.' });
 
-    expect(store.tracesFor('id:2').throttle.length).toBe(0);
+    expect(store.getRace()).toBeNull();
 
     connection.dispose();
   });
 
-  /**
-   * The room-wide lap feed and an expanded tower row can both want the same driver's lap history at
-   * once — two independent owners. Refcounted so neither owner's unsubscribe can silence a
-   * subscription the other still needs.
-   */
+  /** Two charts can want the same driver's laps, and neither may end what the other still needs. */
   describe('lap history refcounting', () => {
     it('sends subscribeLapHistory only once when two owners subscribe the same driver', () => {
       const { connection } = watching();

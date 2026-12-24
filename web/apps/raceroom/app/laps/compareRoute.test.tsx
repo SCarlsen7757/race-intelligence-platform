@@ -295,7 +295,7 @@ describe('the guide', () => {
 
     expect(await screen.findByRole('heading', { name: 'Guide' })).toBeDefined();
     expect(router.state.location.hash).toBe('compare');
-    for (const term of ['Time lost', 'Brake', 'Gear', 'Braking starts at', 'Lap delta', 'Stored']) {
+    for (const term of ['Time lost', 'Brake', 'Gear', 'Braking starts at', 'Timing', 'Stored']) {
       expect(screen.getAllByText(term, { exact: false }).length).toBeGreaterThan(0);
     }
   });

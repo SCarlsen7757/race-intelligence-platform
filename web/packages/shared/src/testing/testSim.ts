@@ -7,8 +7,6 @@ export function testSim(overrides: Partial<SimDefinition> = {}): SimDefinition {
   return {
     gameKey: 'testsim',
     name: 'Test Sim',
-    panels: [],
-    defaultWall: [],
     sessionTypeNames: ['Practice', 'Race'],
     raceSessionType: 1,
     laps: {

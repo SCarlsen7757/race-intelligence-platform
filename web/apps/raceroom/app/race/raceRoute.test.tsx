@@ -322,6 +322,7 @@ describe('the Race screen', () => {
       slow({
         sample: {
           flagYellow: 1,
+          pitState: 1,
           damageSuspension: 0.63,
           incidentPoints: 30,
           maxIncidentPoints: 40,
@@ -334,6 +335,7 @@ describe('the Race screen', () => {
     );
     expect(said()).toEqual([
       'Pit window open, lap 12 to lap 20',
+      'Stop requested',
       'Yellow flag',
       'Suspension 63 %',
       'Incidents 30 of 40',
@@ -463,12 +465,5 @@ describe('the Race screen', () => {
     expect(figure('Laps left')).toBe('—');
     expect(screen.queryByRole('columnheader', { name: 'Time' })).toBeNull();
     expect(screen.queryAllByRole('listitem')).toEqual([]);
-  });
-
-  it('leads to the pit wall', async () => {
-    const app = await open();
-    await act(async () => screen.getByRole('link', { name: 'Pit wall' }).click());
-
-    expect(app.currentPath()).toBe('/rooms/room/wall');
   });
 });
