@@ -290,9 +290,24 @@ describe('the scatter charts of a stored session', () => {
     expect(await chart('Slip when accelerating')).toContain('Calculated');
     expect(await chart('Sideways G by steering')).toContain('Steering % of full lock');
     expect(await chart('Downforce by speed')).toContain('Not recorded');
+    // The whole lap is driven with full throttle, but nothing says what the engine gives.
+    expect(await chart('Power by engine speed')).toContain('Not recorded');
     const loaded = requests.filter((url) => url.includes('wheelSpeedFl'));
     expect(loaded).toHaveLength(2);
     expect(loaded[0]).not.toContain('tyreTemp');
+  });
+});
+
+describe('a scatter chart with a condition', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('does not say that a value was not recorded when the driver never met it', async () => {
+    const channels = () => ({ throttle: 0.6, engineRpm: 6000, engineTorqueNewtonMetres: 400 });
+    serve({ [HERE]: { ...SESSION, channels } });
+    await renderApp(`/sessions/${HERE}?tab=scatter&lap=1`);
+
+    const power = await screen.findByRole('region', { name: 'Power by engine speed' });
+    expect(power.textContent).toContain('Not on this lap');
   });
 });
 

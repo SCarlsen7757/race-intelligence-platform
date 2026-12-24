@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { pointsOf } from '@race-intelligence/shared/compare/relation.ts';
 import { STORED_LAPS } from './storedLaps';
 
 const relation = (id: string) =>
@@ -17,14 +18,14 @@ describe('one value against another', () => {
       throttle: [0, 0.2, 1],
       ...every('wheelSpeed', [45, 50, 55]),
     };
+    const points = (id: string) => {
+      const { reader, plots, when } = relation(id);
+      return pointsOf(reader.read(columns, 3), plots[0]!, null, when);
+    };
 
-    const braking = relation('slip-braking').reader.read(columns, 3).lines;
-    expect(braking.speed![0]).toBeCloseTo(180);
-    expect(braking.slipFL![0]).toBeCloseTo(-10);
-    expect([braking.slipFL![1], braking.slipFL![2]]).toEqual([Number.NaN, Number.NaN]);
-    const accelerating = relation('slip-accelerating').reader.read(columns, 3).lines;
-    expect(accelerating.slipRR![1]).toBeNaN();
-    expect(accelerating.slipRR![2]).toBeCloseTo(10);
+    expect(points('slip-braking').x[0]).toBeCloseTo(180);
+    expect([...points('slip-braking').y].map(Math.round)).toEqual([-10]);
+    expect([...points('slip-accelerating').y].map(Math.round)).toEqual([10]);
   });
 
   it('has the height of each end halfway between its wheels', () => {
@@ -43,11 +44,12 @@ describe('one value against another', () => {
   });
 
   it('finds every series it is drawn from, and says what was calculated', () => {
-    for (const { id, plots, reader } of STORED_LAPS.relations.charts) {
+    for (const { id, plots, reader, when } of STORED_LAPS.relations.charts) {
       const reading = reader.read(
         Object.fromEntries(reader.channels.map((channel) => [channel, [10, 10.01, 10.02]])),
         3,
       );
+      expect(when === undefined || reading.lines[when.series]?.length === 3, id).toBe(true);
       for (const { x, y } of plots) {
         expect(reading.lines[x], `${id} ${x}`).toHaveLength(3);
         expect(reading.lines[y], `${id} ${y}`).toHaveLength(3);

@@ -1,6 +1,6 @@
 import type { Part } from './comparison';
 import { inOrder, insideOf, middleOf } from './histogram';
-import type { LapReading, RelationAxis } from './simLaps';
+import type { LapReading, Relation, RelationAxis } from './simLaps';
 
 /** Samples where both values are known. */
 export interface Points {
@@ -11,21 +11,26 @@ export interface Points {
 /** Places on a line. NaN where it is broken. */
 export type Line = readonly (readonly [number, number])[];
 
+const seriesOf = (reading: LapReading, key: string): ArrayLike<number> =>
+  reading.lines[key] ?? reading.steps[key] ?? [];
+
 export function pointsOf(
   reading: LapReading,
-  { x, y }: { readonly x: string; readonly y: string },
+  plot: Pick<Relation['plots'][number], 'x' | 'y'>,
   part: Part | null,
+  when?: Relation['when'],
 ): Points {
-  const [across, up] = [x, y].map((key) => reading.lines[key] ?? reading.steps[key] ?? []);
+  const [x, y] = [seriesOf(reading, plot.x), seriesOf(reading, plot.y)];
+  const condition = when && seriesOf(reading, when.series);
   const isInside = insideOf(reading, part);
-  const known = Array.from({ length: across!.length }, (_, i) => i).filter(
-    (i) => isInside(i) && !Number.isNaN(across![i]! + up![i]!),
+  const known = Array.from({ length: x.length }, (_, i) => i).filter(
+    (i) =>
+      isInside(i) &&
+      !Number.isNaN(x[i]! + y[i]!) &&
+      (condition === undefined || condition[i]! > when!.above),
   );
 
-  return {
-    x: Float64Array.from(known, (i) => across![i]!),
-    y: Float64Array.from(known, (i) => up![i]!),
-  };
+  return { x: Float64Array.from(known, (i) => x[i]!), y: Float64Array.from(known, (i) => y[i]!) };
 }
 
 /** This share of the values at each end does not count for the scale. One bump would take most of the room. */
@@ -80,25 +85,42 @@ export function middleLine({ x, y }: Points, [from, to]: readonly [number, numbe
 }
 
 const DIRECTIONS = 36;
-/** So much of the time in each direction it is closer to zero than the line. */
-const REACHED = 0.98;
 
-/** How far it reaches from zero in every direction, all the way round. */
+/**
+ * How far it reaches from zero in every direction, all the way round.
+ *
+ * It goes through the sample that only a few others are further out than. A share of the time would not
+ * do, because it would pull the line in where the car also drove a long time without using the grip.
+ */
 export function reachLine({ x, y }: Points): Line {
   const far = Array.from({ length: DIRECTIONS }, (): number[] => []);
+  const distance = (i: number) => Math.hypot(x[i]!, y[i]!);
   x.forEach((value, i) => {
-    const turn = Math.atan2(y[i]!, value) / (2 * Math.PI) + 1;
-    far[Math.round(turn * DIRECTIONS) % DIRECTIONS]!.push(Math.hypot(value, y[i]!));
+    // At zero there is no direction.
+    if (distance(i) > 0) {
+      const turn = Math.atan2(y[i]!, value) / (2 * Math.PI) + 1;
+      far[Math.round(turn * DIRECTIONS) % DIRECTIONS]!.push(i);
+    }
   });
-  const line = far.map((distances, i): readonly [number, number] => {
-    const reach =
-      distances.length < LEAST
-        ? Number.NaN
-        : inOrder(distances)[Math.ceil(distances.length * REACHED) - 1]!;
-    const angle = (i / DIRECTIONS) * 2 * Math.PI;
-
-    return [reach * Math.cos(angle), reach * Math.sin(angle)];
+  const line = far.map((samples): readonly [number, number] => {
+    const at = samples.sort((a, b) => distance(b) - distance(a))[LEAST - 1];
+    return at === undefined ? [Number.NaN, Number.NaN] : [x[at]!, y[at]!];
   });
 
   return [...line, line[0]!];
+}
+
+/** Makes a scale longer at both ends, until these are on it too. */
+export function including(
+  [from, to]: readonly [number, number],
+  values: readonly number[],
+): readonly [number, number] {
+  const more = Math.max(
+    0,
+    ...values
+      .filter((value) => !Number.isNaN(value))
+      .map((value) => Math.max(from - value, value - to)),
+  );
+
+  return [from - more, to + more];
 }

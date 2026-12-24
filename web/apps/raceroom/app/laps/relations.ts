@@ -6,7 +6,6 @@ import type {
   TraceRow,
 } from '@race-intelligence/shared/compare/simLaps.ts';
 import { WHEELS } from '../telemetry/contracts';
-import { column as readColumn } from './column';
 import { column } from './panes';
 import {
   camber,
@@ -20,27 +19,13 @@ import {
   slip,
   tyreLoad,
   WHEEL_HEIGHT,
-  type ChannelName,
   type Quantity,
 } from './quantities';
 
-/** Below this the pedal is only resting under the foot. */
-const BRAKING = 0.05;
-const ACCELERATING = 0.5;
-const FULL_THROTTLE = 0.95;
-
-/** Only while a pedal is pressed further than this. */
-const during = (quantity: Quantity, pedal: ChannelName, least: number): Quantity => ({
-  ...quantity,
-  channels: [...quantity.channels, pedal],
-  read: (columns, count) => {
-    const pressed = readColumn(columns, pedal, count);
-    return quantity.read(columns, count).map((series) => ({
-      ...series,
-      values: series.values.map((value, i) => (pressed[i]! > least ? value : Number.NaN)),
-    }));
-  },
-});
+/** Percent of the pedal. Below this it is only resting under the foot. */
+const BRAKING = 5;
+const ACCELERATING = 50;
+const FULL_THROTTLE = 95;
 
 /** Halfway between the wheels at each end of the car. */
 const endHeight: Quantity = {
@@ -98,8 +83,8 @@ export function relationsOf(
   const slipWhile = (
     id: string,
     name: string,
-    pedal: ChannelName,
-    least: number,
+    pedal: 'brake' | 'throttle',
+    above: number,
     about: string,
   ): Relation => ({
     id,
@@ -107,7 +92,8 @@ export function relationsOf(
     x: base('speed'),
     y: axis(slip.rows[0]!, 'Slip'),
     plots: wheels((wheel) => ({ x: 'speed', y: `slip${wheel}` })),
-    reader: bySpeed(during(slip, pedal, least)),
+    reader: together(bySpeed(slip), readerOfRow(pedal)),
+    when: { series: pedal, above },
     line: 'middle',
     about,
   });
@@ -140,14 +126,14 @@ export function relationsOf(
       'Slip when braking',
       'brake',
       BRAKING,
-      `Only with more than ${BRAKING * 100} % brake. Far below zero the wheel locks.`,
+      `Only with more than ${BRAKING} % brake. Far below zero the wheel locks.`,
     ),
     slipWhile(
       'scatter-slip-accelerating',
       'Slip when accelerating',
       'throttle',
       ACCELERATING,
-      `Only with more than ${ACCELERATING * 100} % throttle. Far above zero the wheel spins.`,
+      `Only with more than ${ACCELERATING} % throttle. Far above zero the wheel spins.`,
     ),
     {
       id: 'scatter-ride-height',
@@ -205,12 +191,10 @@ export function relationsOf(
       x: base('engineSpeed'),
       y: axis(power.rows[0]!, 'Power'),
       plots: [{ name: 'Car', x: 'engineSpeed', y: 'power' }],
-      reader: together(
-        readerOfRow('engineSpeed'),
-        readerOf([during(power, 'throttle', FULL_THROTTLE)]),
-      ),
+      reader: together(readerOfRow('engineSpeed'), readerOfRow('throttle'), readerOf([power])),
+      when: { series: 'throttle', above: FULL_THROTTLE },
       line: 'middle',
-      about: `The power curve of the engine. Only with more than ${FULL_THROTTLE * 100} % throttle.`,
+      about: `The power curve of the engine. Only with more than ${FULL_THROTTLE} % throttle.`,
     },
   ];
 

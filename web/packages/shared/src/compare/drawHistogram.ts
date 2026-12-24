@@ -1,6 +1,6 @@
 import type { Bins } from './histogram';
-import { ticks } from './scale';
-import { canvasFont } from './useCanvas';
+import { scaleTicks, ticks } from './scale';
+import { canvasFont, keepInside } from './useCanvas';
 
 export interface HistogramDrawing {
   readonly bins: Bins;
@@ -105,12 +105,9 @@ export function drawHistogram(
   }
 
   g.textAlign = 'center';
-  for (const value of ticks(bins.from, end, ((end - bins.from) / width) * LABEL_WIDTH)) {
+  for (const value of scaleTicks(bins.from, end, ((end - bins.from) / width) * LABEL_WIDTH)) {
     const words = String(value).replace('-', '\u2212');
-    const half = g.measureText(words).width / 2;
-    if (x(value) >= half && x(value) <= width - half) {
-      text(words, x(value), height - 6);
-    }
+    text(words, keepInside(g, words, x(value), width), height - 6);
   }
   g.textAlign = 'left';
 }

@@ -1,19 +1,19 @@
 import { useCallback, useMemo } from 'react';
 import { drawScatter, type ScatterDrawing } from './drawScatter';
-import { middleLine, pointsOf, rangeOf, reachLine, type Points } from './relation';
+import { including, middleLine, pointsOf, rangeOf, reachLine, type Points } from './relation';
 import { isCalculated, useReadings } from './SampledView';
 import type { Relation } from './simLaps';
 import { colours, useCanvas } from './useCanvas';
 
-function useScatter({ plots, reader, x, y, line }: Relation) {
+function useScatter({ plots, reader, x, y, line, when }: Relation) {
   const readings = useReadings(reader);
 
   return useMemo(() => {
     const { lap, reference, part } = readings;
     const all = plots.map((plot) => ({
       name: plot.name,
-      lap: pointsOf(lap, plot, part),
-      reference: reference && pointsOf(reference, plot, part),
+      lap: pointsOf(lap, plot, part, when),
+      reference: reference && pointsOf(reference, plot, part, when),
     }));
     const every = all.flatMap((plot) => [plot.lap, ...(plot.reference ? [plot.reference] : [])]);
     const across = rangeOf(
@@ -25,34 +25,43 @@ function useScatter({ plots, reader, x, y, line }: Relation) {
       every.map((points) => points.y),
     );
     if (across === null || up === null) {
-      const isElsewhere = plots.some((plot) =>
+      const isRecorded = plots.some((plot) =>
         [lap, reference].some((reading) => reading && pointsOf(reading, plot, null).x.length > 0),
       );
-      return isElsewhere ? 'elsewhere' : 'missing';
+      return !isRecorded ? 'Not recorded' : part === null ? 'Not on this lap' : 'Not in this part';
     }
 
     const lineOf = (points: Points) =>
       line === 'middle' ? middleLine(points, across) : reachLine(points);
+    const lines = all.map((plot) => ({
+      lap: lineOf(plot.lap),
+      reference: plot.reference && lineOf(plot.reference),
+    }));
+    const places = lines.flatMap((both) => [...both.lap, ...(both.reference ?? [])]);
+    const scale = {
+      x: including(
+        across,
+        places.map(([along]) => along),
+      ),
+      y: including(
+        up,
+        places.map(([, high]) => high),
+      ),
+      even: line === 'reach',
+    };
 
     return {
       isCalculated: isCalculated(
         readings,
         plots.flatMap((plot) => [plot.x, plot.y]),
       ),
-      plots: all.map((plot) => ({
+      plots: all.map((plot, i) => ({
         name: plot.name,
         isEmpty: plot.lap.x.length === 0,
-        drawing: {
-          points: plot.lap,
-          lap: lineOf(plot.lap),
-          reference: plot.reference && lineOf(plot.reference),
-          x: across,
-          y: up,
-          even: line === 'reach',
-        },
+        drawing: { points: plot.lap, ...lines[i]!, ...scale },
       })),
     };
-  }, [readings, plots, x, y, line]);
+  }, [readings, plots, x, y, line, when]);
 }
 
 /** One value against another, on both laps. */
@@ -62,7 +71,7 @@ export function Scatter({ relation }: { relation: Relation }) {
   if (typeof found === 'string') {
     return (
       <p className="pane__missing">
-        <b>{name}</b> {found === 'missing' ? 'Not recorded' : 'Not in this part'}
+        <b>{name}</b> {found}
       </p>
     );
   }

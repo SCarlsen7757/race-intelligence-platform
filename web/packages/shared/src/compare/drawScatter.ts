@@ -1,6 +1,6 @@
 import type { Line, Points } from './relation';
 import { scaleTicks } from './scale';
-import { canvasFont } from './useCanvas';
+import { canvasFont, keepInside } from './useCanvas';
 
 export interface ScatterDrawing {
   readonly points: Points;
@@ -16,6 +16,8 @@ const VALUES_HEIGHT = 16;
 const LABEL_WIDTH = 46;
 const LABEL_HEIGHT = 34;
 const DOT = 2;
+/** How long a place without any beside it is drawn. */
+const ALONE = 13;
 
 /** Every sample of the lap as a dot, with a line for the lap and a dashed one for the reference. */
 export function drawScatter(
@@ -67,17 +69,22 @@ export function drawScatter(
     g.lineWidth = thickness;
     g.setLineDash(dash);
     g.beginPath();
-    let isBroken = true;
-    for (const [alongX, alongY] of line) {
-      if (Number.isNaN(alongX)) {
-        isBroken = true;
-      } else if (isBroken) {
-        g.moveTo(x(alongX), y(alongY));
-        isBroken = false;
-      } else {
-        g.lineTo(x(alongX), y(alongY));
+    const isKnown = (i: number) => line[i] !== undefined && !Number.isNaN(line[i][0]);
+    line.forEach(([alongX, alongY], i) => {
+      const [left, top] = [x(alongX), y(alongY)];
+      if (!isKnown(i)) {
+        return;
       }
-    }
+      if (isKnown(i - 1)) {
+        g.lineTo(left, top);
+      } else if (isKnown(i + 1)) {
+        g.moveTo(left, top);
+      } else {
+        // Alone it would be a line without any length.
+        g.moveTo(left - ALONE / 2, top);
+        g.lineTo(left + ALONE / 2, top);
+      }
+    });
     g.stroke();
     g.setLineDash([]);
   };
@@ -106,16 +113,12 @@ export function drawScatter(
     g.fillText(words, left, top);
   };
   for (const value of levels) {
-    if (y(value) + 14 < bottom) {
-      text(value, 3, y(value) + 8);
-    }
+    // Below its line, or above it when there is no room.
+    text(value, 3, y(value) + (y(value) + 14 < bottom ? 8 : -8));
   }
   g.textAlign = 'center';
   for (const value of columns) {
-    const half = g.measureText(String(value)).width / 2;
-    if (x(value) >= half && x(value) <= width - half) {
-      text(value, x(value), height - 6);
-    }
+    text(value, keepInside(g, String(value), x(value), width), height - 6);
   }
   g.textAlign = 'left';
 }

@@ -139,6 +139,8 @@ export interface Relation {
     readonly y: string;
   }[];
   readonly reader: TraceReader;
+  /** Only the samples where this series is above a value, such as while a pedal is pressed. */
+  readonly when?: { readonly series: string; readonly above: number };
   /**
    * What the line of each lap is: the middle value along the way, or how far it reaches from zero in
    * every direction. For the latter both axes have the same scale.

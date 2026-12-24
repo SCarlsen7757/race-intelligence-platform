@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { middleLine, pointsOf, rangeOf, reachLine, type Points } from './relation';
+import { including, middleLine, pointsOf, rangeOf, reachLine, type Points } from './relation';
 
 const points = (pairs: readonly (readonly [number, number])[]): Points => ({
   x: Float64Array.from(pairs, ([x]) => x),
@@ -25,6 +25,19 @@ describe('the points', () => {
     expect(pointsOf(reading, { x: 'gear', y: 'up' }, [0.2, 0.7])).toEqual(points([[2, 30]]));
   });
 
+  it('can be only those while another value is high enough', () => {
+    const when = { series: 'gear', above: 1 };
+    expect(pointsOf(reading, { x: 'across', y: 'up' }, null, when)).toEqual(
+      points([
+        [3, 30],
+        [4, 40],
+      ]),
+    );
+    expect(
+      pointsOf(reading, { x: 'across', y: 'up' }, null, { series: 'other', above: 1 }).x,
+    ).toHaveLength(0);
+  });
+
   it('are none when one of the values was not recorded', () => {
     expect(pointsOf(reading, { x: 'across', y: 'other' }, null).x).toHaveLength(0);
   });
@@ -48,6 +61,11 @@ describe('the scale', () => {
     expect(rangeOf({ range: 'centred' }, [Float64Array.of(0)])).toEqual([-1, 1]);
     expect(rangeOf({}, [new Float64Array()])).toBeNull();
   });
+});
+
+it('a scale can be made longer for a line, and keeps its middle', () => {
+  expect(including([-1, 1], [0.5, Number.NaN, 1.25])).toEqual([-1.25, 1.25]);
+  expect(including([-1, 1], [0.5])).toEqual([-1, 1]);
 });
 
 describe('the line of the middle', () => {
@@ -80,6 +98,15 @@ describe('the line of the reach', () => {
     for (const [x, y] of line) {
       expect(Math.hypot(x, y)).toBeCloseTo(1.5);
     }
+  });
+
+  it('is not pulled in by driving a long time without using the grip, or by standing still', () => {
+    const still = Array.from({ length: 500 }, () => [0, 0] as const);
+    const calm = Array.from({ length: 5000 }, () => [0.1, 0] as const);
+    const hard = Array.from({ length: 8 }, () => [1, 0] as const);
+
+    expect(reachLine(points([...still, ...calm, ...hard]))[0]).toEqual([1, 0]);
+    expect(reachLine(points(still))[0]![0]).toBeNaN();
   });
 
   it('is broken in a direction that was never tried', () => {
