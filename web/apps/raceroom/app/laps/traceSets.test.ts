@@ -145,17 +145,23 @@ describe('what is read', () => {
 });
 
 describe('how fast something changes', () => {
-  const time = [0, 0.02, 0.04, 0.06, 1, 1.02];
+  it('is measured over the samples around, and not known at the edges of a hole', () => {
+    // So short a hole that a line would be drawn across it.
+    const time = [0, 0.02, 0.04, 0.06, 0.21, 0.23, 0.25];
 
-  it('is measured over the samples around, and never across a gap', () => {
-    expect([...slope([0, 2, 4, 6, 60, 61], time, 0)]).toEqual([
+    expect([...slope([0, 2, 4, 6, 60, 61, 62], time, 0)]).toEqual([
       100,
       100,
       expect.closeTo(100),
-      expect.closeTo(100),
+      Number.NaN,
+      Number.NaN,
       expect.closeTo(50),
       expect.closeTo(50),
     ]);
+  });
+
+  it('is known when there are ten samples a second', () => {
+    expect([...slope([0, 1, 2], [32, 32.1, 32.2], 0)].some(Number.isNaN)).toBe(false);
   });
 
   it('is not known of one sample alone, or when the clock stands still', () => {

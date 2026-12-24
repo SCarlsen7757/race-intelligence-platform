@@ -302,6 +302,19 @@ describe('comparing the laps of a stored session', () => {
     expect(from.sort()).toEqual([HERE, THERE]);
   });
 
+  it('does not call anything missing when the other session could not be loaded', async () => {
+    const requests = serve({ [HERE]: SESSION });
+    await renderApp(`/sessions/${HERE}?refSession=${THERE}&traces=tyres`);
+
+    expect(
+      await screen.findByText('The session of the reference could not be loaded.'),
+    ).toBeDefined();
+    await waitFor(() => expect(requests.some((url) => url.includes('tyrePressureFl'))).toBe(true));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.queryByText(/^Not recorded/)).toBeNull();
+    expect(traces()).toContain('Pressure FL');
+  });
+
   it('does not call anything missing before it has seen both laps', async () => {
     serve(
       { [HERE]: SESSION, [THERE]: { ...SESSION, channels: () => ({ tyrePressureFl: 180 }) } },

@@ -1,4 +1,4 @@
-import { elapsedAt, lapCurve, valueAt } from '../lap/lapCurve';
+import { elapsedAt, lapCurve, valueAt, type LapCurve } from '../lap/lapCurve';
 import type { StoredLapSamples } from '../history/contracts';
 import type { LapColumns, LapTrace, TraceReader } from './simLaps';
 import type { Track } from './track';
@@ -25,8 +25,19 @@ export function lapEdges(lap: StoredLapSamples): {
   };
 }
 
-/** This close to the line, as a share of the lap, the lap was recorded all the way to it. */
-const AT_LINE = 0.005;
+/**
+ * Whether the car, going on as fast as between two points of the curve, gets from the edge of the
+ * recording to the line in so short a time that nothing is missing.
+ */
+function reachesLine(
+  curve: LapCurve,
+  [from, to]: readonly [number, number],
+  left: number,
+): boolean {
+  const { fraction, elapsed, maxGapSeconds } = curve;
+  const share = fraction[to]! - fraction[from]!;
+  return left * (elapsed[to]! - elapsed[from]!) <= maxGapSeconds * share;
+}
 
 /**
  * Reads one lap at every place of the track. Null when it has no positions to go by.
@@ -60,11 +71,14 @@ export function lapTrace(
 
   const complete = curve.duration !== null;
   const first = curve.fraction[0]!;
-  const last = curve.fraction[curve.fraction.length - 1]!;
-  // The nearest sample to the line is a fraction of a metre away, so it stands for the line itself.
+  const end = curve.fraction.length - 1;
+  const last = curve.fraction[end]!;
+  const fromLine = curve.started || (untimed && reachesLine(curve, [0, 1], first));
+  const toLine = complete || (untimed && reachesLine(curve, [end - 1, end], 1 - last));
+  // The nearest sample to the line is so close that it stands for the line itself.
   const known = (at: number): number => {
-    const from = curve.started || (untimed && first < AT_LINE) ? Math.max(at, first) : at;
-    return complete || (untimed && last > 1 - AT_LINE) ? Math.min(from, last) : from;
+    const from = fromLine ? Math.max(at, first) : at;
+    return toLine ? Math.min(from, last) : from;
   };
   const read = (series: Readonly<Record<string, ArrayLike<number>>>, step: boolean) =>
     Object.entries(series).map(([name, values]) => {
