@@ -151,8 +151,8 @@ export interface Moments {
   readonly seconds: number;
 }
 
-/** With more time than this between two samples, something is missing there. */
-const LONGEST_STEP_SECONDS = 0.25;
+/** With more time than this between two samples, something is missing there. 0.56 - 0.31 is a little over 0.25. */
+const LONGEST_STEP_SECONDS = 0.25 + 1e-6;
 
 /**
  * How long each sample lasts. A clock can stand still for a few samples, when the simulator sends more often

@@ -180,7 +180,7 @@ describe('marked moments', () => {
     expect(holed.stretches).toHaveLength(2);
     expect(holed.seconds).toBeCloseTo(0.2);
 
-    const whole = of([0.01, 0.12, 0.36, 0.46]);
+    const whole = of([0.2, 0.31, 0.56, 0.66]);
     expect(whole.stretches).toHaveLength(1);
     expect(whole.seconds).toBeCloseTo(0.45);
   });
