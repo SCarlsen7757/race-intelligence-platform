@@ -53,6 +53,29 @@ public sealed class MapLapTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task A_few_samples_from_the_lap_beside_it_do_not_make_a_lap_whole()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        await using var db = fixture.CreateContext();
+        var id = await DriveAsync(db, null, true, from: 0.06f, (1, 80, true));
+        await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(id,
+            [.. Enumerable.Range(0, 3).Select(i => Reading(id, 1, 1000 + i, 0.001f * i, hasPositions: true))]);
+
+        (await FindAsync(db, id)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_lap_that_is_too_long_to_be_read_is_not_used()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        await using var db = fixture.CreateContext();
+        var id = await DriveAsync(db, null, true, (1, 90, true));
+
+        (await FindAsync(db, id, mostSamples: Samples)).ShouldBe(new DrivenLap(id, 1));
+        (await FindAsync(db, id, mostSamples: Samples - 1)).ShouldBeNull();
+    }
+
+    [Fact]
     public async Task A_session_without_a_known_layout_only_has_its_own_laps()
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
@@ -66,8 +89,19 @@ public sealed class MapLapTests(PostgresFixture fixture)
         (await FindAsync(db, Guid.NewGuid())).ShouldBeNull();
     }
 
-    private static Task<DrivenLap?> FindAsync(RaceRoomDbContext db, Guid id) =>
-        new CircuitRepository(db).FindLapWithPositionsAsync(id, TestContext.Current.CancellationToken);
+    /// <summary>Of a whole lap.</summary>
+    private const int Samples = 200;
+
+    private static Task<DrivenLap?> FindAsync(RaceRoomDbContext db, Guid id, int mostSamples = Samples) =>
+        new CircuitRepository(db).FindLapWithPositionsAsync(id, mostSamples, TestContext.Current.CancellationToken);
+
+    private static RaceRoomReading Reading(Guid id, int lap, int sequence, float place, bool hasPositions) =>
+        new(SampleFactory.TelemetrySample(id, sequence) with
+        {
+            LapNumber = lap,
+            TrackPositionFraction = place,
+            WorldPositionX = hasPositions ? 12 : null,
+        });
 
     private static async Task<Guid> LayoutAsync(RaceRoomDbContext db)
     {
@@ -102,14 +136,9 @@ public sealed class MapLapTests(PostgresFixture fixture)
         }));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var places = Enumerable.Range(0, 40).Select(i => (i + 0.5f) / 40).Where(place => place >= from).ToArray();
+        var places = Enumerable.Range(0, Samples).Select(i => (i + 0.5f) / Samples).Where(place => place >= from).ToArray();
         var samples = laps.SelectMany(lap => places.Select((place, i) =>
-            new RaceRoomReading(SampleFactory.TelemetrySample(id, lap.Number * places.Length + i) with
-            {
-                LapNumber = lap.Number,
-                TrackPositionFraction = place,
-                WorldPositionX = hasPositions ? 12 : null,
-            })));
+            Reading(id, lap.Number, lap.Number * places.Length + i, place, hasPositions)));
         await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(id, [.. samples]);
         return id;
     }

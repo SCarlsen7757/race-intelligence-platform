@@ -469,6 +469,11 @@ describe('comparing the laps of a stored session', () => {
       for (const next of [0.15, 0.2, 0.25]) {
         fireEvent.pointerMove(map, at(next));
       }
+      // Another finger changes nothing.
+      const second = { ...at(0.6), button: 0, pointerId: 2 };
+      fireEvent.pointerDown(map, second);
+      fireEvent.pointerMove(map, second);
+      fireEvent.pointerUp(map, second);
       // Over to the other side is not further along the lap.
       fireEvent.pointerMove(map, at(0.75));
       await act(async () => fireEvent.pointerUp(map, at(0.75)));

@@ -45,9 +45,14 @@ export function placedIn(
   );
   const middle = ([from, to]: readonly [number, number]) => (from + to) / 2;
 
+  // A place without one of them is not known at all.
+  const isKnown = (at: number) => !Number.isNaN(x[at]! + y[at]!);
+
   return {
-    x: x.map((value) => width / 2 + (value - middle(across)) * scale),
-    y: y.map((value) => height / 2 - (value - middle(up)) * scale),
+    x: x.map((value, at) =>
+      isKnown(at) ? width / 2 + (value - middle(across)) * scale : Number.NaN,
+    ),
+    y: y.map((value, at) => (isKnown(at) ? height / 2 - (value - middle(up)) * scale : Number.NaN)),
   };
 }
 
@@ -65,6 +70,10 @@ export function shapeOf({ x, y }: Outline): number | null {
 /** The place in a line that goes round and round. */
 const wrapped = (at: number, end: number) => ((at % end) + end) % end;
 
+/** The place on the lap of one that can be past the line. */
+export const onLap = (at: number, end: number): number =>
+  at >= 0 && at <= end ? at : wrapped(at, end);
+
 /**
  * The place on the track that is closest to a point, and how far it is from it. Null when none is known.
  * A part can go on over the line, and then its places are below zero or past the end.
@@ -76,7 +85,7 @@ export function closestTo(
 ): { readonly at: number; readonly distance: number } | null {
   let closest: { at: number; distance: number } | null = null;
   for (let at = from; at <= to; at++) {
-    const place = wrapped(at, x.length - 1);
+    const place = onLap(at, x.length - 1);
     const distance = Math.hypot(x[place]! - left, y[place]! - top);
     if (distance < (closest?.distance ?? Infinity)) {
       closest = { at, distance };
@@ -85,10 +94,6 @@ export function closestTo(
 
   return closest;
 }
-
-/** The place on the lap of one that can be past the line. */
-export const onLap = (at: number, end: number): number =>
-  at >= 0 && at <= end ? at : wrapped(at, end);
 
 /**
  * What is marked from one place to another, where the second can be past the line. A part cannot go
@@ -203,7 +208,9 @@ export function strokesOfRows(
     const [low, high] = valuesOf(sim, key, lap) ?? [0, 0];
 
     return strokesOf(values.length - 1, (at) => {
-      const share = high === low ? 1 : (values[at]! - low) / (high - low);
+      const value = values[at]!;
+      // The same all the way, but still only where it was recorded.
+      const share = high === low && !Number.isNaN(value) ? 1 : (value - low) / (high - low);
       // A foot that rests on a pedal rounds to nothing.
       const shade = Math.round(share * SHADES) / SHADES;
       if (Number.isNaN(shade) || (row.fill === true && shade <= 0)) {
