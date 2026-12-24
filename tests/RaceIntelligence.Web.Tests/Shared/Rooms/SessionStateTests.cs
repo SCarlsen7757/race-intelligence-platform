@@ -182,6 +182,49 @@ public sealed class SessionStateTests
         window.Unit.ShouldBe(PitWindowUnitView.Laps);
     }
 
+    /// <summary>Only a car that has yet to stop is told whether the window is open.</summary>
+    [Theory]
+    [InlineData(PitWindowStatus.Closed, PitWindowStatusView.Closed)]
+    [InlineData(PitWindowStatus.Open, PitWindowStatusView.Open)]
+    [InlineData(PitWindowStatus.Stopped, PitWindowStatusView.Open)]
+    [InlineData(PitWindowStatus.Completed, PitWindowStatusView.Unknown)]
+    public void A_car_that_has_made_its_stop_does_not_hide_the_window_from_the_others(
+        PitWindowStatus other, PitWindowStatusView expected)
+    {
+        var (hub, room, stopped, sessionId) = Room();
+        var waiting = LiveDtoFactory.Identity();
+        hub.AnnounceRoom(waiting);
+        var viewer = hub.AddViewer(room.RoomId);
+
+        // Long enough apart that the room takes its timing from each of them in turn.
+        for (int i = 0; i < 6; i++)
+        {
+            var (from, status) = i % 2 == 0 ? (waiting, other) : (stopped, PitWindowStatus.Completed);
+            hub.Time.Advance(TimeSpan.FromSeconds(1));
+            hub.Rooms.ApplyStandings(from.ClientId, LiveDtoFactory.StandingsFrameWithWindow(sessionId, status));
+            room.SessionState().PitWindow.ShouldNotBeNull().Status.ShouldBe(expected);
+        }
+
+        SessionStatesFor(viewer).ShouldHaveSingleItem();
+    }
+
+    /// <summary>The driver who has yet to stop is in a menu, and the window may have closed since.</summary>
+    [Fact]
+    public void An_old_view_of_the_window_is_not_used()
+    {
+        var (hub, room, stopped, sessionId) = Room();
+        var paused = LiveDtoFactory.Identity();
+        hub.AnnounceRoom(paused);
+        hub.Rooms.ApplyStandings(
+            paused.ClientId, LiveDtoFactory.StandingsFrameWithWindow(sessionId, PitWindowStatus.Open));
+
+        hub.Time.Advance(LiveRoom.StandingsFreshFor + TimeSpan.FromSeconds(1));
+        hub.Rooms.ApplyStandings(
+            stopped.ClientId, LiveDtoFactory.StandingsFrameWithWindow(sessionId, PitWindowStatus.Completed));
+
+        room.SessionState().PitWindow.ShouldNotBeNull().Status.ShouldBe(PitWindowStatusView.Unknown);
+    }
+
     /// <summary>
     /// The case a change-only broadcast cannot serve on its own: the window opened ten minutes
     /// before this viewer arrived, so there is no change left for them to be told about.

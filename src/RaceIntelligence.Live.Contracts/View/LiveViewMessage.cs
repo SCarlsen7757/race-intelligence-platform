@@ -215,27 +215,22 @@ public sealed record PitWindowState(
     int? End,
     PitWindowUnitView Unit);
 
-/// <summary>Whether a session's pit window is accepting stops. Mirrors <see cref="RaceIntelligence.Core.Sessions.PitWindowStatus"/>.</summary>
+/// <summary>
+/// Whether a session's pit window is accepting stops. Unlike
+/// <see cref="RaceIntelligence.Core.Sessions.PitWindowStatus"/> it says nothing about any car: whether one has
+/// made its stop is in <see cref="TowerRow.PitStopStatus"/>.
+/// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter<PitWindowStatusView>))]
 public enum PitWindowStatusView
 {
-    /// <summary>The simulator does not report a pit window for this session.</summary>
-    Unavailable,
-
-    /// <summary>This session has no mandatory pit window.</summary>
-    Disabled,
+    /// <summary>There is a window, but every collector's car has made its stop, and then the simulator no longer says.</summary>
+    Unknown,
 
     /// <summary>A window exists but is not currently open — either not yet, or no longer.</summary>
     Closed,
 
     /// <summary>The window is open and a stop taken now counts.</summary>
     Open,
-
-    /// <summary>The local car is stopped in its box during the window.</summary>
-    Stopped,
-
-    /// <summary>The local car has served its mandatory stop.</summary>
-    Completed,
 }
 
 /// <summary>What a pit window's bounds are measured in. Mirrors <see cref="RaceIntelligence.Core.Sessions.PitWindowUnit"/>.</summary>

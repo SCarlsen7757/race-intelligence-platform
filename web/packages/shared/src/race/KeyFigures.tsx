@@ -5,7 +5,7 @@ import { useSim } from '../sim/sim';
 import { Figure } from './Figure';
 import { formatPitWindow } from './formatPitWindow';
 import { useRaceSession } from './session';
-import { closing, levelOn } from './standings';
+import { closing, hasServed, levelOn } from './standings';
 
 /** The numbers an engineer reads out, always in the same places. */
 export function KeyFigures() {
@@ -45,7 +45,10 @@ export function KeyFigures() {
 export function Warnings() {
   const { Warnings: SimWarnings } = useSim().race;
   const { state, driver, telemetry } = useRaceSession();
-  const pitWindow = formatPitWindow(state?.pitWindow ?? null);
+  const pitWindow = formatPitWindow(
+    state?.pitWindow ?? null,
+    driver !== undefined && hasServed(driver.row),
+  );
 
   return (
     <>

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { PitWindowState } from '../live/contracts';
 import { formatPitWindow } from './formatPitWindow';
 
-const said = (more: Partial<PitWindowState> = {}) =>
-  formatPitWindow({ status: 'Open', start: 12, end: 20, unit: 'Laps', ...more });
+const said = (more: Partial<PitWindowState> = {}, served = false) =>
+  formatPitWindow({ status: 'Open', start: 12, end: 20, unit: 'Laps', ...more }, served);
 
 describe('the pit window', () => {
   it('is said in the unit of the session', () => {
@@ -13,18 +13,21 @@ describe('the pit window', () => {
     );
   });
 
-  it('is still open while the car stands in its box', () => {
-    expect(said({ status: 'Stopped' })).toBe('Pit window open, lap 12 to lap 20');
-  });
+  it.each(['Unknown', 'Closed', 'Open'] as const)(
+    'is over for a car that has stopped (%s)',
+    (status) => {
+      expect(said({ status }, true)).toBe('Mandatory stop served');
+    },
+  );
 
-  it('is over when the stop is made', () => {
-    expect(said({ status: 'Completed' })).toBe('Mandatory stop served');
+  it('is not said to be open or closed when nobody knows', () => {
+    expect(said({ status: 'Unknown' })).toBe('Pit window, lap 12 to lap 20');
+    expect(said({ status: 'Unknown', unit: 'Unknown' })).toBeNull();
   });
 
   it('is not there without a mandatory stop', () => {
-    expect(formatPitWindow(null)).toBeNull();
-    expect(said({ status: 'Unavailable' })).toBeNull();
-    expect(said({ status: 'Disabled' })).toBeNull();
+    expect(formatPitWindow(null, false)).toBeNull();
+    expect(formatPitWindow(null, true)).toBeNull();
   });
 
   it('has no number that could be laps or minutes', () => {
