@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { elapsedAt, lapCurve, lapDelta, lapGrid, valueAt } from './lapCurve';
+import {
+  elapsedAt,
+  lapCurve,
+  lapGrid,
+  placesOn,
+  readPlaces,
+  valueAt,
+  type LapCurve,
+} from './lapCurve';
 
 const STEP = 1 / 62;
 
@@ -99,8 +107,10 @@ describe('lapCurve', () => {
   });
 });
 
-describe('lapDelta', () => {
+describe('two laps against each other', () => {
   const grid = lapGrid(1001);
+  const lapDelta = (lap: LapCurve, reference: LapCurve, at: Float64Array) =>
+    at.map((place) => elapsedAt(lap, place) - elapsedAt(reference, place));
   const build = (timeAt: (fraction: number) => number, startsAt: number) =>
     lapCurve(drive(timeAt, startsAt))!;
 
@@ -142,4 +152,46 @@ describe('valueAt', () => {
     expect(valueAt(lap, [3, 4, 5], 0.25, true)).toBe(3);
     expect(valueAt(lap, [3, 4, 5], 1)).toBe(5);
   });
+});
+
+describe('a whole grid at once', () => {
+  /** The same numbers in every run. */
+  const random = (seed: number) => () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+
+  it.each(Array.from({ length: 20 }, (_, seed) => seed + 1))(
+    'is read as each place by itself would be (%i)',
+    (seed) => {
+      const next = random(seed);
+      const samples = { time: [] as number[], fraction: [] as (number | null)[] };
+      const values: number[] = [];
+      let time = 0;
+      let at = next() * 0.2;
+      while (at < 1.05) {
+        // With pauses longer than is allowed, places that repeat, and places that are missing.
+        time += next() < 0.05 ? 0.4 : 0.05;
+        at += next() < 0.1 ? 0 : next() * 0.02;
+        samples.time.push(time);
+        samples.fraction.push(next() < 0.05 ? null : at > 1 ? at - 1 : at);
+        values.push(next() < 0.1 ? Number.NaN : next() * 100);
+      }
+
+      const curve = lapCurve(samples)!;
+      const points = Array.from(curve.sample, (sample) => values[sample]!);
+      // Sizes at which places fall on samples too, and one that is finer than the samples.
+      for (const grid of [lapGrid(11), lapGrid(2001), curve.fraction]) {
+        const [from, to] = seed % 2 === 0 ? [-Infinity, Infinity] : [curve.fraction[0]!, 0.9];
+        const places = placesOn(curve, grid, from, to);
+        for (const step of [false, true]) {
+          expect(readPlaces(places, curve, values, step)).toEqual(
+            Float32Array.from(grid, (place) =>
+              valueAt(curve, points, Math.min(Math.max(place, from), to), step),
+            ),
+          );
+        }
+      }
+    },
+  );
 });

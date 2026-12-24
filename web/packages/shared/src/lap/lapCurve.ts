@@ -189,6 +189,79 @@ export function valueAt(
   return values[i]! + share * (values[i + 1]! - values[i]!);
 }
 
+/** Where each place of a grid is between the points of a curve. */
+export interface GridPlaces {
+  /** The last point at or before the place, or -1 where nothing is known. */
+  readonly point: Int32Array;
+  /** How far on from there to the next point, from 0 up to 1. */
+  readonly share: Float64Array;
+}
+
+/**
+ * Finds all of a grid at once, so that every channel of the lap can be read without searching again.
+ *
+ * Places outside `from` and `to` are read there instead. The grid has to go upwards.
+ */
+export function placesOn(
+  curve: LapCurve,
+  grid: Float64Array,
+  from = -Infinity,
+  to = Infinity,
+): GridPlaces {
+  const { fraction, elapsed, maxGapSeconds } = curve;
+  const end = fraction.length - 1;
+  const point = new Int32Array(grid.length);
+  const share = new Float64Array(grid.length);
+
+  let i = -1;
+  for (let place = 0; place < grid.length; place++) {
+    const at = Math.min(Math.max(grid[place]!, from), to);
+    while (i < end && fraction[i + 1]! <= at) {
+      i++;
+    }
+
+    if (i >= 0 && fraction[i] === at) {
+      point[place] = i;
+    } else if (i < 0 || i === end || elapsed[i + 1]! - elapsed[i]! > maxGapSeconds) {
+      point[place] = -1;
+    } else {
+      point[place] = i;
+      share[place] = (at - fraction[i]!) / (fraction[i + 1]! - fraction[i]!);
+    }
+  }
+
+  return { point, share };
+}
+
+/**
+ * Reads `values`, one per sample that the curve was made from, at those places. The same as
+ * {@link valueAt} for each of them.
+ */
+export function readPlaces(
+  { point, share }: GridPlaces,
+  { sample }: LapCurve,
+  values: ArrayLike<number>,
+  step: boolean,
+): Float32Array {
+  const read = new Float32Array(point.length);
+  for (let place = 0; place < read.length; place++) {
+    const at = point[place]!;
+    if (at < 0) {
+      read[place] = Number.NaN;
+      continue;
+    }
+
+    const value = values[sample[at]!]!;
+    // On the point itself, the next one may be unknown.
+    read[place] =
+      step || share[place] === 0
+        ? value
+        : value + share[place]! * (values[sample[at + 1]!]! - value);
+  }
+
+  return read;
+}
+
 /** Seconds since the start line at any point of the lap. Exact at the line itself, when it is known. */
 export function elapsedAt(curve: LapCurve, fraction: number): number {
   // Between the line and the nearest sample, the line is the other end.
@@ -222,9 +295,4 @@ export function elapsedAt(curve: LapCurve, fraction: number): number {
 /** Evenly spaced points round a lap, both ends included. */
 export function lapGrid(points: number): Float64Array {
   return Float64Array.from({ length: points }, (_, i) => i / (points - 1));
-}
-
-/** Seconds that `lap` is behind `reference` at each point. NaN where either is unknown. */
-export function lapDelta(lap: LapCurve, reference: LapCurve, grid: Float64Array): Float64Array {
-  return Float64Array.from(grid, (at) => elapsedAt(lap, at) - elapsedAt(reference, at));
 }
