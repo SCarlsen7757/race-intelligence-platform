@@ -22,7 +22,7 @@ internal static class GetTimingEndpoint
 
         var time = new SessionTime();
         var cars = new Dictionary<int, CarLaps>();
-        await foreach (var moment in timing.ReadMomentsAsync(id, ct).ConfigureAwait(false))
+        await foreach (var moment in timing.ReadMomentsAsync(id).WithCancellation(ct).ConfigureAwait(false))
         {
             time.MoveTo(moment.CapturedAtUtc, moment.SimulationTime);
             if (!cars.TryGetValue(moment.Car.EntryNumber, out var car))

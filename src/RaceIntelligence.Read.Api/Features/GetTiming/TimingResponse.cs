@@ -6,6 +6,7 @@ namespace RaceIntelligence.Read.Api.Features.GetTiming;
 /// <param name="IsLocal">Whether this is the car that the session's telemetry comes from.</param>
 /// <param name="Position">The last that was reported.</param>
 /// <param name="GridPosition">Null when the car was not seen before the end of its first lap.</param>
+/// <param name="CompletedLaps">Also those from before the recording began, which are not in <paramref name="Laps"/>.</param>
 /// <param name="Laps">Those that were completed while the session was recorded, in order.</param>
 public sealed record CarTiming(
     int EntryNumber,
@@ -17,6 +18,7 @@ public sealed record CarTiming(
     int? Position,
     int? PositionInClass,
     int? GridPosition,
+    int? CompletedLaps,
     DriverFinishStatus FinishStatus,
     IReadOnlyList<LapTiming> Laps,
     IReadOnlyList<PitVisit> PitVisits);

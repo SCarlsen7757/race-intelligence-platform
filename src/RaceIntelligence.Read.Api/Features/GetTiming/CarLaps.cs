@@ -42,7 +42,12 @@ internal sealed class CarLaps
             FollowPits(at, car);
         }
 
-        _last = car with { Position = car.Position ?? _last?.Position, PositionInClass = car.PositionInClass ?? _last?.PositionInClass };
+        _last = car with
+        {
+            Position = car.Position ?? _last?.Position,
+            PositionInClass = car.PositionInClass ?? _last?.PositionInClass,
+            FinishStatus = car.FinishStatus is DriverFinishStatus.Unavailable && _last is not null ? _last.FinishStatus : car.FinishStatus,
+        };
         _lastAt = at;
     }
 
@@ -56,6 +61,7 @@ internal sealed class CarLaps
         _last?.Position,
         _last?.PositionInClass,
         _gridPosition,
+        _completed,
         _last?.FinishStatus ?? DriverFinishStatus.Unavailable,
         _laps,
         _pitVisits);
@@ -94,8 +100,8 @@ internal sealed class CarLaps
             car.Position,
             car.PreviousLapTimeMs,
             car.PreviousSectorTimesMs,
-            // The flag is about the lap in progress, so this one's is from just before it ended.
-            _last?.CurrentLapValid));
+            // The flag is about the lap in progress, so this one's is from before it ended.
+            _last?.CompletedLaps == completed - 1 ? _last.CurrentLapValid : null));
         _completed = completed;
     }
 
@@ -115,7 +121,8 @@ internal sealed class CarLaps
 
         if (_last.TrackPositionFraction is { } before && car.TrackPositionFraction is { } after && before > 0.5 && after < 0.5)
         {
-            return _lastAt + (1 - before) / (1 - before + after) * (at - _lastAt);
+            var driven = 1 - before + after;
+            return driven > 0 ? _lastAt + (1 - before) / driven * (at - _lastAt) : _lastAt;
         }
 
         return _laps.LastOrDefault()?.CrossedAt + car.PreviousLapTimeMs / 1000;

@@ -30,6 +30,7 @@ function car(
     displayName: `Driver ${'ABCDEFGH'[entryNumber]}`,
     finishStatus: 1,
     position: entryNumber,
+    completedLaps: seconds.length,
     laps,
     pitVisits: [],
     ...rest,
@@ -120,6 +121,20 @@ describe('a driver', () => {
       // It drove through the pits on lap 8, which is no new stint.
       { from: 6, to: 9, paceMs: 88_000 },
     ]);
+  });
+
+  it('has done the laps from before the recording, and has a stint from where it began', () => {
+    const before = car(1, [90, 91, 92]);
+    const late: CarTiming = { ...before, laps: before.laps.slice(1) };
+    const out = car(2, [], { finishStatus: 2, completedLaps: 8 });
+    const [report, retired, other] = raceReport(
+      [car(3, [90], { finishStatus: 2 }), out, late],
+      true,
+    );
+
+    expect(report!.stints).toEqual([{ from: 2, to: 3, paceMs: 91_500 }]);
+    expect(retired).toMatchObject({ entryNumber: 2, lapsDone: 8, stints: [] });
+    expect(other!.entryNumber).toBe(3);
   });
 
   it('has no stint after a stop that it did not come back from', () => {

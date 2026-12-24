@@ -19,7 +19,7 @@ export interface Stint {
 export interface CarReport extends CarTiming {
   readonly key: string;
   readonly finished: boolean;
-  /** The number of its last lap. */
+  /** Also those from before the recording began. */
   readonly lapsDone: number;
   /** Of the valid laps. */
   readonly bestLapMs: number | null;
@@ -36,6 +36,7 @@ export const ownTiming = (name: string, laps: readonly StoredLap[]): CarTiming =
   isLocal: true,
   displayName: name,
   finishStatus: -1,
+  completedLaps: laps.at(-1)?.lapNumber ?? 0,
   laps: laps.map(({ lapNumber, lapTimeMs, isValid }) => ({
     lapNumber,
     isValid,
@@ -56,7 +57,7 @@ function report(car: CarTiming): CarReport {
     ...car,
     key: String(car.entryNumber),
     finished: car.finishStatus === FINISHED,
-    lapsDone: car.laps.at(-1)?.lapNumber ?? 0,
+    lapsDone: car.completedLaps ?? 0,
     bestLapMs: least(...valid.map(({ lapTimeMs }) => lapTimeMs)),
     bestSectors,
     possibleMs: together(bestSectors),
@@ -65,6 +66,8 @@ function report(car: CarTiming): CarReport {
 }
 
 function stints({ laps, pitVisits }: CarTiming): readonly Stint[] {
+  // Whether it stopped before the recording began is not known.
+  const first = laps[0]?.lapNumber ?? 1;
   const last = laps.at(-1)?.lapNumber ?? 0;
   const ends = pitVisits
     .filter(({ stopped, inLap }) => stopped && inLap < last)
@@ -72,7 +75,7 @@ function stints({ laps, pitVisits }: CarTiming): readonly Stint[] {
   const inPits = pitVisits.flatMap(({ inLap, outLap }) => [inLap, outLap]);
 
   return [...ends, last].flatMap((to, i) => {
-    const from = i === 0 ? 1 : ends[i - 1]! + 1;
+    const from = i === 0 ? first : ends[i - 1]! + 1;
     const paces = laps.flatMap(({ lapNumber, lapTimeMs }) =>
       lapTimeMs !== undefined &&
       lapNumber >= Math.max(from, 2) &&

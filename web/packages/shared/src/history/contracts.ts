@@ -71,6 +71,8 @@ export interface CarTiming {
   readonly positionInClass?: number;
   /** Absent when the car was not seen before the end of its first lap. */
   readonly gridPosition?: number;
+  /** Also those from before the recording began, which are not in `laps`. */
+  readonly completedLaps?: number;
   /** `DriverFinishStatus`, as on a row of the live timing. */
   readonly finishStatus: number;
   /** Those that were completed while the session was recorded, in order. */

@@ -95,6 +95,44 @@ public sealed class CarLapsTests
         car.Laps.Select(lap => lap.LapTimeMs).ShouldBe([null, null, 90_006]);
     }
 
+    [Fact]
+    public void Whether_a_lap_was_valid_is_not_known_from_an_earlier_one()
+    {
+        var car = After((0, On(3) with { CurrentLapValid = false }), (300, On(6, 0.1f)));
+
+        car.Laps[^1].IsValid.ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_car_that_completes_no_lap_has_still_done_those_from_before()
+    {
+        var car = After((0, On(9)), (10, On(9, 50)));
+
+        car.Laps.ShouldBeEmpty();
+        car.CompletedLaps.ShouldBe(8);
+    }
+
+    [Fact]
+    public void A_car_that_finished_still_has_when_its_status_goes_away()
+    {
+        var car = After(
+            (0, On(5)),
+            (0.5, On(6, 0.1f) with { FinishStatus = DriverFinishStatus.Finished }),
+            (1, On(6) with { FinishStatus = DriverFinishStatus.Unavailable }));
+
+        car.FinishStatus.ShouldBe(DriverFinishStatus.Finished);
+    }
+
+    [Fact]
+    public void A_car_that_stands_on_the_line_crossed_it_when_it_was_first_there()
+    {
+        var car = After(
+            (10, On(1, place: 1)),
+            (10.5, On(2, place: 0) with { CurrentLapTimeMs = null }));
+
+        car.Laps[0].CrossedAt.ShouldBe(10);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(0.5)]

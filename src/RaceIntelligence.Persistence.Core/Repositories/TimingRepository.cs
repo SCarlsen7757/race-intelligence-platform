@@ -61,7 +61,7 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
-    public IAsyncEnumerable<TimingMoment> ReadMomentsAsync(Guid sessionId, CancellationToken ct = default) =>
+    public IAsyncEnumerable<TimingMoment> ReadMomentsAsync(Guid sessionId) =>
         Of<TimingSnapshot>(sessionId)
             .SelectMany(snapshot => snapshot.Cars, (snapshot, car) => new { snapshot, car })
             .OrderBy(row => row.snapshot.SnapshotNumber)

@@ -8,8 +8,14 @@ export function LapSectors() {
   const { timing, driver } = useStoredRace();
   const { laps, bestLapMs, bestSectors, possibleMs, pitVisits } = driver;
   const numbers = Array.from({ length: timing ? SECTOR_COUNT : 0 }, (_, i) => i);
-  const pit = (lap: number) =>
-    pitVisits.find(({ inLap, outLap }) => lap === inLap || lap === outLap);
+  const inPits = (lap: number) =>
+    pitVisits.flatMap(({ inLap, outLap, seconds, stopped }) =>
+      lap === inLap
+        ? [`${stopped ? 'In' : 'Drove through'}, ${Math.round(seconds)} s`]
+        : lap === outLap
+          ? ['Out']
+          : [],
+    );
 
   return (
     <table className="lap-sectors">
@@ -39,7 +45,6 @@ export function LapSectors() {
         {laps.map(({ lapNumber, lapTimeMs, sectorMs, position, isValid }) => {
           const sectors = toPerSector(sectorMs);
           const valid = isValid !== false;
-          const visit = pit(lapNumber);
 
           return (
             <tr key={lapNumber} data-invalid={!valid}>
@@ -57,15 +62,7 @@ export function LapSectors() {
               ))}
               {timing && <td>{position}</td>}
               <td className="lap-sectors__note">
-                {[
-                  !valid && 'Not valid',
-                  visit !== undefined &&
-                    (visit.inLap === lapNumber
-                      ? `${visit.stopped ? 'In' : 'Drove through'}, ${Math.round(visit.seconds)} s`
-                      : 'Out'),
-                ]
-                  .filter(Boolean)
-                  .join(', ')}
+                {[...(valid ? [] : ['Not valid']), ...inPits(lapNumber)].join(', ')}
               </td>
             </tr>
           );

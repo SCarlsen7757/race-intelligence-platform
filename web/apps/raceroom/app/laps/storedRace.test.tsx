@@ -19,6 +19,7 @@ const car = (
   finishStatus: 1,
   position: entryNumber,
   gridPosition: 3 - entryNumber,
+  completedLaps: seconds.length,
   pitVisits: [],
   laps: seconds.map((time, i) => ({
     lapNumber: i + 1,
@@ -35,7 +36,10 @@ const FIELD = [
   car(1, 'Ada Ash', [91, 90, 89.5]),
   car(2, 'Ben Blue', [92, 91, 90], {
     isLocal: true,
-    pitVisits: [{ inLap: 1, outLap: 2, seconds: 24.5, stopped: true }],
+    pitVisits: [
+      { inLap: 1, outLap: 2, seconds: 24.5, stopped: true },
+      { inLap: 2, outLap: 2, seconds: 12, stopped: false },
+    ],
   }),
 ];
 
@@ -90,7 +94,7 @@ describe('a stored race', () => {
     ]);
     expect(rowsOf('Stints')).toEqual([
       ['Ada Ash', '3 laps 1:29.750', ''],
-      ['Ben Blue', '1 laps2 laps 1:30.000', '25 s'],
+      ['Ben Blue', '1 laps2 laps 1:30.000', '37 s'],
     ]);
     expect(screen.getByLabelText<HTMLSelectElement>('Driver').value).toBe('2');
   });
@@ -109,7 +113,12 @@ describe('a stored race', () => {
       '',
       '',
     ]);
-    expect(rowsOf('Laps and sectors')[1]!.at(-1)).toBe('In, 25 s');
+    expect(rowsOf('Laps and sectors').map((row) => row.at(-1))).toEqual([
+      '',
+      'In, 25 s',
+      'Out, Drove through, 12 s',
+      '',
+    ]);
 
     fireEvent.click(chart('Best sectors').getByText('Ada Ash'));
     await vi.waitFor(() => expect(rowsOf('Laps and sectors')[0]![1]).toBe('1:29.500'));
