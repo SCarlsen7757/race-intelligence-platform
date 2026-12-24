@@ -1,111 +1,145 @@
-import { formatLapTime, NOT_REPORTED } from '../format/format';
+import { formatLapTime, formatSigned, NOT_REPORTED } from '../format/format';
+import { BEST_TOLERANCE_MS } from '../format/sectors';
+import type { TowerRow } from '../live/contracts';
 import { useSim } from '../sim/sim';
 import { formatPitWindow } from '../tower/PitWindowBanner';
 import { Figure } from './Figure';
-import type { RaceState } from './RaceTracker';
 import { useRaceSession } from './session';
-import { closing, type Standing } from './standings';
+import { closing } from './standings';
 
 /** The numbers an engineer reads out, always in the same places. */
 export function KeyFigures() {
+  const { driver, isRace, lapsToGo } = useRaceSession();
+  const { Figures } = useSim().race;
+
   return (
     <>
-      <Warnings />
-      <Figures />
+      <ul className="race__warnings" role="status">
+        <Warnings />
+      </ul>
+      {driver === undefined ? (
+        <p className="race__state">Not in the timing</p>
+      ) : (
+        <dl className="figures">
+          <Position />
+          {isRace ? (
+            <>
+              <Gap to="ahead" />
+              <Gap to="behind" />
+              <LapsLeft />
+            </>
+          ) : (
+            <>
+              <BestLap />
+              <LastLap />
+            </>
+          )}
+          <Figures driverKey={driver.row.driverKey} lapsToGo={lapsToGo} />
+        </dl>
+      )}
     </>
   );
 }
 
-/** Only what is out of the ordinary, so most of the time there is nothing. */
-function Warnings() {
+/** List items for only what is out of the ordinary, so most of the time there are none. */
+export function Warnings() {
   const { Warnings: SimWarnings } = useSim().race;
   const { state, driver, telemetry } = useRaceSession();
   const pitWindow = formatPitWindow(state?.pitWindow ?? null);
 
   return (
-    <ul className="race__warnings" role="status">
+    <>
       {pitWindow !== null && <li>{pitWindow}</li>}
       {(driver?.row.penaltyCount ?? 0) > 0 && <li>Penalty</li>}
       {telemetry && driver !== undefined && <SimWarnings driverKey={driver.row.driverKey} />}
-    </ul>
+    </>
   );
 }
 
-function Figures() {
-  const { standings, race, driver, classes, lapsToGo: toGo, end, isRace } = useRaceSession();
-  const { Figures: SimFigures } = useSim().race;
-  if (driver === undefined) {
-    return <p className="race__state">Not in the timing</p>;
-  }
-
-  const { row } = driver;
-  const at = standings.indexOf(driver);
+export function Position() {
+  const { standings, driver, classes } = useRaceSession();
   const field = [
     // One car alone can be anywhere: an old session was stored without the others.
     standings.length > 1 ? `of ${standings.length}` : null,
-    classes.size > 0 && row.positionInClass != null ? `${row.positionInClass} in class` : null,
+    classes.size > 0 && driver?.row.positionInClass != null
+      ? `${driver.row.positionInClass} in class`
+      : null,
   ].filter((part) => part !== null);
 
   return (
-    <dl className="figures">
-      <Figure name="Position" detail={field.join(', ')}>
-        {row.position ?? NOT_REPORTED}
-      </Figure>
-      {isRace ? (
-        <>
-          <Gap name="Car ahead" race={race} driver={driver} other={standings[at - 1]} of={driver} />
-          <Gap
-            name="Car behind"
-            race={race}
-            driver={driver}
-            other={standings[at + 1]}
-            of={standings[at + 1]}
-          />
-          <Figure
-            name="Laps left"
-            detail={
-              toGo === null || end === null
-                ? undefined
-                : 'laps' in end
-                  ? `of ${end.laps}`
-                  : 'estimate'
-            }
-          >
-            {toGo === null ? NOT_REPORTED : Math.ceil(toGo)}
-          </Figure>
-        </>
-      ) : (
-        <>
-          <Figure name="Best lap">{formatLapTime(row.bestLapMs)}</Figure>
-          <Figure name="Last lap">{formatLapTime(row.previousLapMs)}</Figure>
-        </>
-      )}
-      <SimFigures driverKey={row.driverKey} lapsToGo={toGo} />
-    </dl>
+    <Figure name="Position" detail={driver && field.join(', ')}>
+      {driver?.row.position ?? NOT_REPORTED}
+    </Figure>
+  );
+}
+
+export function LapsLeft() {
+  const { lapsToGo, end } = useRaceSession();
+
+  return (
+    <Figure
+      name="Laps left"
+      detail={
+        lapsToGo === null || end === null
+          ? undefined
+          : 'laps' in end
+            ? `of ${end.laps}`
+            : 'estimate'
+      }
+    >
+      {lapsToGo === null ? NOT_REPORTED : Math.ceil(lapsToGo)}
+    </Figure>
+  );
+}
+
+export function BestLap() {
+  return <Figure name="Best lap">{formatLapTime(useRaceSession().driver?.row.bestLapMs)}</Figure>;
+}
+
+/** A lap that did not count is not the best one, however fast it was. */
+function againstBest({ bestLapMs: best, previousLapMs: last, previousLapValid }: TowerRow) {
+  if (last == null || last < 0) {
+    return null;
+  }
+  if (previousLapValid === false) {
+    return 'not valid';
+  }
+  if (best == null || best < 0) {
+    return null;
+  }
+
+  const behind = last - best;
+  return Math.abs(behind) <= BEST_TOLERANCE_MS
+    ? 'the best one'
+    : behind > 0
+      ? `${formatSigned(behind / 1000, 3)} s on the best`
+      : null;
+}
+
+export function LastLap() {
+  const { row } = useRaceSession().driver ?? {};
+  const last = row?.previousLapMs;
+
+  return (
+    <Figure name="Last lap" detail={row && againstBest(row)}>
+      {formatLapTime(last)}
+    </Figure>
   );
 }
 
 /** Less than this in a lap is no change. */
 const SAME = 0.05;
 
-function Gap({
-  name,
-  race,
-  driver,
-  other,
-  of,
-}: {
-  name: string;
-  race: RaceState;
-  driver: Standing;
-  other: Standing | undefined;
-  /** The one of the two that is behind, and so has the interval. */
-  of: Standing | undefined;
-}) {
-  if (other === undefined || other.car === null) {
+/** The seconds to the next car. The one of the two that is behind has the interval. */
+export function Gap({ to }: { to: 'ahead' | 'behind' }) {
+  const { standings, race, driver } = useRaceSession();
+  const name = to === 'ahead' ? 'Car ahead' : 'Car behind';
+  const other = driver && standings[standings.indexOf(driver) + (to === 'ahead' ? -1 : 1)];
+  if (driver === undefined || other === undefined || other.car === null) {
     return <Figure name={name}>{NOT_REPORTED}</Figure>;
   }
 
+  const { interval } = to === 'ahead' ? driver : other;
   const closer = closing(race, driver.row.driverKey, other.row.driverKey);
 
   return (
@@ -123,7 +157,7 @@ function Gap({
         </>
       }
     >
-      {of?.interval == null ? NOT_REPORTED : of.interval.toFixed(1)}
+      {interval == null ? NOT_REPORTED : interval.toFixed(1)}
     </Figure>
   );
 }

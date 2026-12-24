@@ -83,6 +83,8 @@ chart.
 - **Nothing moves by accident.** Without Edit there are no handles and no buttons on the charts.
 - **Every change is saved at once, and can be undone.** What cannot be saved is said out loud and stays in the
   window.
+- **The pit board is read from across the room.** Its numbers grow with their pane, and a name and its number stay
+  where they are whatever is below them.
 - **A chart fits its pane and not the window.** It says the least size it can be read in, and a line cannot be
   moved past that. When the window is too small for all of them, the panes scroll.
 - Charts along the lap have the same margins, so they line up when one is below the other.

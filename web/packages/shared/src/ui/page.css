@@ -86,8 +86,32 @@
 }
 
 @media (width < 760px) {
+  /* All of the ways out in one row, so that the page itself begins further up. */
   .page__header {
+    gap: 8px;
     margin: 0 12px;
+  }
+
+  .page__end {
+    display: contents;
+  }
+
+  .page__header > .button,
+  .page__end > .button {
+    padding-inline: 11px;
+  }
+
+  .page__title,
+  .page__details {
+    order: 1;
+  }
+
+  .page__title {
+    width: 100%;
+  }
+
+  .page__end > :not(.button) {
+    order: 2;
   }
 
   .page__main {

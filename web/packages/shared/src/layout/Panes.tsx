@@ -293,6 +293,9 @@ function ChartFrame({ pane }: { pane: ChartPane }) {
   );
 }
 
+/** On a phone there is room for two of these beside each other. */
+const NARROW = 150;
+
 /** One chart in the room it has, or why there is none. */
 export function ChartBody({
   chart: id,
@@ -308,7 +311,11 @@ export function ChartBody({
   const missing = chart === undefined ? 'This version has no such chart' : chart.missing;
 
   return (
-    <div className="pane__chart" inert={still}>
+    <div
+      className="pane__chart"
+      data-narrow={chart !== undefined && chart.least.width <= NARROW}
+      inert={still}
+    >
       {chart === undefined || missing !== null ? (
         <p className="pane__missing">
           <b>{chart?.name ?? id}</b> {missing}

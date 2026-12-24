@@ -255,13 +255,23 @@
 /* Below each other, for a narrow window. Every chart is as high as it likes. */
 .layout[data-stacked='true'] {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-content: flex-start;
   gap: 14px;
 }
 
-.layout[data-stacked='true'] .pane__chart {
-  flex: none;
+.layout[data-stacked='true'] > * {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.layout[data-stacked='true'] > .pane__chart {
   padding: 0;
+}
+
+/* Two beside each other, also when one of them has nothing to show, so that the others stay in place. */
+.layout[data-stacked='true'] > .pane__chart[data-narrow='true'] {
+  flex: 1 1 40%;
 }
 
 .layout__switch {
@@ -354,5 +364,6 @@
 
   .tabs a {
     min-height: var(--control);
+    padding-inline: 10px;
   }
 }

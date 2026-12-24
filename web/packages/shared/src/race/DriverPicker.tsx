@@ -21,7 +21,7 @@ export function DriverPicker({
 
   return (
     <label className="driver-picker">
-      Driver
+      <span>Driver</span>
       <select value={selected} onChange={(event) => onSelect(event.target.value)}>
         {!rows.some(({ driverKey }) => driverKey === selected) && (
           <option value={selected}>No longer here</option>
