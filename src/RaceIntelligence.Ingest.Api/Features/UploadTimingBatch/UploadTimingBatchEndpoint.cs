@@ -34,7 +34,8 @@ internal static class UploadTimingBatchEndpoint
             return BatchBody.Missing(missing);
         }
 
-        var stored = await writer.WriteAsync(id, batch.Entries, batch.Snapshots, ct).ConfigureAwait(false);
+        var timing = new TimingBatch(batch.Entries, batch.Snapshots, batch.Laps, batch.PitVisits);
+        var stored = await writer.WriteAsync(id, timing, ct).ConfigureAwait(false);
         return Results.Ok(new { stored });
     }
 
@@ -46,12 +47,15 @@ internal static class UploadTimingBatchEndpoint
             return "an entry or a snapshot";
         }
 
-        var known = batch.Entries.Select(entry => entry.EntryNumber).ToHashSet();
-        foreach (var car in batch.Snapshots.SelectMany(snapshot => snapshot.Cars))
+        var known = batch.Entries.Select(entry => (int?)entry.EntryNumber).ToHashSet();
+        var named = batch.Snapshots.SelectMany(snapshot => snapshot.Cars).Select(car => car?.EntryNumber)
+            .Concat(batch.Laps.Select(lap => lap?.EntryNumber))
+            .Concat(batch.PitVisits.Select(visit => visit?.EntryNumber));
+        foreach (var number in named)
         {
-            if (car is null || !known.Contains(car.EntryNumber))
+            if (!known.Contains(number))
             {
-                return $"entry {car?.EntryNumber}";
+                return $"entry {number}";
             }
         }
 

@@ -6,7 +6,10 @@ using RaceIntelligence.Ingest.Contracts.Telemetry;
 
 namespace RaceIntelligence.Collector.Plugins.Ingest;
 
-/// <summary>Picks which standings of one session to store, and leaves the account ids out of them.</summary>
+/// <summary>
+/// Picks which standings of one session to store, and leaves the account ids out of them. The laps are worked
+/// out from all of them.
+/// </summary>
 internal sealed class TimingRecorder(SessionInfo session)
 {
     internal static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(500);
@@ -14,57 +17,101 @@ internal sealed class TimingRecorder(SessionInfo session)
     // Snapshots do not come exactly on time, and one that is a little early must not be skipped.
     private const double MinSeconds = 0.45;
 
-    private readonly Dictionary<object, TimingEntry> _entries = [];
+    /// <summary>In the entries of the driver whose computer this is, whatever the game calls them.</summary>
+    private static readonly object OwnCar = new();
+
+    private readonly Dictionary<object, int> _numbers = new() { [OwnCar] = SessionEntry.Own };
+    private readonly Dictionary<int, CarLaps> _cars = [];
+    private readonly List<TimedLap> _laps = [];
+    private readonly List<PitVisit> _visits = [];
+    private readonly SessionTime _time = new();
+    private DateTimeOffset? _start;
     private double? _last;
     private int _next;
-    private SessionStandings? _skipped;
+    private TimingSnapshot? _skipped;
 
     public static TimingBatchRequest ToRequest(Guid recordingId, IReadOnlyCollection<SessionTiming> timing) => new(
         SchemaVersion.Current,
         recordingId,
-        [.. timing.SelectMany(part => part.Entries).DistinctBy(entry => entry.EntryNumber)],
-        [.. timing.Select(part => part.Snapshot)]);
+        // The last that is known of each.
+        [.. timing.SelectMany(part => part.Entries).Reverse().DistinctBy(entry => entry.EntryNumber).OrderBy(entry => entry.EntryNumber)],
+        [.. timing.Select(part => part.Snapshot)],
+        [.. timing.SelectMany(part => part.Laps)],
+        [.. timing.SelectMany(part => part.PitVisits)]);
 
-    /// <summary>Null when it is too soon after the last one.</summary>
+    /// <summary>Null when it is too soon after the last one. A lap that has ended then comes with the next.</summary>
     public SessionTiming? Add(SessionStandings standings)
     {
+        var snapshot = Follow(standings);
+
         // The game's own time, so that a paused game stores nothing.
         var at = Finite(standings.SimulationTime) ?? standings.CapturedAtUtc.ToUnixTimeMilliseconds() / 1000.0;
         if (_last is { } last && at >= last && at - last < MinSeconds)
         {
-            _skipped = standings;
+            _skipped = snapshot;
             return null;
         }
 
         _last = at;
-        return ToTiming(standings);
+        return ToTiming(snapshot);
     }
 
     /// <summary>The last standings, if they were skipped. They have the result of the session.</summary>
-    public SessionTiming? Finish() => _skipped is { } standings ? ToTiming(standings) : null;
+    public SessionTiming? Finish() => _skipped is { } snapshot ? ToTiming(snapshot) : null;
 
-    private SessionTiming ToTiming(SessionStandings standings)
+    /// <summary>For a timing that could not be sent. A lap is only worked out once, so it then goes with the next.</summary>
+    public void PutBack(SessionTiming timing)
+    {
+        _laps.InsertRange(0, timing.Laps);
+        _visits.InsertRange(0, timing.PitVisits);
+    }
+
+    private SessionTiming ToTiming(TimingSnapshot snapshot)
     {
         _skipped = null;
-        var entries = new List<TimingEntry>(standings.Drivers.Count);
+        var named = snapshot.Cars.Select(car => car.EntryNumber)
+            .Concat(_laps.Select(lap => lap.EntryNumber))
+            .Concat(_visits.Select(visit => visit.EntryNumber))
+            .Distinct();
+        var timing = new SessionTiming(
+            session.RecordingId,
+            [.. named.Select(number => _cars[number].Entry)],
+            snapshot with { SnapshotNumber = _next++ },
+            [.. _laps],
+            [.. _visits]);
+        _laps.Clear();
+        _visits.Clear();
+        return timing;
+    }
+
+    /// <summary>Works out what happened since the last standings. The snapshot gets its number when it is stored.</summary>
+    private TimingSnapshot Follow(SessionStandings standings)
+    {
+        _start ??= standings.CapturedAtUtc;
+        _time.MoveTo(standings.CapturedAtUtc, Finite(standings.SimulationTime));
         var cars = new List<TimingCar>(standings.Drivers.Count);
         var seen = new HashSet<int>(standings.Drivers.Count);
         foreach (var driver in standings.Drivers)
         {
-            var entry = EntryFor(driver, standings.LocalSimDriverId ?? session.SimDriverId);
-            if (!seen.Add(entry.EntryNumber))
+            var number = NumberOf(driver, standings.LocalSimDriverId ?? session.SimDriverId);
+            if (!seen.Add(number))
             {
                 // Two cars that nothing tells apart. Storing both would fail for the whole field.
                 continue;
             }
 
-            entries.Add(entry);
-            cars.Add(ToCar(entry.EntryNumber, driver));
+            if (!_cars.TryGetValue(number, out var car))
+            {
+                _cars[number] = car = new CarLaps(number, _start.Value, _laps, _visits);
+            }
+
+            car.Add(_time.Seconds, standings.CapturedAtUtc, driver);
+            cars.Add(ToCar(number, driver));
         }
 
-        return new SessionTiming(session.RecordingId, entries, new TimingSnapshot
+        return new TimingSnapshot
         {
-            SnapshotNumber = _next++,
+            SnapshotNumber = -1,
             CapturedAtUtc = standings.CapturedAtUtc,
             SimulationTime = Finite(standings.SimulationTime),
             SecondsRemaining = Finite(standings.SecondsRemaining),
@@ -78,33 +125,26 @@ internal sealed class TimingRecorder(SessionInfo session)
             SectorStarts = [.. standings.Sectors.Select(sector => sector.Start)],
             SectorYellows = [.. standings.Sectors.Select(sector => sector.Yellow)],
             Cars = cars,
-        });
+        };
     }
 
-    private TimingEntry EntryFor(DriverStanding driver, string? localDriverId)
+    private int NumberOf(DriverStanding driver, string? localDriverId)
     {
+        var own = driver.SimDriverId is not null && localDriverId is not null
+            ? driver.SimDriverId == localDriverId
+            : driver.SlotId is not null && driver.SlotId == session.SimSlotId;
+
         // A slot is given to somebody else when its driver leaves. An account id is not, but only
         // exists online.
-        object key = driver.SimDriverId is { } id
-            ? (id, driver.SimCarId)
+        object key = own ? OwnCar
+            : driver.SimDriverId is { } id ? (id, driver.SimCarId)
             : (driver.SlotId, driver.DisplayName, driver.SimCarId);
-        if (!_entries.TryGetValue(key, out var entry))
+        if (!_numbers.TryGetValue(key, out var number))
         {
-            _entries[key] = entry = new TimingEntry
-            {
-                EntryNumber = _entries.Count,
-                IsLocal = driver.SimDriverId is not null && localDriverId is not null
-                    ? driver.SimDriverId == localDriverId
-                    : driver.SlotId is not null && driver.SlotId == session.SimSlotId,
-                DisplayName = driver.DisplayName,
-                CarNumber = driver.CarNumber,
-                SimCarId = driver.SimCarId,
-                SimCarClassId = driver.SimCarClassId,
-                SimManufacturerId = driver.SimManufacturerId,
-            };
+            _numbers[key] = number = _numbers.Count;
         }
 
-        return entry;
+        return number;
     }
 
     private static TimingCar ToCar(int entryNumber, DriverStanding driver) => new()
@@ -115,15 +155,11 @@ internal sealed class TimingRecorder(SessionInfo session)
         CompletedLaps = driver.CompletedLaps,
         TrackPositionFraction = driver.TrackPositionFraction,
         Sector = driver.Sector,
-        CurrentLapTimeMs = ToMs(driver.CurrentLapTime),
-        PreviousLapTimeMs = ToMs(driver.PreviousLapTime),
-        BestLapTimeMs = ToMs(driver.BestLapTime),
+        CurrentLapTimeMs = driver.CurrentLapTime.ToMs(),
         CurrentLapValid = driver.CurrentLapValid,
-        CurrentSectorTimesMs = [.. driver.CurrentSectorTimes.Select(ToMs)],
-        PreviousSectorTimesMs = [.. driver.PreviousSectorTimes.Select(ToMs)],
-        BestSectorTimesMs = [.. driver.BestSectorTimes.Select(ToMs)],
-        GapToCarAheadMs = ToMs(driver.GapToCarAhead),
-        GapToCarBehindMs = ToMs(driver.GapToCarBehind),
+        CurrentSectorTimesMs = driver.CurrentSectorTimes.ToMs(),
+        GapToCarAheadMs = driver.GapToCarAhead.ToMs(),
+        GapToCarBehindMs = driver.GapToCarBehind.ToMs(),
         InPitLane = driver.InPitLane,
         PitLaneState = driver.PitLaneState,
         PitStopStatus = driver.PitStopStatus,
@@ -134,6 +170,4 @@ internal sealed class TimingRecorder(SessionInfo session)
 
     // A clock that is not a number can be stored, but not be sent on as JSON.
     private static double? Finite(double? value) => value is { } number && double.IsFinite(number) ? number : null;
-
-    private static float? ToMs(TimeSpan? time) => (float?)time?.TotalMilliseconds;
 }

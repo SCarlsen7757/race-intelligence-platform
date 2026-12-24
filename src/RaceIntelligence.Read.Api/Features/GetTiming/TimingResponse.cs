@@ -1,4 +1,5 @@
 using RaceIntelligence.Core.Sessions;
+using RaceIntelligence.Core.Storage;
 
 namespace RaceIntelligence.Read.Api.Features.GetTiming;
 
@@ -21,7 +22,28 @@ public sealed record CarTiming(
     int? CompletedLaps,
     DriverFinishStatus FinishStatus,
     IReadOnlyList<LapTiming> Laps,
-    IReadOnlyList<PitVisit> PitVisits);
+    IReadOnlyList<PitVisitTiming> PitVisits)
+{
+    /// <param name="car">What is stored of it.</param>
+    /// <param name="start">When the timing began.</param>
+    internal static CarTiming From(TimedCar car, DateTimeOffset? start) => new(
+        car.Entry.EntryNumber,
+        car.HasTelemetry,
+        car.Entry.DisplayName,
+        car.Entry.CarNumber,
+        car.Entry.SimCarId,
+        car.Entry.SimCarClassId,
+        car.Entry.Position,
+        car.Entry.PositionInClass,
+        car.Entry.GridPosition,
+        car.Entry.CompletedLaps,
+        car.Entry.FinishStatus,
+        [
+            .. car.Laps.Select(lap => new LapTiming(
+                lap.LapNumber, (lap.CrossedAtUtc - start)?.TotalSeconds, lap.Position, lap.LapTimeMs, lap.SectorTimesMs, lap.IsValid)),
+        ],
+        [.. car.PitVisits.Select(visit => new PitVisitTiming(visit.InLap, visit.OutLap, visit.Seconds, visit.Stopped))]);
+}
 
 /// <summary>One completed lap. What was not seen of it is null.</summary>
 /// <param name="CrossedAt">When it ended, in seconds since the timing began.</param>
@@ -40,4 +62,4 @@ public sealed record LapTiming(
 /// <param name="OutLap">The lap it went out on.</param>
 /// <param name="Seconds">How long it was in the pit lane.</param>
 /// <param name="Stopped">Whether it stood still.</param>
-public sealed record PitVisit(int InLap, int OutLap, double Seconds, bool Stopped);
+public sealed record PitVisitTiming(int InLap, int OutLap, double Seconds, bool Stopped);

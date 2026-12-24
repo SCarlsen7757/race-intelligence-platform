@@ -96,14 +96,14 @@ public sealed class TimingRecorderTests
         int[] Numbers(double at, params DriverStanding[] drivers) =>
             [.. recorder.Add(Standings(at, drivers))!.Snapshot.Cars.Select(car => car.EntryNumber)];
 
-        Numbers(1, Driver("Anna", 1), Driver("Bo", 2)).ShouldBe([0, 1]);
-        Numbers(2, Driver("Bo", 2), Driver("Anna", 1)).ShouldBe([1, 0]);
-        Numbers(3, Driver("Anna", 1), Driver("Carl", 2)).ShouldBe([0, 2]);
+        Numbers(1, Driver("Anna", 1), Driver("Bo", 2)).ShouldBe([1, 2]);
+        Numbers(2, Driver("Bo", 2), Driver("Anna", 1)).ShouldBe([2, 1]);
+        Numbers(3, Driver("Anna", 1), Driver("Carl", 2)).ShouldBe([1, 3]);
 
         // Online, somebody who comes back is the same driver, whatever slot they get.
-        Numbers(4, Driver("Dina", 4, "account-4")).ShouldBe([3]);
-        Numbers(5, Driver("Dina", 5, "account-4")).ShouldBe([3]);
-        Numbers(6, Driver("Dina", 5, "account-4") with { SimCarId = "car-2" }).ShouldBe([4]);
+        Numbers(4, Driver("Dina", 4, "account-4")).ShouldBe([4]);
+        Numbers(5, Driver("Dina", 5, "account-4")).ShouldBe([4]);
+        Numbers(6, Driver("Dina", 5, "account-4") with { SimCarId = "car-2" }).ShouldBe([5]);
     }
 
     [Theory]
@@ -111,9 +111,50 @@ public sealed class TimingRecorderTests
     [InlineData("somebody-else", 7, false)]
     [InlineData(null, 7, true)]
     [InlineData(null, 1, false)]
-    public void The_car_the_telemetry_comes_from_is_marked(string? account, int slot, bool local) =>
-        new TimingRecorder(Session).Add(Standings(1, Driver("Anna", slot, account)))!
-            .Entries.ShouldHaveSingleItem().IsLocal.ShouldBe(local);
+    public void The_car_the_telemetry_comes_from_has_a_number_that_the_server_knows(string? account, int slot, bool own) =>
+        (new TimingRecorder(Session).Add(Standings(1, Driver("Anna", slot, account)))!
+            .Entries.ShouldHaveSingleItem().EntryNumber == SessionEntry.Own).ShouldBe(own);
+
+    [Fact]
+    public void A_lap_that_ends_between_two_that_are_stored_comes_with_the_next()
+    {
+        var recorder = new TimingRecorder(Session);
+        DriverStanding Anna(int laps) => Driver("Anna", 1) with
+        {
+            CompletedLaps = laps,
+            CurrentLapTime = TimeSpan.FromSeconds(0.05),
+            PreviousLapTime = TimeSpan.FromSeconds(90 + laps),
+            InPitLane = false,
+        };
+
+        recorder.Add(Standings(100, Anna(4)))!.Laps.ShouldBeEmpty();
+        recorder.Add(Standings(100.1, Anna(5))).ShouldBeNull();
+        // Gone again, and the lap still needs to say whose it is.
+        recorder.Add(Standings(100.2)).ShouldBeNull();
+        var timing = recorder.Add(Standings(100.5))!;
+
+        timing.Snapshot.Cars.ShouldBeEmpty();
+        timing.Entries.ShouldHaveSingleItem().CompletedLaps.ShouldBe(5);
+        var lap = timing.Laps.ShouldHaveSingleItem();
+        (lap.EntryNumber, lap.LapNumber, lap.LapTimeMs).ShouldBe((1, 5, 95_000));
+        lap.CrossedAtUtc!.Value.ShouldBe(Start.AddSeconds(100.05), TimeSpan.FromMilliseconds(1));
+
+        // The queue was full.
+        recorder.PutBack(timing);
+        recorder.Add(Standings(101))!.Laps.ShouldBe([lap]);
+        recorder.Add(Standings(101.5))!.Laps.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_request_has_the_last_that_is_known_of_everybody()
+    {
+        var recorder = new TimingRecorder(Session);
+        SessionTiming At(double seconds, int position) =>
+            recorder.Add(Standings(seconds, Driver("Anna", 1) with { Position = position }, Driver("Me", 7)))!;
+
+        TimingRecorder.ToRequest(Session.RecordingId, [At(1, 9), At(2, 8)])
+            .Entries.Select(entry => (entry.EntryNumber, entry.Position)).ShouldBe([(0, null), (1, 8)]);
+    }
 
     [Fact]
     public void No_account_id_leaves_this_computer()
@@ -125,7 +166,7 @@ public sealed class TimingRecorderTests
             })!;
 
         var body = MessagePackSerializer.ConvertToJson(MessagePackSerializer.Serialize(
-            new TimingBatchRequest(SchemaVersion.Current, Session.RecordingId, timing.Entries, [timing.Snapshot]),
+            TimingRecorder.ToRequest(Session.RecordingId, [timing]),
             TelemetryMessagePackOptions.Default));
 
         body.ShouldContain("Anna");
@@ -133,12 +174,18 @@ public sealed class TimingRecorderTests
         body.ShouldNotContain(Session.SimDriverId!);
     }
 
-    /// <summary>A new field in the standings must be stored, or added to the two that are left out.</summary>
+    /// <summary>A new field in the standings must be stored, or added to those that are left out.</summary>
     [Fact]
     public void Everything_else_about_a_car_is_stored()
     {
-        string[] leftOut = [nameof(DriverStanding.SimDriverId), nameof(DriverStanding.SlotId)];
-        var stored = typeof(TimingCar).GetProperties().Concat(typeof(TimingEntry).GetProperties())
+        string[] leftOut =
+        [
+            nameof(DriverStanding.SimDriverId), nameof(DriverStanding.SlotId),
+            // These are in the laps.
+            nameof(DriverStanding.PreviousLapTime), nameof(DriverStanding.PreviousSectorTimes),
+            nameof(DriverStanding.BestLapTime), nameof(DriverStanding.BestSectorTimes),
+        ];
+        var stored = typeof(TimingCar).GetProperties().Concat(typeof(SessionEntry).GetProperties())
             .Select(property => property.Name)
             .ToHashSet();
 
@@ -188,15 +235,21 @@ public sealed class TimingRecorderTests
             Sectors = [new TrackSector { Start = 0, Yellow = false }, new TrackSector { Yellow = true }],
         })!;
 
-        timing.Entries.ShouldHaveSingleItem().ShouldBe(new TimingEntry
+        timing.Entries.ShouldHaveSingleItem().ShouldBeEquivalentTo(new SessionEntry
         {
-            EntryNumber = 0,
-            IsLocal = false,
+            EntryNumber = 1,
             DisplayName = "Anna",
             CarNumber = 1,
             SimCarId = "car-1",
             SimCarClassId = "class-1",
             SimManufacturerId = "maker-1",
+            LastSeenAtUtc = Start.AddSeconds(12.5),
+            Position = 2,
+            PositionInClass = 3,
+            CompletedLaps = 4,
+            FinishStatus = DriverFinishStatus.DidNotFinish,
+            EarlierBestLapTimeMs = 3001.5f,
+            EarlierBestSectorTimesMs = [null, 7003.5f],
         });
         timing.Snapshot.ShouldBeEquivalentTo(new TimingSnapshot
         {
@@ -217,19 +270,15 @@ public sealed class TimingRecorderTests
             [
                 new TimingCar
                 {
-                    EntryNumber = 0,
+                    EntryNumber = 1,
                     Position = 2,
                     PositionInClass = 3,
                     CompletedLaps = 4,
                     TrackPositionFraction = 0.5f,
                     Sector = 6,
                     CurrentLapTimeMs = 1000.5f,
-                    PreviousLapTimeMs = 2001,
-                    BestLapTimeMs = 3001.5f,
                     CurrentLapValid = true,
                     CurrentSectorTimesMs = [4002, null],
-                    PreviousSectorTimesMs = [5002.5f, 6003],
-                    BestSectorTimesMs = [null, 7003.5f],
                     GapToCarAheadMs = 8004,
                     GapToCarBehindMs = 9004.5f,
                     InPitLane = false,
@@ -270,6 +319,6 @@ public sealed class TimingRecorderTests
         })!;
 
         timing.Entries.Select(entry => entry.DisplayName).ShouldBe(["Guest", "Anna"]);
-        timing.Snapshot.Cars.Select(car => car.EntryNumber).ShouldBe([0, 1]);
+        timing.Snapshot.Cars.Select(car => car.EntryNumber).ShouldBe([1, 2]);
     }
 }

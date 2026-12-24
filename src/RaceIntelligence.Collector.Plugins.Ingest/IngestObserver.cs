@@ -99,9 +99,9 @@ public sealed class IngestObserver<TSample>(ITelemetryBuffer<TSample> buffer, IL
 
     private void Write(SessionTiming? timing, CancellationToken ct)
     {
-        if (timing is not null)
+        if (timing is not null && !buffer.TryWrite(timing, ct))
         {
-            buffer.TryWrite(timing, ct);
+            _timing?.PutBack(timing);
         }
     }
 

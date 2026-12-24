@@ -9,8 +9,14 @@ namespace RaceIntelligence.Collector.Abstractions.Buffering;
 public union ArchiveItem<TSample>(SessionInfo, LapInfo, TSample, SessionTiming, SessionEnded)
     where TSample : class, ITelemetrySample;
 
-/// <summary>The timing of the whole field at one moment, and who the cars in it are.</summary>
-public sealed record SessionTiming(Guid RecordingId, IReadOnlyList<TimingEntry> Entries, TimingSnapshot Snapshot);
+/// <summary>The timing of the whole field at one moment, and what has ended since the one before.</summary>
+/// <param name="Entries">Everyone that the others name.</param>
+public sealed record SessionTiming(
+    Guid RecordingId,
+    IReadOnlyList<SessionEntry> Entries,
+    TimingSnapshot Snapshot,
+    IReadOnlyList<TimedLap> Laps,
+    IReadOnlyList<PitVisit> PitVisits);
 
 /// <summary>
 /// A local queue that sits between an <see cref="ITelemetrySource{TSample}"/> (or the collector consuming

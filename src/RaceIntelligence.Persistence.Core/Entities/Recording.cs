@@ -26,6 +26,9 @@ public sealed class Recording
 
     public Session? Session { get; set; }
 
+    /// <summary>The car that its telemetry comes from, as <see cref="RaceIntelligence.Core.Storage.SessionEntry.EntryNumber"/>.</summary>
+    public int EntryNumber { get; set; }
+
     /// <summary>The exact game build / telemetry API version / connector version that produced this recording.</summary>
     public Guid GameVersionId { get; set; }
 

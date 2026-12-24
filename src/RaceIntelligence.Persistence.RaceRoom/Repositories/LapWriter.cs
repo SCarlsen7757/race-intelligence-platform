@@ -20,13 +20,15 @@ public sealed class LapWriter(RaceRoomDbContext db) : ILapWriter
             return new InvalidDetails(ex.Message);
         }
 
-        // The analysis engine owns quality_score. Neither insert nor update supplies it.
+        // The analysis engine owns quality_score, and the timing of all cars the position, the sectors and when
+        // the lap ended. A time that only the timing has is kept.
         var affected = await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO laps (recording_id, lap_number, lap_time, fuel_used, is_valid)
-            SELECT id, {lap.LapNumber}, {lap.LapTime}::interval, {details?.FuelUsed}::real, {lap.IsValid}
+            INSERT INTO laps (session_id, entry_number, lap_number, recording_id, lap_time, sector_times_ms, fuel_used, is_valid)
+            SELECT session_id, entry_number, {lap.LapNumber}, id, {lap.LapTime}::interval, ARRAY[]::real[], {details?.FuelUsed}::real, {lap.IsValid}
             FROM recordings WHERE id = {lap.RecordingId}
-            ON CONFLICT (recording_id, lap_number) DO UPDATE SET
-                lap_time = EXCLUDED.lap_time, fuel_used = EXCLUDED.fuel_used, is_valid = EXCLUDED.is_valid
+            ON CONFLICT (session_id, entry_number, lap_number) DO UPDATE SET
+                recording_id = EXCLUDED.recording_id, lap_time = coalesce(EXCLUDED.lap_time, laps.lap_time),
+                fuel_used = EXCLUDED.fuel_used, is_valid = EXCLUDED.is_valid
             """, ct).ConfigureAwait(false);
 
         return affected == 0 ? new LapRecordingMissing() : new LapRecorded();

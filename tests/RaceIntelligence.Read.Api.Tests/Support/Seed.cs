@@ -54,12 +54,19 @@ internal sealed class Seed(ReadAppFixture fixture)
 
     /// <summary>
     /// Adds what a second driver recorded of a session, and returns the id of that recording. It is not the id of
-    /// the session, so this is what shows when one of the two is used for the other.
+    /// the session, so this is what shows when one of the two is used for the other. Its car is entry 1.
     /// </summary>
     public async Task<Guid> JoinAsync(Guid sessionId, DateTimeOffset? startedAt = null, string? playerName = null)
     {
         var id = await SessionAsync(startedAt, playerName);
-        await fixture.ExecuteAsync("UPDATE recordings SET session_id = $1 WHERE id = $2", sessionId, id);
+        await fixture.ExecuteAsync(
+            """
+            INSERT INTO session_entries (session_id, entry_number, display_name, pit_visit_count, finish_status, earlier_best_sector_times_ms)
+            SELECT $1, 1, display_name, pit_visit_count, finish_status, earlier_best_sector_times_ms
+            FROM session_entries WHERE session_id = $2
+            """, sessionId, id);
+        await fixture.ExecuteAsync("UPDATE recordings SET session_id = $1, entry_number = 1 WHERE id = $2", sessionId, id);
+        await fixture.ExecuteAsync("DELETE FROM session_entries WHERE session_id = $1", id);
         await fixture.ExecuteAsync("DELETE FROM sessions WHERE id = $1", id);
         return id;
     }
@@ -120,10 +127,15 @@ internal sealed class Seed(ReadAppFixture fixture)
     }
 
     /// <summary>Uploads the timing of a session, as a collector does.</summary>
-    public async Task TimingAsync(Guid recordingId, IReadOnlyList<TimingEntry> entries, IReadOnlyList<TimingSnapshot> snapshots) =>
+    public async Task TimingAsync(
+        Guid recordingId,
+        IReadOnlyList<SessionEntry> entries,
+        IReadOnlyList<TimingSnapshot> snapshots,
+        IReadOnlyList<TimedLap>? laps = null,
+        IReadOnlyList<PitVisit>? visits = null) =>
         await PostBatchAsync(
             $"/api/v1/recordings/{recordingId}/timing:batch",
-            new TimingBatchRequest(RaceIntelligence.Ingest.Contracts.SchemaVersion.Current, recordingId, entries, snapshots));
+            new TimingBatchRequest(RaceIntelligence.Ingest.Contracts.SchemaVersion.Current, recordingId, entries, snapshots, laps ?? [], visits ?? []));
 
     private async Task PostBatchAsync<T>(string path, T batch)
     {

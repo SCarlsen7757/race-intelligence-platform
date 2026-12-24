@@ -33,10 +33,10 @@ public sealed class CircuitRepository(RaceRoomDbContext db) : ICircuitReader
         // A lap without a time can go through the pits, and one that is not valid can cut a corner.
         var laps = await db.Laps
             .Where(lap => lap.LapTime != null && recordings.Any(recording => recording.Id == lap.RecordingId))
-            .OrderByDescending(lap => lap.IsValid)
+            .OrderByDescending(lap => lap.IsValid == true)
             .ThenByDescending(lap => lap.RecordingId == recordingId)
             .ThenBy(lap => lap.LapTime)
-            .Select(lap => new DrivenLap(lap.RecordingId, lap.LapNumber))
+            .Select(lap => new DrivenLap(lap.RecordingId!.Value, lap.LapNumber))
             .ToListAsync(ct)
             .ConfigureAwait(false);
 

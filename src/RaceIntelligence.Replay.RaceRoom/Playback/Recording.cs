@@ -12,7 +12,7 @@ internal sealed record RecordedSession
     public required IReadOnlyList<LapInfo> Laps { get; init; }
 
     /// <summary>Everybody in the timing. Empty when only the driver's own car was saved.</summary>
-    public required IReadOnlyList<TimingEntry> Entries { get; init; }
+    public required IReadOnlyList<TimedCar> Cars { get; init; }
     public required IReadOnlyList<OperatingWindow> Windows { get; init; }
 }
 
@@ -25,7 +25,7 @@ internal sealed class Recording
     private readonly RecordedSession _recorded;
     private readonly AheadReader<RaceRoomTelemetrySample> _samples;
     private readonly AheadReader<TimingSnapshot> _timing;
-    private readonly Dictionary<int, TimingEntry> _entries;
+    private readonly Dictionary<int, CarHistory> _cars;
     private readonly OwnCar _ownCar;
     private readonly bool _extraLap;
     private RaceRoomTelemetrySample? _played;
@@ -37,13 +37,14 @@ internal sealed class Recording
     {
         var session = recorded.Session;
         var name = session.PlayerName ?? session.DriverName ?? "Driver";
-        var own = recorded.Entries.FirstOrDefault(entry => entry.IsLocal);
+        var entries = recorded.Cars.Select(car => car.Entry).ToList();
+        var own = entries.Find(entry => entry.EntryNumber == session.EntryNumber);
         // When the driver is not in the timing, their telemetry must not end up with somebody who is.
-        var slot = own?.EntryNumber ?? recorded.Entries.Select(entry => entry.EntryNumber + 1).DefaultIfEmpty().Max();
+        var slot = own?.EntryNumber ?? entries.Select(entry => entry.EntryNumber + 1).DefaultIfEmpty().Max();
         _recorded = recorded;
         _samples = samples;
         _timing = timing;
-        _entries = recorded.Entries.ToDictionary(entry => entry.EntryNumber);
+        _cars = recorded.Cars.ToDictionary(car => car.Entry.EntryNumber, car => new CarHistory(car));
         _ownCar = new OwnCar(session.RecordingId, own?.DisplayName ?? name, slot, recorded.Laps);
         _extraLap = RaceRoomDetails.FromJson<RaceRoomSessionDetails>(session.Details)?.SessionLengthFormat == 2;
         Session = new SessionInfo
@@ -106,7 +107,7 @@ internal sealed class Recording
 
     public SessionStandings? StandingsAt(DateTimeOffset time) =>
         _timing.Current is { } snapshot && time - snapshot.CapturedAtUtc <= TimingLasts
-            ? StoredTiming.At(_recorded.Session.RecordingId, _entries, snapshot, _timing.Next, time)
+            ? StoredTiming.At(_recorded.Session.RecordingId, _cars, snapshot, _timing.Next, time)
             : _ownCar.At(time);
 
     private List<OperatingWindow> WindowsFor(RaceRoomTelemetrySample sample) =>

@@ -74,7 +74,7 @@ public sealed class ReadContractShapeTests
         var contracts = WebFile("packages", "shared", "src", "history", "contracts.ts");
 
         var lap = new LapTiming(1, null, null, null, [], null);
-        var visit = new PitVisit(1, 2, 25, Stopped: true);
+        var visit = new PitVisitTiming(1, 2, 25, Stopped: true);
         var car = new CarTiming(1, true, "", null, null, null, null, null, null, null, DriverFinishStatus.None, [lap], [visit]);
 
         PropertyNames(Serialize(car)).ShouldBe(Declared(contracts, nameof(CarTiming)), ignoreOrder: true);

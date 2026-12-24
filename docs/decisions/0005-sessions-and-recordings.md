@@ -38,7 +38,7 @@ A simulator does not have to tell which game server a player is on, and RaceRoom
 
 - Addresses say which of the two is meant: `/api/v1/recordings/{id}/telemetry`, and
   `/api/v1/sessions/{id}/timing`.
-- What only makes sense for one driver must not go in a table of the session. `timing_entries.is_local`, for
+- What only makes sense for one driver must not go in a table of the session. `session_entries.is_local`, for
   the car that the telemetry comes from, still does. That is right for as long as a session has one recording.
 - The numbers of the cars and of the moments in the timing are each collector's own. Before two recordings can share a
   session, they have to be translated, or the timing of one would be taken for that of the other.

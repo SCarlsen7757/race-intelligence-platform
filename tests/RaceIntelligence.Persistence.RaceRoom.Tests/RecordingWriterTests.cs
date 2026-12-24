@@ -90,6 +90,7 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
         {
             RecordingId = session.RecordingId,
             SessionId = session.RecordingId,
+            EntryNumber = 0,
             StartedAtUtc = session.StartedAtUtc,
             DriverName = session.PlayerName,
             PlayerName = session.PlayerName,

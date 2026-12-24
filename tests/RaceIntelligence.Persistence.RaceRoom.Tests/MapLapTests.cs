@@ -130,6 +130,8 @@ public sealed class MapLapTests(PostgresFixture fixture)
         (await db.Sessions.FindAsync([session], TestContext.Current.CancellationToken))!.TrackLayoutId = layout;
         db.Laps.AddRange(laps.Select(lap => new Lap
         {
+            SessionId = session,
+            EntryNumber = 1,
             RecordingId = id,
             LapNumber = lap.Number,
             LapTime = lap.Seconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null,

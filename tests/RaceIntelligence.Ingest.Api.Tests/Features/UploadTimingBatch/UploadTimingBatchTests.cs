@@ -12,10 +12,10 @@ namespace RaceIntelligence.Ingest.Api.Tests.Features.UploadTimingBatch;
 [Collection(AspireAppCollection.Name)]
 public sealed class UploadTimingBatchTests(AspireAppFixture fixture)
 {
-    private static readonly TimingEntry[] Entries =
+    private static readonly SessionEntry[] Entries =
     [
-        new() { EntryNumber = 0, IsLocal = true, DisplayName = "Me" },
-        new() { EntryNumber = 1, IsLocal = false, DisplayName = "Anna" },
+        new() { EntryNumber = 0, DisplayName = "Me" },
+        new() { EntryNumber = 1, DisplayName = "Anna" },
     ];
 
     private static TimingSnapshot Snapshot(int number, params int[] entries) => new()
@@ -24,6 +24,11 @@ public sealed class UploadTimingBatchTests(AspireAppFixture fixture)
         CapturedAtUtc = DateTimeOffset.UtcNow,
         Cars = [.. entries.Select(entry => new TimingCar { EntryNumber = entry, Position = entry + 1 })],
     };
+
+    private static TimedLap Lap(int entry, int number) => new() { EntryNumber = entry, LapNumber = number, LapTimeMs = 90_000 };
+
+    private static PitVisit Visit(int entry) =>
+        new() { EntryNumber = entry, VisitNumber = 0, InLap = 1, OutLap = 2, Seconds = 20, Stopped = true };
 
     private async Task<Guid> SessionAsync()
     {
@@ -51,7 +56,8 @@ public sealed class UploadTimingBatchTests(AspireAppFixture fixture)
     public async Task Every_car_is_stored_once_however_often_it_is_sent()
     {
         var session = await SessionAsync();
-        var batch = new TimingBatchRequest(SchemaVersion.Current, session, Entries, [Snapshot(0, 0, 1), Snapshot(1, 1, 0)]);
+        var batch = new TimingBatchRequest(
+            SchemaVersion.Current, session, Entries, [Snapshot(0, 0, 1), Snapshot(1, 1, 0)], [Lap(0, 1), Lap(1, 1), Lap(1, 2)], [Visit(1)]);
 
         (await PostAsync(session, batch)).ShouldBe(HttpStatusCode.OK);
         (await PostAsync(session, batch)).ShouldBe(HttpStatusCode.OK);
@@ -60,15 +66,17 @@ public sealed class UploadTimingBatchTests(AspireAppFixture fixture)
         (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM timing_cars WHERE session_id = @id", ("id", session)))
             .ShouldBe(4);
         (await IngestTestRequests.CountAsync(db,
-            "SELECT count(*) FROM timing_entries WHERE session_id = @id AND is_local AND display_name = 'Me'", ("id", session)))
+            "SELECT count(*) FROM session_entries WHERE session_id = @id AND entry_number = 0 AND display_name = 'Me'", ("id", session)))
             .ShouldBe(1);
+        (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM laps WHERE session_id = @id", ("id", session))).ShouldBe(3);
+        (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM pit_visits WHERE session_id = @id", ("id", session))).ShouldBe(1);
     }
 
     [Fact]
     public async Task A_batch_that_does_not_hold_together_is_refused()
     {
         var session = await SessionAsync();
-        var good = new TimingBatchRequest(SchemaVersion.Current, session, Entries, [Snapshot(0, 0)]);
+        var good = new TimingBatchRequest(SchemaVersion.Current, session, Entries, [Snapshot(0, 0)], [], []);
         TimingBatchRequest?[] bad =
         [
             null,
@@ -78,6 +86,10 @@ public sealed class UploadTimingBatchTests(AspireAppFixture fixture)
             good with { Snapshots = [null!] },
             good with { Snapshots = [Snapshot(0) with { Cars = [null!] }] },
             good with { Snapshots = [Snapshot(0, 2)] },
+            good with { Laps = [null!] },
+            good with { Laps = [Lap(2, 1)] },
+            good with { PitVisits = [null!] },
+            good with { PitVisits = [Visit(2)] },
         ];
 
         foreach (var batch in bad)
@@ -85,7 +97,11 @@ public sealed class UploadTimingBatchTests(AspireAppFixture fixture)
             (await PostAsync(session, batch)).ShouldBe(HttpStatusCode.BadRequest);
         }
 
-        foreach (var lists in new[] { "null,[]", "[],null", "[]", "[[0,true,null]],[]", "[[0,true]],[]", "[],[[0,0]]" })
+        foreach (var lists in new[]
+        {
+            "null,[],[],[]", "[],null,[],[]", "[],[],null,[]", "[],[],[],null", "[],[],[]",
+            "[[0,null]],[],[],[]", "[[0]],[],[],[]", "[],[[0,0]],[],[]", "[],[],[[0]],[]",
+        })
         {
             var body = MessagePackSerializer.ConvertFromJson($"[{SchemaVersion.Current},\"{session}\",{lists}]");
             (await PostAsync(session, body)).ShouldBe(HttpStatusCode.BadRequest);
@@ -98,7 +114,7 @@ public sealed class UploadTimingBatchTests(AspireAppFixture fixture)
     public async Task Only_whoever_uploads_the_session_may_add_its_timing()
     {
         var session = await SessionAsync();
-        var batch = new TimingBatchRequest(SchemaVersion.Current, session, Entries, [Snapshot(0, 0)]);
+        var batch = new TimingBatchRequest(SchemaVersion.Current, session, Entries, [Snapshot(0, 0)], [], []);
 
         (await PostAsync(session, batch, await fixture.AddDriverAsync())).ShouldBe(HttpStatusCode.Forbidden);
 

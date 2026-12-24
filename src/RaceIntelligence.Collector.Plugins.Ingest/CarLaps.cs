@@ -1,0 +1,210 @@
+using RaceIntelligence.Core.Sessions;
+using RaceIntelligence.Core.Storage;
+
+namespace RaceIntelligence.Collector.Plugins.Ingest;
+
+/// <summary>Works out the laps of one car from everything that is seen of it.</summary>
+/// <param name="number">Its number among the entries.</param>
+/// <param name="start">When the time in <see cref="Add"/> was zero.</param>
+/// <param name="laps">Gets every lap when it is completed, and again when more is known of it.</param>
+/// <param name="visits">Gets every time through the pit lane when it is over.</param>
+internal sealed class CarLaps(int number, DateTimeOffset start, List<TimedLap> laps, List<PitVisit> visits)
+{
+    /// <summary>Further apart, and nobody knows what the car did in between.</summary>
+    private const double LongestGap = 1.5;
+
+    /// <summary>The finish and the lap that ends with it do not have to be reported at the same moment.</summary>
+    private const double FinishLasts = 2;
+
+    /// <summary>The same for the end of a lap and its times.</summary>
+    private const double TimesLast = 1;
+
+    /// <summary>What two clocks that are read at almost the same time may differ by.</summary>
+    private const double ClockSlack = 0.1;
+
+    private DriverStanding? _last;
+    private double _lastAt;
+    private int? _completed;
+    private double? _finishedAt;
+    private (int Lap, double At, bool Stopped)? _pit;
+
+    /// <summary>The lap that ended last, for as long as its times could be those of the lap before it.</summary>
+    private (TimedLap Lap, double SeenAt)? _doubtful;
+
+    /// <summary>When the last lap ended, if that is known.</summary>
+    private double? _crossedAt;
+
+    /// <summary>How the session has gone so far.</summary>
+    public SessionEntry Entry { get; private set; } = new() { EntryNumber = number, DisplayName = string.Empty };
+
+    /// <summary>Takes in the next moment. <paramref name="at"/> is in seconds and never goes back.</summary>
+    public void Add(double at, DateTimeOffset seenAt, DriverStanding car)
+    {
+        _finishedAt = car.FinishStatus switch
+        {
+            // Another start.
+            DriverFinishStatus.None => null,
+            DriverFinishStatus.Unavailable => _finishedAt,
+            _ => _finishedAt ?? at,
+        };
+
+        // What it does after the flag is not part of the race.
+        if (_finishedAt is not { } finished || at - finished <= FinishLasts)
+        {
+            CountLaps(at, car);
+            FollowPits(at, car);
+        }
+
+        Entry = Entry with
+        {
+            DisplayName = car.DisplayName,
+            CarNumber = car.CarNumber,
+            SimCarId = car.SimCarId,
+            SimCarClassId = car.SimCarClassId,
+            SimManufacturerId = car.SimManufacturerId,
+            LastSeenAtUtc = seenAt,
+            Position = car.Position ?? Entry.Position,
+            PositionInClass = car.PositionInClass ?? Entry.PositionInClass,
+            FinishStatus = car.FinishStatus is DriverFinishStatus.Unavailable ? Entry.FinishStatus : car.FinishStatus,
+        };
+        _last = car;
+        _lastAt = at;
+    }
+
+    private void CountLaps(double at, DriverStanding car)
+    {
+        if (car.CompletedLaps is not { } completed)
+        {
+            return;
+        }
+
+        if (_completed is null || (completed == 0 && _completed > 0))
+        {
+            // Seen for the first time, or started again.
+            _pit = null;
+            _doubtful = null;
+            _crossedAt = null;
+            _completed = completed;
+            Entry = Entry with
+            {
+                CompletedLaps = completed,
+                PitVisitCount = 0,
+                GridPosition = completed == 0 ? car.Position : null,
+                EarlierBestLapTimeMs = completed == 0 ? null : car.BestLapTime.ToMs(),
+                EarlierBestSectorTimesMs = completed == 0 ? [] : car.BestSectorTimes.ToMs(),
+            };
+            return;
+        }
+
+        if (completed <= _completed)
+        {
+            CorrectTimes(at, completed, car);
+            return;
+        }
+
+        for (var missed = _completed.Value + 1; missed < completed; missed++)
+        {
+            laps.Add(new TimedLap { EntryNumber = number, LapNumber = missed });
+            _crossedAt = null;
+        }
+
+        _crossedAt = CrossedAt(at, car);
+        var lap = new TimedLap
+        {
+            EntryNumber = number,
+            LapNumber = completed,
+            CrossedAtUtc = start.AddSeconds(_crossedAt),
+            Position = car.Position,
+            LapTimeMs = car.PreviousLapTime.ToMs(),
+            SectorTimesMs = car.PreviousSectorTimes.ToMs(),
+            // The flag is about the lap in progress, so this one's is from before it ended.
+            IsValid = _last?.CompletedLaps == completed - 1 ? _last.CurrentLapValid : null,
+        };
+        laps.Add(lap);
+        _doubtful = car.PreviousLapTime == _last?.PreviousLapTime ? (lap, at) : null;
+        _completed = completed;
+        Entry = Entry with { CompletedLaps = completed };
+    }
+
+    /// <summary>The counter can change a moment before the times do. They are then still those of the lap before.</summary>
+    private void CorrectTimes(double at, int completed, DriverStanding car)
+    {
+        if (_doubtful is not { } doubtful)
+        {
+            return;
+        }
+
+        if (completed != doubtful.Lap.LapNumber || at - doubtful.SeenAt > TimesLast)
+        {
+            _doubtful = null;
+            return;
+        }
+
+        var (time, sectors) = (car.PreviousLapTime.ToMs(), car.PreviousSectorTimes.ToMs());
+        if (time != doubtful.Lap.LapTimeMs || !sectors.SequenceEqual(doubtful.Lap.SectorTimesMs))
+        {
+            var lap = doubtful.Lap with { LapTimeMs = time, SectorTimesMs = sectors };
+            laps.Add(lap);
+            _doubtful = doubtful with { Lap = lap };
+        }
+    }
+
+    /// <summary>When the car crossed the line, which was between the last moment and this one.</summary>
+    private double? CrossedAt(double at, DriverStanding car)
+    {
+        if (_last is null || at - _lastAt > LongestGap)
+        {
+            return null;
+        }
+
+        var byClock = at - car.CurrentLapTime?.TotalSeconds;
+        if (byClock >= _lastAt - ClockSlack)
+        {
+            return byClock;
+        }
+
+        if (_last.TrackPositionFraction is { } before && car.TrackPositionFraction is { } after && before > 0.5 && after < 0.5)
+        {
+            var driven = 1 - before + after;
+            return driven > 0 ? _lastAt + (1 - before) / driven * (at - _lastAt) : _lastAt;
+        }
+
+        return _crossedAt + car.PreviousLapTime?.TotalSeconds;
+    }
+
+    private void FollowPits(double at, DriverStanding car)
+    {
+        if (car.InPitLane is not { } inPit || _completed is not { } completed || at - _lastAt > LongestGap)
+        {
+            _pit = null;
+            return;
+        }
+
+        if (inPit)
+        {
+            if (_last?.InPitLane == false)
+            {
+                _pit = (completed + 1, at, false);
+            }
+
+            if (_pit is { } visit && car.PitLaneState == PitLaneState.Stopped)
+            {
+                _pit = visit with { Stopped = true };
+            }
+        }
+        else if (_pit is { } visit)
+        {
+            visits.Add(new PitVisit
+            {
+                EntryNumber = number,
+                VisitNumber = Entry.PitVisitCount,
+                InLap = visit.Lap,
+                OutLap = completed + 1,
+                Seconds = at - visit.At,
+                Stopped = visit.Stopped,
+            });
+            Entry = Entry with { PitVisitCount = Entry.PitVisitCount + 1 };
+            _pit = null;
+        }
+    }
+}

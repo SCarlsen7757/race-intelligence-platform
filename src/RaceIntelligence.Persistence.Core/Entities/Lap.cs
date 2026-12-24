@@ -1,26 +1,32 @@
 namespace RaceIntelligence.Persistence.Core.Entities;
 
-/// <summary>
-/// Summary statistics for a single completed (or in-progress) lap. Persisted form of
-/// <see cref="RaceIntelligence.Core.Sessions.LapInfo"/>.
-/// </summary>
+/// <summary>One completed lap of any car in a session, whoever recorded it. What is not known of it is null.</summary>
 /// <remarks>
-/// Keyed by <c>(recording_id, lap_number)</c> rather than a surrogate id — a lap is uniquely
-/// identified by its position within its recording, and there is never a reason to look one up any
-/// other way.
+/// It is put together from two reports, which come in any order. The timing of the whole field has every lap
+/// (<see cref="RaceIntelligence.Core.Storage.TimedLap"/>). A driver's own collector knows more about their own
+/// (<see cref="RaceIntelligence.Core.Sessions.LapInfo"/>), and it decides what they both report.
 /// </remarks>
 public sealed class Lap
 {
-    /// <summary>The recording this lap belongs to. Part of the composite primary key.</summary>
-    public Guid RecordingId { get; set; }
+    /// <summary>Part of the composite primary key.</summary>
+    public Guid SessionId { get; set; }
 
-    public Recording? Recording { get; set; }
+    /// <summary>The car, as <see cref="RaceIntelligence.Core.Storage.SessionEntry.EntryNumber"/>. Part of the composite primary key.</summary>
+    public int EntryNumber { get; set; }
 
     /// <summary>The number that the simulator gave it. Part of the composite primary key.</summary>
     public int LapNumber { get; set; }
 
+    /// <summary>The recording that has its telemetry. Null for a driver who did not record it.</summary>
+    public Guid? RecordingId { get; set; }
+
+    public Recording? Recording { get; set; }
+
     /// <summary>Total lap time, if the lap was completed.</summary>
     public TimeSpan? LapTime { get; set; }
+
+    /// <summary>See <see cref="RaceIntelligence.Core.Storage.TimedLap.SectorTimesMs"/>.</summary>
+    public float?[] SectorTimesMs { get; set; } = [];
 
     /// <summary>
     /// A 0..1 score describing how representative this lap is for modelling purposes, computed
@@ -30,5 +36,11 @@ public sealed class Lap
     public float? QualityScore { get; set; }
 
     /// <summary>Whether the simulator considered this a valid lap (e.g. not cut, not aborted).</summary>
-    public bool IsValid { get; set; }
+    public bool? IsValid { get; set; }
+
+    /// <summary>The position at the end of it.</summary>
+    public int? Position { get; set; }
+
+    /// <summary>See <see cref="RaceIntelligence.Core.Storage.TimedLap.CrossedAtUtc"/>.</summary>
+    public DateTimeOffset? CrossedAt { get; set; }
 }
