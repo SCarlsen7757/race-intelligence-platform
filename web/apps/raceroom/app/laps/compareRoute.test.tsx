@@ -424,6 +424,12 @@ describe('marked moments', () => {
     expect(moments).toMatch(/^scatter-traction_0(_-?[\d.]+){4}$/);
     // Both are named, because another lap can become the fastest.
     expect(laps).toEqual({ tab: 'scatter', lap: 3, ref: 2 });
+
+    // Straight to the side it is still only about the values across.
+    await drag(chart, [200, 100], [205, 100]);
+    expect(router.state.location.search).toMatchObject({
+      moments: expect.stringMatching(/^scatter-traction_0(_-?[\d.]+){2}__$/) as string,
+    });
   });
 
   it('are marked by one finger, and not at all when the page takes it over', async () => {

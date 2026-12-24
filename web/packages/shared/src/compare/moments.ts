@@ -150,7 +150,7 @@ const LONGEST_STEP_SECONDS = 0.25;
  * How long each sample lasts. A clock can stand still for a few samples, when the simulator sends more often
  * than it moves the car. They then share the time until it goes on.
  */
-function lengthsOf(time: ArrayLike<number>, isInLap: IsMoment, count: number): Float64Array {
+function lengthsOf(time: ArrayLike<number>, count: number): Float64Array {
   const lengths = new Float64Array(count);
   let first = 0;
   for (let next = 1; next < count; next++) {
@@ -159,7 +159,7 @@ function lengthsOf(time: ArrayLike<number>, isInLap: IsMoment, count: number): F
     }
 
     const step = time[next]! - time[first]!;
-    if (isInLap(first) && isInLap(next) && step > 0 && step <= LONGEST_STEP_SECONDS) {
+    if (step > 0 && step <= LONGEST_STEP_SECONDS) {
       lengths.fill(step / (next - first), first, next);
     }
     first = next;
@@ -183,31 +183,32 @@ export function momentsOf(
     Number(isInLap(at) && isFound(at) && isMet(at)),
   );
 
-  const lengths = lengthsOf(time, isInLap, samples.sampleCount);
+  const lengths = lengthsOf(time, samples.sampleCount);
   const stretches: [number, number][] = [];
   let seconds = 0;
+  /** Whether the last stretch goes on until this sample. */
+  let goesOn = false;
   marks.forEach((mark, at) => {
     if (mark === 0) {
+      goesOn = false;
       return;
     }
 
     seconds += lengths[at]!;
-
+    const isFollowed = lengths[at]! > 0 && isInLap(at + 1);
     const place = fraction[at]!;
-    if (Number.isNaN(place)) {
-      return;
+    const next = isFollowed ? fraction[at + 1]! : Number.NaN;
+    const ends = [place, next].filter((end) => !Number.isNaN(end));
+    if (!Number.isNaN(place)) {
+      const last = goesOn ? stretches.at(-1)! : ([place, place] as [number, number]);
+      // The next one is further back when the car reverses.
+      last[0] = Math.min(last[0], ...ends);
+      last[1] = Math.max(last[1], ...ends);
+      if (!goesOn) {
+        stretches.push(last);
+      }
     }
-    const next = lengths[at]! > 0 ? fraction[at + 1]! : Number.NaN;
-    const end = next > place ? next : place;
-    const last = stretches.at(-1);
-    // It went on until this one, so they are the same stretch.
-    if (last !== undefined && marks[at - 1] === 1 && place <= last[1]) {
-      // Further back when the car reverses.
-      last[0] = Math.min(last[0], place);
-      last[1] = Math.max(last[1], end);
-    } else {
-      stretches.push([place, end]);
-    }
+    goesOn = ends.length === 2;
   });
 
   return { marks, stretches, seconds };

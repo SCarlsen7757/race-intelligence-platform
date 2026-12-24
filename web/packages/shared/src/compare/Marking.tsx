@@ -22,6 +22,7 @@ const DRAG = 4;
 const EDGE = 0.005;
 /** A box flatter than this is only meant in the other direction. */
 const FLAT = 0.02;
+const FLAT_SIDE = 0.25;
 /** The least number of values along an axis that can be told apart. */
 const FINEST = 1000;
 const KEY_STEPS = 40;
@@ -123,8 +124,9 @@ export function Marking({
     }
 
     const size = (axis: 0 | 1) => Math.abs(from[axis] - to[axis]);
-    // A small box is not flat, only small.
-    const isFlat = (axis: 0 | 1) => size(axis) < FLAT && size(axis === 0 ? 1 : 0) >= FLAT;
+    // Also when compared with the other direction, or a small box would be flat in both.
+    const isFlat = (axis: 0 | 1) =>
+      size(axis) < FLAT && size(axis) < size(axis === 0 ? 1 : 0) * FLAT_SIDE;
     const next: Selection = {
       chart,
       index,
