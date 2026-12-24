@@ -31,11 +31,37 @@ internal sealed class RaceCar
     public double Speed { get; set; }
     public double Acceleration { get; set; }
 
+    /// <summary>The pedals, from 0 to 1.</summary>
+    public double Throttle { get; set; }
+    public double Brake { get; set; }
+
+    /// <summary>The driver asks more of the tyres than they hold, with the brake and with the throttle.</summary>
+    public bool Locks { get; set; }
+    public bool SpinsWheels { get; set; }
+
+    /// <summary>The share of the possible speed that the driver now goes for.</summary>
+    public double Factor { get; set; }
+
+    /// <summary>For how long the foot stays as it is, and how far down that is, from 0 to 1.</summary>
+    public double PedalUntil { get; set; }
+    public double PedalPlace { get; set; }
+    public int Pulses { get; set; }
+
+    /// <summary>The engine is let off the wheels until then, to shift down.</summary>
+    public double ShiftsUntil { get; set; }
+
+    /// <summary>1 is whole.</summary>
+    public double Aerodynamics { get; set; } = 1;
+    public double Suspension { get; set; } = 1;
+
     public int CompletedLaps { get; set; }
     public int LapsSinceStop { get; set; }
 
-    /// <summary>Litres, about what it has left.</summary>
+    /// <summary>Litres.</summary>
     public double Fuel { get; set; }
+
+    /// <summary>Litres in the last step.</summary>
+    public double Burnt { get; set; }
 
     /// <summary>How long it has stood in its last stop.</summary>
     public double Stood { get; set; }
@@ -225,7 +251,8 @@ internal sealed class Race
         {
             if (car.StandsUntil > Time && !car.Retired)
             {
-                _yellowUntil[car.Sector - 1] = car.StandsUntil.Value + YellowAfter;
+                // It may still roll into the next sector.
+                _yellowUntil[car.Sector - 1] = Time + YellowAfter;
             }
         }
     }
@@ -248,7 +275,8 @@ internal sealed class Race
             return false;
         }
 
-        car.StandsUntil = Time + incident.Seconds;
+        // It has to slow down first.
+        car.StandsUntil = Time + incident.Seconds + car.Speed / 11;
         car.StandsForGood = incident.Kind is IncidentKind.Retirement;
         return true;
     }
@@ -258,19 +286,104 @@ internal sealed class Race
         car.Retired |= car.StandsForGood && car.StandsUntil < Time;
         if (car.Retired || car.StandsUntil > Time)
         {
-            car.Acceleration = -car.Speed / Step;
-            car.Speed = 0;
+            (car.Throttle, car.Brake, car.Locks, car.SpinsWheels) = (0, 1, car.Speed > 0, false);
+            Roll(car, -Math.Min(car.Speed / Step, Left(car, 1)));
             return;
         }
 
-        var target = TargetSpeed(car);
-        var speed = Math.Min(target, car.Speed + (car.Model.EnginePull(car.Speed) - car.Model.Drag(car.Speed)) * Step);
-        car.Acceleration = (speed - car.Speed) / Step;
-        car.Speed = speed;
+        car.Factor = Math.Min(1, car.Style.Pace - Losses(car));
+        FollowPitLane(car);
+        if (car.InPitLane)
+        {
+            // At walking pace a limiter does it, so the pedals follow from the speed.
+            var wish = (LaneSpeed(car) - car.Speed) / Step;
+            var pull = Math.Min(0.6 * car.Model.EnginePull(car.Speed), wish);
+            var at = Math.Max(-0.8 * car.Model.TyreHold(car.Speed), pull) + car.Model.Drag(car.Speed);
+            car.Throttle = Towards(car.Throttle, Math.Clamp(at / car.Model.EnginePull(car.Speed), 0, 1), 12);
+            car.Brake = Towards(car.Brake, car.Speed < 0.1 ? 1 : Math.Clamp(-at / car.Model.FullBrake, 0, 1), 12);
+            (car.Locks, car.SpinsWheels) = (false, false);
+            Roll(car, at - car.Model.Drag(car.Speed));
+            return;
+        }
+
+        Press(car);
+        var left = Left(car, 1);
+        var drive = Time < car.ShiftsUntil ? 0 : car.Throttle * car.Model.EnginePull(car.Speed);
+        var brake = car.Brake * car.Model.FullBrake;
+        (car.Locks, car.SpinsWheels) = (brake > left + 0.1, drive > left + 0.1);
+        // The engine slows the car down when nothing is pressed.
+        var engine = car.Throttle < 0.02 ? 0.8 : 0;
+        Roll(car, Math.Min(drive, left) - Math.Min(brake + engine, left) - car.Model.Drag(car.Speed));
+    }
+
+    /// <summary>What the tyres have left for speeding up and slowing down while turning.</summary>
+    /// <param name="share">Of what they hold.</param>
+    private double Left(RaceCar car, double share)
+    {
+        var hold = car.Model.TyreHold(car.Speed) * share;
+        var side = car.Speed * car.Speed * _circuit.CurvatureAt(car.Distance);
+        return Math.Sqrt(Math.Max(0, hold * hold - side * side));
+    }
+
+    /// <summary>
+    /// The driver looks a little ahead and presses the pedal that brings the car to the speed that fits
+    /// there. The feet need a moment to move, and the car does what the pedals say.
+    /// </summary>
+    private void Press(RaceCar car)
+    {
+        const double LooksAhead = 0.15;
+        var wish = (WantedSpeed(car, car.Speed * LooksAhead) - car.Speed) / LooksAhead;
+        var pull = car.Model.EnginePull(car.Speed);
+        var needed = Math.Min(wish, Left(car, car.Factor * car.Factor)) + car.Model.Drag(car.Speed);
+        // For a little the driver only lifts, and takes the brake where that is not enough.
+        var brake = needed < (car.Brake > 0 ? -0.8 : -2) ? Math.Min(1, -needed / car.Model.FullBrake) : 0;
+        var throttle = brake > 0 ? 0 : Math.Clamp(needed / pull, 0, 1);
+        if (Time >= car.PedalUntil)
+        {
+            var pulse = car.Pulses++;
+            car.PedalUntil = Time + _plan.Draw.Between(0.04, 0.18, Purpose.PedalSeconds, car.Slot, pulse);
+            car.PedalPlace = _plan.Draw.At(Purpose.Pedal, car.Slot, pulse);
+        }
+
+        // More and less than needed in turn, and on average just right.
+        if (throttle is > 0.04 and < 0.96)
+        {
+            throttle += car.Style.Stabbing * (car.PedalPlace < throttle ? 1 - throttle : -throttle);
+        }
+
+        brake = Math.Min(1, brake * (1 + 0.8 * car.Style.Stabbing * (car.PedalPlace - 0.5)));
+        if (brake > 0.1 && car.Model.GearAt(car.Speed) < car.Model.GearAt(car.Speed - car.Acceleration * Step))
+        {
+            car.ShiftsUntil = Time + 0.09;
+        }
+
+        if (Time < car.ShiftsUntil)
+        {
+            throttle = 0.7;
+        }
+
+        car.Throttle = Towards(car.Throttle, throttle, 60);
+        car.Brake = Towards(car.Brake, brake, brake > car.Brake ? 14 : 7);
+    }
+
+    /// <param name="from">Where the pedal is.</param>
+    /// <param name="to">Where it should be.</param>
+    /// <param name="speed">How much of its way it can go in a second.</param>
+    private static double Towards(double from, double to, double speed) =>
+        from + Math.Clamp(to - from, -speed * Step, speed * Step);
+
+    private void Roll(RaceCar car, double acceleration)
+    {
+        car.Acceleration = acceleration;
+        // Below a millimetre per second it stands, or rounding would keep it rolling forever.
+        var speed = car.Speed = car.Speed + acceleration * Step is > 0.001 and var next ? next : 0;
         var before = car.Distance;
         car.Distance += speed * Step;
-        car.Fuel = Math.Max(0, car.Fuel - car.Ideal.LitresPerLap * speed * Step / _circuit.Length);
-        if (before >= 0 || car.Distance >= 0)
+        // A little also burns without throttle.
+        car.Burnt = car.Retired ? 0
+            : Math.Min(car.Fuel, Math.Max(0.03, car.Throttle) * car.Model.EnginePull(speed) * car.Model.Mass * Math.Max(speed, 20) / CarModel.JoulesPerLitre * Step);
+        car.Fuel -= car.Burnt;
+        if (speed > 0 && (before >= 0 || car.Distance >= 0))
         {
             if (Crossed(car, before, Circuit.SectorTwo))
             {
@@ -333,43 +446,42 @@ internal sealed class Race
         }
     }
 
-    private double TargetSpeed(RaceCar car)
+    /// <summary>What the driver wants to do some metres ahead.</summary>
+    private double WantedSpeed(RaceCar car, double ahead)
     {
-        var place = car.Place * _circuit.Length;
-        var speed = car.Ideal.SpeedAt(place) * Math.Min(1, car.Style.Pace - Losses(car));
+        var speed = car.Ideal.LimitAt(car.Distance + ahead) * car.Factor;
         if (car.FinishedAt is not null)
         {
-            car.PitLane = PitLaneState.OnTrack;
             return speed * 0.7;
         }
 
-        // The lane goes from the end of one lap into the next.
-        var entry = PitEntry * _circuit.Length;
-        var beforeLine = car.CompletedLaps == car.NextStop?.AfterLap - 1 && car.Distance > 0;
-        var afterLine = car.CompletedLaps == car.NextStop?.AfterLap;
-        if (Flagged || car.NextStop is not { } stop || !(beforeLine || afterLine))
+        return car.PitLane is PitLaneState.Requested
+            ? Math.Min(speed, Stopping(PitEntry * _circuit.Length - car.Place * _circuit.Length - ahead, PitSpeed))
+            : speed;
+    }
+
+    /// <summary>The lane goes from the end of one lap into the next.</summary>
+    private void FollowPitLane(RaceCar car)
+    {
+        var place = car.Place;
+        var before = car.CompletedLaps == car.NextStop?.AfterLap - 1 && car.Distance > 0;
+        var after = car.CompletedLaps == car.NextStop?.AfterLap;
+        if (Flagged || car.NextStop is not { } stop || !(before || after))
         {
             car.PitLane = PitLaneState.OnTrack;
-            return speed;
         }
-
-        if (beforeLine)
+        else if (before)
         {
-            car.PitLane = place >= entry ? PitLaneState.Entering : place > 0.5 * _circuit.Length ? PitLaneState.Requested : PitLaneState.OnTrack;
             car.Stood = 0;
-            return Math.Min(speed, Stopping(entry - place, PitSpeed));
+            car.PitLane = place >= PitEntry ? PitLaneState.Entering : place > 0.5 ? PitLaneState.Requested : PitLaneState.OnTrack;
         }
-
-        if (place >= PitExit * _circuit.Length)
+        else if (place >= PitExit)
         {
             car.Stops++;
             car.LapsSinceStop = 0;
             car.PitLane = PitLaneState.OnTrack;
-            return speed;
         }
-
-        var box = PitBox * _circuit.Length;
-        if (car.Stood >= stop.Seconds)
+        else if (car.Stood >= stop.Seconds)
         {
             if (car.Serviced == car.Stops)
             {
@@ -378,23 +490,29 @@ internal sealed class Race
             }
 
             car.PitLane = PitLaneState.Exiting;
-            return Math.Min(speed, PitSpeed);
         }
-
-        if (place < box - 0.2)
+        else if (place * _circuit.Length < PitBox * _circuit.Length - 0.2 || car.Speed > 0)
         {
             car.PitLane = PitLaneState.Entering;
-            return Math.Min(PitSpeed, Math.Max(0.5, Stopping(box - place, 0)));
         }
-
-        car.PitLane = PitLaneState.Stopped;
-        car.Stood += Step;
-        return 0;
+        else
+        {
+            car.PitLane = PitLaneState.Stopped;
+            car.Stood += Step;
+        }
     }
+
+    private double LaneSpeed(RaceCar car) => car.PitLane switch
+    {
+        PitLaneState.Stopped => 0,
+        PitLaneState.Entering when car.CompletedLaps == car.NextStop?.AfterLap =>
+            (PitBox - car.Place) * _circuit.Length is > 0.2 and var metres ? Math.Min(PitSpeed, Math.Max(0.5, Stopping(metres, 0))) : 0,
+        _ => PitSpeed,
+    };
 
     /// <summary>The most speed from which the car can still slow down in time.</summary>
     private static double Stopping(double metres, double speed) =>
-        Math.Sqrt(speed * speed + 2 * 9 * Math.Max(0, metres));
+        Math.Sqrt(speed * speed + 2 * 8 * Math.Max(0, metres));
 
     /// <summary>
     /// What the driver leaves of the car's speed: for the corner, for tyres that get older, and for the
@@ -403,7 +521,7 @@ internal sealed class Race
     private double Losses(RaceCar car)
     {
         var laps = car.LapsSinceStop;
-        var loss = 0.0006 * laps + 0.00002 * laps * laps + 0.25 * car.Fuel * CarModel.KilogramsPerLitre / car.Model.Mass;
+        var loss = 0.05 * (2 - car.Aerodynamics - car.Suspension) + 0.0006 * laps + 0.00002 * laps * laps + 0.25 * car.Fuel * CarModel.KilogramsPerLitre / car.Model.Mass;
         for (var corner = 0; corner < car.Corners.Length; corner++)
         {
             var lap = (int)Math.Round((car.Distance - car.Ideal.Apexes[corner]) / _circuit.Length);
@@ -441,10 +559,13 @@ internal sealed class Race
 
         car.LapSpoiled = true;
         car.Cuts++;
+        // Kerbs and grass are rough.
+        car.Suspension = Math.Max(0.5, car.Suspension - 0.05 * Math.Max(0, drive.Loss));
         if (drive.Mistake is Mistake.Spin)
         {
             car.Spins++;
-            car.StandsUntil = Time + drive.Seconds;
+            car.StandsUntil = Time + drive.Seconds + car.Speed / 11;
+            car.Aerodynamics = Math.Max(0.5, car.Aerodynamics - 0.012 * drive.Seconds);
         }
     }
 }

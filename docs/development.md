@@ -208,6 +208,11 @@ So the ingest API refuses them unless `Ingest:AllowSimulated` is on. The AppHost
 for a server with real sessions. The simulator also asks first, and sends nothing to a server that does not say yes. That
 includes one from before there was such a setting.
 
+Each car has a driver who works the pedals: the race goes where they take it, within what the tyres and the engine can do.
+`RealismTests` compares eight of the driver's laps with summary numbers of a real race, such as how much of the lap the
+throttle is all the way down and how much the suspension moves between two samples. The limits are wide, because the real
+race was on another track.
+
 The cars are only roughly like the real ones, and a class is about as fast as it should be against the others. As
 in RaceRoom, the live view gets a number for each class and car, and no name. A car reports nothing for what it does
 not have, such as the battery of an LMGT3.

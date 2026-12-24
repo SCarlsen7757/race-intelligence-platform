@@ -23,7 +23,8 @@ internal readonly record struct CornerDrive(double Loss, Mistake Mistake = Mista
 /// <param name="Pace">1 is as fast as the car can go.</param>
 /// <param name="Spread">How much the same corner differs from lap to lap.</param>
 /// <param name="Mistakes">In a usual lap.</param>
-internal sealed record DriverStyle(int Person, double Pace, double Spread, double Mistakes)
+/// <param name="Stabbing">From 0 for a foot that finds the right place on the throttle, to 1 for one that presses it on and off.</param>
+internal sealed record DriverStyle(int Person, double Pace, double Spread, double Mistakes, double Stabbing)
 {
     // Good and bad phases last about this long.
     private const double LapsOfAPhase = 5;
@@ -35,7 +36,8 @@ internal sealed record DriverStyle(int Person, double Pace, double Spread, doubl
             person, pace,
             self.Between(0.010, 0.028, Purpose.Spread, person),
             // Most make few, and some make many.
-            0.04 + 0.4 * Math.Pow(self.At(Purpose.Mistakes, person), 2));
+            0.04 + 0.4 * Math.Pow(self.At(Purpose.Mistakes, person), 2),
+            self.Between(0.5, 1, Purpose.Pedal, person));
     }
 
     /// <summary>Usually between -1.5 and 1.5, and more is better. It changes slowly.</summary>

@@ -57,6 +57,12 @@ internal sealed class Circuit
             Mix(a.Curvature, b.Curvature, share), Mix(a.Slope, b.Slope, share));
     }
 
+    public double CurvatureAt(double metres)
+    {
+        var (i, j, share) = Between(metres);
+        return Mix(_points[i].Curvature, _points[j].Curvature, share);
+    }
+
     /// <summary>The points before and after a place, and how far it is between them.</summary>
     public (int From, int To, double Share) Between(double metres)
     {

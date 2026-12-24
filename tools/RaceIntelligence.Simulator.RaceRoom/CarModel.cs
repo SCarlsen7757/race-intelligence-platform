@@ -62,6 +62,18 @@ internal sealed record CarModel
 
     public double TopSpeed => GearTops[^1] * 0.97;
 
+    /// <summary>The first gear is 0.</summary>
+    public int GearAt(double speed)
+    {
+        var gear = 0;
+        while (gear < GearTops.Count - 1 && speed >= GearTops[gear] * 0.96)
+        {
+            gear++;
+        }
+
+        return gear;
+    }
+
     public double Downforce(double speed) => DownforceFactor * speed * speed;
 
     /// <summary>What air and rolling take away, in metres per second squared.</summary>
@@ -69,6 +81,9 @@ internal sealed record CarModel
 
     /// <summary>What the engine can add, before drag.</summary>
     public double EnginePull(double speed) => Math.Min(Traction, Power / (Mass * Math.Max(speed, 1)));
+
+    /// <summary>What the brakes do with the pedal pressed all the way, if the tyres hold it.</summary>
+    public double FullBrake => 1.1 * TyreHold(TopSpeed * 0.8);
 
     /// <summary>What the tyres can take in any direction, in metres per second squared.</summary>
     public double TyreHold(double speed) => Grip * (Gravity + Downforce(speed) / Mass);
@@ -90,7 +105,7 @@ internal sealed record CarClass(string Name, string Id, IReadOnlyList<CarModel> 
         MaxRpm = 8600,
         CentreOfGravity = 0.31,
         WheelBase = 3.0,
-        SpringRate = 230_000,
+        SpringRate = 170_000,
         FrontHeight = 0.082,
         RearHeight = 0.098,
         HasAbs = false,
@@ -111,7 +126,7 @@ internal sealed record CarClass(string Name, string Id, IReadOnlyList<CarModel> 
         GearTops = [22, 31, 41, 52, 64, 78, 94],
         MaxRpm = 8300,
         WheelBase = 3.1,
-        SpringRate = 250_000,
+        SpringRate = 185_000,
         Tank = 90,
         Battery = 4,
         BrakeOptimum = 640,
@@ -130,11 +145,11 @@ internal sealed record CarClass(string Name, string Id, IReadOnlyList<CarModel> 
         MaxRpm = 7800,
         CentreOfGravity = 0.45,
         WheelBase = 2.66,
-        SpringRate = 160_000,
+        SpringRate = 105_000,
         FrontHeight = 0.09,
         RearHeight = 0.115,
         HasAbs = true,
-        TyreStrain = 1,
+        TyreStrain = 1.2,
         Tank = 110,
         BrakeOptimum = 550,
     };
