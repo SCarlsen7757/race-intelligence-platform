@@ -1,13 +1,11 @@
 import { useMemo } from 'react';
 import { formatNumber, NOT_REPORTED } from '@race-intelligence/shared/format/format.ts';
 import type { TrendDrawing } from '@race-intelligence/shared/race/drawTrend.ts';
-import { useRaceSession } from '@race-intelligence/shared/race/session.ts';
 import { TrendCanvas } from '@race-intelligence/shared/race/TrendCanvas.tsx';
-import { useCar, useLapSummaries } from '../telemetry/hooks';
 import { isKnown, lastChange, ofLaps, type CarChannel, type CarSamples } from './CarHistory';
 import { DAMAGE_PARTS, toCondition } from './damage';
-import { modelFrom } from './fuel';
-import { expect, finishLap, rangeOf, type Scale } from './trends';
+import { useCarView } from './carView';
+import { expect, rangeOf, viewOf, type Scale } from './trends';
 import { Missing } from './WheelTrends';
 
 /** The channel over the laps so far, with the stops. */
@@ -16,16 +14,16 @@ function trendOf(
   name: CarChannel,
   scale: Scale,
   perLap?: 'highest' | 'average',
+  isOver = false,
 ): TrendDrawing {
   const line =
     perLap === undefined
       ? { laps: samples.laps, values: samples.channels[name], count: samples.count }
-      : ofLaps(samples, samples.channels[name], perLap);
-  const from = samples.laps[0]!;
+      : ofLaps(samples, samples.channels[name], perLap, isOver);
 
   return {
     line,
-    view: [from, Math.max(from + 1, samples.laps[samples.count - 1]!)],
+    view: viewOf(samples),
     range: rangeOf([line], scale),
     stops: samples.services.map((at) => samples.laps[at]!),
     ...(scale.label && { label: scale.label }),
@@ -37,38 +35,40 @@ const latest = (samples: CarSamples, name: CarChannel) =>
 
 /** What is in the tank, and what is left of it at the end. */
 export function Fuel() {
-  const { selected, lapsToGo } = useRaceSession();
-  const samples = useCar(selected);
-  // The same use as in the key figures, so that the two never disagree.
-  const { burnPerLap } = modelFrom(useLapSummaries(selected));
-  const finish = finishLap(samples, lapsToGo);
+  const { samples, now, burnPerLap, finish, lap, onLap } = useCarView();
 
   const fuel = useMemo(() => {
     if (!isKnown(samples, 'fuelLeft')) {
       return null;
     }
 
-    const left = latest(samples, 'fuelLeft');
-    const expected = expect(samples, left, burnPerLap && -burnPerLap, finish, 0);
+    const expected = expect(
+      samples,
+      latest(samples, 'fuelLeft'),
+      burnPerLap && -burnPerLap,
+      finish,
+      0,
+    );
     const drawing = trendOf(samples, 'fuelLeft', { least: 5, with: [0], within: [0, Infinity] });
 
     return {
-      left,
       expected,
       drawing: {
         ...drawing,
-        view: [drawing.view[0], Math.max(drawing.view[1], finish ?? 0)] as const,
+        view: viewOf(samples, finish),
         expected,
         named: true,
+        ...(lap !== undefined && { chosen: lap }),
       },
     };
-  }, [samples, burnPerLap, finish]);
+  }, [samples, burnPerLap, finish, lap]);
 
   if (fuel === null) {
-    return <Missing name="Fuel" samples={samples} />;
+    return <Missing name="Fuel" />;
   }
 
-  const { left, expected, drawing } = fuel;
+  const { expected, drawing } = fuel;
+  const left = latest(now, 'fuelLeft');
   return (
     <div className="car-chart">
       <h2>
@@ -84,7 +84,7 @@ export function Fuel() {
           </small>
         )}
       </p>
-      <TrendCanvas drawing={drawing} />
+      <TrendCanvas drawing={drawing} onLap={onLap} />
     </div>
   );
 }
@@ -124,17 +124,20 @@ const ENGINE: readonly Row[] = [
 
 /** The measurements of the engine that the car has ever reported. */
 export function Engine() {
-  const samples = useCar(useRaceSession().selected);
+  const { samples, now, lap, onLap } = useCarView();
   const shown = useMemo(
     () =>
       ENGINE.filter(({ channel }) => isKnown(samples, channel)).map((row) => ({
         ...row,
-        drawing: trendOf(samples, row.channel, row.scale, row.perLap),
+        drawing: {
+          ...trendOf(samples, row.channel, row.scale, row.perLap, lap !== undefined),
+          ...(lap !== undefined && { chosen: lap }),
+        },
       })),
-    [samples],
+    [samples, lap],
   );
   if (shown.length === 0) {
-    return <Missing name="Engine" samples={samples} />;
+    return <Missing name="Engine" />;
   }
 
   return (
@@ -142,16 +145,16 @@ export function Engine() {
       <h2>Engine</h2>
       <dl className="car-rows">
         {shown.map(({ channel, name, unit, digits = 0, drawing }) => {
-          const now = latest(samples, channel);
+          const value = latest(now, channel);
           return (
             <div key={channel}>
               <dt>
                 {name} <small>{unit}</small>
               </dt>
               <dd>
-                <b>{formatNumber(Number.isNaN(now) ? null : now, digits)}</b>
+                <b>{formatNumber(value, digits)}</b>
               </dd>
-              <TrendCanvas drawing={drawing} />
+              <TrendCanvas drawing={drawing} onLap={onLap} />
             </div>
           );
         })}
@@ -198,10 +201,10 @@ const CONDITION: readonly State[] = [
 
 /** What seldom changes: how it is, and how it was before the last change. */
 function States({ name, states }: { name: string; states: readonly State[] }) {
-  const samples = useCar(useRaceSession().selected);
+  const { samples, now } = useCarView();
   const shown = states.filter(({ channel }) => isKnown(samples, channel));
   if (shown.length === 0) {
-    return <Missing name={name} samples={samples} />;
+    return <Missing name={name} />;
   }
 
   return (
@@ -209,15 +212,15 @@ function States({ name, states }: { name: string; states: readonly State[] }) {
       <h2>{name}</h2>
       <dl className="car-states">
         {shown.map(({ channel, name, format, of }) => {
-          const most = of === undefined ? Number.NaN : latest(samples, of);
-          const now = latest(samples, channel);
-          const change = lastChange(samples, channel);
+          const most = of === undefined ? Number.NaN : latest(now, of);
+          const value = latest(now, channel);
+          const change = lastChange(now, channel);
           return (
             <div key={channel}>
               <dt>{name}</dt>
               <dd>
                 <b>
-                  {Number.isNaN(now) ? NOT_REPORTED : format(now)}
+                  {Number.isNaN(value) ? NOT_REPORTED : format(value)}
                   {most > 0 && ` of ${format(most)}`}
                 </b>
                 {change !== null && (

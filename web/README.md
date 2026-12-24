@@ -94,6 +94,12 @@ about the same one.
 A stored session has fixed tabs. Laps and Corners are pages, and Race and Pace are panes with charts from
 `stored/charts.tsx`.
 
+Car comes after those, from what the app gives as `SimDefinition.stored`. RaceRoom's is in
+`car/storedCharts.tsx`. The read service sends the whole session in about 2,000 steps, and `StoredCar`
+feeds them to the same `CarHistory` as on the live screens, so stops are found in one way only. The live
+and the stored charts read the car from `CarView`. In a stored session the lines have all of the session,
+and the numbers are from the end of the chosen lap.
+
 On Laps, two laps are compared under a set of traces. Every lap of the session is loaded with a few
 channels, for the lap times and the losses. A set names the channels of its own, and those are only loaded
 for the two laps on screen. RaceRoom's sets are in `laps/traceSets.ts`.

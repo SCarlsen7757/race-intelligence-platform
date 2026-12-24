@@ -30,6 +30,7 @@ export function testSim(overrides: Partial<SimDefinition> = {}): SimDefinition {
       tabs: [],
       about: [],
     },
+    stored: { charts: [], tabs: [], Frame: ({ children }) => children },
     ...overrides,
   };
 }

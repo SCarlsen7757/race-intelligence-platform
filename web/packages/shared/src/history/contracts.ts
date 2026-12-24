@@ -121,3 +121,11 @@ export interface StoredTelemetry {
   readonly sessionId: string;
   readonly laps: readonly StoredLapSamples[];
 }
+
+/** A whole session in steps, in the order they were recorded. */
+export interface StoredTrend {
+  /** The lap of each step. */
+  readonly lapNumbers: readonly number[];
+  /** One value for each step, or null. A channel that was never reported is absent. */
+  readonly channels: Readonly<Record<string, readonly (number | boolean | string | null)[]>>;
+}

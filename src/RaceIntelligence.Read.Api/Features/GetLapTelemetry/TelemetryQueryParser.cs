@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using RaceIntelligence.Core.Storage;
 
 namespace RaceIntelligence.Read.Api.Features.GetLapTelemetry;
 
@@ -35,43 +34,6 @@ internal static class TelemetryQueryParser
 
         laps = [.. numbers];
         error = null;
-        return true;
-    }
-
-    // A group can overlap another group or an individual channel. Preserve the first occurrence.
-    internal static bool TryResolveChannels(
-        ITelemetryReader telemetry,
-        string? requested,
-        out List<string> channels,
-        out string? unknown)
-    {
-        channels = [];
-        unknown = null;
-
-        if (string.IsNullOrWhiteSpace(requested))
-        {
-            return true;
-        }
-
-        HashSet<string> seen = [with(StringComparer.Ordinal)];
-
-        foreach (var name in requested.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            if (telemetry.ResolveChannelNames(name) is not { } members)
-            {
-                unknown = name;
-                return false;
-            }
-
-            foreach (var member in members)
-            {
-                if (seen.Add(member))
-                {
-                    channels.Add(member);
-                }
-            }
-        }
-
         return true;
     }
 }

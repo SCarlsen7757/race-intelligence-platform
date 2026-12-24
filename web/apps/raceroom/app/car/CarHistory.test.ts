@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fastFrame } from '../testing/fastFrame';
 import type { RaceRoomSample } from '../telemetry/channels.gen';
-import { CarHistory, changePerLap, isKnown, lastChange, ofLaps } from './CarHistory';
+import { CarHistory, changePerLap, isKnown, lastChange, ofLaps, lastStep } from './CarHistory';
 
 const START = Date.UTC(2026, 0, 1);
 
@@ -13,9 +13,7 @@ class Drive {
   sample(at: number, values: RaceRoomSample = {}, lapNumber = Math.floor(at)) {
     this.seconds++;
     this.car.push({
-      driverKey: 'me',
       capturedAtUtc: new Date(START + this.seconds * 1000).toISOString(),
-      operatingWindows: [],
       sample: {
         simulationTime: this.seconds,
         lapNumber,
@@ -98,6 +96,23 @@ describe('the history of a car', () => {
     drive.sample(1.01);
     drive.sample(1.05);
     expect(drive.samples.laps).toEqual([1.05]);
+  });
+
+  it('keeps the laps before the one on which the car was moved to the pits', () => {
+    const drive = new Drive();
+    const full = (at: number) => ({ ...wear(at), tyreWearFl: 0.05 * at });
+    drive.drive(1.1, 3.6, full);
+    const before = drive.samples;
+    drive.drive(3.05, 3.3, wear);
+
+    const { laps, count, services } = drive.samples;
+    expect(count).toBe(laps.length);
+    expect(laps[0]).toBeCloseTo(1.1);
+    expect(laps.every((at, i) => i === 0 || at > laps[i - 1]!)).toBe(true);
+    expect(laps.at(-1)).toBeCloseTo(3.29, 1);
+    // The tyres were changed there.
+    expect(services.map((at) => laps[at])).toEqual([expect.closeTo(3.05)]);
+    expect(before.laps.at(-1), 'somebody may still be reading it').toBeCloseTo(3.58);
   });
 
   it('has a hole while nobody follows the car', () => {
@@ -195,6 +210,18 @@ it('a number for each lap is a step, with a hole where a lap is missing', () => 
     values: [500, 500, 350, 350, Number.NaN, 450, 450],
   });
   expect(ofLaps(samples, values, 'average').values[0]).toBe(400);
+});
+
+it('a lap that was hardly begun has no number of its own afterwards, but it has while it is driven', () => {
+  const samples = { count: 3, laps: [1.5, 2.5, 3.4], channels: {} as never, services: [] };
+  const values = [300, 500, 900];
+  expect(lastStep(ofLaps(samples, values, 'highest'))).toBe(900);
+  const steps = ofLaps(samples, values, 'highest', true);
+
+  expect(steps).toEqual({ laps: [1, 2, 2, 3], values: [300, 300, 500, 500] });
+  expect(lastStep(steps)).toBe(500);
+  expect(lastStep(steps, 2)).toBe(500);
+  expect(lastStep(steps, 3), 'not that of the lap before').toBeNaN();
 });
 
 it('a setting knows what it was before, and until which lap', () => {

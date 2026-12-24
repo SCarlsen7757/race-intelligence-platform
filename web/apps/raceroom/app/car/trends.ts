@@ -24,6 +24,10 @@ export function rangeOf(
     ({ values, count = values.length }) => extent([values], 0, count - 1) ?? [],
   );
   const all = [...ends, ...always, ...others.filter((value) => value != null)];
+  if (all.length === 0) {
+    return [0, least];
+  }
+
   const [low, high] = [Math.min(...all), Math.max(...all)];
   const more = Math.max((high - low) * ROOM, (least - (high - low)) / 2);
   const [bottom, top] = [Math.max(within[0], low - more), Math.min(within[1], high + more)];
@@ -33,6 +37,15 @@ export function rangeOf(
     Math.max(within[0], Math.min(bottom, top - least)),
     Math.min(within[1], Math.max(top, bottom + least)),
   ];
+}
+
+/** The laps on the axis. There is always at least one. */
+export function viewOf(
+  { laps, count }: CarSamples,
+  finish: number | null = null,
+): readonly [from: number, to: number] {
+  const from = laps[0]!;
+  return [from, Math.max(from + 1, laps[count - 1]!, finish ?? 0)];
 }
 
 /** The lap number that the race ends at the start of, for this car. It is a whole one, so it seldom changes. */

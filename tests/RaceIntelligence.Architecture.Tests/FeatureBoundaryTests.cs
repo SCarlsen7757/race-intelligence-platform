@@ -15,9 +15,17 @@ public sealed class FeatureBoundaryTests
     {
         ["RaceIntelligence.Ingest.Api"] = "IngestFeatures.cs",
         ["RaceIntelligence.Read.Api"] = "ReadFeatures.cs",
+        ["RaceIntelligence.Read.RaceRoom"] = "RaceRoomReadFeatures.cs",
         ["RaceIntelligence.Identity.Api"] = "IdentityFeatures.cs",
         ["RaceIntelligence.Replay.RaceRoom"] = "ReplayFeatures.cs",
         ["RaceIntelligence.Web"] = "LiveHubRegistration.cs",
+    };
+
+    // Tested together with another project, which starts it.
+    private static readonly Dictionary<string, string> TestedBy = new()
+    {
+        ["RaceIntelligence.Read.RaceRoom"] = "RaceIntelligence.Read.Api.Tests",
+        ["RaceIntelligence.Identity.Api"] = "RaceIntelligence.Identity.Tests",
     };
 
     [Fact]
@@ -79,9 +87,7 @@ public sealed class FeatureBoundaryTests
         {
             var project = Path.Combine(Source, assembly);
             var calls = Calls(Parse(Path.Combine(project, registration))).ToList();
-            var tests = assembly == "RaceIntelligence.Identity.Api"
-                ? Path.Combine("RaceIntelligence.Identity.Tests", "Features")
-                : Path.Combine(assembly + ".Tests", "Features");
+            var tests = Path.Combine(TestedBy.GetValueOrDefault(assembly, assembly + ".Tests"), "Features");
             var endpoints = Directory.GetFiles(Path.Combine(project, "Features"), "*Endpoint.cs", SearchOption.AllDirectories);
             endpoints.ShouldNotBeEmpty();
             foreach (var endpoint in endpoints)

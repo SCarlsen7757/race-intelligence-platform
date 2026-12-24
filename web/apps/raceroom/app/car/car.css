@@ -111,3 +111,32 @@
 .layout[data-stacked='true'] .wheels section {
   height: 130px;
 }
+
+.car-stints {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+.car-stints th,
+.car-stints td {
+  padding: 3px 6px;
+  text-align: right;
+}
+
+.car-stints thead th {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.car-stints th:first-child {
+  text-align: left;
+}
+
+.car-stints [scope='colgroup'] {
+  text-align: center;
+}
+
+.car-stints tbody tr {
+  border-top: 1px solid var(--rule);
+}

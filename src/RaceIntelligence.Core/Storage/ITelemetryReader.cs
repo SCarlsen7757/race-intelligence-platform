@@ -6,6 +6,9 @@ public interface ITelemetryReader
     /// <summary>Expands a channel or channel group into channel names. An unknown name returns null.</summary>
     IReadOnlyList<string>? ResolveChannelNames(string name);
 
+    /// <summary>Whether a channel holds numbers, so that one value can be higher than another.</summary>
+    bool IsNumber(string channel);
+
     /// <summary>
     /// Reads whole laps, or none of them. The laps are counted and read from one consistent view of
     /// the data, because a collector may still be adding samples.
@@ -20,6 +23,22 @@ public interface ITelemetryReader
         IReadOnlyList<int> lapNumbers,
         IReadOnlyList<string> channels,
         int maxSamplesPerLap,
+        CancellationToken ct);
+
+    /// <summary>
+    /// Reads a whole session in steps of the same number of samples, for how something changes over
+    /// the laps. A step never has samples of two laps.
+    /// </summary>
+    /// <param name="sessionId">The session to read.</param>
+    /// <param name="channels">Read from the last sample of every step.</param>
+    /// <param name="highest">The highest of each step. All of them are numbers, and none is in <paramref name="channels"/>.</param>
+    /// <param name="steps">How many steps, and one more for each lap at most.</param>
+    /// <param name="ct">Cancellation token.</param>
+    Task<SessionTrend> ReadTrendAsync(
+        Guid sessionId,
+        IReadOnlyList<string> channels,
+        IReadOnlyList<string> highest,
+        int steps,
         CancellationToken ct);
 
     /// <summary>
@@ -43,6 +62,16 @@ public sealed record LapsRead(IReadOnlyList<LapSamples> Laps);
 
 /// <param name="LapNumbers">The requested laps that have no samples.</param>
 public sealed record LapsNotSampled(IReadOnlyList<int> LapNumbers);
+
+/// <summary>A session in steps, in the order they were recorded.</summary>
+/// <param name="LapNumbers">The lap of each step. Empty when there is no telemetry.</param>
+/// <param name="Channels">
+/// One list for each channel, as long as <paramref name="LapNumbers"/>, with null where a step has no
+/// value. A channel without any is absent.
+/// </param>
+public sealed record SessionTrend(
+    IReadOnlyList<int> LapNumbers,
+    IReadOnlyDictionary<string, IReadOnlyList<object?>> Channels);
 
 public sealed record LapTooLarge(int LapNumber, int SampleCount);
 

@@ -14,6 +14,9 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
             ? [channel.Name]
             : RaceRoomChannels.ByGroup.GetValueOrDefault(name);
 
+    public bool IsNumber(string channel) =>
+        RaceRoomChannels.ByName[channel].StoreType is "real" or "double precision" or "smallint" or "integer" or "bigint";
+
     public async Task<ReadLapsResult> ReadLapsAsync(
         Guid sessionId,
         IReadOnlyList<int> lapNumbers,
@@ -96,6 +99,65 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
             samples[row.GetInt32(0)].Add(
                 new StoredSample(row.GetInt64(1), row.GetFieldValue<DateTimeOffset>(2), values));
         }
+    }
+
+    public async Task<SessionTrend> ReadTrendAsync(
+        Guid sessionId,
+        IReadOnlyList<string> channels,
+        IReadOnlyList<string> highest,
+        int steps,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(channels);
+        ArgumentNullException.ThrowIfNull(highest);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(steps);
+
+        await db.Database.OpenConnectionAsync(ct).ConfigureAwait(false);
+        await using var command = db.Database.GetDbConnection().CreateCommand();
+
+        // As above, column names come from the generated manifest.
+        var maxima = string.Concat(highest.Select((name, i) => $", max({RaceRoomChannels.ByName[name].Column}) AS highest_{i}"));
+        var columns = string.Concat(
+            channels.Select(name => $", sample.{RaceRoomChannels.ByName[name].Column}")
+                .Concat(highest.Select((_, i) => $", step.highest_{i}")));
+        command.CommandText = $"""
+            WITH span AS (
+                SELECT min(sequence_number) AS first, max(sequence_number) AS last
+                FROM telemetry_samples
+                WHERE session_id = @session_id
+            ),
+            step AS (
+                SELECT max(sequence_number) AS last{maxima}
+                FROM telemetry_samples CROSS JOIN span
+                WHERE session_id = @session_id
+                GROUP BY lap_number, (sequence_number - span.first) * @steps / (span.last - span.first + 1)
+            )
+            SELECT sample.lap_number{columns}
+            FROM step
+            JOIN telemetry_samples AS sample ON sample.session_id = @session_id AND sample.sequence_number = step.last
+            ORDER BY step.last
+            """;
+        command.Parameters.Add(Parameter(command, "session_id", sessionId));
+        command.Parameters.Add(Parameter(command, "steps", steps));
+
+        List<int> laps = [];
+        string[] names = [.. channels, .. highest];
+        var values = names.Select(_ => new List<object?>()).ToArray();
+        await using var row = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await row.ReadAsync(ct).ConfigureAwait(false))
+        {
+            laps.Add(row.GetInt32(0));
+            for (int i = 0; i < names.Length; i++)
+            {
+                values[i].Add(row.IsDBNull(i + 1) ? null : row.GetValue(i + 1));
+            }
+        }
+
+        return new SessionTrend(
+            laps,
+            names.Zip(values)
+                .Where(channel => channel.Second.Exists(value => value is not null))
+                .ToDictionary(channel => channel.First, channel => (IReadOnlyList<object?>)channel.Second, StringComparer.Ordinal));
     }
 
     private static DbParameter Parameter(DbCommand command, string name, object value)

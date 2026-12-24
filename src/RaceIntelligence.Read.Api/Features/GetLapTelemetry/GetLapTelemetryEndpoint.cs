@@ -28,13 +28,9 @@ internal static class GetLapTelemetryEndpoint
             return TooManyLaps(laps.Length, TelemetryLimits.MaxLapsPerRequest);
         }
 
-        // Refused by name, before any query runs. A misspelling that silently returned fewer
-        // channels would draw a chart with a line missing and say nothing about why.
-        if (!TelemetryQueryParser.TryResolveChannels(telemetry, channels, out var requested, out var unknown))
+        if (!ChannelQuery.TryResolve(telemetry, channels, out var requested, out var unknown))
         {
-            return ProblemResults.InvalidQuery(
-                "channels",
-                $"names '{unknown}', which is neither a channel nor a channel group.");
+            return ChannelQuery.Unknown("channels", unknown);
         }
 
         if (!await sessions.ExistsAsync(id, ct).ConfigureAwait(false))

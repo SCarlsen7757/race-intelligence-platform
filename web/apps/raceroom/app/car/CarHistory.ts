@@ -2,7 +2,7 @@ import type { RaceRoomSample } from '../telemetry/channels.gen';
 import type { FocusFrame, SlowFrame } from '../telemetry/contracts';
 
 /** What is kept of the car, once a second. All of them have one value for each sample. */
-const CHANNELS = [
+export const CHANNELS = [
   ...(['Inner', 'Middle', 'Outer'] as const).flatMap(
     (part) =>
       [`tyreTempFl${part}`, `tyreTempFr${part}`, `tyreTempRl${part}`, `tyreTempRr${part}`] as const,
@@ -57,7 +57,15 @@ const CHANNELS = [
   'engineBrakeSetting',
   'pushToPassAmountLeft',
   'drsActivationsLeft',
+  // Which compound is on, because each has a working range of its own.
+  'tyreSubtypeFront',
+  'tyreSubtypeRear',
 ] as const satisfies readonly (keyof RaceRoomSample)[];
+
+/** These come and go between two samples, so it is the highest since the one before that counts. */
+export const HIGHEST: readonly CarChannel[] = CHANNELS.filter((name) =>
+  /^(brakeTemp|brakePressure|turboPressure)/.test(name),
+);
 
 export type CarChannel = (typeof CHANNELS)[number];
 
@@ -93,6 +101,9 @@ export const NOTHING: CarSamples = {
 
 /** So close to the line, the lap counter and the place do not change in the same sample. */
 const NEAR_LINE = 0.03;
+const LAST_OF_LAP = 1 - 1e-6;
+/** Further back than a car reverses, so it was moved. */
+const MOVED_BACK = 0.05;
 /** A tyre never gets this much less worn, and the tank never this much fuller, on the track. */
 const NEW_TYRE = 0.02;
 const REFUELLED_LITERS = 1;
@@ -146,7 +157,7 @@ export class CarHistory {
     };
   }
 
-  push({ sample, capturedAtUtc }: SlowFrame): void {
+  push({ sample, capturedAtUtc }: Pick<SlowFrame, 'sample' | 'capturedAtUtc'>): void {
     const { simulationTime = 0, lapNumber, trackPositionFraction: place } = sample;
     if (capturedAtUtc === this.lastCaptured) {
       return;
@@ -155,7 +166,7 @@ export class CarHistory {
     this.lastCaptured = capturedAtUtc;
     if (simulationTime < this.lastTime) {
       // Another run.
-      this.clear();
+      this.forgetFrom(-Infinity);
     }
 
     this.lastTime = simulationTime;
@@ -163,16 +174,18 @@ export class CarHistory {
       return;
     }
 
-    const lap = lapNumber + place;
+    // On the line itself it is still on this lap.
+    const lap = lapNumber + Math.min(place, LAST_OF_LAP);
     const last = this.laps.at(-1);
     const atLine = place < NEAR_LINE || place > 1 - NEAR_LINE;
     if (atLine && last !== undefined && (lap < last || lap > last + 0.5)) {
       return;
     }
 
-    if (last !== undefined && lap < last - 0.5) {
-      // Moved to the pits, or over the line for the first time.
-      this.clear();
+    if (last !== undefined && lap < last - MOVED_BACK) {
+      // On the same lap it was moved to the pits, or went over the line for the first time. What it
+      // had driven of that lap is not part of one. On an earlier lap it is another run.
+      this.forgetFrom(lapNumber < Math.floor(last) ? -Infinity : lap);
     }
 
     if (this.isServiced(sample)) {
@@ -216,10 +229,15 @@ export class CarHistory {
     );
   }
 
-  private clear(): void {
-    this.laps = [];
-    this.channels = lists();
-    this.services = [];
+  /** In new lists, because somebody can still be reading the old ones. */
+  private forgetFrom(lap: number): void {
+    const first = this.laps.findIndex((at) => at >= lap);
+    const count = first < 0 ? this.laps.length : first;
+    this.laps = this.laps.slice(0, count);
+    this.channels = Object.fromEntries(
+      CHANNELS.map((name) => [name, this.channels[name].slice(0, count)]),
+    ) as Record<CarChannel, number[]>;
+    this.services = this.services.filter((at) => at < count);
     this.hardest = NO_BRAKING;
   }
 
@@ -276,11 +294,16 @@ export function lastChange(
   return null;
 }
 
+/** With less than this of a lap driven, it cannot be compared with the whole ones. */
+export const ENOUGH_OF_LAP = 0.5;
+
 /** One number for each lap, in steps, as one point for each end of the step. */
 export function ofLaps(
   { laps, count }: CarSamples,
   values: readonly number[],
   which: 'highest' | 'average',
+  /** Whether the last lap is left out when little of it was driven. Live it is the one to follow. */
+  isOver = false,
 ): { readonly laps: readonly number[]; readonly values: readonly number[] } {
   const driven = new Map<number, number[]>();
   for (let i = 0; i < count; i++) {
@@ -296,6 +319,10 @@ export function ofLaps(
   }
 
   const now = laps[count - 1] ?? 0;
+  if (isOver && now % 1 < ENOUGH_OF_LAP) {
+    driven.delete(Math.floor(now));
+  }
+
   const numbers = [...driven].map(
     ([lap, all]) =>
       [
@@ -313,6 +340,16 @@ export function ofLaps(
   ]);
 
   return { laps: steps.map(([lap]) => lap), values: steps.map(([, value]) => value) };
+}
+
+/** The number of the chosen lap, or else of the last that has one. */
+export function lastStep(
+  { laps, values }: { readonly laps: readonly number[]; readonly values: readonly number[] },
+  chosen?: number,
+): number {
+  return chosen === undefined || laps.at(-2) === chosen
+    ? (values.at(-1) ?? Number.NaN)
+    : Number.NaN;
 }
 
 /** Over this many laps, so that it is about how the car is driven now. */

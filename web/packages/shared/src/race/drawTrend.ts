@@ -21,6 +21,8 @@ export interface TrendDrawing {
   readonly band?: readonly [low: number, high: number] | null;
   /** The laps on which there was a stop. */
   readonly stops?: readonly number[];
+  /** The lap that the numbers are about. */
+  readonly chosen?: number;
   /** Where it goes if nothing changes. */
   readonly expected?: { readonly lap: number; readonly value: number } | null;
   /** How a level is written on the scale. */
@@ -31,6 +33,7 @@ export interface TrendDrawing {
 
 const PADDING = 4;
 const LAPS_HEIGHT = 16;
+const MARK_HEIGHT = 3;
 const LABEL_HEIGHT = 30;
 /** Any lower, and there is only room for the line itself. */
 const SCALE_FROM = 48;
@@ -40,7 +43,18 @@ export function drawTrend(
   width: number,
   height: number,
   colour: (name: string) => string,
-  { line, spread, view, range, band, stops, expected, label = String, named = false }: TrendDrawing,
+  {
+    line,
+    spread,
+    view,
+    range,
+    band,
+    stops,
+    chosen,
+    expected,
+    label = String,
+    named = false,
+  }: TrendDrawing,
 ): void {
   const [from, to] = view;
   const [low, high] = range;
@@ -124,6 +138,12 @@ export function drawTrend(
     g.lineTo(x(expected.lap), y(expected.value));
     g.stroke();
     g.setLineDash([]);
+  }
+
+  if (chosen !== undefined) {
+    g.fillStyle = colour('--ink');
+    const [left, right] = [Math.max(0, x(chosen)), Math.min(width, x(chosen + 1))];
+    g.fillRect(left, bottom - MARK_HEIGHT, Math.max(MARK_HEIGHT, right - left), MARK_HEIGHT);
   }
 
   g.font = canvasFont(g.canvas);
