@@ -1,5 +1,10 @@
 using System.ComponentModel.DataAnnotations;
 using System.Net;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using RaceIntelligence.Collector.Plugins.Ingest.Upload;
 using RaceIntelligence.Core.Telemetry;
 using RaceIntelligence.Ingest.Contracts;
@@ -91,6 +96,35 @@ public sealed class FillCommandTests
         }
     }
 
+    /// <summary>A key and a race must not follow a redirect to a server that nobody chose.</summary>
+    [Fact]
+    public async Task A_redirect_is_not_followed()
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        await using var server = builder.Build();
+        var elsewhere = 0;
+        server.MapGet("/elsewhere", () =>
+        {
+            elsewhere++;
+            return Results.NoContent();
+        });
+        server.MapFallback(() => Results.Redirect("/elsewhere", preserveMethod: true));
+        await server.StartAsync(TestContext.Current.CancellationToken);
+
+        var host = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
+        host.Configuration["Collector:Ingest:BaseUrl"] = server.Urls.Single() + "/";
+        host.Configuration["Collector:Ingest:ApiKey"] = "key";
+        host.Services.AddSingleton(TimeProvider.System);
+        new SimulatedIngestPlugin().Register(host);
+        using var services = host.Build();
+
+        await Should.ThrowAsync<StoringRefusedException>(services.Services.GetRequiredService<PermissionToStore>().AskAsync(TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<HttpRequestException>(services.Services.GetRequiredService<IIngestClient>()
+            .UpdateSessionAsync(Guid.NewGuid(), new SessionUpdateRequest(SchemaVersion.Current, DateTimeOffset.UtcNow), TestContext.Current.CancellationToken));
+        elsewhere.ShouldBe(0);
+    }
+
     [Fact]
     public void The_command_line_has_its_own_defaults()
     {
@@ -98,6 +132,8 @@ public sealed class FillCommandTests
         FillOptions.From(["--weekends", "2", "--drivers", "4", "--cars", "LMP2=4"]).Slots.Order().ShouldBe([0, 1, 2, 3]);
         Should.Throw<ValidationException>(() => FillOptions.From(["--drivers", "5", "--cars", "LMP2=4"])).Message.ShouldContain("4 cars");
         Should.Throw<ValidationException>(() => FillOptions.From(["--weekends", "0"]));
+        Should.Throw<ValidationException>(() => FillOptions.From(["--start", "18:00"])).Message.ShouldContain("date");
+        FillOptions.From(["--start", "2025-06-01T12:00:00Z"]).Start.ShouldBe(new DateTimeOffset(2025, 6, 1, 12, 0, 0, TimeSpan.Zero));
     }
 
     private static async Task<FakeServer> StoreAsync(FillOptions options)

@@ -195,7 +195,7 @@ $env:Collector__Ingest__ApiKey  = "dev-local-only-collector-key"
 dotnet run --project tools/RaceIntelligence.Simulator.RaceRoom -- fill --weekends 6 --drivers 3
 ```
 
-There is a race every week from 3 January 2026 on, or from `--start`. `--weekends` (6), `--drivers` (3) and
+There is a race every week from 3 January 2026 on, or from the date in `--start`. `--weekends` (6), `--drivers` (3) and
 `--minutes` (20) say how much of it there is. `--cars`, `--drive`, `--seed` and `--scenario` work as above, and
 `--drive` picks the first of the drivers. It says how much space it needs before it
 starts. The default is about 1.6 GB and takes four minutes, much of it waiting for the rate limit of the ingest API.

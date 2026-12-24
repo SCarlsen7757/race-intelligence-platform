@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using RaceIntelligence.Collector.Abstractions;
 using RaceIntelligence.Collector.Plugins.Ingest;
+using RaceIntelligence.Collector.Plugins.Ingest.Upload;
 using RaceIntelligence.RaceRoom.Telemetry;
 
 namespace RaceIntelligence.Simulator.RaceRoom;
@@ -22,11 +23,15 @@ internal sealed class SimulatedIngestPlugin : ITelemetryPlugin
             var options = services.GetRequiredService<IOptions<IngestOptions>>().Value;
             client.BaseAddress = new Uri(options.BaseUrl);
             client.DefaultRequestHeaders.Add("X-Api-Key", options.ApiKey);
-        });
+        }).ConfigurePrimaryHttpMessageHandler(ToThisServerOnly);
         // Before the one that uploads. They start in this order, and an error stops the start.
         builder.Services.AddHostedService<AsksFirst>();
         _ingest.Register(builder);
+        builder.Services.AddHttpClient(nameof(IIngestClient)).ConfigurePrimaryHttpMessageHandler(ToThisServerOnly);
     }
+
+    // The yes of one server is not the yes of another that it sends us to.
+    private static SocketsHttpHandler ToThisServerOnly() => new() { AllowAutoRedirect = false };
 
     private sealed class AsksFirst(PermissionToStore permission) : IHostedService
     {
