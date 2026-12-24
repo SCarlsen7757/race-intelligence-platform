@@ -195,6 +195,34 @@ describe('a session that several drivers recorded', () => {
     expect(asked(ANNA)).toEqual([]);
   });
 
+  it('compares with the laps of another driver, who are named', async () => {
+    const { router } = await renderApp(`/sessions/${ANNA}?driver=0&lap=2`);
+    const reference = () => screen.getByLabelText<HTMLSelectElement>('Reference');
+    const groups = () =>
+      [...reference().querySelectorAll('optgroup')].map(({ label, children }) => [
+        label,
+        ...[...children].map((option) => option.textContent),
+      ]);
+    expect(groups()).toEqual([
+      ['Anna', 'Lap 1, 40.000, fastest', 'Lap 3, no time'],
+      ['Fastest lap in this session of', 'Bo, 40.000'],
+    ]);
+
+    await act(async () => fireEvent.change(reference(), { target: { value: BO } }));
+    expect(router.state.location.search).toEqual({ driver: 0, lap: 2, refSession: BO });
+    await waitFor(() => expect(groups()[0]![0]).toBe('Bo'));
+    expect(groups()[1]).toEqual(['Fastest lap in this session of', 'Anna']);
+
+    // The same lap, which is in the recording of after the crash.
+    await act(async () => fireEvent.change(reference(), { target: { value: '2' } }));
+    expect(await screen.findByRole('columnheader', { name: 'Bo lap 2' })).toBeDefined();
+    expect(requests.some((url) => url.includes(`${BO_AGAIN}/telemetry?`))).toBe(true);
+
+    await act(async () => fireEvent.change(reference(), { target: { value: 'own' } }));
+    expect(router.state.location.search).toEqual({ driver: 0, lap: 2 });
+    expect(reference().value).toBe('1');
+  });
+
   it('shows the car of whoever is chosen, over both recordings', async () => {
     await renderApp(`/sessions/${ANNA}?tab=car&driver=0&lap=1`);
     const fuel = async () => within(await screen.findByRole('region', { name: 'Fuel' }));

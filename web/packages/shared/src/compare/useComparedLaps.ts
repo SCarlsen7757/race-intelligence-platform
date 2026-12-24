@@ -55,7 +55,7 @@ export function useComparedLaps(
   const isOther =
     search.refSession !== undefined &&
     driver?.recordings.some(({ recordingId }) => recordingId === search.refSession) !== true;
-  const answer = useReferenceSession(isOther ? search.refSession : undefined, session.layoutId);
+  const answer = useReferenceSession(isOther ? search.refSession : undefined, session);
   const other = answer === 'failed' ? null : answer;
   const referenceLaps = !isOther ? entries : (other?.laps ?? []);
   const chosen = lapWithNumber(referenceLaps, search.ref);
@@ -82,7 +82,7 @@ export function useComparedLaps(
     entries,
     lap,
     isOther,
-    /** The other session could not be loaded. */
+    /** The laps of the other driver could not be loaded. */
     otherFailed: answer === 'failed',
     other,
     referenceLaps,

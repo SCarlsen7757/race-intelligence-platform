@@ -136,7 +136,7 @@ export function CompareView({ data, compared, search, onSearch }: CompareViewPro
   };
 
   const lapName = lap === null ? '' : nameOf(lap);
-  const referenceName = reference === null ? null : nameOfReference(sim, compared, reference);
+  const referenceName = reference === null ? null : nameOfReference(sim, data, compared, reference);
   const official = officialDifference(compared);
 
   const problem = (() => {

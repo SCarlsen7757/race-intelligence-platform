@@ -19,11 +19,25 @@ export interface OtherDriver {
   readonly bestLapMs: number;
 }
 
-/** Everybody else on the same layout who has a lap to compare with. Null when they cannot be read. */
+/** Everybody in a session who has a lap to compare with, the fastest first. */
+export const comparable = (session: StoredSession): readonly OtherDriver[] =>
+  driversOf(session)
+    .flatMap((driver) => {
+      const bestLapMs = least(
+        ...driver.recordings
+          .filter(({ sampleCount }) => sampleCount > 0)
+          .map((recording) => recording.bestLapMs),
+      );
+      const id = driver.recordings[0]!.recordingId;
+      return bestLapMs === null ? [] : [{ id, session, driver, bestLapMs }];
+    })
+    .sort((a, b) => a.bestLapMs - b.bestLapMs);
+
+/** Everybody in the other sessions on the same layout. Null when they cannot be read. */
 export function useOtherSessions({
-  session: { sessionId, layoutId },
-  entryNumber,
-}: StoredSessionData): readonly OtherDriver[] | null {
+  sessionId,
+  layoutId,
+}: StoredSession): readonly OtherDriver[] | null {
   const [others, setOthers] = useState<readonly OtherDriver[] | null>([]);
 
   useEffect(() => {
@@ -36,19 +50,7 @@ export function useOtherSessions({
       ({ sessions }) =>
         setOthers(
           sessions.flatMap((session) =>
-            driversOf(session)
-              .filter(
-                (driver) => session.sessionId !== sessionId || driver.entryNumber !== entryNumber,
-              )
-              .flatMap((driver) => {
-                const bestLapMs = least(
-                  ...driver.recordings
-                    .filter(({ sampleCount }) => sampleCount > 0)
-                    .map((recording) => recording.bestLapMs),
-                );
-                const id = driver.recordings[0]!.recordingId;
-                return bestLapMs === null ? [] : [{ id, session, driver, bestLapMs }];
-              }),
+            session.sessionId === sessionId ? [] : comparable(session),
           ),
         ),
       () => {
@@ -59,7 +61,7 @@ export function useOtherSessions({
     );
 
     return () => controller.abort();
-  }, [sessionId, layoutId, entryNumber]);
+  }, [sessionId, layoutId]);
 
   return others;
 }
@@ -71,10 +73,10 @@ export interface OtherSession {
   readonly laps: readonly LapEntry[];
 }
 
-/** The session the reference is from. Null while it is loading. */
+/** Whose lap the reference is, and the session it is from. Null while it is loading. */
 export function useReferenceSession(
   id: string | undefined,
-  layoutId: string | undefined,
+  { sessionId, layoutId }: StoredSession,
 ): OtherSession | 'failed' | null {
   const [loaded, setLoaded] = useState<OtherSession | { id: string; failed: true } | null>(null);
 
@@ -88,7 +90,8 @@ export function useReferenceSession(
       (data) =>
         setLoaded(
           // A link can name any session, but only laps of the same layout line up.
-          layoutId !== undefined && data.session.layoutId === layoutId
+          data.session.sessionId === sessionId ||
+            (layoutId !== undefined && data.session.layoutId === layoutId)
             ? { id, data, laps: lapEntries(data.laps, data.sampledLapNumbers) }
             : { id, failed: true },
         ),
@@ -100,7 +103,7 @@ export function useReferenceSession(
     );
 
     return () => controller.abort();
-  }, [id, layoutId]);
+  }, [id, sessionId, layoutId]);
 
   if (loaded === null || loaded.id !== id) {
     return null;
