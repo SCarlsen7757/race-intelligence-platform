@@ -44,6 +44,9 @@ internal sealed record CarModel
     public double? Battery { get; init; }
     public required bool HasAbs { get; init; }
 
+    /// <summary>How much heat and wear the tyres get from the same load. Those of a car with much downforce are made for it.</summary>
+    public required double TyreStrain { get; init; }
+
     /// <summary>The temperature that the front brakes like best. The rear ones like it a little cooler.</summary>
     public required float BrakeOptimum { get; init; }
 
@@ -83,6 +86,7 @@ internal sealed record CarClass(string Name, string Id, IReadOnlyList<CarModel> 
         FrontHeight = 0.082,
         RearHeight = 0.098,
         HasAbs = false,
+        TyreStrain = 0.72,
         BrakeOptimum = 620,
     };
 
@@ -120,6 +124,7 @@ internal sealed record CarClass(string Name, string Id, IReadOnlyList<CarModel> 
         FrontHeight = 0.09,
         RearHeight = 0.115,
         HasAbs = true,
+        TyreStrain = 1,
         BrakeOptimum = 550,
     };
 

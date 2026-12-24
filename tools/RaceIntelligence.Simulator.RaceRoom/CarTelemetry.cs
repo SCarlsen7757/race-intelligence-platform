@@ -7,7 +7,7 @@ namespace RaceIntelligence.Simulator.RaceRoom;
 /// simple physics. The values are believable and fit each other, and that is all they are for.
 /// Wheels are in RaceRoom's order: front left, front right, rear left, rear right.
 /// </summary>
-internal sealed class CarTelemetry(Race race, RaceCar car, Guid sessionId)
+internal sealed class CarTelemetry(Race race, RaceCar car)
 {
     // Of the energy in the fuel, this much reaches the wheels.
     private const double JoulesPerLitre = 10_000_000;
@@ -98,7 +98,7 @@ internal sealed class CarTelemetry(Race race, RaceCar car, Guid sessionId)
             _travel[wheel] = travel;
 
             _slip[wheel] = speed < 1 ? 0 : (front ? 0.001 : 0.012 * _throttle * Math.Min(3, 30 / speed)) - (front ? 0.055 : 0.03) * _brakePedal;
-            var work = (0.5 + _load[wheel] / 8000) * (Math.Abs(_side) + 0.7 * Math.Abs(_along)) / 10 * Math.Min(1, speed / 15);
+            var work = _model.TyreStrain * (0.5 + _load[wheel] / 8000) * (Math.Abs(_side) + 0.7 * Math.Abs(_along)) / 10 * Math.Min(1, speed / 15);
             _tyre[wheel] += (work * 1.25 - (_tyre[wheel] - AirTemperature) * 0.016) * Step;
             _wear[wheel] = Math.Min(1, _wear[wheel] + work * 0.00028 * Step);
             _dirt[wheel] = Math.Clamp(_dirt[wheel] + (car.StandsUntil > race.Time ? 0.2 : -0.05) * Step, 0, 1);
@@ -134,7 +134,7 @@ internal sealed class CarTelemetry(Race race, RaceCar car, Guid sessionId)
         }
     }
 
-    public RaceRoomTelemetrySample ToSample(DateTimeOffset at, double gameTime)
+    public RaceRoomTelemetrySample ToSample(Guid sessionId, DateTimeOffset at, double gameTime)
     {
         var point = Circuit.Instance.PointAt(car.Distance);
         var speed = car.Speed;
