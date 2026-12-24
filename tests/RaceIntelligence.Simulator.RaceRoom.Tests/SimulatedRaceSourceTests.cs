@@ -27,12 +27,18 @@ public sealed class SimulatedRaceSourceTests
 
         var samples = Of<TelemetrySampleReceived<RaceRoomReading>>(events).Select(received => received.Sample).ToList();
         samples.Select(reading => reading.SequenceNumber).ShouldBe(Enumerable.Range(0, samples.Count).Select(number => (long)number));
-        samples.Zip(samples.Skip(1)).ShouldAllBe(pair =>
-            Math.Abs(pair.Second.Sample.SimulationTime - pair.First.Sample.SimulationTime - 1 / 60.0) < 1e-6);
+        // In the game's steps of 2.5 ms, usually about 16 ms apart, and now and then with a hole.
+        var ticks = samples.Zip(samples.Skip(1), (one, next) => (next.Sample.SimulationTime - one.Sample.SimulationTime) / 0.0025).ToList();
+        ticks.ShouldAllBe(apart => Math.Abs(apart - Math.Round(apart)) < 1e-3 && apart > 2.9 && apart < 27.1);
+        ticks.Average().ShouldBe(6.4, 0.15);
+        ticks.Average(apart => apart > 8.1 ? 1.0 : 0).ShouldBe(0.043, 0.012);
+        var moving = samples.Zip(samples.Skip(1)).Where(pair => pair.First.Sample.Speed > 10).ToList();
+        moving.Average(pair => pair.First.Sample.TrackPositionFraction == pair.Second.Sample.TrackPositionFraction ? 1.0 : 0).ShouldBe(0.36, 0.04);
+        moving.ShouldAllBe(pair => pair.First.Sample.WorldPositionX != pair.Second.Sample.WorldPositionX);
         samples.Count(reading => reading.OperatingWindows is not null).ShouldBe(1);
 
         var standings = Of<StandingsUpdated>(events).Select(updated => updated.Standings).ToList();
-        ((double)standings.Count / samples.Count).ShouldBe(0.1, tolerance: 0.07);
+        ((double)standings.Count / samples.Count).ShouldBe(0.16, tolerance: 0.02);
         var laps = Of<LapCompleted>(events).Select(completed => completed.Lap.LapNumber).ToList();
         laps.ShouldBe(Enumerable.Range(1, laps.Count));
         for (var i = 0; i < events.Count; i++)

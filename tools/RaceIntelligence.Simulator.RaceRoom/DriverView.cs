@@ -12,6 +12,7 @@ internal sealed class DriverView
     private readonly Race _race;
     private readonly RaceCar _me;
     private readonly CarTelemetry _telemetry;
+    private readonly SampleTimes _times;
     private bool _windowsReported;
     private int _laps;
 
@@ -21,6 +22,7 @@ internal sealed class DriverView
         _race = of;
         _me = of.Cars[slot];
         _telemetry = new CarTelemetry(of, _me);
+        _times = new SampleTimes(new Draw(simulation.Seed), slot);
         Session = Describe(simulation, _me, sessionId, start);
     }
 
@@ -41,13 +43,25 @@ internal sealed class DriverView
     public void Advance() => _telemetry.Advance();
 
     /// <summary>Forgets the laps so far, for somebody who has just joined.</summary>
-    public void Join() => _laps = _me.CompletedLaps;
-
-    public RaceRoomReading Sample()
+    public void Join()
     {
+        _laps = _me.CompletedLaps;
+        _times.SkipTo(_race.Time);
+    }
+
+    /// <summary>The next sample that was taken up to now. The last step can have had none, or two.</summary>
+    public RaceRoomReading? NextSample()
+    {
+        if (_times.Next > _race.Time + 1e-9)
+        {
+            return null;
+        }
+
+        var time = _times.Take();
         var windows = _windowsReported ? null : _telemetry.Windows;
         _windowsReported = true;
-        return new RaceRoomReading(_telemetry.ToSample(Session.SessionId, Now, _options.Clock + _race.Time), windows)
+        return new RaceRoomReading(_telemetry.ToSample(
+            Session.SessionId, Session.StartedAtUtc + TimeSpan.FromSeconds(time), _options.Clock + time, Math.Max(0, _race.Time - time)), windows)
         {
             Clock = new SessionClock((float)_race.SecondsLeft, ExtraLap: false),
         };

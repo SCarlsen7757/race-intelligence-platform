@@ -27,6 +27,9 @@ internal sealed class IdealLap
 
     public double Seconds { get; }
 
+    /// <summary>With the throttle open for two thirds of the lap.</summary>
+    public double LitresPerLap => _model.Power * Seconds * 0.66 / CarModel.JoulesPerLitre;
+
     /// <summary>Where each corner is slowest, in metres from the line.</summary>
     public IReadOnlyList<double> Apexes { get; }
 

@@ -13,14 +13,15 @@ internal sealed class RaceCar
     /// <summary>What it could do.</summary>
     public required IdealLap Ideal { get; init; }
 
-    /// <summary>1 is as fast as the car can go.</summary>
-    public required double Pace { get; init; }
-    public required int StopAfterLap { get; init; }
+    public required DriverStyle Style { get; init; }
 
-    /// <summary>Seconds that it stands still in its stop.</summary>
-    public required double StopSeconds { get; init; }
+    public required IReadOnlyList<PitStop> PitStops { get; init; }
 
-    public required Func<int, bool> IsInvalid { get; init; }
+    /// <summary>The lap that counts for nobody.</summary>
+    public required int? InvalidLap { get; init; }
+
+    /// <summary>What the driver makes of each corner, decided when it comes near.</summary>
+    public required CornerPass[] Corners { get; init; }
 
     /// <summary>When it was at every place so far, to measure how far others are behind it.</summary>
     public Passings Passings { get; } = new();
@@ -32,8 +33,18 @@ internal sealed class RaceCar
 
     public int CompletedLaps { get; set; }
     public int LapsSinceStop { get; set; }
+
+    /// <summary>Litres, about what it has left.</summary>
+    public double Fuel { get; set; }
+
+    /// <summary>How long it has stood in its last stop.</summary>
     public double Stood { get; set; }
+
+    /// <summary>Counted when it leaves the pit lane.</summary>
     public int Stops { get; set; }
+
+    /// <summary>Counted when it has its fuel and tyres.</summary>
+    public int Serviced { get; set; }
     public int Penalties { get; set; }
     public PitLaneState PitLane { get; set; } = PitLaneState.OnTrack;
 
@@ -47,6 +58,13 @@ internal sealed class RaceCar
     /// <summary>When it crossed the line for the last time that counts.</summary>
     public double? FinishedAt { get; set; }
 
+    /// <summary>It has left the track in this lap.</summary>
+    public bool LapSpoiled { get; set; }
+
+    /// <summary>How often it has left the track.</summary>
+    public int Cuts { get; set; }
+    public int Spins { get; set; }
+
     public double LapStartedAt { get; set; }
     public TimeSpan? PreviousLap { get; set; }
     public bool PreviousLapCounts { get; set; }
@@ -59,10 +77,15 @@ internal sealed class RaceCar
 
     public double Place => Distance / Circuit.Instance.Length - Math.Floor(Distance / Circuit.Instance.Length);
 
-    public bool LapCounts => !IsInvalid(CompletedLaps + 1);
+    public bool LapCounts => !LapSpoiled && CompletedLaps + 1 != InvalidLap;
+
+    public PitStop? NextStop => Stops < PitStops.Count ? PitStops[Stops] : null;
 
     public int Sector => Place < Circuit.SectorTwo ? 1 : Place < Circuit.SectorThree ? 2 : 3;
 }
+
+/// <summary>One time through a corner.</summary>
+internal record struct CornerPass(int Lap, CornerDrive Drive, bool Behind);
 
 /// <summary>
 /// A race of cars in up to three classes, driven in small steps as its plan says. The same plan always gives
@@ -70,14 +93,17 @@ internal sealed class RaceCar
 /// </summary>
 internal sealed class Race
 {
-    /// <summary>Seconds, the step of the game.</summary>
-    public const double Step = 1 / 60.0;
+    /// <summary>Seconds.</summary>
+    public const double Step = 0.01;
 
     private const double PitEntry = 0.95;
     private const double PitExit = 0.05;
     private const double PitBox = 0.02;
     private const double PitSpeed = 60 / 3.6;
     private const double YellowAfter = 4;
+
+    // Metres before and after the slowest point of a corner.
+    private const double CornerReach = 70;
 
     private readonly Circuit _circuit = Circuit.Instance;
     private readonly double[] _yellowUntil = [-1, -1, -1];
@@ -99,10 +125,11 @@ internal sealed class Race
                 Class = entry.Car.Class,
                 Model = entry.Car.Model,
                 Ideal = _circuit.IdealLapOf(entry.Car.Model),
-                Pace = entry.Pace,
-                StopAfterLap = entry.StopAfterLap,
-                StopSeconds = entry.StopSeconds,
-                IsInvalid = lap => plan.IsInvalid(entry.Car.Slot, lap),
+                Style = entry.Style,
+                PitStops = entry.Strategy.Stops,
+                Fuel = entry.Strategy.Fuel,
+                InvalidLap = plan.InvalidLap,
+                Corners = [.. _circuit.IdealLapOf(entry.Car.Model).Apexes.Select(_ => new CornerPass(int.MinValue, default, false))],
                 Distance = -8 - entry.GridPlace * 8,
             }),
         ];
@@ -114,8 +141,6 @@ internal sealed class Race
 
     /// <summary>How long the race lasts, before the last lap is finished.</summary>
     public double Seconds => _plan.Seconds;
-
-    public int ExpectedLaps => _plan.ExpectedLaps;
 
     public IReadOnlyList<RaceCar> Cars { get; }
 
@@ -245,6 +270,7 @@ internal sealed class Race
         car.Speed = speed;
         var before = car.Distance;
         car.Distance += speed * Step;
+        car.Fuel = Math.Max(0, car.Fuel - car.Ideal.LitresPerLap * speed * Step / _circuit.Length);
         if (before >= 0 || car.Distance >= 0)
         {
             Cross(car, before, Circuit.SectorTwo, () => car.Splits[0] = SinceLine(car, before, Circuit.SectorTwo));
@@ -281,9 +307,11 @@ internal sealed class Race
         var at = MomentAt(car, before, 0);
         car.Splits[2] = car.PreviousLap = TimeSpan.FromSeconds(at - car.LapStartedAt);
         car.PreviousLapCounts = car.LapCounts;
+        var counts = car.LapCounts;
+        car.LapSpoiled = false;
         car.PreviousSplits = car.Splits;
         car.Splits = [null, null, null];
-        if (car.LapCounts && (car.BestLap is null || car.PreviousLap < car.BestLap))
+        if (counts && (car.BestLap is null || car.PreviousLap < car.BestLap))
         {
             car.BestLap = car.PreviousLap;
             car.BestSplits = car.PreviousSplits;
@@ -301,9 +329,8 @@ internal sealed class Race
 
     private double TargetSpeed(RaceCar car)
     {
-        var lap = (int)Math.Floor(car.Distance / _circuit.Length);
         var place = car.Place * _circuit.Length;
-        var speed = car.Ideal.SpeedAt(place) * car.Pace * Form(car, lap, place);
+        var speed = car.Ideal.SpeedAt(place) * Math.Min(1, car.Style.Pace - Losses(car));
         if (car.FinishedAt is not null)
         {
             return speed * 0.7;
@@ -311,10 +338,9 @@ internal sealed class Race
 
         // The lane goes from the end of one lap into the next.
         var entry = PitEntry * _circuit.Length;
-        var stopping = car.Stops == 0 && (car.CompletedLaps == car.StopAfterLap - 1 || car.CompletedLaps == car.StopAfterLap);
-        var beforeLine = stopping && car.CompletedLaps == car.StopAfterLap - 1 && car.Distance > 0;
-        var afterLine = stopping && car.CompletedLaps == car.StopAfterLap;
-        if (Flagged || !(beforeLine || afterLine))
+        var beforeLine = car.CompletedLaps == car.NextStop?.AfterLap - 1 && car.Distance > 0;
+        var afterLine = car.CompletedLaps == car.NextStop?.AfterLap;
+        if (Flagged || car.NextStop is not { } stop || !(beforeLine || afterLine))
         {
             car.PitLane = PitLaneState.OnTrack;
             return speed;
@@ -323,6 +349,7 @@ internal sealed class Race
         if (beforeLine)
         {
             car.PitLane = place >= entry ? PitLaneState.Entering : place > 0.5 * _circuit.Length ? PitLaneState.Requested : PitLaneState.OnTrack;
+            car.Stood = 0;
             return Math.Min(speed, Stopping(entry - place, PitSpeed));
         }
 
@@ -335,8 +362,14 @@ internal sealed class Race
         }
 
         var box = PitBox * _circuit.Length;
-        if (car.Stood >= car.StopSeconds)
+        if (car.Stood >= stop.Seconds)
         {
+            if (car.Serviced == car.Stops)
+            {
+                car.Serviced++;
+                car.Fuel = Math.Min(car.Model.Tank, car.Fuel + stop.Litres);
+            }
+
             car.PitLane = PitLaneState.Exiting;
             return Math.Min(speed, PitSpeed);
         }
@@ -357,23 +390,54 @@ internal sealed class Race
         Math.Sqrt(speed * speed + 2 * 9 * Math.Max(0, metres));
 
     /// <summary>
-    /// Nobody drives every lap the same. Tyres get older, and now and then a corner goes wrong. Everyone
-    /// has one corner that always costs time, so that an analysis has something to find.
+    /// What the driver leaves of the car's speed: for the corner, for tyres that get older, and for the
+    /// weight of the fuel.
     /// </summary>
-    private double Form(RaceCar car, int lap, double place)
+    private double Losses(RaceCar car)
     {
-        var form = 1 - 0.0008 * car.LapsSinceStop;
-        for (var corner = 0; corner < car.Ideal.Apexes.Count; corner++)
+        var laps = car.LapsSinceStop;
+        var loss = 0.0006 * laps + 0.00002 * laps * laps + 0.25 * car.Fuel * CarModel.KilogramsPerLitre / car.Model.Mass;
+        for (var corner = 0; corner < car.Corners.Length; corner++)
         {
-            var away = Math.Abs(Math.IEEERemainder(place - car.Ideal.Apexes[corner], _circuit.Length));
-            if (away < 70)
+            var lap = (int)Math.Round((car.Distance - car.Ideal.Apexes[corner]) / _circuit.Length);
+            var past = car.Distance - car.Ideal.Apexes[corner] - lap * _circuit.Length;
+            if (Math.Abs(past) >= CornerReach)
             {
-                var chance = _plan.Draw.At(Purpose.Corner, car.Slot, lap, corner);
-                var loss = Math.Pow(chance, 6) * 0.12 + (corner == car.Slot % car.Ideal.Apexes.Count ? 0.03 : 0);
-                form -= loss * Math.Pow(Math.Cos(away / 70 * Math.PI / 2), 2);
+                continue;
             }
+
+            ref var pass = ref car.Corners[corner];
+            if (pass.Lap != lap)
+            {
+                pass = new CornerPass(lap, car.Style.Take(_plan.Draw, lap, corner, car.Corners.Length, laps), Behind: false);
+            }
+
+            if (past >= 0 && !pass.Behind)
+            {
+                pass.Behind = true;
+                Suffer(car, pass.Drive);
+            }
+
+            loss += pass.Drive.Loss * Math.Pow(Math.Cos(past / CornerReach * Math.PI / 2), 2);
         }
 
-        return form;
+        return loss;
+    }
+
+    /// <summary>What a mistake does besides costing speed.</summary>
+    private void Suffer(RaceCar car, CornerDrive drive)
+    {
+        if (drive.Mistake is not (Mistake.Cut or Mistake.Spin) || car.InPitLane || car.FinishedAt is not null)
+        {
+            return;
+        }
+
+        car.LapSpoiled = true;
+        car.Cuts++;
+        if (drive.Mistake is Mistake.Spin)
+        {
+            car.Spins++;
+            car.StandsUntil = Time + drive.Seconds;
+        }
     }
 }

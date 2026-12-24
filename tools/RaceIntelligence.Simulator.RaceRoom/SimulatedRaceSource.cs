@@ -62,9 +62,15 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
                 race.Advance();
                 me.Advance();
                 var at = me.Now;
-                yield return new TelemetrySampleReceived<RaceRoomReading> { OccurredAtUtc = at, Sample = me.Sample() };
+                var sampled = false;
+                while (me.NextSample() is { } sample)
+                {
+                    sampled = true;
+                    yield return new TelemetrySampleReceived<RaceRoomReading> { OccurredAtUtc = sample.Timestamp, Sample = sample };
+                }
+
                 // After the first sample of the new lap, as the connector does it.
-                if (me.NextLap() is { } lap)
+                if (sampled && me.NextLap() is { } lap)
                 {
                     yield return new LapCompleted { OccurredAtUtc = at, Lap = lap };
                 }

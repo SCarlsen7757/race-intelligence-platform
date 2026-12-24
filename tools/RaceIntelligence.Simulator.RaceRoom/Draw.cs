@@ -7,14 +7,21 @@ internal enum Purpose
     GridPlace,
     StopLap,
     StopSeconds,
-    Spin,
+    ExtraStop,
     Retirement,
     LostConnection,
     Penalty,
     When,
     HowLong,
-    InvalidLap,
     Corner,
+    Skill,
+    Spread,
+    Form,
+    Mistakes,
+    Mistake,
+    MistakeKind,
+    MistakeSize,
+    Sampling,
 }
 
 /// <summary>
@@ -36,6 +43,13 @@ internal readonly record struct Draw(int Seed)
 
     public double Between(double from, double to, Purpose purpose, int car, int lap = 0) =>
         from + (to - from) * At(purpose, car, lap);
+
+    /// <summary>Around 0, mostly between -1 and 1, and never beyond 2.5.</summary>
+    public double Normal(Purpose purpose, int car, int lap = 0, int corner = 0)
+    {
+        var size = Math.Sqrt(-2 * Math.Log(1 - At(purpose, car, lap, corner)));
+        return Math.Clamp(size * Math.Cos(2 * Math.PI * At(purpose, car, lap, corner + 100_000)), -2.5, 2.5);
+    }
 
     // SplitMix64.
     private static ulong Mix(ulong value)
