@@ -93,7 +93,7 @@ public sealed class RaceTests
     public void Every_channel_always_has_a_value_that_is_a_number()
     {
         var race = new Race(RacePlan.Demo(300));
-        var telemetry = new CarTelemetry(race, race.Cars[RacePlan.SimulatedSlot], Guid.CreateVersion7());
+        var telemetry = new CarTelemetry(race, race.Cars[RacePlan.SimulatedSlot]);
         var channels = typeof(RaceRoomTelemetrySample).GetProperties();
         for (var step = 0; !race.Over; step++)
         {
@@ -101,7 +101,7 @@ public sealed class RaceTests
             telemetry.Advance();
             if (step % 20 == 0)
             {
-                var sample = telemetry.ToSample(DateTimeOffset.UnixEpoch, race.Time);
+                var sample = telemetry.ToSample(Guid.Empty, DateTimeOffset.UnixEpoch, race.Time);
                 foreach (var channel in channels)
                 {
                     var value = channel.GetValue(sample);
@@ -116,7 +116,7 @@ public sealed class RaceTests
     public void The_position_on_the_map_moves_as_fast_as_the_car()
     {
         var race = new Race(RacePlan.Demo(200));
-        var telemetry = new CarTelemetry(race, race.Cars[0], Guid.CreateVersion7());
+        var telemetry = new CarTelemetry(race, race.Cars[0]);
         RaceRoomTelemetrySample? last = null;
         var metres = 0.0;
         var driven = 0.0;
@@ -124,7 +124,7 @@ public sealed class RaceTests
         {
             race.Advance();
             telemetry.Advance();
-            var sample = telemetry.ToSample(DateTimeOffset.UnixEpoch, race.Time);
+            var sample = telemetry.ToSample(Guid.Empty, DateTimeOffset.UnixEpoch, race.Time);
             if (last is not null)
             {
                 metres += Math.Sqrt(Math.Pow(sample.WorldPositionX!.Value - last.WorldPositionX!.Value, 2)
@@ -143,13 +143,13 @@ public sealed class RaceTests
     {
         var race = new Race(RacePlan.Demo(600));
         var car = race.Cars[RacePlan.SimulatedSlot];
-        var telemetry = new CarTelemetry(race, car, Guid.CreateVersion7());
+        var telemetry = new CarTelemetry(race, car);
         var laps = new Dictionary<int, RaceRoomTelemetrySample>();
         while (!race.Over)
         {
             race.Advance();
             telemetry.Advance();
-            laps.TryAdd(car.CompletedLaps, telemetry.ToSample(DateTimeOffset.UnixEpoch, race.Time));
+            laps.TryAdd(car.CompletedLaps, telemetry.ToSample(Guid.Empty, DateTimeOffset.UnixEpoch, race.Time));
         }
 
         var before = laps[car.StopAfterLap];
@@ -175,6 +175,49 @@ public sealed class RaceTests
         cars.ShouldContain(car => car.Penalties > 0);
         cars.ShouldContain(car => !car.PreviousLapCounts && !car.Retired);
         races.ShouldAllBe(race => race.Cars.Count(car => car.Retired) < 8);
+    }
+
+    [Fact]
+    public void The_leader_ends_the_race_also_while_its_connection_is_lost()
+    {
+        var plan = RacePlan.Demo(120) with { Incidents = [new Incident(0, IncidentKind.LostConnection, 0, 1000)] };
+        var race = Drive(new Race(plan));
+
+        race.Cars[0].FinishedAt!.Value.ShouldBe(race.Cars.Min(car => car.FinishedAt!.Value));
+        race.Order().ShouldNotContain(race.Cars[0]);
+    }
+
+    [Fact]
+    public void A_car_that_retires_does_not_go_on_after_a_later_spin()
+    {
+        var plan = RacePlan.Demo(300) with
+        {
+            Incidents = [new Incident(3, IncidentKind.Retirement, 100, 14), new Incident(3, IncidentKind.Spin, 105, 5)],
+        };
+        var race = Drive(new Race(plan));
+
+        race.Cars[3].Retired.ShouldBeTrue();
+        race.Cars[3].FinishedAt.ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_place_is_left_when_the_car_goes_on_and_those_before_it_were_passed_earlier()
+    {
+        var passings = new Passings();
+        for (var time = 0; time <= 5; time++)
+        {
+            passings.Add(time * 5, time);
+        }
+
+        passings.Add(25, 10);
+        passings.Add(25, 15);
+        passings.At(24).ShouldBe(4.8, 1e-9);
+        passings.At(25).ShouldBe(5, "it came then, and still stands there");
+        passings.Add(30, 16);
+        passings.At(24).ShouldBe(4.8, 1e-9);
+        passings.At(25).ShouldBe(15);
+        passings.At(28).ShouldBe(15.6, 1e-9);
+        passings.At(-3).ShouldBe(0);
     }
 
     [Fact]

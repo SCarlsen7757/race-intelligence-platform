@@ -14,6 +14,9 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
 {
     private const double SecondsAfterTheFinish = 5;
 
+    // A race that began longer ago than this after its end is over for certain.
+    private const double LongestLastLap = 900;
+
     public GameVersionIdentity? Version { get; } = new()
     {
         Game = RaceRoomGame.Identity,
@@ -31,22 +34,23 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
     public async IAsyncEnumerable<TelemetryEvent<RaceRoomReading>> ReadAllAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        var race = new Race(RacePlan.For(options));
-        var me = race.Cars[options.Driver - 1];
+        var (race, me, telemetry) = Grid();
         var session = Describe(me);
-        var telemetry = new CarTelemetry(race, me, session.SessionId);
         var start = session.StartedAtUtc;
         var origin = start;
-        if (clock.GetUtcNow() - start > TimeSpan.FromSeconds(race.Seconds / options.Speed))
-        {
-            origin = clock.GetUtcNow();
-        }
-
         // Somebody who joins later has not seen what happened before.
-        while (race.Time < Due() && !race.Over)
+        while (race.Time < Due() && !race.Over && Due() < race.Seconds + LongestLastLap)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             race.Advance();
             telemetry.Advance();
+        }
+
+        if (race.Time < Due())
+        {
+            // It is over, so this drives it once more.
+            (race, me, telemetry) = Grid();
+            origin = clock.GetUtcNow();
         }
 
         State = ConnectionState.InSession;
@@ -72,7 +76,7 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
                 {
                     OccurredAtUtc = at,
                     Sample = new RaceRoomReading(
-                        telemetry.ToSample(at, options.Clock + race.Time),
+                        telemetry.ToSample(session.SessionId, at, options.Clock + race.Time),
                         samples++ == 0 ? CarTelemetry.Windows : null)
                     {
                         Clock = new SessionClock((float)race.SecondsLeft, ExtraLap: false),
@@ -100,6 +104,13 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
                     yield break;
                 }
             }
+        }
+
+        (Race, RaceCar, CarTelemetry) Grid()
+        {
+            var grid = new Race(RacePlan.For(options));
+            var own = grid.Cars[options.Driver - 1];
+            return (grid, own, new CarTelemetry(grid, own));
         }
 
         double Due() => (clock.GetUtcNow() - origin).TotalSeconds * options.Speed;

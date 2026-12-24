@@ -146,13 +146,18 @@ internal sealed class Race
     /// <param name="viewer">Always sees itself, also when nobody else does.</param>
     public IReadOnlyList<RaceCar> Order(RaceCar? viewer = null)
     {
-        _order ??=
-        [
-            .. Cars.OrderByDescending(car => car.FinishedAt is null ? car.Distance : car.CompletedLaps * _circuit.Length)
-                .ThenBy(car => car.FinishedAt ?? 0),
-        ];
-        return Array.Exists(_order, IsGone) ? Array.FindAll(_order, car => car == viewer || !IsGone(car)) : _order;
+        var order = Everyone();
+        return Array.Exists(order, IsGone) ? Array.FindAll(order, car => car == viewer || !IsGone(car)) : order;
     }
+
+    /// <summary>Also when it is not connected, because it still is in front.</summary>
+    private RaceCar Leader() => Everyone()[0];
+
+    private RaceCar[] Everyone() => _order ??=
+    [
+        .. Cars.OrderByDescending(car => car.FinishedAt is null ? car.Distance : car.CompletedLaps * _circuit.Length)
+            .ThenBy(car => car.FinishedAt ?? 0),
+    ];
 
     /// <summary>Not connected for a moment, so it is missing from the timing.</summary>
     public bool IsGone(RaceCar car) => _plan.Incidents.Any(incident =>
@@ -197,7 +202,7 @@ internal sealed class Race
 
     private bool Happens(RaceCar car, Incident incident)
     {
-        if (car.Retired || car.FinishedAt is not null)
+        if (car.StandsForGood || car.FinishedAt is not null)
         {
             return true;
         }
@@ -281,7 +286,7 @@ internal sealed class Race
         car.LapStartedAt = at;
         car.CompletedLaps++;
         car.LapsSinceStop++;
-        Flagged |= at >= Seconds && Order()[0] == car;
+        Flagged |= at >= Seconds && Leader() == car;
         if (Flagged)
         {
             car.FinishedAt = at;

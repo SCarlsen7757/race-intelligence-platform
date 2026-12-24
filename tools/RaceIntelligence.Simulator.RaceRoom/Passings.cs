@@ -5,33 +5,48 @@ internal sealed class Passings
 {
     private const double Apart = 10;
 
-    private readonly List<double> _times = [];
-    private double _from;
+    // Evenly far apart, and twice at the same place where it stood still: when it came and when it left.
+    private readonly List<(double Distance, double Time)> _marks = [];
     private (double Distance, double Time) _last;
+    private double? _stoodUntil;
 
     /// <summary>Notes that the car has come this far.</summary>
     public void Add(double distance, double time)
     {
-        if (_times.Count == 0)
+        if (_marks.Count == 0)
         {
-            _from = distance;
-            _times.Add(time);
+            _marks.Add((distance, time));
+        }
+        else if (distance <= _last.Distance)
+        {
+            if (_stoodUntil is null)
+            {
+                _marks.Add(_last);
+            }
+
+            _stoodUntil = time;
+            return;
+        }
+        else if (_stoodUntil is { } left)
+        {
+            _marks.Add((_last.Distance, left));
+            _stoodUntil = null;
         }
 
-        while (Place(_times.Count) is var next && next <= distance)
+        if (distance >= _marks[^1].Distance + Apart)
         {
-            _times.Add(_last.Time + (time - _last.Time) * (next - _last.Distance) / (distance - _last.Distance));
+            _marks.Add((distance, time));
         }
 
         _last = (distance, time);
     }
 
-    /// <summary>For a place that it has not been at: its start, or the last that was noted.</summary>
+    /// <summary>When it left a place. For one that it has not been at: its start, or when it came to the last one.</summary>
     public double At(double distance)
     {
-        if (distance <= _from)
+        if (distance < _marks[0].Distance)
         {
-            return _times[0];
+            return _marks[0].Time;
         }
 
         if (distance >= _last.Distance)
@@ -39,10 +54,14 @@ internal sealed class Passings
             return _last.Time;
         }
 
-        var index = (int)((distance - _from) / Apart);
-        var next = index + 1 < _times.Count ? (Distance: Place(index + 1), Time: _times[index + 1]) : _last;
-        return _times[index] + (next.Time - _times[index]) * (distance - Place(index)) / (next.Distance - Place(index));
-    }
+        var (low, high) = (0, _marks.Count);
+        while (high - low > 1)
+        {
+            var middle = (low + high) / 2;
+            (low, high) = _marks[middle].Distance <= distance ? (middle, high) : (low, middle);
+        }
 
-    private double Place(int index) => _from + index * Apart;
+        var (from, to) = (_marks[low], high < _marks.Count ? _marks[high] : _last);
+        return from.Time + (to.Time - from.Time) * (distance - from.Distance) / (to.Distance - from.Distance);
+    }
 }

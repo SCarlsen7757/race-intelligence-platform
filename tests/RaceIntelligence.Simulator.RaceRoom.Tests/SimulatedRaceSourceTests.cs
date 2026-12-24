@@ -107,6 +107,15 @@ public sealed class SimulatedRaceSourceTests
     }
 
     [Fact]
+    public async Task Somebody_can_join_in_the_last_lap_after_the_time_ran_out()
+    {
+        var events = await ReadAsync(Demo with { Minutes = 2, Start = Start.AddSeconds(-125) });
+
+        Of<StandingsUpdated>(events)[0].Standings.CapturedAtUtc.ShouldBe(Start, TimeSpan.FromSeconds(3));
+        Of<StandingsUpdated>(events)[0].Standings.SecondsRemaining.ShouldBe(0);
+    }
+
+    [Fact]
     public async Task A_race_of_last_week_is_driven_from_its_beginning_and_not_all_at_once()
     {
         var start = Start.AddDays(-7);

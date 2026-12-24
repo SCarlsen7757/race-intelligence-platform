@@ -7,7 +7,7 @@ namespace RaceIntelligence.Simulator.RaceRoom;
 /// simple physics. The values are believable and fit each other, and that is all they are for.
 /// Wheels are in RaceRoom's order: front left, front right, rear left, rear right.
 /// </summary>
-internal sealed class CarTelemetry(Race race, RaceCar car, Guid sessionId)
+internal sealed class CarTelemetry(Race race, RaceCar car)
 {
     private const double FuelPerLap = 1.9;
     private const double AirTemperature = 24;
@@ -120,7 +120,7 @@ internal sealed class CarTelemetry(Race race, RaceCar car, Guid sessionId)
         _fuel = Math.Max(1, _fuel);
     }
 
-    public RaceRoomTelemetrySample ToSample(DateTimeOffset at, double gameTime)
+    public RaceRoomTelemetrySample ToSample(Guid sessionId, DateTimeOffset at, double gameTime)
     {
         var point = Circuit.Instance.PointAt(car.Distance);
         var speed = car.Speed;
