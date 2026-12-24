@@ -464,11 +464,4 @@ describe('the Race screen', () => {
     expect(screen.queryByRole('columnheader', { name: 'Time' })).toBeNull();
     expect(screen.queryAllByRole('listitem')).toEqual([]);
   });
-
-  it('leads to the pit wall', async () => {
-    const app = await open();
-    await act(async () => screen.getByRole('link', { name: 'Pit wall' }).click());
-
-    expect(app.currentPath()).toBe('/rooms/room/wall');
-  });
 });

@@ -239,7 +239,7 @@ internal static class ManifestEmitter
         builder.AppendLine("    public static readonly global::System.Collections.Generic.IReadOnlyDictionary<string, Channel> ByName =");
         builder.AppendLine("        global::System.Linq.Enumerable.ToDictionary(All, static c => c.Name, global::System.StringComparer.Ordinal);");
         builder.AppendLine();
-        builder.AppendLine("    /// <summary>Channel names by group, for the coarse selectors a widget asks in.</summary>");
+        builder.AppendLine("    /// <summary>Channel names by group, for the coarse selectors a chart asks in.</summary>");
         builder.AppendLine("    public static readonly global::System.Collections.Generic.IReadOnlyDictionary<string, global::System.Collections.Generic.IReadOnlyList<string>> ByGroup =");
         builder.AppendLine("        global::System.Linq.Enumerable.ToDictionary(");
         builder.AppendLine("            global::System.Linq.Enumerable.GroupBy(All, static c => c.Group),");

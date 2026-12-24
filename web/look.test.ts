@@ -2,17 +2,10 @@ import { globSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-/** The old pit wall, until it is removed. */
-const OLD = [
-  'packages/shared/src/ui/legacy.css',
-  'packages/shared/src/chart/colours.ts',
-  'apps/raceroom/app/panels/',
-];
-
 const files = (pattern: string) =>
   globSync(pattern, { cwd: __dirname })
     .map((path) => path.replaceAll('\\', '/'))
-    .filter((path) => !/\.(test|gen)\.tsx?$/.test(path) && !OLD.some((old) => path.startsWith(old)))
+    .filter((path) => !/\.(test|gen)\.tsx?$/.test(path))
     .map((path) => ({
       path,
       text: readFileSync(resolve(__dirname, path), 'utf8').replaceAll(/\/\*[\s\S]*?\*\//g, ''),

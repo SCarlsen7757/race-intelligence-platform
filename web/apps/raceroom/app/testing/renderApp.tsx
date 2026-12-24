@@ -15,7 +15,6 @@ import { COMPARE_ROUTE } from '@race-intelligence/shared/compare/CompareRoute.ts
 import { GuideView } from '@race-intelligence/shared/guide/GuideView.tsx';
 import { SessionsView } from '@race-intelligence/shared/sessions/SessionsView.tsx';
 import { RACE_ROUTE } from '@race-intelligence/shared/race/RaceView.tsx';
-import { SessionView } from '@race-intelligence/shared/tower/SessionView.tsx';
 import { LiveProvider } from '@race-intelligence/shared/live/LiveProvider.tsx';
 
 /**
@@ -50,12 +49,6 @@ function buildRouteTree() {
     ...RACE_ROUTE,
   });
 
-  const wallRoute = createRoute({
-    getParentRoute: () => rootRoute,
-    path: '/rooms/$roomId/wall',
-    component: SessionView,
-  });
-
   const storedSessionRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/sessions/$sessionId',
@@ -68,13 +61,7 @@ function buildRouteTree() {
     component: GuideView,
   });
 
-  return rootRoute.addChildren([
-    indexRoute,
-    sessionRoute,
-    wallRoute,
-    storedSessionRoute,
-    guideRoute,
-  ]);
+  return rootRoute.addChildren([indexRoute, sessionRoute, storedSessionRoute, guideRoute]);
 }
 
 /**

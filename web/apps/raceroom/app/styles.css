@@ -4,7 +4,5 @@
 @import '@race-intelligence/shared/layout/layout.css';
 @import '@race-intelligence/shared/race/race.css';
 @import '@race-intelligence/shared/guide/guide.css';
-@import '@race-intelligence/shared/ui/legacy.css';
-@import './panels/panels.css';
 @import './channels.css';
 @import './car/car.css';

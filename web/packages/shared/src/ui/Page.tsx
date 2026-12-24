@@ -21,8 +21,6 @@ interface PageProps {
   row?: ReactNode;
   /** As tall as the window, so that what is on it can share that room. */
   fill?: boolean;
-  /** Drawn with the old panels and their colours. */
-  legacy?: boolean;
   children: ReactNode;
 }
 
@@ -37,15 +35,10 @@ export function Page({
   links,
   row,
   fill,
-  legacy,
   children,
 }: PageProps) {
   return (
-    <div
-      className={['page', fill === true && 'page--fill', legacy === true && 'page--legacy']
-        .filter(Boolean)
-        .join(' ')}
-    >
+    <div className={fill === true ? 'page page--fill' : 'page'}>
       <header className="page__header">
         {back && (
           <Link to="/" className="button">

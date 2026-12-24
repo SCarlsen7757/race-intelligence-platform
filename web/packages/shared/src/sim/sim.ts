@@ -1,7 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { SimLaps } from '../compare/simLaps';
 import type { SimRace } from '../race/simRace';
-import type { SimPanel } from '../wall/catalogue';
 
 /**
  * What an app tells the shared code about its simulator.
@@ -14,14 +13,6 @@ export interface SimDefinition {
   gameKey: string;
   /** What a person calls it. */
   name: string;
-  /** Every widget this simulator's wall offers, from `definePanels`. */
-  panels: readonly SimPanel[];
-  /**
-   * The widgets on a wall nobody has arranged yet, by id.
-   *
-   * Ids rather than placements: where they land follows from their size, which the catalogue knows.
-   */
-  defaultWall: readonly string[];
   /** Names for the simulator's own raw session type codes, indexed by code. */
   sessionTypeNames: readonly string[];
   /** The raw session type that is a race. */

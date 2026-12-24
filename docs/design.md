@@ -93,8 +93,3 @@ chart.
 - Everything the mouse can do in Edit, the keyboard can do.
 - What charts share, such as the chosen driver, belongs to the session and not to a chart, so nothing is lost
   when one leaves the screen.
-
-## Until the pit wall is gone
-
-`legacy.css` holds the pit wall and its panels as they were. A page that shows them passes `legacy` to
-`Page`. Nothing new belongs in there.

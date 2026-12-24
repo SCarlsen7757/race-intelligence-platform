@@ -94,15 +94,6 @@ describe('a replay', () => {
     expect(screen.getByText('Practice, replay')).toBeDefined();
   });
 
-  it('also counts as watched from the pit wall', async () => {
-    await renderApp(`/rooms/${ROOM}/wall`);
-    await deliver(rooms(ROOM));
-    requests = [];
-    await pass(2100);
-
-    expect(requests.filter(({ path }) => path === PATH)).not.toHaveLength(0);
-  });
-
   it('says when it has ended, and leads back to the laps', async () => {
     await renderApp(`/rooms/${ROOM}`);
     await deliver(rooms(ROOM));

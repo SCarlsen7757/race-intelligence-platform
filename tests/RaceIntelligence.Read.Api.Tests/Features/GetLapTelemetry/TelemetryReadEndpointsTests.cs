@@ -108,7 +108,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
     }
 
     /// <summary>
-    /// A group resolves to every channel in it, because that is how a widget asks: a suspension
+    /// A group resolves to every channel in it, because that is how a chart asks: a suspension
     /// chart wants "suspension", not a list of names it would have to keep in step with the
     /// manifest.
     /// </summary>

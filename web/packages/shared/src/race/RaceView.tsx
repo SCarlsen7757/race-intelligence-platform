@@ -186,9 +186,6 @@ function Room({ roomId }: { roomId: string }) {
               Laps
             </Link>
           )}
-          <Link to="/rooms/$roomId/wall" params={{ roomId }} className="button">
-            Pit wall
-          </Link>
           {!stacked && <EditButtons layout={layout} />}
         </>
       }

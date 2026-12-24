@@ -8,7 +8,6 @@ import { Term, Terms } from './Terms';
 /** What everything on the other screens means, so that they only have to show the data. */
 export function GuideView() {
   const sim = useSim();
-  const explained = sim.panels.filter((panel) => panel.about !== undefined);
 
   return (
     <Page title="Guide">
@@ -17,7 +16,6 @@ export function GuideView() {
           <a href="#compare">Comparing laps</a>
           <a href="#race">Race</a>
           <a href="#layout">Tabs and layout</a>
-          <a href="#live">Pit wall</a>
           <a href="#sessions">Sessions</a>
         </nav>
 
@@ -153,25 +151,6 @@ export function GuideView() {
               have not changed gets new charts by itself.
             </Term>
             <Term name="On a phone">The charts are below each other, and cannot be moved.</Term>
-          </Terms>
-        </section>
-
-        <section id="live">
-          <h2>Pit wall</h2>
-          <Terms>
-            <Term name="Click on a driver">Shows the laps they have driven in this session.</Term>
-            <Term name="Telemetry mark">
-              The driver runs a collector. Click on it to see the data from the car.
-            </Term>
-            <Term name="Ring">
-              Every car by how far round the lap it is, clockwise from the line at the top. It is
-              not the shape of the track.
-            </Term>
-            {explained.map((panel) => (
-              <Term key={panel.id} name={panel.title}>
-                {panel.about}
-              </Term>
-            ))}
           </Terms>
         </section>
 

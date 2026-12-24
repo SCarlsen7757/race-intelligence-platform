@@ -23,8 +23,8 @@ Rules:
   decode error mid-race.
 - Databases follow the same rule: prefer editing an existing EF Core migration and recreating the
   local database over stacking a corrective migration, unless there is data worth keeping.
-- **The dashboard's exported view file is the one exception**, and it is not really one. This rule
-  holds because every process is built from the same commit, so no older client can exist. A view
+- **A file with layouts from the dashboard is the one exception**, and it is not really one. This rule
+  holds because every process is built from the same commit, so no older client can exist. A layout
   file is not a process — it lives on a disk, gets sent to other people, and genuinely can arrive
   from a build that no longer exists. It carries a `version` for that reason. Nothing else on the
   wire or in the database gets to make this argument.

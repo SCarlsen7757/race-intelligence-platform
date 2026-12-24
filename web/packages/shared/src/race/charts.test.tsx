@@ -1,4 +1,4 @@
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Chart } from '../layout/catalogue';
 import type { LiveConnection } from '../live/connection';
@@ -124,6 +124,44 @@ describe('the charts', () => {
   });
 });
 
+describe('the timing', () => {
+  const timing = (session?: Parameters<typeof show>[1]) =>
+    show(
+      RACE_CHARTS.find(({ id }) => id === 'timing')!,
+      session,
+    );
+
+  afterEach(cleanup);
+
+  it('strikes a lap through that did not count, and says so', () => {
+    timing({ row: { previousLapValid: false } });
+    expect(document.querySelectorAll('s')).toHaveLength(rows.length);
+    expect(document.querySelector('s')?.textContent).toBe('1:08.500 not valid');
+    cleanup();
+
+    // Not reported is not the same as refused.
+    timing();
+    expect(document.querySelector('s')).toBeNull();
+  });
+
+  it('counts the stops, and says when the one that has to be made is done', () => {
+    const stops = (row: Partial<TowerRow>) => {
+      timing({ row });
+      const column = screen
+        .getAllByRole('columnheader')
+        .findIndex(({ textContent }) => textContent === 'Stops');
+      const said = screen.getAllByRole('row')[1]!.children[column]!.textContent;
+      cleanup();
+      return said;
+    };
+
+    expect(stops({ pitStopCount: 0, pitStopStatus: 0 })).toBe('');
+    expect(stops({ pitStopCount: 2, pitStopStatus: -1 })).toBe('2');
+    expect(stops({ pitStopCount: 1, pitStopStatus: 2 })).toBe('1, done');
+    expect(timing({ isRace: false })).not.toContain('Stops');
+  });
+});
+
 describe('the pit board', () => {
   const board = (id: string, session?: Parameters<typeof show>[1]) =>
     show(
@@ -162,5 +200,8 @@ describe('the pit board', () => {
     ] as const;
     expect(board('board-warnings', { flags })).toBe('Flags and warningsYellow S1Green S3');
     expect(board('board-warnings', { flags, stale: true })).toBe('Flags and warningsYellow S1');
+    expect(board('board-warnings', { row: { pitLaneState: 1 } })).toBe(
+      'Flags and warningsStop requested',
+    );
   });
 });

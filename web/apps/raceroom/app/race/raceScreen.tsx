@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback } from 'react';
 import {
   formatNumber,
   formatSigned,
@@ -10,14 +10,13 @@ import { BOARD } from '@race-intelligence/shared/race/charts.tsx';
 import { Figure } from '@race-intelligence/shared/race/Figure.tsx';
 import { needsCollector } from '@race-intelligence/shared/race/needsCollector.ts';
 import { useRaceSession, type RaceSession } from '@race-intelligence/shared/race/session.ts';
-import type { Happening } from '@race-intelligence/shared/race/RaceBook.ts';
 import type { SimRace } from '@race-intelligence/shared/race/simRace.ts';
 import type { Chart } from '@race-intelligence/shared/layout/catalogue.ts';
 import { CAR_CHARTS, CAR_TAB } from '../car/charts';
 import { DAMAGE_PARTS, toCondition } from '../car/damage';
 import { modelFrom } from '../car/fuel';
 import { WHEELS } from '../telemetry/contracts';
-import { useLapSummaries, useRaceEvents, useRaceRoomStore, useSlowFrame } from '../telemetry/hooks';
+import { useLapSummaries, useHappenings, useRaceRoomStore, useSlowFrame } from '../telemetry/hooks';
 import { STANDING_FLAGS } from '../telemetry/store';
 import { BOARD_TAB } from './boardTab';
 import { nearIncidentLimit } from './incidents';
@@ -129,25 +128,6 @@ function LapCells({ driverKey, lapNumber }: { driverKey: string; lapNumber: numb
       <td>{formatNumber(lap?.fuelLeftLiters, 1)}</td>
       <td>{mostWorn(lap?.tyreWear ?? null)}</td>
     </>
-  );
-}
-
-/** The sectors already say yellow, and DRS is used on every lap. */
-const KNOWN_ELSEWHERE: readonly string[] = [
-  'Yellow flag',
-  'Green flag',
-  'Chequered flag',
-  'DRS engaged',
-];
-
-function useHappenings(driverKey: string): readonly Happening[] {
-  const events = useRaceEvents(driverKey);
-  return useMemo(
-    () =>
-      events
-        .filter(({ label }) => !KNOWN_ELSEWHERE.includes(label))
-        .map(({ at, lap, label }) => ({ at, lap, driverKey, what: label })),
-    [events, driverKey],
   );
 }
 

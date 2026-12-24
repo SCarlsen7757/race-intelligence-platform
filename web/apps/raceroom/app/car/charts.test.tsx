@@ -134,6 +134,15 @@ describe('the charts of the car', () => {
     ).toBe('ConditionEngine100 %Suspension40 %');
   });
 
+  it('counts the incidents, and says how many are allowed', () => {
+    const incidents = (more: RaceRoomSample) =>
+      show('condition', [{ at: 1.5, incidentPoints: 4, ...more }]).textContent;
+
+    expect(incidents({ maxIncidentPoints: 12 })).toBe('ConditionIncidents4 of 12');
+    cleanup();
+    expect(incidents({})).toBe('ConditionIncidents4');
+  });
+
   it('speaks about the brakes at the front, and says what was changed', () => {
     const { textContent } = show('settings', [
       { at: 1.5, brakeBias: 0.42, absSetting: 2 },
