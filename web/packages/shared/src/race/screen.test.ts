@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TowerRow } from '../live/contracts';
-import { labelAt, PIT_LABELS, spreadLabels, TRACK_LABELS } from './labels';
+import { labelAt, PIT_LABELS, spreadLabels, TRACK_LABELS, trackLabels } from './labels';
 import { lapsToGo, raceEnd } from './lapsToGo';
 import { carClasses, shortNames } from './names';
 import type { RaceCar } from './RaceTracker';
@@ -40,6 +40,21 @@ describe('labels round the circle', () => {
     const spread = spreadLabels(places, TRACK_LABELS);
     expect([...spread].sort((a, b) => a - b)).toEqual(spread);
     expect(spread.at(-1)! - spread[0]!).toBeLessThan(1);
+  });
+
+  it.each([2, 20, 28, 32, 36, 40, 50, 60])(
+    'do not overlap with %i cars, close or spread out',
+    (cars) => {
+      for (const apart of [0.001, 0.01, 1 / 61]) {
+        const places = Array.from({ length: cars }, (_, i) => 0.3 + i * apart);
+        expect(overlaps(places, trackLabels(cars)), `${apart} apart`).toBe(false);
+      }
+    },
+  );
+
+  it('are only small when there are too many cars', () => {
+    expect(trackLabels(30)).toBe(TRACK_LABELS);
+    expect(trackLabels(60)).not.toBe(TRACK_LABELS);
   });
 
   it('do not overlap in the pits either', () => {
