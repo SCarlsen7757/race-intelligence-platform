@@ -190,6 +190,21 @@
   min-height: 0;
 }
 
+/* On the right, away from what changes the tabs. */
+.driver-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.driver-picker select {
+  min-height: 30px;
+  padding-block: 0;
+  color: var(--ink);
+}
+
 /* Circle of Doom */
 
 .doom {

@@ -7,12 +7,13 @@ import {
 import { useStoreSlice } from '@race-intelligence/shared/live/useLive.ts';
 import { Figure } from '@race-intelligence/shared/race/Figure.tsx';
 import type { SimRace } from '@race-intelligence/shared/race/simRace.ts';
-import { DAMAGE_PARTS, toCondition } from '../panels/DamagePanel';
-import { modelFrom } from '../panels/FuelPanel';
-import { nearIncidentLimit } from '../panels/IncidentsPanel';
+import { CAR_CHARTS, CAR_TAB } from '../car/charts';
+import { DAMAGE_PARTS, toCondition } from '../car/damage';
+import { modelFrom } from '../car/fuel';
 import { WHEELS } from '../telemetry/contracts';
 import { useLapSummaries, useRaceRoomStore, useSlowFrame } from '../telemetry/hooks';
 import { STANDING_FLAGS } from '../telemetry/store';
+import { nearIncidentLimit } from './incidents';
 
 /** Tenths are what the screen shows, so nothing finer has to draw it again. */
 function useFuel(driverKey: string): number | null {
@@ -117,6 +118,8 @@ export const RACE_SCREEN: SimRace = {
     },
   ],
   LapCells,
+  charts: CAR_CHARTS,
+  tabs: [CAR_TAB],
   about: [
     {
       name: 'Spare fuel',

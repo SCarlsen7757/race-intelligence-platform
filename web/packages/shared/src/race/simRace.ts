@@ -1,4 +1,7 @@
 import type { ComponentType } from 'react';
+import type { Chart } from '../layout/catalogue';
+import type { ReadyTab } from '../layout/TabStore';
+import type { RaceSession } from './session';
 
 /** Something on the Race screen, explained in the guide. */
 export interface Explained {
@@ -16,6 +19,10 @@ export interface SimRace {
   readonly lapColumns: readonly Explained[];
   /** One cell for each of {@link lapColumns}. */
   readonly LapCells: ComponentType<{ driverKey: string; lapNumber: number }>;
+  /** Charts of its own, after the shared ones. */
+  readonly charts: readonly Chart<RaceSession>[];
+  /** Ready-made tabs, after the shared ones. */
+  readonly tabs: readonly ReadyTab[];
   /** The figures and the warnings, for the guide. */
   readonly about: readonly Explained[];
 }

@@ -1,0 +1,86 @@
+.car-chart {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.trend {
+  flex: 1 1 60px;
+  width: 100%;
+  min-height: 0;
+}
+
+/* Outside what it should be. */
+.car-chart mark,
+.guide mark {
+  padding: 0 5px;
+  background: var(--ink);
+  color: var(--ground);
+  font-weight: 650;
+}
+
+.wheels {
+  display: grid;
+  flex: 1;
+  grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  min-height: 0;
+}
+
+.wheels section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.wheels section p,
+.car-chart__now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  margin: 0 0 2px;
+  white-space: nowrap;
+}
+
+.car-chart small {
+  color: var(--muted);
+}
+
+.car-chart__now b {
+  font-size: var(--section);
+}
+
+.car-rows {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  margin: 0;
+}
+
+.car-rows > div {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 110px 46px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-height: 0;
+}
+
+.car-rows .trend {
+  height: 100%;
+}
+
+.car-rows dd {
+  margin: 0;
+}
+
+.car-rows dt + dd {
+  text-align: right;
+}
+
+.layout[data-stacked='true'] .wheels section {
+  height: 130px;
+}

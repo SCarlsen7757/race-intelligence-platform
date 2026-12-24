@@ -23,6 +23,8 @@ export function testSim(overrides: Partial<SimDefinition> = {}): SimDefinition {
       Warnings: () => null,
       lapColumns: [],
       LapCells: () => null,
+      charts: [],
+      tabs: [],
       about: [],
     },
     ...overrides,

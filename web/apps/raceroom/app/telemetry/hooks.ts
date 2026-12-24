@@ -1,5 +1,6 @@
 import { useStoreSlice, useLive } from '@race-intelligence/shared/live/useLive.ts';
 import { useCallback } from 'react';
+import type { CarSamples } from '../car/CarHistory';
 import type { StintFrame } from './contracts';
 import { RaceRoomStore, type LapSummary, type RaceEvent, type SlowSnapshot } from './store';
 
@@ -27,6 +28,14 @@ export function useRaceRoomStore(): RaceRoomStore {
 export function useSlowFrame(driverKey: string): SlowSnapshot | null {
   const store = useRaceRoomStore();
   const read = useCallback(() => store.getSlowFrames()[driverKey] ?? null, [store, driverKey]);
+
+  return useStoreSlice(store, read);
+}
+
+/** One car since it was first followed. There is a new object for each sample. */
+export function useCar(driverKey: string): CarSamples {
+  const store = useRaceRoomStore();
+  const read = useCallback(() => store.carFor(driverKey).samples, [store, driverKey]);
 
   return useStoreSlice(store, read);
 }
