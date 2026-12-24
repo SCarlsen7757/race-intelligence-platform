@@ -1,4 +1,5 @@
 import type { Bins } from './histogram';
+import type { PlotScale } from './Marking';
 import { scaleTicks, ticks } from './scale';
 import { canvasFont, keepInside } from './useCanvas';
 
@@ -7,6 +8,8 @@ export interface HistogramDrawing {
   /** The percentage in each bin. Null when there is nothing to show. */
   readonly lap: Float64Array | null;
   readonly reference: Float64Array | null;
+  /** The percentage of the lap in each bin that is marked. */
+  readonly marked: Float64Array | null;
   /** The highest percentage on the scale. */
   readonly highest: number;
   /** Values with a line through them. */
@@ -14,6 +17,12 @@ export interface HistogramDrawing {
 }
 
 const VALUES_HEIGHT = 16;
+
+export const histogramScale = (height: number, { from, width, count }: Bins): PlotScale | null =>
+  height <= VALUES_HEIGHT
+    ? null
+    : { x: [from, from + width * count], y: null, height: height - VALUES_HEIGHT };
+
 const TOP = 6;
 const LABEL_WIDTH = 46;
 const LABEL_HEIGHT = 34;
@@ -24,7 +33,7 @@ export function drawHistogram(
   width: number,
   height: number,
   colour: (name: string) => string,
-  { bins, lap, reference, highest, limits = [] }: HistogramDrawing,
+  { bins, lap, reference, marked, highest, limits = [] }: HistogramDrawing,
 ): void {
   const bottom = height - VALUES_HEIGHT;
   const end = bins.from + bins.width * bins.count;
@@ -62,6 +71,10 @@ export function drawHistogram(
   if (line !== null) {
     g.fillStyle = colour('--rule');
     g.fill(line);
+  }
+  if (marked !== null) {
+    g.fillStyle = colour('--ink');
+    g.fill(outline(marked));
   }
 
   g.lineWidth = 1;

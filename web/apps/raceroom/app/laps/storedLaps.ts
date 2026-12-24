@@ -8,6 +8,7 @@ import type { RaceRoomSample } from '../telemetry/channels.gen';
 import { positionTime } from '../telemetry/positionClock';
 import { CIRCUIT_MAP } from './circuitMap';
 import { column } from './column';
+import { conditionsOf, FULL_THROTTLE, PRESSED } from './conditions';
 import { distributionsOf } from './distributions';
 import { relationsOf } from './relations';
 import { traceSets } from './traceSets';
@@ -29,9 +30,6 @@ const CHANNELS = [
   'tractionControlActive',
 ] as const satisfies readonly ChannelName[];
 
-/** Below this the pedal is only resting under the foot. */
-const BRAKING_PERCENT = 5;
-const FULL_THROTTLE_PERCENT = 95;
 /** Shorter than this is a touch of the pedal and not the driver's decision. */
 const HOLD_SECONDS = 0.1;
 
@@ -83,8 +81,8 @@ function firstHeld(
   return null;
 }
 
-const isBraking = (value: number) => value > BRAKING_PERCENT;
-const isFullThrottle = (value: number) => value > FULL_THROTTLE_PERCENT;
+const isBraking = (value: number) => value > PRESSED;
+const isFullThrottle = (value: number) => value > FULL_THROTTLE;
 
 /** Where the driver started to brake, also when that was before the part. */
 function brakingStart(lap: LapTrace, from: number, to: number): number | null {
@@ -251,6 +249,7 @@ export const STORED_LAPS: SimLaps = {
   ...TRACES,
   distributions: distributionsOf(TRACES.singles, readerOfRow),
   relations: relationsOf(ROWS, readerOfRow),
+  conditions: conditionsOf(READER),
   map: CIRCUIT_MAP,
 
   recent: { name: 'Pedals', rows: ['brake', 'throttle'] },
@@ -261,7 +260,7 @@ export const STORED_LAPS: SimLaps = {
       unit: '',
       decimals: 0,
       place: true,
-      about: `The first place with more than ${BRAKING_PERCENT} % brake for at least ${HOLD_SECONDS} s.`,
+      about: `The first place with more than ${PRESSED} % brake for at least ${HOLD_SECONDS} s.`,
       of: brakingStart,
     },
     {
@@ -279,7 +278,7 @@ export const STORED_LAPS: SimLaps = {
       unit: '',
       decimals: 0,
       place: true,
-      about: `After the lowest speed, the first place with more than ${FULL_THROTTLE_PERCENT} % throttle for at least ${HOLD_SECONDS} s.`,
+      about: `After the lowest speed, the first place with more than ${FULL_THROTTLE} % throttle for at least ${HOLD_SECONDS} s.`,
       of: (lap, from, to) =>
         firstHeld(lap, 'throttle', isFullThrottle, slowest(lap, from, to) ?? from, to),
     },

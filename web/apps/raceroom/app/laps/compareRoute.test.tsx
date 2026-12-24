@@ -168,15 +168,15 @@ describe('the histograms of a stored session', () => {
     });
     const { router } = await renderApp(`/sessions/${HERE}?tab=histograms`);
     await chart('Speed');
-    const withPedals = () =>
+    const withAll = () =>
       requests
-        .filter((url) => url.includes('throttle'))
+        .filter((url) => url.includes('absActive'))
         .flatMap((url) => /lap=([\d,]+)/.exec(url)![1]!.split(',').map(Number));
-    await waitFor(() => expect(withPedals()).toEqual([6, 5, 7]));
+    await waitFor(() => expect(withAll()).toEqual([6, 5, 7]));
 
     await act(() => router.navigate({ to: '.', search: { tab: 'laps' } }));
-    await waitFor(() => expect(withPedals()).toHaveLength(12));
-    expect(new Set(withPedals()).size).toBe(12);
+    await waitFor(() => expect(withAll()).toHaveLength(12));
+    expect(new Set(withAll()).size).toBe(12);
   });
 
   it('can try again when the corners could not be loaded', async () => {
@@ -189,7 +189,7 @@ describe('the histograms of a stored session', () => {
         },
       },
       (_, asked) =>
-        isDown && asked.includes('throttle') ? { status: 503, detail: 'Down.' } : null,
+        isDown && asked.includes('absActive') ? { status: 503, detail: 'Down.' } : null,
     );
     await renderApp(`/sessions/${HERE}?tab=histograms&lap=1`);
 
@@ -339,6 +339,161 @@ describe('a scatter chart with a condition', () => {
 
     const power = await screen.findByRole('region', { name: 'Power by engine speed' });
     expect(power.textContent).toContain('Not recorded');
+  });
+});
+
+describe('marked moments', () => {
+  /** Every chart is 400 by 216 pixels, and the plot in it is 200 high. */
+  beforeEach(() => {
+    vi.stubGlobal('innerWidth', 1920);
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(216);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 400, 216),
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  /** From 100 to 200 km/h, evenly, and braking in the last quarter. */
+  const channels = (place: number) => ({
+    speed: (100 + 100 * place) / 3.6,
+    brake: place > 0.75 ? 1 : 0,
+    accelerationLateral: 20 * place - 10,
+    accelerationLongitudinal: 10 * place - 5,
+  });
+  const over = (name: string) => screen.findByRole('slider', { name: `Mark moments in ${name}` });
+  const label = () => screen.queryByRole('group', { name: 'Moments' })?.textContent;
+  const drag = async (chart: HTMLElement, from: [number, number], to: [number, number]) => {
+    const at = ([clientX, clientY]: [number, number]) => ({ clientX, clientY, pointerId: 1 });
+    fireEvent.pointerDown(chart, { button: 0, ...at(from) });
+    fireEvent.pointerMove(chart, at(to));
+    await act(async () => fireEvent.pointerUp(chart, at(to)));
+  };
+
+  it('are chosen in a histogram, and are found on every tab and lap', async () => {
+    const requests = serve({ [HERE]: { ...SESSION, channels } });
+    const { router } = await renderApp(`/sessions/${HERE}?tab=histograms&lap=1`);
+    const chart = await over('Speed');
+    const before = requests.length;
+
+    await drag(chart, [100, 50], [200, 50]);
+    const { moments } = router.state.location.search as { moments: string };
+    expect(moments).toMatch(/^histogram-speed_0_\d+_\d+$/);
+    expect(label()).toMatch(/^Speed \d+ to \d+ km\/hClear$/);
+    expect(requests).toHaveLength(before);
+
+    await act(async () => fireEvent.click(screen.getByRole('link', { name: 'Laps' })));
+    await waitFor(() => expect(traces()[0]).toBe('Moments'));
+    await act(async () => fireEvent.change(lapSelect(), { target: { value: '2' } }));
+    expect(router.state.location.search).toMatchObject({ moments });
+    await waitFor(() => expect(traces()[0]).toBe('Moments'));
+
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Clear' })));
+    expect(router.state.location.search).not.toHaveProperty('moments');
+    expect(traces()).not.toContain('Moments');
+  });
+
+  it('are a box in a scatter chart, that has no end at the edge', async () => {
+    serve({ [HERE]: { ...SESSION, channels } });
+    const { router } = await renderApp(`/sessions/${HERE}?tab=scatter&lap=1`);
+    const chart = await over('Traction circle');
+
+    await drag(chart, [200, 100], [400, 0]);
+    const search = () => router.state.location.search as { moments?: string };
+    expect(search().moments).toMatch(/^scatter-traction_0_[-\d.]+__[-\d.]+_$/);
+
+    // Nearly flat, so it is only about the values across.
+    await drag(chart, [100, 100], [200, 101]);
+    expect(search().moments).toMatch(/^scatter-traction_0_[-\d.]+_[-\d.]+__$/);
+
+    await drag(chart, [100, 100], [101, 100]);
+    expect(search()).not.toHaveProperty('moments');
+  });
+
+  it('are marked by one finger, and not at all when the page takes it over', async () => {
+    serve({ [HERE]: { ...SESSION, channels } });
+    const { router } = await renderApp(`/sessions/${HERE}?tab=scatter&lap=1`);
+    const chart = await over('Traction circle');
+
+    fireEvent.pointerDown(chart, { button: 0, clientX: 100, clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(chart, { clientX: 200, clientY: 50, pointerId: 1 });
+    await act(async () => fireEvent.pointerUp(chart, { pointerId: 2 }));
+    await act(async () => fireEvent.pointerCancel(chart, { pointerId: 1 }));
+    await act(async () => fireEvent.blur(chart));
+    expect(router.state.location.search).not.toHaveProperty('moments');
+  });
+
+  it('can be marked with the keyboard', async () => {
+    serve({ [HERE]: { ...SESSION, channels } });
+    const { router } = await renderApp(`/sessions/${HERE}?tab=histograms&lap=1`);
+    const chart = await over('Speed');
+
+    fireEvent.keyDown(chart, { key: 'ArrowLeft' });
+    expect(chart.getAttribute('aria-valuetext')).toMatch(/^Speed [\d.]+ km\/h$/);
+    fireEvent.keyDown(chart, { key: 'ArrowRight', shiftKey: true });
+    fireEvent.keyDown(chart, { key: 'ArrowRight', shiftKey: true });
+    expect(router.state.location.search).not.toHaveProperty('moments');
+    await act(async () => fireEvent.keyUp(chart, { key: 'Shift' }));
+    expect(label()).toMatch(/^Speed \d+ to \d+ km\/h/);
+
+    await act(async () => fireEvent.keyDown(chart, { key: 'Escape' }));
+    expect(router.state.location.search).not.toHaveProperty('moments');
+  });
+
+  it('load what they are found with, and say so when that fails', async () => {
+    let isDown = true;
+    const requests = serve({ [HERE]: { ...SESSION, channels } }, (_, asked) =>
+      isDown && asked.includes('accelerationLateral') ? { status: 503, detail: 'Down.' } : null,
+    );
+    await renderApp(`/sessions/${HERE}?moments=scatter-traction_0_0___`);
+    await waitFor(() => expect(label()).toContain('could not be loaded'));
+    expect(traces()).toContain('Speed');
+    expect(traces()).not.toContain('Moments');
+
+    isDown = false;
+    const button = within(screen.getByRole('group', { name: 'Moments' })).getByText('Try again');
+    await act(async () => fireEvent.click(button));
+    await waitFor(() => expect(traces()[0]).toBe('Moments'));
+    const asked = requests.filter((url) => url.includes('accelerationLateral'));
+    expect(asked).toHaveLength(2);
+    expect(asked[0]).not.toContain('steering');
+  });
+
+  it('say so when they are not on the lap, and are none when a link makes no sense', async () => {
+    serve({ [HERE]: { ...SESSION, channels } });
+    const { router } = await renderApp(`/sessions/${HERE}?moments=histogram-speed_0_900_`);
+    await waitFor(() => expect(label()).toContain('not on this lap'));
+
+    await act(async () =>
+      router.navigate({ to: '.', search: { moments: 'histogram-nothing_0_1_2' } } as never),
+    );
+    await marked();
+    expect(label()).toBeUndefined();
+  });
+
+  it('can be only those of one kind, on both laps', async () => {
+    const requests = serve({ [HERE]: { ...SESSION, channels } });
+    const { router } = await renderApp(`/sessions/${HERE}?tab=histograms&lap=1&ref=2`);
+    const middle = async () =>
+      (await screen.findByRole('region', { name: 'Speed' })).querySelector('b + b, div b')!
+        .textContent;
+    expect(await middle()).toBe('150');
+    const before = requests.length;
+
+    const when = screen.getByLabelText('When');
+    await act(async () => fireEvent.change(when, { target: { value: 'braking' } }));
+    expect(router.state.location.search).toMatchObject({ when: 'braking' });
+    expect(Number(await middle())).toBeGreaterThan(180);
+    expect(requests).toHaveLength(before);
+
+    await act(async () => fireEvent.change(when, { target: { value: 'rolling' } }));
+    const speed = await screen.findByRole('region', { name: 'Speed' });
+    expect(speed.textContent).toContain('No such moments');
+    const damper = await screen.findByRole('region', { name: 'Damper speed' });
+    expect(damper.textContent).toContain('Not recorded');
   });
 });
 

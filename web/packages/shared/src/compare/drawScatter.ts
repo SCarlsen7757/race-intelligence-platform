@@ -1,9 +1,12 @@
+import type { PlotScale } from './Marking';
 import { isAlone, type Line, type Points } from './relation';
 import { placeNumbers, scaleTicks } from './scale';
 import { canvasFont, keepInside } from './useCanvas';
 
 export interface ScatterDrawing {
   readonly points: Points;
+  /** Not zero for the samples of the lap that are marked. */
+  readonly marks: Uint8Array | null;
   readonly lap: Line;
   readonly reference: Line | null;
   readonly x: readonly [number, number];
@@ -16,8 +19,24 @@ const VALUES_HEIGHT = 16;
 const LABEL_WIDTH = 46;
 const LABEL_HEIGHT = 34;
 const DOT = 2;
+const MARKED_DOT = 4;
 /** How long a place without any beside it is drawn. */
 const ALONE = 13;
+
+/** Where the values are, on a canvas of this size. */
+export function scatterScale(
+  width: number,
+  height: number,
+  { x, y, even }: Pick<ScatterDrawing, 'x' | 'y' | 'even'>,
+): (PlotScale & { readonly y: readonly [number, number] }) | null {
+  const plot = height - VALUES_HEIGHT;
+  if (plot <= 0 || width <= 0) {
+    return null;
+  }
+
+  const [across, up] = even ? evenly(x, y, width / plot) : [x, y];
+  return { x: across, y: up, height: plot };
+}
 
 /** Every sample of the lap as a dot, with a line for the lap and a dashed one for the reference. */
 export function drawScatter(
@@ -25,14 +44,14 @@ export function drawScatter(
   width: number,
   height: number,
   colour: (name: string) => string,
-  { points, lap, reference, even, ...ends }: ScatterDrawing,
+  { points, marks, lap, reference, ...ends }: ScatterDrawing,
 ): void {
-  const bottom = height - VALUES_HEIGHT;
-  if (bottom <= 0) {
+  const scale = scatterScale(width, height, ends);
+  if (scale === null) {
     return;
   }
 
-  const [across, up] = even ? evenly(ends.x, ends.y, width / bottom) : [ends.x, ends.y];
+  const { x: across, y: up, height: bottom } = scale;
   const x = (value: number) => ((value - across[0]) / (across[1] - across[0])) * width;
   const y = (value: number) => bottom - ((value - up[0]) / (up[1] - up[0])) * bottom;
   const straight = (fromX: number, fromY: number, toX: number, toY: number) => {
@@ -58,11 +77,20 @@ export function drawScatter(
   g.fillStyle = colour('--muted');
   g.globalAlpha = 0.45;
   // What is outside the scale is on its edge, and not left out.
-  const within = (at: number, size: number) => Math.min(size - DOT, Math.max(0, at - DOT / 2));
-  points.x.forEach((value, i) => {
-    g.fillRect(within(x(value), width), within(y(points.y[i]!), bottom), DOT, DOT);
-  });
+  const within = (at: number, dot: number, size: number) =>
+    Math.min(size - dot, Math.max(0, at - dot / 2));
+  const dot = (i: number, size: number) =>
+    g.fillRect(
+      within(x(points.x[i]!), size, width),
+      within(y(points.y[i]!), size, bottom),
+      size,
+      size,
+    );
+  const isMarked = (i: number) => marks !== null && marks[points.at[i]!] === 1;
+  points.at.forEach((_, i) => isMarked(i) || dot(i, DOT));
   g.globalAlpha = 1;
+  g.fillStyle = colour('--ink');
+  points.at.forEach((_, i) => isMarked(i) && dot(i, MARKED_DOT));
 
   const stroke = (line: Line, name: string, thickness: number, dash: number[] = []) => {
     g.strokeStyle = colour(name);

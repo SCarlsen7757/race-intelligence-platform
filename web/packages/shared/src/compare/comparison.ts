@@ -27,6 +27,10 @@ export interface CompareSearch {
   readonly traces?: string;
   /** What the track map is coloured by. */
   readonly map?: string;
+  /** The values that are marked in a chart. */
+  readonly moments?: string;
+  /** The kind of moments that count in the charts. */
+  readonly when?: string;
 }
 
 const LOSSES = 3;
@@ -61,6 +65,8 @@ export const parseCompareSearch = (search: Record<string, unknown>): CompareSear
       part: text(search.part),
       traces: text(search.traces),
       map: text(search.map),
+      moments: text(search.moments),
+      when: text(search.when),
     },
   );
 

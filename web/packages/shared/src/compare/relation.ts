@@ -1,9 +1,10 @@
-import type { Part } from './comparison';
-import { inOrder, insideOf, middleOf } from './histogram';
-import type { LapReading, Relation, RelationAxis } from './simLaps';
+import { inOrder, middleOf } from './histogram';
+import type { IsMoment, LapReading, Relation, RelationAxis } from './simLaps';
 
 /** Samples where both values are known. */
 export interface Points {
+  /** Which samples of the lap they are. */
+  readonly at: readonly number[];
   readonly x: Float64Array;
   readonly y: Float64Array;
 }
@@ -17,20 +18,23 @@ const seriesOf = (reading: LapReading, key: string): ArrayLike<number> =>
 export function pointsOf(
   reading: LapReading,
   plot: Pick<Relation['plots'][number], 'x' | 'y'>,
-  part: Part | null,
+  isCounted: IsMoment,
   when?: Relation['when'],
 ): Points {
   const [x, y] = [seriesOf(reading, plot.x), seriesOf(reading, plot.y)];
   const condition = when && seriesOf(reading, when.series);
-  const isInside = insideOf(reading, part);
   const known = Array.from({ length: x.length }, (_, i) => i).filter(
     (i) =>
-      isInside(i) &&
+      isCounted(i) &&
       !Number.isNaN(x[i]! + y[i]!) &&
       (condition === undefined || condition[i]! > when!.above),
   );
 
-  return { x: Float64Array.from(known, (i) => x[i]!), y: Float64Array.from(known, (i) => y[i]!) };
+  return {
+    at: known,
+    x: Float64Array.from(known, (i) => x[i]!),
+    y: Float64Array.from(known, (i) => y[i]!),
+  };
 }
 
 /** This share of the values at each end does not count for the scale. One bump would take most of the room. */
@@ -69,7 +73,10 @@ const BINS = 30;
 const LEAST = 8;
 
 /** The middle value along the way, in steps of the same size. */
-export function middleLine({ x, y }: Points, [from, to]: readonly [number, number]): Line {
+export function middleLine(
+  { x, y }: Pick<Points, 'x' | 'y'>,
+  [from, to]: readonly [number, number],
+): Line {
   const bins = Array.from({ length: BINS }, (): { x: number[]; y: number[] } => ({ x: [], y: [] }));
   x.forEach((value, i) => {
     const bin = bins[Math.floor(((value - from) / (to - from)) * BINS)];
@@ -94,7 +101,7 @@ const REACHED = 3;
  * It goes through the sample that only a few others are further out than. A share of the time would not
  * do, because it would pull the line in where the car also drove a long time without using the grip.
  */
-export function reachLine({ x, y }: Points): Line {
+export function reachLine({ x, y }: Pick<Points, 'x' | 'y'>): Line {
   const far = Array.from({ length: DIRECTIONS }, (): number[] => []);
   const distance = (i: number) => Math.hypot(x[i]!, y[i]!);
   x.forEach((value, i) => {

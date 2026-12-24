@@ -10,20 +10,43 @@ import {
   type Part,
 } from './comparison';
 import type { CornerPart } from './cornerTimes';
-import type { TraceReader } from './simLaps';
+import { insideOf } from './histogram';
+import { conditionOn, writeSelection, type Selection } from './moments';
+import { MomentsLabel } from './MomentsLabel';
+import type { IsMoment, TraceReader } from './simLaps';
+import { useMoments } from './useMoments';
 import { formatPlace, formatStretch, type Track } from './track';
 import type { ComparedLaps } from './useComparedLaps';
 import { useLapSamples } from './useLapSamples';
 import { useSettledCorners } from './useSettledCorners';
 
+interface ShownLap {
+  readonly samples: StoredLapSamples;
+  /** Null when every sample counts. */
+  readonly isMet: IsMoment | null;
+}
+
+/** What the charts count. */
 interface Shown {
-  readonly lap: StoredLapSamples;
-  readonly reference: StoredLapSamples | null;
+  readonly lap: ShownLap;
+  readonly reference: ShownLap | null;
   /** As shares of the lap. Null is all of it. */
   readonly part: Part | null;
 }
 
 const ShownContext = createContext<Shown | null>(null);
+
+/** What is marked in them. On its own, because it changes more often and nothing has to be counted again. */
+interface Marks {
+  readonly selection: Selection | null;
+  /** Not zero for the marked samples of the lap. */
+  readonly marks: Uint8Array | null;
+  readonly onSelect: (selection: Selection | null) => void;
+}
+
+const MarksContext = createContext<Marks | null>(null);
+
+export const useMarks = () => useContext(MarksContext)!;
 
 /**
  * Two laps as they were recorded, or one part of them, for charts that count or compare the samples.
@@ -51,9 +74,13 @@ export function SampledView({
   const channels = useMemo(
     () => [
       ...new Set(
-        [...laps.distributions.charts, ...laps.relations.charts]
-          .filter(({ id }) => names.split(',').includes(id))
-          .flatMap(({ reader }) => reader.channels),
+        [
+          ...[...laps.distributions.charts, ...laps.relations.charts].filter(({ id }) =>
+            names.split(',').includes(id),
+          ),
+          // Always, so that another choice does not load everything again.
+          ...laps.conditions,
+        ].flatMap(({ reader }) => reader.channels),
       ),
     ],
     [laps, names],
@@ -64,17 +91,35 @@ export function SampledView({
     reference?.number,
     channels,
   );
+  const found = useMoments(session.sessionId, lap?.number, search, {
+    channels,
+    samples: own.samples,
+  });
+  const { condition, selection, moments } = found;
+  const marks = useMemo(
+    (): Marks => ({
+      selection,
+      marks: moments?.marks ?? null,
+      onSelect: (next) => onSearch({ moments: next === null ? undefined : writeSelection(next) }),
+    }),
+    [selection, moments, onSearch],
+  );
   const marked = readPart(track, search.part);
   const [from, to] = marked ?? [null, 0];
-  const value = useMemo(
-    (): Shown | null =>
+  const value = useMemo((): Shown | null => {
+    const shownLap = (samples: StoredLapSamples): ShownLap => ({
+      samples,
+      isMet: condition && conditionOn(condition, samples),
+    });
+
+    return (
       own.samples && {
-        lap: own.samples,
-        reference: others.samples,
+        lap: shownLap(own.samples),
+        reference: others.samples && shownLap(others.samples),
         part: from === null ? null : [from / track.end, to / track.end],
-      },
-    [own.samples, others.samples, from, to, track],
-  );
+      }
+    );
+  }, [own.samples, others.samples, condition, from, to, track]);
 
   const corners = useSettledCorners(compared);
   // Other laps that failed are not needed here.
@@ -101,7 +146,24 @@ export function SampledView({
   return (
     <div className="sampled">
       <ComparedPicker session={session} compared={compared} onSearch={onSearch}>
+        <MomentsLabel marked={found} onSearch={onSearch} />
         <PartPicker track={track} corners={corners ?? []} marked={marked} onSearch={onSearch} />
+        {laps.conditions.length > 0 && (
+          <label className="lap-picker__set">
+            <span>When</span>
+            <select
+              value={condition?.id ?? ALWAYS}
+              onChange={({ target }) => onSearch({ when: target.value || undefined })}
+            >
+              <option value={ALWAYS}>Always</option>
+              {laps.conditions.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </ComparedPicker>
       <div className="compare__state" role="status">
         {isLoading && <p>Loading laps…</p>}
@@ -112,12 +174,17 @@ export function SampledView({
           </button>
         )}
       </div>
-      {value !== null && <ShownContext value={value}>{children}</ShownContext>}
+      {value !== null && (
+        <ShownContext value={value}>
+          <MarksContext value={marks}>{children}</MarksContext>
+        </ShownContext>
+      )}
     </div>
   );
 }
 
 const WHOLE_LAP = '';
+const ALWAYS = '';
 
 /** The whole lap, one corner, or what is marked on the traces. */
 function PartPicker({
@@ -163,10 +230,29 @@ export function useReadings(reader: TraceReader) {
   const { lap, reference, part } = useContext(ShownContext)!;
 
   return useMemo(() => {
-    const read = ({ channels, sampleCount }: StoredLapSamples) =>
-      reader.read(channels, sampleCount);
+    const read = ({ samples, isMet }: ShownLap) => {
+      const reading = reader.read(samples.channels, samples.sampleCount);
+      const isInside = insideOf(reading, part);
 
-    return { lap: read(lap), reference: reference && read(reference), part };
+      return {
+        ...reading,
+        isCounted: (at: number) => isInside(at) && (isMet === null || isMet(at)),
+      };
+    };
+
+    return {
+      lap: read(lap),
+      reference: reference && read(reference),
+      /** What to say when there is nothing to count. */
+      whyNone: (isRecorded: boolean): string =>
+        !isRecorded
+          ? 'Not recorded'
+          : lap.isMet !== null
+            ? 'No such moments'
+            : part === null
+              ? 'Not on this lap'
+              : 'Not in this part',
+    };
   }, [reader, lap, reference, part]);
 }
 

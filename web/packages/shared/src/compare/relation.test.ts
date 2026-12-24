@@ -9,7 +9,8 @@ import {
   isAlone,
 } from './relation';
 
-const points = (pairs: readonly (readonly [number, number])[]): Points => ({
+const always = () => true;
+const points = (pairs: readonly (readonly [number, number])[]): Pick<Points, 'x' | 'y'> => ({
   x: Float64Array.from(pairs, ([x]) => x),
   y: Float64Array.from(pairs, ([, y]) => y),
 });
@@ -23,31 +24,33 @@ describe('the points', () => {
   };
 
   it('are the samples in the part where both values are known', () => {
-    expect(pointsOf(reading, { x: 'across', y: 'up' }, null)).toEqual(
+    expect(pointsOf(reading, { x: 'across', y: 'up' }, always)).toMatchObject(
       points([
         [1, 10],
         [3, 30],
         [4, 40],
       ]),
     );
-    expect(pointsOf(reading, { x: 'gear', y: 'up' }, [0.2, 0.7])).toEqual(points([[2, 30]]));
+    expect(pointsOf(reading, { x: 'gear', y: 'up' }, (at) => at > 0 && at < 3)).toMatchObject(
+      points([[2, 30]]),
+    );
   });
 
   it('can be only those while another value is high enough', () => {
     const when = { series: 'gear', above: 1 };
-    expect(pointsOf(reading, { x: 'across', y: 'up' }, null, when)).toEqual(
+    expect(pointsOf(reading, { x: 'across', y: 'up' }, always, when)).toMatchObject(
       points([
         [3, 30],
         [4, 40],
       ]),
     );
     expect(
-      pointsOf(reading, { x: 'across', y: 'up' }, null, { series: 'other', above: 1 }).x,
+      pointsOf(reading, { x: 'across', y: 'up' }, always, { series: 'other', above: 1 }).x,
     ).toHaveLength(0);
   });
 
   it('are none when one of the values was not recorded', () => {
-    expect(pointsOf(reading, { x: 'across', y: 'other' }, null).x).toHaveLength(0);
+    expect(pointsOf(reading, { x: 'across', y: 'other' }, always).x).toHaveLength(0);
   });
 });
 

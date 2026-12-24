@@ -1,35 +1,36 @@
-import { useCallback, useMemo } from 'react';
-import type { Part } from './comparison';
-import { drawScatter, type ScatterDrawing } from './drawScatter';
+import { useCallback, useMemo, type ComponentProps } from 'react';
+import { drawScatter, scatterScale, type ScatterDrawing } from './drawScatter';
+import { insideOf } from './histogram';
+import { Marking } from './Marking';
 import { including, middleLine, pointsOf, rangeOf, reachLine, type Points } from './relation';
-import { isCalculated, useReadings } from './SampledView';
+import { isCalculated, useMarks, useReadings } from './SampledView';
 import type { LapReading, Relation } from './simLaps';
 import { colours, useCanvas } from './useCanvas';
 
-/** Why there is nothing on these laps. A pedal that was not recorded is not one that was never pressed. */
-function whyEmpty(
+/** A pedal that was not recorded is not one that was never pressed. */
+function isRecorded(
   laps: readonly (LapReading | null)[],
   plots: Relation['plots'],
-  part: Part | null,
   when: Relation['when'],
-): string {
+): boolean {
   const anyValue = when && { ...when, above: -Infinity };
-  const isRecorded = plots.some((plot) =>
-    laps.some((lap) => lap !== null && pointsOf(lap, plot, null, anyValue).x.length > 0),
-  );
 
-  return !isRecorded ? 'Not recorded' : part === null ? 'Not on this lap' : 'Not in this part';
+  return plots.some((plot) =>
+    laps.some(
+      (lap) => lap !== null && pointsOf(lap, plot, insideOf(lap, null), anyValue).x.length > 0,
+    ),
+  );
 }
 
 function useScatter({ plots, reader, x, y, line, when }: Relation) {
   const readings = useReadings(reader);
 
   return useMemo(() => {
-    const { lap, reference, part } = readings;
+    const { lap, reference, whyNone } = readings;
     const all = plots.map((plot) => ({
       name: plot.name,
-      lap: pointsOf(lap, plot, part, when),
-      reference: reference && pointsOf(reference, plot, part, when),
+      lap: pointsOf(lap, plot, lap.isCounted, when),
+      reference: reference && pointsOf(reference, plot, reference.isCounted, when),
     }));
     const every = all.flatMap((plot) => [plot.lap, ...(plot.reference ? [plot.reference] : [])]);
     const across = rangeOf(
@@ -41,7 +42,7 @@ function useScatter({ plots, reader, x, y, line, when }: Relation) {
       every.map((points) => points.y),
     );
     if (across === null || up === null) {
-      return whyEmpty([lap, reference], plots, part, when);
+      return whyNone(isRecorded([lap, reference], plots, when));
     }
 
     const lineOf = (points: Points) =>
@@ -70,7 +71,7 @@ function useScatter({ plots, reader, x, y, line, when }: Relation) {
       ),
       plots: all.map((plot, i) => ({
         name: plot.name,
-        missing: plot.lap.x.length > 0 ? null : whyEmpty([lap], [plots[i]!], part, when),
+        missing: plot.lap.x.length > 0 ? null : whyNone(isRecorded([lap], [plots[i]!], when)),
         drawing: { points: plot.lap, ...lines[i]!, ...scale },
       })),
     };
@@ -80,7 +81,8 @@ function useScatter({ plots, reader, x, y, line, when }: Relation) {
 /** One value against another, on both laps. */
 export function Scatter({ relation }: { relation: Relation }) {
   const found = useScatter(relation);
-  const { name, x, y } = relation;
+  const { marks } = useMarks();
+  const { id, name, x, y } = relation;
   if (typeof found === 'string') {
     return (
       <p className="pane__missing">
@@ -98,7 +100,7 @@ export function Scatter({ relation }: { relation: Relation }) {
         {found.isCalculated && <small> Calculated</small>}
       </h2>
       <div className="histogram__rows" data-many={isMany} data-round={relation.line === 'reach'}>
-        {found.plots.map((plot) => (
+        {found.plots.map((plot, i) => (
           <section key={plot.name} aria-label={isMany ? plot.name : undefined}>
             {(isMany || plot.missing !== null) && (
               <p>
@@ -106,7 +108,19 @@ export function Scatter({ relation }: { relation: Relation }) {
                 {plot.missing !== null && <small>{plot.missing}</small>}
               </p>
             )}
-            <ScatterCanvas drawing={plot.drawing} />
+            <div className="histogram__plot">
+              <ScatterCanvas drawing={plot.drawing} marks={marks} />
+              {plot.missing === null && (
+                <ScatterMarking
+                  chart={id}
+                  index={i}
+                  name={isMany ? `${name}, ${plot.name}` : name}
+                  x={x}
+                  y={y}
+                  drawing={plot.drawing}
+                />
+              )}
+            </div>
           </section>
         ))}
       </div>
@@ -119,12 +133,26 @@ export function Scatter({ relation }: { relation: Relation }) {
   );
 }
 
-function ScatterCanvas({ drawing }: { drawing: ScatterDrawing }) {
+type Unmarked = Omit<ScatterDrawing, 'marks'>;
+
+function ScatterMarking({
+  drawing,
+  ...of
+}: Omit<ComponentProps<typeof Marking>, 'scaleOf'> & { drawing: Unmarked }) {
+  return (
+    <Marking
+      {...of}
+      scaleOf={useCallback((width, height) => scatterScale(width, height, drawing), [drawing])}
+    />
+  );
+}
+
+function ScatterCanvas({ drawing, marks }: { drawing: Unmarked; marks: Uint8Array | null }) {
   const canvas = useCanvas(
     useCallback(
       (g: CanvasRenderingContext2D, width: number, height: number) =>
-        drawScatter(g, width, height, colours(g.canvas), drawing),
-      [drawing],
+        drawScatter(g, width, height, colours(g.canvas), { ...drawing, marks }),
+      [drawing, marks],
     ),
   );
 

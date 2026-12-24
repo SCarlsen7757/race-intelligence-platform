@@ -84,15 +84,19 @@ function across(low: number, high: number, decimals: number): Bins {
   return { from: from * width, width, count: to - from };
 }
 
-/** How many percent of the values are in each bin. */
-export function sharesOf(sorted: Float64Array, { from, width, count }: Bins): Float64Array {
+/** How many percent of the values are in each bin. When these are only some of them, `all` is how many there are. */
+export function sharesOf(
+  sorted: Float64Array,
+  { from, width, count }: Bins,
+  all = sorted.length,
+): Float64Array {
   const shares = new Float64Array(count);
   for (const value of sorted) {
     const at = (value - from) / width;
     // A value on the edge of a bin can be rounded to either side of it, also at the ends.
     if (at > -ROUNDING && at < count + ROUNDING) {
       const bin = Math.min(count - 1, Math.max(0, Math.floor(at + ROUNDING)));
-      shares[bin]! += 100 / sorted.length;
+      shares[bin]! += 100 / all;
     }
   }
 

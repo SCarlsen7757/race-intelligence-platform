@@ -1,9 +1,10 @@
 import type { StoredLapSamples } from '../history/contracts';
 import type { Part } from './comparison';
 import { insideOf } from './histogram';
-import type { LapReading, SimLaps, TraceReader } from './simLaps';
+import type { Condition, IsMoment, LapReading, SimLaps, TraceReader } from './simLaps';
 
-type Ends = readonly [from: number, to: number];
+/** From a value up to another one, which can both be infinite. The last value itself is not in it. */
+export type Ends = readonly [from: number, to: number];
 
 /** What was marked in a chart: a range of values, or in a scatter chart a range along both axes. */
 export interface Selection {
@@ -14,9 +15,6 @@ export interface Selection {
   readonly x: Ends;
   readonly y: Ends | null;
 }
-
-/** Says of each sample of a lap whether it is one of some moments. */
-export type IsMoment = (at: number) => boolean;
 
 /** How to find the marked moments on any lap. */
 export interface MomentFinder {
@@ -30,32 +28,56 @@ const BETWEEN = '_';
 /** Finer than a pixel on any screen. */
 const DIGITS = 5;
 
+/** For the address. An end that is not there is left empty. */
 export const writeSelection = ({ chart, index, x, y }: Selection): string =>
-  [chart, index, ...[...x, ...(y ?? [])].map((end) => Number(end.toPrecision(DIGITS)))].join(
-    BETWEEN,
-  );
+  [
+    chart,
+    index,
+    ...[...x, ...(y ?? [])].map((end) =>
+      Number.isFinite(end) ? Number(end.toPrecision(DIGITS)) : '',
+    ),
+  ].join(BETWEEN);
 
 /** Null for anything that makes no sense, so that nothing is marked. */
 export function readSelection(text: string | undefined): Selection | null {
-  const [chart, ...rest] = (text ?? '').split(BETWEEN);
-  const [index, fromX, toX, fromY, toY] = rest.map(Number);
-  const isWhole = rest.length === 3 || rest.length === 5;
-  if (!chart || !isWhole || rest.some((number) => number === '' || !Number.isFinite(+number))) {
+  const [chart, index, ...ends] = (text ?? '').split(BETWEEN);
+  const values = ends.map((end, i) =>
+    end === '' ? (i % 2 === 0 ? -Infinity : Infinity) : Number(end),
+  );
+  const [fromX, toX, fromY, toY] = values;
+  const isWhole = values.length === 2 || values.length === 4;
+  if (!chart || !/^\d+$/.test(index ?? '') || !isWhole || values.some(Number.isNaN)) {
     return null;
   }
 
   return {
     chart,
-    index: index!,
+    index: Number(index),
     x: [fromX!, toX!],
-    y: fromY === undefined ? null : [fromY, toY!],
+    y: values.length === 2 ? null : [fromY!, toY!],
   };
 }
 
 const seriesOf = (reading: LapReading, key: string): ArrayLike<number> =>
   reading.lines[key] ?? reading.steps[key] ?? [];
 
-const isIn = (value: number | undefined, [from, to]: Ends) => value! >= from && value! <= to;
+const isIn = (value: number | undefined, [from, to]: Ends) => value! >= from && value! < to;
+
+const short = (value: number) => String(Number(value.toPrecision(3))).replace('-', '\u2212');
+
+/** Such as "Speed 100 to 120 km/h". */
+function describe(name: string, unit: string, [from, to]: Ends): string {
+  const range =
+    from === -Infinity
+      ? to === Infinity
+        ? 'any'
+        : `under ${short(to)}`
+      : to === Infinity
+        ? `over ${short(from)}`
+        : `${short(from)} to ${short(to)}`;
+
+  return `${name} ${range}${unit === '' || range === 'any' ? '' : ` ${unit}`}`;
+}
 
 /** Null when the chart is not there, or is of the other kind. */
 export function finderOf(
@@ -68,7 +90,11 @@ export function finderOf(
     return distribution === undefined || row === undefined
       ? null
       : {
-          name: distribution.rows.length > 1 ? row.name : distribution.name,
+          name: describe(
+            distribution.rows.length > 1 ? row.name : distribution.name,
+            distribution.rows[0]!.unit,
+            x,
+          ),
           reader: distribution.reader,
           find: (reading) => {
             const values = seriesOf(reading, row.key);
@@ -84,8 +110,18 @@ export function finderOf(
   }
 
   const { name, plots, reader, when } = relation;
+  const both = [
+    describe(relation.x.name, relation.x.unit, x),
+    describe(
+      plots.length > 1 ? `${relation.y.name} ${plot.name}` : relation.y.name,
+      relation.y.unit,
+      y,
+    ),
+  ].join(', ');
+
   return {
-    name: plots.length > 1 ? `${name}, ${plot.name}` : name,
+    // The chart also leaves out samples, and only its name says which.
+    name: when === undefined ? both : `${name}: ${both}`,
     reader,
     find: (reading) => {
       const [across, up] = [seriesOf(reading, plot.x), seriesOf(reading, plot.y)];
@@ -98,37 +134,65 @@ export function finderOf(
   };
 }
 
-/** Which samples of a lap the moments are. */
-export function momentsOf(
-  { reader, find }: Pick<MomentFinder, 'reader' | 'find'>,
+/** What a simulator says of the samples of a lap. */
+export const conditionOn = (
+  { reader, is }: Condition,
   { channels, sampleCount }: StoredLapSamples,
-): { readonly fraction: ArrayLike<number>; readonly isMoment: IsMoment } {
-  const reading = reader.read(channels, sampleCount);
-  const isInLap = insideOf(reading, null);
-  const isFound = find(reading);
+): IsMoment => is(reader.read(channels, sampleCount));
 
-  return { fraction: reading.fraction, isMoment: (at) => isInLap(at) && isFound(at) };
+/** The marked moments on one lap. */
+export interface Moments {
+  /** Not zero for the samples that are one. */
+  readonly marks: Uint8Array;
+  /** Where they are, as shares of the lap. */
+  readonly stretches: readonly Part[];
+  readonly seconds: number;
 }
 
-/** Moments with less than this between them, as a share of the lap, are one stretch. */
-const TOGETHER = 0.001;
+/** With more time than this between two samples, something is missing there. */
+const LONGEST_STEP_SECONDS = 0.25;
 
-/** Where on the lap the moments are, as shares of it. */
-export function stretchesOf(fraction: ArrayLike<number>, isMoment: IsMoment): readonly Part[] {
+/** Finds the moments on a lap, and only those that also meet the condition. */
+export function momentsOf(
+  { reader, find }: Pick<MomentFinder, 'reader' | 'find'>,
+  condition: Condition | null,
+  samples: StoredLapSamples,
+): Moments {
+  const reading = reader.read(samples.channels, samples.sampleCount);
+  const { fraction, time } = reading;
+  const isInLap = insideOf(reading, null);
+  const isFound = find(reading);
+  const isMet = condition === null ? () => true : conditionOn(condition, samples);
+  const marks = Uint8Array.from({ length: samples.sampleCount }, (_, at) =>
+    Number(isInLap(at) && isFound(at) && isMet(at)),
+  );
+
   const stretches: [number, number][] = [];
-  for (let at = 0; at < fraction.length; at++) {
+  let seconds = 0;
+  marks.forEach((mark, at) => {
+    if (mark === 0) {
+      return;
+    }
+
+    // A sample stands for the time until the next one.
+    const step = isInLap(at + 1) ? time[at + 1]! - time[at]! : 0;
+    const isNext = step > 0 && step <= LONGEST_STEP_SECONDS;
+    seconds += isNext ? step : 0;
+
     const place = fraction[at]!;
-    if (Number.isNaN(place) || !isMoment(at)) {
-      continue;
+    if (Number.isNaN(place)) {
+      return;
     }
-
+    const next = isNext ? fraction[at + 1]! : Number.NaN;
+    const end = next > place ? next : place;
     const last = stretches.at(-1);
-    if (last !== undefined && place - last[1] <= TOGETHER) {
-      last[1] = Math.max(last[1], place);
+    // It went on until this one, so they are the same stretch.
+    if (last !== undefined && marks[at - 1] === 1 && place <= last[1]) {
+      last[1] = Math.max(last[1], end);
     } else {
-      stretches.push([place, place]);
+      stretches.push([place, end]);
     }
-  }
+  });
 
-  return stretches;
+  return { marks, stretches, seconds };
 }
