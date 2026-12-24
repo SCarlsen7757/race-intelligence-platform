@@ -41,7 +41,7 @@ async function renderButton() {
       createRoute({
         getParentRoute: () => root,
         path: '/',
-        component: () => <ReplayButton recordingId="stored" />,
+        component: () => <ReplayButton sessionId="stored" driver={3} />,
       }),
       createRoute({ getParentRoute: () => root, path: '/rooms/$roomId', component: () => null }),
     ]),
@@ -66,10 +66,12 @@ describe('ReplayButton', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  const start = async () => {
+  const start = async (sessionId = 'stored') => {
     globalThis.__RIP_CONFIG__ = { replays: true };
     vi.stubGlobal('fetch', () =>
-      Promise.resolve(Response.json({ replayId: '0198b1f0-0000-7000-8000-00000000000a' })),
+      Promise.resolve(
+        Response.json({ replayId: '0198b1f0-0000-7000-8000-00000000000a', sessionId }),
+      ),
     );
     const router = await renderButton();
     await press();
@@ -81,7 +83,14 @@ describe('ReplayButton', () => {
     expect(router.state.location.pathname).toBe('/');
 
     await act(async () => hub.say('another', ROOM));
-    expect(router.state.location.pathname).toBe(`/rooms/${ROOM}`);
+    expect(router.state.location.href).toBe(`/rooms/${ROOM}?driver=3`);
+  });
+
+  it('chooses nobody when the session is part of another one now', async () => {
+    const router = await start('another');
+    await act(async () => hub.say(ROOM));
+
+    expect(router.state.location.href).toBe(`/rooms/${ROOM}`);
   });
 
   it('says so when the replay does not become live', async () => {

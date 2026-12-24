@@ -69,6 +69,33 @@ public class SessionClockTests
         After(0.5, gameTime: 80.4, session: Yours).ShouldBe(1.5);
     }
 
+    /// <summary>In a pause everybody sends once a second, and somebody else can be the first each time.</summary>
+    [Fact]
+    public void In_a_replay_it_does_not_matter_who_sends()
+    {
+        var clock = new SessionClock(sharedTime: true);
+        See(Mine, at: 0, gameTime: 10);
+        See(Yours, at: 1, gameTime: 14);
+        See(Mine, at: 2, gameTime: 14);
+        See(Yours, at: 3, gameTime: 14);
+        clock.Seconds.ShouldBe(4);
+
+        // One that was on its way for longer than that of the other.
+        See(Mine, at: 3.1, gameTime: 13);
+        See(Mine, at: 3.2, gameTime: 15);
+        clock.Seconds.ShouldBe(5);
+
+        void See(Guid recording, double at, double gameTime) => clock.Advance(
+            new SessionStandings
+            {
+                RecordingId = recording,
+                CapturedAtUtc = DateTimeOffset.UnixEpoch,
+                SimulationTime = gameTime,
+                Drivers = [LiveDtoFactory.Standing(simDriverId: "1", position: 1)],
+            },
+            DateTimeOffset.UnixEpoch.AddSeconds(at));
+    }
+
     [Fact]
     public void A_view_from_before_the_last_one_does_not_move_it()
     {

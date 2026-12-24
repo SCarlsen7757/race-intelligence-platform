@@ -7,15 +7,10 @@ using RaceIntelligence.RaceRoom.Telemetry;
 namespace RaceIntelligence.Replay.RaceRoom.Playback;
 
 /// <summary>
-/// Plays a recording into the same observer that a collector fills from the game, so that the hub and the
-/// dashboard cannot tell the difference.
+/// Plays a session into the same observers that collectors fill from the game, one for each recording, so that
+/// the hub and the dashboard cannot tell the difference.
 /// </summary>
-internal sealed class Player(
-    Recording recording,
-    Playhead playhead,
-    ILiveOutbox outbox,
-    IOptions<LiveOptions> options,
-    TimeProvider clock)
+internal sealed class Player
 {
     private static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(16);
 
@@ -31,59 +26,155 @@ internal sealed class Player(
     /// <summary>What was sent last has to be on its way before the end is announced, which empties the outbox.</summary>
     private static readonly TimeSpan LastWords = TimeSpan.FromMilliseconds(300);
 
-    private readonly LiveObserver<RaceRoomReading> _observer = new(outbox, new RaceRoomLiveProjection(), options, clock);
+    private readonly RecordedSession _session;
+    private readonly Playhead _playhead;
+    private readonly TimeProvider _clock;
+    private readonly TimeSpan _standingsInterval;
+    private readonly IReadOnlyList<Sender> _senders;
     private DateTimeOffset _nextStandings;
     private bool _wasPaused;
     private (double Seconds, DateTimeOffset At)? _gameTime;
 
-    /// <summary>Returns at the end of the recording, or as soon as <paramref name="goOn"/> says no.</summary>
+    /// <summary>What one collector would have sent.</summary>
+    private sealed record Sender(Recording Recording, LiveObserver<RaceRoomReading> Observer)
+    {
+        /// <summary>Whether the driver is in the session, as far as the hub knows.</summary>
+        public bool Present { get; set; }
+
+        /// <summary>In real time, when the last sample was sent. Nobody comes back after that.</summary>
+        public DateTimeOffset? DoneAt { get; set; }
+    }
+
+    /// <param name="session">What is played.</param>
+    /// <param name="playhead">Where it is.</param>
+    /// <param name="outboxOf">Where what a recording says goes to. One for each, as the hub tells drivers apart by connection.</param>
+    /// <param name="options">How often something is sent.</param>
+    /// <param name="clock">Real time.</param>
+    public Player(
+        RecordedSession session, Playhead playhead, Func<Recording, ILiveOutbox> outboxOf, IOptions<LiveOptions> options, TimeProvider clock)
+    {
+        _session = session;
+        _playhead = playhead;
+        _clock = clock;
+        _standingsInterval = options.Value.StandingsInterval;
+        _senders =
+        [
+            .. session.Recordings.Select(recording => new Sender(
+                recording,
+                new LiveObserver<RaceRoomReading>(outboxOf(recording), new RaceRoomLiveProjection(), options, clock))),
+        ];
+    }
+
+    /// <summary>Returns at the end of the session, or as soon as <paramref name="goOn"/> says no.</summary>
     public async Task RunAsync(Func<bool> goOn, CancellationToken ct)
     {
-        await _observer.OnSessionStartedAsync(recording.Session, ct).ConfigureAwait(false);
-        using var timer = new PeriodicTimer(Tick, clock);
+        using var timer = new PeriodicTimer(Tick, _clock);
         while (goOn() && await StepAsync(ct).ConfigureAwait(false))
         {
             await timer.WaitForNextTickAsync(ct).ConfigureAwait(false);
         }
 
-        await Task.Delay(LastWords, clock, ct).ConfigureAwait(false);
-        await _observer.OnSessionEndedAsync(recording.Session.RecordingId, clock.GetUtcNow(), ct).ConfigureAwait(false);
-        await Task.Delay(LastWords, clock, ct).ConfigureAwait(false);
+        await Task.Delay(LastWords, _clock, ct).ConfigureAwait(false);
+        foreach (var sender in _senders.Where(sender => sender.Present))
+        {
+            await LeaveAsync(sender, ct).ConfigureAwait(false);
+        }
+
+        await Task.Delay(LastWords, _clock, ct).ConfigureAwait(false);
     }
 
     /// <summary>Sends what has come due since the last step.</summary>
     /// <returns>Whether there is more to play.</returns>
     internal async ValueTask<bool> StepAsync(CancellationToken ct)
     {
-        playhead.Advance();
-        await recording.MoveToAsync(playhead.Position, ct).ConfigureAwait(false);
-        if (recording.NextTime is { } next && next - playhead.Position > LongestSilence)
+        _playhead.Advance();
+        await _session.MoveToAsync(_playhead.Position, ct).ConfigureAwait(false);
+        if (_session.NextTime is { } next && next - _playhead.Position > LongestSilence)
         {
-            playhead.SkipTo(next);
-            await recording.MoveToAsync(playhead.Position, ct).ConfigureAwait(false);
+            _playhead.SkipTo(next);
+            await _session.MoveToAsync(_playhead.Position, ct).ConfigureAwait(false);
         }
 
-        if (recording.TakeReading(playhead.Position) is { } reading)
+        var position = _playhead.Position;
+        var joined = await JoinAsync(position, ct).ConfigureAwait(false);
+        var sessionClock = _session.ClockAt(position);
+        foreach (var sender in _senders.Where(sender => sender.Present))
         {
-            _observer.OnSample(reading, ct);
+            if (sender.Recording.TakeReading(sessionClock) is { } reading)
+            {
+                sender.Observer.OnSample(reading, ct);
+            }
         }
 
-        var now = clock.GetUtcNow();
-        var paused = playhead.Paused;
-        var ended = recording.NextTime is null;
-        if (now >= _nextStandings || ended || _wasPaused != paused)
+        var now = _clock.GetUtcNow();
+        var paused = _playhead.Paused;
+        var ended = _session.NextTime is null;
+        // Whoever joined may be the only one a moment later.
+        if (now >= _nextStandings || ended || joined || _wasPaused != paused)
         {
-            _nextStandings = now + (paused ? PausedInterval : _observer.StandingsInterval);
-            SendStandings(ct);
+            _nextStandings = now + (paused ? PausedInterval : _standingsInterval);
+            SendStandings(position, ct);
         }
 
         _wasPaused = paused;
+        await LeaveAsync(position, now, ct).ConfigureAwait(false);
         return !ended;
     }
 
-    private void SendStandings(CancellationToken ct)
+    /// <summary>
+    /// Lets those in who have begun to record. The first is there from the beginning, since the timing can
+    /// begin before anybody's telemetry.
+    /// </summary>
+    /// <returns>Whether there was any.</returns>
+    private async ValueTask<bool> JoinAsync(DateTimeOffset position, CancellationToken ct)
     {
-        if (recording.StandingsAt(playhead.Position) is not { } standings)
+        var joining = _senders
+            .Where(sender => !sender.Present && sender.DoneAt is null && sender.Recording.First <= position)
+            .ToList();
+        if (joining.Count == 0 && !_senders.Any(sender => sender.Present))
+        {
+            joining = [_senders.MinBy(sender => sender.Recording.First)!];
+        }
+
+        foreach (var sender in joining)
+        {
+            sender.Present = true;
+            await sender.Observer.OnSessionStartedAsync(sender.Recording.Session, ct).ConfigureAwait(false);
+        }
+
+        return joining.Count > 0;
+    }
+
+    /// <summary>
+    /// Lets those go who have stopped recording, once what they sent last is on its way. One stays until
+    /// somebody else joins, because the timing can go on after everybody's telemetry.
+    /// </summary>
+    private async ValueTask LeaveAsync(DateTimeOffset position, DateTimeOffset now, CancellationToken ct)
+    {
+        foreach (var sender in _senders.Where(sender => sender.Present && sender.Recording.Last <= position))
+        {
+            sender.DoneAt ??= now;
+        }
+
+        var last = _senders.Where(sender => sender.Present).MaxBy(sender => sender.Recording.Last);
+        foreach (var sender in _senders.Where(sender => sender.Present && sender != last && sender.DoneAt + LastWords <= now).ToList())
+        {
+            await LeaveAsync(sender, ct).ConfigureAwait(false);
+        }
+    }
+
+    private async ValueTask LeaveAsync(Sender sender, CancellationToken ct)
+    {
+        sender.Present = false;
+        await sender.Observer.OnSessionEndedAsync(sender.Recording.Session.RecordingId, _clock.GetUtcNow(), ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Everybody sends the same, so that the timing goes on when one of them leaves.</summary>
+    private void SendStandings(DateTimeOffset position, CancellationToken ct)
+    {
+        var present = _senders.Where(sender => sender.Present).ToList();
+        var driving = present.Where(sender => sender.DoneAt is null).Select(sender => sender.Recording);
+        if (_session.StandingsAt(position, [.. driving]) is not { } standings)
         {
             return;
         }
@@ -91,8 +182,12 @@ internal sealed class Player(
         // The hub would use its own clock for timing without a game time, and that one neither pauses nor
         // goes faster.
         var seconds = standings.SimulationTime
-            ?? (_gameTime is { } last ? last.Seconds + (playhead.Position - last.At).TotalSeconds : 0);
-        _gameTime = (seconds, playhead.Position);
-        _observer.OnStandings(standings with { SimulationTime = seconds }, ct);
+            ?? (_gameTime is { } last ? last.Seconds + (position - last.At).TotalSeconds : 0);
+        _gameTime = (seconds, position);
+        foreach (var sender in present)
+        {
+            sender.Observer.OnStandings(
+                standings with { RecordingId = sender.Recording.Session.RecordingId, SimulationTime = seconds }, ct);
+        }
     }
 }

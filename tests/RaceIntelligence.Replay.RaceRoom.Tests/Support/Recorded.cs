@@ -10,20 +10,24 @@ internal static class Recorded
 {
     public const double LapSeconds = 20;
 
+    public static readonly Guid SessionId = Guid.Parse("0198b1f0-0000-7000-8000-000000000009");
+
     public static readonly Guid RecordingId = Guid.Parse("0198b1f0-0000-7000-8000-000000000001");
 
     public static readonly DateTimeOffset Start = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
     public static DateTimeOffset At(double seconds) => Start.AddSeconds(seconds);
 
-    public static RaceRoomTelemetrySample Sample(double seconds) => new()
+    /// <param name="seconds">In the time of the session.</param>
+    /// <param name="of">Who took it. The first driver by default, whose laps begin with the session.</param>
+    public static RaceRoomTelemetrySample Sample(double seconds, StoredRecording? of = null) => new()
     {
-        RecordingId = RecordingId,
+        RecordingId = of?.RecordingId ?? RecordingId,
         SequenceNumber = (long)Math.Round(seconds * 50),
-        Timestamp = At(seconds),
+        Timestamp = At(seconds) + (of?.ClockAhead ?? TimeSpan.Zero),
         SimulationTime = 100 + seconds,
         LapNumber = (int)(seconds / LapSeconds) + 1,
-        TrackPositionFraction = (float)(seconds / LapSeconds % 1),
+        TrackPositionFraction = Car(1, LapSeconds + seconds, behind: of?.EntryNumber == 2 ? 2 : 0).TrackPositionFraction!.Value,
         Position = 1,
         TyreSubtypeFront = 2,
         TyreSubtypeRear = 4,
@@ -71,25 +75,36 @@ internal static class Recorded
         IsValid = true,
     };
 
-    public static RecordedSession Session(bool timing) => new()
+    public static StoredRecording Stored(int entry = 1, Guid? id = null, double clockAhead = 0) => new()
     {
-        Session = new StoredRecording
-        {
-            SessionId = Guid.CreateVersion7(),
-            RecordingId = RecordingId,
-            EntryNumber = 1,
-            StartedAtUtc = Start,
-            PlayerName = "Driver 1",
-            SessionType = SessionType.Race,
-            LapCount = 0,
-            SampleCount = 0,
-        },
+        SessionId = SessionId,
+        RecordingId = id ?? RecordingId,
+        EntryNumber = entry,
+        ClockAhead = TimeSpan.FromSeconds(clockAhead),
+        StartedAtUtc = Start,
+        PlayerName = $"Driver {entry}",
+        LapCount = 0,
+        SampleCount = 0,
+    };
+
+    public static StoredSession Session(params IReadOnlyList<StoredRecording> recordings) => new()
+    {
+        SessionId = SessionId,
+        StartedAtUtc = Start,
+        SessionType = SessionType.Race,
+        Recordings = recordings,
+    };
+
+    public static StoredTelemetry Telemetry(StoredRecording recording, double first, double last) => new()
+    {
+        Recording = recording,
+        First = At(first),
+        Last = At(last),
         Laps =
         [
-            new LapInfo { RecordingId = RecordingId, LapNumber = 1, LapTime = TimeSpan.FromSeconds(20), IsValid = true },
-            new LapInfo { RecordingId = RecordingId, LapNumber = 2, LapTime = TimeSpan.FromSeconds(19), IsValid = false },
+            new LapInfo { RecordingId = recording.RecordingId, LapNumber = 1, LapTime = TimeSpan.FromSeconds(20), IsValid = true },
+            new LapInfo { RecordingId = recording.RecordingId, LapNumber = 2, LapTime = TimeSpan.FromSeconds(19), IsValid = false },
         ],
-        Cars = timing ? [Driver(1), Driver(2)] : [],
         Windows =
         [
             new OperatingWindow(Corner.FrontLeft, 2, 90, 70, 110, null, null, null),
@@ -109,11 +124,32 @@ internal static class Recorded
             },
             timeOf);
 
-    public static Recording Recording(IReadOnlyList<RaceRoomTelemetrySample> samples, IReadOnlyList<TimingSnapshot> timing) =>
-        new(Session(timing.Count > 0), Read(samples, sample => sample.Timestamp), Read(timing, snapshot => snapshot.CapturedAtUtc));
+    /// <summary>Recorded by the first driver alone.</summary>
+    public static RecordedSession Playing(IReadOnlyList<RaceRoomTelemetrySample> samples, IReadOnlyList<TimingSnapshot> timing) => new(
+        Session(Stored()),
+        timing.Count > 0 ? [Driver(1), Driver(2)] : [],
+        [Telemetry(Stored(), 0, samples.Count == 0 ? 0 : (samples[^1].Timestamp - Start).TotalSeconds)],
+        _ => Read(samples, sample => sample.Timestamp),
+        Read(timing, snapshot => snapshot.CapturedAtUtc));
 
     /// <summary>50 samples and two snapshots a second.</summary>
-    public static Recording Recording(double seconds, bool timing = true) => Recording(
+    public static RecordedSession Playing(double seconds, bool timing = true) => Playing(
         [.. Enumerable.Range(0, (int)(seconds * 50) + 1).Select(i => Sample(i / 50.0))],
-        timing ? [.. Enumerable.Range(0, (int)(seconds * 2) + 1).Select(Snapshot)] : []);
+        timing ? Snapshots(seconds) : []);
+
+    /// <summary>With telemetry from the first to the last second of each. The timing lasts from the beginning to the end.</summary>
+    public static RecordedSession Playing(double seconds, bool timing, params IReadOnlyList<(StoredRecording Recording, double First, double Last)> recorded) => new(
+        Session([.. recorded.Select(one => one.Recording)]),
+        timing ? [Driver(1), Driver(2)] : [],
+        [.. recorded.Select(one => Telemetry(one.Recording, one.First, one.Last))],
+        recording =>
+        {
+            var (_, first, last) = recorded.Single(one => one.Recording == recording);
+            return Read<RaceRoomTelemetrySample>(
+                [.. Enumerable.Range((int)Math.Round(first * 50), (int)Math.Round((last - first) * 50) + 1).Select(i => Sample(i / 50.0, recording))],
+                sample => sample.Timestamp);
+        },
+        Read<TimingSnapshot>(timing ? [.. Snapshots(seconds).Select(snapshot => snapshot with { SimulationTime = null })] : [], snapshot => snapshot.CapturedAtUtc));
+
+    private static IReadOnlyList<TimingSnapshot> Snapshots(double seconds) => [.. Enumerable.Range(0, (int)(seconds * 2) + 1).Select(Snapshot)];
 }

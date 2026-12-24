@@ -80,7 +80,7 @@ public sealed class DatabaseLoginTests : IAsyncLifetime
         await ShouldBeRefusedAsync("writer", "DROP TABLE sessions");
 
         await using var reader = Context("reader");
-        (await new RecordingReadRepository(reader).FindAsync(recordingId)).ShouldNotBeNull().SampleCount.ShouldBe(5);
+        (await SampleFactory.ReadRecordingAsync(reader, recordingId)).SampleCount.ShouldBe(5);
         await ShouldBeRefusedAsync("reader", "UPDATE recordings SET player_name = 'Someone else'");
         await ShouldBeRefusedAsync("reader", "CREATE TABLE notes (id int)");
         await ShouldBeRefusedAsync("reader", "CREATE TEMPORARY TABLE notes (id int)");

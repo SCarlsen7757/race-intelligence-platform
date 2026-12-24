@@ -33,20 +33,7 @@ public sealed record StoredRecording
     /// <summary>The name reported for this session.</summary>
     public string? PlayerName { get; init; }
 
-    public string? TrackName { get; init; }
-
-    public string? LayoutName { get; init; }
-
-    /// <summary>Sessions with the same id were driven on the same layout, so their laps can be compared.</summary>
-    public Guid? LayoutId { get; init; }
-
-    /// <summary><see langword="null"/> if the simulator did not report a length.</summary>
-    public double? LayoutLengthMeters { get; init; }
-
     public string? CarName { get; init; }
-
-    /// <summary>The simulator's raw code. See <see cref="SessionInfo.SessionType"/>.</summary>
-    public required SessionType SessionType { get; init; }
 
     /// <summary>See <see cref="SessionInfo.Details"/>.</summary>
     public JsonElement? Details { get; init; }

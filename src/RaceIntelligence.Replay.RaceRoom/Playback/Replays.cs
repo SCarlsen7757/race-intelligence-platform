@@ -39,14 +39,20 @@ internal sealed partial class Replays(
     public bool Enabled => !string.IsNullOrWhiteSpace(_options.Key);
 
     /// <summary>Starts playing a session, or finds the replay of it that is already playing.</summary>
-    public async Task<StartReplayResult> PlayAsync(Guid recordingId, CancellationToken ct)
+    public async Task<StartReplayResult> PlayAsync(Guid id, CancellationToken ct)
     {
         await _starting.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             Forget();
+            using var scope = scopes.CreateScope();
+            if (await scope.ServiceProvider.GetRequiredService<ISessionReader>().FindAsync(id, ct).ConfigureAwait(false) is not { } session)
+            {
+                return new SessionMissing();
+            }
+
             var playing = _replays.Values.Where(replay => replay.IsPlaying).ToList();
-            if (playing.Find(replay => replay.RecordingId == recordingId) is { } same)
+            if (playing.Find(replay => replay.SessionId == session.SessionId && replay.Recordings == session.Recordings.Count) is { } same)
             {
                 same.Watched();
                 return same;
@@ -57,35 +63,29 @@ internal sealed partial class Replays(
                 return new TooManyReplays(_options.MaxPlaying);
             }
 
-            using var scope = scopes.CreateScope();
-            var recordings = scope.ServiceProvider.GetRequiredService<IRecordingReader>();
-            var playback = scope.ServiceProvider.GetRequiredService<IPlaybackReader>();
-            if (await recordings.FindAsync(recordingId, ct).ConfigureAwait(false) is not { } session)
-            {
-                return new RecordingMissing();
-            }
-
-            if (await playback.FindSpanAsync(recordingId, ct).ConfigureAwait(false) is not var (first, last))
+            var recorded = await ReadAsync(scope.ServiceProvider, session, ct).ConfigureAwait(false);
+            if (recorded.Count == 0)
             {
                 return new NothingRecorded();
             }
 
-            if (session.EndedAtUtc is null && clock.GetUtcNow() - last < StillDriven)
+            // The timing can begin before the telemetry, and go on after it.
+            var timing = await scope.ServiceProvider.GetRequiredService<IPlaybackReader>()
+                .FindTimingSpanAsync(session.SessionId, ct).ConfigureAwait(false);
+            var first = recorded.Select(one => (DateTimeOffset?)one.First).Append(timing?.First).Min()!.Value;
+            var last = recorded.Select(one => (DateTimeOffset?)one.Last).Append(timing?.Last).Max()!.Value;
+            if (session.Recordings.Any(recording => recording.EndedAtUtc is null) && clock.GetUtcNow() - last < StillDriven)
             {
                 return new NotFinished();
             }
 
-            var recorded = new RecordedSession
-            {
-                Session = session,
-                Laps = await recordings.ListLapsAsync(recordingId, ct).ConfigureAwait(false),
-                Cars = await scope.ServiceProvider.GetRequiredService<ITimingReader>()
-                    .ListCarsAsync(session.SessionId, ct).ConfigureAwait(false),
-                Windows = await playback.ListOperatingWindowsAsync(recordingId, ct).ConfigureAwait(false),
-            };
-            var replay = new RunningReplay(recordingId, new Playhead(first, clock), first, last, clock);
+            var cars = await scope.ServiceProvider.GetRequiredService<ITimingReader>()
+                .ListCarsAsync(session.SessionId, ct).ConfigureAwait(false);
+            var replay = new RunningReplay(session.SessionId, session.Recordings.Count, new Playhead(first, clock), first, last, clock);
             _replays[replay.Id] = replay;
-            replay.Running = Task.Run(() => RunAsync(replay, recorded), CancellationToken.None);
+            replay.Running = Task.Run(
+                () => RunAsync(replay, new RecordedSession(session, cars, recorded, Samples, Timing(session.SessionId))),
+                CancellationToken.None);
             return replay;
         }
         finally
@@ -128,33 +128,48 @@ internal sealed partial class Replays(
         }
     }
 
-    private async Task RunAsync(RunningReplay replay, RecordedSession recorded)
+    /// <summary>Every recording of a session that has telemetry.</summary>
+    private static async Task<IReadOnlyList<StoredTelemetry>> ReadAsync(IServiceProvider services, StoredSession session, CancellationToken ct)
+    {
+        var recordings = services.GetRequiredService<IRecordingReader>();
+        var playback = services.GetRequiredService<IPlaybackReader>();
+        var recorded = new List<StoredTelemetry>();
+        foreach (var recording in session.Recordings)
+        {
+            if (await playback.FindSpanAsync(recording.RecordingId, ct).ConfigureAwait(false) is not var (first, last))
+            {
+                continue;
+            }
+
+            recorded.Add(new StoredTelemetry
+            {
+                Recording = recording,
+                Laps = await recordings.ListLapsAsync(recording.RecordingId, ct).ConfigureAwait(false),
+                Windows = await playback.ListOperatingWindowsAsync(recording.RecordingId, ct).ConfigureAwait(false),
+                First = first - recording.ClockAhead,
+                Last = last - recording.ClockAhead,
+            });
+        }
+
+        return recorded;
+    }
+
+    private async Task RunAsync(RunningReplay replay, RecordedSession session)
     {
         var ct = _stopping.Token;
-        var live = Options.Create(new LiveOptions
-        {
-            Enabled = true,
-            BaseUrl = _options.HubUrl,
-            ApiKey = _options.Key!,
-            ClientId = replay.Id,
-            ClientName = "Replay",
-        });
-        var outbox = new LiveOutbox(loggers.CreateLogger<LiveOutbox>());
-        var connections = new LiveWebSocketConnectionFactory(live, loggers.CreateLogger<LiveWebSocketConnectionFactory>())
-        {
-            GameKey = RaceRoomGame.Identity.Key,
-            Capabilities = (ulong)RaceRoomGame.Capabilities,
-            ReplayId = replay.Id,
-        };
-        using var publisher = new LivePublishService(outbox, connections, live, clock, loggers.CreateLogger<LivePublishService>());
+        var outboxes = session.Recordings.ToDictionary(recording => recording, _ => new LiveOutbox(loggers.CreateLogger<LiveOutbox>()));
+        var publishers = outboxes.Values.Select(outbox => Publisher(replay.Id, outbox)).ToList();
 
-        LogStarted(replay.Id, replay.RecordingId);
+        LogStarted(replay.Id, replay.SessionId, session.Recordings.Count);
         var failed = false;
         try
         {
-            await publisher.StartAsync(ct).ConfigureAwait(false);
-            var recording = new Recording(recorded, Samples(replay.RecordingId), Timing(recorded.Session));
-            await new Player(recording, replay.Playhead, outbox, live, clock)
+            foreach (var publisher in publishers)
+            {
+                await publisher.StartAsync(ct).ConfigureAwait(false);
+            }
+
+            await new Player(session, replay.Playhead, recording => outboxes[recording], Options.Create(new LiveOptions()), clock)
                 .RunAsync(() => clock.GetUtcNow() - replay.LastWatched < _options.StopsAfter, ct)
                 .ConfigureAwait(false);
         }
@@ -170,36 +185,59 @@ internal sealed partial class Replays(
         finally
         {
             replay.End(failed);
-            await publisher.StopAsync(CancellationToken.None).ConfigureAwait(false);
+            await Task.WhenAll(publishers.Select(publisher => publisher.StopAsync(CancellationToken.None))).ConfigureAwait(false);
+            publishers.ForEach(publisher => publisher.Dispose());
             LogEnded(replay.Id);
         }
     }
 
-    private AheadReader<RaceRoomTelemetrySample> Samples(Guid recordingId) => new(
+    /// <summary>One connection to the hub, which makes it one driver there.</summary>
+    private LivePublishService Publisher(Guid replayId, LiveOutbox outbox)
+    {
+        var live = Options.Create(new LiveOptions
+        {
+            Enabled = true,
+            BaseUrl = _options.HubUrl,
+            ApiKey = _options.Key!,
+            ClientId = Guid.NewGuid(),
+            ClientName = "Replay",
+        });
+        var connections = new LiveWebSocketConnectionFactory(live, loggers.CreateLogger<LiveWebSocketConnectionFactory>())
+        {
+            GameKey = RaceRoomGame.Identity.Key,
+            Capabilities = (ulong)RaceRoomGame.Capabilities,
+            ReplayId = replayId,
+        };
+        return new LivePublishService(outbox, connections, live, clock, loggers.CreateLogger<LivePublishService>());
+    }
+
+    private AheadReader<RaceRoomTelemetrySample> Samples(StoredRecording recording) => new(
         async (after, ct) =>
         {
             using var scope = scopes.CreateScope();
             return await scope.ServiceProvider.GetRequiredService<IPlaybackReader>()
-                .ReadSamplesAsync(recordingId, after, SamplesPerPage, ct).ConfigureAwait(false);
+                .ReadSamplesAsync(recording.RecordingId, after, SamplesPerPage, ct).ConfigureAwait(false);
         },
         sample => sample.Timestamp);
 
-    /// <summary>In the time of the recording, which is that of its telemetry.</summary>
-    private AheadReader<TimingSnapshot> Timing(StoredRecording recording) => new(
+    /// <summary>
+    /// There is no more of it when the session becomes part of another one meanwhile, where the cars have other
+    /// numbers. The replay then goes on with the cars of those who recorded.
+    /// </summary>
+    private AheadReader<TimingSnapshot> Timing(Guid sessionId) => new(
         async (after, ct) =>
         {
             using var scope = scopes.CreateScope();
-            var snapshots = await scope.ServiceProvider.GetRequiredService<ITimingReader>()
-                .ReadAsync(recording.SessionId, after?.CapturedAtUtc - recording.ClockAhead, SnapshotsPerPage, ct).ConfigureAwait(false);
-            return [.. snapshots.Select(snapshot => snapshot with { CapturedAtUtc = snapshot.CapturedAtUtc + recording.ClockAhead })];
+            return await scope.ServiceProvider.GetRequiredService<ITimingReader>()
+                .ReadAsync(sessionId, after?.CapturedAtUtc, SnapshotsPerPage, ct).ConfigureAwait(false);
         },
         snapshot => snapshot.CapturedAtUtc);
 
     [LoggerMessage(LogLevel.Information, "Replays are off, because Replay:Key is not set.")]
     private partial void LogOff();
 
-    [LoggerMessage(LogLevel.Information, "Replay {ReplayId} of session {RecordingId} started.")]
-    private partial void LogStarted(Guid replayId, Guid recordingId);
+    [LoggerMessage(LogLevel.Information, "Replay {ReplayId} of session {SessionId} started, with {Recordings} recordings.")]
+    private partial void LogStarted(Guid replayId, Guid sessionId, int recordings);
 
     [LoggerMessage(LogLevel.Information, "Replay {ReplayId} ended.")]
     private partial void LogEnded(Guid replayId);
@@ -208,7 +246,7 @@ internal sealed partial class Replays(
     private partial void LogFailed(Exception exception, Guid replayId);
 }
 
-internal sealed record RecordingMissing;
+internal sealed record SessionMissing;
 
 /// <summary>The session has no telemetry, so there is nothing to play.</summary>
 internal sealed record NothingRecorded;
@@ -218,4 +256,4 @@ internal sealed record NotFinished;
 
 internal sealed record TooManyReplays(int Max);
 
-internal union StartReplayResult(RunningReplay, RecordingMissing, NothingRecorded, NotFinished, TooManyReplays);
+internal union StartReplayResult(RunningReplay, SessionMissing, NothingRecorded, NotFinished, TooManyReplays);

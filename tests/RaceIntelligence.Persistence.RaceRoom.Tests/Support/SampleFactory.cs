@@ -6,6 +6,7 @@ using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Collector.Abstractions.Telemetry;
 using RaceIntelligence.RaceRoom.Telemetry;
 using RaceIntelligence.Persistence.Core.Repositories;
+using RaceIntelligence.Persistence.RaceRoom.Repositories;
 
 namespace RaceIntelligence.Persistence.RaceRoom.Tests.Support;
 
@@ -40,6 +41,11 @@ internal static class SampleFactory
             ApiVersionMinor = 0,
             ConnectorVersion = connectorVersion ?? Unique("connector"),
         };
+
+    /// <summary>One recording as it is read back.</summary>
+    public static async Task<StoredRecording> ReadRecordingAsync(RaceRoomDbContext db, Guid id) =>
+        (await new SessionReadRepository(db).FindAsync(id, TestContext.Current.CancellationToken).ConfigureAwait(false))!
+            .Recordings.Single(recording => recording.RecordingId == id);
 
     /// <summary>Persists a recording with a game version of its own, returning its id.</summary>
     /// <param name="sessionId">The session that it is of. A new one by default.</param>

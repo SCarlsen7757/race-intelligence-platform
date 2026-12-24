@@ -1,5 +1,5 @@
-import { Link, useNavigate, useParams, type AnyRouter } from '@tanstack/react-router';
-import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams, useSearch, type AnyRouter } from '@tanstack/react-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatClock } from '../format/format';
 import type { TowerRow } from '../live/contracts';
 import {
@@ -12,14 +12,21 @@ import {
   useTower,
 } from '../live/useLive';
 import { ReplayControls } from '../replay/ReplayControls';
-import { replayIdOf } from '../replay/client';
+import { driverKeyOf, entryNumberOf, replayIdOf } from '../replay/client';
 import { useReplay } from '../replay/useReplay';
 import { chartsFor, type Chart } from '../layout/catalogue';
 import { EditButtons } from '../layout/EditButtons';
 import { LayoutView } from '../layout/LayoutView';
 import { TabRow } from '../layout/TabRow';
 import { DriverPicker } from './DriverPicker';
-import { leastOf, parseTabSearch, useLayout, useStacked, type Layout } from '../layout/useLayout';
+import {
+  leastOf,
+  parseTabSearch,
+  useLayout,
+  useStacked,
+  type Layout,
+  type TabSearch,
+} from '../layout/useLayout';
 import { trackLabel } from '../sessions/trackLabel';
 import { sessionTypeName, useSim } from '../sim/sim';
 import { Page } from '../ui/Page';
@@ -35,16 +42,33 @@ const NO_DRIVERS: readonly string[] = [];
 /** Timing comes ten times a second. This is more than a short network hiccup. */
 const SILENT_AFTER_MS = 3000;
 
+/** What the address says is on screen. */
+interface RaceSearch extends TabSearch {
+  /** In a replay, the number of the driver to begin with. */
+  readonly driver?: number;
+}
+
+interface Choice {
+  readonly roomId: string;
+  readonly driver: string;
+  /** Not when it is only the one to begin with. */
+  readonly byHand: boolean;
+}
+
 /** One live session. What is on screen belongs to it, so another session starts afresh. */
 function RaceView() {
   const { roomId } = useParams<AnyRouter, undefined, false>({ strict: false }) as {
     roomId: string;
   };
 
-  const [choice, setChoice] = useState<{ roomId: string; driver: string } | null>(null);
+  const [choice, setChoice] = useState<Choice | null>(null);
   const whereIs = useWhereRoomIs();
   const movedTo = whereIs(roomId);
-  const selected = choice !== null && whereIs(choice.roomId) === movedTo ? choice.driver : null;
+  const chosen = choice !== null && whereIs(choice.roomId) === movedTo ? choice : null;
+  const choose = useCallback(
+    (driver: string, byHand = true) => setChoice({ roomId, driver, byHand }),
+    [roomId],
+  );
 
   const navigate = useNavigate();
   useEffect(() => {
@@ -62,8 +86,9 @@ function RaceView() {
     <Room
       key={roomId}
       roomId={roomId}
-      selected={selected}
-      setSelected={(driver) => setChoice({ roomId, driver })}
+      selected={chosen?.driver ?? null}
+      byHand={chosen?.byHand === true}
+      setSelected={choose}
     />
   );
 }
@@ -112,11 +137,13 @@ function progressText(
 function Room({
   roomId,
   selected,
+  byHand,
   setSelected,
 }: {
   roomId: string;
   selected: string | null;
-  setSelected: (driver: string) => void;
+  byHand: boolean;
+  setSelected: (driver: string, byHand?: boolean) => void;
 }) {
   const { store, connection } = useLive();
   const sim = useSim();
@@ -138,12 +165,17 @@ function Room({
     open?.isReplay === true ? replayIdOf(roomId) : null,
   );
 
-  const first = selected === null && rows !== null ? firstDriver(rows) : null;
+  const search: RaceSearch = useSearch({ strict: false });
+  const wanted =
+    replayIdOf(roomId) !== null && search.driver !== undefined ? driverKeyOf(search.driver) : null;
+  // The wanted one can join later than the others.
+  const joined = wanted !== null && rows?.some((row) => row.driverKey === wanted) === true;
+  const first = byHand || rows === null ? null : joined ? wanted : (selected ?? firstDriver(rows));
   useEffect(() => {
-    if (first !== null) {
-      setSelected(first);
+    if (first !== null && first !== selected) {
+      setSelected(first, false);
     }
-  }, [first, setSelected]);
+  }, [first, selected, setSelected]);
 
   const telemetry = rows?.some((row) => row.driverKey === selected && row.tier === 'Self') === true;
   const followed = useMemo(
@@ -181,6 +213,7 @@ function Room({
   // The hub keeps a session for a moment after its last message.
   const ended = replay?.state === 'Ended' || replay?.state === 'Failed';
   const closed = ended || (room !== null && open === null);
+  const shown = selected === null ? undefined : entryNumberOf(selected);
   const closedText = room?.isReplay === true ? 'Replay ended' : 'Session closed';
   const isRace = room !== null && room.sessionType === sim.raceSessionType;
   const end = isRace ? raceEnd(session?.raceLength, store.raceClock()) : null;
@@ -215,7 +248,8 @@ function Room({
           {replay !== null && (
             <Link
               to="/sessions/$sessionId"
-              params={{ sessionId: replay.recordingId }}
+              params={{ sessionId: replay.sessionId }}
+              search={(): RaceSearch => (shown === undefined ? {} : { driver: shown })}
               className="button"
             >
               Laps
@@ -270,4 +304,10 @@ function Charts({
 }
 
 /** The route of one live session, for an app to put in its tree with `roomId` in the path. */
-export const RACE_ROUTE = { validateSearch: parseTabSearch, component: RaceView };
+export const RACE_ROUTE = {
+  validateSearch: (search: Record<string, unknown>): RaceSearch => ({
+    ...parseTabSearch(search),
+    ...(Number.isInteger(search.driver) ? { driver: search.driver as number } : {}),
+  }),
+  component: RaceView,
+};

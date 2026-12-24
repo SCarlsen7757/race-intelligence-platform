@@ -4,7 +4,7 @@ import { problemDetail } from '../history/client';
 export interface ReplayStatus {
   replayId: string;
   /** The stored session that is played. */
-  recordingId: string;
+  sessionId: string;
   state: 'Playing' | 'Paused' | 'Ended' | 'Failed';
   speed: number;
   positionSeconds: number;
@@ -27,7 +27,7 @@ const json = (method: 'POST' | 'PATCH', body: unknown): RequestInit => ({
 });
 
 /** Starts playing a stored session, or joins the replay of it that is playing already. */
-export const startReplay = (recordingId: string) => send('/replays', json('POST', { recordingId }));
+export const startReplay = (sessionId: string) => send('/replays', json('POST', { sessionId }));
 
 export const readReplay = (replayId: string) => send(`/replays/${replayId}`);
 
@@ -36,6 +36,15 @@ export const controlReplay = (replayId: string, change: { paused?: boolean; spee
   send(`/replays/${replayId}`, json('PATCH', change));
 
 const ROOM = 'replay-';
+
+const CAR = 'slot:';
+
+/** A stored driver in a replay, where the cars have the numbers that they were stored with. */
+export const driverKeyOf = (entryNumber: number) => CAR + String(entryNumber);
+
+/** The number that the driver was stored with. */
+export const entryNumberOf = (driverKey: string) =>
+  driverKey.startsWith(CAR) ? Number(driverKey.slice(CAR.length)) : undefined;
 
 /** The live session that shows this replay. */
 export const roomIdOf = (replay: ReplayStatus) => ROOM + replay.replayId.replaceAll('-', '');

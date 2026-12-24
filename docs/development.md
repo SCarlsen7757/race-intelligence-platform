@@ -247,6 +247,8 @@ The physics are simple. They are good enough to see whether a chart works, and s
 does, so the live screens can be tested with a real race. The Replay button is on a stored session's page.
 Option A starts the service. In a container setup it needs `RACEROOM_REPLAY_KEY` in `.env`.
 
+- Everybody who recorded the session is in it, each with their own telemetry and only while they were recording. The
+  clocks of their computers are put right. Any id of the session or of one of its recordings starts the same replay.
 - It only reads the database, and has no way to upload. A replay cannot become a new session.
 - Its key opens replays only, and a collector's key cannot open one. Every replay is a live session of its own,
   never part of a race that is being driven.

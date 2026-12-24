@@ -1,6 +1,6 @@
-import type { LiveViewMessage } from '@race-intelligence/shared/live/contracts.ts';
+import type { LiveViewMessage, TowerRow } from '@race-intelligence/shared/live/contracts.ts';
 import type { ReplayStatus } from '@race-intelligence/shared/replay/client.ts';
-import { act, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeWebSocket, socket } from '../testing/fakeWebSocket';
 import { renderApp } from '../testing/renderApp';
@@ -12,7 +12,7 @@ const SESSION = '0198b1f0-0000-7000-8000-00000000000b';
 
 const status = (more: Partial<ReplayStatus> = {}): ReplayStatus => ({
   replayId: ID,
-  recordingId: SESSION,
+  sessionId: SESSION,
   state: 'Playing',
   speed: 1,
   positionSeconds: 245,
@@ -92,6 +92,48 @@ describe('a replay', () => {
     playing = status();
     await pass(2100);
     expect(screen.getByText('Practice, replay')).toBeDefined();
+  });
+
+  it('begins with the driver in the address, and leads back to whom is shown', async () => {
+    const car = (driverKey: string, displayName: string, tier: TowerRow['tier']): TowerRow => ({
+      driverKey,
+      displayName,
+      tier,
+      completedLaps: 3,
+      currentSectorMs: [],
+      previousSectorMs: [],
+      bestSectorMs: [],
+      pitLaneState: -1,
+      pitStopStatus: -1,
+      finishStatus: 0,
+    });
+    await renderApp(`/rooms/${ROOM}?driver=7`);
+    await deliver(rooms(ROOM));
+    const see = (...drivers: TowerRow[]) =>
+      deliver({
+        type: 'towerSnapshot',
+        roomId: ROOM,
+        capturedAtUtc: '2026-01-01T12:00:00Z',
+        sessionSeconds: 0,
+        drivers,
+      });
+    const ada = car('slot:3', 'Ada Ash', 'Self');
+    const cy = car('slot:9', 'Cy Cole', 'Observed');
+    await see(ada, cy);
+    const laps = () => screen.getByRole('link', { name: 'Laps' }).getAttribute('href');
+
+    const picker = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Driver' });
+    expect(picker.value).toBe('slot:3');
+
+    // The wanted driver joined later.
+    const bo = car('slot:7', 'Bo Birk', 'Self');
+    await see(ada, bo, cy);
+    expect(picker.value).toBe('slot:7');
+    expect(laps()).toBe(`/sessions/${SESSION}?driver=7`);
+
+    await act(async () => fireEvent.change(picker, { target: { value: 'slot:9' } }));
+    await see(ada, bo, cy);
+    expect(laps()).toBe(`/sessions/${SESSION}?driver=9`);
   });
 
   it('says when it has ended, and leads back to the laps', async () => {

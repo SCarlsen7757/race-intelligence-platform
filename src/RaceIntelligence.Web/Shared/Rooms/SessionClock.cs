@@ -13,7 +13,8 @@ namespace RaceIntelligence.Web.Shared.Rooms;
 /// times and gaps right over an uneven connection, while a game is paused and in a fast replay.
 /// </para>
 /// </remarks>
-internal sealed class SessionClock
+/// <param name="sharedTime">Whether all who send go by the same time, as they do in a replay.</param>
+internal sealed class SessionClock(bool sharedTime = false)
 {
     /// <summary>
     /// How long a game's time may stand still while its cars move before it is given up on. Shorter is
@@ -43,6 +44,10 @@ internal sealed class SessionClock
         var passed = (receivedAtUtc - _lastAtUtc).TotalSeconds;
         switch (GameStep(standings))
         {
+            case < 0 when sharedTime:
+                // Only late. What it says has been counted already.
+                return;
+
             case null:
                 Seconds += _last is null ? 0 : passed;
                 break;
@@ -77,8 +82,8 @@ internal sealed class SessionClock
 
     /// <summary>Seconds since the last view, or null when the two were not timed by the same game.</summary>
     private double? GameStep(SessionStandings standings) =>
-        _last?.RecordingId == standings.RecordingId
-        && standings.SimulationTime - _last.SimulationTime is { } step
+        (sharedTime || _last?.RecordingId == standings.RecordingId)
+        && standings.SimulationTime - _last?.SimulationTime is { } step
         && double.IsFinite(step)
             ? step
             : null;

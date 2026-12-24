@@ -46,7 +46,7 @@ public sealed class LiveRoom
     private readonly Lock _sending = new();
     private readonly Dictionary<Guid, LivePublisherState> _publishers = [];
     private readonly LapHistoryAccumulator _lapHistory = new();
-    private readonly SessionClock _clock = new();
+    private readonly SessionClock _clock;
 
     /// <summary>The publisher viewers are getting the timing from.</summary>
     private Guid? _sourceId;
@@ -91,6 +91,7 @@ public sealed class LiveRoom
 
         RoomId = roomId;
         Key = key;
+        _clock = new SessionClock(sharedTime: key.ReplayId is not null);
         CreatedAtUtc = createdAtUtc;
         _lastUpdatedAtUtc = createdAtUtc;
     }
