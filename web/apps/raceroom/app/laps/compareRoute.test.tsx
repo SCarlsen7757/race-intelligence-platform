@@ -80,6 +80,8 @@ function serve(
       body = sessionId === undefined ? {} : { lap: { sessionId, lapNumber: 2 } };
     } else if (rest === 'telemetry/laps') {
       body = session.sampled;
+    } else if (rest === 'timing') {
+      body = [];
     } else {
       const asked = url.searchParams.get('lap')!.split(',').map(Number);
       const refusal = refuse(asked, url.searchParams.get('channels')!, id!);
@@ -667,6 +669,21 @@ describe('comparing the laps of a stored session', () => {
     await waitFor(() => expect(lapSelect().value).toBe('1'));
     expect(router.state.location.search).toEqual({ lap: 1 });
     expect(requests).toHaveLength(before);
+  });
+
+  it('still has the laps after a visit to a tab without them', async () => {
+    const requests = serve({ [HERE]: SESSION });
+    await renderApp(`/sessions/${HERE}`);
+    await marked();
+    const show = (tab: string) =>
+      act(async () => fireEvent.click(screen.getByRole('link', { name: tab })));
+    await show('Pace');
+    expect(screen.queryByLabelText('Reference')).toBeNull();
+    const before = requests.length;
+
+    await show('Laps');
+    expect(await screen.findByRole('button', { name: /^\+0\.\d+ \d+ to \d+ m$/ })).toBeDefined();
+    expect(requests.slice(before).filter((url) => url.includes('/telemetry'))).toEqual([]);
   });
 
   it('shows what a link says', async () => {

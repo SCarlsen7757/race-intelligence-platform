@@ -3,7 +3,14 @@ import { LapLoader, NOTHING_LOADED, type Extent, type LoadedLaps } from './LapLo
 import type { TraceReader } from './simLaps';
 import type { Track } from './track';
 
-interface Source {
+interface Wanted {
+  readonly lap: number | undefined;
+  readonly reference?: number | undefined;
+  /** Only the first of these that has a trace, instead of the two above. */
+  readonly firstOf?: readonly number[] | undefined;
+}
+
+interface Source extends Wanted {
   /** Null while there is no session to load from. */
   readonly sessionId: string | null;
   /** The laps that have telemetry. */
@@ -11,22 +18,26 @@ interface Source {
   readonly sim: TraceReader;
   readonly track: Track;
   readonly extent: Extent;
-  readonly lap: number | undefined;
-  readonly reference?: number | undefined;
-  /** Only the first of these that has a trace, instead of the two above. */
-  readonly firstOf?: readonly number[] | undefined;
 }
+
+type Traces = LoadedLaps & { readonly retry: () => void };
 
 const never = () => () => {};
 const nothing = () => NOTHING_LOADED;
 
 /** The laps of one session, as they arrive. */
-export function useLapTraces(source: Source): LoadedLaps & { readonly retry: () => void } {
-  const { sessionId, recorded, sim, track, extent, lap, reference, firstOf } = source;
+export function useLapTraces(source: Source): Traces {
+  const { sessionId, recorded, sim, track, extent } = source;
   const loader = useMemo(
     () => (sessionId === null ? null : new LapLoader(sessionId, recorded, sim, track, extent)),
     [sessionId, recorded, sim, track, extent],
   );
+
+  return useLoader(loader, source);
+}
+
+/** The same from a loader that somebody else keeps. It only loads while this is on screen. */
+export function useLoader(loader: LapLoader | null, { lap, reference, firstOf }: Wanted): Traces {
   const load = useCallback(
     () =>
       firstOf === undefined

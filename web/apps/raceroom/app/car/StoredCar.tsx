@@ -19,6 +19,12 @@ interface Recording {
   readonly windows: readonly OperatingWindowRow[];
 }
 
+/**
+ * What has been loaded, for as long as the page has the session. Another visit to the tab needs nothing
+ * new, and opening the page again loads the session again, and with it this.
+ */
+const recordings = new WeakMap<object, Recording>();
+
 async function load(
   sessionId: string,
   known: readonly number[],
@@ -45,7 +51,9 @@ export function StoredCar({
   children,
 }: ComponentProps<SimStored['Frame']>) {
   const { sessionId } = session;
-  const [recording, setRecording] = useState<Recording | 'failed' | null>(null);
+  const [recording, setRecording] = useState<Recording | 'failed' | null>(
+    () => recordings.get(session) ?? null,
+  );
 
   useEffect(() => {
     if (recording !== null) {
@@ -53,14 +61,20 @@ export function StoredCar({
     }
 
     const controller = new AbortController();
-    load(sessionId, sampledLapNumbers, controller.signal).then(setRecording, () => {
-      if (!controller.signal.aborted) {
-        setRecording('failed');
-      }
-    });
+    load(sessionId, sampledLapNumbers, controller.signal).then(
+      (loaded) => {
+        recordings.set(session, loaded);
+        setRecording(loaded);
+      },
+      () => {
+        if (!controller.signal.aborted) {
+          setRecording('failed');
+        }
+      },
+    );
 
     return () => controller.abort();
-  }, [sessionId, sampledLapNumbers, recording]);
+  }, [session, sessionId, sampledLapNumbers, recording]);
 
   const view = useMemo((): CarView | null => {
     if (recording === null || recording === 'failed') {
