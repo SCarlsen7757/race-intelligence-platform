@@ -112,9 +112,15 @@ export function drawScatter(
     g.strokeText(words, left, top);
     g.fillText(words, left, top);
   };
+  // Below their lines. Where only one has room for that, the lowest is above its line.
+  const hasRoom = (value: number) => y(value) + 14 < bottom;
+  const isFull = levels.filter(hasRoom).length > 1;
   for (const value of levels) {
-    // Below its line, or above it when there is no room.
-    text(value, 3, y(value) + (y(value) + 14 < bottom ? 8 : -8));
+    if (hasRoom(value)) {
+      text(value, 3, y(value) + 8);
+    } else if (!isFull) {
+      text(value, 3, y(value) - 8);
+    }
   }
   g.textAlign = 'center';
   for (const value of columns) {
