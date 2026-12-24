@@ -26,12 +26,13 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
     {
         var start = options.Start?.ToUniversalTime() ?? clock.GetUtcNow();
         var origin = start;
+        DriverView? me = null;
         var weekend = new Weekend(options);
         if (Due() > options.Sessions.Sum(session => session.Seconds + LongestLastLap) || !Join())
         {
             // Nobody can join it any more, so this drives it once more.
             weekend = new Weekend(options);
-            weekend.Next();
+            Next();
             origin = clock.GetUtcNow();
         }
 
@@ -45,9 +46,8 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
             }
 
             var race = weekend.Race;
-            var me = new DriverView(options, race, options.Driver, Guid.CreateVersion7(), start + TimeSpan.FromSeconds(weekend.Began));
             State = ConnectionState.InSession;
-            me.Join();
+            me!.Join();
             yield return new ConnectionStateChanged { OccurredAtUtc = me.Now, State = State };
             yield return new SessionStarted { OccurredAtUtc = me.Now, Session = me.Session };
 
@@ -84,20 +84,28 @@ internal sealed class SimulatedRaceSource(SimulationOptions options, TimeSpan st
             yield return new SessionEnded { OccurredAtUtc = me.Now, SessionId = me.Session.SessionId };
             yield return new ConnectionStateChanged { OccurredAtUtc = me.Now, State = State, Reason = "the session is over" };
         }
-        while (weekend.Next());
+        while (Next());
 
         double Due() => (clock.GetUtcNow() - origin).TotalSeconds * options.Speed;
+
+        bool Next()
+        {
+            var more = weekend.Next();
+            me = more ? new DriverView(options, weekend.Race, options.Driver, Guid.CreateVersion7(), start + TimeSpan.FromSeconds(weekend.Began)) : me;
+            return more;
+        }
 
         // Somebody who joins later has not seen what happened before.
         bool Join()
         {
-            while (weekend.Next())
+            while (Next())
             {
                 var on = true;
                 while (on && weekend.Time < Due())
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     on = weekend.Advance();
+                    me!.Advance();
                 }
 
                 if (on)

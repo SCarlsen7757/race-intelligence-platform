@@ -167,6 +167,31 @@ public sealed class SimulatedRaceSourceTests
     }
 
     [Fact]
+    public async Task Somebody_who_joins_late_reports_the_same_as_somebody_who_was_there()
+    {
+        var weekend = new SimulationOptions { Seed = 5, Minutes = 4, Session = SessionChoice.Weekend, Cars = "LMGT3=4" };
+        var all = await ReadAsync(weekend);
+        // In the middle of the qualifying.
+        var late = Of<SessionStarted>(all)[1].Session.StartedAtUtc - Start + TimeSpan.FromSeconds(100);
+        var joined = await ReadAsync(weekend with { Start = Start - late });
+        var other = await ReadAsync(weekend with { Start = Start - late, Drive = "LMGT3:3" });
+
+        // The time of a place in the weekend, and what was reported about the car then.
+        static List<(DateTimeOffset At, RaceRoomTelemetrySample Sample)> Samples(List<TelemetryEvent<RaceRoomReading>> events, TimeSpan shift) =>
+            [.. Of<TelemetrySampleReceived<RaceRoomReading>>(events).Select(received => (received.Sample.Timestamp + shift, received.Sample.Sample))];
+        var there = Samples(all, TimeSpan.Zero).ToDictionary(sample => sample.At, sample => sample.Sample);
+        var same = Samples(joined, late).Where(sample => there.ContainsKey(sample.At)).ToList();
+        same.Count.ShouldBeGreaterThan(5000);
+        same.ShouldAllBe(sample => sample.Sample.TyreWearFl == there[sample.At].TyreWearFl
+            && sample.Sample.BrakeTempFl == there[sample.At].BrakeTempFl
+            && sample.Sample.FuelLeft == there[sample.At].FuelLeft);
+
+        var last = Of<StandingsUpdated>(all)[^1].Standings.Drivers.Select(driver => (driver.DisplayName, driver.CompletedLaps, driver.BestLapTime));
+        Of<StandingsUpdated>(joined)[^1].Standings.Drivers.Select(driver => (driver.DisplayName, driver.CompletedLaps, driver.BestLapTime)).ShouldBe(last);
+        Of<StandingsUpdated>(other)[^1].Standings.Drivers.Select(driver => (driver.DisplayName, driver.CompletedLaps, driver.BestLapTime)).ShouldBe(last);
+    }
+
+    [Fact]
     public async Task Somebody_can_join_in_the_last_lap_after_the_time_ran_out()
     {
         var events = await ReadAsync(Demo with { Minutes = 2, Start = Start.AddSeconds(-125) });

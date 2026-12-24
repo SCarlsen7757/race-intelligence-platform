@@ -20,10 +20,11 @@ public sealed class FillCommandTests
     [Fact]
     public async Task A_second_run_sends_the_same_again()
     {
-        var first = await StoreAsync(Two);
-        var second = await StoreAsync(Two);
+        var weekends = Two with { Session = SessionChoice.Weekend };
+        var first = await StoreAsync(weekends);
+        var second = await StoreAsync(weekends);
 
-        first.Sessions.Count.ShouldBe(4);
+        first.Sessions.Count.ShouldBe(12);
         first.Sessions.Keys.ShouldBe(second.Sessions.Keys);
         foreach (var (id, session) in first.Sessions)
         {
@@ -68,11 +69,12 @@ public sealed class FillCommandTests
     }
 
     [Fact]
-    public async Task Another_seed_or_date_gives_other_sessions()
+    public async Task Another_seed_date_or_kind_gives_other_sessions()
     {
         var one = Two with { Weekends = 1 };
         var ids = (await StoreAsync(one)).Sessions.Keys.ToHashSet();
 
+        (await StoreAsync(one with { Session = SessionChoice.Weekend })).Sessions.Keys.ShouldAllBe(id => !ids.Contains(id), "the grid is another one");
         (await StoreAsync(one with { Seed = 2 })).Sessions.Keys.ShouldAllBe(id => !ids.Contains(id));
         (await StoreAsync(one with { Start = one.Start!.Value.AddDays(1) })).Sessions.Keys.ShouldAllBe(id => !ids.Contains(id));
     }

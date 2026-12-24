@@ -17,6 +17,8 @@ internal sealed class RaceCar
 
     public required DriverStyle Style { get; init; }
 
+    /// <summary>The place of its box in the pit lane.</summary>
+    public required double Box { get; init; }
     public required IReadOnlyList<PitStop> PitStops { get; init; }
 
     /// <summary>In practice and qualifying, where only the fastest lap counts.</summary>
@@ -131,7 +133,7 @@ internal sealed class RaceCar
     public double Place => Distance / Circuit.Length - Math.Floor(Distance / Circuit.Length);
 
     /// <summary>Out of the pits at the start of a run, or back in at its end.</summary>
-    public bool OutLap => InRuns && LapsSinceStop == 0;
+    public bool OutLap => InRuns && (LapsSinceStop == 0 || NextStop?.AfterLap == CompletedLaps);
     public bool InLap => InRuns && NextStop?.AfterLap == CompletedLaps + 1;
 
     /// <summary>The box at the start of a session is not one.</summary>
@@ -191,12 +193,13 @@ internal sealed class Race
                 Model = entry.Car.Model,
                 Ideal = _circuit.IdealLapOf(entry.Car.Model),
                 Style = entry.Style,
+                Box = _circuit.BoxOf(entry.Car.Slot, plan.Entries.Count),
                 PitStops = entry.Strategy.Stops,
                 Fuel = entry.Strategy.Fuel,
                 InvalidLap = plan.InvalidLap,
                 Corners = [.. _circuit.IdealLapOf(entry.Car.Model).Apexes.Select(_ => new CornerPass(int.MinValue, default, false))],
                 // In front of the line, or in the box.
-                Distance = plan.Kind is RaceRoomSession.Race ? -8 - entry.GridPlace * 8 : _circuit.PitBox * _circuit.Length,
+                Distance = plan.Kind is RaceRoomSession.Race ? -8 - entry.GridPlace * 8 : _circuit.BoxOf(entry.Car.Slot, plan.Entries.Count) * _circuit.Length,
                 PitLane = plan.Kind is RaceRoomSession.Race ? PitLaneState.OnTrack : PitLaneState.Stopped,
                 InRuns = plan.Kind is not RaceRoomSession.Race,
             }),
@@ -529,7 +532,8 @@ internal sealed class Race
         car.LapsSinceStop++;
         // The leader is the first of those still driving to complete this many laps.
         Flagged |= IsRace && at >= Seconds && Cars.All(other => other == car || other.Retired || other.CompletedLaps < car.CompletedLaps);
-        if (Flagged)
+        // Without a race the time can also run out within a step.
+        if (Flagged || !IsRace && at >= Seconds)
         {
             car.FinishedAt = at;
         }
@@ -590,13 +594,13 @@ internal sealed class Race
             }
 
             car.Stood += Step;
-            // Not in front of somebody who drives out just now.
-            if (!Cars.Any(other => other.PitLane is PitLaneState.Exiting && (other.Place - _circuit.PitBox) * _circuit.Length < 15))
+            // Not close to somebody who drives out just now.
+            if (!Cars.Any(other => other.PitLane is PitLaneState.Exiting && (other.Place - car.Place) * _circuit.Length is > -45 and < 15))
             {
                 car.PitLane = PitLaneState.Exiting;
             }
         }
-        else if (place * _circuit.Length < _circuit.PitBox * _circuit.Length - 0.2 || car.Speed > 0)
+        else if (place * _circuit.Length < car.Box * _circuit.Length - 0.2 || car.Speed > 0)
         {
             car.PitLane = PitLaneState.Entering;
         }
@@ -611,7 +615,7 @@ internal sealed class Race
     {
         PitLaneState.Stopped => 0,
         PitLaneState.Entering when car.CompletedLaps == car.NextStop?.AfterLap =>
-            (_circuit.PitBox - car.Place) * _circuit.Length is > 0.2 and var metres ? Math.Min(PitSpeed, Math.Max(0.5, Stopping(metres, 0))) : 0,
+            (car.Box - car.Place) * _circuit.Length is > 0.2 and var metres ? Math.Min(PitSpeed, Math.Max(0.5, Stopping(metres, 0))) : 0,
         _ => PitSpeed,
     };
 

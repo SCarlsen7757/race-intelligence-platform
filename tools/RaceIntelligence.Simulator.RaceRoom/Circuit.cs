@@ -20,7 +20,8 @@ internal sealed class Circuit
     // Metres from the line.
     private const double PitLaneBefore = 127;
     private const double PitLaneAfter = 127;
-    private const double Box = 51;
+    private const double FirstBox = 12;
+    private const double LastBox = 112;
 
 
     private readonly TrackPoint[] _points;
@@ -69,7 +70,9 @@ internal sealed class Circuit
     /// <summary>The pit lane begins before the line and ends after it. These are shares of a lap.</summary>
     public double PitEntry => 1 - PitLaneBefore / Length;
     public double PitExit => PitLaneAfter / Length;
-    public double PitBox => Box / Length;
+
+    /// <summary>Where a car stands in the pit lane, as a share of a lap. Each has its own box.</summary>
+    public double BoxOf(int slot, int cars) => (FirstBox + (LastBox - FirstBox) * slot / Math.Max(1, cars - 1)) / Length;
 
     public static Circuit? Find(string name) => All.FirstOrDefault(circuit => circuit.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 

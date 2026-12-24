@@ -43,9 +43,11 @@ public sealed class WeekendTests
         weekend.Next().ShouldBeTrue();
         var race = weekend.Race;
         race.Cars.ShouldAllBe(car => car.PitLane == PitLaneState.Stopped, "everybody starts in the box");
+        race.Cars.Select(car => car.Distance).Distinct().Count().ShouldBe(race.Cars.Count, "everybody has a box");
         while (weekend.Advance())
         {
             race.Time.ShouldBeLessThan(600 + 400, "somebody never comes back");
+            race.Cars.ShouldAllBe(car => car.PitLane != PitLaneState.Stopped || !car.LapCounts, "no lap counts in the box");
             foreach (var car in race.Cars.Where(car => car.PreviousLapCounts && car.CompletedLaps > 0))
             {
                 car.PreviousLap!.Value.TotalSeconds.ShouldBeInRange(car.Ideal.Seconds, car.Ideal.Seconds * 1.5);
@@ -58,6 +60,7 @@ public sealed class WeekendTests
         order.SkipWhile(car => car.BestLap is not null).ShouldAllBe(car => car.BestLap == null);
         race.Gap(order[0], order[1]).ShouldBeNull("they don't race");
         race.PitWindowOf(order[0]).Status.ShouldBe(PitWindowStatus.Unavailable);
+        race.Cars.ShouldAllBe(car => car.LapStartedAt == 0 || car.LapStartedAt == car.FinishedAt || car.LapStartedAt < 600, "no lap begins after the time");
         race.Cars.ShouldContain(car => car.StopsMade > 0);
         race.Cars.ShouldAllBe(car => car.Fuel > 0);
     }

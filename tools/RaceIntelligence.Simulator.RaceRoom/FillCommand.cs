@@ -141,7 +141,7 @@ internal static class FillCommand
     {
         Span<byte> hash = stackalloc byte[SHA256.HashSizeInBytes];
         SHA256.HashData(Encoding.UTF8.GetBytes(FormattableString.Invariant(
-            $"{options.Scenario} {options.Seed} {options.Cars} {options.Minutes} {options.Track} {kind} {options.Clock} {start.UtcTicks} {slot}")), hash);
+            $"{options.Scenario} {options.Seed} {options.Cars} {options.Minutes} {options.Track} {options.Session} {kind} {options.Clock} {start.UtcTicks} {slot}")), hash);
         Span<byte> id = stackalloc byte[16];
         Guid.CreateVersion7(start).TryWriteBytes(id, bigEndian: true, out _);
         hash[6..16].CopyTo(id[6..]);
