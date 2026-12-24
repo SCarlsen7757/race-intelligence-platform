@@ -10,6 +10,7 @@ internal sealed class IdealLap
     private readonly CarModel _model;
     // People don't brake as late as the tyres would allow.
     private const double Braking = 0.68;
+    private const double Reserve = 1.05;
 
     private readonly double[] _speeds;
     private readonly double[] _limits;
@@ -20,6 +21,7 @@ internal sealed class IdealLap
         _model = model;
         (_speeds, _limits) = FastestSpeeds();
         Seconds = Enumerable.Range(0, _speeds.Length).Sum(i => circuit.Step * 2 / (_speeds[i] + _speeds[(i + 1) % _speeds.Length]));
+        LitresPerLap = Reserve * Litres();
         Apexes =
         [
             .. Enumerable.Range(0, _speeds.Length)
@@ -29,10 +31,12 @@ internal sealed class IdealLap
         ];
     }
 
+    public Circuit Circuit => _circuit;
+
     public double Seconds { get; }
 
-    /// <summary>With the throttle open for about half of the lap, and a little to spare.</summary>
-    public double LitresPerLap => _model.Power * Seconds * 0.53 / CarModel.JoulesPerLitre;
+    /// <summary>What the engine needs for it, and a little to spare.</summary>
+    public double LitresPerLap { get; }
 
     /// <summary>Where each corner is slowest, in metres from the line.</summary>
     public IReadOnlyList<double> Apexes { get; }
@@ -45,6 +49,19 @@ internal sealed class IdealLap
     {
         var (i, j, share) = _circuit.Between(metres);
         return _limits[i] + (_limits[j] - _limits[i]) * share;
+    }
+
+    private double Litres()
+    {
+        var joules = 0.0;
+        for (var i = 0; i < _speeds.Length; i++)
+        {
+            var (speed, next) = (_speeds[i], _speeds[(i + 1) % _speeds.Length]);
+            var push = (next * next - speed * speed) / (2 * _circuit.Step) + _model.Drag(speed);
+            joules += Math.Clamp(push, 0, _model.EnginePull(speed)) * _model.Mass * _circuit.Step;
+        }
+
+        return joules / CarModel.JoulesPerLitre;
     }
 
     private (double[] Speeds, double[] Limits) FastestSpeeds()

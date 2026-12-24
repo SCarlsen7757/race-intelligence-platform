@@ -6,17 +6,20 @@ namespace RaceIntelligence.Simulator.RaceRoom.Tests;
 public sealed class TrafficTests
 {
     [Theory]
-    [InlineData("Hypercar=8,LMP2=8,LMGT3=14", 1)]
-    [InlineData("Hypercar=20,LMP2=20,LMGT3=20", 2)]
-    [InlineData("LMGT3=30", 3)]
-    public void No_two_cars_are_in_the_same_place(string cars, int seed)
+    [InlineData("Hypercar=8,LMP2=8,LMGT3=14", "Circuit", "Race", 1)]
+    [InlineData("Hypercar=20,LMP2=20,LMGT3=20", "Valley", "Race", 2)]
+    [InlineData("LMGT3=30", "Forest", "Race", 3)]
+    [InlineData("Hypercar=20,LMP2=20,LMGT3=20", "Circuit", "Qualify", 1000)]
+    [InlineData("Hypercar=8,LMP2=8,LMGT3=14", "Valley", "Practice", 1)]
+    public void No_two_cars_are_in_the_same_place(string cars, string track, string kind, int seed)
     {
-        var race = RaceOf(cars, 900, seed);
-        var length = Circuit.Instance.Length;
+        var options = new SimulationOptions { Cars = cars, Track = track, Seed = seed };
+        var race = new Race(RacePlan.For(options, Enum.Parse<RaceRoomSession>(kind), 700));
+        var length = race.Circuit.Length;
         while (!race.Over)
         {
             race.Advance();
-            race.Time.ShouldBeLessThan(1200, "somebody never finishes");
+            race.Time.ShouldBeLessThan(1100, "somebody never finishes");
             var road = race.Cars.Where(car => !car.InPitLane && car.Side > -5.2).OrderBy(car => car.Place).ToArray();
             for (var i = 0; i < road.Length; i++)
             {

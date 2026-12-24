@@ -15,15 +15,16 @@ namespace RaceIntelligence.Simulator.RaceRoom.Tests;
 
 public sealed class FillCommandTests
 {
-    private static readonly FillOptions Two = new() { Weekends = 2, Drivers = 2, Minutes = 2, Cars = "LMP2=3,LMGT3=4" };
+    private static readonly FillOptions Two = new() { Weekends = 2, Drivers = 2, Minutes = 2, Session = SessionChoice.Race, Cars = "LMP2=3,LMGT3=4" };
 
     [Fact]
     public async Task A_second_run_sends_the_same_again()
     {
-        var first = await StoreAsync(Two);
-        var second = await StoreAsync(Two);
+        var weekends = Two with { Session = SessionChoice.Weekend };
+        var first = await StoreAsync(weekends);
+        var second = await StoreAsync(weekends);
 
-        first.Sessions.Count.ShouldBe(4);
+        first.Sessions.Count.ShouldBe(12);
         first.Sessions.Keys.ShouldBe(second.Sessions.Keys);
         foreach (var (id, session) in first.Sessions)
         {
@@ -56,11 +57,24 @@ public sealed class FillCommandTests
     }
 
     [Fact]
-    public async Task Another_seed_or_date_gives_other_sessions()
+    public async Task A_weekend_is_three_sessions_after_each_other()
+    {
+        var server = await StoreAsync(Two with { Weekends = 1, Minutes = 6, Session = SessionChoice.Weekend });
+
+        var sessions = server.Sessions.Values.GroupBy(session => session.Start).OrderBy(session => session.Key).ToList();
+        sessions.Select(session => session.Count()).ShouldBe([2, 2, 2]);
+        sessions[0].Key.ShouldBe(Two.Start!.Value);
+        sessions.Zip(sessions.Skip(1)).ShouldAllBe(pair => pair.Second.Key > pair.First.Max(session => session.Ended));
+        server.Sessions.Values.ShouldAllBe(session => session.Laps.Count > 0);
+    }
+
+    [Fact]
+    public async Task Another_seed_date_or_kind_gives_other_sessions()
     {
         var one = Two with { Weekends = 1 };
         var ids = (await StoreAsync(one)).Sessions.Keys.ToHashSet();
 
+        (await StoreAsync(one with { Session = SessionChoice.Weekend })).Sessions.Keys.ShouldAllBe(id => !ids.Contains(id), "the grid is another one");
         (await StoreAsync(one with { Seed = 2 })).Sessions.Keys.ShouldAllBe(id => !ids.Contains(id));
         (await StoreAsync(one with { Start = one.Start!.Value.AddDays(1) })).Sessions.Keys.ShouldAllBe(id => !ids.Contains(id));
     }

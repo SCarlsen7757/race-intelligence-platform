@@ -124,7 +124,7 @@ public sealed class RaceTests
     [Fact]
     public void A_faster_class_is_faster_and_all_cars_of_a_class_are_close()
     {
-        var laps = CarClass.All.Select(one => one.Models.Select(model => Circuit.Instance.IdealLapOf(model).Seconds).ToList()).ToList();
+        var laps = CarClass.All.Select(one => one.Models.Select(model => Circuit.Usual.IdealLapOf(model).Seconds).ToList()).ToList();
 
         (laps[1].Min() / laps[0].Max()).ShouldBeInRange(1.01, 1.06);
         (laps[2].Min() / laps[1].Max()).ShouldBeInRange(1.05, 1.15);
@@ -270,13 +270,13 @@ public sealed class RaceTests
         foreach (var (ahead, behind) in order.Zip(order.Skip(1)))
         {
             var there = places.First(moment => moment.Distances[ahead.Slot] >= behind.Distance).Time;
-            race.Gap(ahead, behind).TotalSeconds.ShouldBe(race.Time - there, 0.03, $"{behind.Name} behind {ahead.Name}");
+            race.Gap(ahead, behind)!.Value.TotalSeconds.ShouldBe(race.Time - there, 0.03, $"{behind.Name} behind {ahead.Name}");
         }
 
         Drive(race);
         order = race.Order();
         order[1].CompletedLaps.ShouldBe(order[0].CompletedLaps);
-        race.Gap(order[0], order[1]).TotalSeconds.ShouldBe(order[1].FinishedAt!.Value - order[0].FinishedAt!.Value, 0.03);
+        race.Gap(order[0], order[1])!.Value.TotalSeconds.ShouldBe(order[1].FinishedAt!.Value - order[0].FinishedAt!.Value, 0.03);
     }
 
     /// <summary>An analysis of drivers needs somebody who is better, steadier or cleaner than somebody else.</summary>
@@ -326,7 +326,7 @@ public sealed class RaceTests
 
         foreach (var (car, strategy) in plan.Entries.Select(entry => (entry.Car, entry.Strategy)))
         {
-            var perLap = Circuit.Instance.IdealLapOf(car.Model).LitresPerLap;
+            var perLap = Circuit.Usual.IdealLapOf(car.Model).LitresPerLap;
             strategy.Stops.Select(stop => stop.AfterLap).ShouldBeInOrder(SortDirection.Ascending);
             strategy.Stops.Select(stop => stop.AfterLap).ShouldBeUnique();
             var (fuel, lap) = (strategy.Fuel, 0);
@@ -337,7 +337,7 @@ public sealed class RaceTests
                 (fuel, lap) = (Math.Min(car.Model.Tank, fuel + stop.Litres), stop.AfterLap);
             }
 
-            (fuel - (seconds / Circuit.Instance.IdealLapOf(car.Model).Seconds * 0.98 - lap) * perLap).ShouldBeGreaterThan(0, car.Model.Name);
+            (fuel - (seconds / Circuit.Usual.IdealLapOf(car.Model).Seconds * 0.98 - lap) * perLap).ShouldBeGreaterThan(0, car.Model.Name);
         }
 
         var stops = plan.Entries.Select(entry => entry.Strategy.Stops.Count).Distinct().Count();

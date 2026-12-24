@@ -173,13 +173,14 @@ dotnet run --project tools/RaceIntelligence.Simulator.RaceRoom -- --minutes 15 -
 
 | Setting | Default | |
 |---|---|---|
-| `--minutes` | 15 | How long the race lasts, in the game's own time |
+| `--minutes` | 15 | How long the race lasts, in the game's own time. In a weekend, practice and qualifying take half of it each |
 | `--speed` | 1 | 4 drives it in a quarter of the time, with just as many samples |
 | `--seed` | random | The same number gives the same race again |
 | `--scenario` | `Random` | `Demo` is always the same race, in which everything happens that a screen has to cope with |
 | `--cars` | `Hypercar=8,LMP2=8,LMGT3=14` | The classes that take part, and how many cars of each. 1 to 60 in all |
 | `--drive` | the middle of the field | Which car sends its telemetry: a class (`LMP2`), a certain car of it (`LMP2:3`) or a type of car (`"Ferrari 499P"`) |
-| `--session` | `Race` | `Practice`, `Qualify` or `Warmup` reports it as that instead |
+| `--session` | `Race` | `Practice`, `Qualify`, `Warmup`, or `Weekend` for practice, qualifying and race after each other |
+| `--track` | `Circuit` | Three made-up ones: `Circuit` (2.5 km, slow corners), `Valley` (4.2 km, flowing) and `Forest` (6 km, fast) |
 | `--start` | now | Give two simulators the same time, like `2026-12-24T20:00:00Z`, and the same seed to have two drivers in one race. The one that starts later joins where the race is by then |
 | `--clock` | 60 | What the game's clock shows at the start. Two real games never agree about it |
 
@@ -187,17 +188,17 @@ It only shows the race live. `--ingest` also stores it, at `Collector__Ingest__B
 
 ### Filling a database
 
-`fill` stores races from the past, as fast as the server takes them:
+`fill` stores weekends from the past, as fast as the server takes them:
 
 ```powershell
 $env:Collector__Ingest__BaseUrl = "http://localhost:<port of the ingest API>/"
 $env:Collector__Ingest__ApiKey  = "dev-local-only-collector-key"
-dotnet run --project tools/RaceIntelligence.Simulator.RaceRoom -- fill --weekends 6 --drivers 3
+dotnet run --project tools/RaceIntelligence.Simulator.RaceRoom -- fill --weekends 3 --drivers 3
 ```
 
-There is a race every week from 3 January 2026 on, or from the date in `--start`. `--weekends` (6), `--drivers` (3) and
-`--minutes` (20) say how much of it there is. `--cars`, `--drive`, `--seed` and `--scenario` work as above, and
-`--drive` picks the first of the drivers. It says how much space it needs before it
+There is a weekend every week from 3 January 2026 on, or from the date in `--start`: 10 minutes of practice, 10 of
+qualifying and a race of 20, each week on the next track. `--weekends` (3), `--drivers` (3) and `--minutes` (20) say how
+much of it there is. The other settings work as above, and `--drive` picks the first of the drivers. It says how much space it needs before it
 starts. The default is about 1.6 GB and takes four minutes, much of it waiting for the rate limit of the ingest API.
 
 The same command always makes the same sessions. If it is stopped halfway, run it again: it adds what is missing.
@@ -221,6 +222,9 @@ The drivers are the same people in every race. Each has a pace, better and worse
 and careful. Their form comes and goes over several laps, so mistakes come in clusters: braking too late, leaving the
 track so that the lap does not count, or a spin with a yellow sector. They choose different laps for their stops, and
 the tyres' age and the weight of the fuel change their lap times. In `Demo` they make no mistakes of their own.
+
+In practice and qualifying everybody starts in the box and drives runs of a few laps, with a slow lap out of the pits and
+one back in, which do not count. The fastest lap decides, and the race starts in the order of the qualifying.
 
 They also have to deal with each other. A car keeps its distance to the one ahead and loses time behind a slower one.
 Among cars of a class it takes a braking zone to pass, and it works more often the faster the one behind is. A faster

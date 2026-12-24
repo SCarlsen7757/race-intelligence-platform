@@ -72,7 +72,7 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
             _place = (time, car.Distance - car.Speed * Math.Max(0, race.Time - time));
         }
 
-        var point = Circuit.Instance.PointAt(car.Distance);
+        var point = car.Circuit.PointAt(car.Distance);
         var speed = car.Speed;
         _along += (Math.Clamp(car.Acceleration, -25, 12) - _along) * Share(0.2);
         _side += (speed * speed * point.Curvature - _side) * Share(0.3);
@@ -92,7 +92,7 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
                 + (front ? -1 : 1) * along
                 + (wheel % 2 == 0 ? 1 : -1) * (front ? 0.535 : 0.465) * aside;
             _load[wheel] = Math.Max(150, load);
-            var travel = Math.Max(0.002, (front ? -0.003 : 0.001) + _load[wheel] / _model.SpringRate + Road.BumpAt(car.Distance - (front ? 0 : _model.WheelBase), wheel % 2 == 0, point.Curvature));
+            var travel = Math.Max(0.002, (front ? -0.003 : 0.001) + _load[wheel] / _model.SpringRate + Road.BumpAt(car.Distance - (front ? 0 : _model.WheelBase), car.Circuit.Length, wheel % 2 == 0, point.Curvature));
             _travelSpeed[wheel] += ((travel - _travel[wheel]) / Step - _travelSpeed[wheel]) * Share(0.3);
             _travel[wheel] = travel;
 
@@ -137,9 +137,9 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
         var speed = car.Speed;
         // The race may have crossed the line just after this sample.
         var before = car.CompletedLaps > 0 && race.Time - ago < car.LapStartedAt;
-        var point = Circuit.Instance.PointAt(NotBeforeTheLine(car.Distance - speed * ago));
+        var point = car.Circuit.PointAt(NotBeforeTheLine(car.Distance - speed * ago));
         var given = _place.Time <= race.Time - ago + 1e-9 ? _place.Distance : _placeBefore.Distance;
-        var place = NotBeforeTheLine(given) / Circuit.Instance.Length;
+        var place = NotBeforeTheLine(given) / car.Circuit.Length;
         place -= Math.Floor(place);
         var gear = _model.GearAt(speed);
         var rpm = Math.Max(1500, speed / _model.GearTops[gear] * _model.MaxRpm);
@@ -234,7 +234,7 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
 
             PitWindowStatus = (short)window.Status, PitWindowStart = window.Start, PitWindowEnd = window.End,
             PitState = (short)car.PitLane, PitAction = car.PitLane is Core.Sessions.PitLaneState.Stopped ? 6 : 0,
-            PitStopsPerformed = car.Stops, PitTotalDurationSeconds = (float)_laneSeconds, PitElapsedTimeSeconds = (float)car.Stood,
+            PitStopsPerformed = car.StopsMade, PitTotalDurationSeconds = (float)_laneSeconds, PitElapsedTimeSeconds = (float)car.Stood,
 
             FlagYellow = Flag(yellow), FlagBlue = Flag(car.BlueFlag || car.LetsBy), FlagBlack = 0, FlagGreen = Flag(race.Time < 10),
             FlagCheckered = Flag(car.FinishedAt is not null), FlagWhite = Flag(race.SecondsLeft == 0 && car.FinishedAt is null),
@@ -249,8 +249,8 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
         // The place must belong to the lap.
         double NotBeforeTheLine(double metres) =>
             car.CompletedLaps == 0 ? metres
-            : before ? Math.Min(metres, car.CompletedLaps * Circuit.Instance.Length - 0.001)
-            : Math.Max(metres, car.CompletedLaps * Circuit.Instance.Length);
+            : before ? Math.Min(metres, car.CompletedLaps * car.Circuit.Length - 0.001)
+            : Math.Max(metres, car.CompletedLaps * car.Circuit.Length);
 
         float? EnergyIn(double litres) => _model.Battery is null ? null : (float)(litres * JoulesPerLitre / 1_000_000);
 

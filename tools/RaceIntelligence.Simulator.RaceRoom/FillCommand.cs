@@ -17,13 +17,11 @@ using RaceIntelligence.RaceRoom.Telemetry;
 namespace RaceIntelligence.Simulator.RaceRoom;
 
 /// <summary>
-/// Fills a database with races from the past, as fast as the server takes them. It sends one thing after
+/// Fills a database with weekends from the past, as fast as the server takes them. It sends one thing after
 /// another and stops at the first that is not stored, so finishing means that everything is there.
 /// </summary>
 internal static class FillCommand
 {
-    private const double SecondsAfterTheFinish = 5;
-
     // Measured in the database: the telemetry of one driver, and the timing that is stored with it.
     private const double MegabytesAnHour = 180;
     private const double MegabytesAnHourForEachCar = 2.1;
@@ -56,10 +54,10 @@ internal static class FillCommand
             await host.Services.GetRequiredService<PermissionToStore>().AskAsync(stop.Token).ConfigureAwait(false);
 
             var server = host.Services.GetRequiredService<IOptions<IngestOptions>>().Value.BaseUrl;
-            // The last lap comes after the time.
-            var hours = options.Weekends * options.Drivers * (options.Minutes + 1.7) / 60;
+            // The last laps come after the time.
+            var hours = options.Weekends * options.Drivers * options.Sessions.Sum(session => session.Seconds + 130) / 3600;
             var megabytes = hours * (MegabytesAnHour + MegabytesAnHourForEachCar * options.Field.Count);
-            Console.WriteLine($"Filling {server} with {options.Weekends} races of {options.Minutes} minutes and {options.Drivers} drivers. That takes about {megabytes:N0} MB there.");
+            Console.WriteLine($"Filling {server} with {options.Weekends} {(options.Session is SessionChoice.Weekend ? "weekends" : "sessions")} and {options.Drivers} drivers. That takes about {megabytes:N0} MB there.");
             await StoreAsync(options, host.Services.GetRequiredService<IIngestClient>(), Console.Out, stop.Token).ConfigureAwait(false);
             Console.WriteLine("Everything is stored.");
             return 0;
@@ -87,42 +85,51 @@ internal static class FillCommand
 
     public static async Task StoreAsync(FillOptions options, IIngestClient client, TextWriter output, CancellationToken cancellationToken)
     {
-        for (var weekend = 0; weekend < options.Weekends; weekend++)
+        for (var number = 0; number < options.Weekends; number++)
         {
-            var start = options.Start!.Value.ToUniversalTime().AddDays(7 * weekend);
-            // Another race each time, and no two seeds with a race in common.
-            var simulation = options with { Seed = unchecked(options.Seed * 1009 + weekend) & int.MaxValue };
-            var race = new Race(RacePlan.For(simulation));
-            var uploads = options.Slots
-                .Select(slot => new Upload(client, new DriverView(simulation, race, slot, SessionIdOf(simulation, slot, start), start)))
-                .ToList();
-            foreach (var upload in uploads)
+            var start = options.Start!.Value.ToUniversalTime().AddDays(7 * number);
+            var simulation = options with
             {
-                await upload.StartAsync(cancellationToken).ConfigureAwait(false);
-            }
-
-            var nextStandings = race.Time;
-            double? overAt = null;
-            while (overAt is null || race.Time <= overAt + SecondsAfterTheFinish)
+                // Another race each time, and no two seeds with a race in common.
+                Seed = unchecked(options.Seed * 1009 + number) & int.MaxValue,
+                Track = options.Track ?? Circuit.All[number % Circuit.All.Count].Name,
+            };
+            var (added, known) = (0L, 0L);
+            var weekend = new Weekend(simulation);
+            while (weekend.Next())
             {
-                race.Advance();
-                var standings = race.Time >= nextStandings;
-                nextStandings += standings ? TimingRecorder.Interval.TotalSeconds : 0;
+                var race = weekend.Race;
+                var began = start + TimeSpan.FromSeconds(weekend.Began);
+                var uploads = options.Slots
+                    .Select(slot => new Upload(client, new DriverView(simulation, race, slot, SessionIdOf(simulation, race.Kind, slot, began), began)))
+                    .ToList();
                 foreach (var upload in uploads)
                 {
-                    await upload.AdvanceAsync(standings, cancellationToken).ConfigureAwait(false);
+                    await upload.StartAsync(cancellationToken).ConfigureAwait(false);
                 }
 
-                overAt ??= race.Over ? race.Time : null;
-            }
+                var nextStandings = race.Time;
+                var on = true;
+                while (on)
+                {
+                    on = weekend.Advance();
+                    var standings = race.Time >= nextStandings;
+                    nextStandings += standings ? TimingRecorder.Interval.TotalSeconds : 0;
+                    foreach (var upload in uploads)
+                    {
+                        await upload.AdvanceAsync(standings, cancellationToken).ConfigureAwait(false);
+                    }
+                }
 
-            foreach (var upload in uploads)
-            {
-                await upload.EndAsync(cancellationToken).ConfigureAwait(false);
+                foreach (var upload in uploads)
+                {
+                    await upload.EndAsync(cancellationToken).ConfigureAwait(false);
+                    (added, known) = (added + upload.Added, known + upload.Known);
+                }
             }
 
             await output.WriteLineAsync(
-                $"{start:yyyy-MM-dd}, race {weekend + 1} of {options.Weekends}: {uploads.Sum(upload => upload.Added):N0} samples added, {uploads.Sum(upload => upload.Known):N0} were already there.").ConfigureAwait(false);
+                $"{start:yyyy-MM-dd}, {simulation.Circuit.TrackName}, {number + 1} of {options.Weekends}: {added:N0} samples added, {known:N0} were already there.").ConfigureAwait(false);
         }
     }
 
@@ -130,11 +137,11 @@ internal static class FillCommand
     /// The same driver in the same race always gets the same id, so that storing it again adds nothing. It
     /// begins with the time, as every version 7 does.
     /// </summary>
-    private static Guid SessionIdOf(SimulationOptions options, int slot, DateTimeOffset start)
+    private static Guid SessionIdOf(SimulationOptions options, RaceRoomSession kind, int slot, DateTimeOffset start)
     {
         Span<byte> hash = stackalloc byte[SHA256.HashSizeInBytes];
         SHA256.HashData(Encoding.UTF8.GetBytes(FormattableString.Invariant(
-            $"{options.Scenario} {options.Seed} {options.Cars} {options.Minutes} {options.Session} {options.Clock} {start.UtcTicks} {slot}")), hash);
+            $"{options.Scenario} {options.Seed} {options.Cars} {options.Minutes} {options.Track} {options.Session} {kind} {options.Clock} {start.UtcTicks} {slot}")), hash);
         Span<byte> id = stackalloc byte[16];
         Guid.CreateVersion7(start).TryWriteBytes(id, bigEndian: true, out _);
         hash[6..16].CopyTo(id[6..]);

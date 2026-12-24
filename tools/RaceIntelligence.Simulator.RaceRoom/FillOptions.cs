@@ -4,19 +4,20 @@ using Microsoft.Extensions.Configuration;
 
 namespace RaceIntelligence.Simulator.RaceRoom;
 
-/// <summary>The races to fill a database with. Nothing here depends on today, so that the same command gives the same ones.</summary>
+/// <summary>The sessions to fill a database with, each weekend on another track unless one is chosen. Nothing here depends on today, so that the same command gives the same ones.</summary>
 internal sealed record FillOptions : SimulationOptions
 {
     public FillOptions()
     {
         Minutes = 20;
+        Session = SessionChoice.Weekend;
         Seed = 1;
         Start = new DateTimeOffset(2026, 1, 3, 18, 0, 0, TimeSpan.Zero);
     }
 
-    /// <summary>One race a week, from <see cref="SimulationOptions.Start"/> on.</summary>
+    /// <summary>One a week, from <see cref="SimulationOptions.Start"/> on.</summary>
     [Range(1, 200)]
-    public int Weekends { get; init; } = 6;
+    public int Weekends { get; init; } = 3;
 
     /// <summary>How many of the cars send their telemetry.</summary>
     [Range(1, RaceRoom.Field.MostCars)]
