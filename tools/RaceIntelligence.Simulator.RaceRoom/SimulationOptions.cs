@@ -75,7 +75,7 @@ internal record SimulationOptions : IValidatableObject
     {
         var first = (Start ?? new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero)).ToUniversalTime();
         var lengths = Circuit.All.Select((_, number) => Longest(TrackOf(number))).ToList();
-        var seconds = Math.Max(0, (now - first).TotalSeconds * Speed);
+        var seconds = Math.Max(0, (now - first).TotalSeconds);
         var rounds = (long)(seconds / lengths.Sum());
         var number = (int)rounds * lengths.Count;
         var began = rounds * lengths.Sum();
@@ -84,7 +84,7 @@ internal record SimulationOptions : IValidatableObject
             began += lengths[number % lengths.Count];
         }
 
-        return (number, first + TimeSpan.FromSeconds(began / Speed));
+        return (number, first + TimeSpan.FromSeconds(began));
     }
 
     /// <summary>Whole seconds in which a weekend is certainly over. How long it really takes shows only when it is driven.</summary>
@@ -105,6 +105,11 @@ internal record SimulationOptions : IValidatableObject
 
     public virtual IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
+        if (Session is SessionChoice.Endless && Speed != 1)
+        {
+            yield return new ValidationResult("--speed: weekends without an end follow the clock, so they can only run at 1.", [nameof(Speed)]);
+        }
+
         if (Track is not null && Circuit.Find(Track) is null)
         {
             yield return new ValidationResult($"--track: there is no '{Track}'. There are {string.Join(", ", Circuit.All.Select(circuit => circuit.Name))}.", [nameof(Track)]);

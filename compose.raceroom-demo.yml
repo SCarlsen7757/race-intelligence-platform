@@ -76,11 +76,11 @@ services:
 
   raceroom-demo-driver-1:
     <<: *live-driver
-    command: [--drive=Hypercar]
+    command: ['--drive=${RACEROOM_DEMO_DRIVER_1:-Hypercar}']
 
   raceroom-demo-driver-2:
     <<: *live-driver
-    command: [--drive=LMGT3]
+    command: ['--drive=${RACEROOM_DEMO_DRIVER_2:-LMGT3}']
 
   # --- Changed in the services of the other two files ---
 

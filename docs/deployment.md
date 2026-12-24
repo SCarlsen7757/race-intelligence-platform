@@ -189,19 +189,20 @@ three stored weekends on three made-up tracks, and a weekend that is always runn
 sh deploy/demo.sh
 ```
 
-Then open <http://localhost:3300>. The live races are there at once. The stored ones take about four
-minutes the first time, and 1.7 GB.
+Then open <http://localhost:3300>. The stored races take about four minutes the first time, and 1.7 GB. If
+there is no live race, wait a little: there are about two minutes between two weekends.
 
 It has its own containers, database, passwords and ports, so it can run next to a real server, on the same
-computer, without touching it. It uses the ports 3300, 5344 and 5349, has no tunnel and no admin portal, and
+computer, without touching it. It needs Docker Compose 2.24.4 or later. It uses the ports 3300, 5344 and 5349, has no tunnel and no admin portal, and
 nobody else can upload to it. The live races are only shown and never stored, so it does not grow.
 
 To open it from another computer, replace `localhost` in the three addresses in `.env.demo` with the
-server's name or address, and run the script again. The cars and the length of the races are in that file too.
+server's name or address, and run the script again. The cars, the two drivers and the length of the races are in
+that file too.
 
 | | |
 |---|---|
-| Update it after `git pull` | `sh deploy/demo.sh` |
+| Update it after `git pull` | `sh deploy/demo.sh build --pull`, then `sh deploy/demo.sh` |
 | Stop it | `sh deploy/demo.sh stop` |
 | Follow the simulated drivers | `sh deploy/demo.sh logs --follow raceroom-demo-driver-1 raceroom-demo-driver-2` |
 | Remove it with everything in it | `sh deploy/demo.sh down --volumes` |

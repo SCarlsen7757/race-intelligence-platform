@@ -89,6 +89,7 @@ public sealed class SimulatedRaceSourceTests
         Should.Throw<ValidationException>(() => SimulationOptions.From(["--seed", "-1"]));
         Should.Throw<ValidationException>(() => SimulationOptions.From(["--clock", "NaN"]));
         Should.Throw<ValidationException>(() => SimulationOptions.From(["--session", "-1"]));
+        Should.Throw<ValidationException>(() => SimulationOptions.From(["--session", "Endless", "--speed", "4"]));
     }
 
     [Theory]
