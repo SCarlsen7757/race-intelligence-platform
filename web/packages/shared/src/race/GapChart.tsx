@@ -3,8 +3,7 @@ import { canvasFont, colours, useCanvas } from '../compare/useCanvas';
 import { ticks } from '../compare/scale';
 import type { PlaceLog } from './CarTracker';
 import { gapHistory, type GapPoint } from './gaps';
-import type { RaceState } from './RaceTracker';
-import type { Standing } from './standings';
+import { useRaceSession } from './session';
 
 /** This many cars on each side of the driver. */
 const EACH_SIDE = 2;
@@ -58,24 +57,15 @@ function useLines(
 }
 
 /** The gaps to the cars around the driver over the last laps. Ahead is up. */
-export function GapChart({
-  race,
-  standings,
-  driver,
-  names,
-}: {
-  race: RaceState;
-  standings: readonly Standing[];
-  driver: Standing;
-  names: ReadonlyMap<string, string>;
-}) {
-  const at = standings.indexOf(driver);
+export function GapChart() {
+  const { race, standings, driver, selected, names } = useRaceSession();
+  const at = standings.findIndex((standing) => standing === driver);
   const rivals = standings
     .slice(Math.max(0, at - EACH_SIDE), at + EACH_SIDE + 1)
     .filter((other) => other !== driver && other.car !== null)
     .map((other) => other.row.driverKey)
     .join('\n');
-  const lines = useLines(race.logs, driver.row.driverKey, rivals, names, Math.floor(race.at));
+  const lines = useLines(race.logs, selected, rivals, names, Math.floor(race.at));
   const canvas = useCanvas(
     useCallback(
       (g: CanvasRenderingContext2D, width: number, height: number) =>

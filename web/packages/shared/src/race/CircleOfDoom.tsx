@@ -2,6 +2,7 @@ import { ClassShape, classColour } from './ClassMark';
 import { labelAt, PIT_LABELS, pointAt, spreadLabels, TRACK_LABELS } from './labels';
 import type { RaceCar } from './RaceTracker';
 import type { SectorFlag } from './SectorFlags';
+import { useRaceSession, type PlannedStop } from './session';
 import { secondsBehind, wrap, type Neighbour, type Rejoin } from './rejoin';
 
 const TRACK = 165;
@@ -10,18 +11,6 @@ const PITS = 122;
 const UNSURE_SECONDS = 1;
 /** Room for all three sectors. */
 const FLAG_WIDTH = 92;
-
-interface CircleOfDoomProps {
-  cars: readonly RaceCar[];
-  driverKey: string;
-  names: ReadonlyMap<string, string>;
-  classes: ReadonlyMap<string, number>;
-  /** Null without a stop to work it out for. */
-  rejoin: Rejoin | null;
-  lossSeconds: number | null;
-  byTime: boolean;
-  flags: readonly SectorFlag[];
-}
 
 /** Part of a circle, clockwise. */
 function arc(from: number, to: number, radius: number): string {
@@ -48,9 +37,59 @@ function flagTexts(flags: readonly SectorFlag[]) {
 }
 
 /** The field round the lap, and where the driver would be in it after a stop. */
-export function CircleOfDoom(props: CircleOfDoomProps) {
-  const { cars, driverKey, names, classes, rejoin, lossSeconds, byTime, flags } = props;
-  const driver = cars.find((car) => car.row.driverKey === driverKey) ?? null;
+export function CircleOfDoom() {
+  const { race, stop } = useRaceSession();
+  const unplaced = race.cars.filter((car) => car.share === null);
+
+  return (
+    <div className="doom">
+      {stop.possible && <StopLoss {...stop} />}
+      <Circle />
+      {stop.rejoin !== null && <RejoinList rejoin={stop.rejoin} />}
+      {unplaced.length > 0 && (
+        <p className="race__state">
+          No position: {unplaced.map((car) => car.row.displayName).join(', ')}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** What a stop costs, as measured or as typed in. */
+function StopLoss({ typed, type, measured }: PlannedStop) {
+  return (
+    <div className="doom__stop">
+      <label>
+        Lost in a stop{' '}
+        <input
+          type="number"
+          min={0}
+          max={300}
+          step={0.5}
+          value={typed}
+          placeholder={measured?.seconds.toFixed(1)}
+          onChange={(event) => type(event.target.value)}
+        />{' '}
+        s
+      </label>
+      <span>
+        {typed !== ''
+          ? 'typed in'
+          : measured === null
+            ? 'no stop measured'
+            : `${measured.stops} ${measured.stops === 1 ? 'stop' : 'stops'} measured`}
+      </span>
+    </div>
+  );
+}
+
+function Circle() {
+  const { race, selected, names, classes, stop, stale } = useRaceSession();
+  const { cars, byTime } = race;
+  const { rejoin, lossSeconds } = stop;
+  // Old timing cannot say that the track is clear.
+  const flags = stale ? race.flags.filter(({ flag }) => flag === 'yellow') : race.flags;
+  const driver = cars.find((car) => car.row.driverKey === selected) ?? null;
   const from = driver?.share ?? 0;
   const placed = cars.filter((car) => car.share !== null);
 
@@ -254,7 +293,7 @@ function lapWords({ lapsDown }: Neighbour): string {
 }
 
 /** The same in words: who the driver comes out between, and what would change it. */
-export function RejoinList({ rejoin }: { rejoin: Rejoin }) {
+function RejoinList({ rejoin }: { rejoin: Rejoin }) {
   const { ahead, behind, change, position, worst } = rejoin;
 
   return (
