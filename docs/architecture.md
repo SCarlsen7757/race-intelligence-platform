@@ -315,7 +315,7 @@ that source.
 ### Sessions and recordings
 
 ```
-Session     track, type, first or second of its type, start, end, fuel usage rate, tyre wear rate
+Session     track, type, first or second of its type, start, fuel usage rate, tyre wear rate
 Recording   the session, the driver, player name, car, game version, uploader, start, end
 ```
 

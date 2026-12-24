@@ -43,7 +43,6 @@ public sealed class SessionConfiguration : IEntityTypeConfiguration<Session>
             .HasColumnType("smallint");
 
         builder.Property(s => s.StartedAt).HasColumnName("started_at").IsRequired();
-        builder.Property(s => s.EndedAt).HasColumnName("ended_at");
 
         builder.HasMany(s => s.Recordings)
             .WithOne(r => r.Session)

@@ -107,23 +107,13 @@ public sealed class RecordingWriter(TelemetryDbContext db)
     {
         ArgumentNullException.ThrowIfNull(update);
 
-        var recording = await db.Recordings.Include(r => r.Session)
-            .FirstOrDefaultAsync(r => r.Id == recordingId, ct)
-            .ConfigureAwait(false);
+        var recording = await db.Recordings.FirstOrDefaultAsync(r => r.Id == recordingId, ct).ConfigureAwait(false);
         if (recording is null)
         {
             return false;
         }
 
-        if (update.EndedAtUtc is { } endedAt)
-        {
-            recording.EndedAt = endedAt;
-
-            // It goes on for as long as anybody is in it.
-            var session = recording.Session!;
-            session.EndedAt = session.EndedAt > endedAt ? session.EndedAt : endedAt;
-        }
-
+        recording.EndedAt = update.EndedAtUtc ?? recording.EndedAt;
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         return true;
     }

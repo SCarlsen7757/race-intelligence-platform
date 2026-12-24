@@ -29,7 +29,8 @@ A simulator does not have to tell which game server a player is on, and RaceRoom
 - Only the one who made a recording can add to it. Nobody owns a session.
 - A session has the id of the first recording of it. Nothing may count on that: whoever has a recording and
   needs the session looks it up.
-- A session ends when the last of its recordings does.
+- A session has no end of its own. It ends when the last of its recordings does, and storing that as well could
+  only be wrong.
 - Who is in the same session is decided by comparing what the collectors see, with `SessionMatcher`. Nobody
   enters a code. The live hub does this already.
 
@@ -39,6 +40,8 @@ A simulator does not have to tell which game server a player is on, and RaceRoom
   `/api/v1/sessions/{id}/timing`.
 - What only makes sense for one driver must not go in a table of the session. `timing_entries.is_local`, for
   the car that the telemetry comes from, still does. That is right for as long as a session has one recording.
+- The numbers of the cars and of the moments in the timing are each collector's own. Before two recordings can share a
+  session, they have to be translated, or the timing of one would be taken for that of the other.
 - Wear rates are on the session and the driver on the recording, so no index can cover both. The one that did
   was not used by any query, and is gone.
 

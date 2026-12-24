@@ -134,7 +134,6 @@ public partial class _20260820174838_InitialCreate : Migration
                 session_type = table.Column<short>(type: "smallint", nullable: false),
                 iteration = table.Column<int>(type: "integer", nullable: true),
                 started_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                ended_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 fuel_usage_rate = table.Column<short>(type: "smallint", nullable: true),
                 tyre_wear_rate = table.Column<short>(type: "smallint", nullable: true)
             },

@@ -32,8 +32,5 @@ public sealed class Session
     /// <summary>When the first recording of it began.</summary>
     public DateTimeOffset StartedAt { get; set; }
 
-    /// <summary>When the last recording of it ended, if any has.</summary>
-    public DateTimeOffset? EndedAt { get; set; }
-
     public ICollection<Recording> Recordings { get; set; } = new List<Recording>();
 }

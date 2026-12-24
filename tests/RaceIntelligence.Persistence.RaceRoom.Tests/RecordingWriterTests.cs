@@ -67,36 +67,9 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
         (await new RaceRoomRecordingWriter(db).UpdateAsync(Guid.CreateVersion7(), new RecordingUpdate(endedAt), ct)).ShouldBeFalse();
 
         await using var check = fixture.CreateContext();
-        var stored = await Ef.SingleAsync(check.Recordings.Include(r => r.Session), r => r.Id == session.RecordingId, ct);
+        var stored = await Ef.SingleAsync(check.Recordings, r => r.Id == session.RecordingId, ct);
         stored.EndedAt.ShouldBe(endedAt);
-        stored.Session.ShouldNotBeNull().EndedAt.ShouldBe(endedAt);
         stored.Details.ShouldNotBeNull().GetProperty("pushToPass").GetProperty("usesRemaining").GetInt32().ShouldBe(5);
-    }
-
-    /// <summary>Whoever leaves first does not end it for the others, in whichever order the two say so.</summary>
-    [Fact]
-    public async Task A_session_ends_with_the_last_of_its_recordings()
-    {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
-        var ct = TestContext.Current.CancellationToken;
-        await using var db = fixture.CreateContext();
-        var first = await SampleFactory.CreateRecordingAsync(db);
-        var session = await SampleFactory.SessionOfAsync(db, first);
-        var second = await SampleFactory.CreateRecordingAsync(db, session);
-        var early = new DateTimeOffset(2026, 8, 20, 18, 0, 0, TimeSpan.Zero);
-
-        await EndAsync(second, early.AddMinutes(5));
-        await EndAsync(first, early);
-
-        await using var check = fixture.CreateContext();
-        (await Ef.SingleAsync(check.Sessions, s => s.Id == session, ct)).EndedAt.ShouldBe(early.AddMinutes(5));
-        (await Ef.SingleAsync(check.Recordings, r => r.Id == first, ct)).EndedAt.ShouldBe(early);
-
-        async Task EndAsync(Guid recording, DateTimeOffset at)
-        {
-            await using var own = fixture.CreateContext();
-            (await new RaceRoomRecordingWriter(own).UpdateAsync(recording, new RecordingUpdate(at), ct)).ShouldBeTrue();
-        }
     }
 
     [Fact]

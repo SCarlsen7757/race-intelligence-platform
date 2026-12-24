@@ -77,7 +77,6 @@ CREATE TABLE sessions (
     session_type smallint NOT NULL,
     iteration integer,
     started_at timestamp with time zone NOT NULL,
-    ended_at timestamp with time zone,
     fuel_usage_rate smallint,
     tyre_wear_rate smallint,
     CONSTRAINT "PK_sessions" PRIMARY KEY (id),

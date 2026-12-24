@@ -360,13 +360,18 @@ public sealed class LiveRoom
             cars[KeyOf(driver)] = driver.TrackPositionFraction;
         }
 
+        var age = nowUtc - state.StandingsReceivedAtUtc;
+        var isCurrent = age <= CurrentFor;
         return new SessionView
         {
             Me = standings.Drivers.FirstOrDefault(driver => LiveTowerProjector.DriverKeyFor(driver) == own) is { } me ? KeyOf(me) : null,
             Cars = cars,
             Iteration = state.Session?.SessionIteration,
-            SecondsRemaining = standings.SecondsRemaining is { } seconds && double.IsFinite(seconds) ? seconds : null,
-            IsCurrent = nowUtc - state.StandingsReceivedAtUtc <= CurrentFor,
+            SecondsRemaining = standings.SecondsRemaining is not { } seconds || !double.IsFinite(seconds) ? null
+                : isCurrent ? seconds
+                // The clock goes on while the driver is in a menu. Otherwise a race that starts again looks like the old one.
+                : seconds - age.TotalSeconds,
+            IsCurrent = isCurrent,
         };
 
         // A slot alone could be another driver in another session.

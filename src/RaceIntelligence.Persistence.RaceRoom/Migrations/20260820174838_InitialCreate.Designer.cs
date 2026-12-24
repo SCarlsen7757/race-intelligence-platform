@@ -491,10 +491,6 @@ partial class _20260820174838_InitialCreate
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
-                b.Property<DateTimeOffset?>("EndedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("ended_at");
-
                 b.Property<short?>("FuelUsageRate")
                     .HasColumnType("smallint")
                     .HasColumnName("fuel_usage_rate");

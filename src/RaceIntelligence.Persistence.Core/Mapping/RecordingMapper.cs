@@ -16,7 +16,6 @@ public static class RecordingMapper
         SessionType = info.SessionType,
         Iteration = info.SessionIteration,
         StartedAt = info.StartedAtUtc,
-        EndedAt = info.EndedAtUtc,
     };
 
     /// <summary>

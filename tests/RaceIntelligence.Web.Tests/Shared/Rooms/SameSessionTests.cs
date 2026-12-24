@@ -150,6 +150,16 @@ public sealed class SameSessionTests
     }
 
     [Fact]
+    public void A_race_that_starts_again_is_another_one_for_a_friend_who_is_still_in_a_menu()
+    {
+        var anna = new Driver(_hub, "anna", "bo") { SecondsRemaining = 300 }.Announce().See();
+        Wait(290);
+        var bo = new Driver(_hub, "bo", "anna") { SecondsRemaining = 304 }.Announce().See();
+
+        bo.Room.ShouldNotBe(anna.Room);
+    }
+
+    [Fact]
     public void Everybody_finds_their_room_again_when_all_connections_are_lost()
     {
         var anna = new Driver(_hub, "anna", "bo").Announce();
