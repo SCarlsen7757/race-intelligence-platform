@@ -33,6 +33,10 @@ const WRAP = 0.5;
 const SURE = 0.1;
 /** Seconds without an update after which a car can have crossed the line unseen. */
 const LOST_SECONDS = 5;
+/** Laps a second that no car can drive, not even on the shortest layout. */
+const JUMP = 0.1;
+/** What a place may be off by, in laps. */
+const JUMP_SLACK = 0.02;
 /** Longer than this between two updates, and the moment on the line is a guess. */
 const LINE_SECONDS = 1;
 /** Samples to keep from the other side of the line. */
@@ -103,10 +107,16 @@ export class CarTracker {
     this.at = at;
     this.fraction = place;
 
-    const lost = previous === null || at - previousAt > LOST_SECONDS;
     const moved = previous === null ? 0 : place - previous;
+    const jumped =
+      Math.min(Math.abs(moved), 1 - Math.abs(moved)) > JUMP * (at - previousAt) + JUMP_SLACK;
+    const lost = previous === null || at - previousAt > LOST_SECONDS || jumped;
+    const back = !lost && moved > WRAP;
     if (lost) {
       this.completed = null;
+    }
+    // What came before is not part of the lap it is on now.
+    if (lost || back) {
       this.crossedAt = null;
       this.time = [];
       this.place = [];
@@ -115,7 +125,7 @@ export class CarTracker {
     let line = null;
     if (!lost && moved < -WRAP) {
       line = this.cross(previousAt, previous, at, place);
-    } else if (!lost && moved > WRAP && this.completed !== null) {
+    } else if (back && this.completed !== null) {
       this.completed--;
     }
 

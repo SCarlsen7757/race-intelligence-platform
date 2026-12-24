@@ -70,6 +70,32 @@ describe('where the cars are', () => {
     expect(find(grid!.state, 'b').laps).toBeNull();
   });
 
+  it.each([
+    ['a little way back over the line', 0.99],
+    ['to the other side of the track', 0.6],
+  ])('does not take it for a lap when a car is put %s', (_where, from) => {
+    const tracker = new RaceTracker();
+    const [last] = [...simulateRace({ cars: [car('a')], until: 62.5 })]
+      .map(({ snapshot }) => ({ snapshot, state: tracker.push(snapshot) }))
+      .slice(-1);
+
+    // It goes on from there, and over the line.
+    let state = last!.state;
+    for (let i = 1; i <= 300; i++) {
+      const { sessionSeconds, drivers } = last!.snapshot;
+      state = tracker.push({
+        ...last!.snapshot,
+        sessionSeconds: sessionSeconds + i / 10,
+        drivers: [{ ...drivers[0]!, trackPositionFraction: (from + i / 600) % 1 }],
+      });
+    }
+
+    // The circle still goes by the one lap that was driven.
+    const { share, pace } = find(state, 'a');
+    expect(pace).toBeCloseTo(PACE, 0);
+    expect(placeOf(share!)).toBeCloseTo((from + 0.5) % 1, 2);
+  });
+
   it('starts again in another room', () => {
     const tracker = new RaceTracker();
     let last: RaceState | null = null;
