@@ -2,6 +2,7 @@ import { memo, useCallback, useMemo, type CSSProperties } from 'react';
 import { formatSigned } from '../format/format';
 import type { Part } from './comparison';
 import { deltaRange, drawTrace, type TraceDrawing } from './drawTrace';
+import type { Moments } from './moments';
 import { extent, ticks } from './scale';
 import type { LapTrace, TraceRow } from './simLaps';
 import { placeUnit, placeValue, type Track } from './track';
@@ -64,6 +65,50 @@ export function DeltaRow({
   return (
     <RowFrame name="Time lost" unit="s" height={height} value={<LostSoFar at={at} delta={delta} />}>
       <DeltaCanvas delta={delta} view={view} />
+    </RowFrame>
+  );
+}
+
+const MOMENTS_HEIGHT = 22;
+
+/** Where on the lap the marked moments are, and how long they are together. */
+export function MomentsRow({
+  moments: { stretches, seconds },
+  view: [from, to],
+  end,
+}: {
+  moments: Moments;
+  view: Part;
+  /** The last place of the track. */
+  end: number;
+}) {
+  const canvas = useCanvas(
+    useCallback(
+      (g: CanvasRenderingContext2D, width: number, height: number) => {
+        const x = (share: number) => ((share * end - from) / (to - from)) * width;
+        g.fillStyle = colours(g.canvas)('--ink');
+        for (const stretch of stretches) {
+          const left = x(stretch[0]);
+          // Never too short to be seen.
+          g.fillRect(left, 5, Math.max(2, x(stretch[1]) - left), height - 10);
+        }
+      },
+      [stretches, from, to, end],
+    ),
+  );
+
+  return (
+    <RowFrame
+      name="Moments"
+      unit=""
+      height={MOMENTS_HEIGHT}
+      value={
+        <span>
+          <b>{seconds.toFixed(1)}</b> s
+        </span>
+      }
+    >
+      <canvas ref={canvas} aria-hidden="true" />
     </RowFrame>
   );
 }

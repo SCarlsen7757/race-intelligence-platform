@@ -150,6 +150,20 @@ export interface Relation {
   readonly about: string;
 }
 
+/** Says of each sample of a lap whether it is one of some moments. */
+export type IsMoment = (at: number) => boolean;
+
+/** Moments of one kind, such as those while a pedal is pressed. */
+export interface Condition {
+  /** For the address. */
+  readonly id: string;
+  readonly name: string;
+  readonly reader: TraceReader;
+  readonly is: (reading: LapReading) => IsMoment;
+  /** For the guide. */
+  readonly about: string;
+}
+
 export type RelationAxis = Pick<TraceRow, 'name' | 'unit' | 'range'>;
 
 /** A circuit seen from above, at every place of the track: metres to the right and up. NaN where unknown. */
@@ -204,6 +218,8 @@ export interface SimLaps extends TraceReader {
     readonly charts: readonly Relation[];
     readonly pane: Pane;
   };
+  /** What histograms and scatter charts can be limited to. */
+  readonly conditions: readonly Condition[];
   /** Left out by a simulator that does not say where the car is. */
   readonly map?: CircuitMap;
   readonly measures: readonly LapMeasure[];

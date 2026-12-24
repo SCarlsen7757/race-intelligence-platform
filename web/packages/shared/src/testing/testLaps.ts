@@ -32,6 +32,7 @@ export const TEST_LAPS: SimLaps = {
   recent: { name: 'Work', rows: ['effort'] },
   distributions: { charts: [], pane: { chart: '' } },
   relations: { charts: [], pane: { chart: '' } },
+  conditions: [],
   measures: [
     {
       name: 'Effort at the end',

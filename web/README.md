@@ -119,6 +119,11 @@ would take the peaks off.
 Scatter draws one value against another from the same samples. Its charts are `SimLaps.relations`. The dots
 are only of the lap, and each lap has one line, because two laps of dots cannot be told apart.
 
+What is marked in one of those charts is in the address as a chart and its values, and not as places, so
+that it can be found on any lap. `compare/moments.ts` finds it, `useMoments` loads what that takes, and
+`Marking` is the layer over a chart that it is marked with. It is not in the same context as the samples,
+so that marking counts nothing again. The choices under When are `SimLaps.conditions`.
+
 Shared charts for a live session are in `race/charts.tsx`, and RaceRoom's own in `race/raceScreen.tsx` and
 `car/charts.tsx`. An entry has a name, a subject, the least size it can be read in, why it has nothing to
 show when it hasn't, and what the guide says about it. To add a chart, add an entry. It is then in

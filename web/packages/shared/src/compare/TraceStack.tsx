@@ -3,9 +3,10 @@ import { formatSigned } from '../format/format';
 import type { Loss } from '../lap/losses';
 import type { Part } from './comparison';
 import { useCursor, type Cursor } from './cursor';
+import type { Moments } from './moments';
 import type { LapTrace, TraceRow } from './simLaps';
 import { formatPlace, placeValue, type Track } from './track';
-import { Axis, ChannelRow, DeltaRow, rowRange, tone } from './TraceRows';
+import { Axis, ChannelRow, DeltaRow, MomentsRow, rowRange, tone } from './TraceRows';
 
 interface TraceStackProps {
   track: Track;
@@ -20,6 +21,8 @@ interface TraceStackProps {
   delta: Float64Array | null;
   sectors: readonly number[];
   losses: readonly Loss[];
+  /** Null when none are marked. */
+  moments: Moments | null;
   part: Part | null;
   view: Part;
   cursor: Cursor;
@@ -123,6 +126,9 @@ export function TraceStack(props: TraceStackProps) {
       </div>
 
       <div className="traces__rows">
+        {props.moments !== null && (
+          <MomentsRow moments={props.moments} view={view} end={track.end} />
+        )}
         {delta !== null && <DeltaRow delta={delta} at={at} view={view} height={DELTA_HEIGHT} />}
         {shown.map(([row, range]) => (
           <ChannelRow

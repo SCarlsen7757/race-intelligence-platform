@@ -1,18 +1,25 @@
 import { useCallback, useMemo } from 'react';
 import { formatNumber } from '../format/format';
-import type { Part } from './comparison';
-import { drawHistogram, type HistogramDrawing } from './drawHistogram';
-import { binsFor, inOrder, insideOf, middleOf, sharesBetween, sharesOf } from './histogram';
-import { isCalculated, useReadings } from './SampledView';
-import type { Distribution, LapReading, TraceRow } from './simLaps';
+import { drawHistogram, histogramScale, type HistogramDrawing } from './drawHistogram';
+import {
+  binsFor,
+  inOrder,
+  insideOf,
+  middleOf,
+  sharesBetween,
+  sharesOf,
+  type Bins,
+} from './histogram';
+import { Marking } from './Marking';
+import { isCalculated, useMarks, useReadings } from './SampledView';
+import type { Distribution, IsMoment, LapReading, TraceRow } from './simLaps';
 import { colours, useCanvas } from './useCanvas';
 
-/** One row of one lap: the values in the chosen part, in order. */
-function valuesOf({ key }: TraceRow, reading: LapReading, part: Part | null): Float64Array {
+/** One row of one lap: the values of these samples, in order. */
+function valuesOf({ key }: TraceRow, reading: LapReading, isChosen: IsMoment): Float64Array {
   const values = reading.lines[key] ?? reading.steps[key] ?? [];
-  const isInside = insideOf(reading, part);
 
-  return inOrder(Float64Array.from(values).filter((_, at) => isInside(at)));
+  return inOrder(Float64Array.from(values).filter((_, at) => isChosen(at)));
 }
 
 /** A little over the highest bin, so that its top can be seen. */
@@ -22,18 +29,20 @@ function useHistograms({ rows, reader, limits }: Distribution) {
   const readings = useReadings(reader);
 
   return useMemo(() => {
-    const { lap, reference, part } = readings;
+    const { lap, reference, whyNone } = readings;
     const all = rows.map((row) => ({
       row,
-      lap: valuesOf(row, lap, part),
-      reference: reference && valuesOf(row, reference, part),
+      lap: valuesOf(row, lap, lap.isCounted),
+      reference: reference && valuesOf(row, reference, reference.isCounted),
     }));
     const bins = binsFor(
       rows[0]!,
       all.flatMap((each) => [each.lap, ...(each.reference === null ? [] : [each.reference])]),
     );
+    const isRecorded = (row: TraceRow, reading: LapReading | null) =>
+      reading !== null && valuesOf(row, reading, insideOf(reading, null)).length > 0;
     if (bins === null) {
-      return null;
+      return whyNone(rows.some((row) => isRecorded(row, lap) || isRecorded(row, reference)));
     }
 
     const share = (sorted: Float64Array | null) =>
@@ -50,12 +59,15 @@ function useHistograms({ rows, reader, limits }: Distribution) {
           : sharesBetween(sorted, limits).map((percent) => percent.toFixed(0));
 
     return {
+      bins,
+      scaleOf: (_: number, height: number) => histogramScale(height, bins),
       isCalculated: isCalculated(
         readings,
         rows.map(({ key }) => key),
       ),
       rows: all.map((each, i) => ({
         row: each.row,
+        missing: each.lap.length > 0 ? null : whyNone(isRecorded(each.row, lap)),
         lap: numbers(each.lap, each.row),
         reference: numbers(each.reference, each.row),
         drawing: { bins, ...shares[i]!, highest, ...(limits && { limits }) },
@@ -64,14 +76,35 @@ function useHistograms({ rows, reader, limits }: Distribution) {
   }, [readings, rows, limits]);
 }
 
+/** How much of the lap is marked, in every bin of every row. Null when nothing is. */
+function useMarkedShares({ rows, reader }: Distribution, bins: Bins | null) {
+  const { lap } = useReadings(reader);
+  const { marks } = useMarks();
+
+  return useMemo(
+    () =>
+      bins === null || marks === null
+        ? null
+        : rows.map((row) => {
+            const all = valuesOf(row, lap, lap.isCounted).length;
+            const chosen = valuesOf(row, lap, (at) => marks[at] === 1 && lap.isCounted(at));
+            return all === 0 ? null : sharesOf(chosen, bins, all);
+          }),
+    [rows, lap, marks, bins],
+  );
+}
+
+type Unmarked = Omit<HistogramDrawing, 'marked'>;
+
 /** How often each value came, on both laps. */
 export function Histogram({ distribution }: { distribution: Distribution }) {
   const found = useHistograms(distribution);
-  const { name, rows } = distribution;
-  if (found === null) {
+  const marked = useMarkedShares(distribution, typeof found === 'string' ? null : found.bins);
+  const { id, name, rows } = distribution;
+  if (typeof found === 'string') {
     return (
       <p className="pane__missing">
-        <b>{name}</b> Not recorded
+        <b>{name}</b> {found}
       </p>
     );
   }
@@ -83,11 +116,11 @@ export function Histogram({ distribution }: { distribution: Distribution }) {
         {found.isCalculated && <small> Calculated</small>}
       </h2>
       <div className="histogram__rows" data-many={rows.length > 1}>
-        {found.rows.map(({ row, lap, reference, drawing }) => (
+        {found.rows.map(({ row, missing, lap, reference, drawing }, i) => (
           <section key={row.key} aria-label={rows.length > 1 ? row.name : undefined}>
             <p>
               {rows.length > 1 && <span>{row.name.split(' ').at(-1)}</span>}
-              {lap.length === 0 ? <small>Not recorded</small> : <b>{lap.join('\u2002')}</b>}
+              {missing === null ? <b>{lap.join('\u2002')}</b> : <small>{missing}</small>}
               {reference.length > 0 && (
                 <small>
                   <span className="visually-hidden">Reference </span>
@@ -95,7 +128,19 @@ export function Histogram({ distribution }: { distribution: Distribution }) {
                 </small>
               )}
             </p>
-            <HistogramCanvas drawing={drawing} />
+            <div className="histogram__plot">
+              <HistogramCanvas drawing={drawing} marked={marked?.[i] ?? null} />
+              {missing === null && (
+                <Marking
+                  chart={id}
+                  index={i}
+                  name={rows.length > 1 ? row.name : name}
+                  x={{ name, unit: rows[0]!.unit }}
+                  bins={found.bins.count}
+                  scaleOf={found.scaleOf}
+                />
+              )}
+            </div>
           </section>
         ))}
       </div>
@@ -103,12 +148,12 @@ export function Histogram({ distribution }: { distribution: Distribution }) {
   );
 }
 
-function HistogramCanvas({ drawing }: { drawing: HistogramDrawing }) {
+function HistogramCanvas({ drawing, marked }: { drawing: Unmarked; marked: Float64Array | null }) {
   const canvas = useCanvas(
     useCallback(
       (g: CanvasRenderingContext2D, width: number, height: number) =>
-        drawHistogram(g, width, height, colours(g.canvas), drawing),
-      [drawing],
+        drawHistogram(g, width, height, colours(g.canvas), { ...drawing, marked }),
+      [drawing, marked],
     ),
   );
 

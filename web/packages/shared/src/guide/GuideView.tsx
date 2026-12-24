@@ -206,6 +206,40 @@ export function GuideView() {
             </>
           )}
 
+          {(sim.laps.distributions.charts.length > 0 || sim.laps.relations.charts.length > 0) && (
+            <>
+              <h3>Moments</h3>
+              <Terms>
+                <Term name="Drag in a chart">
+                  Marks the moments with those values: a range in a histogram, or a box in a scatter
+                  chart. Up to the edge of a chart, everything beyond it is marked too.
+                </Term>
+                <Term name="Bright">
+                  The marked moments of the lap, in every histogram and scatter chart. On the Laps
+                  tab they are bars above the traces, with how long they are together, and an edge
+                  along the track map.
+                </Term>
+                <Term name="Another lap">
+                  Shows the same values there, and not the same places on the lap.
+                </Term>
+                <Term name="Keys">
+                  The arrows move a place in the chart, with Shift they mark from it, and with Ctrl
+                  they go further. Escape, a click in a chart or Clear removes the marks.
+                </Term>
+                {sim.laps.conditions.length > 0 && (
+                  <Term name="When">
+                    Which moments count in the histograms and scatter charts, on both laps.
+                  </Term>
+                )}
+                {sim.laps.conditions.map(({ id, name, about }) => (
+                  <Term key={id} name={name}>
+                    {about}
+                  </Term>
+                ))}
+              </Terms>
+            </>
+          )}
+
           <h3>Mouse and keys</h3>
           <Terms>
             <Term name="Drag">
@@ -220,8 +254,8 @@ export function GuideView() {
             <Term name="Shift, left and right">Mark a part from the cursor.</Term>
           </Terms>
           <p>
-            Send the address in the browser to somebody, and they see the same laps and the same
-            part.
+            Send the address in the browser to somebody, and they see the same laps, the same part
+            and the same moments.
           </p>
         </section>
 

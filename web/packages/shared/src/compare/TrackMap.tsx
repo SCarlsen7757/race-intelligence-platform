@@ -4,6 +4,7 @@ import type { Loss } from '../lap/losses';
 import type { Part } from './comparison';
 import type { CornerPart } from './cornerTimes';
 import { useCursor, type Cursor } from './cursor';
+import type { Moments } from './moments';
 import { drawMapCursor, drawTrackMap, placedOn } from './drawTrackMap';
 import { lossStrengths } from './drawTrace';
 import type { LapTrace, MapColour, Outline } from './simLaps';
@@ -33,6 +34,8 @@ interface TrackMapProps {
   /** Null until it is known where they are. */
   corners: readonly CornerPart[] | null;
   losses: readonly Loss[];
+  /** Null when none are marked. */
+  moments: Moments | null;
   part: Part | null;
   cursor: Cursor;
   onPart: (part: Part) => void;
@@ -139,7 +142,7 @@ function Legend({ colour, lap }: { colour: MapColour; lap: LapTrace }) {
 type PlotProps = TrackMapProps & { outline: Outline; rows: MapColour | null };
 
 function Plot(props: PlotProps) {
-  const { track, outline, rows, lap, delta, corners, part, cursor } = props;
+  const { track, outline, rows, lap, delta, corners, moments, part, cursor } = props;
   const { laps } = useSim();
   const reach = Math.max(1, Math.round(REACH_METERS / track.metresPerStep));
 
@@ -165,6 +168,15 @@ function Plot(props: PlotProps) {
       .map(({ corner, part }) => ({ at: sharpestIn(outline, part, reach), text: String(corner) }));
   }, [rows, laps, lap, corners, outline, reach]);
 
+  const marked = useMemo(
+    () =>
+      (moments?.stretches ?? []).map(([from, to]): Part => {
+        const start = Math.min(track.end - 1, Math.floor(from * track.end));
+        return [start, Math.min(track.end, Math.max(start + 1, Math.ceil(to * track.end)))];
+      }),
+    [moments, track],
+  );
+
   const canvas = useCanvas(
     useCallback(
       (g: CanvasRenderingContext2D, width: number, height: number) =>
@@ -172,10 +184,11 @@ function Plot(props: PlotProps) {
           outline,
           strokes,
           numbers,
+          marked,
           part,
           reach,
         }),
-      [outline, strokes, numbers, part, reach],
+      [outline, strokes, numbers, marked, part, reach],
     ),
   );
   const pointer = usePointer(props);

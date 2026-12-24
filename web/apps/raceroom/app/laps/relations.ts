@@ -6,6 +6,7 @@ import type {
   TraceRow,
 } from '@race-intelligence/shared/compare/simLaps.ts';
 import { WHEELS } from '../telemetry/contracts';
+import { ACCELERATING, FULL_THROTTLE, PRESSED } from './conditions';
 import { column } from './panes';
 import {
   camber,
@@ -21,11 +22,6 @@ import {
   WHEEL_HEIGHT,
   type Quantity,
 } from './quantities';
-
-/** Percent of the pedal. Below this it is only resting under the foot. */
-const BRAKING = 5;
-const ACCELERATING = 50;
-const FULL_THROTTLE = 95;
 
 /** Halfway between the wheels at each end of the car. */
 const endHeight: Quantity = {
@@ -125,8 +121,8 @@ export function relationsOf(
       'scatter-slip-braking',
       'Slip when braking',
       'brake',
-      BRAKING,
-      `Only with more than ${BRAKING} % brake. Far below zero the wheel locks.`,
+      PRESSED,
+      `Only with more than ${PRESSED} % brake. Far below zero the wheel locks.`,
     ),
     slipWhile(
       'scatter-slip-accelerating',

@@ -7,6 +7,8 @@ export interface TrackMapDrawing {
   readonly outline: Outline;
   readonly strokes: readonly Stroke[];
   readonly numbers: readonly MapNumber[];
+  /** Where the marked moments are. */
+  readonly marked: readonly Part[];
   readonly part: Part | null;
   /** How many places to each side the direction of the track is measured over. */
   readonly reach: number;
@@ -18,6 +20,8 @@ const NUMBER_DISTANCE = 17;
 /** Numbers closer than this are over each other. */
 const BETWEEN_NUMBERS = 17;
 const MARKED = 19;
+/** Around the marked moments: wider than the widest colour, with some dark between them. */
+const EDGE = 16;
 const CURSOR = 11;
 
 export const placedOn = (outline: Outline, width: number, height: number) =>
@@ -29,7 +33,7 @@ export function drawTrackMap(
   width: number,
   height: number,
   colour: (name: string) => string,
-  { outline, strokes, numbers, part, reach }: TrackMapDrawing,
+  { outline, strokes, numbers, marked, part, reach }: TrackMapDrawing,
 ): void {
   const track = placedOn(outline, width, height);
   if (track === null) {
@@ -70,6 +74,19 @@ export function drawTrackMap(
     g.lineWidth = MARKED;
     g.strokeStyle = colour('--grid');
     g.stroke();
+  }
+
+  // An edge on both sides of the track, because the track itself is as light where it shows a high value.
+  for (const [width, name] of [
+    [EDGE, '--ink'],
+    [EDGE - 4, '--ground'],
+  ] as const) {
+    g.lineWidth = width;
+    g.strokeStyle = colour(name);
+    for (const stretch of marked) {
+      follow(stretch);
+      g.stroke();
+    }
   }
 
   follow([0, end]);

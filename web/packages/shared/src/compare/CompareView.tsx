@@ -22,6 +22,8 @@ import type { Track } from './track';
 import { TraceStack } from './TraceStack';
 import { TrackMap } from './TrackMap';
 import { useCircuit } from './useCircuit';
+import { MomentsLabel } from './MomentsLabel';
+import { useMoments } from './useMoments';
 import { useSettledCorners } from './useSettledCorners';
 import type { ComparedLaps } from './useComparedLaps';
 import { SetPicker } from './SetPicker';
@@ -79,6 +81,7 @@ export function CompareView({ session, compared, search, onSearch }: CompareView
 
   const circuit = useCircuit(sim.laps, track, session.sessionId);
   const corners = useSettledCorners(compared);
+  const found = useMoments(session.sessionId, lap?.number, search);
   const [cursor] = useState(() => new Cursor());
   const { delta, losses, sectors } = useDifference(sim.laps, track, trace ?? null, referenceTrace);
 
@@ -170,6 +173,7 @@ export function CompareView({ session, compared, search, onSearch }: CompareView
         sampled={delta === null ? null : disagreement(official, delta)}
         onSearch={onSearch}
       >
+        <MomentsLabel marked={found} onSearch={onSearch} />
         <SetPicker laps={sim.laps} set={set} onSet={(traces) => onSearch({ traces })} />
       </ComparedPicker>
 
@@ -197,6 +201,7 @@ export function CompareView({ session, compared, search, onSearch }: CompareView
               delta={delta}
               sectors={sectors}
               losses={losses}
+              moments={found.moments}
               part={part}
               view={view}
               cursor={cursor}
@@ -253,6 +258,7 @@ export function CompareView({ session, compared, search, onSearch }: CompareView
           delta={delta}
           corners={corners}
           losses={losses}
+          moments={found.moments}
           part={part}
           cursor={cursor}
           onPart={setDraft}

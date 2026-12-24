@@ -20,7 +20,7 @@ describe('one value against another', () => {
     };
     const points = (id: string) => {
       const { reader, plots, when } = relation(id);
-      return pointsOf(reader.read(columns, 3), plots[0]!, null, when);
+      return pointsOf(reader.read(columns, 3), plots[0]!, () => true, when);
     };
 
     expect(points('slip-braking').x[0]).toBeCloseTo(180);
