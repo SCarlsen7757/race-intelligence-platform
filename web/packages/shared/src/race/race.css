@@ -239,12 +239,16 @@
   flex: 1;
   align-items: center;
   gap: 2cqh 14px;
+  min-height: 0;
   margin: 0;
 }
 
+/* All of them are to be seen at once, so many of them are smaller than one. */
 .board--warnings li {
+  --warning: max(var(--small), var(--board-warning) * var(--fit, 1));
+
   padding: 0.1em 0.4em;
-  font-size: var(--board-warning);
+  font-size: var(--warning);
   font-stretch: 78%;
 }
 
@@ -265,11 +269,6 @@
 
   height: auto;
   container-type: inline-size;
-}
-
-/* Two beside each other, so that a phone shows the whole board at once. */
-.layout[data-stacked='true'] > :has(.board:not(.board--warnings)) {
-  flex: 1 1 40%;
 }
 
 /* On the right, away from what changes the tabs. */

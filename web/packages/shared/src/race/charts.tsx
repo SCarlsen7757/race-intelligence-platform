@@ -17,7 +17,7 @@ import { TimingTable } from './TimingTable';
 const onlyInRace = ({ isRace }: RaceSession) => (isRace ? null : 'Only in a race');
 
 /** One figure by itself. */
-export const BOARD = { subject: 'Pit board', least: { width: 150, height: 110 } };
+export const BOARD = { subject: 'Pit board', least: { width: 150, height: 140 } };
 
 /** The live charts that every simulator has. */
 export const RACE_CHARTS: readonly Chart<RaceSession>[] = [
@@ -83,7 +83,7 @@ export const RACE_CHARTS: readonly Chart<RaceSession>[] = [
     id: 'board-warnings',
     name: 'Flags and warnings',
     subject: 'Pit board',
-    least: { width: 220, height: 70 },
+    least: { width: 220, height: 90 },
     about: 'Yellow sectors and everything else that is out of the ordinary, in large letters.',
     Terms: BoardTerms,
     Component: BoardWarnings,

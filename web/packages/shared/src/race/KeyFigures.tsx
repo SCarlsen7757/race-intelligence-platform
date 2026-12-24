@@ -1,4 +1,6 @@
 import { formatLapTime, formatSigned, NOT_REPORTED } from '../format/format';
+import { BEST_TOLERANCE_MS } from '../format/sectors';
+import type { TowerRow } from '../live/contracts';
 import { useSim } from '../sim/sim';
 import { formatPitWindow } from '../tower/PitWindowBanner';
 import { Figure } from './Figure';
@@ -94,18 +96,32 @@ export function BestLap() {
   return <Figure name="Best lap">{formatLapTime(useRaceSession().driver?.row.bestLapMs)}</Figure>;
 }
 
+/** A lap that did not count is not the best one, however fast it was. */
+function againstBest({ bestLapMs: best, previousLapMs: last, previousLapValid }: TowerRow) {
+  if (last == null || last < 0) {
+    return null;
+  }
+  if (previousLapValid === false) {
+    return 'not valid';
+  }
+  if (best == null || best < 0) {
+    return null;
+  }
+
+  const behind = last - best;
+  return Math.abs(behind) <= BEST_TOLERANCE_MS
+    ? 'the best one'
+    : behind > 0
+      ? `${formatSigned(behind / 1000, 3)} s on the best`
+      : null;
+}
+
 export function LastLap() {
-  const { bestLapMs: best, previousLapMs: last } = useRaceSession().driver?.row ?? {};
-  const behind = best == null || last == null || last < 0 || best < 0 ? null : last - best;
+  const { row } = useRaceSession().driver ?? {};
+  const last = row?.previousLapMs;
 
   return (
-    <Figure
-      name="Last lap"
-      detail={
-        behind !== null &&
-        (behind <= 0 ? 'the best one' : `${formatSigned(behind / 1000, 3)} s on the best`)
-      }
-    >
+    <Figure name="Last lap" detail={row && againstBest(row)}>
       {formatLapTime(last)}
     </Figure>
   );

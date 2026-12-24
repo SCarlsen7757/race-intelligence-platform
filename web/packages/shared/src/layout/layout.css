@@ -269,6 +269,11 @@
   padding: 0;
 }
 
+/* Two beside each other, also when one of them has nothing to show, so that the others stay in place. */
+.layout[data-stacked='true'] > .pane__chart[data-narrow='true'] {
+  flex: 1 1 40%;
+}
+
 .layout__switch {
   display: grid;
   grid-auto-columns: 1fr;

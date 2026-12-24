@@ -2,6 +2,7 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Chart } from '../layout/catalogue';
 import type { LiveConnection } from '../live/connection';
+import type { TowerRow } from '../live/contracts';
 import { LiveStore } from '../live/store';
 import { LiveContext } from '../live/useLive';
 import { SimContext } from '../sim/sim';
@@ -42,19 +43,21 @@ function show(
     selected = 'Ben Blue',
     stale = false,
     flags = [],
+    row = {},
   }: {
     isRace?: boolean;
     telemetry?: boolean;
     selected?: string;
     stale?: boolean;
     flags?: RaceState['flags'];
+    row?: Partial<TowerRow>;
   } = {},
 ) {
   const { container } = render(
     <SimContext value={testSim()}>
       <LiveContext value={{ store: new LiveStore(), connection: {} as LiveConnection }}>
         <RaceSessionProvider
-          rows={rows}
+          rows={rows.map((it) => ({ ...it, ...row }))}
           race={{ ...race, flags }}
           state={null}
           end={isRace ? { laps: 10 } : null}
@@ -131,6 +134,16 @@ describe('the pit board', () => {
     expect(board('board-behind')).toMatch(/^Car behind\d+\.\dCleo Cole/);
     expect(board('board-laps-left')).toMatch(/^Laps left\d+of 10$/);
     expect(board('board-last-lap')).toBe('Last lap1:08.500+0.500 s on the best');
+  });
+
+  it('does not call a lap the best one when it did not count', () => {
+    const last = (row: Partial<TowerRow>) => board('board-last-lap', { row });
+
+    expect(last({ previousLapMs: 67_000, previousLapValid: false })).toBe(
+      'Last lap1:07.000not valid',
+    );
+    expect(last({ previousLapMs: 67_000 })).toBe('Last lap1:07.000');
+    expect(last({ previousLapMs: 68_000 })).toBe('Last lap1:08.000the best one');
   });
 
   it('says what only a race has', () => {
