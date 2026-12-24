@@ -29,6 +29,11 @@ const rows = updates.at(-1)!.snapshot.drivers.map((row) => ({
   bestLapMs: 68_000,
 }));
 
+const connection = {
+  subscribeLapHistory: () => undefined,
+  unsubscribeLapHistory: () => undefined,
+} as unknown as LiveConnection;
+
 function Alone({ chart }: { chart: Chart<RaceSession> }) {
   const session = useRaceSession();
   const reason = chart.missing?.(session) ?? null;
@@ -55,7 +60,7 @@ function show(
 ) {
   const { container } = render(
     <SimContext value={testSim()}>
-      <LiveContext value={{ store: new LiveStore(), connection: {} as LiveConnection }}>
+      <LiveContext value={{ store: new LiveStore(), connection }}>
         <RaceSessionProvider
           rows={rows.map((it) => ({ ...it, ...row }))}
           race={{ ...race, flags }}

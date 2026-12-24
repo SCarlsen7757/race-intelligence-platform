@@ -52,4 +52,33 @@ export const LIVE_TABS: readonly ReadyTab[] = [
       ],
     },
   },
+  {
+    id: 'progress',
+    name: 'Progress',
+    pane: {
+      split: 'row',
+      parts: [
+        {
+          size: 0.62,
+          pane: {
+            split: 'column',
+            parts: [
+              { size: 0.58, pane: { chart: 'positions' } },
+              { size: 0.42, pane: { chart: 'lap-times' } },
+            ],
+          },
+        },
+        {
+          size: 0.38,
+          pane: {
+            split: 'column',
+            parts: [
+              { size: 0.5, pane: { chart: 'happenings' } },
+              { size: 0.5, pane: { chart: 'best-sectors' } },
+            ],
+          },
+        },
+      ],
+    },
+  },
 ];

@@ -91,3 +91,27 @@ export function closing(race: RaceState, driverKey: string, otherKey: string): n
     Math.abs(gapAt(driver, other, race.at - pace)) - Math.abs(gapAt(driver, other, race.at)),
   );
 }
+
+/**
+ * The lap on which two cars are level, if they keep coming closer like on the driver's last lap.
+ *
+ * Null when they do not, or not before the end. The gap is measured like {@link closing} is, because
+ * the simulator's can be to a lapped car in between.
+ */
+export function levelOn(
+  race: RaceState,
+  driverKey: string,
+  otherKey: string,
+  lapsToGo: number | null,
+): number | null {
+  const closer = closing(race, driverKey, otherKey);
+  const laps = race.cars.find(({ row }) => row.driverKey === driverKey)?.laps ?? null;
+  if (closer === null || closer <= 0 || laps === null || lapsToGo === null) {
+    return null;
+  }
+
+  // Both have been seen, or it would not be known how much closer they have come.
+  const gap = gapAt(race.logs.get(driverKey)!, race.logs.get(otherKey)!, race.at);
+  const more = Math.abs(gap) / closer;
+  return more >= lapsToGo ? null : Math.floor(laps + more) + 1;
+}

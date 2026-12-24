@@ -4,7 +4,7 @@ import { labelAt, PIT_LABELS, spreadLabels, TRACK_LABELS } from './labels';
 import { lapsToGo, raceEnd } from './lapsToGo';
 import { carClasses, shortNames } from './names';
 import type { RaceCar } from './RaceTracker';
-import { closing, standings } from './standings';
+import { closing, levelOn, standings } from './standings';
 
 const row = (driverKey: string, more: Partial<TowerRow> = {}): TowerRow => ({
   driverKey,
@@ -109,6 +109,7 @@ describe('closing in', () => {
     byTime: true,
     flags: [],
     stops: [],
+    story: { laps: new Map(), happenings: [], sectors: new Map(), names: new Map() },
     logs: new Map([
       ['a', log(60, 0)],
       ['b', log(59, 10)],
@@ -126,6 +127,14 @@ describe('closing in', () => {
   it('is how much of the gap has gone in a lap', () => {
     expect(closing(race(null), 'a', 'b')).toBeCloseTo(1, 1);
     expect(closing(race(5), 'a', 'b')).toBeCloseTo(1, 1);
+  });
+
+  it('says on which lap they are level', () => {
+    // 6.8 seconds apart after 8.3 laps, and 1.02 closer every lap: level after 14.99.
+    expect(levelOn(race(null), 'a', 'b', 20)).toBe(15);
+    expect(levelOn(race(null), 'a', 'b', 5)).toBeNull();
+    expect(levelOn(race(null), 'a', 'b', null)).toBeNull();
+    expect(levelOn(race(9), 'a', 'b', 20)).toBeNull();
   });
 
   it('is unknown when one of them was in the pits on that lap', () => {
