@@ -17,12 +17,11 @@ const ROOM = 0.06;
 
 export function rangeOf(
   lines: readonly TrendLine[],
-  count: number,
   { least, with: always = [], within = [-Infinity, Infinity] }: Scale,
   others: readonly (number | null | undefined)[] = [],
 ): readonly [number, number] {
   const ends = lines.flatMap(
-    ({ values }) => extent([values], 0, Math.min(count, values.length) - 1) ?? [],
+    ({ values, count = values.length }) => extent([values], 0, count - 1) ?? [],
   );
   const all = [...ends, ...always, ...others.filter((value) => value != null)];
   const [low, high] = [Math.min(...all), Math.max(...all)];

@@ -6,6 +6,8 @@ export interface TrendLine {
   readonly laps: ArrayLike<number>;
   /** NaN leaves a hole. */
   readonly values: ArrayLike<number>;
+  /** How many there are, when the lists are longer. */
+  readonly count?: number;
 }
 
 /** A value over the laps. */
@@ -13,8 +15,6 @@ export interface TrendDrawing {
   readonly line: TrendLine;
   /** Drawn as an area behind the line, from the first to the second. */
   readonly spread?: readonly [TrendLine, TrendLine];
-  /** How many of the values there are, when the lists are longer. */
-  readonly count?: number;
   readonly view: readonly [from: number, to: number];
   readonly range: readonly [low: number, high: number];
   /** Where the value should be. */
@@ -40,18 +40,7 @@ export function drawTrend(
   width: number,
   height: number,
   colour: (name: string) => string,
-  {
-    line,
-    spread,
-    count,
-    view,
-    range,
-    band,
-    stops,
-    expected,
-    label = String,
-    named = false,
-  }: TrendDrawing,
+  { line, spread, view, range, band, stops, expected, label = String, named = false }: TrendDrawing,
 ): void {
   const [from, to] = view;
   const [low, high] = range;
@@ -59,7 +48,7 @@ export function drawTrend(
   const x = (lap: number) => ((lap - from) / (to - from)) * width;
   const y = (value: number) =>
     PADDING + (1 - (value - low) / (high - low)) * (bottom - 2 * PADDING);
-  const length = ({ values }: TrendLine) => Math.min(count ?? Infinity, values.length);
+  const length = ({ values, count }: TrendLine) => count ?? values.length;
 
   if (band != null) {
     g.fillStyle = colour('--surface');

@@ -4,22 +4,29 @@ import type { TrendDrawing } from '@race-intelligence/shared/race/drawTrend.ts';
 import { useRaceSession } from '@race-intelligence/shared/race/session.ts';
 import { TrendCanvas } from '@race-intelligence/shared/race/TrendCanvas.tsx';
 import { useCar, useLapSummaries } from '../telemetry/hooks';
-import { isKnown, lastChange, type CarChannel, type CarSamples } from './CarHistory';
+import { isKnown, lastChange, ofLaps, type CarChannel, type CarSamples } from './CarHistory';
 import { DAMAGE_PARTS, toCondition } from './damage';
 import { modelFrom } from './fuel';
 import { expect, finishLap, rangeOf, type Scale } from './trends';
 import { Missing } from './WheelTrends';
 
 /** The channel over the laps so far, with the stops. */
-function trendOf(samples: CarSamples, name: CarChannel, scale: Scale): TrendDrawing {
-  const line = { laps: samples.laps, values: samples.channels[name] };
+function trendOf(
+  samples: CarSamples,
+  name: CarChannel,
+  scale: Scale,
+  perLap?: 'highest' | 'average',
+): TrendDrawing {
+  const line =
+    perLap === undefined
+      ? { laps: samples.laps, values: samples.channels[name], count: samples.count }
+      : ofLaps(samples, samples.channels[name], perLap);
   const from = samples.laps[0]!;
 
   return {
     line,
-    count: samples.count,
     view: [from, Math.max(from + 1, samples.laps[samples.count - 1]!)],
-    range: rangeOf([line], samples.count, scale),
+    range: rangeOf([line], scale),
     stops: samples.services.map((at) => samples.laps[at]!),
     ...(scale.label && { label: scale.label }),
   };
@@ -122,7 +129,7 @@ export function Engine() {
     () =>
       ENGINE.filter(({ channel }) => isKnown(samples, channel)).map((row) => ({
         ...row,
-        drawing: trendOf(samples, row.channel, row.scale),
+        drawing: trendOf(samples, row.channel, row.scale, row.perLap),
       })),
     [samples],
   );

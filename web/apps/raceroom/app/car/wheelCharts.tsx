@@ -15,6 +15,7 @@ import type { WheelChart } from './WheelTrends';
 const line = (samples: CarSamples, name: CarChannel): TrendLine => ({
   laps: samples.laps,
   values: samples.channels[name],
+  count: samples.count,
 });
 
 const latest = (samples: CarSamples, name: CarChannel) =>

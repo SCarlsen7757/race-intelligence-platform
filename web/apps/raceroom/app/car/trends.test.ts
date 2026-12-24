@@ -38,19 +38,23 @@ it('the race ends on a whole lap, also when the car has moved a little since the
 
 describe('the scale', () => {
   it('does not make noise look like news', () => {
-    const [low, high] = rangeOf([line(180, 180.2)], 2, { least: 10 });
+    const [low, high] = rangeOf([line(180, 180.2)], { least: 10 });
     check(high - low).toBeCloseTo(10);
     check((high + low) / 2).toBeCloseTo(180.1);
   });
 
   it('stays inside what is possible, and still has room', () => {
-    const [low, high] = rangeOf([line(0.98, 1)], 2, { least: 0.1, within: [0, 1] });
+    const [low, high] = rangeOf([line(0.98, 1)], { least: 0.1, within: [0, 1] });
     check(high).toBe(1);
     check(low).toBeCloseTo(0.9);
   });
 
   it('has room for the others, and only reads as far as there are samples', () => {
-    const [low, high] = rangeOf([line(50, 60, 900)], 2, { least: 10 }, [70, null, 95]);
+    const [low, high] = rangeOf([{ ...line(50, 60, 900), count: 2 }], { least: 10 }, [
+      70,
+      null,
+      95,
+    ]);
     check(low).toBeLessThan(50);
     check(high).toBeGreaterThan(95);
     check(high).toBeLessThan(100);

@@ -57,7 +57,6 @@ export function WheelTrends({ chart }: { chart: WheelChart }) {
 
     const range = rangeOf(
       known.flatMap(({ line, spread }) => [line, ...(spread ?? [])]),
-      samples.count,
       chart.scale,
       known.flatMap(({ window, expected }) => [window?.cold, window?.hot, expected?.value]),
     );
@@ -76,7 +75,6 @@ export function WheelTrends({ chart }: { chart: WheelChart }) {
           drawing: {
             line: wheel.line,
             ...(wheel.spread && { spread: wheel.spread }),
-            count: samples.count,
             view,
             range,
             band: bandOf(wheel.window),
