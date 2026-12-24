@@ -124,7 +124,7 @@ describe('the colours of the channels', () => {
   const read = (path: string) => readFileSync(resolve(__dirname, path), 'utf8');
   const colour = (stylesheet: string, name: string) =>
     new RegExp(`--${name}: (#\\w{6});`).exec(stylesheet)![1]!;
-  const own = read('../styles.css');
+  const own = read('../channels.css');
   const shared = read('../../../../packages/shared/src/ui/tokens.css');
 
   it.each(['brake', 'throttle'])('stand out from the background: %s', (name) => {

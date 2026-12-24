@@ -7,7 +7,7 @@ body {
   background: var(--ground);
   color: var(--ink);
   font:
-    15px/1.35 'Archivo Variable',
+    var(--normal) / 1.35 'Archivo Variable',
     sans-serif;
   /* Numbers change in place, so every digit is as wide as the next. */
   font-variant-numeric: tabular-nums lining-nums;
@@ -18,14 +18,84 @@ body {
   outline-offset: 2px;
 }
 
+/*
+ * What every heading, table and field looks like. A page's own rules only say how it differs, and always
+ * win over these.
+ */
+:where(h1, h2, h3) {
+  margin: 0 0 4px;
+  font-size: var(--title);
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+:where(button) {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-stretch: inherit;
+  cursor: pointer;
+}
+
+:where(input:not([type='checkbox']), select) {
+  min-height: var(--control);
+  padding: 5px 8px;
+  border: 1px solid var(--muted);
+  border-radius: 0;
+  background: var(--ground);
+  color: inherit;
+  font: inherit;
+}
+
+/* Any smaller, and a phone zooms in on the field. */
+@media (width < 760px) {
+  :where(input, select) {
+    font-size: var(--title);
+  }
+}
+
+:where(table:not(.page--legacy *)) {
+  width: 100%;
+  border-collapse: collapse;
+  font-stretch: var(--condensed);
+  line-height: 1.25;
+}
+
+:where(table:not(.page--legacy *) :is(th, td)) {
+  height: var(--row);
+  padding: 0 8px;
+  text-align: right;
+  font-weight: inherit;
+  white-space: nowrap;
+}
+
+:where(table:not(.page--legacy *) thead th) {
+  color: var(--muted);
+}
+
+:where(table:not(.page--legacy *) tbody tr) {
+  border-top: 1px solid var(--grid);
+}
+
+/* Selected means inverted. The colours of the data are for a dark ground, so they go. */
+tbody tr[data-selected='true'] {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+tbody tr[data-selected='true'] :is(.lost, .won, .best) {
+  color: inherit;
+}
+
 .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 34px;
+  min-height: var(--control);
   padding: 5px 13px;
   border: 1px solid var(--muted);
-  border-radius: 0;
   background: none;
   color: inherit;
   font: inherit;
@@ -45,6 +115,19 @@ body {
 .button:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+/* Always with a sign or a word. */
+.lost {
+  color: var(--lost);
+}
+
+.won {
+  color: var(--won);
+}
+
+.best {
+  color: var(--best);
 }
 
 /* Present for a screen reader, absent on screen. */

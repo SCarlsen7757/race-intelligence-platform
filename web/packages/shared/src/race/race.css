@@ -12,12 +12,6 @@
   opacity: 0.45;
 }
 
-.race h2 {
-  margin: 0 0 4px;
-  font-size: 16px;
-  font-weight: 650;
-}
-
 .race__state {
   margin: 0;
   color: var(--muted);
@@ -71,28 +65,9 @@
 
 /* Timing */
 
-.timing,
-.laps-driven table {
-  width: 100%;
-  border-collapse: collapse;
-  font-stretch: var(--condensed);
-  line-height: 1.25;
-}
-
-:is(.timing, .laps-driven) :is(th, td) {
-  height: 29px;
-  padding: 0 7px;
-  text-align: right;
-  font-weight: inherit;
-  white-space: nowrap;
-}
-
-:is(.timing, .laps-driven) thead th {
-  color: var(--muted);
-}
-
-:is(.timing, .laps-driven) tbody tr {
-  border-top: 1px solid var(--grid);
+/* Nine columns, and a name should still fit. */
+.timing :is(th, td) {
+  padding: 0 6px;
 }
 
 .timing .timing__text {
@@ -111,17 +86,11 @@
   cursor: pointer;
 }
 
-.timing tbody tr:hover {
+.timing tbody tr:hover:not([data-selected='true']) {
   background: var(--surface);
 }
 
 .timing button {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-stretch: inherit;
   cursor: inherit;
 }
 
@@ -134,16 +103,15 @@
 }
 
 .timing [data-near='true'] td:first-child {
-  box-shadow: inset 4px 0 var(--ink);
+  position: relative;
 }
 
-.timing [data-selected='true'] :is(th, td) {
+.timing [data-near='true'] td:first-child::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
   background: var(--ink);
-  color: var(--ground);
-}
-
-.timing [data-selected='true'] .best {
-  color: inherit;
 }
 
 /* The colours are for a dark ground. */
@@ -180,7 +148,7 @@
 .figure b {
   display: block;
   margin: 3px 0;
-  font-size: 46px;
+  font-size: var(--figure);
   font-stretch: 78%;
   font-weight: 700;
   line-height: 1;
@@ -188,7 +156,7 @@
 }
 
 .figure b small {
-  font-size: 18px;
+  font-size: var(--section);
   font-weight: 500;
 }
 
@@ -196,7 +164,7 @@
   display: block;
   overflow: hidden;
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--small);
   font-stretch: 86%;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -231,13 +199,6 @@
 
 .doom__stop input {
   width: 76px;
-  min-height: 34px;
-  padding: 4px 6px;
-  border: 1px solid var(--muted);
-  border-radius: 0;
-  background: var(--ground);
-  color: inherit;
-  font: inherit;
   text-align: right;
 }
 
@@ -445,11 +406,7 @@
   text-align: left;
 }
 
-.laps-driven :is(th, td) {
-  height: 25px;
-}
-
-/* Dots under each other, so a stint that gets slower leans to the right. */
+/* Marks under each other, so a stint that gets slower leans to the right. */
 .laps-driven .laps-driven__pace {
   width: 120px;
   padding: 0 14px 0 24px;
@@ -459,7 +416,7 @@
 .laps-driven__pace span {
   position: relative;
   display: block;
-  height: 25px;
+  height: var(--row);
   border-left: 1px solid var(--rule);
 }
 
@@ -469,7 +426,6 @@
   width: 8px;
   height: 8px;
   margin: -4px;
-  border-radius: 50%;
   background: var(--ink);
 }
 
@@ -537,16 +493,11 @@
     gap: 10px;
   }
 
-  .figure b {
-    font-size: 34px;
-  }
-
   .race__timing {
     overflow-x: auto;
   }
 
   .timing :is(th, td) {
-    height: 40px;
     padding: 0 5px;
   }
 

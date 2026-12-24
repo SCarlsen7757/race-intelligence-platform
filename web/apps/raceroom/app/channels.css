@@ -1,0 +1,5 @@
+/* The colours of RaceRoom's channels. Each is only used in the channel's own row. */
+:root {
+  --brake: #e5405a;
+  --throttle: #4cc38a;
+}
