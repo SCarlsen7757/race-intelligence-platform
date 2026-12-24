@@ -471,6 +471,10 @@
   font-size: 15px;
 }
 
+.doom__circle[data-small='true'] .doom__label .doom__alone {
+  font-size: 11px;
+}
+
 .doom__label[data-kind='same'] rect {
   fill: currentcolor;
 }

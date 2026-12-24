@@ -15,6 +15,7 @@ internal sealed class DriverView
     private readonly SampleTimes _times;
     private bool _windowsReported;
     private int _laps;
+    private double _sampledAt = -1;
 
     public DriverView(SimulationOptions simulation, Race of, int slot, Guid sessionId, DateTimeOffset start)
     {
@@ -22,7 +23,7 @@ internal sealed class DriverView
         _race = of;
         _me = of.Cars[slot];
         _telemetry = new CarTelemetry(of, _me);
-        _times = new SampleTimes(new Draw(simulation.Seed), slot);
+        _times = new SampleTimes(of.Draw, slot);
         Session = Describe(simulation, _me, sessionId, start);
     }
 
@@ -57,7 +58,7 @@ internal sealed class DriverView
             return null;
         }
 
-        var time = _times.Take();
+        var time = _sampledAt = _times.Take();
         var windows = _windowsReported ? null : _telemetry.Windows;
         _windowsReported = true;
         return new RaceRoomReading(_telemetry.ToSample(
@@ -67,10 +68,13 @@ internal sealed class DriverView
         };
     }
 
-    /// <summary>A lap that was completed since the last time that this was asked.</summary>
+    /// <summary>
+    /// A lap that was completed since the last time that this was asked. As in the connector it comes after
+    /// the first sample of the new lap.
+    /// </summary>
     public LapInfo? NextLap()
     {
-        if (_me.CompletedLaps == _laps)
+        if (_me.CompletedLaps == _laps || _sampledAt < _me.LapStartedAt)
         {
             return null;
         }

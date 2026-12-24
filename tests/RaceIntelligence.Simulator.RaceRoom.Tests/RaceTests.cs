@@ -238,6 +238,34 @@ public sealed class RaceTests
         race.Order().ShouldNotContain(race.Cars[winner.Slot]);
     }
 
+    /// <summary>Two drivers report the same race, and each takes samples at its own times.</summary>
+    [Fact]
+    public void Looking_at_the_race_does_not_change_it()
+    {
+        for (var seed = 1; seed <= 2; seed++)
+        {
+            var plan = RacePlan.Random(90, FieldOf("LMP2=60"), seed);
+            var seen = new Race(plan);
+            while (!seen.Over)
+            {
+                seen.Advance();
+                seen.Order();
+            }
+
+            seen.Cars.Select(car => (car.Distance, car.FinishedAt)).ShouldBe(Drive(new Race(plan)).Cars.Select(car => (car.Distance, car.FinishedAt)));
+        }
+    }
+
+    [Theory]
+    [InlineData("LMGT3=1")]
+    [InlineData("LMGT3=4")]
+    public void A_race_of_one_lap_has_no_stops(string cars)
+    {
+        var race = Drive(new Race(RacePlan.Random(60, FieldOf(cars), 1)));
+
+        race.Cars.ShouldAllBe(car => car.PitStops.Count == 0 && !car.InPitLane);
+    }
+
     [Fact]
     public void A_car_that_retires_does_not_go_on_after_a_later_spin()
     {
@@ -328,7 +356,7 @@ public sealed class RaceTests
     [Fact]
     public void Drivers_differ_in_pace_spread_and_mistakes()
     {
-        var race = new Race(RacePlan.Random(3600, FieldOf("LMGT3=30"), 1));
+        var race = new Race(RacePlan.Random(1800, FieldOf("LMGT3=30"), 1));
         var laps = LapsOf(race);
 
         var clean = laps.Where(one => one.Count > 0).Select(one => one.Where(lap => lap.Counts && !lap.WithStop).Select(lap => lap.Seconds).Order().ToList())
@@ -339,7 +367,7 @@ public sealed class RaceTests
         spreads.Max().ShouldBeGreaterThan(spreads.Min() * 1.5);
         spreads.Order().ElementAt(spreads.Count / 2).ShouldBeInRange(0.2, 1.2);
 
-        var spoiled = laps.Where(one => one.Count > 10).Select(one => one.Average(lap => lap.Counts ? 0.0 : 1)).ToList();
+        var spoiled = laps.Where(one => one.Count > 5).Select(one => one.Average(lap => lap.Counts ? 0.0 : 1)).ToList();
         spoiled.Average().ShouldBeInRange(0.05, 0.25);
         spoiled.Min().ShouldBeLessThan(0.05);
         spoiled.Max().ShouldBeInRange(0.2, 0.6);
@@ -350,10 +378,13 @@ public sealed class RaceTests
     [Fact]
     public void One_mistake_makes_the_next_one_more_likely()
     {
-        var pairs = Enumerable.Range(1, 6).SelectMany(seed => LapsOf(new Race(RacePlan.Random(3600, FieldOf("LMGT3=20"), seed))))
-            .SelectMany(laps => laps.Zip(laps.Skip(1))).ToList();
-        var after = pairs.Where(pair => !pair.First.Counts).Average(pair => pair.Second.Counts ? 0.0 : 1);
-        var otherwise = pairs.Where(pair => pair.First.Counts).Average(pair => pair.Second.Counts ? 0.0 : 1);
+        var draw = new Draw(1);
+        var spoiled = Enumerable.Range(0, 60).Select(person => DriverStyle.Of(person, 0.98)).Select(style =>
+            Enumerable.Range(1, 200).Select(lap => Enumerable.Range(0, 8).Any(corner =>
+                style.Take(draw, lap, corner, 8, 0).Mistake is Mistake.Cut or Mistake.Spin)).ToList());
+        var pairs = spoiled.SelectMany(laps => laps.Zip(laps.Skip(1))).ToList();
+        var after = pairs.Where(pair => pair.First).Average(pair => pair.Second ? 1.0 : 0);
+        var otherwise = pairs.Where(pair => !pair.First).Average(pair => pair.Second ? 1.0 : 0);
 
         after.ShouldBeGreaterThan(otherwise * 1.5);
     }

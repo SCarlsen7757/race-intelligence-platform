@@ -161,6 +161,8 @@ internal sealed class Race
     /// <summary>How long the race lasts, before the last lap is finished.</summary>
     public double Seconds => _plan.Seconds;
 
+    public Draw Draw => _plan.Draw;
+
     public IReadOnlyList<RaceCar> Cars { get; }
 
     /// <summary>Seconds since the start.</summary>
@@ -199,9 +201,6 @@ internal sealed class Race
         var order = Everyone();
         return Array.Exists(order, IsGone) ? Array.FindAll(order, car => car == viewer || !IsGone(car)) : order;
     }
-
-    /// <summary>Also when it is not connected, because it still is in front.</summary>
-    private RaceCar Leader() => Everyone()[0];
 
     private RaceCar[] Everyone() => _order ??=
     [
@@ -360,19 +359,25 @@ internal sealed class Race
         car.Fuel = Math.Max(0, car.Fuel - car.Ideal.LitresPerLap * speed * Step / _circuit.Length);
         if (speed > 0 && (before >= 0 || car.Distance >= 0))
         {
-            Cross(car, before, Circuit.SectorTwo, () => car.Splits[0] = SinceLine(car, before, Circuit.SectorTwo));
-            Cross(car, before, Circuit.SectorThree, () => car.Splits[1] = SinceLine(car, before, Circuit.SectorThree));
-            Cross(car, before, 0, () => FinishLap(car, before));
+            if (Crossed(car, before, Circuit.SectorTwo))
+            {
+                car.Splits[0] = SinceLine(car, before, Circuit.SectorTwo);
+            }
+
+            if (Crossed(car, before, Circuit.SectorThree))
+            {
+                car.Splits[1] = SinceLine(car, before, Circuit.SectorThree);
+            }
+
+            if (Crossed(car, before, 0))
+            {
+                FinishLap(car, before);
+            }
         }
     }
 
-    private void Cross(RaceCar car, double before, double place, Action crossed)
-    {
-        if (Math.Floor(car.Distance / _circuit.Length - place) > Math.Floor(before / _circuit.Length - place))
-        {
-            crossed();
-        }
-    }
+    private bool Crossed(RaceCar car, double before, double place) =>
+        Math.Floor(car.Distance / _circuit.Length - place) > Math.Floor(before / _circuit.Length - place);
 
     private TimeSpan SinceLine(RaceCar car, double before, double place) => TimeSpan.FromSeconds(MomentAt(car, before, place) - car.LapStartedAt);
 
@@ -407,7 +412,8 @@ internal sealed class Race
         car.LapStartedAt = at;
         car.CompletedLaps++;
         car.LapsSinceStop++;
-        Flagged |= at >= Seconds && Leader() == car;
+        // The leader is the first of those still driving to complete this many laps.
+        Flagged |= at >= Seconds && Cars.All(other => other == car || other.Retired || other.CompletedLaps < car.CompletedLaps);
         if (Flagged)
         {
             car.FinishedAt = at;
@@ -420,6 +426,7 @@ internal sealed class Race
         var speed = car.Ideal.LimitAt(car.Distance + ahead) * car.Factor;
         if (car.FinishedAt is not null)
         {
+            car.PitLane = PitLaneState.OnTrack;
             return speed * 0.7;
         }
 

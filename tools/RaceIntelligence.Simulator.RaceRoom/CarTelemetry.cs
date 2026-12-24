@@ -141,6 +141,8 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
     public RaceRoomTelemetrySample ToSample(Guid sessionId, DateTimeOffset at, double gameTime, double ago = 0)
     {
         var speed = car.Speed;
+        // The race may have crossed the line just after this sample.
+        var before = car.CompletedLaps > 0 && race.Time - ago < car.LapStartedAt;
         var point = Circuit.Instance.PointAt(NotBeforeTheLine(car.Distance - speed * ago));
         var given = _place.Time <= race.Time - ago + 1e-9 ? _place.Distance : _placeBefore.Distance;
         var place = NotBeforeTheLine(given) / Circuit.Instance.Length;
@@ -164,8 +166,8 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
             Timestamp = at,
             SequenceNumber = _number++,
             SimulationTime = gameTime,
-            LapNumber = car.CompletedLaps + 1,
-            Sector = car.Sector,
+            LapNumber = car.CompletedLaps + (before ? 0 : 1),
+            Sector = before ? 3 : car.Sector,
             Speed = (float)speed,
             Throttle = (float)car.Throttle,
             Brake = (float)car.Brake,
@@ -252,9 +254,11 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
             CutTrackWarnings = car.Cuts,
         };
 
-        // The lap number has already changed.
+        // The place must belong to the lap.
         double NotBeforeTheLine(double metres) =>
-            car.CompletedLaps == 0 ? metres : Math.Max(metres, car.CompletedLaps * Circuit.Instance.Length);
+            car.CompletedLaps == 0 ? metres
+            : before ? Math.Min(metres, car.CompletedLaps * Circuit.Instance.Length - 0.001)
+            : Math.Max(metres, car.CompletedLaps * Circuit.Instance.Length);
 
         // Metres on the track from another car to this one.
         double Behind(RaceCar other) => (car.Place - other.Place + 1) % 1 * Circuit.Instance.Length;
