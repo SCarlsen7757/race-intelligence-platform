@@ -81,32 +81,37 @@ internal static class BatchBody
     }
 
     /// <summary>Null when it unpacks to more than is accepted, which a few kilobytes can.</summary>
+    /// <remarks>Not a BrotliStream, which takes a body that was cut short or goes on afterwards for a whole one.</remarks>
     private static async Task<ReadOnlyMemory<byte>?> UnpackAsync(Stream body, CancellationToken ct)
     {
-        await using var brotli = new BrotliStream(body, CompressionMode.Decompress, leaveOpen: true);
+        using var sent = new MemoryStream();
+        await body.CopyToAsync(sent, ct).ConfigureAwait(false);
+
+        return Unpack(sent.GetBuffer().AsSpan(0, (int)sent.Length));
+    }
+
+    private static ReadOnlyMemory<byte>? Unpack(ReadOnlySpan<byte> sent)
+    {
+        using var brotli = new BrotliDecoder();
         var unpacked = new ArrayBufferWriter<byte>(128 * 1024);
         while (true)
         {
-            int read;
-            try
-            {
-                read = await brotli.ReadAsync(unpacked.GetMemory(16 * 1024), ct).ConfigureAwait(false);
-            }
-            catch (InvalidOperationException ex)
-            {
-                // What BrotliStream calls data that is not Brotli.
-                throw new InvalidDataException(ex.Message, ex);
-            }
-
-            if (read == 0)
-            {
-                return unpacked.WrittenMemory;
-            }
-
-            unpacked.Advance(read);
+            var status = brotli.Decompress(sent, unpacked.GetSpan(16 * 1024), out int read, out int written);
+            sent = sent[read..];
+            unpacked.Advance(written);
             if (unpacked.WrittenCount > MaxBytes)
             {
                 return null;
+            }
+
+            switch (status)
+            {
+                case OperationStatus.Done when sent.IsEmpty:
+                    return unpacked.WrittenMemory;
+                case OperationStatus.DestinationTooSmall:
+                    break;
+                default:
+                    throw new InvalidDataException("The body is not one whole piece of Brotli.");
             }
         }
     }

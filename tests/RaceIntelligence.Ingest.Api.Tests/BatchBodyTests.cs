@@ -47,11 +47,12 @@ public sealed class BatchBodyTests
     [Fact]
     public async Task What_is_not_compressed_as_it_says_is_a_bad_request()
     {
-        byte[] half = Compress(Pack(Convert.ToHexString(System.Security.Cryptography.SHA512.HashData(Body))));
+        byte[] whole = Compress(Body);
 
-        (await ReadAsync([0xFF, 0xFF, 0xFF, 0xFF], "br")).Problem.ShouldBe(StatusCodes.Status400BadRequest);
-        (await ReadAsync(half[..(half.Length / 2)], "br")).Problem.ShouldBe(StatusCodes.Status400BadRequest);
-        (await ReadAsync([], "br")).Problem.ShouldBe(StatusCodes.Status400BadRequest);
+        foreach (byte[] damaged in new byte[][] { [0xFF, 0xFF, 0xFF, 0xFF], [], whole[..^1], [.. whole, 0] })
+        {
+            (await ReadAsync(damaged, "br")).Problem.ShouldBe(StatusCodes.Status400BadRequest);
+        }
     }
 
     private static async Task<(string? Text, int? Problem)> ReadAsync(byte[] body, string? encoding)
