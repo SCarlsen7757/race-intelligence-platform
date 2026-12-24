@@ -3,7 +3,7 @@ import { lapTrace } from '@race-intelligence/shared/compare/lapTrace.ts';
 import { createTrack } from '@race-intelligence/shared/compare/track.ts';
 import { drive } from '@race-intelligence/shared/testing/drive.ts';
 import { STORED_LAPS } from './storedLaps';
-import { slope } from './traceSets';
+import { slope } from './quantities';
 
 const LENGTH = 3000;
 const track = createTrack(LENGTH);

@@ -236,6 +236,33 @@ describe('the histograms of a stored session', () => {
   });
 });
 
+describe('the scatter charts of a stored session', () => {
+  beforeEach(() => vi.stubGlobal('innerWidth', 1920));
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('say what was not recorded, and what does not happen in the chosen part', async () => {
+    const channels = (place: number) => ({
+      accelerationLateral: 10,
+      brake: place < 0.2 ? 1 : 0,
+      ...Object.fromEntries(['Fl', 'Fr', 'Rl', 'Rr'].map((wheel) => [`wheelSpeed${wheel}`, 49])),
+    });
+    const requests = serve({ [HERE]: { ...SESSION, channels } });
+    await renderApp(`/sessions/${HERE}?tab=scatter&lap=1&part=0.60000-0.80000`);
+
+    const chart = async (name: string) => (await screen.findByRole('region', { name })).textContent;
+    expect(await chart('Slip when braking')).toContain('Not in this part');
+    expect(await chart('Slip when accelerating')).toContain('Calculated');
+    expect(await chart('Sideways G by steering')).toContain('Steering % of full lock');
+    expect(await chart('Downforce by speed')).toContain('Not recorded');
+    const loaded = requests.filter((url) => url.includes('wheelSpeedFl'));
+    expect(loaded).toHaveLength(2);
+    expect(loaded[0]).not.toContain('tyreTemp');
+  });
+});
+
 describe('comparing the laps of a stored session', () => {
   beforeEach(() => {
     // jsdom lays nothing out, and a mouse position only means something on a surface with a width.

@@ -158,6 +158,27 @@ export function GuideView() {
             </>
           )}
 
+          {sim.laps.relations.charts.length > 0 && (
+            <>
+              <h3>Scatter</h3>
+              <Terms>
+                <Term name="Dots">
+                  Every sample of the lap: one value upwards, and the other across. Those outside
+                  the scale are on its edge.
+                </Term>
+                <Term name="Lines">
+                  The middle value along the way. The lap is solid, and the reference is dashed.
+                  They are broken where there are too few samples.
+                </Term>
+                {sim.laps.relations.charts.map(({ id, name, about }) => (
+                  <Term key={id} name={name}>
+                    {about}
+                  </Term>
+                ))}
+              </Terms>
+            </>
+          )}
+
           <h3>Mouse and keys</h3>
           <Terms>
             <Term name="Drag">Marks a part of the lap. Its edges can be dragged too.</Term>

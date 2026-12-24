@@ -546,16 +546,16 @@
   }
 }
 
-/* Histograms */
+/* Histograms and scatter */
 
-.histograms {
+.sampled {
   display: flex;
   flex-direction: column;
   gap: 8px;
   height: 100%;
 }
 
-.histograms .layout {
+.sampled .layout {
   flex: 1;
   height: auto;
   min-height: 0;
@@ -595,6 +595,11 @@
   white-space: nowrap;
 }
 
+.histogram .histogram__across {
+  justify-content: flex-end;
+  margin: 2px 0 0;
+}
+
 .histogram small {
   color: var(--muted);
 }
@@ -609,7 +614,11 @@
   height: 150px;
 }
 
+.layout[data-stacked='true'] [data-round='true'] section {
+  height: 340px;
+}
+
 /* In line with the charts, which have the space around them inside. */
-.page--fill .histograms > :is(.lap-picker, .compare__state) {
+.page--fill .sampled > :is(.lap-picker, .compare__state) {
   margin-inline: 14px;
 }

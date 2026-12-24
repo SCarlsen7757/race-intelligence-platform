@@ -1,4 +1,5 @@
-import type { TraceRow } from './simLaps';
+import type { Part } from './comparison';
+import type { LapReading, TraceRow } from './simLaps';
 import { roundStep } from './scale';
 
 /** Bins next to each other, all equally wide. */
@@ -15,6 +16,10 @@ const RARE = 0.0025;
 const ROUNDING = 1e-6;
 
 const isKnown = (value: number) => !Number.isNaN(value);
+
+/** Whether a sample is in the chosen part. */
+export const isInside = ({ fraction }: LapReading, part: Part | null, at: number): boolean =>
+  part === null || (fraction[at]! >= part[0] && fraction[at]! < part[1]);
 
 /** The known values, in order. */
 export const inOrder = (values: ArrayLike<number>): Float64Array =>
