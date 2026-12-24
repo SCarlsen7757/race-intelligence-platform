@@ -23,8 +23,8 @@ function Rows({ rows, runningLap }: { rows: readonly TraceRow[]; runningLap: Run
     return <p className="race__state">No telemetry yet</p>;
   }
 
-  const compared = Object.values(now.reference).some((values) =>
-    values.some((value) => !Number.isNaN(value)),
+  const compared = rows.some((row) =>
+    now.of(row.key)?.reference.some((value) => !Number.isNaN(value)),
   );
 
   return (
@@ -49,8 +49,8 @@ function Rows({ rows, runningLap }: { rows: readonly TraceRow[]; runningLap: Run
               height={row.raceHeight ?? row.height}
               value={
                 <ChannelNumbers
-                  now={now.values[row.key]?.at(-1)}
-                  reference={compared ? now.reference[row.key]?.at(-1) : null}
+                  now={now.of(row.key)?.values.at(-1)}
+                  reference={compared ? now.of(row.key)?.reference.at(-1) : null}
                   decimals={row.decimals}
                 />
               }
@@ -69,12 +69,13 @@ function RecentCanvas({ row, runningLap }: { row: TraceRow; runningLap: RunningL
   const draw = useCallback(
     (g: CanvasRenderingContext2D, width: number, height: number) => {
       const now = recent();
-      const values = now?.values[row.key];
-      if (now == null || values === undefined) {
+      const series = now?.of(row.key);
+      if (now == null || series === undefined) {
         return;
       }
 
-      const reference = now.reference[row.key]!;
+      const { values, reference } = series;
+      const aid = row.aid === undefined ? undefined : now.of(row.aid);
       const lap = get();
       const range = rowRange(row, [
         values,
@@ -83,8 +84,6 @@ function RecentCanvas({ row, runningLap }: { row: TraceRow; runningLap: RunningL
         lap?.lap.values[row.key] ?? [],
         lap?.reference?.values[row.key] ?? [],
       ]);
-      const aid = (series: typeof now.values) =>
-        row.aid === undefined ? undefined : series[row.aid];
       drawTrace(g, width, height, colours(g.canvas), {
         values,
         reference,
@@ -95,8 +94,8 @@ function RecentCanvas({ row, runningLap }: { row: TraceRow; runningLap: RunningL
         colour: row.colour,
         step: row.step ?? false,
         fill: row.fill ?? false,
-        aid: aid(now.values),
-        referenceAid: aid(now.reference),
+        aid: aid?.values,
+        referenceAid: aid?.reference,
       });
     },
     [row, recent, get],

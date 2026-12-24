@@ -25,6 +25,7 @@ export interface LapReading extends LapSamples {
 /** Which channels to ask the read service for, and what to make of them. */
 export interface TraceReader {
   readonly channels: readonly string[];
+  /** May read a series only when it is asked for, so the columns must not change after this. */
   readonly read: (columns: LapColumns, sampleCount: number) => LapReading;
 }
 

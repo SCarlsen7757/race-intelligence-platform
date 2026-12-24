@@ -1,6 +1,7 @@
 import { createTrack } from '@race-intelligence/shared/compare/track.ts';
 import { lapTrace } from '@race-intelligence/shared/compare/lapTrace.ts';
 import type { RecordedLap } from '@race-intelligence/shared/compare/simLaps.ts';
+import { recent } from '@race-intelligence/shared/race/recent.ts';
 import { drive, type DrivenLap } from '@race-intelligence/shared/testing/drive.ts';
 import { describe, expect, it } from 'vitest';
 import type { FocusFrame } from '../telemetry/contracts';
@@ -165,6 +166,27 @@ describe('LapRecorder', () => {
     expect(time.at(-1)! - time[0]!).toBeCloseTo(10, 1);
     expect(channels.brake!.at(-1)).toBe(39_999);
     expect(recorder.version).toBeGreaterThanOrEqual(40_000);
+  });
+
+  it('leaves the last seconds as they were read, also when a series is asked for later', () => {
+    const recorder = new LapRecorder();
+    const [frame] = frames(laps.slice(0, 1));
+    const drive = (from: number, to: number) => {
+      for (let i = from; i < to; i++) {
+        recorder.push({ ...frame!, simulationTime: i / 60, brake: i / 10_000 });
+      }
+    };
+    drive(0, 900);
+    const read = recent(STORED_LAPS, track, recorder, trace)!;
+    // Long enough for the recorder to throw away what was read.
+    drive(900, 3000);
+
+    const { values, reference } = read.of('brake')!;
+    expect(values.length).toBe(read.time.length);
+    expect(reference.length).toBe(read.time.length);
+    expect(values.at(-1)).toBeCloseTo(8.99);
+    expect(read.of('brake')!.values).toBe(values);
+    expect(read.of('nothing')).toBeUndefined();
   });
 
   it('stops growing when a car is parked', () => {

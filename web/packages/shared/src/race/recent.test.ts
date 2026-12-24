@@ -4,7 +4,7 @@ import type { LapTrace, RecordedLap, RecordedLaps } from '../compare/simLaps';
 import { createTrack } from '../compare/track';
 import type { StoredLapSamples } from '../history/contracts';
 import { driveTestLaps, TEST_LAPS } from '../testing/testLaps';
-import { recent, RECENT_SECONDS, type Recent } from './recent';
+import { recent, RECENT_SECONDS } from './recent';
 
 const track = createTrack(2000);
 const traceOf = ({ lap, before, after }: RecordedLap): LapTrace | null =>
@@ -41,7 +41,7 @@ function at(
   driven: readonly StoredLapSamples[] = laps,
   /** The counter changes this many samples after the line, or before it. */
   late = 0,
-): Recent {
+) {
   const samples = driven.flatMap(({ lapNumber, sampleCount, channels }, lap) => {
     const count = lap === driven.length - 1 ? Math.round(sampleCount * share) : sampleCount;
     return Array.from({ length: count }, (_, i) => ({
@@ -53,7 +53,7 @@ function at(
   const list = <Key extends 'lapNumber' | 'clock' | 'place' | 'effort'>(key: Key, shift = 0) =>
     samples.map((_, i) => (samples[i - shift] ?? samples.at(-1)!)[key]).slice(from);
 
-  return recent(
+  const last = recent(
     TEST_LAPS,
     track,
     {
@@ -67,6 +67,9 @@ function at(
     },
     traceOf,
   )!;
+  const { values, reference } = last.of('effort')!;
+
+  return { time: last.time, values: { effort: values }, reference: { effort: reference } };
 }
 
 describe('the last seconds', () => {
