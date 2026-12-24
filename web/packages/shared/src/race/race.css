@@ -23,6 +23,7 @@
 
 .race__timing {
   grid-area: timing;
+  overflow-x: auto;
 }
 
 .race__figures {
@@ -35,12 +36,29 @@
   gap: 18px;
 }
 
+.race__lap .gaps {
+  height: 230px;
+}
+
 .race__doom {
   grid-area: doom;
 }
 
+.race__doom .doom__circle {
+  max-width: 620px;
+  margin: 0 auto;
+}
+
 .race__laps {
   grid-area: laps;
+  max-height: 290px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+/* A chart fits the room it gets, whatever the size of the window. */
+.race > div {
+  container-type: inline-size;
 }
 
 .race__warnings {
@@ -185,7 +203,7 @@
 .gaps {
   display: block;
   width: 100%;
-  height: 230px;
+  height: 100%;
 }
 
 /* Circle of Doom */
@@ -214,8 +232,6 @@
 .doom__circle {
   display: block;
   width: 100%;
-  max-width: 620px;
-  margin: 0 auto;
 }
 
 .doom__circle text {
@@ -390,12 +406,6 @@
 
 /* Laps driven */
 
-.laps-driven {
-  max-height: 290px;
-  overflow-y: auto;
-  scrollbar-gutter: stable;
-}
-
 .laps-driven thead th {
   position: sticky;
   top: 0;
@@ -454,7 +464,7 @@
       );
   }
 
-  .doom__circle {
+  .race__doom .doom__circle {
     max-width: 540px;
   }
 }
@@ -487,14 +497,10 @@
   }
 }
 
-@media (width < 760px) {
+@container (width < 420px) {
   .figures {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
-  }
-
-  .race__timing {
-    overflow-x: auto;
   }
 
   .timing :is(th, td) {
@@ -513,6 +519,11 @@
   .timing[data-race='true'] :is(th, td):last-child,
   .timing[data-race='false'] :is(th, td):nth-last-child(2) {
     display: none;
+  }
+
+  .laps-driven .laps-driven__pace {
+    width: 60px;
+    padding: 0 8px;
   }
 
   .doom__list {

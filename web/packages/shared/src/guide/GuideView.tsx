@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import { Fragment } from 'react';
 import { TIME } from '../compare/Measures';
-import { ClassMark } from '../race/ClassMark';
+import { RACE_CHARTS } from '../race/charts';
 import { useSim } from '../sim/sim';
 import { Page } from '../ui/Page';
+import { Term, Terms } from './Terms';
 
 /** What everything on the other screens means, so that they only have to show the data. */
 export function GuideView() {
@@ -108,118 +109,15 @@ export function GuideView() {
               No collector has sent anything for three seconds. What is on the screen is old, and
               dimmed.
             </Term>
-            <Term name={<b>Bold name</b>}>
-              The driver runs a collector, so there is telemetry, fuel and more.
-            </Term>
-            <Term
-              name={
-                <>
-                  <ClassMark index={0} />
-                  <ClassMark index={1} />
-                  <ClassMark index={2} />
-                  <ClassMark index={3} />
-                </>
-              }
-              label="Shapes"
-            >
-              The class of a car, with the position in it. Not shown when all are in the same one.
-            </Term>
-            <Term name="Leader">
-              Seconds since the leader was where the car is now, or the whole laps it is behind.
-            </Term>
-            <Term name="Interval">
-              The same to the car in front. The simulator reports this one.
-            </Term>
-            <Term name="Closer, further">
-              How much the gap has changed over the driver&apos;s last lap.
-            </Term>
-            <Term name="Laps left">
-              With the lap in progress. A car that has been lapped drives fewer than the leader. An
-              estimate when the race ends on the clock: the time left at the leader&apos;s recent
-              pace.
-            </Term>
-            {sim.race.about.map(({ name, about }) => (
-              <Term key={name} name={name}>
-                {about}
-              </Term>
-            ))}
           </Terms>
 
-          <h3>Lap in progress</h3>
-          <Terms>
-            <Term name={<span className="lap-picker__line" />} label="Solid line">
-              The lap in progress.
-            </Term>
-            <Term
-              name={<span className="lap-picker__line lap-picker__line--reference" />}
-              label="Dashed line"
-            >
-              The best valid lap seen since this page was opened, so it takes a whole lap to get
-              one. It is kept while you look at another driver.
-            </Term>
-            <Term name="Time lost" unit="s">
-              How far the lap is behind the best one. Missing on a lap that was joined part-way.
-            </Term>
-          </Terms>
-
-          <h3>Gaps</h3>
-          <Terms>
-            <Term name="Lines">
-              The two cars ahead, above zero, and the two behind, below it, over the last ten laps.
-              A line always belongs to the same car, also when it has changed position.
-            </Term>
-          </Terms>
-
-          <h3>Circle of Doom</h3>
-          <Terms>
-            <Term name="Circle">
-              The field round the lap, clockwise from the start line at the top. The same distance
-              is the same time anywhere on it.
-            </Term>
-            <Term name="By distance">
-              Nobody has been seen for a whole lap yet, so the circle is by metres instead.
-            </Term>
-            <Term name="Yellow S2">
-              Sector 2 is under yellow, and so is that part of the circle. It flashes green for
-              three seconds when it clears.
-            </Term>
-            <Term name="Labels">
-              The driver, and how many seconds that car is behind yours on the track. A car just in
-              front is therefore almost a lap behind. With an L, it is that many laps down. Filled
-              labels are cars in your class.
-            </Term>
-            <Term name="Inside the circle">Cars in the pits.</Term>
-            <Term name="Dashed label, white mark">
-              Where the driver comes out after stopping now, and one second to each side.
-            </Term>
-            <Term name="Lost in a stop">
-              What a stop costs against driving on. Measured from the laps in and out of cars of the
-              same class, or of any class until one has stopped. The middle one counts, so type a
-              number when your stop will be longer or shorter than most. Only stops since this page
-              was opened are measured, without drive-throughs and stops while everybody was slow. A
-              typed number is used until it is taken away.
-            </Term>
-            <Term name="P7, 1.2 s shorter stop">
-              The smallest change to the stop that gives another position. Shown up to 3 s.
-            </Term>
-            <Term name="Behind the cars now in the pits">
-              The position if they all come out in front.
-            </Term>
-          </Terms>
-
-          <h3>Laps</h3>
-          <Terms>
-            <Term name="Pace">
-              How far each lap is behind the best one, up to 4 %. Laps with a stop and laps that are
-              not valid are not drawn.
-            </Term>
-            {sim.race.lapColumns.map(({ name, about }) => (
-              <Term key={name} name={name}>
-                {about}
-              </Term>
-            ))}
-            <Term name="White line">The last stop. The laps below it are before it.</Term>
-          </Terms>
+          {RACE_CHARTS.map(({ id, name, about, Terms: Explained }) => (
+            <Fragment key={id}>
+              <h3>{name}</h3>
+              <p>{about}</p>
+              {Explained !== undefined && <Explained />}
+            </Fragment>
+          ))}
         </section>
 
         <section id="live">
@@ -265,34 +163,6 @@ export function GuideView() {
         </section>
       </div>
     </Page>
-  );
-}
-
-function Terms({ children }: { children: ReactNode }) {
-  return <dl>{children}</dl>;
-}
-
-function Term({
-  name,
-  label,
-  unit,
-  children,
-}: {
-  name: ReactNode;
-  /** In words, when the name is a picture. */
-  label?: string;
-  unit?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div>
-      <dt>
-        {name}
-        {label !== undefined && <span className="visually-hidden">{label}</span>}
-        {unit !== undefined && unit !== '' && <small> {unit}</small>}
-      </dt>
-      <dd>{children}</dd>
-    </div>
   );
 }
 

@@ -1,25 +1,43 @@
 import { formatLapTime, NOT_REPORTED } from '../format/format';
 import { useSim } from '../sim/sim';
+import { formatPitWindow } from '../tower/PitWindowBanner';
 import { Figure } from './Figure';
-import type { RaceEnd } from './lapsToGo';
 import type { RaceState } from './RaceTracker';
+import { useRaceSession } from './session';
 import { closing, type Standing } from './standings';
 
-interface KeyFiguresProps {
-  standings: readonly Standing[];
-  race: RaceState;
-  driver: Standing;
-  classes: ReadonlyMap<string, number>;
-  /** Null outside a race, and when it is not known. */
-  toGo: number | null;
-  end: RaceEnd | null;
-  isRace: boolean;
+/** The numbers an engineer reads out, always in the same places. */
+export function KeyFigures() {
+  return (
+    <>
+      <Warnings />
+      <Figures />
+    </>
+  );
 }
 
-/** The numbers an engineer reads out, always in the same places. */
-export function KeyFigures(props: KeyFiguresProps) {
-  const { standings, race, driver, classes, toGo, end, isRace } = props;
-  const { Figures } = useSim().race;
+/** Only what is out of the ordinary, so most of the time there is nothing. */
+function Warnings() {
+  const { Warnings: SimWarnings } = useSim().race;
+  const { state, driver, telemetry } = useRaceSession();
+  const pitWindow = formatPitWindow(state?.pitWindow ?? null);
+
+  return (
+    <ul className="race__warnings" role="status">
+      {pitWindow !== null && <li>{pitWindow}</li>}
+      {(driver?.row.penaltyCount ?? 0) > 0 && <li>Penalty</li>}
+      {telemetry && driver !== undefined && <SimWarnings driverKey={driver.row.driverKey} />}
+    </ul>
+  );
+}
+
+function Figures() {
+  const { standings, race, driver, classes, lapsToGo: toGo, end, isRace } = useRaceSession();
+  const { Figures: SimFigures } = useSim().race;
+  if (driver === undefined) {
+    return <p className="race__state">Not in the timing</p>;
+  }
+
   const { row } = driver;
   const at = standings.indexOf(driver);
   const field = [
@@ -62,7 +80,7 @@ export function KeyFigures(props: KeyFiguresProps) {
           <Figure name="Last lap">{formatLapTime(row.previousLapMs)}</Figure>
         </>
       )}
-      <Figures driverKey={row.driverKey} lapsToGo={toGo} />
+      <SimFigures driverKey={row.driverKey} lapsToGo={toGo} />
     </dl>
   );
 }

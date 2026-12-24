@@ -1,7 +1,7 @@
 import { Link, useParams, type AnyRouter } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { formatClock } from '../format/format';
-import type { SessionStateMessage, TowerRow } from '../live/contracts';
+import type { TowerRow } from '../live/contracts';
 import {
   useConnected,
   useLive,
@@ -13,22 +13,15 @@ import {
 import { ReplayControls } from '../replay/ReplayControls';
 import { replayIdOf } from '../replay/client';
 import { useReplay } from '../replay/useReplay';
+import type { Chart } from '../layout/catalogue';
 import { trackLabel } from '../sessions/trackLabel';
 import { sessionTypeName, useSim } from '../sim/sim';
-import { formatPitWindow } from '../tower/PitWindowBanner';
 import { Page } from '../ui/Page';
-import { CircleOfDoom, RejoinList } from './CircleOfDoom';
-import { GapChart } from './GapChart';
-import { KeyFigures } from './KeyFigures';
-import { LapsDriven } from './LapsDriven';
-import { lapsToGo, lapsToLine, raceEnd, type RaceEnd } from './lapsToGo';
-import { LiveLap } from './LiveLap';
-import { carClasses, shortNames } from './names';
+import { RACE_CHARTS, type RaceChartId } from './charts';
+import { raceEnd, type RaceEnd } from './lapsToGo';
+import { RaceSessionProvider } from './RaceSessionProvider';
 import type { RaceState } from './RaceTracker';
-import { rejoin } from './rejoin';
-import { standings, type Standing } from './standings';
-import { usualLoss } from './stopLoss';
-import { TimingTable } from './TimingTable';
+import { useRaceSession, type RaceSession } from './session';
 
 const NO_DRIVERS: readonly string[] = [];
 
@@ -107,7 +100,6 @@ function Room({ roomId }: { roomId: string }) {
   );
 
   const [selected, setSelected] = useState<string | null>(null);
-  const [tab, setTab] = useState<'timing' | 'driver'>('timing');
   if (selected === null && rows !== null && rows.length > 0) {
     setSelected(firstDriver(rows));
   }
@@ -185,69 +177,37 @@ function Room({ roomId }: { roomId: string }) {
           No timing yet
         </p>
       ) : (
-        <Race
+        <RaceSessionProvider
           rows={rows}
           race={race}
-          session={session}
+          state={session}
           end={end}
           isRace={isRace}
           selected={selected}
           telemetry={telemetry}
           stale={!connected || closed || silent}
-          tab={tab}
-          onTab={setTab}
-          onSelect={setSelected}
-        />
+          select={setSelected}
+        >
+          <Race />
+        </RaceSessionProvider>
       )}
     </Page>
   );
 }
 
-interface RaceProps {
-  rows: readonly TowerRow[];
-  race: RaceState;
-  session: SessionStateMessage | null;
-  end: RaceEnd | null;
-  isRace: boolean;
-  selected: string;
-  telemetry: boolean;
-  stale: boolean;
-  tab: 'timing' | 'driver';
-  onTab: (tab: 'timing' | 'driver') => void;
-  onSelect: (driverKey: string) => void;
-}
-
-function Race(props: RaceProps) {
-  const { rows, race, session, end, isRace, selected, telemetry, stale, tab, onTab, onSelect } =
-    props;
-  const table = standings(rows, race);
-  const driver = table.find(({ row }) => row.driverKey === selected);
-
-  // Only who is in the session decides these, and not how they are doing.
-  const field = rows
-    .map((row) => `${row.driverKey}\t${row.displayName}\t${row.simCarClassId ?? ''}`)
-    .sort()
-    .join('\n');
-  const { names, classes } = useField(field);
-
-  const [typed, setTyped] = useState('');
-  const measured = usualLoss(race.stops, driver?.row.simCarClassId ?? null);
-  const loss = typed === '' ? (measured?.seconds ?? null) : Number(typed);
-  // After the flag there is no stop to plan, and the finished cars are not there to compare with.
-  const canStop = isRace && !race.flagged;
-  const exit = canStop && loss !== null ? rejoin(race.cars, selected, loss) : null;
-  const toGo = race.flagged
-    ? lapsToLine(driver?.car ?? null)
-    : end === null
-      ? null
-      : lapsToGo(race.cars, selected, end);
-  const unplaced = race.cars.filter((car) => car.share === null);
-  const near = [exit?.ahead, exit?.behind].flatMap((next) =>
-    next == null ? [] : [next.car.row.driverKey],
-  );
+/** Where every chart has its place. */
+function Race() {
+  const session = useRaceSession();
+  // A narrow screen has room for one of the two.
+  const [tab, setTab] = useState<'timing' | 'driver'>('timing');
+  const chart = (id: RaceChartId) => {
+    const { missing, Component }: Chart<RaceSession> = RACE_CHARTS.find((it) => it.id === id)!;
+    return (missing?.(session) ?? null) === null ? <Component /> : null;
+  };
+  const gaps = chart('gaps');
 
   return (
-    <div className="race" data-tab={tab} data-stale={stale}>
+    <div className="race" data-tab={tab} data-stale={session.stale}>
       <div className="race__tabs">
         {(['timing', 'driver'] as const).map((name) => (
           <button
@@ -255,142 +215,26 @@ function Race(props: RaceProps) {
             type="button"
             className="button"
             aria-pressed={tab === name}
-            onClick={() => onTab(name)}
+            onClick={() => setTab(name)}
           >
             {name === 'timing' ? 'Timing' : 'Driver'}
           </button>
         ))}
       </div>
 
-      <div className="race__timing">
-        <TimingTable
-          standings={table}
-          classes={classes}
-          selected={selected}
-          near={near}
-          isRace={isRace}
-          onSelect={onSelect}
-        />
-      </div>
-
-      <div className="race__figures">
-        <Warnings driver={driver} session={session} telemetry={telemetry} />
-        {driver === undefined ? (
-          <p className="race__state">Not in the timing</p>
-        ) : (
-          <KeyFigures
-            standings={table}
-            race={race}
-            driver={driver}
-            classes={classes}
-            toGo={toGo}
-            end={end}
-            isRace={isRace}
-          />
-        )}
-      </div>
-
+      <div className="race__timing">{chart('timing')}</div>
+      <div className="race__figures">{chart('figures')}</div>
       <div className="race__lap">
-        {telemetry && (
-          <LiveLap
-            key={selected}
-            driverKey={selected}
-            lengthMeters={session?.layoutLengthMeters ?? undefined}
-          />
-        )}
-        {isRace && driver !== undefined && driver.car !== null && (
+        {chart('running-lap')}
+        {gaps !== null && (
           <section>
             <h2>Gaps</h2>
-            <GapChart race={race} standings={table} driver={driver} names={names} />
+            {gaps}
           </section>
         )}
       </div>
-
-      <div className="race__doom doom">
-        {canStop && (
-          <div className="doom__stop">
-            <label>
-              Lost in a stop{' '}
-              <input
-                type="number"
-                min={0}
-                max={300}
-                step={0.5}
-                value={typed}
-                placeholder={measured?.seconds.toFixed(1)}
-                onChange={(event) => setTyped(event.target.value)}
-              />{' '}
-              s
-            </label>
-            <span>
-              {typed !== ''
-                ? 'typed in'
-                : measured === null
-                  ? 'no stop measured'
-                  : `${measured.stops} ${measured.stops === 1 ? 'stop' : 'stops'} measured`}
-            </span>
-          </div>
-        )}
-        <CircleOfDoom
-          cars={race.cars}
-          driverKey={selected}
-          names={names}
-          classes={classes}
-          rejoin={exit}
-          lossSeconds={loss}
-          byTime={race.byTime}
-          // Old timing cannot say that the track is clear.
-          flags={stale ? race.flags.filter(({ flag }) => flag === 'yellow') : race.flags}
-        />
-        {exit !== null && <RejoinList rejoin={exit} />}
-        {unplaced.length > 0 && (
-          <p className="race__state">
-            No position: {unplaced.map((car) => car.row.displayName).join(', ')}
-          </p>
-        )}
-      </div>
-
-      <div className="race__laps">
-        <LapsDriven
-          driverKey={selected}
-          telemetry={telemetry}
-          stintFrom={driver?.car?.stintFrom ?? null}
-        />
-      </div>
+      <div className="race__doom">{chart('circle-of-doom')}</div>
+      <div className="race__laps">{chart('laps-driven')}</div>
     </div>
-  );
-}
-
-/** Names and classes, from a text so that they only change when the field does. */
-function useField(field: string) {
-  return useMemo(() => {
-    const rows = field.split('\n').map((line) => {
-      const [driverKey = '', displayName = '', classId = ''] = line.split('\t');
-      return { driverKey, displayName, simCarClassId: classId === '' ? null : classId };
-    });
-
-    return { names: shortNames(rows), classes: carClasses(rows) };
-  }, [field]);
-}
-
-/** Only what is out of the ordinary, so most of the time there is nothing. */
-function Warnings({
-  driver,
-  session,
-  telemetry,
-}: {
-  driver: Standing | undefined;
-  session: SessionStateMessage | null;
-  telemetry: boolean;
-}) {
-  const { Warnings: SimWarnings } = useSim().race;
-  const pitWindow = formatPitWindow(session?.pitWindow ?? null);
-
-  return (
-    <ul className="race__warnings" role="status">
-      {pitWindow !== null && <li>{pitWindow}</li>}
-      {(driver?.row.penaltyCount ?? 0) > 0 && <li>Penalty</li>}
-      {telemetry && driver !== undefined && <SimWarnings driverKey={driver.row.driverKey} />}
-    </ul>
   );
 }

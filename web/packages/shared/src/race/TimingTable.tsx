@@ -1,29 +1,16 @@
 import { formatFinishStatus, formatLapTime, NOT_REPORTED } from '../format/format';
 import { BEST_TOLERANCE_MS } from '../format/sectors';
 import { ClassMark } from './ClassMark';
+import { useRaceSession } from './session';
 import type { Standing } from './standings';
-
-interface TimingTableProps {
-  standings: readonly Standing[];
-  classes: ReadonlyMap<string, number>;
-  selected: string | null;
-  /** The cars a driver would come out between. */
-  near: readonly string[];
-  isRace: boolean;
-  onSelect: (driverKey: string) => void;
-}
 
 const seconds = (value: number | null) => (value === null ? NOT_REPORTED : value.toFixed(1));
 
 /** The whole field. A race is about the gaps, and everything else is about the best lap. */
-export function TimingTable({
-  standings,
-  classes,
-  selected,
-  near,
-  isRace,
-  onSelect,
-}: TimingTableProps) {
+export function TimingTable() {
+  const { standings, classes, selected, select, isRace, stop } = useRaceSession();
+  // The cars that the driver would come out between.
+  const near = [stop.rejoin?.ahead, stop.rejoin?.behind].map((next) => next?.car.row.driverKey);
   const best = Math.min(...standings.map(({ row }) => row.bestLapMs ?? Infinity));
   const numbered = standings.some(({ row }) => row.carNumber != null);
 
@@ -63,7 +50,7 @@ export function TimingTable({
               data-selected={row.driverKey === selected}
               data-near={near.includes(row.driverKey)}
               data-out={standing.car === null}
-              onClick={() => onSelect(row.driverKey)}
+              onClick={() => select(row.driverKey)}
             >
               <td>{row.position ?? NOT_REPORTED}</td>
               {classes.size > 0 && (

@@ -51,11 +51,17 @@ export function stopLoss(
   return lost > 0 && lost <= MAX_SECONDS ? lost : null;
 }
 
+export interface UsualLoss {
+  readonly seconds: number;
+  /** How many stops it is from. */
+  readonly stops: number;
+}
+
 /** The usual loss, from cars of the same class if any of them has stopped. */
 export function usualLoss(
   stops: readonly MeasuredStop[],
   classId: string | null,
-): { readonly seconds: number; readonly stops: number } | null {
+): UsualLoss | null {
   const same = stops.filter((stop) => stop.classId === classId);
   const used = same.length > 0 ? same : stops;
   const seconds = median(used.map((stop) => stop.seconds));
