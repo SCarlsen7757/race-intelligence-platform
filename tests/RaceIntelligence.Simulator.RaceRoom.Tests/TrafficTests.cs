@@ -17,7 +17,7 @@ public sealed class TrafficTests
         {
             race.Advance();
             race.Time.ShouldBeLessThan(1200, "somebody never finishes");
-            var road = race.Cars.Where(car => !car.InPitLane && car.Lane is not Lane.Off).OrderBy(car => car.Place).ToArray();
+            var road = race.Cars.Where(car => !car.InPitLane && car.Side > -5.2).OrderBy(car => car.Place).ToArray();
             for (var i = 0; i < road.Length; i++)
             {
                 // More than two next to each other don't fit, so further ahead there is nobody.
