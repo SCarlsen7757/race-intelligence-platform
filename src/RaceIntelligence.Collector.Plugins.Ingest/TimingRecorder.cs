@@ -21,9 +21,7 @@ internal sealed class TimingRecorder(SessionInfo session)
     public SessionTiming? Add(SessionStandings standings)
     {
         // The game's own time, so that a paused game stores nothing.
-        var at = standings.SimulationTime is { } time && double.IsFinite(time)
-            ? time
-            : standings.CapturedAtUtc.ToUnixTimeMilliseconds() / 1000.0;
+        var at = Finite(standings.SimulationTime) ?? standings.CapturedAtUtc.ToUnixTimeMilliseconds() / 1000.0;
         if (_last is { } last && at >= last && at - last < MinSeconds)
         {
             _skipped = standings;
@@ -42,9 +40,16 @@ internal sealed class TimingRecorder(SessionInfo session)
         _skipped = null;
         var entries = new List<TimingEntry>(standings.Drivers.Count);
         var cars = new List<TimingCar>(standings.Drivers.Count);
+        var seen = new HashSet<int>(standings.Drivers.Count);
         foreach (var driver in standings.Drivers)
         {
             var entry = EntryFor(driver, standings.LocalSimDriverId ?? session.SimDriverId);
+            if (!seen.Add(entry.EntryNumber))
+            {
+                // Two cars that nothing tells apart. Storing both would fail for the whole field.
+                continue;
+            }
+
             entries.Add(entry);
             cars.Add(ToCar(entry.EntryNumber, driver));
         }
@@ -53,8 +58,8 @@ internal sealed class TimingRecorder(SessionInfo session)
         {
             SnapshotNumber = _next++,
             CapturedAtUtc = standings.CapturedAtUtc,
-            SimulationTime = standings.SimulationTime,
-            SecondsRemaining = standings.SecondsRemaining,
+            SimulationTime = Finite(standings.SimulationTime),
+            SecondsRemaining = Finite(standings.SecondsRemaining),
             RaceLengthLaps = standings.RaceLength?.Laps,
             RaceLengthSeconds = standings.RaceLength?.DurationSeconds,
             RaceLengthUnit = standings.RaceLength?.Unit ?? RaceLengthUnit.Unknown,
@@ -118,6 +123,9 @@ internal sealed class TimingRecorder(SessionInfo session)
         FinishStatus = driver.FinishStatus,
         PenaltyCount = driver.PenaltyCount,
     };
+
+    // A clock that is not a number can be stored, but not be sent on as JSON.
+    private static double? Finite(double? value) => value is { } number && double.IsFinite(number) ? number : null;
 
     private static float? ToMs(TimeSpan? time) => (float?)time?.TotalMilliseconds;
 }

@@ -74,9 +74,11 @@ public sealed class TimingUploadTests
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.BadRequest)]
-    [InlineData(HttpStatusCode.InternalServerError)]
-    public async Task Timing_that_the_server_refuses_is_given_up_and_the_samples_go_on(HttpStatusCode status)
+    [InlineData(HttpStatusCode.BadRequest, 1)]
+    [InlineData(HttpStatusCode.InternalServerError, 3)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, 3)]
+    [InlineData(HttpStatusCode.TooManyRequests, 3)]
+    public async Task Timing_that_the_server_does_not_take_is_given_up_and_the_samples_go_on(HttpStatusCode status, int attempts)
     {
         var client = new RecordingIngestClient(_log)
         {
@@ -85,7 +87,7 @@ public sealed class TimingUploadTests
 
         await RunAsync(client, async (observer, ct) =>
         {
-            for (var lap = 1; lap <= 3; lap++)
+            for (var lap = 1; lap <= 6; lap++)
             {
                 observer.OnSample(FakeSample.Create(_session.SessionId, lap), ct);
                 observer.OnStandings(Standings(lap, "Anna"), ct);
@@ -93,9 +95,38 @@ public sealed class TimingUploadTests
             }
         });
 
-        client.UploadedBatches.Count.ShouldBe(3);
-        client.RecordedLaps.Count.ShouldBe(3);
-        client.UploadedTiming.Count.ShouldBe(1);
+        client.UploadedBatches.Count.ShouldBe(6);
+        client.RecordedLaps.Count.ShouldBe(6);
+        client.UploadedTiming.Count.ShouldBe(attempts);
+        var id = _session.SessionId;
+        _log.Take(5).ShouldBe([$"CreateSession:{id}", $"UploadBatch:{id}:1", $"UploadTiming:{id}:1", $"RecordLap:{id}:1", $"UploadBatch:{id}:1"]);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public async Task Timing_that_failed_twice_is_sent_later_and_nothing_of_it_is_lost(int laps)
+    {
+        var client = new RecordingIngestClient(_log)
+        {
+            FailTimingWith = new HttpRequestException("Down", null, HttpStatusCode.ServiceUnavailable),
+            FailTimingTimes = 2,
+        };
+
+        await RunAsync(client, async (observer, ct) =>
+        {
+            for (var lap = 1; lap <= laps; lap++)
+            {
+                observer.OnSample(FakeSample.Create(_session.SessionId, lap), ct);
+                observer.OnStandings(Standings(lap, "Anna"), ct);
+                await observer.OnLapCompletedAsync(new LapInfo { SessionId = _session.SessionId, LapNumber = lap }, ct);
+            }
+
+            await observer.OnSessionEndedAsync(_session.SessionId, DateTimeOffset.UtcNow, ct);
+        });
+
+        client.UploadedTiming.Count.ShouldBe(3);
+        client.UploadedTiming[^1].Snapshots.Select(snapshot => snapshot.SnapshotNumber).ShouldBe(Enumerable.Range(0, laps));
     }
 
     [Fact]

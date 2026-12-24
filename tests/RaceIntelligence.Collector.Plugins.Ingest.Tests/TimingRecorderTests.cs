@@ -242,4 +242,34 @@ public sealed class TimingRecorderTests
             ],
         });
     }
+
+    [Fact]
+    public void A_clock_that_is_not_a_number_is_not_stored()
+    {
+        var snapshot = new TimingRecorder(SessionInfoFactory.Create()).Add(new SessionStandings
+        {
+            SessionId = Guid.CreateVersion7(),
+            CapturedAtUtc = Start,
+            SimulationTime = double.NaN,
+            SecondsRemaining = double.PositiveInfinity,
+            Drivers = [],
+        })!.Snapshot;
+
+        snapshot.SimulationTime.ShouldBeNull();
+        snapshot.SecondsRemaining.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Two_cars_that_nothing_tells_apart_do_not_stop_the_others()
+    {
+        var timing = new TimingRecorder(SessionInfoFactory.Create()).Add(new SessionStandings
+        {
+            SessionId = Guid.CreateVersion7(),
+            CapturedAtUtc = Start,
+            Drivers = [.. new[] { "Guest", "Guest", "Anna" }.Select(name => new DriverStanding { DisplayName = name })],
+        })!;
+
+        timing.Entries.Select(entry => entry.DisplayName).ShouldBe(["Guest", "Anna"]);
+        timing.Snapshot.Cars.Select(car => car.EntryNumber).ShouldBe([0, 1]);
+    }
 }

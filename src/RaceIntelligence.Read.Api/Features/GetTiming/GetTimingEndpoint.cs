@@ -29,9 +29,12 @@ internal static class GetTimingEndpoint
             return ProblemResults.SessionNotFound(id);
         }
 
+        // One more than asked for tells whether there is a rest. The entries come last: read first, they
+        // could lack a driver who joined just before the snapshots were read.
+        var found = await timing.ReadAsync(id, from, limit + 1, ct).ConfigureAwait(false);
         var entries = await timing.ListEntriesAsync(id, ct).ConfigureAwait(false);
-        var snapshots = await timing.ReadAsync(id, from, limit, ct).ConfigureAwait(false);
-        return Results.Ok(new TimingResponse(
-            entries, snapshots, snapshots.Count == limit ? snapshots[^1].SnapshotNumber + 1 : null));
+        return Results.Ok(found.Count > limit
+            ? new TimingResponse(entries, [.. found.Take(limit)], found[limit].SnapshotNumber)
+            : new TimingResponse(entries, found, null));
     }
 }

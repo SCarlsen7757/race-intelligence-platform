@@ -41,6 +41,7 @@ public sealed class GetTimingTests(ReadAppFixture fixture)
         rest.Snapshots.ShouldHaveSingleItem().SnapshotNumber.ShouldBe(2);
         rest.Next.ShouldBeNull();
         (await ReadAsync("")).Snapshots.Count.ShouldBe(3);
+        (await ReadAsync("?limit=3")).Next.ShouldBeNull();
     }
 
     [Fact]

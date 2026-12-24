@@ -24,8 +24,8 @@ public sealed class TimingSnapshotConfiguration : IEntityTypeConfiguration<Timin
         builder.Property(t => t.PitWindowStart).HasColumnName("pit_window_start");
         builder.Property(t => t.PitWindowEnd).HasColumnName("pit_window_end");
         builder.Property(t => t.PitWindowUnit).HasColumnName("pit_window_unit").HasColumnType("smallint");
-        builder.Property(t => t.SectorStarts).HasColumnName("sector_starts");
-        builder.Property(t => t.SectorYellows).HasColumnName("sector_yellows");
+        builder.PrimitiveCollection(t => t.SectorStarts).HasColumnName("sector_starts");
+        builder.PrimitiveCollection(t => t.SectorYellows).HasColumnName("sector_yellows");
 
         builder.HasKey(TimingRepository.SessionId, nameof(TimingSnapshot.SnapshotNumber));
         builder.HasOne<Session>().WithMany().HasForeignKey(TimingRepository.SessionId).OnDelete(DeleteBehavior.Restrict);

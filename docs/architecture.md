@@ -498,8 +498,9 @@ five additional retries for that status after the HTTP client's own retry policy
 circuit or connection failure does not consume that budget. Exhausting it or receiving a
 permanent rejection skips the affected write. A failed registration then skips the entire session.
 
-The timing of the other cars never costs the driver's own samples. It is sent after them, and when the
-server cannot store it, it is left out for the rest of the session.
+The timing of the other cars must not cost the driver's own samples. It is sent after them, and when the
+server cannot store it, it is kept and sent again after the next ones. After three failures in a row it is
+left out for the rest of the session.
 
 The default `DropWrite` mode keeps the live view responsive. Once the in-memory queue fills,
 the collector counts and logs dropped samples. It reserves 64 additional entries for session
