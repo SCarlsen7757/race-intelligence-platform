@@ -1,6 +1,7 @@
 import { formatSigned } from '../format/format';
 import type { Part } from './comparison';
 import { extent, ticks } from './scale';
+import { canvasFont } from './useCanvas';
 
 export interface TraceDrawing {
   readonly values: ArrayLike<number>;
@@ -136,7 +137,7 @@ export function drawTrace(
     }
   }
 
-  g.font = `12px ${getComputedStyle(g.canvas).fontFamily}`;
+  g.font = canvasFont(g.canvas);
   g.textBaseline = 'middle';
   g.fillStyle = colour('--muted');
   g.strokeStyle = colour('--ground');

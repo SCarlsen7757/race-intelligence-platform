@@ -79,7 +79,7 @@
   cursor: pointer;
 }
 
-.lap-list__table [data-invalid='true'] {
+.lap-list__table [data-invalid='true']:not([data-selected='true']) {
   color: var(--muted);
 }
 
@@ -310,6 +310,11 @@
 .losses [aria-pressed='true'] .lost {
   background: var(--ink);
   color: var(--ground);
+}
+
+/* Nothing in it can be pressed, so a phone needs no more room either. */
+.measures {
+  --row: 28px;
 }
 
 .measures th {

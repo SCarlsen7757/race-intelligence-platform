@@ -47,3 +47,9 @@ export const colours = (canvas: HTMLCanvasElement) => {
   const style = getComputedStyle(canvas);
   return (name: string) => style.getPropertyValue(name).trim();
 };
+
+/** The font of the page, in the size that the stylesheet gives the canvas. */
+export function canvasFont(canvas: HTMLCanvasElement): string {
+  const { fontSize, fontFamily } = getComputedStyle(canvas);
+  return `${fontSize} ${fontFamily}`;
+}

@@ -98,7 +98,7 @@
   font-weight: 750;
 }
 
-.timing [data-out='true'] {
+.timing [data-out='true']:not([data-selected='true']) {
   color: var(--muted);
 }
 
@@ -503,6 +503,10 @@
 
   .timing .timing__driver {
     min-width: 96px;
+  }
+
+  .timing .timing__number {
+    display: none;
   }
 
   /* No room for both. A race is about the last lap, and everything else about the best. */

@@ -37,7 +37,11 @@ export function TimingTable({
               Class
             </th>
           )}
-          {numbered && <th scope="col">Car</th>}
+          {numbered && (
+            <th scope="col" className="timing__number">
+              Car
+            </th>
+          )}
           <th scope="col" className="timing__text timing__driver">
             Driver
           </th>
@@ -67,7 +71,7 @@ export function TimingTable({
                   {index !== undefined && <ClassMark index={index} />} {row.positionInClass}
                 </td>
               )}
-              {numbered && <td>{row.carNumber}</td>}
+              {numbered && <td className="timing__number">{row.carNumber}</td>}
               <th scope="row" className="timing__text timing__driver">
                 <button type="button" aria-pressed={row.driverKey === selected}>
                   {row.tier === 'Self' ? <b>{row.displayName}</b> : row.displayName}
