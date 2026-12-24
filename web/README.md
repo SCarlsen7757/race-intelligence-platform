@@ -55,6 +55,7 @@ packages/shared/src/
   race/        the Race screen: gaps, stop loss, the place after a stop, the Circle of Doom
   layout/      tabs and panes: arranging charts, and keeping it in the browser
   compare/     two laps against each other
+  stored/      a stored session: its tabs, and the race and pace of every car
   lap/         what a lap is made of, and where the time went
   sessions/    the list of live and stored sessions
   history/     reading stored sessions
@@ -62,7 +63,7 @@ packages/shared/src/
   guide/       what every chart and word on the screens means
   sim/         SimDefinition, what an app tells the shared code about its game
 apps/raceroom/app/
-  routes/      the URL surface: /, /rooms/$roomId (Race), /sessions/$sessionId (Compare) and /guide
+  routes/      the URL surface: /, /rooms/$roomId (Race), /sessions/$sessionId (stored) and /guide
   sim.ts       RaceRoom's SimDefinition
   race/ car/   its own charts for a live session
   laps/        the laps it records and reads, and their channels
@@ -90,7 +91,10 @@ A live session is a row of tabs, and a tab is a screen split into panes with a c
 address names the session and the tab, and the chosen driver belongs to the session, so every chart is
 about the same one.
 
-Shared charts are in `race/charts.tsx`, and RaceRoom's own in `race/raceScreen.tsx` and
+A stored session has fixed tabs. Laps is the comparison, and Race and Pace are panes with charts from
+`stored/charts.tsx`.
+
+Shared charts for a live session are in `race/charts.tsx`, and RaceRoom's own in `race/raceScreen.tsx` and
 `car/charts.tsx`. An entry has a name, a subject, the least size it can be read in, why it has nothing to
 show when it hasn't, and what the guide says about it. To add a chart, add an entry. It is then in
 the list under Edit and in the guide.

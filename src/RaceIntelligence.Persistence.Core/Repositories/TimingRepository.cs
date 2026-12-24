@@ -61,6 +61,32 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
+    public IAsyncEnumerable<TimingMoment> ReadMomentsAsync(Guid sessionId) =>
+        Of<TimingSnapshot>(sessionId)
+            .SelectMany(snapshot => snapshot.Cars, (snapshot, car) => new { snapshot, car })
+            .OrderBy(row => row.snapshot.SnapshotNumber)
+            .ThenBy(row => row.car.EntryNumber)
+            .Select(row => new TimingMoment(
+                row.snapshot.SnapshotNumber,
+                row.snapshot.CapturedAtUtc,
+                row.snapshot.SimulationTime,
+                new TimingCar
+                {
+                    EntryNumber = row.car.EntryNumber,
+                    Position = row.car.Position,
+                    PositionInClass = row.car.PositionInClass,
+                    CompletedLaps = row.car.CompletedLaps,
+                    TrackPositionFraction = row.car.TrackPositionFraction,
+                    CurrentLapTimeMs = row.car.CurrentLapTimeMs,
+                    PreviousLapTimeMs = row.car.PreviousLapTimeMs,
+                    CurrentLapValid = row.car.CurrentLapValid,
+                    PreviousSectorTimesMs = row.car.PreviousSectorTimesMs,
+                    InPitLane = row.car.InPitLane,
+                    PitLaneState = row.car.PitLaneState,
+                    FinishStatus = row.car.FinishStatus,
+                }))
+            .AsAsyncEnumerable();
+
     private IQueryable<T> Of<T>(Guid sessionId)
         where T : class =>
         db.Set<T>().AsNoTracking().Where(row => EF.Property<Guid>(row, SessionId) == sessionId);

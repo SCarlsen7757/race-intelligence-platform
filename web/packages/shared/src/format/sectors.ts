@@ -17,7 +17,7 @@ export const BEST_TOLERANCE_MS = 1;
  * individually, so the subtraction happens here. A gap in the sequence stops it: a missing S2
  * makes S3 undeterminable, and inventing a number for it would be worse than showing nothing.
  */
-export function toPerSector(cumulative: (number | null)[]): (number | null)[] {
+export function toPerSector(cumulative: readonly (number | null)[]): (number | null)[] {
   const out: (number | null)[] = [];
   let previous = 0;
 

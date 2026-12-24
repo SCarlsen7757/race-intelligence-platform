@@ -1,6 +1,7 @@
 import { SECTOR_COUNT, toPerSector } from '../format/sectors';
 import type { TowerRow } from '../live/contracts';
 import { formatPlace } from './formatPlace';
+import { least } from './least';
 import type { PitStay } from './CarTracker';
 import type { SectorFlag } from './SectorFlags';
 
@@ -56,12 +57,6 @@ const OUT: Readonly<Record<number, string>> = {
   4: 'Did not start',
   5: 'Disqualified',
 };
-
-const least = (...times: (number | null | undefined)[]): number | null =>
-  times.reduce<number | null>(
-    (lowest, time) => (time == null || (lowest !== null && lowest <= time) ? lowest : time),
-    null,
-  );
 
 /** Writes down what happens in the race, for those who look a little later. */
 export class RaceBook {

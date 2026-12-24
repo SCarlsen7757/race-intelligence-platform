@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <InternalsVisibleTo Include="RaceIntelligence.Read.Api.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!--
       A library, not a host — the same split RaceIntelligence.Ingest.Api makes, for the same reason.
       Features depend on the session and telemetry reader contracts in Core.

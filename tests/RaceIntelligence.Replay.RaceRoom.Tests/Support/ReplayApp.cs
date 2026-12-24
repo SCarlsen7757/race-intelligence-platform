@@ -60,6 +60,9 @@ public sealed class ReplayApp(string key = "key") : WebApplicationFactory<Progra
 
         public Task<IReadOnlyList<TimingSnapshot>> ReadAsync(Guid sessionId, int from, int limit, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<TimingSnapshot>>([]);
+
+        public IAsyncEnumerable<TimingMoment> ReadMomentsAsync(Guid sessionId) =>
+            throw new NotSupportedException();
     }
 
     private sealed class Telemetry : IRecordingReader

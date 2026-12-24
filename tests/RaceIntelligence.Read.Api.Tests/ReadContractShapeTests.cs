@@ -3,7 +3,9 @@ using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.RaceRoom.Telemetry;
+using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Read.Api.Features.GetLapTelemetry;
+using RaceIntelligence.Read.Api.Features.GetTiming;
 using RaceIntelligence.Read.Api.Features.ListLaps;
 using Shouldly;
 
@@ -30,17 +32,17 @@ namespace RaceIntelligence.Read.Api.Tests;
 public sealed class ReadContractShapeTests
 {
     /// <summary>One file of the RaceRoom app's telemetry folder.</summary>
-    private static string TypeScript(string fileName)
+    private static string TypeScript(string fileName) => WebFile("apps", "raceroom", "app", "telemetry", fileName);
+
+    private static string WebFile(params string[] pathInWeb)
     {
         // Up from tests/<suite>/bin/<config>/<tfm> to the repository root. Brittle-looking and
         // deliberately not made clever: the alternative is copying the file into the build output,
         // which would let the test pass against a stale copy of the thing it is checking.
         var path = Path.GetFullPath(Path.Combine(
-            AppContext.BaseDirectory,
-            "..", "..", "..", "..", "..",
-            "web", "apps", "raceroom", "app", "telemetry", fileName));
+            [AppContext.BaseDirectory, "..", "..", "..", "..", "..", "web", .. pathInWeb]));
 
-        File.Exists(path).ShouldBeTrue($"the RaceRoom app should have {path}");
+        File.Exists(path).ShouldBeTrue($"the dashboard should have {path}");
         return File.ReadAllText(path);
     }
 
@@ -62,6 +64,29 @@ public sealed class ReadContractShapeTests
 
         PropertyNames(Serialize(new TelemetryResponse(Guid.Empty, [lap])))
             .ShouldBe(["sessionId", "laps"], ignoreOrder: true);
+    }
+
+    /// <summary>The timing has the same names in both languages.</summary>
+    [Fact]
+    public void The_dashboard_declares_the_timing_that_is_sent()
+    {
+        var contracts = WebFile("packages", "shared", "src", "history", "contracts.ts");
+
+        IEnumerable<string> Declared(string name)
+        {
+            var body = contracts[contracts.IndexOf($"export interface {name} {{", StringComparison.Ordinal)..];
+            body = body[..body.IndexOf("\n}", StringComparison.Ordinal)];
+            return Regex.Matches(body, @"^\s{2}readonly (\w+)\??:", RegexOptions.Multiline)
+                .Select(match => match.Groups[1].Value);
+        }
+
+        var lap = new LapTiming(1, null, null, null, [], null);
+        var visit = new PitVisit(1, 2, 25, Stopped: true);
+        var car = new CarTiming(1, true, "", null, null, null, null, null, null, null, DriverFinishStatus.None, [lap], [visit]);
+
+        PropertyNames(Serialize(car)).ShouldBe(Declared(nameof(CarTiming)), ignoreOrder: true);
+        PropertyNames(Serialize(lap)).ShouldBe(Declared(nameof(LapTiming)), ignoreOrder: true);
+        PropertyNames(Serialize(visit)).ShouldBe(Declared(nameof(PitVisit)), ignoreOrder: true);
     }
 
     /// <summary>One list per channel, and a missing value is a null in its place, never left out.</summary>

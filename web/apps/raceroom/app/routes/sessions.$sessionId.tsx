@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { COMPARE_ROUTE } from '@race-intelligence/shared/compare/CompareRoute.tsx';
+import { SESSION_ROUTE } from '@race-intelligence/shared/stored/SessionRoute.tsx';
 
-/** One stored session, and the comparison of its laps. */
-export const Route = createFileRoute('/sessions/$sessionId')({ ssr: false, ...COMPARE_ROUTE });
+/** One stored session, its laps and how it went. */
+export const Route = createFileRoute('/sessions/$sessionId')({ ssr: false, ...SESSION_ROUTE });

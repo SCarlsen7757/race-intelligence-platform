@@ -1,18 +1,20 @@
 import type { TowerRow } from '../live/contracts';
 
+type Row = Pick<TowerRow, 'driverKey' | 'displayName' | 'tier'>;
+
 /** Whose car the charts are about, for tabs without the timing. */
 export function DriverPicker({
   rows,
   selected,
   onSelect,
 }: {
-  rows: readonly TowerRow[];
+  rows: readonly Row[];
   selected: string;
   onSelect: (driverKey: string) => void;
 }) {
   const own = rows.filter(({ tier }) => tier === 'Self');
   const others = rows.filter(({ tier }) => tier !== 'Self');
-  const options = (group: readonly TowerRow[]) =>
+  const options = (group: readonly Row[]) =>
     group.map(({ driverKey, displayName }) => (
       <option key={driverKey} value={driverKey}>
         {displayName}

@@ -1,9 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { Loss } from '../lap/losses';
-import { trackLabel } from '../sessions/trackLabel';
-import { ReplayButton } from '../replay/ReplayButton';
 import { sessionTypeName, useSim } from '../sim/sim';
-import { Page } from '../ui/Page';
 import {
   around,
   defaultLap,
@@ -36,34 +33,6 @@ interface CompareViewProps extends StoredSessionData {
   onSearch: (change: CompareChange) => void;
 }
 
-/** One stored session: any two laps on top of each other, and where the time between them went. */
-export function CompareView(props: CompareViewProps) {
-  const sim = useSim();
-  const { session } = props;
-
-  return (
-    <Page
-      title={trackLabel(session.trackName, session.layoutName)}
-      details={[
-        sessionTypeName(sim, session.sessionType),
-        session.carName,
-        session.playerName ?? session.driverName ?? 'Unknown driver',
-        session.driverMismatch ? 'account not linked to the uploader' : undefined,
-      ]
-        .filter((part) => part !== undefined)
-        .join(', ')}
-      guide="compare"
-      links={props.sampledLapNumbers.length > 0 && <ReplayButton sessionId={session.sessionId} />}
-    >
-      {props.sampledLapNumbers.length === 0 ? (
-        <p className="compare__state">No telemetry stored</p>
-      ) : (
-        <Comparison {...props} />
-      )}
-    </Page>
-  );
-}
-
 const NO_LAPS: readonly number[] = [];
 const NO_LOSSES: readonly Loss[] = [];
 
@@ -91,7 +60,14 @@ function useDifference(
   return { delta, losses, sectors };
 }
 
-function Comparison({ session, laps, sampledLapNumbers, search, onSearch }: CompareViewProps) {
+/** Any two laps on top of each other, and where the time between them went. */
+export function CompareView({
+  session,
+  laps,
+  sampledLapNumbers,
+  search,
+  onSearch,
+}: CompareViewProps) {
   const sim = useSim();
   const track = useMemo(
     () => createTrack(session.layoutLengthMeters),

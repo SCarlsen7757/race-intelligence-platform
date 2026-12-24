@@ -36,7 +36,9 @@ const SMOOTHING_METERS = 20;
 /** Further apart than this, the samples and the simulator's own lap time do not describe the same lap. */
 const TIME_TOLERANCE_SECONDS = 0.02;
 
-export type CompareChange = { readonly [K in keyof CompareSearch]?: CompareSearch[K] | undefined };
+/** What to put in the address. What is undefined is taken out. */
+type Change<Search> = { readonly [K in keyof Search]?: Search[K] | undefined };
+export type CompareChange = Change<CompareSearch>;
 
 const wholeNumber = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isSafeInteger(value) ? value : undefined;
@@ -46,7 +48,7 @@ const text = (value: unknown): string | undefined =>
 
 /** Reads the address. Anything that makes no sense is left out, so that the default is shown. */
 export const parseCompareSearch = (search: Record<string, unknown>): CompareSearch =>
-  withChange(
+  withChange<CompareSearch>(
     {},
     {
       lap: wholeNumber(search.lap),
@@ -56,10 +58,13 @@ export const parseCompareSearch = (search: Record<string, unknown>): CompareSear
     },
   );
 
-export const withChange = (search: CompareSearch, change: CompareChange): CompareSearch =>
+export const withChange = <Search extends CompareSearch>(
+  search: Search,
+  change: Change<Search>,
+): Search =>
   Object.fromEntries(
     Object.entries({ ...search, ...change }).filter(([, value]) => value !== undefined),
-  );
+  ) as object as Search;
 
 export const writePart = (track: Track, part: Part): string =>
   part.map((position) => (position / track.end).toFixed(5)).join('-');

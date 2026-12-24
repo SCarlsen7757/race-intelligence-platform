@@ -1,7 +1,9 @@
 import { Fragment } from 'react';
 import { TIME } from '../compare/Measures';
+import type { Chart } from '../layout/catalogue';
 import { liveCharts } from '../race/charts';
 import { useSim } from '../sim/sim';
+import { STORED_CHARTS } from '../stored/charts';
 import { Page } from '../ui/Page';
 import { Term, Terms } from './Terms';
 
@@ -14,7 +16,8 @@ export function GuideView() {
       <div className="guide">
         <nav aria-label="Sections">
           <a href="#compare">Comparing laps</a>
-          <a href="#race">Race</a>
+          <a href="#stored-race">A stored race</a>
+          <a href="#race">Live</a>
           <a href="#layout">Tabs and layout</a>
           <a href="#sessions">Sessions</a>
         </nav>
@@ -99,8 +102,27 @@ export function GuideView() {
           </p>
         </section>
 
+        <section id="stored-race">
+          <h2>A stored race</h2>
+          <p>
+            The tabs Race and Pace of a stored session. Every lap is counted from line to line, like
+            in the live timing.
+          </p>
+          <Terms>
+            <Term name="Click on a driver">
+              Shows that driver in the rest of the charts. The address then says who it is, so you
+              can send it to somebody.
+            </Term>
+            <Term name="The other cars were not saved">
+              The session is from before their timing was stored. Only the driver&apos;s own lap
+              times are there.
+            </Term>
+          </Terms>
+          <Charts charts={STORED_CHARTS} />
+        </section>
+
         <section id="race">
-          <h2>Race</h2>
+          <h2>Live</h2>
           <Terms>
             <Term name="Click on a driver">
               Shows that driver on the rest of the screen. Any driver can be chosen, also from the
@@ -112,17 +134,7 @@ export function GuideView() {
             </Term>
           </Terms>
 
-          {liveCharts(sim).map(
-            ({ id, name, about, Terms: Explained }) =>
-              // The rest are single rows of these, or rows of Laps.
-              Explained !== undefined && (
-                <Fragment key={id}>
-                  <h3>{name}</h3>
-                  <p>{about}</p>
-                  <Explained />
-                </Fragment>
-              ),
-          )}
+          <Charts charts={liveCharts(sim)} />
         </section>
 
         <section id="layout">
@@ -178,6 +190,24 @@ export function GuideView() {
         </section>
       </div>
     </Page>
+  );
+}
+
+/** Those with something in them to explain. The rest are single rows of these, or of Laps. */
+function Charts({
+  charts,
+}: {
+  charts: readonly Pick<Chart<never>, 'id' | 'name' | 'about' | 'Terms'>[];
+}) {
+  return charts.map(
+    ({ id, name, about, Terms: Explained }) =>
+      Explained !== undefined && (
+        <Fragment key={id}>
+          <h3>{name}</h3>
+          <p>{about}</p>
+          <Explained />
+        </Fragment>
+      ),
   );
 }
 

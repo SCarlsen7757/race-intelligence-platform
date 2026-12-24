@@ -2,21 +2,22 @@ import { useCallback, useEffect, useMemo } from 'react';
 import { ticks } from '../compare/scale';
 import { colours, useCanvas } from '../compare/useCanvas';
 import { formatLapTime } from '../format/format';
-import type { LapHistoryMessage, LapRecord } from '../live/contracts';
+import type { LapRecord } from '../live/contracts';
 import { useLive, useStoreSlice } from '../live/useLive';
 import { drawLapLines, type LapLine, type LapLines } from './drawLapLines';
 import { formatPlace } from './formatPlace';
-import type { RaceStory } from './RaceBook';
+import type { BookedLap } from './RaceBook';
 import { useRaceSession } from './session';
 
 /** This many cars on each side of the driver. */
-const EACH_SIDE = 2;
+export const EACH_SIDE = 2;
 /** Laps this many times slower than the best are left out. They have a stop or a mistake in them. */
 const SLOWEST = 1.06;
 const LEAST_MS = 1000;
 const FINISHED = 1;
 
-function LapCanvas({ name, drawing }: { name: string; drawing: LapLines }) {
+/** A chart with a line for each car, lap by lap. */
+export function LapCanvas({ name, drawing }: { name: string; drawing: LapLines }) {
   const canvas = useCanvas(
     useCallback(
       (g: CanvasRenderingContext2D, width: number, height: number) =>
@@ -80,7 +81,7 @@ function ordinary(laps: readonly LapRecord[]): LapLine['points'] {
 /** What to draw of these drivers, the chosen one first. Null when nobody has a lap time. */
 export function lapTimes(
   drivers: readonly string[],
-  histories: Readonly<Record<string, LapHistoryMessage>>,
+  histories: Readonly<Record<string, { readonly laps: readonly LapRecord[] }>>,
   names: ReadonlyMap<string, string>,
 ): LapLines | null {
   const lines = drivers.map((key, i) => ({
@@ -117,7 +118,7 @@ export function Positions() {
     .map(({ row }) => row.driverKey)
     .join('\n');
   const drawing = useMemo(
-    () => positions(story, selected, names, out.split('\n')),
+    () => positions(story.laps, selected, names, out.split('\n')),
     [story, selected, names, out],
   );
 
@@ -129,7 +130,7 @@ export function Positions() {
 }
 
 export function positions(
-  { laps }: RaceStory,
+  laps: ReadonlyMap<string, readonly Omit<BookedLap, 'at'>[]>,
   selected: string,
   names: ReadonlyMap<string, string>,
   out: readonly string[],
