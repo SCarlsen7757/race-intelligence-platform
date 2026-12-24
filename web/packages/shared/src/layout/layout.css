@@ -1,0 +1,358 @@
+/* A page of panes is as tall as the window, and the charts share it. */
+.page--fill {
+  height: 100dvh;
+}
+
+.page--fill .page__main {
+  /* What is in the outer panes lines up with the header. */
+  padding: 0 6px 6px;
+  overflow: auto;
+}
+
+/* Tabs */
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 4px 20px;
+}
+
+.tabs nav {
+  display: flex;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.tabs :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 12px;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tabs a {
+  border-bottom: 3px solid transparent;
+}
+
+.tabs a[aria-current] {
+  border-color: var(--ink);
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.tabs :is(a, button):hover:not(:disabled) {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+/* The row can be scrolled, and would cut off a line around the outside. */
+.tabs :is(a, button, input):focus-visible {
+  outline-offset: -2px;
+}
+
+.tabs button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.tabs input {
+  min-height: 30px;
+  padding-block: 0;
+  font-weight: 650;
+}
+
+.tabs__add {
+  font-size: var(--section);
+}
+
+.tabs__edit {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.tabs__problem {
+  margin: 0;
+  font-weight: 650;
+}
+
+.tabs__problem:empty {
+  display: none;
+}
+
+/* Panes */
+
+.layout {
+  height: 100%;
+}
+
+.layout[data-stale='true'] {
+  opacity: 0.45;
+}
+
+.panes {
+  height: 100%;
+}
+
+.panes__empty {
+  display: grid;
+  height: 100%;
+  place-items: center;
+}
+
+.split {
+  display: flex;
+  width: 100%;
+  height: 100%;
+}
+
+.split[data-split='column'] {
+  flex-direction: column;
+}
+
+.split__part {
+  flex: 1 1 0;
+  overflow: hidden;
+}
+
+.split__line {
+  position: relative;
+  flex: 0 0 1px;
+  background: var(--rule);
+}
+
+/* As thin as ever, but wide enough to take hold of. */
+[data-editing='true'] .split__line::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0 -5px;
+  cursor: col-resize;
+}
+
+[data-editing='true'] .split[data-split='column'] > .split__line::after {
+  inset: -5px 0;
+  cursor: row-resize;
+}
+
+.split__line[role] {
+  touch-action: none;
+}
+
+.split__line[role]:is(:hover, :active, :focus-visible)::after {
+  background: var(--ink);
+}
+
+.split__line:focus-visible {
+  outline: 0;
+}
+
+.pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* A chart fits the room it gets, whatever the size of the window. */
+.pane__chart {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 14px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
+  container-type: inline-size;
+  zoom: var(--zoom);
+}
+
+.pane__missing {
+  margin: 0;
+  color: var(--muted);
+}
+
+.pane__missing b {
+  margin-right: 6px;
+  color: var(--ink);
+}
+
+.pane__bar {
+  display: flex;
+  background: var(--surface);
+}
+
+.pane__bar > * {
+  flex: none;
+  min-height: 30px;
+}
+
+.pane__bar button {
+  width: 32px;
+  color: var(--muted);
+}
+
+.pane__bar button:hover {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.pane__bar svg {
+  display: block;
+  width: 16px;
+  margin: auto;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+}
+
+.pane__grip {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 10px;
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: grab;
+  user-select: none;
+}
+
+:is(.pane__grip, .pane__bar button):focus-visible {
+  outline-offset: -2px;
+}
+
+/* Where the chart goes that is being dragged. */
+.pane[data-drop]::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  border: 2px solid var(--ink);
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
+  pointer-events: none;
+}
+
+.pane[data-drop='left']::after {
+  right: 50%;
+}
+
+.pane[data-drop='right']::after {
+  left: 50%;
+}
+
+.pane[data-drop='top']::after {
+  bottom: 50%;
+}
+
+.pane[data-drop='bottom']::after {
+  top: 50%;
+}
+
+/* Below each other, for a narrow window. Every chart is as high as it likes. */
+.layout[data-stacked='true'] {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.layout[data-stacked='true'] .pane__chart {
+  flex: none;
+  padding: 0;
+}
+
+.layout__switch {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+}
+
+/* The list of charts */
+
+.chart-list {
+  width: min(640px, 100vw - 24px);
+  height: min(760px, 100dvh - 48px);
+  padding: 0;
+  border: 2px solid var(--ink);
+  background: var(--ground);
+  color: var(--ink);
+}
+
+.chart-list[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.chart-list:modal {
+  overscroll-behavior: contain;
+}
+
+.chart-list::backdrop {
+  overflow: hidden;
+  background: color-mix(in srgb, var(--ground) 70%, transparent);
+  overscroll-behavior: contain;
+}
+
+.chart-list form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.chart-list input {
+  grid-column: 1 / -1;
+}
+
+.chart-list__found {
+  overflow: auto;
+  padding: 4px 16px 16px;
+}
+
+.chart-list h3 {
+  margin: 14px 0 4px;
+  color: var(--muted);
+}
+
+.chart-list section button {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  gap: 2px 14px;
+  width: 100%;
+  padding: 8px;
+  border-top: 1px solid var(--grid);
+  text-align: left;
+}
+
+.chart-list section button:is(:hover, :focus-visible) {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.chart-list section :is(span, small) {
+  grid-column: 2;
+}
+
+.chart-list small {
+  color: var(--muted);
+  font-size: var(--small);
+}
+
+.chart-list button:is(:hover, :focus-visible) small {
+  color: inherit;
+}
+
+@media (width < 760px) {
+  .tabs {
+    margin-inline: 12px;
+  }
+
+  .tabs a {
+    min-height: var(--control);
+  }
+}

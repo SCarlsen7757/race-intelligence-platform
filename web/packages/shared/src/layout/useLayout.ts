@@ -1,0 +1,96 @@
+import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useCallback, useState, useSyncExternalStore } from 'react';
+import { useSim } from '../sim/sim';
+import type { Size } from './catalogue';
+import { leastSize, type Pane } from './pane';
+import { TabStore, type ReadyTab, type Tab, type TabState } from './TabStore';
+
+/** Narrower than this is a phone, where nothing is beside anything else. */
+const PHONE = 760;
+/** Up to this, charts go below each other when there is no room for them side by side. */
+const SMALL = 1100;
+/** For a chart that this version does not know. */
+const UNKNOWN: Size = { width: 160, height: 60 };
+
+export interface TabSearch {
+  /** Which tab this window shows. */
+  readonly tab?: string;
+}
+
+export const parseTabSearch = ({ tab }: Record<string, unknown>): TabSearch =>
+  typeof tab === 'string' || typeof tab === 'number' ? { tab: String(tab) } : {};
+
+/** The tabs of a screen, and which one this window shows. */
+export interface Layout extends TabState {
+  readonly tab: Tab;
+  readonly store: TabStore;
+  readonly editing: boolean;
+  readonly edit: (editing: boolean) => void;
+  readonly show: (id: string) => void;
+  /** Changes the charts of the tab on screen. */
+  readonly arrange: (change: (pane: Pane | null) => Pane | null, what?: string) => void;
+}
+
+/** `ready` are the tabs that come with the dashboard, always the same ones. */
+export function useLayout(kind: 'live' | 'stored', ready: readonly ReadyTab[]): Layout {
+  const { gameKey } = useSim();
+  const [store] = useState(() => new TabStore(`layout:${gameKey}:${kind}:`, ready));
+  const state = useSyncExternalStore(store.subscribe, store.get);
+  const [editing, edit] = useState(false);
+  const wanted = useSearch({ strict: false, select: (search) => (search as TabSearch).tab });
+  const navigate = useNavigate();
+  const show = useCallback(
+    (id: string) =>
+      void navigate({
+        to: '.',
+        search: (search: TabSearch) => ({ ...search, tab: id }),
+        replace: true,
+        resetScroll: false,
+      }),
+    [navigate],
+  );
+
+  // Without a tab in the address it stays on the one it began with, also when that is moved.
+  const [first] = useState(() => state.tabs[0]!.id);
+  const withId = (id: string | undefined) => state.tabs.find((tab) => tab.id === id);
+  // An address from somebody else can be about a tab that is only in their browser.
+  const tab = withId(wanted) ?? withId(first) ?? state.tabs[0]!;
+
+  return {
+    ...state,
+    tab,
+    store,
+    editing,
+    edit,
+    show,
+    arrange(change, what) {
+      // As it is now. Another window can have changed it since this one was drawn.
+      const now = store.get().tabs.find(({ id }) => id === tab.id);
+      const pane = now === undefined ? null : change(now.pane);
+      if (now !== undefined && pane !== now.pane) {
+        store.change(tab.id, { pane }, what);
+      }
+    },
+  };
+}
+
+const onResize = (listener: () => void) => {
+  window.addEventListener('resize', listener);
+  return () => window.removeEventListener('resize', listener);
+};
+
+export const leastOf =
+  (charts: ReadonlyMap<string, { readonly least: Size }>) =>
+  (id: string): Size =>
+    charts.get(id)?.least ?? UNKNOWN;
+
+/** Whether the charts of the tab go below each other, because the window is too narrow for panes. */
+export function useStacked({ tab, editing }: Layout, least: (id: string) => Size): boolean {
+  const width = useSyncExternalStore(onResize, () => window.innerWidth);
+  if (width < PHONE) {
+    return true;
+  }
+
+  // Not while it is being arranged, which would take the panes away from under the mouse.
+  return !editing && width < SMALL && tab.pane !== null && leastSize(tab.pane, least).width > width;
+}

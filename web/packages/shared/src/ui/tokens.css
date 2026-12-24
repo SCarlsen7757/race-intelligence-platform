@@ -43,6 +43,9 @@
   /* The height of a table row, and of everything that can be pressed. */
   --row: 28px;
   --control: 34px;
+
+  /* A large screen is read from further away, and there is room for it. */
+  --zoom: 1;
 }
 
 /* A finger needs more room than a mouse. */
@@ -52,5 +55,11 @@
     --figure: 34px;
     --row: 40px;
     --control: 44px;
+  }
+}
+
+@media (width >= 2300px) and (height >= 1200px) {
+  :root {
+    --zoom: 1.33;
   }
 }

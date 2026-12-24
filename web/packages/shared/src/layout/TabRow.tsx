@@ -1,0 +1,143 @@
+import { Link } from '@tanstack/react-router';
+import { useEffect, useRef, useState } from 'react';
+import type { TabSearch, Layout } from './useLayout';
+
+const LONGEST_NAME = 40;
+
+/** The tabs of a screen, and in Edit what can be done with the one that is shown. */
+export function TabRow({ layout, canEdit }: { layout: Layout; canEdit: boolean }) {
+  const { tabs, tab, deleted, problem, store, show, edit } = layout;
+  const editing = canEdit && layout.editing;
+  const at = tabs.indexOf(tab);
+  if (!canEdit && tabs.length === 1 && problem === null) {
+    return null;
+  }
+
+  const add = () => {
+    show(store.add('New tab', null));
+    edit(true);
+  };
+  const remove = () => {
+    show((tabs[at + 1] ?? tabs[at - 1])!.id);
+    store.delete(tab.id);
+  };
+
+  return (
+    <div className="tabs">
+      <nav aria-label="Tabs">
+        {tabs.map(({ id, name }) =>
+          id === tab.id && editing ? (
+            <Rename key={id} name={name} onRename={(next) => store.change(id, { name: next })} />
+          ) : (
+            <Current key={id} current={id === tab.id}>
+              <Link
+                to="."
+                search={(search: TabSearch) => ({ ...search, tab: id })}
+                replace
+                resetScroll={false}
+                aria-current={id === tab.id ? 'page' : undefined}
+              >
+                {name}
+              </Link>
+            </Current>
+          ),
+        )}
+      </nav>
+      {canEdit && (
+        <button
+          type="button"
+          className="tabs__add"
+          aria-label="Add a tab"
+          title="Add a tab"
+          onClick={add}
+        >
+          +
+        </button>
+      )}
+      {editing && (
+        <div className="tabs__edit" role="group" aria-label={`The tab ${tab.name}`}>
+          <button type="button" disabled={at === 0} onClick={() => store.shift(tab.id, -1)}>
+            Move left
+          </button>
+          <button
+            type="button"
+            disabled={at === tabs.length - 1}
+            onClick={() => store.shift(tab.id, 1)}
+          >
+            Move right
+          </button>
+          <button
+            type="button"
+            onClick={() => show(store.add(`${tab.name} copy`.slice(0, LONGEST_NAME), tab.pane))}
+          >
+            Copy
+          </button>
+          <button type="button" disabled={tabs.length === 1} onClick={remove}>
+            Delete
+          </button>
+          {tab.ready !== null && tab.changed && (
+            <button type="button" onClick={() => store.reset(tab.id)}>
+              Back to the original
+            </button>
+          )}
+          {deleted.map(({ id, name }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => {
+                store.restore(id);
+                show(id);
+              }}
+            >
+              Bring back {name}
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="tabs__problem" role="status">
+        {problem}
+      </p>
+    </div>
+  );
+}
+
+/** Keeps the tab on screen in view when the row is too long for the window. */
+function Current({ current, children }: { current: boolean; children: React.ReactNode }) {
+  const element = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (current) {
+      element.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    }
+  }, [current]);
+
+  return <span ref={element}>{children}</span>;
+}
+
+function Rename({ name, onRename }: { name: string; onRename: (name: string) => void }) {
+  const [typed, setTyped] = useState<string | null>(null);
+  const done = () => {
+    const next = typed?.trim() ?? '';
+    if (next !== '' && next !== name) {
+      onRename(next);
+    }
+    setTyped(null);
+  };
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        done();
+      }}
+    >
+      <input
+        aria-label="Name of the tab"
+        maxLength={LONGEST_NAME}
+        size={Math.max(6, (typed ?? name).length)}
+        value={typed ?? name}
+        onChange={(event) => setTyped(event.target.value)}
+        onBlur={done}
+      />
+    </form>
+  );
+}

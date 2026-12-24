@@ -12,7 +12,8 @@ chart.
 
 - **No colour of its own.** Colour is for racing and for data. Selected means inverted.
 - **No decoration.** No cards, shadows, gradients, pills, icons, all-caps labels, carbon fibre,
-  chequered flags, slanted fonts or fake gauges. A line separates things, and space groups them.
+  chequered flags, slanted fonts or fake gauges. A line separates things, and space groups them. The one
+  place with icons is the bar on a chart in Edit, where a small picture of the split is clearer than words.
 - **Raw, with sharp edges.** No rounded corners. The space goes to the charts.
 - **Every page looks the same.** What headings, tables, fields and buttons look like is in
   [`base.css`](../web/packages/shared/src/ui/base.css), and the few sizes of text are in `tokens.css`. A page's
@@ -58,13 +59,28 @@ chart.
 ## A live race
 
 - **Fixed places.** Every number is always in the same place, for whichever driver is chosen.
-- **Any driver can be chosen.** What needs a collector is left out for the others, not shown empty.
+- **Any driver can be chosen.** What needs a collector keeps its place for the others, and says so in a few
+  words.
 - **Only what is out of the ordinary gets a warning.** When all is well there is none.
 - **An estimate says so.** Laps left in a race on the clock is marked, and the place after a stop is a
   range and not a point. Without a stop to go by there is no place after it, never a guess.
 - **The circle is by time**, because a gap in metres looks smaller in a slow corner. Labels never
   overlap and never change order.
 - A class has a shape as well as a colour.
+
+## Tabs and panes
+
+- A screen is made of charts from a catalogue, and each race engineer decides where they go. Panes fill the
+  window, with one thin line between them and no holes.
+- **Nothing moves by accident.** Without Edit there are no handles and no buttons on the charts.
+- **Every change is saved at once, and can be undone.** What cannot be saved is said out loud and stays in the
+  window.
+- **A chart fits its pane and not the window.** It says the least size it can be read in, and a line cannot be
+  moved past that. When the window is too small for all of them, the panes scroll.
+- Charts along the lap have the same margins, so they line up when one is below the other.
+- Everything the mouse can do in Edit, the keyboard can do.
+- What charts share, such as the chosen driver, belongs to the session and not to a chart, so nothing is lost
+  when one leaves the screen.
 
 ## Until the pit wall is gone
 

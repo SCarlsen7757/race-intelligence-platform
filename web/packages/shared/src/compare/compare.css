@@ -153,6 +153,7 @@
 }
 
 .traces__row .traces__plot {
+  height: calc(var(--height) * 1px);
   border-inline: 1px solid var(--rule);
 }
 

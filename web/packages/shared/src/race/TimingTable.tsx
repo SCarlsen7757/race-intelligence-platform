@@ -1,8 +1,28 @@
+import { useEffect, useRef } from 'react';
 import { formatFinishStatus, formatLapTime, NOT_REPORTED } from '../format/format';
 import { BEST_TOLERANCE_MS } from '../format/sectors';
 import { ClassMark } from './ClassMark';
 import { useRaceSession } from './session';
 import type { Standing } from './standings';
+
+/** Scrolls the pane that a row is in and never the page, which has other things to look at. */
+function keepInView(row: HTMLElement) {
+  const box = row.closest('.pane__chart');
+  if (box === null) {
+    return;
+  }
+
+  const { top, bottom, height } = row.getBoundingClientRect();
+  const around = box.getBoundingClientRect();
+  // The header lies over the first row, and a little more shows who is next.
+  const above = around.top + 2 * height - top;
+  const below = bottom - (around.bottom - height);
+  if (above > 0) {
+    box.scrollTop -= above;
+  } else if (below > 0) {
+    box.scrollTop += below;
+  }
+}
 
 const seconds = (value: number | null) => (value === null ? NOT_REPORTED : value.toFixed(1));
 
@@ -12,10 +32,18 @@ export function TimingTable() {
   // The cars that the driver would come out between.
   const near = [stop.rejoin?.ahead, stop.rejoin?.behind].map((next) => next?.car.row.driverKey);
   const best = Math.min(...standings.map(({ row }) => row.bestLapMs ?? Infinity));
+  const chosen = standings.findIndex(({ row }) => row.driverKey === selected);
+  const table = useRef<HTMLTableElement>(null);
+  useEffect(() => {
+    const row = table.current!.tBodies[0]!.rows[chosen];
+    if (row !== undefined) {
+      keepInView(row);
+    }
+  }, [chosen]);
   const numbered = standings.some(({ row }) => row.carNumber != null);
 
   return (
-    <table className="timing" data-race={isRace}>
+    <table ref={table} className="timing" data-race={isRace}>
       <thead>
         <tr>
           <th scope="col">Pos</th>

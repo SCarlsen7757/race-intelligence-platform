@@ -1,0 +1,43 @@
+import type { ReadyTab } from '../layout/TabStore';
+
+/** The tabs of a live session that nobody has changed. */
+export const LIVE_TABS: readonly ReadyTab[] = [
+  {
+    id: 'race',
+    name: 'Race',
+    pane: {
+      split: 'row',
+      parts: [
+        { size: 0.265, pane: { chart: 'timing' } },
+        {
+          size: 0.45,
+          pane: {
+            split: 'column',
+            parts: [
+              { size: 0.2, pane: { chart: 'figures' } },
+              { size: 0.48, pane: { chart: 'running-lap' } },
+              { size: 0.32, pane: { chart: 'gaps' } },
+            ],
+          },
+        },
+        {
+          size: 0.285,
+          pane: {
+            split: 'column',
+            parts: [
+              { size: 0.62, pane: { chart: 'circle-of-doom' } },
+              { size: 0.38, pane: { chart: 'laps-driven' } },
+            ],
+          },
+        },
+      ],
+    },
+    phone: {
+      always: ['figures'],
+      tabs: [
+        { name: 'Timing', charts: ['timing'] },
+        { name: 'Driver', charts: ['circle-of-doom', 'running-lap', 'gaps', 'laps-driven'] },
+      ],
+    },
+  },
+];
