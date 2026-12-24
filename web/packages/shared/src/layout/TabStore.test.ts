@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Pane } from './pane';
+import { chartsOf, placeBeside, type Pane } from './pane';
 import { TabStore, type ReadyTab } from './TabStore';
 
 const A: Pane = { chart: 'a' };
@@ -161,6 +161,58 @@ describe('two windows', () => {
     expect(one.undo()).toBeNull();
     expect(names(one)).toEqual(['Second', 'Car']);
   });
+});
+
+describe('two windows on the same tab', () => {
+  it('end with the same one when both change it at once', () => {
+    const { stores, from } = windows();
+    const [one, other] = stores;
+    // Each is told of the first change after the second one was made.
+    from(() => {
+      one.change('race', { name: 'First' });
+      const late = localStorage.getItem(`${KEY}race`);
+      other.change('race', { name: 'Second' });
+      window.dispatchEvent(new StorageEvent('storage', { key: `${KEY}race`, newValue: late }));
+    });
+
+    expect(names(one)).toEqual(['Second', 'Car']);
+    expect(names(other)).toEqual(['Second', 'Car']);
+    expect(other.get().canUndo).toBe(true);
+  });
+
+  it('keep hold of the charts that are still there', () => {
+    const { stores, from } = windows();
+    const [one, other] = stores;
+    from(() => one.change('race', { pane: placeBeside(A, A, 'right', B) }));
+    const held = chartsOf(tab(one, 'race').pane)[1];
+    from(() => other.change('race', { pane: B }));
+
+    expect(tab(one, 'race').pane).toBe(held);
+  });
+
+  it('cannot bring back one that the other has deleted', () => {
+    const { stores, from } = windows();
+    const [one, other] = stores;
+    let id = '';
+    from(() => (id = one.add('Mine', A)));
+    from(() => other.delete(id));
+    one.change(id, { name: 'Still here' });
+
+    expect(names(one)).toEqual(['Race', 'Car']);
+    expect(localStorage).toHaveLength(0);
+  });
+});
+
+it('refuses what could not be read again, and says so', () => {
+  const store = open();
+  const many = Array.from({ length: 101 }).reduce<Pane>(
+    (pane) => placeBeside(pane, pane, 'right', { chart: 'x' }),
+    A,
+  );
+  store.change('race', { pane: many });
+
+  expect(tab(store, 'race').pane).toBe(A);
+  expect(store.get().problem).toMatch(/no room for more charts/);
 });
 
 describe('what goes wrong with the saving', () => {

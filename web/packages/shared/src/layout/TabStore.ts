@@ -1,4 +1,4 @@
-import { readPane, type Pane } from './pane';
+import { keepCharts, readPane, type Pane } from './pane';
 
 /** A tab that comes with the dashboard. */
 export interface ReadyTab {
@@ -136,13 +136,25 @@ export class TabStore {
 
   /** `what` names the kind of change, so that many small ones are undone together. */
   change(id: string, change: TabChange, what = ''): void {
+    if (!this.state.tabs.some((tab) => tab.id === id)) {
+      // Another window has just deleted it.
+      return;
+    }
+
+    if (change.pane != null && readPane(change.pane) === null) {
+      this.failure = 'There is no room for more charts in this tab.';
+      this.tell();
+      return;
+    }
+
     this.write(id, { ...this.saved.get(id), ...change, version: VERSION }, what);
   }
 
   /** Puts a tab last in the row. */
   add(name: string, pane: Pane | null): string {
     const id = newId();
-    const order = Math.max(...this.state.tabs.map((tab) => tab.order)) + 1;
+    // Two windows can add one at the same moment, and two in the same place could not be moved.
+    const order = Math.max(...this.state.tabs.map((tab) => tab.order)) + 1 + Math.random() / 2;
     this.write(id, { version: VERSION, name, order, pane });
     return id;
   }
@@ -279,7 +291,7 @@ export class TabStore {
   }
 
   /** Something else in this browser has saved, which is never this window. */
-  private readonly onStorage = ({ key, newValue, storageArea }: StorageEvent) => {
+  private readonly onStorage = ({ key, storageArea }: StorageEvent) => {
     if (storageArea !== null && storageArea !== localStorage) {
       return;
     }
@@ -289,7 +301,20 @@ export class TabStore {
       this.steps = [];
     } else if (key.startsWith(this.prefix)) {
       const id = key.slice(this.prefix.length);
-      this.read(id, newValue);
+      // What the event brings can be older than what this window has saved since.
+      const text = localStorage.getItem(key);
+      const own = this.saved.get(id);
+      if (text === (own === undefined ? null : JSON.stringify(own))) {
+        return;
+      }
+
+      const before = this.state.tabs.find((tab) => tab.id === id)?.pane ?? null;
+      this.read(id, text);
+      const saved = this.saved.get(id);
+      if (saved?.pane != null) {
+        // What somebody has hold of here is still the same chart.
+        this.saved.set(id, { ...saved, pane: keepCharts(saved.pane, before) });
+      }
       this.unsaved.delete(id);
       // To undo from here would take back what the other window did.
       this.steps = this.steps.filter((step) => step.id !== id);

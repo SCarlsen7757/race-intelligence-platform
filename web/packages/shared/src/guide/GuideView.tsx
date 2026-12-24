@@ -138,7 +138,9 @@ export function GuideView() {
             </Term>
             <Term name="Moving a chart">
               Drag it by its name. Near the edge of another chart it goes beside that one, and in
-              the middle the two change places. The arrow keys work on its name too.
+              the middle the two change places. On its name, the arrow keys change places too. With
+              Shift they put it on that side of what it shares its room with, and pressed again,
+              further that way.
             </Term>
             <Term name="Back to the original">
               Undoes everything you have done to a tab that comes with the dashboard. One that you

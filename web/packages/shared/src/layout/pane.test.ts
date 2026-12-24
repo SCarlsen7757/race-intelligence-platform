@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   chartsOf,
+  keepCharts,
   leastSize,
   moveBeside,
   placeBeside,
@@ -8,6 +9,7 @@ import {
   remove,
   replace,
   resize,
+  step,
   swap,
   type ChartPane,
   type Pane,
@@ -67,8 +69,28 @@ describe('panes', () => {
     expect(moveBeside(root, a, a, 'left')).toBe(root);
   });
 
+  it('go to every side by keyboard, one step at a time', () => {
+    // Round the one it shares its room with, past the neighbour, and along the edge of everything.
+    expect(text(step(row([1, a], [1, b]), b, 'bottom', null))).toBe('(a 50 / b 50)');
+    expect(text(step(column([1, a], [1, b]), a, 'left', null))).toBe('(a 50 | b 50)');
+    expect(text(step(row([1, a], [1, b], [1, c]), a, 'right', b))).toBe('(b 25 | a 25 | c 50)');
+    expect(text(step(root, b, 'right', a))).toBe('(a 50 | c 25 | b 25)');
+    expect(text(step(root, c, 'bottom', null))).toBe('((a 50 | b 50) 50 / c 50)');
+    expect(step(a, a, 'left', null)).toBe(a);
+  });
+
+  it('stay the same ones when the same tree is read again', () => {
+    const again = readPane(JSON.parse(JSON.stringify(row([1, c], [1, a], [1, a], [1, d]))));
+    const kept = chartsOf(keepCharts(again!, root));
+    expect(kept[0]).toBe(c);
+    expect(kept[1]).toBe(a);
+    expect(kept[2]).not.toBe(a);
+    expect(kept.map(({ chart }) => chart)).toEqual(['c', 'a', 'a', 'd']);
+  });
+
   it('are left alone when they are no longer there', () => {
     const gone = { ...a };
+    expect(swap(root, gone, b)).toBe(root);
     expect(replace(root, gone, d)).toBe(root);
     expect(remove(root, gone)).toBe(root);
     expect(moveBeside(root, gone, b, 'left')).toBe(root);

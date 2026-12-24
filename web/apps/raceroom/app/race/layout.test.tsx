@@ -152,6 +152,18 @@ describe('the layout of the live screen', () => {
     fireEvent.keyDown(grip, { key: 'ArrowRight' });
     expect(charts()).toEqual(['Gaps', 'Timing', 'Laps']);
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move Timing' }));
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Move Timing' }), {
+      key: 'ArrowDown',
+      shiftKey: true,
+    });
+    expect(saved('mine').pane).toMatchObject({
+      parts: [
+        { pane: { parts: [{ pane: { chart: 'gaps' } }, { pane: { chart: 'timing' } }] } },
+        {},
+      ],
+    });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move Timing' }));
   });
 
   it('gives a line to the arrow keys, and stops at the least size of a chart', async () => {
@@ -238,6 +250,18 @@ describe('the layout of the live screen', () => {
     await click('Bring back Race');
     await click('Done');
     expect(tabs()).toEqual(['Fuel', 'Race']);
+  });
+
+  it('stays on the same tab when that is moved, also without one in the address', async () => {
+    localStorage.setItem(
+      `${KEY}mine`,
+      JSON.stringify({ version: 1, name: 'Mine', order: 5, pane: null }),
+    );
+    await open();
+    await click('Edit');
+    await click('Move right');
+    expect(screen.getByRole('textbox')).toHaveProperty('value', 'Race');
+    expect(charts()).toHaveLength(6);
   });
 
   it('opens on a tab that this browser has, when an address is about another one', async () => {

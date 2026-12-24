@@ -39,6 +39,9 @@ function Rows({
   }
 
   const { number, lap, at, best, reference, delta } = shown;
+  if (delta === null && rows.length === 0) {
+    return <p className="race__state">No lap to compare with yet</p>;
+  }
 
   return (
     <div className="live-lap">

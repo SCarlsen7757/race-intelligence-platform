@@ -28,7 +28,7 @@ export interface Layout extends TabState {
   readonly edit: (editing: boolean) => void;
   readonly show: (id: string) => void;
   /** Changes the charts of the tab on screen. */
-  readonly arrange: (pane: Pane | null, what?: string) => void;
+  readonly arrange: (change: (pane: Pane | null) => Pane | null, what?: string) => void;
 }
 
 /** `ready` are the tabs that come with the dashboard, always the same ones. */
@@ -50,8 +50,11 @@ export function useLayout(kind: 'live' | 'stored', ready: readonly ReadyTab[]): 
     [navigate],
   );
 
+  // Without a tab in the address it stays on the one it began with, also when that is moved.
+  const [first] = useState(() => state.tabs[0]!.id);
+  const withId = (id: string | undefined) => state.tabs.find((tab) => tab.id === id);
   // An address from somebody else can be about a tab that is only in their browser.
-  const tab = state.tabs.find(({ id }) => id === wanted) ?? state.tabs[0]!;
+  const tab = withId(wanted) ?? withId(first) ?? state.tabs[0]!;
 
   return {
     ...state,
@@ -60,7 +63,14 @@ export function useLayout(kind: 'live' | 'stored', ready: readonly ReadyTab[]): 
     editing,
     edit,
     show,
-    arrange: (pane, what) => store.change(tab.id, { pane }, what),
+    arrange(change, what) {
+      // As it is now. Another window can have changed it since this one was drawn.
+      const now = store.get().tabs.find(({ id }) => id === tab.id);
+      const pane = now === undefined ? null : change(now.pane);
+      if (now !== undefined && pane !== now.pane) {
+        store.change(tab.id, { pane }, what);
+      }
+    },
   };
 }
 

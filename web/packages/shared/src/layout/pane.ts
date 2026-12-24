@@ -84,7 +84,12 @@ export function placeBeside(root: Pane, target: Pane, side: Side, pane: Pane): P
   );
 }
 
-export function swap(root: Pane, one: Pane, other: Pane): Pane {
+export function swap(root: Pane, one: ChartPane, other: ChartPane): Pane {
+  const charts = chartsOf(root);
+  if (!charts.includes(one) || !charts.includes(other)) {
+    return root;
+  }
+
   return rebuild(root, (each) => (each === one ? other : each === other ? one : each))!;
 }
 
@@ -93,10 +98,56 @@ export function moveBeside(root: Pane, pane: ChartPane, target: Pane, side: Side
     return root;
   }
 
-  // The rest is only sized again when the old place goes, so the new one is made first.
-  const moved: ChartPane = { ...pane };
-  const placed = placeBeside(root, target, side, moved);
-  return placed === root ? root : remove(placed, pane)!;
+  // The old place only goes when the new one is there, so that what is around it keeps its size.
+  const old: ChartPane = { chart: '' };
+  const without = replace(root, pane, old);
+  const placed = placeBeside(without, target === root ? without : target, side, pane);
+  return placed === without ? root : remove(placed, old)!;
+}
+
+/**
+ * Moves a chart one step to a side, for the keyboard. `neighbour` is the nearest chart there.
+ *
+ * It goes to that side of the pane it shares its room with. When it is there already, it goes past
+ * its neighbour, and without one along the edge of everything. So every arrangement can be reached.
+ */
+export function step(root: Pane, pane: ChartPane, side: Side, neighbour: ChartPane | null): Pane {
+  const around = splitAround(root, pane);
+  if (around === null) {
+    return root;
+  }
+
+  const direction = side === 'left' || side === 'right' ? 'row' : 'column';
+  if (around.split !== direction) {
+    const at = around.parts.findIndex((part) => part.pane === pane);
+    return moveBeside(root, pane, around.parts[at === 0 ? 1 : at - 1]!.pane, side);
+  }
+
+  return moveBeside(root, pane, neighbour ?? root, side);
+}
+
+function splitAround(root: Pane, pane: Pane): SplitPane | null {
+  if (!isSplit(root)) {
+    return null;
+  }
+
+  return root.parts.some((part) => part.pane === pane)
+    ? root
+    : (root.parts.map((part) => splitAround(part.pane, pane)).find((found) => found !== null) ??
+        null);
+}
+
+/** The same tree with the charts of another one where they are alike, so that they are still the same panes. */
+export function keepCharts(pane: Pane, from: Pane | null): Pane {
+  const old = [...chartsOf(from)];
+  return rebuild(pane, (each) => {
+    if (isSplit(each)) {
+      return each;
+    }
+
+    const at = old.findIndex(({ chart }) => chart === each.chart);
+    return at < 0 ? each : old.splice(at, 1)[0]!;
+  })!;
 }
 
 /** Divides the room of a split pane again, by these sizes. */

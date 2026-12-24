@@ -19,6 +19,7 @@ import {
   remove,
   replace,
   resize,
+  step,
   swap,
   type ChartPane,
   type Pane,
@@ -33,10 +34,9 @@ const EDGE = 0.25;
 const STEP_PX = 24;
 
 interface Arranging {
-  readonly root: Pane;
   readonly charts: ShownCharts;
   readonly editing: boolean;
-  readonly arrange: (pane: Pane | null, what?: string) => void;
+  readonly arrange: (change: (root: Pane) => Pane | null, what?: string) => void;
   /** Opens the list of charts, and does this with the one chosen. */
   readonly choose: (title: string, use: (pane: ChartPane) => void) => void;
   /** The chart that the mouse has hold of. */
@@ -50,7 +50,9 @@ const useArranging = () => useContext(ArrangingContext)!;
 
 /** The charts of the tab on screen, side by side. Together they always fill the room they get. */
 export function Panes({ layout, charts }: { layout: Layout; charts: ShownCharts }) {
-  const { tab, editing, arrange } = layout;
+  const { tab, editing } = layout;
+  const arrange: Arranging['arrange'] = (change, what) =>
+    layout.arrange((now) => (now === null ? null : change(now)), what);
   const draggedRef = useRef<ChartPane>(null);
   const focusRef = useRef<ChartPane>(null);
   const [choosing, setChoosing] = useState<{
@@ -69,14 +71,18 @@ export function Panes({ layout, charts }: { layout: Layout; charts: ShownCharts 
             className="button"
             onClick={() => {
               layout.edit(true);
-              choose('Add a chart', arrange);
+              choose('Add a chart', (added) =>
+                layout.arrange((now) =>
+                  now === null ? added : placeBeside(now, now, 'right', added),
+                ),
+              );
             }}
           >
             Add a chart
           </button>
         </div>
       ) : (
-        <ArrangingContext value={{ root, charts, editing, arrange, choose, draggedRef, focusRef }}>
+        <ArrangingContext value={{ charts, editing, arrange, choose, draggedRef, focusRef }}>
           <div className="panes" data-editing={editing} style={least(root, charts)}>
             <Tree pane={root} />
           </div>
@@ -113,7 +119,7 @@ function Tree({ pane }: { pane: Pane }) {
 }
 
 function Split({ pane }: { pane: SplitPane }) {
-  const { root, charts, editing, arrange } = useArranging();
+  const { charts, editing, arrange } = useArranging();
   const box = useRef<HTMLDivElement>(null);
   /** While a line is being moved. Saved when it is let go. */
   const [sizes, setSizes] = useState<readonly number[] | null>(null);
@@ -155,7 +161,7 @@ function Split({ pane }: { pane: SplitPane }) {
     const place = (event: { clientX: number; clientY: number }) =>
       isRow ? event.clientX : event.clientY;
     const from = place(down);
-    let next: readonly number[] | null = null;
+    let next: readonly number[] = now.map(({ size }) => size);
     const move = (event: globalThis.PointerEvent) => {
       next = moved(i, place(event) - from, now);
       setSizes(next);
@@ -164,8 +170,8 @@ function Split({ pane }: { pane: SplitPane }) {
       line.removeEventListener('pointermove', move);
       line.removeEventListener('pointerup', end);
       line.removeEventListener('pointercancel', end);
-      if (event.type === 'pointerup' && next !== null) {
-        arrange(resize(root, pane, next));
+      if (event.type === 'pointerup' && place(event) !== from) {
+        arrange((root) => resize(root, pane, next));
       }
       setSizes(null);
     };
@@ -180,7 +186,8 @@ function Split({ pane }: { pane: SplitPane }) {
     ];
     if (by !== undefined) {
       event.preventDefault();
-      arrange(resize(root, pane, moved(i, by * STEP_PX, measure())), 'resize');
+      const next = moved(i, by * STEP_PX, measure());
+      arrange((root) => resize(root, pane, next), 'resize');
     }
   };
 
@@ -246,7 +253,7 @@ function dropAt(event: DragEvent<HTMLElement>): Drop {
 }
 
 function ChartFrame({ pane }: { pane: ChartPane }) {
-  const { root, charts, editing, arrange, draggedRef } = useArranging();
+  const { charts, editing, arrange, draggedRef } = useArranging();
   const name = charts.get(pane.chart)?.name ?? pane.chart;
   const [drop, setDrop] = useState<Drop | null>(null);
 
@@ -274,7 +281,9 @@ function ChartFrame({ pane }: { pane: ChartPane }) {
         draggedRef.current = null;
         if (from !== null && from !== pane) {
           const to = dropAt(event);
-          arrange(to === 'middle' ? swap(root, from, pane) : moveBeside(root, from, pane, to));
+          arrange((root) =>
+            to === 'middle' ? swap(root, from, pane) : moveBeside(root, from, pane, to),
+          );
         }
       }}
     >
@@ -311,11 +320,11 @@ export function ChartBody({
   );
 }
 
-const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
-  ArrowLeft: [-1, 0],
-  ArrowRight: [1, 0],
-  ArrowUp: [0, -1],
-  ArrowDown: [0, 1],
+const ARROWS: Readonly<Record<string, readonly [x: number, y: number, Side]>> = {
+  ArrowLeft: [-1, 0, 'left'],
+  ArrowRight: [1, 0, 'right'],
+  ArrowUp: [0, -1, 'top'],
+  ArrowDown: [0, 1, 'bottom'],
 };
 
 /** The nearest chart in this direction, by where the panes are on the screen. */
@@ -343,7 +352,7 @@ function neighbour(grip: HTMLElement, key: string): number | null {
 
 /** What can be done with a chart in Edit. */
 function Bar({ pane, name }: { pane: ChartPane; name: string }) {
-  const { root, arrange, choose, draggedRef, focusRef } = useArranging();
+  const { arrange, choose, draggedRef, focusRef } = useArranging();
   const grip = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (focusRef.current === pane) {
@@ -361,7 +370,7 @@ function Bar({ pane, name }: { pane: ChartPane; name: string }) {
         tabIndex={0}
         className="pane__grip"
         aria-label={`Move ${name}`}
-        title="Drag to move. Arrow keys work too"
+        title="Drag to move, or use the arrow keys with or without Shift"
         draggable
         onDragStart={(event) => {
           draggedRef.current = pane;
@@ -372,16 +381,24 @@ function Bar({ pane, name }: { pane: ChartPane; name: string }) {
           draggedRef.current = null;
         }}
         onKeyDown={(event) => {
-          if (!(event.key in ARROWS)) {
+          const side = ARROWS[event.key]?.[2];
+          if (side === undefined) {
             return;
           }
 
           event.preventDefault();
           const next = neighbour(event.currentTarget, event.key);
-          if (next !== null) {
-            focusRef.current = pane;
-            arrange(swap(root, pane, chartsOf(root)[next]!));
-          }
+          const { shiftKey } = event;
+          arrange((root) => {
+            const beside = next === null ? null : (chartsOf(root)[next] ?? null);
+            const moved = shiftKey
+              ? step(root, pane, side, beside)
+              : beside === null
+                ? root
+                : swap(root, pane, beside);
+            focusRef.current = moved === root ? null : pane;
+            return moved;
+          });
         }}
       >
         {name}
@@ -392,7 +409,7 @@ function Bar({ pane, name }: { pane: ChartPane; name: string }) {
         icon="M1.5 2.5h13v11h-13zM8 2.5v11M11.2 6v4M9.2 8h4"
         onClick={() =>
           choose(`Add to the right of ${name}`, (added) =>
-            arrange(placeBeside(root, pane, 'right', added)),
+            arrange((root) => placeBeside(root, pane, 'right', added)),
           )
         }
       />
@@ -401,23 +418,29 @@ function Bar({ pane, name }: { pane: ChartPane; name: string }) {
         name={name}
         icon="M1.5 2.5h13v11h-13zM1.5 8h13M8 9v3.6M6.2 10.8h3.6"
         onClick={() =>
-          choose(`Add below ${name}`, (added) => arrange(placeBeside(root, pane, 'bottom', added)))
+          choose(`Add below ${name}`, (added) =>
+            arrange((root) => placeBeside(root, pane, 'bottom', added)),
+          )
         }
       />
       <Action
         label="Show another chart here"
         name={name}
         icon="M1.5 5h11M9.5 2l3 3-3 3M14.5 11h-11M6.5 8l-3 3 3 3"
-        onClick={() => choose(`Instead of ${name}`, (added) => arrange(replace(root, pane, added)))}
+        onClick={() =>
+          choose(`Instead of ${name}`, (added) => arrange((root) => replace(root, pane, added)))
+        }
       />
       <Action
         label="Remove"
         name={name}
         icon="M3 3l10 10M13 3L3 13"
         onClick={() => {
-          const left = remove(root, pane);
-          focusRef.current = chartsOf(left)[0] ?? null;
-          arrange(left);
+          arrange((root) => {
+            const left = remove(root, pane);
+            focusRef.current = chartsOf(left)[0] ?? null;
+            return left;
+          });
         }}
       />
     </div>
