@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo } from 'react';
+import { memo, useCallback, useMemo, type CSSProperties } from 'react';
 import { formatSigned } from '../format/format';
 import type { Part } from './comparison';
 import { deltaRange, drawTrace, type TraceDrawing } from './drawTrace';
@@ -36,13 +36,11 @@ function Row({
   children: React.ReactNode;
 }) {
   return (
-    <div className="traces__row">
+    <div className="traces__row" style={{ '--height': height } as CSSProperties}>
       <span className="traces__name">
         {name} <small>{unit}</small>
       </span>
-      <div className="traces__plot" style={{ height }}>
-        {children}
-      </div>
+      <div className="traces__plot">{children}</div>
       <span className="traces__value">{value}</span>
     </div>
   );

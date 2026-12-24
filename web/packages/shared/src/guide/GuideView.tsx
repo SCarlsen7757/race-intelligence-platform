@@ -16,6 +16,7 @@ export function GuideView() {
         <nav aria-label="Sections">
           <a href="#compare">Comparing laps</a>
           <a href="#race">Race</a>
+          <a href="#layout">Tabs and layout</a>
           <a href="#live">Pit wall</a>
           <a href="#sessions">Sessions</a>
         </nav>
@@ -118,6 +119,33 @@ export function GuideView() {
               {Explained !== undefined && <Explained />}
             </Fragment>
           ))}
+        </section>
+
+        <section id="layout">
+          <h2>Tabs and layout</h2>
+          <Terms>
+            <Term name="Tabs">
+              Each has charts of its own. Which one is on screen is in the address, so two windows
+              can show different ones.
+            </Term>
+            <Term name="Edit">
+              The charts can only be moved while this is on. Every change is saved at once in this
+              browser, and Undo takes it back.
+            </Term>
+            <Term name="Lines between charts">
+              Drag one to give more room to one side. With the keyboard, go to it with Tab and use
+              the arrow keys.
+            </Term>
+            <Term name="Moving a chart">
+              Drag it by its name. Near the edge of another chart it goes beside that one, and in
+              the middle the two change places. The arrow keys work on its name too.
+            </Term>
+            <Term name="Back to the original">
+              Undoes everything you have done to a tab that comes with the dashboard. One that you
+              have not changed gets new charts by itself.
+            </Term>
+            <Term name="On a phone">The charts are below each other, and cannot be moved.</Term>
+          </Terms>
         </section>
 
         <section id="live">

@@ -17,6 +17,10 @@ interface PageProps {
   guide?: string;
   /** Ways to the other screens about the same thing. */
   links?: ReactNode;
+  /** A row under the header, such as tabs. */
+  row?: ReactNode;
+  /** As tall as the window, so that what is on it can share that room. */
+  fill?: boolean;
   /** Drawn with the old panels and their colours. */
   legacy?: boolean;
   children: ReactNode;
@@ -31,11 +35,17 @@ export function Page({
   back = true,
   guide,
   links,
+  row,
+  fill,
   legacy,
   children,
 }: PageProps) {
   return (
-    <div className={legacy === true ? 'page page--legacy' : 'page'}>
+    <div
+      className={['page', fill === true && 'page--fill', legacy === true && 'page--legacy']
+        .filter(Boolean)
+        .join(' ')}
+    >
       <header className="page__header">
         {back && (
           <Link to="/" className="button">
@@ -55,6 +65,7 @@ export function Page({
         </div>
       </header>
 
+      {row}
       <ErrorBanner />
 
       <main className="page__main">{children}</main>

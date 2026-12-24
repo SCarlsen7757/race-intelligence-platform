@@ -1,0 +1,273 @@
+import { chartsOf, readPane } from '@race-intelligence/shared/layout/pane.ts';
+import { simulateRace } from '@race-intelligence/shared/testing/simulatedRace.ts';
+import { stubFetch, type FetchStub } from '@race-intelligence/shared/testing/stubFetch.ts';
+import { act, cleanup, createEvent, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FakeWebSocket, socket } from '../testing/fakeWebSocket';
+import { renderApp } from '../testing/renderApp';
+
+const KEY = 'layout:raceroom:live:';
+const CARS = [{ key: 'Ada Ash', classId: 'fast', pace: 60, grid: 1 }];
+
+const click = (name: string | RegExp, role = 'button') =>
+  act(async () => screen.getByRole(role, { name }).click());
+const charts = () => screen.getAllByRole('region').map((pane) => pane.getAttribute('aria-label'));
+const tabs = () =>
+  within(screen.getByRole('navigation', { name: 'Tabs' }))
+    .getAllByRole('link')
+    .map((link) => link.textContent);
+const saved = (id: string) => JSON.parse(localStorage.getItem(KEY + id)!) as { pane: unknown };
+
+/** Panes have no size here, so this is where they would be, in the order that they are read. */
+function place(...boxes: [left: number, top: number, width: number, height: number][]) {
+  const panes = screen.getAllByRole('region');
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const [left, top, width, height] = boxes[panes.indexOf(this as HTMLElement)] ?? [0, 0, 0, 0];
+    return new DOMRect(left, top, width, height);
+  });
+}
+
+describe('the layout of the live screen', () => {
+  let reads: FetchStub;
+
+  beforeEach(() => {
+    localStorage.clear();
+    FakeWebSocket.instances = [];
+    vi.stubGlobal('WebSocket', FakeWebSocket);
+    vi.stubGlobal('innerWidth', 1920);
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    reads = stubFetch({ '/api/v1/sessions': { body: { sessions: [] } } });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    reads.restore();
+  });
+
+  const open = async (path = '/rooms/room') => {
+    const app = await renderApp(path);
+    await act(async () => {
+      socket().deliver({
+        type: 'roomList',
+        rooms: [
+          {
+            roomId: 'room',
+            gameKey: 'raceroom',
+            trackName: 'Spa',
+            layoutName: 'Grand Prix',
+            sessionType: 2,
+            driverCount: 1,
+            isReplay: false,
+            publishers: [],
+            lastUpdatedAtUtc: '2026-01-01T12:00:00Z',
+          },
+        ],
+      });
+      socket().deliver([...simulateRace({ cars: CARS, until: 5 })].at(-1)!.snapshot);
+    });
+    return app;
+  };
+
+  /** A tab with these beside each other. */
+  const mine = async (...ids: string[]) => {
+    localStorage.setItem(
+      `${KEY}mine`,
+      JSON.stringify({
+        version: 1,
+        name: 'Mine',
+        order: 5,
+        pane: { split: 'row', parts: ids.map((chart) => ({ size: 1, pane: { chart } })) },
+      }),
+    );
+    return open('/rooms/room?tab=mine');
+  };
+
+  it('has nothing to change it with until Edit', async () => {
+    await open();
+    expect(charts()).toEqual([
+      'Timing',
+      'Key figures',
+      'Lap in progress',
+      'Gaps',
+      'Circle of Doom',
+      'Laps',
+    ]);
+    expect(screen.queryAllByRole('separator')).toEqual([]);
+    expect(screen.queryByRole('button', { name: /^Move/ })).toBeNull();
+
+    await click('Edit');
+    expect(screen.getAllByRole('separator')).toHaveLength(5);
+    await click('Done');
+    expect(screen.queryAllByRole('separator')).toEqual([]);
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it('says in a pane why there is nothing to show', async () => {
+    await open();
+    expect(screen.getByRole('region', { name: 'Lap in progress' }).textContent).toBe(
+      'Lap in progress Needs a driver with a collector',
+    );
+  });
+
+  it('is arranged from the list of charts, saved at once, and undone', async () => {
+    await mine('timing', 'gaps');
+    await click('Edit');
+    await click('Add a chart below: Gaps');
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'brake pedal' } });
+    expect(screen.getByRole('dialog').querySelectorAll('section button')).toHaveLength(1);
+    await click(/^Brake/);
+    expect(charts()).toEqual(['Timing', 'Gaps', 'Brake']);
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Move Brake');
+
+    await click('Show another chart here: Timing');
+    await click(/^Laps/);
+    await click('Remove: Gaps');
+    expect(charts()).toEqual(['Laps', 'Brake']);
+
+    cleanup();
+    await open('/rooms/room?tab=mine');
+    expect(charts()).toEqual(['Laps', 'Brake']);
+
+    await click('Edit');
+    await click('Remove: Laps');
+    await click('Remove: Brake');
+    expect(screen.getByRole('button', { name: 'Add a chart' })).toBeTruthy();
+    await click('Undo');
+    await click('Undo');
+    expect(charts()).toEqual(['Laps', 'Brake']);
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveProperty('disabled', true);
+  });
+
+  it('is arranged by keyboard', async () => {
+    await mine('timing', 'gaps', 'laps-driven');
+    await click('Edit');
+    place([0, 0, 100, 100], [100, 0, 100, 100], [200, 0, 100, 100]);
+    const grip = screen.getByRole('button', { name: 'Move Timing' });
+    grip.focus();
+    fireEvent.keyDown(grip, { key: 'ArrowUp' });
+    expect(charts()).toEqual(['Timing', 'Gaps', 'Laps']);
+    fireEvent.keyDown(grip, { key: 'ArrowRight' });
+    expect(charts()).toEqual(['Gaps', 'Timing', 'Laps']);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move Timing' }));
+  });
+
+  it('gives a line to the arrow keys, and stops at the least size of a chart', async () => {
+    await mine('timing', 'gaps');
+    await click('Edit');
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 500, 500),
+    );
+    for (const part of document.querySelectorAll<HTMLElement>('.split__part')) {
+      part.style.minWidth = '460px';
+    }
+
+    const line = screen.getByRole('separator', { name: 'Between Timing and Gaps' });
+    fireEvent.keyDown(line, { key: 'ArrowUp' });
+    expect(line.getAttribute('aria-valuenow')).toBe('50');
+    fireEvent.keyDown(line, { key: 'ArrowLeft' });
+    // 24 of the 1000 pixels.
+    expect(saved('mine').pane).toMatchObject({ parts: [{ size: 0.476 }, { size: 0.524 }] });
+
+    for (const part of document.querySelectorAll<HTMLElement>('.split__part')) {
+      part.style.minWidth = '490px';
+    }
+    fireEvent.keyDown(line, { key: 'ArrowRight' });
+    expect(saved('mine').pane).toMatchObject({ parts: [{ size: 0.51 }, { size: 0.49 }] });
+  });
+
+  it('is arranged by dragging', async () => {
+    await mine('timing', 'gaps', 'laps-driven');
+    await click('Edit');
+    place([0, 0, 100, 100], [100, 0, 100, 100], [200, 0, 100, 100]);
+    const drop = (from: string, to: string, clientX: number, clientY: number) => {
+      const target = screen.getByRole('region', { name: to });
+      const dataTransfer = { setData: () => undefined };
+      const at = (event: Event) =>
+        Object.defineProperties(event, {
+          clientX: { value: clientX },
+          clientY: { value: clientY },
+        });
+      fireEvent.dragStart(screen.getByRole('button', { name: `Move ${from}` }), { dataTransfer });
+      fireEvent(target, at(createEvent.dragOver(target)));
+      fireEvent(target, at(createEvent.drop(target)));
+    };
+
+    drop('Timing', 'Laps', 250, 50);
+    expect(charts()).toEqual(['Laps', 'Gaps', 'Timing']);
+    place([0, 0, 100, 100], [100, 0, 100, 100], [200, 0, 100, 100]);
+    drop('Laps', 'Timing', 250, 95);
+    expect(charts()).toEqual(['Gaps', 'Timing', 'Laps']);
+    expect(saved('mine').pane).toMatchObject({
+      split: 'row',
+      parts: [{}, { pane: { split: 'column' } }],
+    });
+  });
+
+  it('has tabs, and the address says which one', async () => {
+    const { router } = await open();
+    await click('Add a tab');
+    expect(screen.getByRole('textbox', { name: 'Name of the tab' })).toHaveProperty(
+      'value',
+      'New tab',
+    );
+    const id = (router.state.location.search as { tab: string }).tab;
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: ' Fuel ' } });
+    fireEvent.blur(screen.getByRole('textbox'));
+    await click('Add a chart');
+    await click(/^Key figures/);
+    await click('Move left');
+    await click('Done');
+    expect(tabs()).toEqual(['Fuel', 'Race']);
+    expect(charts()).toEqual(['Key figures']);
+
+    await click('Race', 'link');
+    expect(charts()).toHaveLength(6);
+    cleanup();
+    await open(`/rooms/room?tab=${id}`);
+    expect(charts()).toEqual(['Key figures']);
+
+    await click('Edit');
+    await click('Copy');
+    await click('Delete');
+    await click('Delete');
+    expect(screen.getByRole('textbox')).toHaveProperty('value', 'Fuel');
+    expect(screen.getByRole('button', { name: 'Delete' })).toHaveProperty('disabled', true);
+    await click('Bring back Race');
+    await click('Done');
+    expect(tabs()).toEqual(['Fuel', 'Race']);
+  });
+
+  it('opens on a tab that this browser has, when an address is about another one', async () => {
+    await open('/rooms/room?tab=of-a-friend');
+    expect(charts()).toHaveLength(6);
+  });
+
+  it('keeps a chart that this version does not know, and says so', async () => {
+    await mine('timing', 'from-the-future');
+    expect(screen.getByRole('region', { name: 'from-the-future' }).textContent).toMatch(
+      /no such chart/,
+    );
+    await click('Edit');
+    await click('Remove: Timing');
+    expect(chartsOf(readPane(saved('mine').pane))).toEqual([{ chart: 'from-the-future' }]);
+  });
+
+  it('puts the charts below each other on a phone, and has no Edit there', async () => {
+    vi.stubGlobal('innerWidth', 390);
+    await mine('figures', 'timing');
+    expect(screen.getByRole('table')).toBeTruthy();
+    expect(screen.getByText('Position')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add a tab' })).toBeNull();
+
+    // The tab that comes with the dashboard has an order of its own there.
+    await click('Race', 'link');
+    expect(screen.getByRole('table').className).toBe('timing');
+    await click('Driver');
+    expect(screen.getByRole('img', { name: /After a stop|The field/ })).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+});

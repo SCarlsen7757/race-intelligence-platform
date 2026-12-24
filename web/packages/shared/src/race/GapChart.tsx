@@ -74,7 +74,12 @@ export function GapChart() {
     ),
   );
 
-  return <canvas ref={canvas} className="gaps" aria-hidden="true" />;
+  return (
+    <div className="gaps">
+      <h2>Gaps</h2>
+      <canvas ref={canvas} aria-hidden="true" />
+    </div>
+  );
 }
 
 const last = (line: Line) => line.points.findLast(({ seconds }) => !Number.isNaN(seconds));

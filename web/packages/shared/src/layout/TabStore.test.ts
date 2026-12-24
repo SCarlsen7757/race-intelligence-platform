@@ -1,0 +1,211 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Pane } from './pane';
+import { TabStore, type ReadyTab } from './TabStore';
+
+const A: Pane = { chart: 'a' };
+const B: Pane = { chart: 'b' };
+const READY: readonly ReadyTab[] = [
+  { id: 'race', name: 'Race', pane: A },
+  { id: 'car', name: 'Car', pane: B },
+];
+const KEY = 'layout:game:live:';
+
+const open = (ready = READY) => new TabStore(KEY, ready);
+const names = (store: TabStore) => store.get().tabs.map(({ name }) => name);
+const tab = (store: TabStore, id: string) => store.get().tabs.find((it) => it.id === id)!;
+
+/** Two windows on the same browser. Each is told what the other one saves, as a browser does. */
+function windows() {
+  const stores = [open(), open()] as const;
+  stores.forEach((store) => store.subscribe(() => undefined));
+  const from = (act: () => void) => {
+    const before = { ...localStorage };
+    act();
+    for (const key of new Set([...Object.keys(before), ...Object.keys(localStorage)])) {
+      const newValue = localStorage.getItem(key);
+      if (newValue !== (before[key] ?? null)) {
+        window.dispatchEvent(new StorageEvent('storage', { key, newValue }));
+      }
+    }
+  };
+
+  return { stores, from };
+}
+
+beforeEach(() => localStorage.clear());
+afterEach(() => vi.restoreAllMocks());
+
+describe('tabs', () => {
+  it('begin as the ones that come with the dashboard, and those are not saved', () => {
+    expect(names(open())).toEqual(['Race', 'Car']);
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it('are the same when the page is opened again', () => {
+    const store = open();
+    const id = store.add('Mine', null);
+    store.change(id, { pane: B });
+    store.change('race', { name: 'Start' });
+    store.shift(id, -1);
+
+    expect(names(store)).toEqual(['Start', 'Mine', 'Car']);
+    expect(open().get().tabs).toEqual(store.get().tabs);
+    expect(tab(open(), id)).toMatchObject({ pane: B, ready: null });
+  });
+
+  it('get what is new in a later version, unless the charts have been changed', () => {
+    open().shift('race', 1);
+    open().change('car', { pane: A });
+    const later = open([
+      { id: 'race', name: 'Race', pane: B },
+      { id: 'car', name: 'Car', pane: B },
+    ]);
+
+    expect(tab(later, 'race')).toMatchObject({ pane: B, changed: false });
+    expect(tab(later, 'car')).toMatchObject({ pane: A, changed: true });
+  });
+
+  it('can be deleted, and those from the dashboard come back as they were', () => {
+    const store = open();
+    const id = store.add('Mine', A);
+    store.change('car', { name: 'My car' });
+    store.delete(id);
+    store.delete('car');
+
+    expect(names(store)).toEqual(['Race']);
+    expect(names(open())).toEqual(['Race']);
+    expect(store.get().deleted.map((ready) => ready.id)).toEqual(['car']);
+
+    store.restore('car');
+    expect(names(store)).toEqual(['Race', 'My car']);
+    store.reset('car');
+    expect(names(store)).toEqual(['Race', 'Car']);
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it('are never none', () => {
+    const store = open();
+    store.delete('race');
+    store.delete('car');
+    expect(names(store)).toEqual(['Race']);
+  });
+
+  it('do not move past the ends', () => {
+    const store = open();
+    store.shift('race', -1);
+    store.shift('car', 1);
+    expect(names(store)).toEqual(['Race', 'Car']);
+    expect(store.get().canUndo).toBe(false);
+  });
+});
+
+describe('undo', () => {
+  it('takes back every kind of change, the last one first', () => {
+    const store = open();
+    const before = [store.get().tabs];
+    const did = (act: () => unknown) => {
+      act();
+      before.push(store.get().tabs);
+    };
+    did(() => store.change('race', { pane: B }));
+    did(() => store.add('Mine', A));
+    did(() => store.shift('car', -1));
+    did(() => store.delete('race'));
+    did(() => store.restore('race'));
+    did(() => store.reset('race'));
+
+    before.pop();
+    while (before.length > 0) {
+      store.undo();
+      expect(store.get().tabs).toEqual(before.pop());
+    }
+    expect(store.undo()).toBeNull();
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it('takes back a held key at once', () => {
+    const store = open();
+    store.change('race', { pane: B }, 'resize');
+    store.change('race', { pane: A }, 'resize');
+    store.change('race', { pane: B }, 'resize');
+
+    expect(store.undo()).toBe('race');
+    expect(tab(store, 'race').changed).toBe(false);
+  });
+});
+
+describe('two windows', () => {
+  it('see what the other one does, and neither loses a tab', () => {
+    const { stores, from } = windows();
+    const [one, other] = stores;
+    // Both at the same moment, before either has heard of the other.
+    from(() => {
+      one.add('One', A);
+      other.add('Other', B);
+    });
+
+    expect(names(one).toSorted()).toEqual(['Car', 'One', 'Other', 'Race']);
+    expect(names(other)).toEqual(names(one));
+    expect(names(open())).toEqual(names(one));
+  });
+
+  it('agree on the last change to the same tab, and only undo their own', () => {
+    const { stores, from } = windows();
+    const [one, other] = stores;
+    one.change('race', { name: 'First' });
+    one.change('car', { name: 'Mine' });
+    from(() => other.change('race', { name: 'Second' }));
+
+    expect(names(one)).toEqual(['Second', 'Mine']);
+    expect(one.undo()).toBe('car');
+    expect(one.undo()).toBeNull();
+    expect(names(one)).toEqual(['Second', 'Car']);
+  });
+});
+
+describe('what goes wrong with the saving', () => {
+  it.each([
+    ['QuotaExceededError', /no more room/],
+    ['SecurityError', /not allow saving/],
+  ])('is said, and the change stays in the window: %s', (name, words) => {
+    const store = open();
+    const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('', name);
+    });
+    store.change('race', { name: 'Start' });
+
+    expect(store.get().problem).toMatch(words);
+    expect(names(store)).toEqual(['Start', 'Car']);
+
+    // There is room again, and then the first one is not forgotten.
+    set.mockRestore();
+    store.change('car', { name: 'My car' });
+    expect(store.get().problem).toBeNull();
+    expect(names(open())).toEqual(['Start', 'My car']);
+  });
+
+  it('does not stop the page when storage cannot even be read', () => {
+    vi.spyOn(globalThis, 'localStorage', 'get').mockImplementation(() => {
+      throw new DOMException('', 'SecurityError');
+    });
+    expect(names(open())).toEqual(['Race', 'Car']);
+    expect(open().get().problem).toMatch(/not allow saving/);
+  });
+
+  it.each([
+    ['not JSON', '{'],
+    ['from a newer version', JSON.stringify({ version: 2, name: 'New', order: 3, pane: A })],
+    ['a broken layout', JSON.stringify({ version: 1, name: 'Bad', order: 3, pane: { split: 1 } })],
+    ['only half there', JSON.stringify({ version: 1, pane: A })],
+    ['nothing at all', 'null'],
+  ])('names a tab that is %s, and leaves it alone', (_name, text) => {
+    localStorage.setItem(`${KEY}x`, text);
+    localStorage.setItem('layout:game:stored:y', text);
+    const store = open();
+
+    expect(store.get().problem).toMatch(/^1 saved tab cannot be read/);
+    store.change('race', { name: 'Start' });
+    expect(names(store)).toEqual(['Start', 'Car']);
+    expect(localStorage.getItem(`${KEY}x`)).toBe(text);
+  });
+});

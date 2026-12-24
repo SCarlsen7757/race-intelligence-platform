@@ -1,6 +1,7 @@
 @import '@race-intelligence/shared/ui/styles.css';
 @import '@race-intelligence/shared/sessions/sessions.css';
 @import '@race-intelligence/shared/compare/compare.css';
+@import '@race-intelligence/shared/layout/layout.css';
 @import '@race-intelligence/shared/race/race.css';
 @import '@race-intelligence/shared/guide/guide.css';
 @import '@race-intelligence/shared/ui/legacy.css';

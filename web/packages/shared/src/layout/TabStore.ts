@@ -1,0 +1,347 @@
+import { readPane, type Pane } from './pane';
+
+/** A tab that comes with the dashboard. */
+export interface ReadyTab {
+  /** Layouts and addresses have it, so it never changes. */
+  readonly id: string;
+  readonly name: string;
+  readonly pane: Pane;
+  /** How a phone shows it, as long as nobody has changed it: what is always there, and then one of these. */
+  readonly phone?: {
+    readonly always: readonly string[];
+    readonly tabs: readonly { readonly name: string; readonly charts: readonly string[] }[];
+  };
+}
+
+export interface Tab {
+  readonly id: string;
+  readonly name: string;
+  readonly order: number;
+  /** Null while there is nothing in it. */
+  readonly pane: Pane | null;
+  /** The one it began as. Null for a tab that somebody made. */
+  readonly ready: ReadyTab | null;
+  /** Whether it differs from the one it began as. */
+  readonly changed: boolean;
+}
+
+export interface TabState {
+  /** In the order of the row. There is always at least one. */
+  readonly tabs: readonly Tab[];
+  /** Tabs that come with the dashboard and have been deleted. */
+  readonly deleted: readonly ReadyTab[];
+  /** What is wrong with the saving. Null when all is well. */
+  readonly problem: string | null;
+  readonly canUndo: boolean;
+}
+
+export type TabChange = Partial<Pick<Tab, 'name' | 'order' | 'pane'>>;
+
+/**
+ * What is saved of one tab.
+ *
+ * Only what differs, for a tab that comes with the dashboard. So it still gets new charts from a new
+ * version when somebody has only moved it.
+ */
+interface SavedTab extends TabChange {
+  readonly version: typeof VERSION;
+  readonly deleted?: true;
+}
+
+interface Step {
+  readonly id: string;
+  /** Null when nothing was saved. */
+  readonly before: SavedTab | null;
+  readonly what: string;
+  readonly at: number;
+}
+
+const VERSION = 1;
+/** Changes of one kind that come this close are undone together, such as a held arrow key. */
+const TOGETHER_MS = 1000;
+
+function readSaved(text: string): SavedTab | null {
+  try {
+    const { version, name, order, pane, deleted } = JSON.parse(text) as Record<string, unknown>;
+    const inside = pane == null ? null : readPane(pane);
+    if (
+      version !== VERSION ||
+      (name !== undefined && typeof name !== 'string') ||
+      (order !== undefined && !Number.isFinite(order)) ||
+      (pane != null && inside === null)
+    ) {
+      return null;
+    }
+
+    return {
+      version,
+      ...(name !== undefined && { name }),
+      ...(order !== undefined && { order: order as number }),
+      ...(pane !== undefined && { pane: inside }),
+      ...(deleted === true && { deleted }),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Short, and as good as never the same twice. `randomUUID` does not work over plain HTTP. */
+function newId(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(6)), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+}
+
+/**
+ * The tabs of one kind of screen, kept in this browser.
+ *
+ * Every tab is saved by itself, together with its place in the row. So two windows that change or add
+ * different tabs cannot overwrite each other, and in the same tab the last change counts.
+ */
+export class TabStore {
+  private readonly listeners = new Set<() => void>();
+  private readonly saved = new Map<string, SavedTab>();
+  /** Tabs that this version cannot read. They are left as they are. */
+  private readonly unreadable = new Set<string>();
+  /** Changes that are only in this window, because the browser would not save them. */
+  private readonly unsaved = new Set<string>();
+  private failure: string | null = null;
+  private steps: Step[] = [];
+  private state: TabState;
+
+  /** `prefix` is what the keys in the browser's storage begin with. */
+  constructor(
+    private readonly prefix: string,
+    private readonly ready: readonly ReadyTab[],
+  ) {
+    this.readAll();
+    this.state = this.work();
+  }
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    if (this.listeners.size === 0) {
+      window.addEventListener('storage', this.onStorage);
+    }
+
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+      if (this.listeners.size === 0) {
+        window.removeEventListener('storage', this.onStorage);
+      }
+    };
+  };
+
+  readonly get = (): TabState => this.state;
+
+  /** `what` names the kind of change, so that many small ones are undone together. */
+  change(id: string, change: TabChange, what = ''): void {
+    this.write(id, { ...this.saved.get(id), ...change, version: VERSION }, what);
+  }
+
+  /** Puts a tab last in the row. */
+  add(name: string, pane: Pane | null): string {
+    const id = newId();
+    const order = Math.max(...this.state.tabs.map((tab) => tab.order)) + 1;
+    this.write(id, { version: VERSION, name, order, pane });
+    return id;
+  }
+
+  /** One that comes with the dashboard is only hidden, with its changes. */
+  delete(id: string): void {
+    this.write(
+      id,
+      this.readyTab(id) === null
+        ? null
+        : { ...this.saved.get(id), version: VERSION, deleted: true },
+    );
+  }
+
+  restore(id: string): void {
+    const saved: { -readonly [Key in keyof SavedTab]: SavedTab[Key] } = {
+      ...this.saved.get(id),
+      version: VERSION,
+    };
+    delete saved.deleted;
+    this.write(id, Object.keys(saved).length > 1 ? saved : null);
+  }
+
+  /** Back to how it came with the dashboard, but in the same place. */
+  reset(id: string): void {
+    const order = this.saved.get(id)?.order;
+    this.write(id, order === undefined ? null : { version: VERSION, order });
+  }
+
+  /** Moves a tab past its neighbour. */
+  shift(id: string, by: -1 | 1): void {
+    const { tabs } = this.state;
+    const at = tabs.findIndex((tab) => tab.id === id);
+    const next = tabs[at + by];
+    if (at < 0 || next === undefined) {
+      return;
+    }
+
+    const beyond = tabs[at + 2 * by]?.order ?? next.order + 2 * by;
+    this.change(id, { order: (next.order + beyond) / 2 }, 'shift');
+  }
+
+  /** Takes back the last change made in this window, and says which tab it was in. */
+  undo(): string | null {
+    const step = this.steps.pop();
+    if (step === undefined) {
+      return null;
+    }
+
+    this.put(step.id, step.before);
+    return step.id;
+  }
+
+  private readyTab(id: string): ReadyTab | null {
+    return this.ready.find((tab) => tab.id === id) ?? null;
+  }
+
+  private write(id: string, saved: SavedTab | null, what = ''): void {
+    const last = this.steps.at(-1);
+    const now = Date.now();
+    if (what !== '' && last?.id === id && last.what === what && now - last.at < TOGETHER_MS) {
+      this.steps[this.steps.length - 1] = { ...last, at: now };
+    } else {
+      this.steps.push({ id, before: this.saved.get(id) ?? null, what, at: now });
+    }
+
+    this.put(id, saved);
+  }
+
+  private put(id: string, saved: SavedTab | null): void {
+    if (saved === null) {
+      this.saved.delete(id);
+    } else {
+      this.saved.set(id, saved);
+    }
+
+    this.unreadable.delete(id);
+    this.unsaved.add(id);
+    this.save();
+    this.tell();
+  }
+
+  /** Also what could not be saved before, because there may be room now. */
+  private save(): void {
+    this.failure = null;
+    for (const id of this.unsaved) {
+      const saved = this.saved.get(id);
+      try {
+        if (saved === undefined) {
+          localStorage.removeItem(this.prefix + id);
+        } else {
+          localStorage.setItem(this.prefix + id, JSON.stringify(saved));
+        }
+        this.unsaved.delete(id);
+      } catch (error) {
+        this.failure =
+          error instanceof DOMException && error.name === 'QuotaExceededError'
+            ? 'The browser has no more room, so the last changes are only in this window.'
+            : 'The browser does not allow saving, so changes are only in this window.';
+      }
+    }
+  }
+
+  private readAll(): void {
+    this.saved.clear();
+    this.unreadable.clear();
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith(this.prefix)) {
+          this.read(key.slice(this.prefix.length), localStorage.getItem(key));
+        }
+      }
+    } catch {
+      this.failure = 'The browser does not allow saving, so changes are only in this window.';
+    }
+  }
+
+  private read(id: string, text: string | null): void {
+    this.saved.delete(id);
+    this.unreadable.delete(id);
+    if (text === null) {
+      return;
+    }
+
+    const saved = readSaved(text);
+    const whole =
+      saved !== null &&
+      (this.readyTab(id) !== null || (saved.name !== undefined && saved.order !== undefined));
+    if (whole) {
+      this.saved.set(id, saved);
+    } else {
+      this.unreadable.add(id);
+    }
+  }
+
+  /** Something else in this browser has saved, which is never this window. */
+  private readonly onStorage = ({ key, newValue, storageArea }: StorageEvent) => {
+    if (storageArea !== null && storageArea !== localStorage) {
+      return;
+    }
+
+    if (key === null) {
+      this.readAll();
+      this.steps = [];
+    } else if (key.startsWith(this.prefix)) {
+      const id = key.slice(this.prefix.length);
+      this.read(id, newValue);
+      this.unsaved.delete(id);
+      // To undo from here would take back what the other window did.
+      this.steps = this.steps.filter((step) => step.id !== id);
+    } else {
+      return;
+    }
+
+    this.tell();
+  };
+
+  private tell(): void {
+    this.state = this.work();
+    this.listeners.forEach((listener) => listener());
+  }
+
+  private work(): TabState {
+    const all = [
+      ...this.ready.map((ready, i): Tab => {
+        const { name, order, pane } = this.saved.get(ready.id) ?? {};
+        return {
+          id: ready.id,
+          name: name ?? ready.name,
+          order: order ?? i,
+          pane: pane === undefined ? ready.pane : pane,
+          ready,
+          changed: name !== undefined || pane !== undefined,
+        };
+      }),
+      ...[...this.saved]
+        .filter(([id]) => this.readyTab(id) === null)
+        .map(([id, { name = '', order = 0, pane = null }]): Tab => ({
+          id,
+          name,
+          order,
+          pane,
+          ready: null,
+          changed: true,
+        })),
+    ].sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1));
+    const tabs = all.filter(({ id }) => this.saved.get(id)?.deleted !== true);
+    const unreadable = this.unreadable.size;
+
+    return {
+      // Two windows can each have deleted all but one.
+      tabs: tabs.length > 0 ? tabs : all.slice(0, 1),
+      deleted: this.ready.filter(({ id }) => this.saved.get(id)?.deleted === true),
+      problem:
+        this.failure ??
+        (unreadable > 0
+          ? `${unreadable} saved ${unreadable === 1 ? 'tab' : 'tabs'} cannot be read by this version, and ${unreadable === 1 ? 'is' : 'are'} left as ${unreadable === 1 ? 'it is' : 'they are'}.`
+          : null),
+      canUndo: this.steps.length > 0,
+    };
+  }
+}

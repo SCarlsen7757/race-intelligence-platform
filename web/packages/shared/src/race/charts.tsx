@@ -1,20 +1,25 @@
 import { Term, Terms } from '../guide/Terms';
 import type { Chart } from '../layout/catalogue';
-import { useSim } from '../sim/sim';
+import { useSim, type SimDefinition } from '../sim/sim';
 import { CircleOfDoom } from './CircleOfDoom';
 import { ClassMark } from './ClassMark';
 import { GapChart } from './GapChart';
 import { KeyFigures } from './KeyFigures';
 import { LapsDriven } from './LapsDriven';
-import { LiveLap } from './LiveLap';
+import { LiveLap, LiveRows } from './LiveLap';
 import type { RaceSession } from './session';
 import { TimingTable } from './TimingTable';
 
+const needsCollector = ({ telemetry }: RaceSession) =>
+  telemetry ? null : 'Needs a driver with a collector';
+
 /** The live charts that every simulator has. */
-export const RACE_CHARTS = [
+export const RACE_CHARTS: readonly Chart<RaceSession>[] = [
   {
     id: 'timing',
     name: 'Timing',
+    subject: 'Race',
+    least: { width: 380, height: 160 },
     about: 'Every car, with its gaps and lap times.',
     Terms: TimingTerms,
     Component: TimingTable,
@@ -22,6 +27,8 @@ export const RACE_CHARTS = [
   {
     id: 'figures',
     name: 'Key figures',
+    subject: 'Race',
+    least: { width: 340, height: 150 },
     about: 'Position, gaps, laps left and fuel, and what is out of the ordinary.',
     Terms: FigureTerms,
     Component: KeyFigures,
@@ -29,14 +36,18 @@ export const RACE_CHARTS = [
   {
     id: 'running-lap',
     name: 'Lap in progress',
-    about: 'The lap being driven, laid over the best one.',
+    subject: 'Lap in progress',
+    least: { width: 400, height: 250 },
+    about: 'The lap being driven over the best one. Each of its rows is also a chart of its own.',
     Terms: LapTerms,
-    missing: ({ telemetry }) => (telemetry ? null : 'Needs a driver with a collector'),
+    missing: needsCollector,
     Component: LiveLap,
   },
   {
     id: 'gaps',
     name: 'Gaps',
+    subject: 'Race',
+    least: { width: 300, height: 150 },
     about: 'How far the cars around the driver have been over the last ten laps.',
     Terms: GapTerms,
     missing: ({ isRace, driver }) =>
@@ -46,6 +57,8 @@ export const RACE_CHARTS = [
   {
     id: 'circle-of-doom',
     name: 'Circle of Doom',
+    subject: 'Race',
+    least: { width: 340, height: 330 },
     about: 'The field round the lap, and where the driver comes out after a stop.',
     Terms: CircleTerms,
     Component: CircleOfDoom,
@@ -53,14 +66,42 @@ export const RACE_CHARTS = [
   {
     id: 'laps-driven',
     name: 'Laps',
+    subject: 'Laps',
+    least: { width: 360, height: 120 },
     about: 'Every lap of the driver, newest first.',
     Terms: LapsDrivenTerms,
     missing: ({ laps }) => (laps.length === 0 ? 'No laps yet' : null),
     Component: LapsDriven,
   },
-] as const satisfies readonly Chart<RaceSession>[];
+];
 
-export type RaceChartId = (typeof RACE_CHARTS)[number]['id'];
+/** One row of the lap in progress by itself. */
+const ROW = {
+  subject: 'Lap in progress',
+  least: { width: 300, height: 90 },
+  missing: needsCollector,
+};
+
+/** All charts for a live session, with those that follow from what a simulator records. */
+export function liveCharts({ laps }: SimDefinition): readonly Chart<RaceSession>[] {
+  return [
+    ...RACE_CHARTS,
+    {
+      ...ROW,
+      id: 'running-lap-delta',
+      name: 'Time lost',
+      about: 'How far the lap is behind the best one.',
+      Component: () => <LiveRows delta rows={[]} />,
+    },
+    ...laps.rows.map((row) => ({
+      ...ROW,
+      id: `running-lap-${row.key}`,
+      name: row.name,
+      about: row.about,
+      Component: () => <LiveRows rows={[row]} />,
+    })),
+  ];
+}
 
 function TimingTerms() {
   return (

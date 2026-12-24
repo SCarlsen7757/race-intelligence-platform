@@ -110,6 +110,7 @@ describe('the Race screen', () => {
   beforeEach(() => {
     FakeWebSocket.instances = [];
     vi.stubGlobal('WebSocket', FakeWebSocket);
+    vi.stubGlobal('innerWidth', 1920);
     reads = stubFetch({ '/api/v1/sessions': { body: { sessions: [] } } });
   });
 
@@ -392,7 +393,7 @@ describe('the Race screen', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     await open();
     await race(250);
-    const dimmed = () => document.querySelector<HTMLElement>('.race')!.dataset.stale;
+    const dimmed = () => document.querySelector<HTMLElement>('.layout')!.dataset.stale;
     await act(async () => vi.advanceTimersByTime(2900));
     expect(dimmed()).toBe('false');
 

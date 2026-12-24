@@ -13,15 +13,20 @@ import {
 import { ReplayControls } from '../replay/ReplayControls';
 import { replayIdOf } from '../replay/client';
 import { useReplay } from '../replay/useReplay';
-import type { Chart } from '../layout/catalogue';
+import { chartsFor, type Chart } from '../layout/catalogue';
+import { EditButtons } from '../layout/EditButtons';
+import { LayoutView } from '../layout/LayoutView';
+import { TabRow } from '../layout/TabRow';
+import { leastOf, parseTabSearch, useLayout, useStacked, type Layout } from '../layout/useLayout';
 import { trackLabel } from '../sessions/trackLabel';
 import { sessionTypeName, useSim } from '../sim/sim';
 import { Page } from '../ui/Page';
-import { RACE_CHARTS, type RaceChartId } from './charts';
+import { liveCharts } from './charts';
 import { raceEnd, type RaceEnd } from './lapsToGo';
 import { RaceSessionProvider } from './RaceSessionProvider';
 import type { RaceState } from './RaceTracker';
 import { useRaceSession, type RaceSession } from './session';
+import { LIVE_TABS } from './tabs';
 
 const NO_DRIVERS: readonly string[] = [];
 
@@ -29,7 +34,7 @@ const NO_DRIVERS: readonly string[] = [];
 const SILENT_AFTER_MS = 3000;
 
 /** One live session. What is on screen belongs to it, so another session starts afresh. */
-export function RaceView() {
+function RaceView() {
   const { roomId } = useParams<AnyRouter, undefined, false>({ strict: false }) as {
     roomId: string;
   };
@@ -122,6 +127,11 @@ function Room({ roomId }: { roomId: string }) {
     return () => connection.unsubscribeLapHistory(selected);
   }, [connection, selected]);
 
+  const charts = useMemo(() => liveCharts(sim), [sim]);
+  const least = useMemo(() => leastOf(new Map(charts.map((chart) => [chart.id, chart]))), [charts]);
+  const layout = useLayout('live', LIVE_TABS);
+  const stacked = useStacked(layout, least);
+
   // Only a link from another game's dashboard leads here. Its cars could be named but not read.
   if (room !== null && room.gameKey !== sim.gameKey) {
     return (
@@ -153,6 +163,8 @@ function Room({ roomId }: { roomId: string }) {
       }
       guide="race"
       live
+      fill={!stacked}
+      row={<TabRow layout={layout} canEdit={!stacked} />}
       stopped={closed ? closedText : silent ? 'No new timing' : null}
       links={
         <>
@@ -169,6 +181,7 @@ function Room({ roomId }: { roomId: string }) {
           <Link to="/rooms/$roomId/wall" params={{ roomId }} className="button">
             Pit wall
           </Link>
+          {!stacked && <EditButtons layout={layout} />}
         </>
       }
     >
@@ -188,53 +201,33 @@ function Room({ roomId }: { roomId: string }) {
           stale={!connected || closed || silent}
           select={setSelected}
         >
-          <Race />
+          <Charts layout={layout} charts={charts} stacked={stacked} />
         </RaceSessionProvider>
       )}
     </Page>
   );
 }
 
-/** Where every chart has its place. */
-function Race() {
+function Charts({
+  layout,
+  charts,
+  stacked,
+}: {
+  layout: Layout;
+  charts: readonly Chart<RaceSession>[];
+  stacked: boolean;
+}) {
   const session = useRaceSession();
-  // A narrow screen has room for one of the two.
-  const [tab, setTab] = useState<'timing' | 'driver'>('timing');
-  const chart = (id: RaceChartId) => {
-    const { missing, Component }: Chart<RaceSession> = RACE_CHARTS.find((it) => it.id === id)!;
-    return (missing?.(session) ?? null) === null ? <Component /> : null;
-  };
-  const gaps = chart('gaps');
 
   return (
-    <div className="race" data-tab={tab} data-stale={session.stale}>
-      <div className="race__tabs">
-        {(['timing', 'driver'] as const).map((name) => (
-          <button
-            key={name}
-            type="button"
-            className="button"
-            aria-pressed={tab === name}
-            onClick={() => setTab(name)}
-          >
-            {name === 'timing' ? 'Timing' : 'Driver'}
-          </button>
-        ))}
-      </div>
-
-      <div className="race__timing">{chart('timing')}</div>
-      <div className="race__figures">{chart('figures')}</div>
-      <div className="race__lap">
-        {chart('running-lap')}
-        {gaps !== null && (
-          <section>
-            <h2>Gaps</h2>
-            {gaps}
-          </section>
-        )}
-      </div>
-      <div className="race__doom">{chart('circle-of-doom')}</div>
-      <div className="race__laps">{chart('laps-driven')}</div>
-    </div>
+    <LayoutView
+      layout={layout}
+      charts={chartsFor(charts, session)}
+      stacked={stacked}
+      stale={session.stale}
+    />
   );
 }
+
+/** The route of one live session, for an app to put in its tree with `roomId` in the path. */
+export const RACE_ROUTE = { validateSearch: parseTabSearch, component: RaceView };
