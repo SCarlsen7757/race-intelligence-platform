@@ -165,7 +165,8 @@ internal sealed class CarLaps(int number, DateTimeOffset start, List<TimedLap> l
     private static TimedLap WithTimes(TimedLap lap, DriverStanding car)
     {
         var knowsLess = car.PreviousLapTime is null
-            && (lap.LapTimeMs is not null || car.PreviousSectorTimes.All(sector => sector is null));
+            && (lap.LapTimeMs is not null
+                || (lap.SectorTimesMs.Any(sector => sector is not null) && car.PreviousSectorTimes.All(sector => sector is null)));
         return knowsLess ? lap : lap with
         {
             LapTimeMs = car.PreviousLapTime.ToMs(),

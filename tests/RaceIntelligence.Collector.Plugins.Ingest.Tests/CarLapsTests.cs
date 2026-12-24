@@ -271,6 +271,9 @@ public sealed class CarLapsTests
 
         lap.LapTimeMs.ShouldBeNull();
         lap.SectorTimesMs.ShouldBe([30_000, 60_000, null]);
+
+        // There are as many as the track has, also when none is known.
+        After((0, On(2)), (0.1, noTime with { PreviousSectorTimes = [null, null, null] })).Laps[^1].SectorTimesMs.ShouldBe([null, null, null]);
     }
 
     [Fact]
