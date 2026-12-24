@@ -11,7 +11,7 @@ export function rememberDriver(name: string): void {
   }
 }
 
-/** The one who was chosen last, if they sent data here, and otherwise the first who did. */
+/** The one who was chosen last, if they have telemetry here, and otherwise the first who has. */
 export function defaultDriver(drivers: readonly StoredDriver[]): StoredDriver {
   let last: string | null = null;
   try {
@@ -20,5 +20,7 @@ export function defaultDriver(drivers: readonly StoredDriver[]): StoredDriver {
     // As above.
   }
 
-  return drivers.find(({ name }) => name === last) ?? drivers[0]!;
+  const sampled = drivers.filter(({ sampleCount }) => sampleCount > 0);
+
+  return sampled.find(({ name }) => name === last) ?? sampled[0] ?? drivers[0]!;
 }

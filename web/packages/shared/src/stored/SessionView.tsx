@@ -26,7 +26,7 @@ import { trackLabel } from '../sessions/trackLabel';
 import { sessionTypeName, useSim, type SimDefinition } from '../sim/sim';
 import { Page } from '../ui/Page';
 import { NOT_SAVED, PACE_TAB, RACE_TAB, STORED_CHARTS } from './charts';
-import { hasTelemetry, ownTiming, raceReport } from './raceReport';
+import { hasTelemetry, ownTiming, raceReport, withTelemetry } from './raceReport';
 import { rememberDriver } from './lastDriver';
 import { StoredRaceContext, type StoredRace } from './session';
 import { useStoredTiming } from './useStoredTiming';
@@ -103,7 +103,17 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
   const sampled = [HISTOGRAMS, SCATTER].includes(layout.tab.id);
   const comparing = corners || sampled || layout.tab.id === LAPS_TAB.id;
   const own = useOwnLaps(data);
-  const { cars, reload } = useStoredTiming(session.sessionId);
+  const { cars: timed, reload } = useStoredTiming(session.sessionId);
+  // The session has become one with another between the two answers, and its cars got other numbers.
+  const moved = driver?.recordings.find(
+    ({ recordingId }) =>
+      timed !== null &&
+      timed !== 'failed' &&
+      timed.some(
+        (car) => car.recordingIds.includes(recordingId) && car.entryNumber !== entryNumber,
+      ),
+  )?.recordingId;
+  const cars = moved === undefined ? timed : null;
 
   const lap = chosenLap(sampledLapNumbers, laps, search.lap);
   const onLap = useCallback(
@@ -116,8 +126,11 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
   );
 
   const everybody = useMemo(
-    () => (cars === null || cars === 'failed' || cars.length === 0 ? null : describe(cars, isRace)),
-    [cars, isRace],
+    () =>
+      cars === null || cars === 'failed' || cars.length === 0
+        ? null
+        : describe(withTelemetry(cars, session), isRace),
+    [cars, session, isRace],
   );
   const alone = useMemo(
     () =>
@@ -137,23 +150,24 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
     [entryNumber, driver, laps, isRace],
   );
   useEffect(() => {
-    if (cars === null || cars === 'failed') {
-      return;
-    }
-
-    const recordingId = driver?.recordings[0]!.recordingId;
-    if (recordingId === undefined) {
-      // Somebody who is not in the session leaves nothing to show.
-      if (search.driver !== undefined && !cars.some((car) => car.entryNumber === entryNumber)) {
-        onSearch({ driver: undefined });
-      }
-    } else if (
-      cars.some((car) => car.recordingIds.includes(recordingId) && car.entryNumber !== entryNumber)
-    ) {
+    if (moved !== undefined) {
       // Either of the two can be the older one. Not at the same time, or each could interrupt the other.
-      void onMoved(recordingId).then(reload);
+      void onMoved(moved).then(reload);
     }
-  }, [cars, driver, entryNumber, search.driver, onSearch, onMoved, reload]);
+    // Also when the answer is another one that does not agree either.
+  }, [moved, data, timed, onMoved, reload]);
+  // Somebody who is not in the session leaves nothing to show.
+  const isNobody =
+    search.driver !== undefined &&
+    driver === null &&
+    cars !== null &&
+    cars !== 'failed' &&
+    !cars.some((car) => car.entryNumber === entryNumber);
+  useEffect(() => {
+    if (isNobody) {
+      onSearch({ driver: undefined });
+    }
+  }, [isNobody, onSearch]);
   const known = everybody ?? (cars === null || cars === 'failed' ? null : alone);
   const selected = String(entryNumber);
   // Those who sent data are known at once.
@@ -165,11 +179,11 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
         tier: hasTelemetry(car) ? ('Self' as const) : ('Observed' as const),
       })) ??
       withOwnNames(
-        driversOf(session).map(({ entryNumber, name }) => ({ entryNumber, displayName: name })),
-      ).map(({ entryNumber, displayName }) => ({
+        driversOf(session).map((driver) => ({ ...driver, displayName: driver.name })),
+      ).map(({ entryNumber, displayName, sampleCount }) => ({
         driverKey: String(entryNumber),
         displayName,
-        tier: 'Self' as const,
+        tier: sampleCount > 0 ? ('Self' as const) : ('Observed' as const),
       })),
     [everybody, session],
   );

@@ -216,19 +216,49 @@ describe('a session that several drivers recorded', () => {
   it('stays with the driver when the session becomes part of another one meanwhile', async () => {
     // Bo was alone in it when the page began to load, and the timing already knows better.
     session = { ...SESSION, sessionId: BO, recordings: [recording(BO, 0, 'Bo')] };
-    vi.mocked(fetch).mockImplementation((input) => {
+    const { promise: arrived, resolve: arrive } = Promise.withResolvers<void>();
+    vi.mocked(fetch).mockImplementation(async (input) => {
       const url = new URL(input as string);
       const body = answer(url.pathname, url.searchParams);
       if (url.pathname.endsWith('/timing')) {
         session = SESSION;
+      } else if (body === SESSION) {
+        await arrived;
       }
-      return Promise.resolve(Response.json(body));
+      return Response.json(body);
     });
-    const { router } = await renderApp(`/sessions/${BO}?tab=race`);
+    const rendered = renderApp(`/sessions/${BO}?tab=race`);
 
+    // The number that was Bo's is Anna's in the timing.
+    await screen.findByText(/^Race, Car of Bo, Bo/);
+    await waitFor(() => expect(session).toBe(SESSION));
+    expect(screen.queryByText('Anna')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Result' })).toBeNull();
+
+    arrive();
+    const { router } = await rendered;
     await waitFor(() => expect(router.state.location.pathname).toBe(`/sessions/${ANNA}`));
     expect(router.state.location.search).toEqual({ tab: 'race', driver: 3 });
     expect(driver().selectedOptions[0]!.textContent).toBe('Bo');
+  });
+
+  it('does not promise telemetry of somebody whose recording has none', async () => {
+    session = {
+      ...SESSION,
+      recordings: SESSION.recordings.map((one) =>
+        one.playerName === 'Anna' ? { ...one, sampleCount: 0 } : one,
+      ),
+    };
+    const { router } = await renderApp(`/sessions/${ANNA}?tab=race`);
+
+    const result = within(await screen.findByRole('region', { name: 'Result' }));
+    expect(result.getAllByText(', with telemetry')).toHaveLength(1);
+    const groups = [...driver().querySelectorAll('optgroup')];
+    expect(groups.map(({ children }) => [...children].map((o) => o.textContent))).toEqual([
+      ['Bo'],
+      ['Anna', 'Carl'],
+    ]);
+    expect(router.state.location.search).toEqual({ tab: 'race', driver: 3 });
   });
 
   it('loads the timing again when that is older than the session', async () => {
