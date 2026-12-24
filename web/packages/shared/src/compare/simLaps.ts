@@ -12,6 +12,14 @@ export interface LapReading extends LapSamples {
   readonly lines: Readonly<Record<string, ArrayLike<number>>>;
   /** Values that jump, such as a gear. */
   readonly steps: Readonly<Record<string, ArrayLike<number>>>;
+  /** The series that were worked out from others, and not reported by the simulator. */
+  readonly calculated?: readonly string[];
+}
+
+/** Which channels to ask the read service for, and what to make of them. */
+export interface TraceReader {
+  readonly channels: readonly string[];
+  readonly read: (columns: LapColumns, sampleCount: number) => LapReading;
 }
 
 /** One lap at evenly spaced places, so that every lap can be read at the same one. */
@@ -23,6 +31,8 @@ export interface LapTrace {
   /** Whether both line crossings are known, so that the whole lap can be compared. */
   readonly complete: boolean;
   readonly values: Readonly<Record<string, Float32Array>>;
+  /** The names of the values that were worked out from others. */
+  readonly calculated: readonly string[];
 }
 
 export interface TraceRow {
@@ -33,8 +43,10 @@ export interface TraceRow {
   readonly height: number;
   /** How high it is on the Race screen. Without one it is not shown there. */
   readonly raceHeight?: number;
-  /** Only a chart of its own, and not in the stack where laps are compared. */
-  readonly alone?: boolean;
+  /** Of the numbers beside it. None when left out. */
+  readonly decimals?: number;
+  /** What this row is together with others, such as one for each wheel. They share a scale. */
+  readonly group?: string;
   /** The colour's name in the stylesheet. */
   readonly colour: string;
   /** Fixed ends of the scale, or as far to each side of zero. Otherwise it fits the laps on screen. */
@@ -45,6 +57,16 @@ export interface TraceRow {
   readonly aid?: string;
   /** For the guide. The screen itself has no explanations. */
   readonly about: string;
+}
+
+/** Rows to look at together, under the time lost. */
+export interface TraceSet {
+  /** For the address. */
+  readonly id: string;
+  readonly name: string;
+  readonly rows: readonly TraceRow[];
+  /** Reads the rows that a lap does not have from the start. Null when it has them all. */
+  readonly reader: TraceReader | null;
 }
 
 /** One number about a part of the lap. */
@@ -87,11 +109,13 @@ export interface RecordedLaps {
 }
 
 /** What an app tells the shared code about the laps of its simulator. */
-export interface SimLaps {
-  /** What to ask the read service for. */
-  readonly channels: readonly string[];
-  readonly read: (columns: LapColumns, sampleCount: number) => LapReading;
+export interface SimLaps extends TraceReader {
+  /** The rows that every lap has, stored or live. */
   readonly rows: readonly TraceRow[];
+  /** What to show of the laps that are compared. The first is shown until another is chosen. */
+  readonly sets: readonly TraceSet[];
+  /** The same rows, one kind at a time. */
+  readonly singles: readonly TraceSet[];
   /** The rows that are worth following second by second, by their keys, and what they are together. */
   readonly recent: { readonly name: string; readonly rows: readonly string[] };
   readonly measures: readonly LapMeasure[];

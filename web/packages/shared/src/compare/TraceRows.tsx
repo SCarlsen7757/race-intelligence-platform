@@ -9,8 +9,10 @@ import { colours, useCanvas } from './useCanvas';
 
 export const tone = (seconds: number) => (seconds > 0 ? 'lost' : 'won');
 
-const whole = (value: number | undefined): string =>
-  value === undefined || Number.isNaN(value) ? 'No data' : value.toFixed(0).replace('-', '\u2212');
+const text = (value: number | undefined, decimals: number): string =>
+  value === undefined || Number.isNaN(value)
+    ? 'No data'
+    : value.toFixed(decimals).replace('-', '\u2212');
 
 function LostSoFar({ at, delta }: { at: number; delta: Float64Array }) {
   const seconds = delta[at]!;
@@ -66,18 +68,20 @@ export function DeltaRow({
   );
 }
 
-/** What the lap has, and the other lap under it. Null when there is none to compare with. */
+/** What the lap has, and the other lap under it. Null when there is no such lap, or not yet. */
 export function ChannelNumbers({
   now,
   reference,
+  decimals = 0,
 }: {
-  now: number | undefined;
+  now: number | null | undefined;
   reference: number | null | undefined;
+  decimals?: number | undefined;
 }) {
   return (
     <>
-      <b>{whole(now)}</b>
-      {reference !== null && <span>{whole(reference)}</span>}
+      <b>{now !== null && text(now, decimals)}</b>
+      {reference !== null && <span>{text(reference, decimals)}</span>}
     </>
   );
 }
@@ -90,6 +94,7 @@ export function ChannelRow({
   at,
   view,
   height,
+  range,
 }: {
   row: TraceRow;
   lap: LapTrace;
@@ -97,20 +102,27 @@ export function ChannelRow({
   at: number;
   view: Part;
   height: number;
+  /** The scale it has together with other rows. Without one it has its own. */
+  range?: readonly [number, number] | undefined;
 }) {
+  const own = lap.values[row.key];
+  const other = reference?.values[row.key];
+  const isCalculated = [lap, reference].some((trace) => trace?.calculated.includes(row.key));
+
   return (
     <RowFrame
       name={row.name}
-      unit={row.unit}
+      unit={isCalculated ? `${row.unit}, calculated` : row.unit}
       height={height}
       value={
         <ChannelNumbers
-          now={lap.values[row.key]?.[at]}
-          reference={reference && reference.values[row.key]?.[at]}
+          now={own === undefined ? null : own[at]}
+          reference={other === undefined ? null : other[at]}
+          decimals={row.decimals}
         />
       }
     >
-      <RowCanvas row={row} lap={lap} reference={reference} view={view} />
+      <RowCanvas row={row} lap={lap} reference={reference} view={view} range={range} />
     </RowFrame>
   );
 }
@@ -144,15 +156,17 @@ const ROOM = 0.06;
 
 /** The scale of a row: its own, or one that fits what is given. */
 export function rowRange(
-  { range }: TraceRow,
+  { range, decimals = 0 }: TraceRow,
   series: readonly ArrayLike<number>[],
 ): readonly [number, number] {
   const fits = series.map((values) => extent([values], 0, values.length - 1));
   const low = Math.min(...fits.map((fit) => fit?.[0] ?? Infinity));
   const high = Math.max(...fits.map((fit) => fit?.[1] ?? -Infinity));
   const [from, to] = low <= high ? [low, high] : [0, 1];
-  const room = Math.max(1, to - from) * ROOM;
-  const furthest = Math.max(Math.abs(from), Math.abs(to), 1) * (1 + ROOM);
+  // The least that is worth showing is what the numbers beside it can tell.
+  const step = 10 ** -decimals;
+  const room = Math.max(step, to - from) * ROOM;
+  const furthest = Math.max(Math.abs(from), Math.abs(to), step) * (1 + ROOM);
 
   return range === 'centred' ? [-furthest, furthest] : (range ?? [from - room, to + room]);
 }
@@ -162,15 +176,18 @@ const RowCanvas = memo(function RowCanvas({
   lap,
   reference,
   view,
+  range,
 }: {
   row: TraceRow;
   lap: LapTrace;
   reference: LapTrace | null;
   view: Part;
+  range?: readonly [number, number] | undefined;
 }) {
   const drawing = useMemo((): TraceDrawing | null => {
-    const values = lap.values[row.key];
     const other = reference?.values[row.key] ?? null;
+    // Either lap is worth seeing while the other is not there.
+    const values = lap.values[row.key] ?? other?.map(() => Number.NaN);
     if (values === undefined) {
       return null;
     }
@@ -183,14 +200,14 @@ const RowCanvas = memo(function RowCanvas({
       reference: other,
       view,
       // Of the whole lap, so that zooming in does not change how high anything is.
-      range: rowRange(row, other === null ? [values] : [values, other]),
+      range: range ?? rowRange(row, other === null ? [values] : [values, other]),
       colour: row.colour,
       step: row.step ?? false,
       fill: row.fill ?? false,
       aid: aid(lap),
       referenceAid: aid(reference),
     };
-  }, [row, lap, reference, view]);
+  }, [row, lap, reference, view, range]);
 
   return drawing !== null && <TraceCanvas drawing={drawing} />;
 });

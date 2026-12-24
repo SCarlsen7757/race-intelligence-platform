@@ -23,6 +23,8 @@ export interface CompareSearch {
   readonly refSession?: string;
   /** The marked part, as two lap fractions. */
   readonly part?: string;
+  /** The set of traces. */
+  readonly traces?: string;
 }
 
 const LOSSES = 3;
@@ -55,6 +57,7 @@ export const parseCompareSearch = (search: Record<string, unknown>): CompareSear
       ref: wholeNumber(search.ref),
       refSession: text(search.refSession),
       part: text(search.part),
+      traces: text(search.traces),
     },
   );
 

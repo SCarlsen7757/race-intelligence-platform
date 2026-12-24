@@ -27,6 +27,8 @@ export const TEST_LAPS: SimLaps = {
       about: 'How hard it is.',
     },
   ],
+  sets: [],
+  singles: [],
   recent: { name: 'Work', rows: ['effort'] },
   measures: [
     {

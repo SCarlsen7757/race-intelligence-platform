@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deltaRange } from './drawTrace';
-import { extent, ticks } from './scale';
+import { extent, scaleTicks, ticks } from './scale';
 
 describe('the numbers on an axis', () => {
   it.each([
@@ -34,5 +34,18 @@ describe('the scale of a row', () => {
 
     expect(low).toBeLessThan(0);
     expect(high - low).toBeGreaterThan(0.03);
+  });
+});
+
+describe('a scale', () => {
+  it('has more than one number, however little room there is', () => {
+    expect(ticks(-1.7, 1.7, 1.1)).toEqual([0]);
+    expect(scaleTicks(-1.7, 1.7, 1.1)).toEqual([-1, 0, 1]);
+    expect(scaleTicks(12, 58, 30)).toEqual([20, 40]);
+    expect(scaleTicks(0, 100, 50)).toEqual([0, 50, 100]);
+  });
+
+  it('is never looked for where there is nothing', () => {
+    expect(scaleTicks(3, 3, 1)).toEqual([3]);
   });
 });

@@ -12,6 +12,13 @@ export function ticks(low: number, high: number, step: number): readonly number[
   );
 }
 
+/** The same, but closer together where there would be only one: a single number is no scale. */
+export function scaleTicks(low: number, high: number, step: number): readonly number[] {
+  const found = ticks(low, high, step);
+
+  return found.length > 1 || !(high > low) ? found : scaleTicks(low, high, step / 2);
+}
+
 /** The lowest and highest value, over one or more series. Null when there are none. */
 export function extent(
   series: readonly ArrayLike<number>[],

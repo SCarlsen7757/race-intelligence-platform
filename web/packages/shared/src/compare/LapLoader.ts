@@ -1,11 +1,17 @@
 import { fetchLapsTelemetry, ReadApiError } from '../history/client';
 import type { StoredLapSamples } from '../history/contracts';
 import { lapEdges, lapTrace } from './lapTrace';
-import type { LapTrace, SimLaps } from './simLaps';
+import type { LapTrace, TraceReader } from './simLaps';
 import type { Track } from './track';
 
 /** What the read service accepts in one request. */
 const LAPS_PER_REQUEST = 8;
+
+/**
+ * Which laps to load: every one, only those that are asked for, or those without the laps beside them,
+ * which are enough to read their values but not to time them.
+ */
+export type Extent = 'every' | 'wanted' | 'untimed';
 
 export interface LoadedLaps {
   /** Null for a lap that has samples but no positions. */
@@ -42,10 +48,9 @@ export class LapLoader {
   constructor(
     private readonly sessionId: string,
     recorded: readonly number[],
-    private readonly sim: SimLaps,
+    private readonly sim: TraceReader,
     private readonly track: Track,
-    /** Also load laps nobody has asked for yet. */
-    private readonly everything: boolean,
+    private readonly extent: Extent,
   ) {
     this.laps = recorded;
     this.recorded = new Set(recorded);
@@ -74,10 +79,10 @@ export class LapLoader {
   private next(): readonly number[] {
     const missing = (lap: number) =>
       this.recorded.has(lap) && !this.edges.has(lap) && !this.refused.has(lap);
-    const first = [
-      ...new Set([...this.wanted, ...this.wanted.flatMap((lap) => [lap - 1, lap + 1])]),
-    ].filter(missing);
-    const queue = first.length > 0 || !this.everything ? first : this.laps.filter(missing);
+    const beside =
+      this.extent === 'untimed' ? [] : this.wanted.flatMap((lap) => [lap - 1, lap + 1]);
+    const first = [...new Set([...this.wanted, ...beside])].filter(missing);
+    const queue = first.length > 0 || this.extent !== 'every' ? first : this.laps.filter(missing);
     const alone = queue.find((lap) => this.alone.has(lap));
 
     return alone === undefined ? queue.slice(0, LAPS_PER_REQUEST) : [alone];
@@ -109,7 +114,7 @@ export class LapLoader {
           return;
         }
 
-        if (!(cause instanceof ReadApiError) || cause.status >= 500) {
+        if (!(cause instanceof ReadApiError) || cause.status >= 500 || cause.status === 429) {
           failed = true;
         } else if (laps.length > 1) {
           laps.forEach((lap) => this.alone.add(lap));
@@ -144,14 +149,15 @@ export class LapLoader {
   }
 
   private build(): void {
+    const untimed = this.extent === 'untimed';
     const settled = (lap: number) =>
-      !this.recorded.has(lap) || this.edges.has(lap) || this.refused.has(lap);
+      untimed || !this.recorded.has(lap) || this.edges.has(lap) || this.refused.has(lap);
 
     for (const [number, lap] of this.waiting) {
       if (settled(number - 1) && settled(number + 1)) {
         const before = this.edges.get(number - 1)?.tail;
         const after = this.edges.get(number + 1)?.head;
-        this.traces.set(number, lapTrace(this.sim, this.track, lap, before, after));
+        this.traces.set(number, lapTrace(this.sim, this.track, lap, before, after, untimed));
         this.waiting.delete(number);
       }
     }
