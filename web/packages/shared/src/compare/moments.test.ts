@@ -185,6 +185,31 @@ describe('marked moments', () => {
     );
 
     expect(stretches).toEqual([[0.48, 0.52]]);
+
+    const once = lapOf({ place: [0.5, 0.52, 0.51], across: [0, 1, 0] }, 3);
+    expect(find('histogram-across_0_1_', once).stretches).toEqual([[0.51, 0.52]]);
+  });
+
+  it('are not known where nothing was recorded, also when it goes on further back', () => {
+    const back = lapOf(
+      { time: [0, 0.1, 5, 5.1], place: [0.51, 0.52, 0.48, 0.49], across: [1, 1, 1, 1] },
+      4,
+    );
+    expect(find('histogram-across_0__', back).stretches).toEqual([
+      [0.51, 0.52],
+      [0.48, 0.49],
+    ]);
+
+    const unknown = lapOf({ place: [0.1, 0.2, null, 0.4, 0.5], across: [1, 1, 1, 1, 1] }, 5);
+    expect(find('histogram-across_0__', unknown).stretches).toEqual([
+      [0.1, 0.2],
+      [0.4, 0.5],
+    ]);
+  });
+
+  it('count the first sample of the lap, when the clock stood still over the line', () => {
+    const line = lapOf({ time: [0, 0, 0.1], place: [0.999, 0.001, 0.002], across: [1, 1, 0] }, 3);
+    expect(find('histogram-across_0_1_', line).seconds).toBeCloseTo(0.05);
   });
 
   it('are never more than the bar that they are in', () => {
