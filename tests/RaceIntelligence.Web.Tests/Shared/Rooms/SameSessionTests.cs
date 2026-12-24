@@ -159,6 +159,17 @@ public sealed class SameSessionTests
         bo.Room.ShouldNotBe(anna.Room);
     }
 
+    /// <summary>The clock stops at zero, and the race goes on until the leader has finished the lap.</summary>
+    [Fact]
+    public void Somebody_joins_a_friend_in_a_menu_when_the_time_is_up()
+    {
+        var anna = new Driver(_hub, "anna", "bo") { SecondsRemaining = 20 }.Announce().See();
+        Wait(60);
+        var bo = new Driver(_hub, "bo", "anna") { SecondsRemaining = 0 }.Announce().See();
+
+        bo.Room.ShouldBe(anna.Room);
+    }
+
     [Fact]
     public void Everybody_finds_their_room_again_when_all_connections_are_lost()
     {

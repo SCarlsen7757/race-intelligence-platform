@@ -370,7 +370,7 @@ public sealed class LiveRoom
             SecondsRemaining = standings.SecondsRemaining is not { } seconds || !double.IsFinite(seconds) ? null
                 : isCurrent ? seconds
                 // The clock goes on while the driver is in a menu. Otherwise a race that starts again looks like the old one.
-                : seconds - age.TotalSeconds,
+                : Math.Max(0, seconds - age.TotalSeconds),
             IsCurrent = isCurrent,
         };
 
