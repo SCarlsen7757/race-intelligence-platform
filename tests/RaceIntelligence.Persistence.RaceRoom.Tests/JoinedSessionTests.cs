@@ -68,8 +68,8 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
                             LapNumber = lap,
                             CrossedAtUtc = At(Crossing(car.Name, lap)),
                             LapTimeMs = (float)LapSeconds * 1000,
-                            // Only one of them is told about the sectors.
-                            SectorTimesMs = Driver == "Bo" ? [1000, 2000, null] : [null, null, null],
+                            // Each of them is told about another sector.
+                            SectorTimesMs = Driver == "Bo" ? [1000, null, null] : Driver == "Carl" ? [null, 2000, null] : [],
                             GameSeconds = Crossing(car.Name, lap) - From,
                         }))],
                     [.. cars.Where(car => car.Name == "Carl" && from <= 45 && 45 < from + seconds)
@@ -209,7 +209,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
         lines.ShouldContain("Carl is Carl, ahead 4");
         lines.ShouldContain("Computer 1 timed by Anna driven by nobody");
         lines.ShouldContain("Bo 2 timed by Anna driven by Bo");
-        lines.ShouldContain("  lap 2 at 43.5 in 22000 1000/2000/ valid True", "the sectors are from Bo, and the clock is Anna's");
+        lines.ShouldContain("  lap 2 at 43.5 in 22000 1000/2000/ valid True", "the sectors are from Bo and Carl, and the clock is Anna's");
         lines.Where(line => line.StartsWith("  pits", StringComparison.Ordinal)).ShouldBe(["  pits 3 at 47.4 for 5.4 stopped True"], "Carl saw the most of it");
         // All of them are Anna's, who sees the whole race.
         lines.Where(line => line.StartsWith("at ", StringComparison.Ordinal)).ShouldAllBe(line => line.Contains(".5 seen") || !line.Contains(".5:"));

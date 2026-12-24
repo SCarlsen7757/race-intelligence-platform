@@ -40,16 +40,16 @@ public static class SessionJoin
         List<double> differences = [];
         foreach (var laps in Crossings(one))
         {
-            var same = others[laps.Key].ToList();
-            if (same.Count == 0)
+            // Two cars that look the same prove nothing, because it is not known which of them is which.
+            if (laps.Count() != 1 || others[laps.Key].Count() != 1)
             {
                 continue;
             }
 
-            // Two cars can look the same.
-            shared += Math.Max(laps.Count(), same.Count);
-            most = laps.Concat(same).Min(lap => lap.LapTimeMs / 2000) is { } half ? Math.Min(most, half) : most;
-            differences.AddRange(laps.SelectMany(lap => same, (lap, match) => (lap.CrossedAtUtc - match.CrossedAtUtc)!.Value.TotalSeconds));
+            var (lap, same) = (laps.Single(), others[laps.Key].Single());
+            shared++;
+            most = Math.Min(most, Math.Min(lap.LapTimeMs ?? float.MaxValue, same.LapTimeMs ?? float.MaxValue) / 2000);
+            differences.Add((lap.CrossedAtUtc - same.CrossedAtUtc)!.Value.TotalSeconds);
         }
 
         differences.RemoveAll(difference => Math.Abs(difference) > most);
@@ -90,6 +90,14 @@ public static class SessionJoin
         .ThenBy(match => match.Car.Entry.EntryNumber)
         .FirstOrDefault().Car;
 
+    /// <summary>
+    /// How many laps say that it is one of these cars. Whoever has the most chooses first, or somebody of whom little is
+    /// known could take their place.
+    /// </summary>
+    public static int Evidence(TimedCar car, IEnumerable<TimedCar> cars) => cars
+        .Where(other => KeyOf(other.Entry) == KeyOf(car.Entry))
+        .Max(other => Agreeing(car, other)) ?? 0;
+
     /// <summary>What two collectors know of the same car, in the same clock.</summary>
     public static SessionEntry Merge(SessionEntry stored, SessionEntry other)
     {
@@ -99,7 +107,7 @@ public static class SessionJoin
         }
 
         var (before, last) = other.LastSeenAtUtc < stored.LastSeenAtUtc ? (other, stored) : (stored, other);
-        var (first, second) = other.FirstSeenAtUtc < stored.FirstSeenAtUtc ? (other, stored) : (stored, other);
+        var (first, second) = stored.FirstSeenAtUtc is null || other.FirstSeenAtUtc < stored.FirstSeenAtUtc ? (other, stored) : (stored, other);
         return last with
         {
             EntryNumber = stored.EntryNumber,

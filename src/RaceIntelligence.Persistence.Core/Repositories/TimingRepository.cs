@@ -199,10 +199,12 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
         foreach (var property in row.Properties)
         {
             var (first, second) = prefersOther(property.Name) ? (other[property], row[property]) : (row[property], other[property]);
-            row[property] = IsKnown(first) || !IsKnown(second) ? first : second;
+            // Of the sectors each can know others, and an empty list is nothing known.
+            row[property] = (first, second) is (float?[] some, float?[] others)
+                ? Enumerable.Range(0, Math.Max(some.Length, others.Length))
+                    .Select(i => some.ElementAtOrDefault(i) ?? others.ElementAtOrDefault(i)).ToArray()
+                : first ?? second;
         }
-
-        static bool IsKnown(object? value) => value is float?[] values ? Array.Exists(values, one => one is not null) : value is not null;
     }
 
     private static Lap ToLap(Recording recording, int entryNumber, TimedLap lap) => new()
@@ -310,16 +312,18 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
             .Select(lap => new { lap.EntryNumber, lap.LapNumber }).ToListAsync(ct).ConfigureAwait(false))
             .ToLookup(lap => lap.EntryNumber, lap => lap.LapNumber);
         var numbers = new Dictionary<int, int>();
-        foreach (var entry in await Of<SessionEntry>(from).OrderBy(entry => entry.EntryNumber).ToListAsync(ct).ConfigureAwait(false))
+        var lapsOf = laps.ToLookup(lap => lap.EntryNumber);
+        var others = (await Of<SessionEntry>(from).ToListAsync(ct).ConfigureAwait(false)).Select(entry => new TimedCar(
+            Earlier(entry, ahead), [], [.. lapsOf[entry.EntryNumber].Select(ToTimedLap).Select(lap => lap with { CrossedAtUtc = lap.CrossedAtUtc - ahead })], []));
+        foreach (var car in others.ToList().OrderByDescending(car => SessionJoin.Evidence(car, cars)).ThenBy(car => car.Entry.EntryNumber).ToList())
         {
-            var own = laps.Where(lap => lap.EntryNumber == entry.EntryNumber).ToList();
-            var car = new TimedCar(Earlier(entry, ahead), [], [.. own.Select(ToTimedLap).Select(lap => lap with { CrossedAtUtc = lap.CrossedAtUtc - ahead })], []);
+            var own = lapsOf[car.Entry.EntryNumber].ToList();
             // A lap can only have the telemetry of one recording, so two that have one cannot become the same.
             var same = SessionJoin.FindSame(car, cars.Where(other => !own.Exists(lap =>
                 lap.RecordingId is not null && recorded[other.Entry.EntryNumber].Contains(lap.LapNumber))));
             var number = same?.Entry.EntryNumber ?? stored.Keys.DefaultIfEmpty(-1).Max() + 1;
             cars.RemoveAll(other => other.Entry.EntryNumber == number);
-            numbers[entry.EntryNumber] = number;
+            numbers[car.Entry.EntryNumber] = number;
             Put(into, stored, car.Entry with { EntryNumber = number });
         }
 

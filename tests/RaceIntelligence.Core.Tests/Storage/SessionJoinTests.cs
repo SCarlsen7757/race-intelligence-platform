@@ -126,6 +126,20 @@ public sealed class SessionJoinTests
         SessionJoin.ClockDifference([.. SeenBy("Anna", 2), .. twins.Select(twin => Later(twin, 2))], [.. SeenBy("Bo"), .. twins])
             .ShouldNotBeNull().TotalSeconds.ShouldBe(2);
         SessionJoin.FindSame(twins[1], twins).ShouldBe(twins[1]);
+        // One lap of each could be compared in four ways, and proves nothing.
+        TimedCar[] few = [Car("Anna", 0, laps: 0, records: true), Car("Bo", 3, laps: 0, records: true), Car("Twin", 11, laps: 1), Car("Twin", 11.4, laps: 1)];
+        SessionJoin.ClockDifference(few, few).ShouldBeNull();
+    }
+
+    /// <summary>The first recording began in the second lap after that, so nothing is the same in the one before it.</summary>
+    [Fact]
+    public void The_one_with_laps_that_agree_chooses_first()
+    {
+        var known = Car("Anna", 700, laps: 3, from: 2);
+        TimedCar[] twice = [Car("Anna", 0, laps: 1), Car("Anna", 700, laps: 4)];
+
+        SessionJoin.FindSame(twice[0], [known]).ShouldBe(known, "nothing says that it is not");
+        twice.OrderByDescending(car => SessionJoin.Evidence(car, [known])).First().ShouldBe(twice[1]);
     }
 
     [Fact]
@@ -184,6 +198,8 @@ public sealed class SessionJoinTests
 
         SessionJoin.Merge(first, second).ShouldBeEquivalentTo(both);
         SessionJoin.Merge(second, first).ShouldBeEquivalentTo(both with { EntryNumber = 8 });
+        SessionJoin.Merge(first with { FirstSeenAtUtc = null }, second).FirstSeenAtUtc.ShouldBe(second.FirstSeenAtUtc);
+        SessionJoin.Merge(second, first with { FirstSeenAtUtc = null }).FirstSeenAtUtc.ShouldBe(second.FirstSeenAtUtc);
     }
 
     private static TimedCar Later(TimedCar car, double seconds) =>
