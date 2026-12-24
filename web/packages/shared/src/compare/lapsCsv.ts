@@ -100,7 +100,8 @@ export function lapsCsv(
     }),
   ];
 
-  const lines = read.flatMap(({ sessionStart, samples, found, reading: { time, fraction } }) => {
+  const lines = read.flatMap(({ sessionStart, samples, found, reading }) => {
+    const { fraction, takenAt: time = reading.time } = reading;
     const isInside = insideOf({ fraction }, null);
     const inLap = Array.from({ length: samples.sampleCount }, (_, at) => at).filter(isInside);
     const start = time[inLap[0] ?? 0] ?? Number.NaN;

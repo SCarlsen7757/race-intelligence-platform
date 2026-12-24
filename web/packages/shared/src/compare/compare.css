@@ -73,6 +73,11 @@
   gap: 10px;
 }
 
+/* Still there for what reads the page aloud, but without the gap beside it. */
+.lap-picker__set > [role='status']:empty {
+  position: absolute;
+}
+
 /* The first one takes the room before it, and the others follow. */
 .lap-picker__set,
 .moments {

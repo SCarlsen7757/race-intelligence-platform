@@ -13,7 +13,8 @@ const reader: TraceReader = {
         return typeof value === 'number' ? value * scale : Number.NaN;
       });
     return {
-      time: of('time'),
+      time: of('time').map((time) => Math.floor(time)),
+      takenAt: of('time'),
       fraction: of('place'),
       lines: { speed: of('speed', 3.6) },
       steps: { gear: of('gear') },

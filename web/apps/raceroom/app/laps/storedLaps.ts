@@ -215,6 +215,7 @@ const READER: TraceReader = {
 
   read: (columns, count) => ({
     time: column(columns, 'simulationTime', count).map(positionTime),
+    takenAt: column(columns, 'simulationTime', count),
     fraction: column(columns, 'trackPositionFraction', count),
     lines: {
       speed: column(columns, 'speed', count, 3.6),

@@ -563,6 +563,8 @@ describe('exporting laps', () => {
     ]);
     expect(lines[1]!.slice(1, 3)).toEqual(['3', '0']);
     expect(lines[1]!.slice(4)).toEqual(['180', '0', '100', '0', '4']);
+    // The clock of the samples, and not the slower one of the positions.
+    expect(lines.slice(1, 4).map((line) => line[2])).toEqual(['0', '0.02', '0.04']);
     expect([...new Set(lines.slice(1, -1).map((line) => line[1]))]).toEqual(['3', '2']);
     // 50 samples a second.
     expect(lines.filter((line) => line[1] === '2')).toHaveLength(2000);
