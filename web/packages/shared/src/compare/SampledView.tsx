@@ -100,13 +100,22 @@ export function SampledView({
     samples: own.samples,
   });
   const { condition, selection, moments } = found;
+  const lapNumber = lap?.number;
+  // The one that was asked for stays, while its session is loading.
+  const referenceNumber = reference?.number ?? search.ref;
   const marks = useMemo(
     (): Marks => ({
       selection,
       marks: moments?.marks ?? null,
-      onSelect: (next) => onSearch({ moments: next === null ? undefined : writeSelection(next) }),
+      // Names both laps, so that a link to the moments does not depend on what the defaults become.
+      onSelect: (next) =>
+        onSearch(
+          next === null
+            ? { moments: undefined }
+            : { lap: lapNumber, ref: referenceNumber, moments: writeSelection(next) },
+        ),
     }),
-    [selection, moments, onSearch],
+    [selection, moments, onSearch, lapNumber, referenceNumber],
   );
   const marked = readPart(track, search.part);
   const [from, to] = marked ?? [null, 0];

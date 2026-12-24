@@ -25,18 +25,12 @@ export interface MomentFinder {
 }
 
 const BETWEEN = '_';
-/** Finer than a pixel on any screen. */
-const DIGITS = 5;
 
 /** For the address. An end that is not there is left empty. */
 export const writeSelection = ({ chart, index, x, y }: Selection): string =>
-  [
-    chart,
-    index,
-    ...[...x, ...(y ?? [])].map((end) =>
-      Number.isFinite(end) ? Number(end.toPrecision(DIGITS)) : '',
-    ),
-  ].join(BETWEEN);
+  [chart, index, ...[...x, ...(y ?? [])].map((end) => (Number.isFinite(end) ? end : ''))].join(
+    BETWEEN,
+  );
 
 /** Null for anything that makes no sense, so that nothing is marked. */
 export function readSelection(text: string | undefined): Selection | null {
@@ -152,6 +146,28 @@ export interface Moments {
 /** With more time than this between two samples, something is missing there. */
 const LONGEST_STEP_SECONDS = 0.25;
 
+/**
+ * How long each sample lasts. A clock can stand still for a few samples, when the simulator sends more often
+ * than it moves the car. They then share the time until it goes on.
+ */
+function lengthsOf(time: ArrayLike<number>, isInLap: IsMoment, count: number): Float64Array {
+  const lengths = new Float64Array(count);
+  let first = 0;
+  for (let next = 1; next < count; next++) {
+    if (time[next] === time[first]) {
+      continue;
+    }
+
+    const step = time[next]! - time[first]!;
+    if (isInLap(first) && isInLap(next) && step > 0 && step <= LONGEST_STEP_SECONDS) {
+      lengths.fill(step / (next - first), first, next);
+    }
+    first = next;
+  }
+
+  return lengths;
+}
+
 /** Finds the moments on a lap, and only those that also meet the condition. */
 export function momentsOf(
   { reader, find }: Pick<MomentFinder, 'reader' | 'find'>,
@@ -167,6 +183,7 @@ export function momentsOf(
     Number(isInLap(at) && isFound(at) && isMet(at)),
   );
 
+  const lengths = lengthsOf(time, isInLap, samples.sampleCount);
   const stretches: [number, number][] = [];
   let seconds = 0;
   marks.forEach((mark, at) => {
@@ -174,20 +191,19 @@ export function momentsOf(
       return;
     }
 
-    // A sample stands for the time until the next one.
-    const step = isInLap(at + 1) ? time[at + 1]! - time[at]! : 0;
-    const isNext = step > 0 && step <= LONGEST_STEP_SECONDS;
-    seconds += isNext ? step : 0;
+    seconds += lengths[at]!;
 
     const place = fraction[at]!;
     if (Number.isNaN(place)) {
       return;
     }
-    const next = isNext ? fraction[at + 1]! : Number.NaN;
+    const next = lengths[at]! > 0 ? fraction[at + 1]! : Number.NaN;
     const end = next > place ? next : place;
     const last = stretches.at(-1);
     // It went on until this one, so they are the same stretch.
     if (last !== undefined && marks[at - 1] === 1 && place <= last[1]) {
+      // Further back when the car reverses.
+      last[0] = Math.min(last[0], place);
       last[1] = Math.max(last[1], end);
     } else {
       stretches.push([place, end]);
