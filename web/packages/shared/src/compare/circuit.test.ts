@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'vitest';
+import {
+  beside,
+  closestTo,
+  numbersOf,
+  placedIn,
+  shapeOf,
+  sharpestIn,
+  strokesOfRows,
+  strokesOfTime,
+  turnAt,
+} from './circuit';
+import type { LapTrace, Outline, TraceRow } from './simLaps';
+
+/** Up, then right, down and back: every corner to the right, 10 m to a side. */
+const square: Outline = (() => {
+  const sides = [
+    [0, 1],
+    [1, 0],
+    [0, -1],
+    [-1, 0],
+  ] as const;
+  const [x, y] = [[0], [0]];
+  for (const [right, up] of sides) {
+    for (let step = 0; step < 10; step++) {
+      x.push(x.at(-1)! + right);
+      y.push(y.at(-1)! + up);
+    }
+  }
+  return { x: Float32Array.from(x), y: Float32Array.from(y) };
+})();
+
+describe('a circuit', () => {
+  it('is in the middle, as large as it can be, in its own shape and with north up', () => {
+    const placed = placedIn(square, 220, 120, 10)!;
+
+    expect([placed.x[0], placed.y[0]]).toEqual([60, 110]);
+    expect([placed.x[20], placed.y[20]]).toEqual([160, 10]);
+  });
+
+  it('says how much space it needs', () => {
+    expect(shapeOf(square)).toBeCloseTo(1);
+    expect(shapeOf({ ...square, y: square.y.map((up) => up / 2) })).toBeCloseTo(11 / 6);
+  });
+
+  it('has nowhere to be without positions or without space', () => {
+    const nowhere = new Float32Array(3).fill(Number.NaN);
+    expect(placedIn({ x: nowhere, y: nowhere }, 200, 200, 10)).toBeNull();
+    expect(placedIn(square, 200, 20, 10)).toBeNull();
+  });
+
+  it('turns the most where its corners are, also over the line', () => {
+    expect(turnAt(square, 10, 2)).toBeCloseTo(-Math.PI / 2);
+    expect(turnAt(square, 0, 2)).toBeCloseTo(-Math.PI / 2);
+    expect(turnAt(square, 5, 2)).toBeCloseTo(0);
+    expect(sharpestIn(square, [12, 28], 2)).toBe(20);
+  });
+
+  it('has its numbers on the outside of a corner', () => {
+    const [x, y] = beside(square, 10, 2, 3);
+    expect(x).toBeLessThan(0);
+    expect(y).toBeGreaterThan(10);
+  });
+
+  it('is found by the closest place, but only in the part that is asked about', () => {
+    expect(closestTo(square, [4, 9], [0, 40])).toEqual({ at: 14, distance: 1 });
+    expect(closestTo(square, [4, 9], [25, 99])!.at).toBeGreaterThanOrEqual(25);
+    expect(closestTo(square, [4, 9], [50, 60])).toBeNull();
+  });
+});
+
+describe('the colours', () => {
+  const row = (key: string, more: Partial<TraceRow> = {}): TraceRow => ({
+    key,
+    name: key,
+    unit: '',
+    height: 1,
+    colour: `--${key}`,
+    about: '',
+    ...more,
+  });
+  const rows = [
+    row('speed'),
+    row('brake', { fill: true, range: [0, 100] }),
+    row('throttle', { fill: true, range: [0, 100] }),
+  ];
+  const lap = (values: Record<string, number[]>) =>
+    ({
+      values: Object.fromEntries(
+        Object.entries(values).map(([key, series]) => [key, Float32Array.from(series)]),
+      ),
+    }) as unknown as LapTrace;
+
+  it('of time are wider where it was lost, and there is nothing where it was the same', () => {
+    expect(strokesOfTime([0, 0.5, -1], 6)).toEqual([
+      { part: [2, 4], colour: '--lost', strength: 0.5, width: 9 },
+      { part: [4, 6], colour: '--won', strength: 1, width: 5 },
+    ]);
+  });
+
+  it('of a value go from its lowest to its highest', () => {
+    const colour = { id: 'speed', name: 'Speed', rows: ['speed'] };
+    const strokes = strokesOfRows({ rows }, colour, lap({ speed: [50, 50, 150, Number.NaN, 150] }));
+
+    expect(strokes.map(({ part, strength }) => [part, strength])).toEqual([
+      [[0, 2], 0.2],
+      [[2, 3], 1],
+    ]);
+  });
+
+  it('of two pedals are only where they are pressed, the first one wider', () => {
+    const colour = { id: 'pedals', name: 'Pedals', rows: ['brake', 'throttle'] };
+    const strokes = strokesOfRows(
+      { rows },
+      colour,
+      lap({ brake: [0, 100, 0, 0], throttle: [0, 50, 50, 50] }),
+    );
+
+    expect(strokes).toEqual([
+      { part: [1, 2], colour: '--brake', strength: 1, width: 9 },
+      { part: [1, 3], colour: '--throttle', strength: 0.5, width: 5 },
+    ]);
+  });
+
+  it('of a value that jumps have it written once for every stretch', () => {
+    expect(numbersOf([3, 3, 3, Number.NaN, 4, 4])).toEqual([
+      { at: 1, text: '3' },
+      { at: 4, text: '4' },
+    ]);
+  });
+});

@@ -144,3 +144,9 @@ export interface OperatingWindowRow {
   brakeColdCelsius?: number;
   brakeHotCelsius?: number;
 }
+
+/** One lap of one session. */
+export interface DrivenLap {
+  sessionId: string;
+  lapNumber: number;
+}

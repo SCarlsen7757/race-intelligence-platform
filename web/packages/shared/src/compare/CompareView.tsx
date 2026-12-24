@@ -13,12 +13,16 @@ import {
   type Part,
 } from './comparison';
 import { ComparedPicker, nameOf, nameOfReference, officialDifference } from './ComparedPicker';
+import { settledCorners } from './cornerTimes';
+import { Cursor } from './cursor';
 import { LapTable } from './LapTable';
 import { timeLost } from './lapTrace';
 import { LossList, Measures } from './Measures';
 import type { LapTrace, SimLaps } from './simLaps';
 import type { Track } from './track';
 import { TraceStack } from './TraceStack';
+import { TrackMap } from './TrackMap';
+import { useCircuit } from './useCircuit';
 import type { ComparedLaps } from './useComparedLaps';
 import { SetPicker } from './SetPicker';
 import { findSet, useTraceSet } from './useTraceSet';
@@ -73,6 +77,12 @@ export function CompareView({ session, compared, search, onSearch }: CompareView
     },
   );
 
+  const circuit = useCircuit(sim.laps, track, session.sessionId);
+  const corners = useMemo(
+    () => settledCorners(sim.laps, track, entries, own),
+    [sim, track, entries, own],
+  );
+  const [cursor] = useState(() => new Cursor());
   const { delta, losses, sectors } = useDifference(sim.laps, track, trace ?? null, referenceTrace);
 
   /** The last part marked here. The address gets it a moment later, when it is final. */
@@ -87,18 +97,24 @@ export function CompareView({ session, compared, search, onSearch }: CompareView
   const markPart = (next: Part) =>
     onSearch({ lap: lap?.number, ref: reference?.number, part: writePart(track, next) });
 
+  /** Moves the zoom, when it is somewhere else. */
+  const showPart = (next: Part) => {
+    if (zoom !== null && (next[0] < zoom[0] || next[1] > zoom[1])) {
+      setZoom(around(track, next));
+    }
+  };
+
   const finishPart = () => {
     if (draft !== null && writePart(track, draft) !== search.part) {
       markPart(draft);
+      showPart(draft);
     }
   };
   const selectLoss = (loss: Loss) => {
     const next: Part = [loss.from, loss.to];
     setDraft(next);
     markPart(next);
-    if (zoom !== null && (loss.from < zoom[0] || loss.to > zoom[1])) {
-      setZoom(around(track, next));
-    }
+    showPart(next);
   };
   const toggleZoom = () => {
     if (zoom !== null || part === null) {
@@ -181,6 +197,7 @@ export function CompareView({ session, compared, search, onSearch }: CompareView
               losses={losses}
               part={part}
               view={view}
+              cursor={cursor}
               onPart={setDraft}
               onPartDone={finishPart}
               onLoss={selectLoss}
@@ -224,18 +241,35 @@ export function CompareView({ session, compared, search, onSearch }: CompareView
         </>
       )}
 
-      <LapTable
-        track={track}
-        part={part}
-        laps={entries}
-        selected={lap?.number ?? null}
-        reference={isOther ? null : (reference?.number ?? null)}
-        referenceName={referenceName}
-        referenceTrace={referenceTrace}
-        loaded={own.traces}
-        refused={own.refused}
-        onSelect={selectLap}
-      />
+      <div className="compare__side">
+        <TrackMap
+          track={track}
+          circuit={circuit}
+          colour={search.map}
+          onColour={(map) => onSearch({ map })}
+          lap={trace ?? null}
+          delta={delta}
+          corners={corners}
+          losses={losses}
+          part={part}
+          cursor={cursor}
+          onPart={setDraft}
+          onPartDone={finishPart}
+          onLoss={selectLoss}
+        />
+        <LapTable
+          track={track}
+          part={part}
+          laps={entries}
+          selected={lap?.number ?? null}
+          reference={isOther ? null : (reference?.number ?? null)}
+          referenceName={referenceName}
+          referenceTrace={referenceTrace}
+          loaded={own.traces}
+          refused={own.refused}
+          onSelect={selectLap}
+        />
+      </div>
     </div>
   );
 }

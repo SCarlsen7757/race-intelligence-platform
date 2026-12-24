@@ -15,7 +15,8 @@ export interface ShownLap {
   readonly trace: LapTrace | null;
 }
 
-const NO_CHANNELS: TraceReader = {
+/** For when there is nothing to read. */
+export const NO_CHANNELS: TraceReader = {
   channels: [],
   read: () => ({ time: [], fraction: [], lines: {}, steps: {} }),
 };

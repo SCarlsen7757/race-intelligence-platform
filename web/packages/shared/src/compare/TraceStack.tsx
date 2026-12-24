@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useMemo, useRef, type KeyboardEvent, type PointerEvent } from 'react';
 import { formatSigned } from '../format/format';
 import type { Loss } from '../lap/losses';
 import type { Part } from './comparison';
+import { useCursor, type Cursor } from './cursor';
 import type { LapTrace, TraceRow } from './simLaps';
 import { formatPlace, placeValue, type Track } from './track';
 import { Axis, ChannelRow, DeltaRow, rowRange, tone } from './TraceRows';
@@ -21,6 +22,7 @@ interface TraceStackProps {
   losses: readonly Loss[];
   part: Part | null;
   view: Part;
+  cursor: Cursor;
   onPart: (part: Part) => void;
   /** The part is final, and not on its way to something else. */
   onPartDone: () => void;
@@ -80,7 +82,7 @@ function useRows(
 /** Every row of the lap over one distance axis, with one cursor and one marked part. */
 export function TraceStack(props: TraceStackProps) {
   const { track, rows, lap, reference, delta, sectors, losses, part, view } = props;
-  const [cursor, setCursor] = useState<number | null>(null);
+  const cursor = useCursor(props.cursor);
   const { shown, missing } = useRows(rows, lap, reference, props.comparing);
   const [from, to] = view;
   const percent = (position: number) => ((position - from) / (to - from)) * 100;
@@ -134,7 +136,13 @@ export function TraceStack(props: TraceStackProps) {
             range={range}
           />
         ))}
-        <Marks {...props} cursor={cursor} onCursor={setCursor} percent={percent} clamp={clamp} />
+        <Marks
+          {...props}
+          cursor={cursor}
+          onCursor={props.cursor.set}
+          percent={percent}
+          clamp={clamp}
+        />
       </div>
 
       <div className="traces__axis">
@@ -197,7 +205,7 @@ function Sectors({
   });
 }
 
-interface MarksProps extends TraceStackProps {
+interface MarksProps extends Omit<TraceStackProps, 'cursor'> {
   cursor: number | null;
   onCursor: (cursor: number | null) => void;
   percent: (position: number) => number;

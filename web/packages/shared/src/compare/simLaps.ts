@@ -152,6 +152,39 @@ export interface Relation {
 
 export type RelationAxis = Pick<TraceRow, 'name' | 'unit' | 'range'>;
 
+/** A circuit seen from above, at every place of the track: metres to the right and up. NaN where unknown. */
+export interface Outline {
+  readonly x: Float32Array;
+  readonly y: Float32Array;
+}
+
+export interface MappedLap {
+  readonly sessionId: string;
+  readonly lapNumber: number;
+}
+
+/** What the track map can show besides the time lost. */
+export interface MapColour {
+  /** For the address. */
+  readonly id: string;
+  readonly name: string;
+  /**
+   * From {@link SimLaps.rows}. One with `fill` is as strong as its value and not there at zero. One with
+   * `step` also has its values written beside the track.
+   */
+  readonly rows: readonly string[];
+}
+
+/** How to find out where a circuit goes. */
+export interface CircuitMap {
+  /** A lap to draw the circuit of a session from. Null when there is none. */
+  readonly find: (sessionId: string, signal: AbortSignal) => Promise<MappedLap | null>;
+  /** Reads what {@link outline} needs. */
+  readonly reader: TraceReader;
+  readonly outline: (lap: LapTrace) => Outline;
+  readonly colours: readonly MapColour[];
+}
+
 /** What an app tells the shared code about the laps of its simulator. */
 export interface SimLaps extends TraceReader {
   /** The rows that every lap has, stored or live. */
@@ -171,6 +204,8 @@ export interface SimLaps extends TraceReader {
     readonly charts: readonly Relation[];
     readonly pane: Pane;
   };
+  /** Left out by a simulator that does not say where the car is. */
+  readonly map?: CircuitMap;
   readonly measures: readonly LapMeasure[];
   /** Where the second sector starts, then the third, as positions in the trace. */
   readonly sectors: (lap: LapTrace) => readonly number[];

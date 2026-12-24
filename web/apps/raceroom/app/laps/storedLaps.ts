@@ -6,6 +6,7 @@ import type {
 } from '@race-intelligence/shared/compare/simLaps.ts';
 import type { RaceRoomSample } from '../telemetry/channels.gen';
 import { positionTime } from '../telemetry/positionClock';
+import { CIRCUIT_MAP } from './circuitMap';
 import { column } from './column';
 import { distributionsOf } from './distributions';
 import { relationsOf } from './relations';
@@ -250,6 +251,7 @@ export const STORED_LAPS: SimLaps = {
   ...TRACES,
   distributions: distributionsOf(TRACES.singles, readerOfRow),
   relations: relationsOf(ROWS, readerOfRow),
+  map: CIRCUIT_MAP,
 
   recent: { name: 'Pedals', rows: ['brake', 'throttle'] },
 

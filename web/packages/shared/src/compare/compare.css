@@ -2,7 +2,7 @@
   --strip: 290px;
 
   display: grid;
-  grid-template: 'laps picker' 'laps state' 'laps traces' 'laps details' 1fr / 570px minmax(0, 1fr);
+  grid-template: 'side picker' 'side state' 'side traces' 'side details' 1fr / 570px minmax(0, 1fr);
   gap: 12px 28px;
   align-items: start;
 }
@@ -74,8 +74,60 @@
   margin-left: auto;
 }
 
+.compare__side {
+  display: grid;
+  grid-area: side;
+  gap: 16px;
+}
+
+.track-map__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+
+.track-map__head h2 {
+  margin: 0;
+}
+
+.track-map__head select {
+  margin-left: auto;
+}
+
+.track-map__legend {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+}
+
+.track-map__legend i {
+  width: 14px;
+  height: 9px;
+}
+
+.track-map__plot {
+  position: relative;
+  aspect-ratio: 1.8;
+  width: 100%;
+  min-height: 180px;
+  max-height: 380px;
+}
+
+.track-map canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+}
+
+.track-map .track-map__cursor {
+  pointer-events: none;
+}
+
 .lap-list {
-  grid-area: laps;
   position: relative;
 }
 
@@ -360,7 +412,19 @@
   .compare {
     --strip: 50vw;
 
-    grid-template: 'picker' 'state' 'traces' 'details' 'laps' / minmax(0, 1fr);
+    grid-template: 'picker' 'state' 'map' 'traces' 'details' 'laps' / minmax(0, 1fr);
+  }
+
+  .compare__side {
+    display: contents;
+  }
+
+  .track-map {
+    grid-area: map;
+  }
+
+  .lap-list {
+    grid-area: laps;
   }
 }
 

@@ -176,6 +176,18 @@ const FULL_COLOUR_SECONDS = 0.06;
 /** Below this share of the full colour a bin stays empty, so that the eye only goes to what matters. */
 const FAINTEST = 0.12;
 
+/** How strongly to show what was lost in each part of the lap, up to 1. Below zero it was won. */
+export function lossStrengths(delta: Float64Array): readonly number[] {
+  const end = delta.length - 1;
+  return Array.from({ length: BINS }, (_, bin) => {
+    const seconds =
+      delta[Math.round(((bin + 1) / BINS) * end)]! - delta[Math.round((bin / BINS) * end)]!;
+    const strength = Math.min(1, Math.abs(seconds) / FULL_COLOUR_SECONDS);
+
+    return strength >= FAINTEST ? Math.sign(seconds) * strength : 0;
+  });
+}
+
 /** A whole lap in one line: where time was lost, and where it was won. */
 export function drawStrip(
   g: CanvasRenderingContext2D,
@@ -184,15 +196,11 @@ export function drawStrip(
   colour: (name: string) => string,
   delta: Float64Array,
 ): void {
-  const end = delta.length - 1;
-  for (let bin = 0; bin < BINS; bin++) {
-    const seconds =
-      delta[Math.round(((bin + 1) / BINS) * end)]! - delta[Math.round((bin / BINS) * end)]!;
-    const strength = Math.min(1, Math.abs(seconds) / FULL_COLOUR_SECONDS);
-    if (strength >= FAINTEST) {
-      g.fillStyle = colour(seconds > 0 ? '--lost' : '--won');
-      g.globalAlpha = strength;
+  lossStrengths(delta).forEach((strength, bin) => {
+    if (strength !== 0) {
+      g.fillStyle = colour(strength > 0 ? '--lost' : '--won');
+      g.globalAlpha = Math.abs(strength);
       g.fillRect((bin / BINS) * width, 0, width / BINS + 0.5, height);
     }
-  }
+  });
 }
