@@ -127,7 +127,7 @@ public sealed class TimingRecorderTests
             InPitLane = false,
         };
 
-        recorder.Add(Standings(100, Anna(4)))!.Laps.ShouldBeEmpty();
+        recorder.Add(Standings(100, Anna(4)))!.Laps.ShouldHaveSingleItem().LapNumber.ShouldBe(4);
         recorder.Add(Standings(100.1, Anna(5))).ShouldBeNull();
         // Gone again, and the lap still needs to say whose it is.
         recorder.Add(Standings(100.2)).ShouldBeNull();
@@ -142,7 +142,37 @@ public sealed class TimingRecorderTests
         // The queue was full.
         recorder.PutBack(timing);
         recorder.Add(Standings(101))!.Laps.ShouldBe([lap]);
-        recorder.Add(Standings(101.5))!.Laps.ShouldBeEmpty();
+        timing = recorder.Add(Standings(101.5))!;
+        timing.Laps.ShouldBeEmpty();
+
+        // Full again, and nothing comes after it.
+        recorder.PutBack(timing with { Laps = [lap] });
+        recorder.Finish()!.Laps.ShouldBe([lap]);
+        recorder.Finish().ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_lap_that_still_waits_for_its_time_when_the_session_ends_is_not_lost()
+    {
+        var recorder = new TimingRecorder(Session);
+        recorder.Add(Standings(100, Driver("Anna", 1) with { CompletedLaps = 0 }));
+        recorder.Add(Standings(100.5, Driver("Anna", 1) with { CompletedLaps = 1 }))!.Laps.ShouldBeEmpty();
+
+        var last = recorder.Finish()!;
+
+        last.Laps.ShouldHaveSingleItem().LapNumber.ShouldBe(1);
+        last.Entries.ShouldHaveSingleItem().CompletedLaps.ShouldBe(1);
+    }
+
+    [Fact]
+    public void Somebody_who_retires_and_leaves_between_two_that_are_stored_has_retired()
+    {
+        var recorder = new TimingRecorder(Session);
+        recorder.Add(Standings(100, Driver("Anna", 1)));
+        recorder.Add(Standings(100.1, Driver("Anna", 1) with { FinishStatus = DriverFinishStatus.DidNotFinish })).ShouldBeNull();
+
+        recorder.Add(Standings(100.5))!.Entries.ShouldHaveSingleItem().FinishStatus.ShouldBe(DriverFinishStatus.DidNotFinish);
+        recorder.Add(Standings(101))!.Entries.ShouldBeEmpty();
     }
 
     [Fact]

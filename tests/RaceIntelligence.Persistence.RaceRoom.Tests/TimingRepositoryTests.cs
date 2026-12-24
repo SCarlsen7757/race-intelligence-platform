@@ -210,4 +210,22 @@ public sealed class TimingRepositoryTests(PostgresFixture fixture)
         var stored = (await new RecordingReadRepository(db).FindAsync(recording, ct)).ShouldNotBeNull();
         (stored.EntryNumber, stored.LapCount, stored.BestLapTime).ShouldBe((1, 2, TimeSpan.FromSeconds(91)));
     }
+
+    [Fact]
+    public async Task The_timing_and_the_drivers_own_collector_can_write_the_same_lap_at_the_same_time()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        await using var db = fixture.CreateContext();
+        var recording = await SampleFactory.CreateRecordingAsync(db);
+        var laps = Enumerable.Range(1, 40).ToList();
+
+        await Task.WhenAll(laps.SelectMany(number => new[]
+        {
+            WriteAsync(recording, new TimingBatch([Entry(1)], [Snapshot(number, 1)], [Lap(1, number)], [])),
+            RecordAsync(recording, number, 91),
+        }));
+
+        var own = await new RecordingReadRepository(db).ListLapsAsync(recording, TestContext.Current.CancellationToken);
+        own.Select(lap => (lap.LapNumber, lap.LapTime?.TotalSeconds, lap.IsValid)).ShouldBe(laps.Select(number => (number, (double?)91, true)));
+    }
 }

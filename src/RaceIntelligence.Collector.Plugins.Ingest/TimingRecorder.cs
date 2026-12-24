@@ -24,10 +24,14 @@ internal sealed class TimingRecorder(SessionInfo session)
     private readonly Dictionary<int, CarLaps> _cars = [];
     private readonly List<TimedLap> _laps = [];
     private readonly List<PitVisit> _visits = [];
+
+    /// <summary>Everybody who was seen since the last timing.</summary>
+    private readonly HashSet<int> _seen = [];
     private readonly SessionTime _time = new();
     private DateTimeOffset? _start;
     private double? _last;
     private int _next;
+    private TimingSnapshot? _newest;
     private TimingSnapshot? _skipped;
 
     public static TimingBatchRequest ToRequest(Guid recordingId, IReadOnlyCollection<SessionTiming> timing) => new(
@@ -42,7 +46,7 @@ internal sealed class TimingRecorder(SessionInfo session)
     /// <summary>Null when it is too soon after the last one. A lap that has ended then comes with the next.</summary>
     public SessionTiming? Add(SessionStandings standings)
     {
-        var snapshot = Follow(standings);
+        var snapshot = _newest = Follow(standings);
 
         // The game's own time, so that a paused game stores nothing.
         var at = Finite(standings.SimulationTime) ?? standings.CapturedAtUtc.ToUnixTimeMilliseconds() / 1000.0;
@@ -56,31 +60,44 @@ internal sealed class TimingRecorder(SessionInfo session)
         return ToTiming(snapshot);
     }
 
-    /// <summary>The last standings, if they were skipped. They have the result of the session.</summary>
-    public SessionTiming? Finish() => _skipped is { } snapshot ? ToTiming(snapshot) : null;
+    /// <summary>What has not been stored of the end of the session. It has the result.</summary>
+    public SessionTiming? Finish()
+    {
+        foreach (var (number, car) in _cars)
+        {
+            var known = _laps.Count;
+            car.Close();
+            if (_laps.Count > known)
+            {
+                _seen.Add(number);
+                _skipped ??= _newest;
+            }
+        }
+
+        return _skipped is { } snapshot ? ToTiming(snapshot) : null;
+    }
 
     /// <summary>For a timing that could not be sent. A lap is only worked out once, so it then goes with the next.</summary>
     public void PutBack(SessionTiming timing)
     {
         _laps.InsertRange(0, timing.Laps);
         _visits.InsertRange(0, timing.PitVisits);
+        _seen.UnionWith(timing.Entries.Select(entry => entry.EntryNumber));
+        _skipped ??= timing.Snapshot;
     }
 
     private SessionTiming ToTiming(TimingSnapshot snapshot)
     {
         _skipped = null;
-        var named = snapshot.Cars.Select(car => car.EntryNumber)
-            .Concat(_laps.Select(lap => lap.EntryNumber))
-            .Concat(_visits.Select(visit => visit.EntryNumber))
-            .Distinct();
         var timing = new SessionTiming(
             session.RecordingId,
-            [.. named.Select(number => _cars[number].Entry)],
+            [.. _seen.Order().Select(number => _cars[number].Entry)],
             snapshot with { SnapshotNumber = _next++ },
             [.. _laps],
             [.. _visits]);
         _laps.Clear();
         _visits.Clear();
+        _seen.Clear();
         return timing;
     }
 
@@ -90,11 +107,11 @@ internal sealed class TimingRecorder(SessionInfo session)
         _start ??= standings.CapturedAtUtc;
         _time.MoveTo(standings.CapturedAtUtc, Finite(standings.SimulationTime));
         var cars = new List<TimingCar>(standings.Drivers.Count);
-        var seen = new HashSet<int>(standings.Drivers.Count);
+        var here = new HashSet<int>(standings.Drivers.Count);
         foreach (var driver in standings.Drivers)
         {
             var number = NumberOf(driver, standings.LocalSimDriverId ?? session.SimDriverId);
-            if (!seen.Add(number))
+            if (!here.Add(number))
             {
                 // Two cars that nothing tells apart. Storing both would fail for the whole field.
                 continue;
@@ -106,6 +123,7 @@ internal sealed class TimingRecorder(SessionInfo session)
             }
 
             car.Add(_time.Seconds, standings.CapturedAtUtc, driver);
+            _seen.Add(number);
             cars.Add(ToCar(number, driver));
         }
 

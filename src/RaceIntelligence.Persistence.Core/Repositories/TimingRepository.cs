@@ -13,11 +13,9 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
     /// <remarks>Everything is stored, or nothing is.</remarks>
     public async Task<int> WriteAsync(Guid recordingId, TimingBatch batch, CancellationToken ct = default)
     {
-        var sessionId = await db.Recordings
-            .Where(recording => recording.Id == recordingId)
-            .Select(recording => recording.SessionId)
-            .SingleAsync(ct)
-            .ConfigureAwait(false);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+        var sessionId = await SessionLock.TakeForRecordingAsync(db, recordingId, ct).ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"There is no recording {recordingId}.");
         var numbers = batch.Snapshots.Select(snapshot => snapshot.SnapshotNumber).ToList();
         var storedSnapshots = await Of<TimingSnapshot>(sessionId)
             .Where(snapshot => numbers.Contains(snapshot.SnapshotNumber))
@@ -40,6 +38,7 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
         await PutLapsAsync(sessionId, batch.Laps, ct).ConfigureAwait(false);
         await PutPitVisitsAsync(sessionId, batch.PitVisits, ct).ConfigureAwait(false);
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
         return added.Count;
     }
 

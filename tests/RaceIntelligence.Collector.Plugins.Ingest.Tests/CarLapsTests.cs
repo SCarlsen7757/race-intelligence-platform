@@ -44,6 +44,8 @@ public sealed class CarLapsTests
             car.Add(at, Start.AddSeconds(at), standing);
         }
 
+        car.Close();
+
         return new(car.Entry, laps, visits);
     }
 
@@ -98,9 +100,10 @@ public sealed class CarLapsTests
         var car = After((0, On(3)), (300, On(6, 0.1)));
 
         car.Entry.GridPosition.ShouldBeNull();
-        car.Laps.Select(lap => lap.LapNumber).ShouldBe([3, 4, 5]);
+        car.Laps.Select(lap => lap.LapNumber).ShouldBe([2, 3, 4, 5]);
         car.Laps.ShouldAllBe(lap => lap.CrossedAtUtc == null);
-        car.Laps.Select(lap => lap.LapTimeMs).ShouldBe([null, null, 90_006]);
+        // The game still has the times of the last one before.
+        car.Laps.Select(lap => lap.LapTimeMs).ShouldBe([90_003, null, null, 90_006]);
     }
 
     [Fact]
@@ -116,7 +119,7 @@ public sealed class CarLapsTests
     {
         var car = After((0, On(9) with { BestLapTime = Ms(88_000), BestSectorTimes = [null, Ms(88_000)] }), (10, On(9, 50)));
 
-        car.Laps.ShouldBeEmpty();
+        car.Laps.ShouldHaveSingleItem().LapNumber.ShouldBe(8);
         car.Entry.CompletedLaps.ShouldBe(8);
         // Nothing else says how fast it was.
         car.Entry.EarlierBestLapTimeMs.ShouldBe(88_000);
@@ -159,7 +162,7 @@ public sealed class CarLapsTests
             (95, finished with { CompletedLaps = 6, Position = 2 }));
 
         car.Entry.FinishStatus.ShouldBe(DriverFinishStatus.Finished);
-        car.Laps.Select(lap => lap.LapNumber).ShouldBe([5]);
+        car.Laps.Select(lap => lap.LapNumber).ShouldBe([4, 5]);
         car.Entry.Position.ShouldBe(2);
         car.PitVisits.ShouldBeEmpty();
     }
@@ -211,23 +214,39 @@ public sealed class CarLapsTests
     }
 
     /// <summary>The standings can come ten times a second, and then one can fall between the two.</summary>
-    [Fact]
-    public void Times_that_come_a_moment_after_the_line_are_those_of_the_lap()
+    [Theory]
+    [InlineData(true, 0.2)]
+    [InlineData(false, 0.2)]
+    // Nothing was seen for a while, but it is still the same lap.
+    [InlineData(false, 5)]
+    public void Times_that_come_a_moment_after_the_line_are_those_of_the_lap(bool stillThoseOfTheLapBefore, double at)
     {
-        var late = On(3) with { PreviousLapTime = On(2).PreviousLapTime, PreviousSectorTimes = On(2).PreviousSectorTimes };
+        var late = On(3) with
+        {
+            PreviousLapTime = stillThoseOfTheLapBefore ? On(2).PreviousLapTime : null,
+            PreviousSectorTimes = stillThoseOfTheLapBefore ? On(2).PreviousSectorTimes : [],
+        };
 
-        var car = After((0, On(2)), (0.1, late), (0.2, On(3)), (0.3, On(3) with { PreviousLapTime = null }), (5, On(3)));
+        var car = After((0, On(2)), (0.1, late), (at, On(3)), (at + 0.1, On(3) with { PreviousLapTime = null }));
 
-        car.Laps.Select(lap => (lap.LapNumber, lap.LapTimeMs)).ShouldBe([(2, 90_002), (2, 90_003), (2, null)]);
+        car.Laps.Select(lap => (lap.LapNumber, lap.LapTimeMs)).ShouldBe([(1, 90_002), (2, 90_003)]);
         car.Laps[1].SectorTimesMs[^1].ShouldBe(90_003);
-        car.Laps.Select(lap => lap.CrossedAtUtc).Distinct().ShouldHaveSingleItem();
     }
 
     [Fact]
     public void Times_that_were_there_at_the_line_stay()
     {
         After((0, On(2)), (0.1, On(3)), (0.2, On(3) with { PreviousLapTime = null }))
-            .Laps.ShouldHaveSingleItem().LapTimeMs.ShouldBe(90_003);
+            .Laps[^1].LapTimeMs.ShouldBe(90_003);
+    }
+
+    [Fact]
+    public void Two_laps_of_the_same_time_are_two_laps_and_one_without_a_time_is_one()
+    {
+        var same = On(3) with { PreviousLapTime = On(2).PreviousLapTime };
+
+        After((0, On(2)), (0.1, same), (1.2, same)).Laps.Select(lap => lap.LapTimeMs).ShouldBe([90_002, 90_002]);
+        After((0, On(2)), (0.1, On(3) with { PreviousLapTime = null })).Laps.Select(lap => lap.LapTimeMs).ShouldBe([90_002, null]);
     }
 
     [Fact]
