@@ -342,6 +342,20 @@ describe('the Race screen', () => {
     ]);
   });
 
+  it('says only of a car that has stopped that it has', async () => {
+    await open();
+    await race(100, (row) => ({ ...row, pitStopStatus: row.driverKey === 'Ada Ash' ? 2 : 1 }));
+    await deliver({
+      ...(lengthOf(30) as LiveViewMessage & { type: 'sessionState' }),
+      pitWindow: { status: 'Open', start: 12, end: 20, unit: 'Laps' },
+    });
+    expect(screen.getByText('Mandatory stop served')).toBeDefined();
+
+    await select('Ben Blue');
+    expect(screen.queryByText('Mandatory stop served')).toBeNull();
+    expect(screen.getByText('Pit window open, lap 12 to lap 20')).toBeDefined();
+  });
+
   it('is about lap times outside a race', async () => {
     await open(1);
     await race(200, (row) => ({

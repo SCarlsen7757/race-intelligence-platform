@@ -157,6 +157,31 @@ public sealed class RaceTests
         metres.ShouldBe(driven, driven * 0.005);
     }
 
+    /// <summary>Drivers may stop outside it, and that does not open it.</summary>
+    [Fact]
+    public void The_pit_window_is_the_same_for_all_who_have_yet_to_stop()
+    {
+        var race = new Race(RacePlan.Demo(600, Usual));
+        var seen = new HashSet<PitWindowStatus>();
+        while (!race.Over)
+        {
+            race.Advance();
+            var open = race.Time is >= 3 * 60 and < 7 * 60;
+            foreach (var car in race.Cars)
+            {
+                var status = race.PitWindowOf(car).Status;
+                seen.Add(status);
+                (status is PitWindowStatus.Completed).ShouldBe(car.Stops > 0);
+                if (car.Stops == 0)
+                {
+                    (status is PitWindowStatus.Open or PitWindowStatus.Stopped).ShouldBe(open, $"{car.Name} at {race.Time}");
+                }
+            }
+        }
+
+        seen.ShouldBe([PitWindowStatus.Closed, PitWindowStatus.Open, PitWindowStatus.Stopped, PitWindowStatus.Completed], ignoreOrder: true);
+    }
+
     [Fact]
     public void Tyres_wear_and_fuel_burns_until_the_stop()
     {

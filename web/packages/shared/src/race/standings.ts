@@ -15,6 +15,11 @@ export interface Standing {
   readonly interval: number | null;
 }
 
+const SERVED = 2;
+
+/** Whether a car has made the stop that everybody has to make. */
+export const hasServed = ({ pitStopStatus }: TowerRow): boolean => pitStopStatus === SERVED;
+
 const known = (value: number | undefined): number | null =>
   value === undefined || Number.isNaN(value) ? null : value;
 

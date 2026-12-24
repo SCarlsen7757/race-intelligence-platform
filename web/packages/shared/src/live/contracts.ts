@@ -132,11 +132,10 @@ export interface TrackSectorState {
  * hand-maintained table of numbers does.
  *
  * `'Closed'` covers both "not open yet" and "already gone by" — the simulator does not distinguish
- * them, so neither does this. `'Stopped'` and `'Completed'` describe the *publishing* car's stop
- * rather than the session, since that is the only car whose box the simulator reports.
+ * them, so neither does this. `'Unknown'` is when every car with a collector has made its stop, after
+ * which the simulator no longer says. Whether one car has is in `TowerRow.pitStopStatus`.
  */
-export type PitWindowStatus =
-  'Unavailable' | 'Disabled' | 'Closed' | 'Open' | 'Stopped' | 'Completed';
+export type PitWindowStatus = 'Unknown' | 'Closed' | 'Open';
 
 /**
  * What a pit window's bounds are counted in.

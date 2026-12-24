@@ -502,7 +502,9 @@ arrive as `0`.
 metres, from which the dashboard derives each lap's average speed, and the mandatory pit window. It
 is sent **once on watching a room, and again only when it changes** — standings arrive at 10 Hz and
 this moves perhaps twice in a race, so broadcasting it per frame would turn a low-rate message into
-the second-busiest one on the wire. The unprompted send on subscribing is the other half: a viewer
+the second-busiest one on the wire. RaceRoom stops saying whether the window is open once a collector's
+own car has made its stop, so the hub then asks another collector in the room. Whether a car has made
+its stop is in its row of `towerSnapshot`. The unprompted send on subscribing is the other half: a viewer
 joining a race whose window opened ten minutes ago has no change left to be told about.
 
 The window's `status` and `unit` cross as **names** (`"Open"`, `"Laps"`) where the per-car pit fields

@@ -5,7 +5,7 @@ import type { TowerRow } from '../live/contracts';
 import { ClassMark } from './ClassMark';
 import { fastestSectors } from './RaceBook';
 import { useRaceSession } from './session';
-import type { Standing } from './standings';
+import { hasServed, type Standing } from './standings';
 
 /** Scrolls the pane that a row is in and never the page, which has other things to look at. */
 function keepInView(row: HTMLElement) {
@@ -139,11 +139,9 @@ export function TimingTable() {
   );
 }
 
-const SERVED = 2;
-
 /** How many stops, and whether the one that everybody has to make is done. */
-const stopsOf = ({ pitStopCount, pitStopStatus }: TowerRow): string =>
-  [pitStopCount || null, pitStopStatus === SERVED ? 'done' : null]
+const stopsOf = (row: TowerRow): string =>
+  [row.pitStopCount || null, hasServed(row) ? 'done' : null]
     .filter((part) => part !== null)
     .join(', ');
 

@@ -455,8 +455,21 @@ public sealed class LiveRoom
     private SessionStateMessage BuildSessionStateLocked(SessionStandings? standings) => new(
         RoomId,
         _layoutLengthMeters,
-        standings?.PitWindow is { Exists: true } window ? ToPitWindowState(window) : null,
+        standings?.PitWindow is { Exists: true } window ? ToPitWindowState(window, WindowStatusLocked(window)) : null,
         standings?.RaceLength is { Exists: true } length ? ToRaceLengthState(length) : null);
+
+    /// <summary>
+    /// Whether the window is open, from a publisher that can tell. The simulator says it about its own car
+    /// until that has made its stop, and after that only that it has.
+    /// </summary>
+    private PitWindowStatus WindowStatusLocked(PitWindow window) =>
+        window.Status is not PitWindowStatus.Completed
+            ? window.Status
+            : KeepingUpLocked()
+                .OrderByDescending(state => state.StandingsReceivedAtUtc)
+                .Select(state => state.Standings!.PitWindow)
+                .FirstOrDefault(other => other is { Exists: true, Status: not PitWindowStatus.Completed })
+                ?.Status ?? window.Status;
 
     /// <summary>
     /// Converts a canonical race length into the browser's view of it.
@@ -486,15 +499,13 @@ public sealed class LiveRoom
     /// serializes as names — and a cast between them would be a silent off-by-one that renders a
     /// closed window as open.
     /// </remarks>
-    private static PitWindowState ToPitWindowState(PitWindow window) => new(
-        window.Status switch
+    private static PitWindowState ToPitWindowState(PitWindow window, PitWindowStatus status) => new(
+        status switch
         {
-            PitWindowStatus.Disabled => PitWindowStatusView.Disabled,
             PitWindowStatus.Closed => PitWindowStatusView.Closed,
-            PitWindowStatus.Open => PitWindowStatusView.Open,
-            PitWindowStatus.Stopped => PitWindowStatusView.Stopped,
-            PitWindowStatus.Completed => PitWindowStatusView.Completed,
-            _ => PitWindowStatusView.Unavailable,
+            // A car stands in its box during the window, so it is open.
+            PitWindowStatus.Open or PitWindowStatus.Stopped => PitWindowStatusView.Open,
+            _ => PitWindowStatusView.Unknown,
         },
         window.Start,
         window.End,
@@ -518,23 +529,34 @@ public sealed class LiveRoom
 
     private LivePublisherState? SelectSourceLocked()
     {
-        var reporting = _publishers.Values.Where(state => state.Standings is not null).ToArray();
-        if (reporting.Length == 0)
+        var keepingUp = KeepingUpLocked();
+        if (keepingUp.Length == 0)
         {
             return null;
         }
 
-        var newest = reporting.Max(state => state.StandingsReceivedAtUtc);
-        var oldestAllowed = newest - StandingsFreshFor;
+        var newest = keepingUp.Max(state => state.StandingsReceivedAtUtc);
 
-        return reporting
-            .Where(state => state.StandingsReceivedAtUtc >= oldestAllowed)
+        return keepingUp
             .OrderByDescending(state => state.Standings!.Drivers.Count)
             // Two that see equally much would otherwise take turns, and one is always a little behind the other.
             .ThenByDescending(state => state.Identity.ClientId == _sourceId
                 && state.StandingsReceivedAtUtc >= newest - SourceKeptFor)
             .ThenByDescending(state => state.StandingsReceivedAtUtc)
             .First();
+    }
+
+    /// <summary>The publishers whose standings are not far behind the newest ones.</summary>
+    private LivePublisherState[] KeepingUpLocked()
+    {
+        var reporting = _publishers.Values.Where(state => state.Standings is not null).ToArray();
+        if (reporting.Length == 0)
+        {
+            return [];
+        }
+
+        var oldestAllowed = reporting.Max(state => state.StandingsReceivedAtUtc) - StandingsFreshFor;
+        return [.. reporting.Where(state => state.StandingsReceivedAtUtc >= oldestAllowed)];
     }
 
     /// <summary>

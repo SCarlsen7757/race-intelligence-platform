@@ -30,17 +30,21 @@ function formatRange(window: PitWindowState): string | null {
   return start ?? end;
 }
 
-/** The window in one line, or null when the session has none. */
-export function formatPitWindow(window: PitWindowState | null): string | null {
-  if (window === null || window.status === 'Unavailable' || window.status === 'Disabled') {
+/** The window in one line for a car, or null when the session has none or nothing is known of it. */
+export function formatPitWindow(window: PitWindowState | null, served: boolean): string | null {
+  if (window === null) {
     return null;
   }
 
-  const range = formatRange(window);
-  const words =
-    window.status === 'Completed'
-      ? 'Mandatory stop served'
-      : `Pit window ${window.status === 'Closed' ? 'closed' : 'open'}`;
+  if (served) {
+    return 'Mandatory stop served';
+  }
 
-  return range === null || window.status === 'Completed' ? words : `${words}, ${range}`;
+  const range = formatRange(window);
+  if (window.status === 'Unknown') {
+    return range === null ? null : `Pit window, ${range}`;
+  }
+
+  const words = `Pit window ${window.status === 'Closed' ? 'closed' : 'open'}`;
+  return range === null ? words : `${words}, ${range}`;
 }

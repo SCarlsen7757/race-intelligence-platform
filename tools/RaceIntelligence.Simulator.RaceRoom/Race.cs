@@ -249,10 +249,10 @@ internal sealed class Race
         var end = (int)Math.Ceiling(Seconds / 90);
         return new PitWindow
         {
-            Status = car.PitLane is PitLaneState.Stopped ? PitWindowStatus.Stopped
-                : car.Stops > 0 ? PitWindowStatus.Completed
-                : Time >= start * 60 && Time < end * 60 ? PitWindowStatus.Open
-                : PitWindowStatus.Closed,
+            Status = car.Stops > 0 ? PitWindowStatus.Completed
+                : Time < start * 60 || Time >= end * 60 ? PitWindowStatus.Closed
+                : car.PitLane is PitLaneState.Stopped ? PitWindowStatus.Stopped
+                : PitWindowStatus.Open,
             Start = start,
             End = end,
             Unit = PitWindowUnit.Minutes,
