@@ -128,6 +128,12 @@ export function Marking({
     // Also when compared with the other direction, or a small box would be flat in both.
     const isFlat = (axis: 0 | 1) =>
       size(axis) === 0 || (size(axis) < flat && size(axis) < size(axis === 0 ? 1 : 0) * FLAT_SIDE);
+    // Back where it began there is no box.
+    if (plot.y !== null && size(0) === 0 && size(1) === 0) {
+      setDraft(null);
+      return null;
+    }
+
     const next: Selection = {
       chart,
       index,
@@ -187,9 +193,11 @@ export function Marking({
 
     event.preventDefault();
     const steps = bins ?? KEY_STEPS;
-    const size = (event.ctrlKey ? KEY_FAST : 1) / steps;
+    const size = event.ctrlKey ? KEY_FAST : 1;
+    // In whole steps, so that going back ends in the same place.
+    const moved = (share: number, by: number) => within(Math.round(share * steps + by) / steps);
     const start: Spot = spot ?? [Math.round(steps / 2) / steps, 0.5];
-    const next: Spot = [within(start[0] + across * size), within(start[1] + up * size)];
+    const next: Spot = [moved(start[0], across * size), moved(start[1], up * size)];
     setSpot(next);
     const plot = scale();
     setWords(

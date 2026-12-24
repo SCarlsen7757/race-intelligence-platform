@@ -466,11 +466,16 @@ describe('marked moments', () => {
     serve({ [HERE]: { ...SESSION, channels } });
     const { router } = await renderApp(`/sessions/${HERE}?tab=scatter&lap=1`);
     const chart = await over('Traction circle');
-    const press = async (...keys: string[]) => {
+    const press = async (...keys: string[]): Promise<string | undefined> => {
       keys.forEach((key) => fireEvent.keyDown(chart, { key, shiftKey: true }));
       await act(async () => fireEvent.keyUp(chart, { key: 'Shift' }));
-      return (router.state.location.search as { moments: string }).moments;
+      return (router.state.location.search as { moments?: string }).moments;
     };
+
+    // Back where it began there is nothing to mark.
+    expect(await press('ArrowRight', 'ArrowUp', 'ArrowLeft', 'ArrowDown')).toBeUndefined();
+    const around = [...Array<string>(7).fill('ArrowUp'), ...Array<string>(7).fill('ArrowDown')];
+    expect(await press(...around, 'ArrowRight')).toMatch(/^scatter-traction_0(_-?[\d.]+){2}__$/);
 
     expect(await press('ArrowRight', 'ArrowRight')).toMatch(/^scatter-traction_0(_-?[\d.]+){2}__$/);
     const many = Array<string>(10).fill('ArrowRight');
