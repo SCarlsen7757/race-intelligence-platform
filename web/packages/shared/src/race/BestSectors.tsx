@@ -1,14 +1,18 @@
 import { formatLapTime, formatSector } from '../format/format';
-import { BEST_TOLERANCE_MS, computeSessionBests, toPerSector } from '../format/sectors';
+import { BEST_TOLERANCE_MS } from '../format/sectors';
+import { fastestSectors } from './RaceBook';
 import { useRaceSession } from './session';
 
 /** Everybody's best sectors, and the lap they make together. */
 export function BestSectors() {
-  const { standings, selected, select } = useRaceSession();
-  const bests = computeSessionBests(standings.map(({ row }) => row));
+  const { race, standings, selected, select } = useRaceSession();
+  const { story } = race;
+  const fastest = fastestSectors(story);
+  const best = Math.min(...standings.map(({ row }) => row.bestLapMs ?? Infinity));
   const drivers = standings
     .map(({ row }) => {
-      const sectors = toPerSector(row.bestSectorMs);
+      const own = story.sectors.get(row.driverKey);
+      const sectors = fastest.map((_, i) => own?.[i] ?? null);
       return {
         row,
         sectors,
@@ -24,7 +28,7 @@ export function BestSectors() {
       <thead>
         <tr>
           <th scope="col">Driver</th>
-          {bests.sectorMs.map((_, i) => (
+          {fastest.map((_, i) => (
             <th key={i} scope="col">{`S${i + 1}`}</th>
           ))}
           <th scope="col">Together</th>
@@ -40,12 +44,12 @@ export function BestSectors() {
           >
             <th scope="row">{row.displayName}</th>
             {sectors.map((sector, i) => (
-              <td key={i} className={isBest(sector, bests.sectorMs[i]) ? 'best' : undefined}>
+              <td key={i} className={isBest(sector, fastest[i]) ? 'best' : undefined}>
                 {formatSector(sector)}
               </td>
             ))}
             <td>{formatLapTime(possible)}</td>
-            <td className={isBest(row.bestLapMs, bests.lapMs) ? 'best' : undefined}>
+            <td className={isBest(row.bestLapMs, best) ? 'best' : undefined}>
               {formatLapTime(row.bestLapMs)}
             </td>
           </tr>

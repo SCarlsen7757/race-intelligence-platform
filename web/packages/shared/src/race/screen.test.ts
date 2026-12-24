@@ -109,7 +109,7 @@ describe('closing in', () => {
     byTime: true,
     flags: [],
     stops: [],
-    story: { laps: new Map(), happenings: [] },
+    story: { laps: new Map(), happenings: [], sectors: new Map(), names: new Map() },
     logs: new Map([
       ['a', log(60, 0)],
       ['b', log(59, 10)],
@@ -129,25 +129,17 @@ describe('closing in', () => {
     expect(closing(race(5), 'a', 'b')).toBeCloseTo(1, 1);
   });
 
+  it('says on which lap they are level', () => {
+    // 6.8 seconds apart after 8.3 laps, and 1.02 closer every lap: level after 14.99.
+    expect(levelOn(race(null), 'a', 'b', 20)).toBe(15);
+    expect(levelOn(race(null), 'a', 'b', 5)).toBeNull();
+    expect(levelOn(race(null), 'a', 'b', null)).toBeNull();
+    expect(levelOn(race(9), 'a', 'b', 20)).toBeNull();
+  });
+
   it('is unknown when one of them was in the pits on that lap', () => {
     expect(closing(race(9), 'a', 'b')).toBeNull();
     expect(closing(race(null, true), 'a', 'b')).toBeNull();
-  });
-});
-
-describe('drawing level', () => {
-  const car = { laps: 8.3 } as RaceCar;
-
-  it('is on the lap where the gap is gone', () => {
-    expect(levelOn(car, 2, 0.5, 10)).toBe(13);
-    expect(levelOn(car, 0.3, 0.5, 10)).toBe(9);
-  });
-
-  it('is not said when it does not happen before the end', () => {
-    expect(levelOn(car, 6, 0.5, 10)).toBeNull();
-    expect(levelOn(car, 2, -0.5, 10)).toBeNull();
-    expect(levelOn(car, 2, 0, 10)).toBeNull();
-    expect(levelOn(car, 2, 0.5, null)).toBeNull();
   });
 });
 

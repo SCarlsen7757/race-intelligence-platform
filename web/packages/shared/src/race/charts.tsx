@@ -116,6 +116,7 @@ export const RACE_CHARTS: readonly Chart<RaceSession>[] = [
     subject: 'Laps',
     least: { width: 360, height: 120 },
     about: 'The best sectors of everybody, and the lap they would make together.',
+    Terms: SectorTerms,
     Component: BestSectors,
   },
   {
@@ -350,9 +351,11 @@ function GapTerms() {
 function LapTimeTerms() {
   return (
     <Terms>
-      <Term name="Lines">The driver in white, and the two cars on each side. Faster is lower.</Term>
+      <Term name="Lines">
+        The driver in white, and the two cars of the same class on each side. Faster is lower.
+      </Term>
       <Term name="Gap in a line">
-        A lap that was more than 6 % slower than the best one, such as one with a stop.
+        A lap that was more than 6 % slower than that car&apos;s best one, such as one with a stop.
       </Term>
     </Terms>
   );
@@ -366,6 +369,17 @@ function PositionTerms() {
         opened.
       </Term>
       <Term name="Squares">Laps on which the car was in the pits.</Term>
+    </Terms>
+  );
+}
+
+function SectorTerms() {
+  return (
+    <Terms>
+      <Term name="S1, S2, S3">
+        From the best lap, and from every valid lap that ended while this page was open.
+      </Term>
+      <Term name="Together">The lap time if all three had been in the same lap.</Term>
     </Terms>
   );
 }

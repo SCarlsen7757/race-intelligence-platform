@@ -63,23 +63,6 @@ export function standings(rows: readonly TowerRow[], race: RaceState | null): re
   });
 }
 
-/**
- * The lap on which the gap to another car is gone, if it keeps getting smaller like on the last lap.
- *
- * Null when it does not, or not before the end.
- */
-export function levelOn(
-  { laps }: RaceCar,
-  gapSeconds: number,
-  closerPerLap: number,
-  lapsToGo: number | null,
-): number | null {
-  const more = gapSeconds / closerPerLap;
-  return laps === null || lapsToGo === null || closerPerLap <= 0 || more >= lapsToGo
-    ? null
-    : Math.floor(laps + more) + 1;
-}
-
 /** So far into a lap, a car that has stopped is up to speed again. */
 const OUT_OF_THE_PITS = 0.1;
 
@@ -107,4 +90,28 @@ export function closing(race: RaceState, driverKey: string, otherKey: string): n
   return known(
     Math.abs(gapAt(driver, other, race.at - pace)) - Math.abs(gapAt(driver, other, race.at)),
   );
+}
+
+/**
+ * The lap on which two cars are level, if they keep coming closer like on the driver's last lap.
+ *
+ * Null when they do not, or not before the end. The gap is measured like {@link closing} is, because
+ * the simulator's can be to a lapped car in between.
+ */
+export function levelOn(
+  race: RaceState,
+  driverKey: string,
+  otherKey: string,
+  lapsToGo: number | null,
+): number | null {
+  const closer = closing(race, driverKey, otherKey);
+  const laps = race.cars.find(({ row }) => row.driverKey === driverKey)?.laps ?? null;
+  if (closer === null || closer <= 0 || laps === null || lapsToGo === null) {
+    return null;
+  }
+
+  // Both have been seen, or it would not be known how much closer they have come.
+  const gap = gapAt(race.logs.get(driverKey)!, race.logs.get(otherKey)!, race.at);
+  const more = Math.abs(gap) / closer;
+  return more >= lapsToGo ? null : Math.floor(laps + more) + 1;
 }

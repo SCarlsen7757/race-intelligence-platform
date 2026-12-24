@@ -216,6 +216,10 @@ export class CarTracker {
 
   private followPits(row: TowerRow, seconds: number, moved: number): void {
     const inPit = row.inPitLane === true;
+    // What it did meanwhile, nobody saw.
+    if (seconds === 0) {
+      this.stay = null;
+    }
     if (inPit && !this.inPit) {
       this.stay =
         seconds > 0

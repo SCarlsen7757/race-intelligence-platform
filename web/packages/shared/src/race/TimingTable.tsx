@@ -1,13 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { formatFinishStatus, formatLapTime, formatSector, NOT_REPORTED } from '../format/format';
-import {
-  BEST_TOLERANCE_MS,
-  computeSessionBests,
-  SECTOR_COUNT,
-  toPerSector,
-} from '../format/sectors';
+import { BEST_TOLERANCE_MS, SECTOR_COUNT, toPerSector } from '../format/sectors';
 import type { TowerRow } from '../live/contracts';
 import { ClassMark } from './ClassMark';
+import { fastestSectors } from './RaceBook';
 import { useRaceSession } from './session';
 import type { Standing } from './standings';
 
@@ -34,11 +30,11 @@ const seconds = (value: number | null) => (value === null ? NOT_REPORTED : value
 
 /** The whole field. A race is about the gaps, and everything else is about the best lap. */
 export function TimingTable() {
-  const { standings, classes, selected, select, isRace, stop } = useRaceSession();
+  const { race, standings, classes, selected, select, isRace, stop } = useRaceSession();
   // The cars that the driver would come out between.
   const near = [stop.rejoin?.ahead, stop.rejoin?.behind].map((next) => next?.car.row.driverKey);
   const best = Math.min(...standings.map(({ row }) => row.bestLapMs ?? Infinity));
-  const bestSectors = isRace ? null : computeSessionBests(standings.map(({ row }) => row)).sectorMs;
+  const bestSectors = isRace ? null : fastestSectors(race.story);
   const chosen = standings.findIndex(({ row }) => row.driverKey === selected);
   const table = useRef<HTMLTableElement>(null);
   useEffect(() => {

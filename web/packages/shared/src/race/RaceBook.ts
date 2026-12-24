@@ -1,3 +1,4 @@
+import { SECTOR_COUNT, toPerSector } from '../format/sectors';
 import type { TowerRow } from '../live/contracts';
 import { formatPlace } from './formatPlace';
 import type { PitStay } from './CarTracker';
@@ -29,10 +30,19 @@ export interface Happening {
 export interface RaceStory {
   readonly laps: ReadonlyMap<string, readonly BookedLap[]>;
   readonly happenings: readonly Happening[];
+  /** Each driver's best time in each sector, whichever laps they are from. */
+  readonly sectors: ReadonlyMap<string, readonly (number | null)[]>;
+  /** Of everybody who has been in it, also after they left. */
+  readonly names: ReadonlyMap<string, string>;
 }
+
+/** A lap counter that has been lower for this many seconds is right. Two collectors are never this far apart. */
+const LOWER_SECONDS = 10;
 
 interface Page {
   completed: number | null;
+  /** Since when the lap counter has been lower than that. */
+  lowerSince: number | null;
   finishStatus: number;
   penalties: number;
   pit: boolean;
@@ -47,13 +57,21 @@ const OUT: Readonly<Record<number, string>> = {
   5: 'Disqualified',
 };
 
+const least = (...times: (number | null | undefined)[]): number | null =>
+  times.reduce<number | null>(
+    (lowest, time) => (time == null || (lowest !== null && lowest <= time) ? lowest : time),
+    null,
+  );
+
 /** Writes down what happens in the race, for those who look a little later. */
 export class RaceBook {
   private readonly pages = new Map<string, Page>();
   private readonly laps = new Map<string, readonly BookedLap[]>();
+  private readonly sectors = new Map<string, readonly (number | null)[]>();
+  private readonly names = new Map<string, string>();
   private happenings: Happening[] = [];
   private yellow = new Set<number>();
-  private current: RaceStory = { laps: this.laps, happenings: this.happenings };
+  private current: RaceStory = this.now();
 
   get story(): RaceStory {
     return this.current;
@@ -64,12 +82,14 @@ export class RaceBook {
     const before = this.happenings.length;
     let turned = false;
     for (const row of rows) {
-      turned = this.follow(at, row) || turned;
+      this.names.set(row.driverKey, row.displayName);
+      const faster = this.followSectors(row);
+      turned = this.follow(at, row) || faster || turned;
     }
     this.followFlags(at, rows, flags);
 
     if (turned || this.happenings.length !== before) {
-      this.current = { laps: this.laps, happenings: this.happenings };
+      this.current = this.now();
     }
   }
 
@@ -81,15 +101,22 @@ export class RaceBook {
       driverKey: row.driverKey,
       what: `${stood ? 'Stop' : 'Drove through the pits'}, ${Math.round(at - from)} s in the pit lane`,
     });
-    this.current = { laps: this.laps, happenings: this.happenings };
+    this.current = this.now();
   }
 
   reset(): void {
     this.pages.clear();
     this.laps.clear();
+    this.sectors.clear();
+    this.names.clear();
     this.happenings = [];
     this.yellow = new Set();
-    this.current = { laps: this.laps, happenings: this.happenings };
+    this.current = this.now();
+  }
+
+  private now(): RaceStory {
+    const { laps, happenings, sectors, names } = this;
+    return { laps, happenings, sectors, names };
   }
 
   private note(happening: Happening): void {
@@ -106,6 +133,7 @@ export class RaceBook {
       const laps = completed === 0 ? [{ lap: 0, at, position, pit: false }] : [];
       this.pages.set(row.driverKey, {
         completed,
+        lowerSince: null,
         finishStatus: row.finishStatus,
         penalties,
         pit: row.inPitLane === true,
@@ -128,15 +156,39 @@ export class RaceBook {
 
     page.pit ||= row.inPitLane === true;
     if (completed === null || completed === page.completed) {
+      page.lowerSince = null;
       return false;
     }
 
-    // Fewer than before is another start, and what was seen of the old one is not about this one.
-    const kept = page.laps.filter((booked) => booked.lap < completed);
-    page.laps = [...kept, { lap: completed, at, position, pit: page.pit }];
+    // The timing can go on from another collector, which is a moment behind. Only when it stays behind
+    // is this another start, and then what was seen of the later laps is not about this one.
+    if (page.completed !== null && completed < page.completed) {
+      page.lowerSince ??= at;
+      if (at - page.lowerSince < LOWER_SECONDS) {
+        return false;
+      }
+      page.laps = page.laps.filter(({ lap: booked }) => booked <= completed);
+    } else {
+      page.laps = [...page.laps, { lap: completed, at, position, pit: page.pit }];
+    }
+    page.lowerSince = null;
     page.completed = completed;
     page.pit = row.inPitLane === true;
     this.laps.set(row.driverKey, page.laps);
+    return true;
+  }
+
+  /** Takes in the sectors of the last lap and the best one. Returns whether one of them was faster. */
+  private followSectors(row: TowerRow): boolean {
+    const before = this.sectors.get(row.driverKey) ?? [];
+    const last = row.previousLapValid === false ? [] : toPerSector(row.previousSectorMs);
+    const best = toPerSector(row.bestSectorMs);
+    const now = best.map((time, i) => least(before[i], time, last[i]));
+    if (now.every((time, i) => time === (before[i] ?? null))) {
+      return false;
+    }
+
+    this.sectors.set(row.driverKey, now);
     return true;
   }
 
@@ -177,6 +229,12 @@ export class RaceBook {
     this.yellow = yellow;
   }
 }
+
+/** The fastest time of anybody in each sector. */
+export const fastestSectors = ({ sectors }: RaceStory): readonly (number | null)[] =>
+  Array.from({ length: SECTOR_COUNT }, (_, i) =>
+    least(...[...sectors.values()].map((times) => times[i])),
+  );
 
 /** The changes of place of one car, from line to line. */
 export function placesOf(driverKey: string, laps: readonly BookedLap[]): readonly Happening[] {

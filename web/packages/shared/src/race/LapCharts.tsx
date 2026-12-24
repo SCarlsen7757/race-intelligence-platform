@@ -2,16 +2,16 @@ import { useCallback, useEffect, useMemo } from 'react';
 import { ticks } from '../compare/scale';
 import { colours, useCanvas } from '../compare/useCanvas';
 import { formatLapTime } from '../format/format';
-import type { LapHistoryMessage } from '../live/contracts';
+import type { LapHistoryMessage, LapRecord } from '../live/contracts';
 import { useLive, useStoreSlice } from '../live/useLive';
-import { drawLapLines, type LapLines } from './drawLapLines';
+import { drawLapLines, type LapLine, type LapLines } from './drawLapLines';
 import { formatPlace } from './formatPlace';
 import type { RaceStory } from './RaceBook';
 import { useRaceSession } from './session';
 
 /** This many cars on each side of the driver. */
 const EACH_SIDE = 2;
-/** Slower laps than this, against the best, are left out. They have a stop or a mistake in them. */
+/** Laps this many times slower than the best are left out. They have a stop or a mistake in them. */
 const SLOWEST = 1.06;
 const LEAST_MS = 1000;
 const FINISHED = 1;
@@ -37,11 +37,12 @@ function LapCanvas({ name, drawing }: { name: string; drawing: LapLines }) {
 export function LapTimes() {
   const { store, connection } = useLive();
   const { standings, driver, selected, names } = useRaceSession();
-  const at = standings.findIndex((standing) => standing === driver);
+  // Those that the driver races against, as far as the simulator tells.
+  const rivals = standings.filter(({ row }) => row.simCarClassId === driver?.row.simCarClassId);
+  const at = rivals.findIndex((standing) => standing === driver);
   const shown = [
     selected,
-    ...standings
-      .slice(Math.max(0, at - EACH_SIDE), at + EACH_SIDE + 1)
+    ...(at < 0 ? [] : rivals.slice(Math.max(0, at - EACH_SIDE), at + EACH_SIDE + 1))
       .map(({ row }) => row.driverKey)
       .filter((key) => key !== selected),
   ].join('\n');
@@ -65,23 +66,28 @@ export function LapTimes() {
   );
 }
 
+/** The laps near a driver's own best one, which has to be a lap that counted. */
+function ordinary(laps: readonly LapRecord[]): LapLine['points'] {
+  const timed = laps.flatMap(({ lapNumber: lap, lapTimeMs: value, valid }) =>
+    value == null || value <= 0 ? [] : [{ lap, value, valid: valid !== false }],
+  );
+  const counted = timed.filter(({ valid }) => valid);
+  const best = Math.min(...(counted.length > 0 ? counted : timed).map(({ value }) => value));
+
+  return timed.filter(({ value }) => value <= best * SLOWEST && value >= best / SLOWEST);
+}
+
 /** What to draw of these drivers, the chosen one first. Null when nobody has a lap time. */
 export function lapTimes(
   drivers: readonly string[],
   histories: Readonly<Record<string, LapHistoryMessage>>,
   names: ReadonlyMap<string, string>,
 ): LapLines | null {
-  const timed = drivers.map((key) =>
-    (histories[key]?.laps ?? []).flatMap(({ lapNumber: lap, lapTimeMs: value }) =>
-      value == null || value <= 0 ? [] : [{ lap, value }],
-    ),
-  );
-  const best = Math.min(...timed.flat().map(({ value }) => value));
   const lines = drivers.map((key, i) => ({
     name: names.get(key) ?? '',
     chosen: i === 0,
     out: false,
-    points: timed[i]!.filter(({ value }) => value <= best * SLOWEST),
+    points: ordinary(histories[key]?.laps ?? []),
     stops: [],
   }));
   const shown = lines.flatMap(({ points }) => points);
@@ -89,8 +95,9 @@ export function lapTimes(
     return null;
   }
 
+  const best = Math.min(...shown.map(({ value }) => value));
   const slowest = Math.max(best + LEAST_MS, ...shown.map(({ value }) => value));
-  const all = timed.flat().map(({ lap }) => lap);
+  const all = drivers.flatMap((key) => histories[key]?.laps ?? []).map((lap) => lap.lapNumber);
 
   return {
     lines,
@@ -130,7 +137,7 @@ export function positions(
   const lines = [...laps].map(([key, booked]) => ({
     name: names.get(key) ?? '',
     chosen: key === selected,
-    out: out.includes(key),
+    out: out.includes(key) || !names.has(key),
     points: booked.flatMap(({ lap, position }) =>
       position === null ? [] : [{ lap, value: position }],
     ),

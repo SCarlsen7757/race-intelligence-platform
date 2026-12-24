@@ -8,7 +8,7 @@ const NOBODY: readonly never[] = [];
 
 /** What has happened in the race, newest first. */
 export function Happenings() {
-  const { race, selected, standings, telemetry } = useRaceSession();
+  const { race, selected, telemetry } = useRaceSession();
   const { useHappenings } = useSim().race;
   const own = useHappenings(selected);
   const { story } = race;
@@ -27,7 +27,7 @@ export function Happenings() {
     return <p className="race__state">Nothing yet</p>;
   }
 
-  const names = new Map(standings.map(({ row }) => [row.driverKey, row.displayName]));
+  const { names } = story;
   return (
     <table className="happenings">
       <thead>

@@ -143,10 +143,7 @@ export function Gap({ to }: { to: 'ahead' | 'behind' }) {
   const closer = closing(race, driver.row.driverKey, other.row.driverKey);
   const inPits = other.row.inPitLane === true;
   const changes = !inPits && closer !== null && Math.abs(closer) >= SAME;
-  const level =
-    changes && interval !== null && driver.car !== null
-      ? levelOn(driver.car, interval, closer, lapsToGo)
-      : null;
+  const level = changes ? levelOn(race, driver.row.driverKey, other.row.driverKey, lapsToGo) : null;
 
   return (
     <Figure
