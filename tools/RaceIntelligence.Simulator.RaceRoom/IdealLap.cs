@@ -8,13 +8,17 @@ internal sealed class IdealLap
 {
     private readonly Circuit _circuit;
     private readonly CarModel _model;
+    // People don't brake as late as the tyres would allow.
+    private const double Braking = 0.75;
+
     private readonly double[] _speeds;
+    private readonly double[] _limits;
 
     public IdealLap(Circuit circuit, CarModel model)
     {
         _circuit = circuit;
         _model = model;
-        _speeds = FastestSpeeds();
+        (_speeds, _limits) = FastestSpeeds();
         Seconds = Enumerable.Range(0, _speeds.Length).Sum(i => circuit.Step * 2 / (_speeds[i] + _speeds[(i + 1) % _speeds.Length]));
         Apexes =
         [
@@ -33,14 +37,17 @@ internal sealed class IdealLap
     /// <summary>Where each corner is slowest, in metres from the line.</summary>
     public IReadOnlyList<double> Apexes { get; }
 
-    /// <summary>In metres per second.</summary>
-    public double SpeedAt(double metres)
+    /// <summary>
+    /// The speed that the next corner allows, in metres per second. The car can only get there as fast as
+    /// its engine takes it.
+    /// </summary>
+    public double LimitAt(double metres)
     {
         var (i, j, share) = _circuit.Between(metres);
-        return _speeds[i] + (_speeds[j] - _speeds[i]) * share;
+        return _limits[i] + (_limits[j] - _limits[i]) * share;
     }
 
-    private double[] FastestSpeeds()
+    private (double[] Speeds, double[] Limits) FastestSpeeds()
     {
         var points = _circuit.Points;
         var step = _circuit.Step;
@@ -51,6 +58,9 @@ internal sealed class IdealLap
             return spare <= 0 ? _model.TopSpeed : Math.Min(_model.TopSpeed, Math.Sqrt(_model.Grip * CarModel.Gravity / spare));
         }).ToArray();
 
+        double[] limits = [.. speeds];
+        Brake(limits);
+
         // Twice around, so that the end of the lap fits its beginning.
         for (var i = 0; i < speeds.Length * 2; i++)
         {
@@ -59,14 +69,18 @@ internal sealed class IdealLap
             speeds[to] = Math.Min(speeds[to], Math.Sqrt(speeds[from] * speeds[from] + 2 * Math.Max(0, pull) * step));
         }
 
-        for (var i = speeds.Length * 2; i > 0; i--)
-        {
-            var (from, to) = (i % speeds.Length, (i - 1) % speeds.Length);
-            var brake = 0.9 * Left(speeds[from], from) + _model.Drag(speeds[from]);
-            speeds[to] = Math.Min(speeds[to], Math.Sqrt(speeds[from] * speeds[from] + 2 * brake * step));
-        }
+        Brake(speeds);
+        return (speeds, limits);
 
-        return speeds;
+        void Brake(double[] line)
+        {
+            for (var i = line.Length * 2; i > 0; i--)
+            {
+                var (from, to) = (i % line.Length, (i - 1) % line.Length);
+                var brake = Braking * Left(line[from], from) + _model.Drag(line[from]);
+                line[to] = Math.Min(line[to], Math.Sqrt(line[from] * line[from] + 2 * brake * step));
+            }
+        }
 
         // What the tyres have left for speeding up and slowing down while turning.
         double Left(double speed, int at)

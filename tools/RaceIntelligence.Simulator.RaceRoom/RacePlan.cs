@@ -87,7 +87,7 @@ internal sealed record RacePlan
     public static RacePlan Random(double seconds, IReadOnlyList<FieldCar> cars, int seed)
     {
         var draw = new Draw(seed);
-        var pace = cars.Select(car => UsualPace(car, cars) + draw.Between(-0.006, 0.006, Purpose.Pace, car.Slot)).ToArray();
+        var pace = cars.Select(car => UsualPace(car, cars) + draw.Between(-0.009, 0.009, Purpose.Pace, car.Slot)).ToArray();
         // Class after class, and in a class about as fast as they are. Nobody qualifies perfectly.
         var grid = cars.GroupBy(car => car.Class)
             .SelectMany(carClass => carClass.OrderByDescending(car => pace[car.Slot] + draw.Between(-0.004, 0.004, Purpose.GridPlace, car.Slot)))
@@ -136,5 +136,5 @@ internal sealed record RacePlan
 
     /// <summary>The first of a class is its best driver. A large class has as good ones as a small one.</summary>
     private static double UsualPace(FieldCar car, IReadOnlyList<FieldCar> cars) =>
-        0.985 - (car.Number - 1) * Math.Min(0.0018, 0.036 / cars.Count(other => other.Class == car.Class));
+        0.985 - (car.Number - 1) * Math.Min(0.003, 0.06 / cars.Count(other => other.Class == car.Class));
 }

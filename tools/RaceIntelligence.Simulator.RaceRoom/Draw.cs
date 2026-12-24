@@ -22,6 +22,9 @@ internal enum Purpose
     MistakeKind,
     MistakeSize,
     Sampling,
+    Pedal,
+    PedalSeconds,
+    Bump,
 }
 
 /// <summary>
