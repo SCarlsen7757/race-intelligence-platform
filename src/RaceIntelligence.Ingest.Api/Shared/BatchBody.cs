@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.IO.Compression;
 using MessagePack;
 using Microsoft.AspNetCore.Http.Features;
 using RaceIntelligence.Ingest.Contracts.Telemetry;
@@ -9,14 +11,28 @@ internal static class BatchBody
     /// <summary>
     /// Largest batch body accepted, in bytes. An ordinary one is three orders of magnitude smaller;
     /// the cap exists so a single request cannot make the server buffer and decode an arbitrarily
-    /// large payload.
+    /// large payload. It counts for what is sent, and again for what that unpacks to.
     /// </summary>
-    private const long MaxBytes = 8 * 1024 * 1024;
+    internal const long MaxBytes = 8 * 1024 * 1024;
 
-    /// <summary>Reads a MessagePack body, or says why it cannot be used.</summary>
+    /// <summary>Reads a MessagePack body, compressed with Brotli or not, or says why it cannot be used.</summary>
+    /// <remarks>
+    /// Unpacked here and not by ASP.NET's middleware. That passes on an encoding it does not know, and
+    /// every simulator's server would have to remember to add it.
+    /// </remarks>
     internal static async Task<(T? Batch, IResult? Problem)> ReadAsync<T>(HttpContext context, CancellationToken ct)
         where T : class
     {
+        string encoding = context.Request.Headers.ContentEncoding.ToString();
+        bool compressed = string.Equals(encoding, "br", StringComparison.OrdinalIgnoreCase);
+        if (!compressed && encoding.Length > 0)
+        {
+            return (null, Results.Problem(
+                statusCode: StatusCodes.Status415UnsupportedMediaType,
+                title: "Unsupported encoding",
+                detail: $"A batch body can be compressed with 'br' or not at all, not with '{encoding}'."));
+        }
+
         if (context.Request.ContentLength > MaxBytes)
         {
             return (null, TooLarge());
@@ -32,20 +48,71 @@ internal static class BatchBody
 
         try
         {
-            var batch = await MessagePackSerializer.DeserializeAsync<T>(
-                context.Request.Body, TelemetryMessagePackOptions.Default, ct).ConfigureAwait(false);
+            T? batch;
+            if (compressed)
+            {
+                if (await UnpackAsync(context.Request.Body, ct).ConfigureAwait(false) is not { } unpacked)
+                {
+                    return (null, TooLarge());
+                }
+
+                batch = MessagePackSerializer.Deserialize<T>(unpacked.Span, TelemetryMessagePackOptions.Default);
+            }
+            else
+            {
+                batch = await MessagePackSerializer.DeserializeAsync<T>(
+                    context.Request.Body, TelemetryMessagePackOptions.Default, ct).ConfigureAwait(false);
+            }
+
             return (batch, batch is null ? Missing("batch") : null);
         }
         catch (MessagePackSerializationException ex)
         {
-            return (null, Results.Problem(
-                statusCode: StatusCodes.Status400BadRequest, title: "Malformed batch", detail: ex.Message));
+            return (null, Malformed(ex.Message));
+        }
+        catch (InvalidDataException ex)
+        {
+            return (null, Malformed(ex.Message));
         }
         catch (BadHttpRequestException)
         {
             return (null, TooLarge());
         }
     }
+
+    /// <summary>Null when it unpacks to more than is accepted, which a few kilobytes can.</summary>
+    private static async Task<ReadOnlyMemory<byte>?> UnpackAsync(Stream body, CancellationToken ct)
+    {
+        await using var brotli = new BrotliStream(body, CompressionMode.Decompress, leaveOpen: true);
+        var unpacked = new ArrayBufferWriter<byte>(128 * 1024);
+        while (true)
+        {
+            int read;
+            try
+            {
+                read = await brotli.ReadAsync(unpacked.GetMemory(16 * 1024), ct).ConfigureAwait(false);
+            }
+            catch (InvalidOperationException ex)
+            {
+                // What BrotliStream calls data that is not Brotli.
+                throw new InvalidDataException(ex.Message, ex);
+            }
+
+            if (read == 0)
+            {
+                return unpacked.WrittenMemory;
+            }
+
+            unpacked.Advance(read);
+            if (unpacked.WrittenCount > MaxBytes)
+            {
+                return null;
+            }
+        }
+    }
+
+    private static IResult Malformed(string detail) => Results.Problem(
+        statusCode: StatusCodes.Status400BadRequest, title: "Malformed batch", detail: detail);
 
     internal static IResult SessionIdMismatch(Guid route, Guid batch) => Results.Problem(
         statusCode: StatusCodes.Status400BadRequest,

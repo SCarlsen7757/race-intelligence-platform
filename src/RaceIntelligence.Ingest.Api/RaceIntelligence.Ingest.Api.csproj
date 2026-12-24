@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <InternalsVisibleTo Include="RaceIntelligence.Ingest.Api.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!--
       A library, not a host. The endpoints, the API-key filter and the problem results are the same
       for every simulator — they are driven by the shared ingest contract — so they are written once

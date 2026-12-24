@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using MessagePack;
@@ -88,7 +89,7 @@ public sealed class IngestClient(HttpClient httpClient) : IIngestClient
     private async Task<HttpResponseMessage> PostMessagePackAsync<T>(string path, T body, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var content = new ByteArrayContent(MessagePackSerializer.Serialize(body, TelemetryMessagePackOptions.Default));
+        using var content = Compress(MessagePackSerializer.Serialize(body, TelemetryMessagePackOptions.Default));
         content.Headers.ContentType = MessagePackMediaType;
         return await httpClient.PostAsync(path, content, cancellationToken).ConfigureAwait(false);
     }
@@ -98,6 +99,23 @@ public sealed class IngestClient(HttpClient httpClient) : IIngestClient
     /// the status and (truncated) response body — a failed upload must be visible, never silently
     /// treated as delivered. Does not log: the caller that catches this logs it once.
     /// </summary>
+    /// <summary>
+    /// About half the size, for a collector on a home connection. The lowest quality on purpose: it takes
+    /// less than a millisecond beside a game, and a higher one gains little on numbers that keep changing.
+    /// </summary>
+    private static ByteArrayContent Compress(byte[] body)
+    {
+        byte[] compressed = new byte[BrotliEncoder.GetMaxCompressedLength(body.Length)];
+        if (!BrotliEncoder.TryCompress(body, compressed, out int length, quality: 1, window: 22))
+        {
+            throw new InvalidOperationException("The batch could not be compressed.");
+        }
+
+        var content = new ByteArrayContent(compressed, 0, length);
+        content.Headers.ContentEncoding.Add("br");
+        return content;
+    }
+
     private static async Task EnsureSuccessAsync(HttpResponseMessage response, string action, CancellationToken cancellationToken)
     {
         if (response.IsSuccessStatusCode)
