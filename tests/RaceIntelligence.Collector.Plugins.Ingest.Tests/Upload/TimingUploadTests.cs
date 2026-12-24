@@ -19,7 +19,7 @@ public sealed class TimingUploadTests
 
     private SessionStandings Standings(double seconds, params string[] names) => new()
     {
-        SessionId = _session.SessionId,
+        RecordingId = _session.RecordingId,
         CapturedAtUtc = DateTimeOffset.UnixEpoch.AddSeconds(seconds),
         SimulationTime = seconds,
         Drivers = [.. names.Select((name, slot) => new DriverStanding { DisplayName = name, SlotId = slot })],
@@ -59,14 +59,14 @@ public sealed class TimingUploadTests
         await RunAsync(client, async (observer, ct) =>
         {
             observer.OnStandings(Standings(1, "Anna", "Bo"), ct);
-            observer.OnSample(FakeSample.Create(_session.SessionId, 1), ct);
+            observer.OnSample(FakeSample.Create(_session.RecordingId, 1), ct);
             observer.OnStandings(Standings(2, "Anna", "Carl"), ct);
             observer.OnStandings(Standings(2.1, "Anna"), ct);
-            await observer.OnSessionEndedAsync(_session.SessionId, DateTimeOffset.UtcNow, ct);
+            await observer.OnSessionEndedAsync(_session.RecordingId, DateTimeOffset.UtcNow, ct);
             observer.OnStandings(Standings(3, "Anna"), ct);
         });
 
-        var id = _session.SessionId;
+        var id = _session.RecordingId;
         _log.ShouldBe([$"CreateSession:{id}", $"UploadBatch:{id}:1", $"UploadTiming:{id}:3", $"UpdateSession:{id}"]);
         var batch = client.UploadedTiming.ShouldHaveSingleItem();
         batch.Entries.Select(entry => entry.DisplayName).ShouldBe(["Anna", "Bo", "Carl"]);
@@ -89,16 +89,16 @@ public sealed class TimingUploadTests
         {
             for (var lap = 1; lap <= 6; lap++)
             {
-                observer.OnSample(FakeSample.Create(_session.SessionId, lap), ct);
+                observer.OnSample(FakeSample.Create(_session.RecordingId, lap), ct);
                 observer.OnStandings(Standings(lap, "Anna"), ct);
-                await observer.OnLapCompletedAsync(new LapInfo { SessionId = _session.SessionId, LapNumber = lap }, ct);
+                await observer.OnLapCompletedAsync(new LapInfo { RecordingId = _session.RecordingId, LapNumber = lap }, ct);
             }
         });
 
         client.UploadedBatches.Count.ShouldBe(6);
         client.RecordedLaps.Count.ShouldBe(6);
         client.UploadedTiming.Count.ShouldBe(attempts);
-        var id = _session.SessionId;
+        var id = _session.RecordingId;
         _log.Take(5).ShouldBe([$"CreateSession:{id}", $"UploadBatch:{id}:1", $"UploadTiming:{id}:1", $"RecordLap:{id}:1", $"UploadBatch:{id}:1"]);
     }
 
@@ -117,12 +117,12 @@ public sealed class TimingUploadTests
         {
             for (var lap = 1; lap <= laps; lap++)
             {
-                observer.OnSample(FakeSample.Create(_session.SessionId, lap), ct);
+                observer.OnSample(FakeSample.Create(_session.RecordingId, lap), ct);
                 observer.OnStandings(Standings(lap, "Anna"), ct);
-                await observer.OnLapCompletedAsync(new LapInfo { SessionId = _session.SessionId, LapNumber = lap }, ct);
+                await observer.OnLapCompletedAsync(new LapInfo { RecordingId = _session.RecordingId, LapNumber = lap }, ct);
             }
 
-            await observer.OnSessionEndedAsync(_session.SessionId, DateTimeOffset.UtcNow, ct);
+            await observer.OnSessionEndedAsync(_session.RecordingId, DateTimeOffset.UtcNow, ct);
         });
 
         client.UploadedTiming.Count.ShouldBe(3);

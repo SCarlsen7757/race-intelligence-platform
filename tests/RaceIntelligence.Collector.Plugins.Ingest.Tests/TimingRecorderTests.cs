@@ -24,7 +24,7 @@ public sealed class TimingRecorderTests
 
     private static SessionStandings Standings(double seconds, params DriverStanding[] drivers) => new()
     {
-        SessionId = Session.SessionId,
+        RecordingId = Session.RecordingId,
         CapturedAtUtc = Start.AddSeconds(seconds),
         SimulationTime = seconds,
         Drivers = drivers,
@@ -125,7 +125,7 @@ public sealed class TimingRecorderTests
             })!;
 
         var body = MessagePackSerializer.ConvertToJson(MessagePackSerializer.Serialize(
-            new TimingBatchRequest(SchemaVersion.Current, Session.SessionId, timing.Entries, [timing.Snapshot]),
+            new TimingBatchRequest(SchemaVersion.Current, Session.RecordingId, timing.Entries, [timing.Snapshot]),
             TelemetryMessagePackOptions.Default));
 
         body.ShouldContain("Anna");
@@ -248,7 +248,7 @@ public sealed class TimingRecorderTests
     {
         var snapshot = new TimingRecorder(SessionInfoFactory.Create()).Add(new SessionStandings
         {
-            SessionId = Guid.CreateVersion7(),
+            RecordingId = Guid.CreateVersion7(),
             CapturedAtUtc = Start,
             SimulationTime = double.NaN,
             SecondsRemaining = double.PositiveInfinity,
@@ -264,7 +264,7 @@ public sealed class TimingRecorderTests
     {
         var timing = new TimingRecorder(SessionInfoFactory.Create()).Add(new SessionStandings
         {
-            SessionId = Guid.CreateVersion7(),
+            RecordingId = Guid.CreateVersion7(),
             CapturedAtUtc = Start,
             Drivers = [.. new[] { "Guest", "Guest", "Anna" }.Select(name => new DriverStanding { DisplayName = name })],
         })!;

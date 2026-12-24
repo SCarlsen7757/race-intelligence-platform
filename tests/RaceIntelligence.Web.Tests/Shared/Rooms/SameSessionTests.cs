@@ -209,10 +209,10 @@ public sealed class SameSessionTests
         anna.StartAgain(600).See();
         var room = _hub.Rooms.BuildRoomList().Rooms.Single(open => open.Publishers.Count > 0);
 
-        _hub.Rooms.ApplyCar(anna.Identity, LiveDtoFactory.CarFrame(simDriverId: "anna", rate: LiveRate.Slow) with { SessionId = before });
+        _hub.Rooms.ApplyCar(anna.Identity, LiveDtoFactory.CarFrame(simDriverId: "anna", rate: LiveRate.Slow) with { RecordingId = before });
         _hub.Rooms.FindByRoomId(room.RoomId)!.LatestCarFramesFor("id:anna").ShouldBeEmpty();
 
-        _hub.Rooms.ApplyCar(anna.Identity, LiveDtoFactory.CarFrame(simDriverId: "anna", rate: LiveRate.Slow) with { SessionId = anna.Session });
+        _hub.Rooms.ApplyCar(anna.Identity, LiveDtoFactory.CarFrame(simDriverId: "anna", rate: LiveRate.Slow) with { RecordingId = anna.Session });
         _hub.Rooms.FindByRoomId(room.RoomId)!.LatestCarFramesFor("id:anna").ShouldHaveSingleItem();
     }
 
@@ -381,7 +381,7 @@ public sealed class SameSessionTests
 
         for (var i = 0; i < 3; i++, Wait(1))
         {
-            _hub.Rooms.ApplyStandings(replay, LiveDtoFactory.StandingsFrameOf(session.SessionId, LiveDtoFactory.Driver("anna"), LiveDtoFactory.Driver("bo")));
+            _hub.Rooms.ApplyStandings(replay, LiveDtoFactory.StandingsFrameOf(session.RecordingId, LiveDtoFactory.Driver("anna"), LiveDtoFactory.Driver("bo")));
             anna.See();
         }
 

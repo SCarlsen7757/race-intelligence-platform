@@ -114,7 +114,7 @@ public sealed class LiveHubFixture
 public static class LiveDtoFactory
 {
     /// <summary>What everything is about that doesn't say otherwise.</summary>
-    public static readonly Guid SessionId = Guid.Parse("11111111-2222-3333-4444-555555555555");
+    public static readonly Guid RecordingId = Guid.Parse("11111111-2222-3333-4444-555555555555");
 
     public static LivePublisherIdentity Identity(
         Guid? clientId = null,
@@ -137,7 +137,7 @@ public static class LiveDtoFactory
             replayId);
 
     public static LiveSessionFrame SessionFrame(
-        Guid? sessionId = null,
+        Guid? recordingId = null,
         string track = "Spa",
         string layout = "Grand Prix",
         int sessionType = 3,
@@ -147,7 +147,7 @@ public static class LiveDtoFactory
         string? playerName = "Mark",
         string gameKey = "raceroom") =>
         new(
-            sessionId ?? SessionId,
+            recordingId ?? RecordingId,
             gameKey,
             track,
             layout,
@@ -167,13 +167,13 @@ public static class LiveDtoFactory
     /// match to get a focus stream.
     /// </param>
     public static LiveStandingsFrame StandingsFrame(
-        Guid? sessionId = null,
+        Guid? recordingId = null,
         int driverCount = 3,
         string? localSimDriverId = null,
         DateTimeOffset? capturedAtUtc = null,
         bool useSlotIdsInsteadOfDriverIds = false) =>
         new(
-            sessionId ?? SessionId,
+            recordingId ?? RecordingId,
             capturedAtUtc ?? DateTimeOffset.Parse("2026-08-16T12:00:00Z", null),
             SimulationTime: 42.0,
             localSimDriverId,
@@ -205,9 +205,9 @@ public static class LiveDtoFactory
         };
 
     /// <summary>A standings frame carrying exactly the drivers given, for lap-history tests.</summary>
-    public static LiveStandingsFrame StandingsFrameOf(Guid sessionId, params LiveDriverDto[] drivers) =>
+    public static LiveStandingsFrame StandingsFrameOf(Guid recordingId, params LiveDriverDto[] drivers) =>
         new(
-            sessionId,
+            recordingId,
             DateTimeOffset.Parse("2026-08-16T12:00:00Z", null),
             SimulationTime: 42.0,
             LocalSimDriverId: null,
@@ -215,12 +215,12 @@ public static class LiveDtoFactory
 
     /// <summary>A standings frame whose only interesting content is the session's pit window.</summary>
     public static LiveStandingsFrame StandingsFrameWithWindow(
-        Guid sessionId,
+        Guid recordingId,
         PitWindowStatus status,
         int? start = 12,
         int? end = 20,
         PitWindowUnit unit = PitWindowUnit.Laps) =>
-        StandingsFrameOf(sessionId, Driver(simDriverId: "77", position: 1)) with
+        StandingsFrameOf(recordingId, Driver(simDriverId: "77", position: 1)) with
         {
             PitWindow = new LivePitWindowDto((int)status, start, end, (int)unit),
         };
@@ -233,7 +233,7 @@ public static class LiveDtoFactory
         LiveRate rate = LiveRate.Fast,
         string payload = """{"headingDegrees":90.5}""") =>
         new(
-            SessionId,
+            RecordingId,
             simDriverId,
             DateTimeOffset.Parse("2026-08-16T12:00:00Z", null),
             rate,
@@ -256,7 +256,7 @@ public static class LiveDtoFactory
 
     public static SessionStandings Standings(params DriverStanding[] drivers) => new()
     {
-        SessionId = Guid.NewGuid(),
+        RecordingId = Guid.NewGuid(),
         CapturedAtUtc = DateTimeOffset.Parse("2026-08-16T12:00:00Z", null),
         Drivers = drivers,
     };

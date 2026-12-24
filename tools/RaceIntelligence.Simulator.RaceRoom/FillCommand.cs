@@ -96,7 +96,7 @@ internal static class FillCommand
                 var race = weekend.Race;
                 var began = start + TimeSpan.FromSeconds(weekend.Began);
                 var uploads = options.Slots
-                    .Select(slot => new Upload(client, new DriverView(simulation, race, slot, SessionIdOf(simulation, race.Kind, slot, began), began)))
+                    .Select(slot => new Upload(client, new DriverView(simulation, race, slot, RecordingIdOf(simulation, race.Kind, slot, began), began)))
                     .ToList();
                 foreach (var upload in uploads)
                 {
@@ -132,7 +132,7 @@ internal static class FillCommand
     /// The same driver in the same race always gets the same id, so that storing it again adds nothing. It
     /// begins with the time, as every version 7 does.
     /// </summary>
-    private static Guid SessionIdOf(SimulationOptions options, RaceRoomSession kind, int slot, DateTimeOffset start)
+    private static Guid RecordingIdOf(SimulationOptions options, RaceRoomSession kind, int slot, DateTimeOffset start)
     {
         Span<byte> hash = stackalloc byte[SHA256.HashSizeInBytes];
         SHA256.HashData(Encoding.UTF8.GetBytes(FormattableString.Invariant(
@@ -148,7 +148,7 @@ internal static class FillCommand
     /// <summary>What one driver's collector would have stored of the race.</summary>
     private sealed class Upload(IIngestClient client, DriverView view)
     {
-        private readonly Guid _id = view.Session.SessionId;
+        private readonly Guid _id = view.Session.RecordingId;
         private readonly TimingRecorder _recorder = new(view.Session);
         private readonly List<RaceRoomReading> _samples = [with(SamplesInABatch)];
         private readonly List<SessionTiming> _timing = [with(TimingInABatch)];

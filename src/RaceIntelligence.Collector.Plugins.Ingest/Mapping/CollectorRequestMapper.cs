@@ -22,7 +22,7 @@ internal static class CollectorRequestMapper
     /// <summary>Builds the <c>POST /api/v1/sessions</c> request body for a newly started session.</summary>
     public static SessionCreateRequest ToSessionCreateRequest(SessionInfo session) => new(
         SchemaVersion.Current,
-        session.SessionId,
+        session.RecordingId,
         GameVersionContractMapper.ToDto(session.GameVersion),
         (ulong)session.Capabilities,
         session.TrackName,

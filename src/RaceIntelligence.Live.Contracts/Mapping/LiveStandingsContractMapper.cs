@@ -108,7 +108,7 @@ public static class LiveStandingsContractMapper
         }
 
         return new LiveStandingsFrame(
-            standings.SessionId,
+            standings.RecordingId,
             standings.CapturedAtUtc,
             standings.SimulationTime,
             standings.LocalSimDriverId,
@@ -192,7 +192,7 @@ public static class LiveStandingsContractMapper
 
         return new SessionStandings
         {
-            SessionId = frame.SessionId,
+            RecordingId = frame.RecordingId,
             CapturedAtUtc = frame.CapturedAtUtc,
             SimulationTime = frame.SimulationTime,
             LocalSimDriverId = frame.LocalSimDriverId,

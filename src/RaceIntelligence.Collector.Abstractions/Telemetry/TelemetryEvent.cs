@@ -105,7 +105,7 @@ public sealed record SessionEnded
 {
     public required DateTimeOffset OccurredAtUtc { get; init; }
 
-    public required Guid SessionId { get; init; }
+    public required Guid RecordingId { get; init; }
 }
 
 /// <summary>Raised whenever the source's <see cref="ConnectionState"/> changes.</summary>

@@ -39,11 +39,11 @@ public class TelemetryUploadServiceTests
         var ingestClient = new RecordingIngestClient();
         var service = new TelemetryUploadService<FakeSample>(buffer, ingestClient, ingestOptions, timeProvider, NullLogger<TelemetryUploadService<FakeSample>>.Instance);
 
-        var sessionId = Guid.NewGuid();
+        var recordingId = Guid.NewGuid();
         await service.StartAsync(cts.Token);
         try
         {
-            buffer.TryWrite(FakeSample.Create(sessionId, 0));
+            buffer.TryWrite(FakeSample.Create(recordingId, 0));
             await WaitUntilAsync(() => buffer.Metrics.TotalRead > 0, cts.Token);
 
             // Safe without any sleep: one sample is far under MaxBatchSize, and the only other
@@ -61,7 +61,7 @@ public class TelemetryUploadServiceTests
         }
 
         var batch = ingestClient.UploadedBatches.ShouldHaveSingleItem();
-        batch.SessionId.ShouldBe(sessionId);
+        batch.RecordingId.ShouldBe(recordingId);
         batch.Samples.ShouldHaveSingleItem().SequenceNumber.ShouldBe(0);
     }
 
@@ -84,13 +84,13 @@ public class TelemetryUploadServiceTests
         var ingestClient = new RecordingIngestClient();
         var service = new TelemetryUploadService<FakeSample>(buffer, ingestClient, ingestOptions, timeProvider, NullLogger<TelemetryUploadService<FakeSample>>.Instance);
 
-        var sessionId = Guid.NewGuid();
+        var recordingId = Guid.NewGuid();
         await service.StartAsync(cts.Token);
         try
         {
-            buffer.TryWrite(FakeSample.Create(sessionId, 0));
-            buffer.TryWrite(FakeSample.Create(sessionId, 1));
-            buffer.TryWrite(FakeSample.Create(sessionId, 2));
+            buffer.TryWrite(FakeSample.Create(recordingId, 0));
+            buffer.TryWrite(FakeSample.Create(recordingId, 1));
+            buffer.TryWrite(FakeSample.Create(recordingId, 2));
 
             await WaitUntilAsync(() => ingestClient.UploadedBatches.Count > 0, cts.Token);
         }
@@ -100,7 +100,7 @@ public class TelemetryUploadServiceTests
         }
 
         var batch = ingestClient.UploadedBatches.ShouldHaveSingleItem();
-        batch.SessionId.ShouldBe(sessionId);
+        batch.RecordingId.ShouldBe(recordingId);
         batch.Samples.Count.ShouldBe(3);
         batch.Samples[0].SequenceNumber.ShouldBe(0);
         batch.Samples[^1].SequenceNumber.ShouldBe(2);
@@ -125,15 +125,15 @@ public class TelemetryUploadServiceTests
         var ingestClient = new RecordingIngestClient();
         var service = new TelemetryUploadService<FakeSample>(buffer, ingestClient, ingestOptions, timeProvider, NullLogger<TelemetryUploadService<FakeSample>>.Instance);
 
-        var firstSessionId = Guid.NewGuid();
-        var secondSessionId = Guid.NewGuid();
+        var firstRecordingId = Guid.NewGuid();
+        var secondRecordingId = Guid.NewGuid();
         await service.StartAsync(cts.Token);
         try
         {
-            buffer.TryWrite(FakeSample.Create(firstSessionId, 0));
+            buffer.TryWrite(FakeSample.Create(firstRecordingId, 0));
             await WaitUntilAsync(() => buffer.Metrics.TotalRead > 0, cts.Token);
 
-            buffer.TryWrite(FakeSample.Create(secondSessionId, 0));
+            buffer.TryWrite(FakeSample.Create(secondRecordingId, 0));
 
             // The boundary flush is synchronous within the drain loop, so by the time a batch has
             // been uploaded at all, it must be the first session's — assert before stopping the
@@ -141,7 +141,7 @@ public class TelemetryUploadServiceTests
             // upload the second session's still-open one-sample batch and muddy this assertion.
             await WaitUntilAsync(() => ingestClient.UploadedBatches.Count > 0, cts.Token);
             var firstBatch = ingestClient.UploadedBatches.ShouldHaveSingleItem();
-            firstBatch.SessionId.ShouldBe(firstSessionId);
+            firstBatch.RecordingId.ShouldBe(firstRecordingId);
             firstBatch.Samples.ShouldHaveSingleItem();
         }
         finally
@@ -170,12 +170,12 @@ public class TelemetryUploadServiceTests
         var logger = new CapturingLogger<TelemetryUploadService<FakeSample>>();
         var service = new TelemetryUploadService<FakeSample>(buffer, ingestClient, ingestOptions, timeProvider, logger);
 
-        var sessionId = Guid.NewGuid();
+        var recordingId = Guid.NewGuid();
         await service.StartAsync(cts.Token);
         try
         {
-            buffer.TryWrite(FakeSample.Create(sessionId, 0));
-            buffer.TryWrite(FakeSample.Create(sessionId, 1));
+            buffer.TryWrite(FakeSample.Create(recordingId, 0));
+            buffer.TryWrite(FakeSample.Create(recordingId, 1));
 
             await WaitUntilAsync(() => ingestClient.FailedUploadAttempts.Count > 0, cts.Token);
 
@@ -185,8 +185,8 @@ public class TelemetryUploadServiceTests
 
             // ...and the service must still be running, so a later batch still uploads.
             ingestClient.FailUploadsWith = null;
-            buffer.TryWrite(FakeSample.Create(sessionId, 2));
-            buffer.TryWrite(FakeSample.Create(sessionId, 3));
+            buffer.TryWrite(FakeSample.Create(recordingId, 2));
+            buffer.TryWrite(FakeSample.Create(recordingId, 3));
 
             await WaitUntilAsync(() => ingestClient.UploadedBatches.Count > 0, cts.Token);
         }
@@ -200,7 +200,7 @@ public class TelemetryUploadServiceTests
 
         var error = logger.Entries.Where(entry => entry.Level == LogLevel.Error).ShouldHaveSingleItem();
         error.Exception.ShouldBeOfType<HttpRequestException>();
-        error.Message.ShouldContain(sessionId.ToString());
+        error.Message.ShouldContain(recordingId.ToString());
     }
 
     [Fact]
@@ -226,11 +226,11 @@ public class TelemetryUploadServiceTests
         var service = new TelemetryUploadService<FakeSample>(
             buffer, ingestClient, ingestOptions, timeProvider, NullLogger<TelemetryUploadService<FakeSample>>.Instance);
 
-        var sessionId = Guid.NewGuid();
+        var recordingId = Guid.NewGuid();
         await service.StartAsync(cts.Token);
 
-        buffer.TryWrite(FakeSample.Create(sessionId, 0));
-        buffer.TryWrite(FakeSample.Create(sessionId, 1));
+        buffer.TryWrite(FakeSample.Create(recordingId, 0));
+        buffer.TryWrite(FakeSample.Create(recordingId, 1));
         await WaitUntilAsync(() => buffer.Metrics.TotalRead == 2, cts.Token);
 
         ingestClient.UploadedBatches.ShouldBeEmpty("neither the size nor the age trigger has fired.");
@@ -238,7 +238,7 @@ public class TelemetryUploadServiceTests
         await service.StopAsync(cts.Token);
 
         var batch = ingestClient.UploadedBatches.ShouldHaveSingleItem();
-        batch.SessionId.ShouldBe(sessionId);
+        batch.RecordingId.ShouldBe(recordingId);
         batch.Samples.Select(s => s.SequenceNumber).ShouldBe([0L, 1L]);
     }
 
@@ -307,7 +307,7 @@ public class TelemetryUploadServiceTests
         await observer.OnSessionStartedAsync(SessionInfoFactory.Create(id), ct);
         observer.OnSample(FakeSample.Create(id, 1), ct);
         observer.OnSample(FakeSample.Create(id, 2), ct);
-        await observer.OnLapCompletedAsync(new LapInfo { SessionId = id, LapNumber = 1 }, ct);
+        await observer.OnLapCompletedAsync(new LapInfo { RecordingId = id, LapNumber = 1 }, ct);
         observer.OnSample(FakeSample.Create(id, 3), ct);
         await observer.OnSessionEndedAsync(id, clock.GetUtcNow(), ct);
         observer.OnSampleStreamCompleted();
@@ -384,7 +384,7 @@ public class TelemetryUploadServiceTests
             Task.FromException(new HttpRequestException("Server error", null, HttpStatusCode.InternalServerError));
         var client = new RecordingIngestClient
         {
-            OnCreate = (request, _) => request.SessionId == rejected.SessionId ? ServerError() : Task.CompletedTask,
+            OnCreate = (request, _) => request.RecordingId == rejected.RecordingId ? ServerError() : Task.CompletedTask,
             OnLap = _ => ServerError(),
             OnUpdate = _ => ServerError(),
         };
@@ -394,12 +394,12 @@ public class TelemetryUploadServiceTests
         var observer = new IngestObserver<FakeSample>(buffer, NullLogger<IngestObserver<FakeSample>>.Instance);
         foreach (var session in new[] { rejected, summariesFail, healthy })
         {
-            var id = session.SessionId;
+            var id = session.RecordingId;
             await observer.OnSessionStartedAsync(session, ct);
             observer.OnSample(FakeSample.Create(id), ct);
             if (session != healthy)
             {
-                await observer.OnLapCompletedAsync(new LapInfo { SessionId = id, LapNumber = 1 }, ct);
+                await observer.OnLapCompletedAsync(new LapInfo { RecordingId = id, LapNumber = 1 }, ct);
                 await observer.OnSessionEndedAsync(id, clock.GetUtcNow(), ct);
             }
         }
@@ -409,10 +409,10 @@ public class TelemetryUploadServiceTests
         await AdvanceUntilAsync(clock, TimeSpan.FromSeconds(30), () => service.ExecuteTask!.IsCompleted, ct);
         await service.StopAsync(ct);
 
-        client.CreatedSessions.Count(s => s.SessionId == rejected.SessionId).ShouldBe(6);
-        client.RecordedLaps.Select(l => l.SessionId).ShouldBe(Enumerable.Repeat(summariesFail.SessionId, 6));
-        client.UpdatedSessions.Select(s => s.SessionId).ShouldBe(Enumerable.Repeat(summariesFail.SessionId, 6));
-        client.UploadedBatches.Select(b => b.SessionId).ShouldBe([summariesFail.SessionId, healthy.SessionId]);
+        client.CreatedSessions.Count(s => s.RecordingId == rejected.RecordingId).ShouldBe(6);
+        client.RecordedLaps.Select(l => l.RecordingId).ShouldBe(Enumerable.Repeat(summariesFail.RecordingId, 6));
+        client.UpdatedSessions.Select(s => s.RecordingId).ShouldBe(Enumerable.Repeat(summariesFail.RecordingId, 6));
+        client.UploadedBatches.Select(b => b.RecordingId).ShouldBe([summariesFail.RecordingId, healthy.RecordingId]);
         logger.Entries.Count(e => e.Level == LogLevel.Error).ShouldBe(3);
     }
 
@@ -426,7 +426,7 @@ public class TelemetryUploadServiceTests
         using var service = new TelemetryUploadService<FakeSample>(buffer, client, Options.Create(new IngestOptions()),
             new FakeTimeProvider(), logger);
         var id = Guid.NewGuid();
-        buffer.TryWrite(new LapInfo { SessionId = id, LapNumber = 1 }, ct);
+        buffer.TryWrite(new LapInfo { RecordingId = id, LapNumber = 1 }, ct);
         buffer.TryWrite(FakeSample.Create(id, 2), ct);
         await service.StartAsync(ct);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -498,10 +498,10 @@ public class TelemetryUploadServiceTests
         using var service = new TelemetryUploadService<FakeSample>(buffer, client, Options.Create(new IngestOptions()),
             clock, NullLogger<TelemetryUploadService<FakeSample>>.Instance);
         var session = SessionInfoFactory.Create();
-        var id = session.SessionId;
+        var id = session.RecordingId;
         await observer.OnSessionStartedAsync(session, ct);
         observer.OnSample(FakeSample.Create(id, 1), ct);
-        await observer.OnLapCompletedAsync(new LapInfo { SessionId = id, LapNumber = 1 }, ct);
+        await observer.OnLapCompletedAsync(new LapInfo { RecordingId = id, LapNumber = 1 }, ct);
         await observer.OnSessionEndedAsync(id, clock.GetUtcNow(), ct);
         observer.OnSampleStreamCompleted();
 
@@ -523,7 +523,7 @@ public class TelemetryUploadServiceTests
         var good = SessionInfoFactory.Create();
         var client = new RecordingIngestClient
         {
-            OnCreate = (request, _) => request.SessionId == bad.SessionId
+            OnCreate = (request, _) => request.RecordingId == bad.RecordingId
                 ? Task.FromException(new HttpRequestException("Rejected", null, System.Net.HttpStatusCode.BadRequest))
                 : Task.CompletedTask,
         };
@@ -533,13 +533,13 @@ public class TelemetryUploadServiceTests
         foreach (var session in new[] { bad, good })
         {
             buffer.TryWrite(session, ct);
-            buffer.TryWrite(FakeSample.Create(session.SessionId, 0), ct);
+            buffer.TryWrite(FakeSample.Create(session.RecordingId, 0), ct);
         }
 
         await service.StartAsync(ct);
         await service.StopAsync(ct);
         client.CreatedSessions.Count.ShouldBe(2);
-        client.UploadedBatches.ShouldHaveSingleItem().SessionId.ShouldBe(good.SessionId);
+        client.UploadedBatches.ShouldHaveSingleItem().RecordingId.ShouldBe(good.RecordingId);
     }
 
     [Fact]
@@ -567,12 +567,12 @@ public class TelemetryUploadServiceTests
 
         await service.StartAsync(ct);
         await observer.OnSessionStartedAsync(first, ct);
-        await observer.OnLapCompletedAsync(new LapInfo { SessionId = first.SessionId, LapNumber = 1 }, ct);
+        await observer.OnLapCompletedAsync(new LapInfo { RecordingId = first.RecordingId, LapNumber = 1 }, ct);
         await entered.Task.WaitAsync(ct);
         foreach (var session in new[] { first, second })
         {
-            observer.OnSample(FakeSample.Create(session.SessionId, 1), ct);
-            await observer.OnSessionEndedAsync(session.SessionId, DateTimeOffset.UtcNow, ct);
+            observer.OnSample(FakeSample.Create(session.RecordingId, 1), ct);
+            await observer.OnSessionEndedAsync(session.RecordingId, DateTimeOffset.UtcNow, ct);
             if (session == first)
             {
                 await observer.OnSessionStartedAsync(second, ct);
@@ -582,7 +582,7 @@ public class TelemetryUploadServiceTests
         client.UploadedBatches.ShouldBeEmpty();
         release.SetResult();
         await service.StopAsync(ct);
-        client.UploadedBatches.Select(b => b.SessionId).ShouldBe([first.SessionId, second.SessionId]);
+        client.UploadedBatches.Select(b => b.RecordingId).ShouldBe([first.RecordingId, second.RecordingId]);
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition, CancellationToken cancellationToken)

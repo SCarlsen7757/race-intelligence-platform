@@ -39,6 +39,6 @@ internal static class ListSessionsEndpoint
         var last = rows.Count > take ? rows[take - 1] : null;
 
         return Results.Ok(new SessionPageResponse(
-            [.. rows.Take(take).Select(r => r.ToResponse())], last?.StartedAtUtc, last?.SessionId));
+            [.. rows.Take(take).Select(r => r.ToResponse())], last?.StartedAtUtc, last?.RecordingId));
     }
 }

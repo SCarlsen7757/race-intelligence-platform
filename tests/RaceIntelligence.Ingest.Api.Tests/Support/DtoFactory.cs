@@ -29,9 +29,9 @@ internal static class DtoFactory
     public const string GameKey = "raceroom";
 
     /// <summary>Builds a well-formed <see cref="SessionCreateRequest"/>, optionally for a specific session id.</summary>
-    public static SessionCreateRequest SessionCreateRequest(Guid? sessionId = null, int? schemaVersion = null) => new(
+    public static SessionCreateRequest SessionCreateRequest(Guid? recordingId = null, int? schemaVersion = null) => new(
         SchemaVersion: schemaVersion ?? RaceIntelligence.Ingest.Contracts.SchemaVersion.Current,
-        SessionId: sessionId ?? Guid.CreateVersion7(),
+        RecordingId: recordingId ?? Guid.CreateVersion7(),
         GameVersion: UniqueGameVersion(),
         Capabilities: 0,
         TrackName: "Suzuka",
@@ -45,15 +45,15 @@ internal static class DtoFactory
         ManufacturerName: "Acme Motors",
         Details: null);
 
-    /// <summary>A minimal, complete sample for <paramref name="sessionId"/> at <paramref name="sequenceNumber"/>.</summary>
+    /// <summary>A minimal, complete sample for <paramref name="recordingId"/> at <paramref name="sequenceNumber"/>.</summary>
     /// <remarks>
     /// Sets the channels these tests read and leaves the rest at their defaults, which for a nullable
     /// channel is <see langword="null"/> — the same thing it means everywhere else. Filling all
     /// hundred and seventy-five would assert a shape rather than supply a sample.
     /// </remarks>
-    public static RaceRoomReading TelemetrySample(Guid sessionId, long sequenceNumber, DateTimeOffset? timestamp = null) => new(new RaceRoomTelemetrySample
+    public static RaceRoomReading TelemetrySample(Guid recordingId, long sequenceNumber, DateTimeOffset? timestamp = null) => new(new RaceRoomTelemetrySample
     {
-        SessionId = sessionId,
+        RecordingId = recordingId,
         SequenceNumber = sequenceNumber,
         Timestamp = timestamp ?? DateTimeOffset.UtcNow.AddMilliseconds(sequenceNumber),
         SimulationTime = sequenceNumber * 0.1,
@@ -100,14 +100,14 @@ internal static class DtoFactory
     });
 
     /// <summary>Builds <paramref name="count"/> sequential telemetry samples starting at <paramref name="startSequence"/>.</summary>
-    public static IReadOnlyList<RaceRoomReading> TelemetryBatch(Guid sessionId, int count, long startSequence = 0, DateTimeOffset? anchor = null)
+    public static IReadOnlyList<RaceRoomReading> TelemetryBatch(Guid recordingId, int count, long startSequence = 0, DateTimeOffset? anchor = null)
     {
         var start = anchor ?? DateTimeOffset.UtcNow;
         var samples = new List<RaceRoomReading>(count);
         for (var i = 0; i < count; i++)
         {
             var sequenceNumber = startSequence + i;
-            samples.Add(TelemetrySample(sessionId, sequenceNumber, start.AddMilliseconds(sequenceNumber * 20)));
+            samples.Add(TelemetrySample(recordingId, sequenceNumber, start.AddMilliseconds(sequenceNumber * 20)));
         }
 
         return samples;

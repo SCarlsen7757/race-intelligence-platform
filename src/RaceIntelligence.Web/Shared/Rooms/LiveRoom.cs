@@ -164,7 +164,7 @@ public sealed class LiveRoom
             // What it saw of another session, or before it was away, says nothing about this one.
             if (!_publishers.TryGetValue(identity.ClientId, out var state)
                 || !ReferenceEquals(state.Identity, identity)
-                || state.Session?.SessionId != frame.SessionId)
+                || state.Session?.RecordingId != frame.RecordingId)
             {
                 state = new LivePublisherState(identity);
                 _publishers[identity.ClientId] = state;

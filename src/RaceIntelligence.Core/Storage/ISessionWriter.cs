@@ -15,10 +15,10 @@ public interface ISessionWriter
     Task<CreateSessionResult> CreateAsync(SessionInfo session, int schemaVersion, SessionUploader uploader, CancellationToken ct);
 
     /// <summary>The person who uploaded a session, or <see langword="null"/> if the session is missing.</summary>
-    Task<Guid?> FindUploaderAsync(Guid sessionId, CancellationToken ct);
+    Task<Guid?> FindUploaderAsync(Guid recordingId, CancellationToken ct);
 
     /// <summary>Applies the values that are set. Returns false if the session is missing.</summary>
-    Task<bool> UpdateAsync(Guid sessionId, SessionUpdate update, CancellationToken ct);
+    Task<bool> UpdateAsync(Guid recordingId, SessionUpdate update, CancellationToken ct);
 }
 
 /// <param name="PersonId">Their id in the identity service.</param>

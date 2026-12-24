@@ -6,22 +6,22 @@ namespace RaceIntelligence.Persistence.Core.Repositories;
 public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITimingReader
 {
     /// <summary>The property that ties all timing to its session. The types themselves do not have it.</summary>
-    public const string SessionId = nameof(SessionId);
+    public const string RecordingId = nameof(RecordingId);
 
     /// <inheritdoc />
     /// <remarks>Everything is stored, or nothing is.</remarks>
     public async Task<int> WriteAsync(
-        Guid sessionId,
+        Guid recordingId,
         IReadOnlyList<TimingEntry> entries,
         IReadOnlyList<TimingSnapshot> snapshots,
         CancellationToken ct = default)
     {
         var numbers = snapshots.Select(snapshot => snapshot.SnapshotNumber).ToList();
-        var storedEntries = await Of<TimingEntry>(sessionId)
+        var storedEntries = await Of<TimingEntry>(recordingId)
             .Select(entry => entry.EntryNumber)
             .ToHashSetAsync(ct)
             .ConfigureAwait(false);
-        var storedSnapshots = await Of<TimingSnapshot>(sessionId)
+        var storedSnapshots = await Of<TimingSnapshot>(recordingId)
             .Where(snapshot => numbers.Contains(snapshot.SnapshotNumber))
             .Select(snapshot => snapshot.SnapshotNumber)
             .ToHashSetAsync(ct)
@@ -29,14 +29,14 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
 
         foreach (var entry in entries.Where(entry => storedEntries.Add(entry.EntryNumber)))
         {
-            db.Entry(entry).Property(SessionId).CurrentValue = sessionId;
+            db.Entry(entry).Property(RecordingId).CurrentValue = recordingId;
             db.Add(entry);
         }
 
         var stored = 0;
         foreach (var snapshot in snapshots.Where(snapshot => storedSnapshots.Add(snapshot.SnapshotNumber)))
         {
-            db.Entry(snapshot).Property(SessionId).CurrentValue = sessionId;
+            db.Entry(snapshot).Property(RecordingId).CurrentValue = recordingId;
             db.Add(snapshot);
             stored++;
         }
@@ -45,15 +45,15 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
         return stored;
     }
 
-    public async Task<IReadOnlyList<TimingEntry>> ListEntriesAsync(Guid sessionId, CancellationToken ct = default) =>
-        await Of<TimingEntry>(sessionId)
+    public async Task<IReadOnlyList<TimingEntry>> ListEntriesAsync(Guid recordingId, CancellationToken ct = default) =>
+        await Of<TimingEntry>(recordingId)
             .OrderBy(entry => entry.EntryNumber)
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
     public async Task<IReadOnlyList<TimingSnapshot>> ReadAsync(
-        Guid sessionId, int from, int limit, CancellationToken ct = default) =>
-        await Of<TimingSnapshot>(sessionId)
+        Guid recordingId, int from, int limit, CancellationToken ct = default) =>
+        await Of<TimingSnapshot>(recordingId)
             .Where(snapshot => snapshot.SnapshotNumber >= from)
             .OrderBy(snapshot => snapshot.SnapshotNumber)
             .Take(limit)
@@ -61,8 +61,8 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
-    public IAsyncEnumerable<TimingMoment> ReadMomentsAsync(Guid sessionId) =>
-        Of<TimingSnapshot>(sessionId)
+    public IAsyncEnumerable<TimingMoment> ReadMomentsAsync(Guid recordingId) =>
+        Of<TimingSnapshot>(recordingId)
             .SelectMany(snapshot => snapshot.Cars, (snapshot, car) => new { snapshot, car })
             .OrderBy(row => row.snapshot.SnapshotNumber)
             .ThenBy(row => row.car.EntryNumber)
@@ -87,7 +87,7 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
                 }))
             .AsAsyncEnumerable();
 
-    private IQueryable<T> Of<T>(Guid sessionId)
+    private IQueryable<T> Of<T>(Guid recordingId)
         where T : class =>
-        db.Set<T>().AsNoTracking().Where(row => EF.Property<Guid>(row, SessionId) == sessionId);
+        db.Set<T>().AsNoTracking().Where(row => EF.Property<Guid>(row, RecordingId) == recordingId);
 }

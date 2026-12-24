@@ -12,7 +12,7 @@ namespace RaceIntelligence.Persistence.Core.Entities;
 public sealed class Lap
 {
     /// <summary>The session this lap belongs to. Part of the composite primary key.</summary>
-    public Guid SessionId { get; set; }
+    public Guid RecordingId { get; set; }
 
     public Session? Session { get; set; }
 

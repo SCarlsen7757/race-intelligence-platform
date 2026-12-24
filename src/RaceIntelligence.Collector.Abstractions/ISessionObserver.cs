@@ -19,5 +19,5 @@ public interface ISessionObserver
     ValueTask OnLapCompletedAsync(LapInfo lap, CancellationToken cancellationToken);
 
     /// <summary>A session has ended.</summary>
-    ValueTask OnSessionEndedAsync(Guid sessionId, DateTimeOffset occurredAtUtc, CancellationToken cancellationToken);
+    ValueTask OnSessionEndedAsync(Guid recordingId, DateTimeOffset occurredAtUtc, CancellationToken cancellationToken);
 }

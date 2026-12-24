@@ -31,7 +31,7 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
         ]);
         await writer.WriteAsync(id, [samples[2] with { OperatingWindows = [later] }]);
 
-        var stored = await db.OperatingWindows.Where(w => w.SessionId == id).ToListAsync();
+        var stored = await db.OperatingWindows.Where(w => w.RecordingId == id).ToListAsync();
         stored.Select(w => (w.Compound, w.TyreOptimalCelsius)).ShouldBe([(null, 90f), (2, 90f)], ignoreOrder: true);
         stored.ShouldAllBe(w => w.BrakeOptimalCelsius == null);
     }
@@ -57,7 +57,7 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
             await Should.ThrowAsync<ArgumentException>(() => writer.WriteAsync(id, [good, reading]));
         }
 
-        (await db.TelemetrySamples.AnyAsync(t => t.SessionId == id || t.SessionId == other)).ShouldBeFalse();
+        (await db.TelemetrySamples.AnyAsync(t => t.RecordingId == id || t.RecordingId == other)).ShouldBeFalse();
     }
 
     [Fact]
@@ -69,16 +69,16 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
         }
 
         await using var db = fixture.CreateContext();
-        var sessionId = await SampleFactory.CreateSessionAsync(db);
-        var samples = SampleFactory.TelemetryBatch(sessionId, count: 50);
+        var recordingId = await SampleFactory.CreateSessionAsync(db);
+        var samples = SampleFactory.TelemetryBatch(recordingId, count: 50);
 
         var writer = new NpgsqlTelemetryWriter(fixture.DataSource);
-        var result = await writer.WriteAsync(sessionId, samples);
+        var result = await writer.WriteAsync(recordingId, samples);
 
         result.Inserted.ShouldBe(50);
         result.Duplicates.ShouldBe(0);
 
-        var rowCount = await db.TelemetrySamples.CountAsync(t => t.SessionId == sessionId);
+        var rowCount = await db.TelemetrySamples.CountAsync(t => t.RecordingId == recordingId);
         rowCount.ShouldBe(50);
     }
 
@@ -91,20 +91,20 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
         }
 
         await using var db = fixture.CreateContext();
-        var sessionId = await SampleFactory.CreateSessionAsync(db);
-        var samples = SampleFactory.TelemetryBatch(sessionId, count: 30);
+        var recordingId = await SampleFactory.CreateSessionAsync(db);
+        var samples = SampleFactory.TelemetryBatch(recordingId, count: 30);
         var writer = new NpgsqlTelemetryWriter(fixture.DataSource);
 
-        var first = await writer.WriteAsync(sessionId, samples);
+        var first = await writer.WriteAsync(recordingId, samples);
         first.Inserted.ShouldBe(30);
         first.Duplicates.ShouldBe(0);
 
         // Simulate a retried upload: the exact same batch, byte for byte, submitted again.
-        var second = await writer.WriteAsync(sessionId, samples);
+        var second = await writer.WriteAsync(recordingId, samples);
         second.Inserted.ShouldBe(0);
         second.Duplicates.ShouldBe(30);
 
-        var rowCount = await db.TelemetrySamples.CountAsync(t => t.SessionId == sessionId);
+        var rowCount = await db.TelemetrySamples.CountAsync(t => t.RecordingId == recordingId);
         rowCount.ShouldBe(30, "the retried batch must not have created duplicate rows");
     }
 
@@ -117,23 +117,23 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
         }
 
         await using var db = fixture.CreateContext();
-        var sessionId = await SampleFactory.CreateSessionAsync(db);
+        var recordingId = await SampleFactory.CreateSessionAsync(db);
         var writer = new NpgsqlTelemetryWriter(fixture.DataSource);
 
         var anchor = DateTimeOffset.UtcNow;
-        var firstBatch = SampleFactory.TelemetryBatch(sessionId, count: 20, startSequence: 0, anchor: anchor);
-        await writer.WriteAsync(sessionId, firstBatch);
+        var firstBatch = SampleFactory.TelemetryBatch(recordingId, count: 20, startSequence: 0, anchor: anchor);
+        await writer.WriteAsync(recordingId, firstBatch);
 
         // Shares the same anchor, so sequence numbers 10..19 land on identical (session_id,
         // timestamp, sequence_number) keys as the first batch and must be detected as duplicates;
         // 20..29 are genuinely new.
-        var secondBatch = SampleFactory.TelemetryBatch(sessionId, count: 20, startSequence: 10, anchor: anchor);
-        var result = await writer.WriteAsync(sessionId, secondBatch);
+        var secondBatch = SampleFactory.TelemetryBatch(recordingId, count: 20, startSequence: 10, anchor: anchor);
+        var result = await writer.WriteAsync(recordingId, secondBatch);
 
         result.Inserted.ShouldBe(10);
         result.Duplicates.ShouldBe(10);
 
-        var rowCount = await db.TelemetrySamples.CountAsync(t => t.SessionId == sessionId);
+        var rowCount = await db.TelemetrySamples.CountAsync(t => t.RecordingId == recordingId);
         rowCount.ShouldBe(30);
     }
 
@@ -163,11 +163,11 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
         }
 
         await using var db = fixture.CreateContext();
-        var copySessionId = await SampleFactory.CreateSessionAsync(db);
-        var efSessionId = await SampleFactory.CreateSessionAsync(db);
+        var copyRecordingId = await SampleFactory.CreateSessionAsync(db);
+        var efRecordingId = await SampleFactory.CreateSessionAsync(db);
 
         var timestamp = DateTimeOffset.UtcNow;
-        var sample = SampleFactory.TelemetrySample(copySessionId, sequenceNumber: 7, timestamp: timestamp) with
+        var sample = SampleFactory.TelemetrySample(copyRecordingId, sequenceNumber: 7, timestamp: timestamp) with
         {
             // A scatter of unreported channels, so "null column" is compared as carefully as a value
             // is. These are the ones a wrong-position write would most plausibly fill.
@@ -181,19 +181,19 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
             DownforceNewtons = null,
         };
 
-        await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(copySessionId, [new(sample)]);
+        await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(copyRecordingId, [new(sample)]);
 
-        db.TelemetrySamples.Add(TelemetrySample.FromDto(sample with { SessionId = efSessionId }));
+        db.TelemetrySamples.Add(TelemetrySample.FromDto(sample with { RecordingId = efRecordingId }));
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
 
-        var viaCopy = await Ef.SingleAsync(db.TelemetrySamples, t => t.SessionId == copySessionId);
-        var viaEf = await Ef.SingleAsync(db.TelemetrySamples, t => t.SessionId == efSessionId);
+        var viaCopy = await Ef.SingleAsync(db.TelemetrySamples, t => t.RecordingId == copyRecordingId);
+        var viaEf = await Ef.SingleAsync(db.TelemetrySamples, t => t.RecordingId == efRecordingId);
 
-        // SessionId is the one column that legitimately differs: it is what tells the two rows apart.
+        // RecordingId is the one column that legitimately differs: it is what tells the two rows apart.
         var channels = typeof(TelemetrySample)
             .GetProperties()
-            .Where(property => property.Name != nameof(TelemetrySample.SessionId))
+            .Where(property => property.Name != nameof(TelemetrySample.RecordingId))
             .ToList();
 
         channels.Count.ShouldBeGreaterThan(150, "the manifest should have generated a property per channel");
@@ -260,11 +260,11 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
         }
 
         await using var db = fixture.CreateContext();
-        var sessionId = await SampleFactory.CreateSessionAsync(db);
+        var recordingId = await SampleFactory.CreateSessionAsync(db);
         var anchor = DateTimeOffset.UtcNow;
 
         var samples = Enumerable.Range(0, 5)
-            .Select(i => new RaceRoomReading(SampleFactory.TelemetrySample(sessionId, i, anchor.AddMilliseconds(i * 20)) with
+            .Select(i => new RaceRoomReading(SampleFactory.TelemetrySample(recordingId, i, anchor.AddMilliseconds(i * 20)) with
             {
                 WheelSpeedFl = i,
                 WheelSpeedFr = i + 0.1f,
@@ -277,10 +277,10 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
             }))
             .ToList();
 
-        await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(sessionId, samples);
+        await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(recordingId, samples);
 
         var stored = await db.TelemetrySamples
-            .Where(t => t.SessionId == sessionId)
+            .Where(t => t.RecordingId == recordingId)
             .OrderBy(t => t.SequenceNumber)
             .ToListAsync();
 
@@ -313,10 +313,10 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
             Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
         }
 
-        var sessionId = Guid.CreateVersion7();
+        var recordingId = Guid.CreateVersion7();
         var writer = new NpgsqlTelemetryWriter(fixture.DataSource);
 
-        var result = await writer.WriteAsync(sessionId, []);
+        var result = await writer.WriteAsync(recordingId, []);
 
         result.Inserted.ShouldBe(0);
         result.Duplicates.ShouldBe(0);

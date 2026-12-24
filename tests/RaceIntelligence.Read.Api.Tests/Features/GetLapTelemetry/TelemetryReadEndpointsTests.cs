@@ -42,7 +42,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
             $"/api/v1/sessions/{id}/telemetry?lap=2&channels=sequenceNumber");
 
         response.ShouldNotBeNull();
-        response.SessionId.ShouldBe(id);
+        response.RecordingId.ShouldBe(id);
 
         var lap = response.Laps.ShouldHaveSingleItem();
         lap.LapNumber.ShouldBe(2);

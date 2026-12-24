@@ -13,13 +13,13 @@ public interface ITelemetryReader
     /// Reads whole laps, or none of them. The laps are counted and read from one consistent view of
     /// the data, because a collector may still be adding samples.
     /// </summary>
-    /// <param name="sessionId">The session to read.</param>
+    /// <param name="recordingId">The session to read.</param>
     /// <param name="lapNumbers">The laps to read.</param>
     /// <param name="channels">Names from <see cref="ResolveChannelNames"/>.</param>
     /// <param name="maxSamplesPerLap">Refuse to read a lap with more samples than this.</param>
     /// <param name="ct">Cancellation token.</param>
     Task<ReadLapsResult> ReadLapsAsync(
-        Guid sessionId,
+        Guid recordingId,
         IReadOnlyList<int> lapNumbers,
         IReadOnlyList<string> channels,
         int maxSamplesPerLap,
@@ -29,13 +29,13 @@ public interface ITelemetryReader
     /// Reads a whole session in steps of the same number of samples, for how something changes over
     /// the laps. A step never has samples of two laps.
     /// </summary>
-    /// <param name="sessionId">The session to read.</param>
+    /// <param name="recordingId">The session to read.</param>
     /// <param name="channels">Read from the last sample of every step.</param>
     /// <param name="highest">The highest of each step. All of them are numbers, and none is in <paramref name="channels"/>.</param>
     /// <param name="steps">How many steps, and one more for each lap at most.</param>
     /// <param name="ct">Cancellation token.</param>
     Task<SessionTrend> ReadTrendAsync(
-        Guid sessionId,
+        Guid recordingId,
         IReadOnlyList<string> channels,
         IReadOnlyList<string> highest,
         int steps,
@@ -45,7 +45,7 @@ public interface ITelemetryReader
     /// The laps that have samples, ascending. Not the same as <see cref="ISessionReader.ListLapsAsync"/>:
     /// a lap in progress has samples but no summary yet.
     /// </summary>
-    Task<IReadOnlyList<int>> ListSampledLapNumbersAsync(Guid sessionId, CancellationToken ct);
+    Task<IReadOnlyList<int>> ListSampledLapNumbersAsync(Guid recordingId, CancellationToken ct);
 }
 
 /// <param name="Channels">The requested channels. One the simulator did not report is absent.</param>

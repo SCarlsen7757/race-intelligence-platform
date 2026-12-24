@@ -11,6 +11,6 @@ namespace RaceIntelligence.Ingest.Contracts.Telemetry;
 [MessagePackObject]
 public sealed record TimingBatchRequest(
     [property: Key(0)] int SchemaVersion,
-    [property: Key(1)] Guid SessionId,
+    [property: Key(1)] Guid RecordingId,
     [property: Key(2)] IReadOnlyList<TimingEntry> Entries,
     [property: Key(3)] IReadOnlyList<TimingSnapshot> Snapshots);

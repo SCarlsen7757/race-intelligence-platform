@@ -13,7 +13,7 @@ public interface IIngestClient
 {
     /// <summary>
     /// Registers a new session with the ingest API (<c>POST /api/v1/sessions</c>). Idempotent on
-    /// <see cref="SessionCreateRequest.SessionId"/> — safe to retry.
+    /// <see cref="SessionCreateRequest.RecordingId"/> — safe to retry.
     /// </summary>
     Task CreateSessionAsync(SessionCreateRequest request, CancellationToken cancellationToken = default);
 
@@ -21,20 +21,20 @@ public interface IIngestClient
     /// Applies a partial update to an existing session (<c>PATCH /api/v1/sessions/{id}</c>), most
     /// notably setting <see cref="SessionUpdateRequest.EndedAtUtc"/> once the session finishes.
     /// </summary>
-    Task UpdateSessionAsync(Guid sessionId, SessionUpdateRequest request, CancellationToken cancellationToken = default);
+    Task UpdateSessionAsync(Guid recordingId, SessionUpdateRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Records (or upserts) a completed lap's summary statistics (<c>POST /api/v1/sessions/{id}/laps</c>).
     /// </summary>
-    Task RecordLapAsync(Guid sessionId, LapCompletedRequest request, CancellationToken cancellationToken = default);
+    Task RecordLapAsync(Guid recordingId, LapCompletedRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Uploads a batch of raw telemetry samples (<c>POST /api/v1/sessions/{id}/telemetry:batch</c>),
     /// MessagePack-encoded for the hot path.
     /// </summary>
-    Task<TelemetryBatchResponse> UploadTelemetryBatchAsync<TSample>(Guid sessionId, TelemetryBatchRequest<TSample> batch, CancellationToken cancellationToken = default)
+    Task<TelemetryBatchResponse> UploadTelemetryBatchAsync<TSample>(Guid recordingId, TelemetryBatchRequest<TSample> batch, CancellationToken cancellationToken = default)
         where TSample : class, ITelemetrySample;
 
     /// <summary>Uploads the timing of every car (<c>POST /api/v1/sessions/{id}/timing:batch</c>), in MessagePack.</summary>
-    Task UploadTimingBatchAsync(Guid sessionId, TimingBatchRequest batch, CancellationToken cancellationToken = default);
+    Task UploadTimingBatchAsync(Guid recordingId, TimingBatchRequest batch, CancellationToken cancellationToken = default);
 }

@@ -46,8 +46,8 @@ public sealed class RaceRoomSessionWriter(RaceRoomDbContext db) : ISessionWriter
             ct).ConfigureAwait(false);
     }
 
-    public Task<Guid?> FindUploaderAsync(Guid sessionId, CancellationToken ct) => _sessions.FindUploaderAsync(sessionId, ct);
+    public Task<Guid?> FindUploaderAsync(Guid recordingId, CancellationToken ct) => _sessions.FindUploaderAsync(recordingId, ct);
 
-    public Task<bool> UpdateAsync(Guid sessionId, SessionUpdate update, CancellationToken ct) =>
-        _sessions.UpdateAsync(sessionId, update, ct);
+    public Task<bool> UpdateAsync(Guid recordingId, SessionUpdate update, CancellationToken ct) =>
+        _sessions.UpdateAsync(recordingId, update, ct);
 }

@@ -24,7 +24,7 @@ public sealed class LapWriter(RaceRoomDbContext db) : ILapWriter
         var affected = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO laps (session_id, lap_number, lap_time, fuel_used, is_valid)
             SELECT id, {lap.LapNumber}, {lap.LapTime}::interval, {details?.FuelUsed}::real, {lap.IsValid}
-            FROM sessions WHERE id = {lap.SessionId}
+            FROM sessions WHERE id = {lap.RecordingId}
             ON CONFLICT (session_id, lap_number) DO UPDATE SET
                 lap_time = EXCLUDED.lap_time, fuel_used = EXCLUDED.fuel_used, is_valid = EXCLUDED.is_valid
             """, ct).ConfigureAwait(false);

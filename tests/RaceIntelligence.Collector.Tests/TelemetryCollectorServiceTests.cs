@@ -35,10 +35,10 @@ public class TelemetryCollectorServiceTests
         cts.CancelAfter(Timeout);
 
         var session = SessionInfoFactory.Create();
-        var lap = new LapInfo { SessionId = session.SessionId, LapNumber = 1, LapTime = TimeSpan.FromMinutes(2), IsValid = true };
+        var lap = new LapInfo { RecordingId = session.RecordingId, LapNumber = 1, LapTime = TimeSpan.FromMinutes(2), IsValid = true };
         var standings = new SessionStandings
         {
-            SessionId = session.SessionId,
+            RecordingId = session.RecordingId,
             CapturedAtUtc = DateTimeOffset.UtcNow,
             Drivers = [new DriverStanding { DisplayName = "A" }, new DriverStanding { DisplayName = "B" }],
         };
@@ -46,10 +46,10 @@ public class TelemetryCollectorServiceTests
         var source = new ScriptedTelemetrySource(
         [
             new SessionStarted { Session = session, OccurredAtUtc = DateTimeOffset.UtcNow },
-            new TelemetrySampleReceived<FakeSample> { Sample = FakeSample.Create(session.SessionId, 0), OccurredAtUtc = DateTimeOffset.UtcNow },
+            new TelemetrySampleReceived<FakeSample> { Sample = FakeSample.Create(session.RecordingId, 0), OccurredAtUtc = DateTimeOffset.UtcNow },
             new StandingsUpdated { Standings = standings, OccurredAtUtc = DateTimeOffset.UtcNow },
             new LapCompleted { Lap = lap, OccurredAtUtc = DateTimeOffset.UtcNow },
-            new SessionEnded { SessionId = session.SessionId, OccurredAtUtc = DateTimeOffset.UtcNow },
+            new SessionEnded { RecordingId = session.RecordingId, OccurredAtUtc = DateTimeOffset.UtcNow },
         ]);
 
         var first = new RecordingObserver("first");
@@ -62,11 +62,11 @@ public class TelemetryCollectorServiceTests
 
         string[] expected =
         [
-            $"sessionStarted:{session.SessionId}",
+            $"sessionStarted:{session.RecordingId}",
             "sample:0",
             "standings:2",
             "lapCompleted:1",
-            $"sessionEnded:{session.SessionId}",
+            $"sessionEnded:{session.RecordingId}",
         ];
 
         foreach (var observer in new[] { first, second })
@@ -88,8 +88,8 @@ public class TelemetryCollectorServiceTests
         var source = new ScriptedTelemetrySource(
         [
             new SessionStarted { Session = session, OccurredAtUtc = DateTimeOffset.UtcNow },
-            new TelemetrySampleReceived<FakeSample> { Sample = FakeSample.Create(session.SessionId, 0), OccurredAtUtc = DateTimeOffset.UtcNow },
-            new TelemetrySampleReceived<FakeSample> { Sample = FakeSample.Create(session.SessionId, 1), OccurredAtUtc = DateTimeOffset.UtcNow },
+            new TelemetrySampleReceived<FakeSample> { Sample = FakeSample.Create(session.RecordingId, 0), OccurredAtUtc = DateTimeOffset.UtcNow },
+            new TelemetrySampleReceived<FakeSample> { Sample = FakeSample.Create(session.RecordingId, 1), OccurredAtUtc = DateTimeOffset.UtcNow },
         ]);
 
         var failing = new RecordingObserver("failing") { ThrowOn = "sessionStarted" };
@@ -100,7 +100,7 @@ public class TelemetryCollectorServiceTests
         await WaitForAsync(() => source.YieldedEventCount == 3, cts.Token);
         await service.StopAsync(cts.Token);
 
-        healthy.Calls.ShouldContain($"sessionStarted:{session.SessionId}");
+        healthy.Calls.ShouldContain($"sessionStarted:{session.RecordingId}");
         healthy.Calls.ShouldContain("sample:0");
         healthy.Calls.ShouldContain("sample:1", "a failure in another plugin must not interrupt the stream.");
 
@@ -116,7 +116,7 @@ public class TelemetryCollectorServiceTests
         var session = SessionInfoFactory.Create();
         var source = new ScriptedTelemetrySource(
         [
-            new TelemetrySampleReceived<FakeSample> { Sample = FakeSample.Create(session.SessionId, 0), OccurredAtUtc = DateTimeOffset.UtcNow },
+            new TelemetrySampleReceived<FakeSample> { Sample = FakeSample.Create(session.RecordingId, 0), OccurredAtUtc = DateTimeOffset.UtcNow },
         ]);
 
         var failing = new RecordingObserver("failing") { ThrowOn = "sample" };
@@ -143,7 +143,7 @@ public class TelemetryCollectorServiceTests
         var session = SessionInfoFactory.Create();
         var source = new ScriptedTelemetrySource(
         [
-            new TelemetrySampleReceived<FakeSample> { Sample = FakeSample.Create(session.SessionId, 0), OccurredAtUtc = DateTimeOffset.UtcNow },
+            new TelemetrySampleReceived<FakeSample> { Sample = FakeSample.Create(session.RecordingId, 0), OccurredAtUtc = DateTimeOffset.UtcNow },
         ]);
 
         var blocking = new RecordingObserver("blocking") { BlockInOnSample = true };

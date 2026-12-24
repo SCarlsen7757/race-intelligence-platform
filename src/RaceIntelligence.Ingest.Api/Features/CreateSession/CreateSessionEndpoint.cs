@@ -13,7 +13,7 @@ internal static class CreateSessionEndpoint
 
     /// <summary>
     /// Stores a session and the reference data it names. Idempotent on
-    /// <see cref="SessionCreateRequest.SessionId"/>: a repeat call returns the same 200, because the
+    /// <see cref="SessionCreateRequest.RecordingId"/>: a repeat call returns the same 200, because the
     /// usual reason for one is that the earlier response was lost.
     /// </summary>
     private static async Task<IResult> CreateSessionAsync(
@@ -59,14 +59,14 @@ internal static class CreateSessionEndpoint
         if (result is SessionCreated)
         {
             logger.LogInformation(
-                "{Driver} started session {SessionId} with the key {KeyLabel}. Driven with another account: {DriverMismatch}.",
-                driver.Name, request.SessionId, driver.KeyLabel, uploader.DriverMismatch);
+                "{Driver} started session {RecordingId} with the key {KeyLabel}. Driven with another account: {DriverMismatch}.",
+                driver.Name, request.RecordingId, driver.KeyLabel, uploader.DriverMismatch);
         }
 
         return result switch
         {
-            SessionCreated or SessionAlreadyExists => Results.Ok(new { Id = request.SessionId }),
-            SessionOfAnotherUploader => ProblemResults.SessionOfAnotherDriver(request.SessionId),
+            SessionCreated or SessionAlreadyExists => Results.Ok(new { Id = request.RecordingId }),
+            SessionOfAnotherUploader => ProblemResults.SessionOfAnotherDriver(request.RecordingId),
             SessionValueOutOfRange refused => ValueOutOfRange(refused),
             InvalidDetails invalid => ProblemResults.InvalidDetails(invalid.Message),
         };

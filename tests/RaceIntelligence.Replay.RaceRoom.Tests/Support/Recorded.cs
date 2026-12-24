@@ -10,7 +10,7 @@ internal static class Recorded
 {
     public const double LapSeconds = 20;
 
-    public static readonly Guid SessionId = Guid.Parse("0198b1f0-0000-7000-8000-000000000001");
+    public static readonly Guid RecordingId = Guid.Parse("0198b1f0-0000-7000-8000-000000000001");
 
     public static readonly DateTimeOffset Start = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
@@ -18,7 +18,7 @@ internal static class Recorded
 
     public static RaceRoomTelemetrySample Sample(double seconds) => new()
     {
-        SessionId = SessionId,
+        RecordingId = RecordingId,
         SequenceNumber = (long)Math.Round(seconds * 50),
         Timestamp = At(seconds),
         SimulationTime = 100 + seconds,
@@ -70,7 +70,7 @@ internal static class Recorded
     {
         Session = new StoredSession
         {
-            SessionId = SessionId,
+            RecordingId = RecordingId,
             StartedAtUtc = Start,
             PlayerName = "Driver 1",
             SessionType = SessionType.Race,
@@ -79,8 +79,8 @@ internal static class Recorded
         },
         Laps =
         [
-            new LapInfo { SessionId = SessionId, LapNumber = 1, LapTime = TimeSpan.FromSeconds(20), IsValid = true },
-            new LapInfo { SessionId = SessionId, LapNumber = 2, LapTime = TimeSpan.FromSeconds(19), IsValid = false },
+            new LapInfo { RecordingId = RecordingId, LapNumber = 1, LapTime = TimeSpan.FromSeconds(20), IsValid = true },
+            new LapInfo { RecordingId = RecordingId, LapNumber = 2, LapTime = TimeSpan.FromSeconds(19), IsValid = false },
         ],
         Entries = timing ? [Entry(1), Entry(2)] : [],
         Windows =

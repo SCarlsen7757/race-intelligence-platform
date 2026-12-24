@@ -24,7 +24,7 @@ internal sealed class RecordingLiveOutbox : ILiveOutbox
     private readonly List<SessionInfo> _startedSessions = [];
     private readonly List<SessionStandings> _publishedStandings = [];
     private readonly List<LiveCarFrame> _publishedCarFrames = [];
-    private readonly List<(Guid SessionId, string? Reason)> _endedSessions = [];
+    private readonly List<(Guid RecordingId, string? Reason)> _endedSessions = [];
 
     /// <inheritdoc />
     public bool IsEnabled => true;
@@ -66,7 +66,7 @@ internal sealed class RecordingLiveOutbox : ILiveOutbox
     }
 
     /// <summary>Sessions announced as finished via <see cref="PublishSessionEnded"/>, in order.</summary>
-    public IReadOnlyList<(Guid SessionId, string? Reason)> EndedSessions
+    public IReadOnlyList<(Guid RecordingId, string? Reason)> EndedSessions
     {
         get
         {
@@ -105,11 +105,11 @@ internal sealed class RecordingLiveOutbox : ILiveOutbox
     }
 
     /// <inheritdoc />
-    public void PublishSessionEnded(Guid sessionId, string? reason)
+    public void PublishSessionEnded(Guid recordingId, string? reason)
     {
         lock (_gate)
         {
-            _endedSessions.Add((sessionId, reason));
+            _endedSessions.Add((recordingId, reason));
         }
     }
 }

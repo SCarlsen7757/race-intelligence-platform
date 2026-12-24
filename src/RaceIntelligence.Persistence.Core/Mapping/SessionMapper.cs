@@ -26,7 +26,7 @@ public static class SessionMapper
         Guid? carId,
         int schemaVersion) => new()
         {
-            Id = info.SessionId,
+            Id = info.RecordingId,
             GameVersionId = gameVersionId,
             DriverId = driverId,
             PlayerName = info.PlayerName,
@@ -46,7 +46,7 @@ public static class SessionMapper
     /// <summary>Converts a canonical lap summary into its EF entity form.</summary>
     public static Entities.Lap ToEntity(CoreSessions.LapInfo lap) => new()
     {
-        SessionId = lap.SessionId,
+        RecordingId = lap.RecordingId,
         LapNumber = lap.LapNumber,
         LapTime = lap.LapTime,
         QualityScore = lap.QualityScore,

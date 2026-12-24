@@ -6,10 +6,10 @@ namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 
 public sealed class RecordingRepository(RaceRoomDbContext db) : IRecordingReader
 {
-    public async Task<(DateTimeOffset First, DateTimeOffset Last)?> FindSpanAsync(Guid sessionId, CancellationToken ct)
+    public async Task<(DateTimeOffset First, DateTimeOffset Last)?> FindSpanAsync(Guid recordingId, CancellationToken ct)
     {
         // Two short walks from the ends of the primary key, instead of reading the whole session.
-        var times = db.TelemetrySamples.AsNoTracking().Where(sample => sample.SessionId == sessionId);
+        var times = db.TelemetrySamples.AsNoTracking().Where(sample => sample.RecordingId == recordingId);
         var first = await times.OrderBy(sample => sample.Timestamp)
             .Select(sample => (DateTimeOffset?)sample.Timestamp).FirstOrDefaultAsync(ct).ConfigureAwait(false);
         var last = await times.OrderByDescending(sample => sample.Timestamp)
@@ -21,7 +21,7 @@ public sealed class RecordingRepository(RaceRoomDbContext db) : IRecordingReader
 
         // The timing of the others can go on after the driver has stopped.
         var timing = db.TimingSnapshots.AsNoTracking()
-            .Where(snapshot => EF.Property<Guid>(snapshot, TimingRepository.SessionId) == sessionId);
+            .Where(snapshot => EF.Property<Guid>(snapshot, TimingRepository.RecordingId) == recordingId);
         var firstTiming = await timing.OrderBy(snapshot => snapshot.SnapshotNumber)
             .Select(snapshot => (DateTimeOffset?)snapshot.CapturedAtUtc).FirstOrDefaultAsync(ct).ConfigureAwait(false);
         var lastTiming = await timing.OrderByDescending(snapshot => snapshot.SnapshotNumber)
@@ -30,9 +30,9 @@ public sealed class RecordingRepository(RaceRoomDbContext db) : IRecordingReader
     }
 
     public async Task<IReadOnlyList<RaceRoomTelemetrySample>> ReadSamplesAsync(
-        Guid sessionId, RaceRoomTelemetrySample? after, int limit, CancellationToken ct)
+        Guid recordingId, RaceRoomTelemetrySample? after, int limit, CancellationToken ct)
     {
-        var samples = db.TelemetrySamples.AsNoTracking().Where(sample => sample.SessionId == sessionId);
+        var samples = db.TelemetrySamples.AsNoTracking().Where(sample => sample.RecordingId == recordingId);
         if (after is not null)
         {
             samples = samples.Where(sample => sample.Timestamp >= after.Timestamp
@@ -48,10 +48,10 @@ public sealed class RecordingRepository(RaceRoomDbContext db) : IRecordingReader
         return rows.ConvertAll(row => row.ToDto());
     }
 
-    public async Task<IReadOnlyList<OperatingWindow>> ListOperatingWindowsAsync(Guid sessionId, CancellationToken ct) =>
+    public async Task<IReadOnlyList<OperatingWindow>> ListOperatingWindowsAsync(Guid recordingId, CancellationToken ct) =>
         await db.OperatingWindows
             .AsNoTracking()
-            .Where(row => row.SessionId == sessionId)
+            .Where(row => row.RecordingId == recordingId)
             .OrderBy(row => row.Corner)
             .Select(row => new OperatingWindow(
                 (Corner)row.Corner,

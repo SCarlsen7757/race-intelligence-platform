@@ -88,10 +88,10 @@ public sealed class CollectorKeyMiddlewareTests
         public Task<CreateSessionResult> CreateAsync(SessionInfo session, int schemaVersion, SessionUploader uploader, CancellationToken ct) =>
             Task.FromResult<CreateSessionResult>(new SessionCreated());
 
-        public Task<Guid?> FindUploaderAsync(Guid sessionId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Guid?> FindUploaderAsync(Guid recordingId, CancellationToken ct) => throw new NotSupportedException();
 
-        public Task<bool> UpdateAsync(Guid sessionId, SessionUpdate update, CancellationToken ct) => throw new NotSupportedException();
+        public Task<bool> UpdateAsync(Guid recordingId, SessionUpdate update, CancellationToken ct) => throw new NotSupportedException();
     }
 
-    private sealed record Sample(Guid SessionId, long SequenceNumber, DateTimeOffset Timestamp) : ITelemetrySample;
+    private sealed record Sample(Guid RecordingId, long SequenceNumber, DateTimeOffset Timestamp) : ITelemetrySample;
 }

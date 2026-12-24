@@ -17,11 +17,11 @@ public sealed class LiveOutboxTests
 {
     private static LiveOutbox CreateOutbox() => new(NullLogger<LiveOutbox>.Instance);
 
-    private static SessionInfo Session(Guid? sessionId = null) => SessionInfoFactory.Create(sessionId);
+    private static SessionInfo Session(Guid? recordingId = null) => SessionInfoFactory.Create(recordingId);
 
-    private static SessionStandings Standings(Guid sessionId, int driverCount) => new()
+    private static SessionStandings Standings(Guid recordingId, int driverCount) => new()
     {
-        SessionId = sessionId,
+        RecordingId = recordingId,
         CapturedAtUtc = DateTimeOffset.UnixEpoch,
         Drivers = [.. Enumerable.Range(0, driverCount).Select(i => new DriverStanding
         {
@@ -45,7 +45,7 @@ public sealed class LiveOutboxTests
         outbox.PublishSessionStarted(session);
 
         var frame = outbox.TryRead().ShouldBeOfType<LiveSessionFrame>();
-        frame.SessionId.ShouldBe(session.SessionId);
+        frame.RecordingId.ShouldBe(session.RecordingId);
     }
 
     /// <summary>
@@ -57,11 +57,11 @@ public sealed class LiveOutboxTests
     public void Only_the_newest_data_frame_of_each_kind_survives()
     {
         var outbox = CreateOutbox();
-        var sessionId = Guid.NewGuid();
+        var recordingId = Guid.NewGuid();
 
-        outbox.PublishStandings(Standings(sessionId, driverCount: 1));
-        outbox.PublishStandings(Standings(sessionId, driverCount: 2));
-        outbox.PublishStandings(Standings(sessionId, driverCount: 3));
+        outbox.PublishStandings(Standings(recordingId, driverCount: 1));
+        outbox.PublishStandings(Standings(recordingId, driverCount: 2));
+        outbox.PublishStandings(Standings(recordingId, driverCount: 3));
 
         outbox.TryRead().ShouldBeOfType<LiveStandingsFrame>().Drivers.Count.ShouldBe(3);
         outbox.TryRead().ShouldBeNull();
@@ -99,8 +99,8 @@ public sealed class LiveOutboxTests
         outbox.PublishSessionEnded(first, reason: null);
         outbox.PublishSessionEnded(second, reason: null);
 
-        outbox.TryRead().ShouldBeOfType<LiveGoodbye>().SessionId.ShouldBe(first);
-        outbox.TryRead().ShouldBeOfType<LiveGoodbye>().SessionId.ShouldBe(second);
+        outbox.TryRead().ShouldBeOfType<LiveGoodbye>().RecordingId.ShouldBe(first);
+        outbox.TryRead().ShouldBeOfType<LiveGoodbye>().RecordingId.ShouldBe(second);
     }
 
     /// <summary>
@@ -125,8 +125,8 @@ public sealed class LiveOutboxTests
         outbox.PublishSessionEnded(first, reason: null);
         outbox.PublishSessionStarted(Session(second));
 
-        outbox.TryRead().ShouldBeOfType<LiveGoodbye>().SessionId.ShouldBe(first);
-        outbox.TryRead().ShouldBeOfType<LiveSessionFrame>().SessionId.ShouldBe(second);
+        outbox.TryRead().ShouldBeOfType<LiveGoodbye>().RecordingId.ShouldBe(first);
+        outbox.TryRead().ShouldBeOfType<LiveSessionFrame>().RecordingId.ShouldBe(second);
         outbox.TryRead().ShouldBeNull();
     }
 
@@ -138,11 +138,11 @@ public sealed class LiveOutboxTests
     public void Control_is_delivered_ahead_of_data_regardless_of_publish_order()
     {
         var outbox = CreateOutbox();
-        var sessionId = Guid.NewGuid();
+        var recordingId = Guid.NewGuid();
 
         outbox.PublishCar(Car(LiveRate.Fast));
-        outbox.PublishStandings(Standings(sessionId, driverCount: 2));
-        outbox.PublishSessionStarted(Session(sessionId));
+        outbox.PublishStandings(Standings(recordingId, driverCount: 2));
+        outbox.PublishSessionStarted(Session(recordingId));
 
         outbox.TryRead().ShouldBeOfType<LiveSessionFrame>();
     }
@@ -194,15 +194,15 @@ public sealed class LiveOutboxTests
     public void Ending_a_session_discards_data_frames_still_waiting()
     {
         var outbox = CreateOutbox();
-        var sessionId = Guid.NewGuid();
+        var recordingId = Guid.NewGuid();
 
-        outbox.PublishSessionStarted(Session(sessionId));
+        outbox.PublishSessionStarted(Session(recordingId));
         outbox.TryRead().ShouldBeOfType<LiveSessionFrame>();
 
-        outbox.PublishStandings(Standings(sessionId, driverCount: 2));
+        outbox.PublishStandings(Standings(recordingId, driverCount: 2));
         outbox.PublishCar(Car(LiveRate.Fast));
         outbox.PublishCar(Car(LiveRate.Slow));
-        outbox.PublishSessionEnded(sessionId, "session ended");
+        outbox.PublishSessionEnded(recordingId, "session ended");
 
         outbox.TryRead().ShouldBeOfType<LiveGoodbye>();
         outbox.TryRead().ShouldBeNull();
@@ -217,9 +217,9 @@ public sealed class LiveOutboxTests
     public void The_current_session_stays_available_for_re_announcement_after_it_has_been_read()
     {
         var outbox = CreateOutbox();
-        var sessionId = Guid.NewGuid();
+        var recordingId = Guid.NewGuid();
 
-        outbox.PublishSessionStarted(Session(sessionId));
+        outbox.PublishSessionStarted(Session(recordingId));
         outbox.TryRead().ShouldBeOfType<LiveSessionFrame>();
 
         // Delivered once, and not repeated — a connection that already has it is not told twice.
@@ -227,7 +227,7 @@ public sealed class LiveOutboxTests
 
         // But a new connection asks for it again, and gets it.
         outbox.RequireSessionAnnouncement();
-        outbox.TryRead().ShouldBeOfType<LiveSessionFrame>().SessionId.ShouldBe(sessionId);
+        outbox.TryRead().ShouldBeOfType<LiveSessionFrame>().RecordingId.ShouldBe(recordingId);
     }
 
     /// <summary>
@@ -238,10 +238,10 @@ public sealed class LiveOutboxTests
     public void A_reconnect_between_sessions_announces_nothing()
     {
         var outbox = CreateOutbox();
-        var sessionId = Guid.NewGuid();
+        var recordingId = Guid.NewGuid();
 
-        outbox.PublishSessionStarted(Session(sessionId));
-        outbox.PublishSessionEnded(sessionId, reason: null);
+        outbox.PublishSessionStarted(Session(recordingId));
+        outbox.PublishSessionEnded(recordingId, reason: null);
         outbox.TryRead().ShouldBeOfType<LiveGoodbye>();
 
         outbox.RequireSessionAnnouncement();
@@ -252,10 +252,10 @@ public sealed class LiveOutboxTests
     public void Ending_a_session_stops_it_being_re_announced()
     {
         var outbox = CreateOutbox();
-        var sessionId = Guid.NewGuid();
+        var recordingId = Guid.NewGuid();
 
-        outbox.PublishSessionStarted(Session(sessionId));
-        outbox.PublishSessionEnded(sessionId, reason: null);
+        outbox.PublishSessionStarted(Session(recordingId));
+        outbox.PublishSessionEnded(recordingId, reason: null);
 
         outbox.CurrentSession.ShouldBeNull();
     }
@@ -277,7 +277,7 @@ public sealed class LiveOutboxTests
         outbox.PublishSessionEnded(previous, reason: null);
 
         outbox.CurrentSession.ShouldNotBeNull();
-        outbox.CurrentSession!.SessionId.ShouldBe(current);
+        outbox.CurrentSession!.RecordingId.ShouldBe(current);
     }
 
     [Fact]
@@ -314,13 +314,13 @@ public sealed class LiveOutboxTests
     public void Publishing_never_blocks_even_when_nothing_is_reading()
     {
         var outbox = CreateOutbox();
-        var sessionId = Guid.NewGuid();
+        var recordingId = Guid.NewGuid();
 
         // Far more than the control channel's capacity, with nothing draining it.
         for (int i = 0; i < 10_000; i++)
         {
-            outbox.PublishSessionStarted(Session(sessionId));
-            outbox.PublishStandings(Standings(sessionId, driverCount: 2));
+            outbox.PublishSessionStarted(Session(recordingId));
+            outbox.PublishStandings(Standings(recordingId, driverCount: 2));
             outbox.PublishCar(Car(LiveRate.Fast));
         }
 

@@ -13,7 +13,7 @@ public sealed class TimingCarConfiguration : IEntityTypeConfiguration<TimingCar>
     {
         builder.ToTable("timing_cars");
 
-        builder.Property<Guid>(TimingRepository.SessionId).HasColumnName("session_id");
+        builder.Property<Guid>(TimingRepository.RecordingId).HasColumnName("session_id");
         builder.Property<int>(SnapshotNumber).HasColumnName("snapshot_number");
         builder.Property(t => t.EntryNumber).HasColumnName("entry_number");
         builder.Property(t => t.Position).HasColumnName("position");
@@ -37,9 +37,9 @@ public sealed class TimingCarConfiguration : IEntityTypeConfiguration<TimingCar>
         builder.Property(t => t.FinishStatus).HasColumnName("finish_status").HasColumnType("smallint");
         builder.Property(t => t.PenaltyCount).HasColumnName("penalty_count");
 
-        builder.HasKey(TimingRepository.SessionId, SnapshotNumber, nameof(TimingCar.EntryNumber));
+        builder.HasKey(TimingRepository.RecordingId, SnapshotNumber, nameof(TimingCar.EntryNumber));
         builder.HasOne<TimingEntry>().WithMany()
-            .HasForeignKey(TimingRepository.SessionId, nameof(TimingCar.EntryNumber))
+            .HasForeignKey(TimingRepository.RecordingId, nameof(TimingCar.EntryNumber))
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

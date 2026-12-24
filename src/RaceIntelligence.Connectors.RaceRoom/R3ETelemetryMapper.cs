@@ -133,13 +133,13 @@ internal static class R3ETelemetryMapper
     /// connector rather than at the storage boundary — by the time a sample leaves this method,
     /// "not reported" is <see langword="null"/> and nothing downstream has to know the encoding.
     /// </remarks>
-    public static RaceRoomTelemetrySample ToSample(in R3ESharedRaw raw, Guid sessionId, long sequenceNumber, DateTimeOffset timestamp)
+    public static RaceRoomTelemetrySample ToSample(in R3ESharedRaw raw, Guid recordingId, long sequenceNumber, DateTimeOffset timestamp)
     {
         ref readonly var player = ref raw.Player;
 
         return new RaceRoomTelemetrySample
         {
-            SessionId = sessionId,
+            RecordingId = recordingId,
             Timestamp = timestamp,
             SequenceNumber = sequenceNumber,
             SimulationTime = player.GameSimulationTime,
@@ -468,11 +468,11 @@ internal static class R3ETelemetryMapper
         value < 0 ? null : value == EndlessDrsActivations;
 
     /// <summary>Builds the canonical session record for a session that just started.</summary>
-    public static SessionInfo ToSessionInfo(in R3ESharedRaw raw, Guid sessionId, GameVersionIdentity gameVersion, SimCapabilities capabilities, DateTimeOffset startedAtUtc)
+    public static SessionInfo ToSessionInfo(in R3ESharedRaw raw, Guid recordingId, GameVersionIdentity gameVersion, SimCapabilities capabilities, DateTimeOffset startedAtUtc)
     {
         return new SessionInfo
         {
-            SessionId = sessionId,
+            RecordingId = recordingId,
             GameVersion = gameVersion,
             Capabilities = capabilities,
             TrackName = DecodeUtf8Name(raw.TrackName),
@@ -676,7 +676,7 @@ internal static class R3ETelemetryMapper
     /// <summary>Builds a canonical standings snapshot from the raw driver array.</summary>
     /// <param name="drivers">The entries read for this frame, already trimmed to the cars actually present.</param>
     /// <param name="raw">The snapshot the array was read alongside, supplying the local car's identity and the sim clock.</param>
-    /// <param name="sessionId">The session the snapshot belongs to.</param>
+    /// <param name="recordingId">The session the snapshot belongs to.</param>
     /// <param name="capturedAtUtc">UTC time of capture, as observed by the connector.</param>
     /// <param name="convention">
     /// How this game fills its sector triples, as established by
@@ -691,7 +691,7 @@ internal static class R3ETelemetryMapper
     internal static SessionStandings ToSessionStandings(
         ReadOnlySpan<R3EDriverData> drivers,
         in R3ESharedRaw raw,
-        Guid sessionId,
+        Guid recordingId,
         DateTimeOffset capturedAtUtc,
         R3ESectorTimeConvention convention,
         R3EPitLaneTracker? pitLane = null)
@@ -722,7 +722,7 @@ internal static class R3ETelemetryMapper
 
         return new SessionStandings
         {
-            SessionId = sessionId,
+            RecordingId = recordingId,
             CapturedAtUtc = capturedAtUtc,
             SimulationTime = raw.Player.GameSimulationTime,
             // Derived exactly like SessionInfo.SimDriverId so the local car matches its own row in
@@ -827,7 +827,7 @@ internal static class R3ETelemetryMapper
 
     /// <summary>Builds the canonical lap record for a lap that just completed.</summary>
     /// <param name="raw">The snapshot in which the lap counter was observed to have advanced.</param>
-    /// <param name="sessionId">The session the lap belongs to.</param>
+    /// <param name="recordingId">The session the lap belongs to.</param>
     /// <param name="completedLapNumber">The 1-indexed number of the lap that just completed.</param>
     /// <param name="snapshotDescribesThisLap">
     /// Whether <paramref name="raw"/>'s lap-scoped fields (<c>lap_time_previous_self</c>,
@@ -836,13 +836,13 @@ internal static class R3ETelemetryMapper
     /// the counter jumps by more than one, the earlier laps in that jump must be reported with
     /// their timings unknown rather than with the last lap's numbers copied onto them.
     /// </param>
-    public static LapInfo ToLapInfo(in R3ESharedRaw raw, Guid sessionId, int completedLapNumber, bool snapshotDescribesThisLap = true)
+    public static LapInfo ToLapInfo(in R3ESharedRaw raw, Guid recordingId, int completedLapNumber, bool snapshotDescribesThisLap = true)
     {
         if (!snapshotDescribesThisLap)
         {
             return new LapInfo
             {
-                SessionId = sessionId,
+                RecordingId = recordingId,
                 LapNumber = completedLapNumber,
                 LapTime = null,
                 // Unknown, and LapInfo.IsValid has no third state — false is the safe reading,
@@ -853,7 +853,7 @@ internal static class R3ETelemetryMapper
 
         return new LapInfo
         {
-            SessionId = sessionId,
+            RecordingId = recordingId,
             LapNumber = completedLapNumber,
             LapTime = raw.LapTimePreviousSelf < 0f ? null : TimeSpan.FromSeconds(raw.LapTimePreviousSelf),
             // fuel_per_lap is documented as "estimation when not enough data, then max recorded

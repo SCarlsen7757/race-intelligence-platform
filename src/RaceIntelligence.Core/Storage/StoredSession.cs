@@ -11,7 +11,7 @@ namespace RaceIntelligence.Core.Storage;
 /// </remarks>
 public sealed record StoredSession
 {
-    public required Guid SessionId { get; init; }
+    public required Guid RecordingId { get; init; }
 
     public required DateTimeOffset StartedAtUtc { get; init; }
 

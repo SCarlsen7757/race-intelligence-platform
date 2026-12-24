@@ -18,7 +18,7 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
         RaceRoomChannels.ByName[channel].StoreType is "real" or "double precision" or "smallint" or "integer" or "bigint";
 
     public async Task<ReadLapsResult> ReadLapsAsync(
-        Guid sessionId,
+        Guid recordingId,
         IReadOnlyList<int> lapNumbers,
         IReadOnlyList<string> channels,
         int maxSamplesPerLap,
@@ -34,7 +34,7 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
         var laps = lapNumbers.ToArray();
         var counts = await db.TelemetrySamples
             .AsNoTracking()
-            .Where(t => t.SessionId == sessionId && laps.Contains(t.LapNumber))
+            .Where(t => t.RecordingId == recordingId && laps.Contains(t.LapNumber))
             .GroupBy(t => t.LapNumber)
             .Select(g => new { LapNumber = g.Key, Count = g.Count() })
             .ToDictionaryAsync(row => row.LapNumber, row => row.Count, ct)
@@ -55,7 +55,7 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
         }
 
         var samples = laps.ToDictionary(lap => lap, lap => new List<StoredSample>(counts[lap]));
-        await ReadSamplesAsync(snapshot.GetDbTransaction(), sessionId, laps, channels, samples, ct).ConfigureAwait(false);
+        await ReadSamplesAsync(snapshot.GetDbTransaction(), recordingId, laps, channels, samples, ct).ConfigureAwait(false);
         await snapshot.CommitAsync(ct).ConfigureAwait(false);
 
         return new LapsRead([.. laps.Select(lap => new LapSamples(lap, samples[lap]))]);
@@ -63,7 +63,7 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
 
     private static async Task ReadSamplesAsync(
         DbTransaction transaction,
-        Guid sessionId,
+        Guid recordingId,
         int[] laps,
         IReadOnlyList<string> channels,
         Dictionary<int, List<StoredSample>> samples,
@@ -80,7 +80,7 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
             WHERE session_id = @session_id AND lap_number = ANY(@lap_numbers)
             ORDER BY lap_number, sequence_number
             """;
-        command.Parameters.Add(Parameter(command, "session_id", sessionId));
+        command.Parameters.Add(Parameter(command, "session_id", recordingId));
         command.Parameters.Add(Parameter(command, "lap_numbers", laps));
 
         const int FirstChannel = 3;
@@ -102,7 +102,7 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
     }
 
     public async Task<SessionTrend> ReadTrendAsync(
-        Guid sessionId,
+        Guid recordingId,
         IReadOnlyList<string> channels,
         IReadOnlyList<string> highest,
         int steps,
@@ -137,7 +137,7 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
             JOIN telemetry_samples AS sample ON sample.session_id = @session_id AND sample.sequence_number = step.last
             ORDER BY step.last
             """;
-        command.Parameters.Add(Parameter(command, "session_id", sessionId));
+        command.Parameters.Add(Parameter(command, "session_id", recordingId));
         command.Parameters.Add(Parameter(command, "steps", steps));
 
         List<int> laps = [];
@@ -168,10 +168,10 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
         return parameter;
     }
 
-    public async Task<IReadOnlyList<int>> ListSampledLapNumbersAsync(Guid sessionId, CancellationToken ct = default) =>
+    public async Task<IReadOnlyList<int>> ListSampledLapNumbersAsync(Guid recordingId, CancellationToken ct = default) =>
         await db.TelemetrySamples
             .AsNoTracking()
-            .Where(t => t.SessionId == sessionId)
+            .Where(t => t.RecordingId == recordingId)
             .Select(t => t.LapNumber)
             .Distinct()
             .OrderBy(n => n)

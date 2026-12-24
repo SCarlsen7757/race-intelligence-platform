@@ -22,7 +22,7 @@ public sealed class SessionContractMapperTests
 
         var info = SessionContractMapper.ToSessionInfo(request);
 
-        info.SessionId.ShouldBe(request.SessionId);
+        info.RecordingId.ShouldBe(request.RecordingId);
         info.GameVersion.Game.Key.ShouldBe(request.GameVersion.GameKey);
         info.GameVersion.ConnectorVersion.ShouldBe(request.GameVersion.ConnectorVersion);
         info.Capabilities.ShouldBe(SimCapabilities.TyreWear | SimCapabilities.TyrePressure);
@@ -42,8 +42,8 @@ public sealed class SessionContractMapperTests
 
         SessionContractMapper.ToSessionInfo(session with { Details = details }).Details.ShouldBe(details);
         SessionContractMapper.ToSessionInfo(session with { Details = null }).Details.ShouldBeNull();
-        SessionContractMapper.ToLapInfo(session.SessionId, lap).Details.ShouldBe(details);
-        SessionContractMapper.ToLapInfo(session.SessionId, lap with { Details = null }).Details.ShouldBeNull();
+        SessionContractMapper.ToLapInfo(session.RecordingId, lap).Details.ShouldBe(details);
+        SessionContractMapper.ToLapInfo(session.RecordingId, lap with { Details = null }).Details.ShouldBeNull();
     }
 
     [Theory]
@@ -57,11 +57,11 @@ public sealed class SessionContractMapperTests
     public void ToLapInfo_never_accepts_a_quality_score_from_the_wire()
     {
         var request = new LapCompletedRequest(SchemaVersion.Current, LapNumber: 3, LapTime: TimeSpan.FromMinutes(1.5), IsValid: true, Details: null);
-        var sessionId = Guid.CreateVersion7();
+        var recordingId = Guid.CreateVersion7();
 
-        var lap = SessionContractMapper.ToLapInfo(sessionId, request);
+        var lap = SessionContractMapper.ToLapInfo(recordingId, request);
 
-        lap.SessionId.ShouldBe(sessionId);
+        lap.RecordingId.ShouldBe(recordingId);
         lap.LapNumber.ShouldBe(3);
         lap.LapTime.ShouldBe(TimeSpan.FromMinutes(1.5));
         lap.IsValid.ShouldBeTrue();

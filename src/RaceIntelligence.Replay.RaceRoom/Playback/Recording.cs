@@ -44,11 +44,11 @@ internal sealed class Recording
         _samples = samples;
         _timing = timing;
         _entries = recorded.Entries.ToDictionary(entry => entry.EntryNumber);
-        _ownCar = new OwnCar(session.SessionId, own?.DisplayName ?? name, slot, recorded.Laps);
+        _ownCar = new OwnCar(session.RecordingId, own?.DisplayName ?? name, slot, recorded.Laps);
         _extraLap = RaceRoomDetails.FromJson<RaceRoomSessionDetails>(session.Details)?.SessionLengthFormat == 2;
         Session = new SessionInfo
         {
-            SessionId = session.SessionId,
+            RecordingId = session.RecordingId,
             GameVersion = new GameVersionIdentity
             {
                 Game = RaceRoomGame.Identity,
@@ -106,7 +106,7 @@ internal sealed class Recording
 
     public SessionStandings? StandingsAt(DateTimeOffset time) =>
         _timing.Current is { } snapshot && time - snapshot.CapturedAtUtc <= TimingLasts
-            ? StoredTiming.At(_recorded.Session.SessionId, _entries, snapshot, _timing.Next, time)
+            ? StoredTiming.At(_recorded.Session.RecordingId, _entries, snapshot, _timing.Next, time)
             : _ownCar.At(time);
 
     private List<OperatingWindow> WindowsFor(RaceRoomTelemetrySample sample) =>

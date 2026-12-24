@@ -50,14 +50,14 @@ public class IngestClientTests
     {
         var handler = new FakeHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
         var client = CreateClient(handler, out var httpClient);
-        var sessionId = Guid.NewGuid();
+        var recordingId = Guid.NewGuid();
         var request = new SessionUpdateRequest(SchemaVersion.Current, DateTimeOffset.UtcNow);
 
-        await client.UpdateSessionAsync(sessionId, request, TestContext.Current.CancellationToken);
+        await client.UpdateSessionAsync(recordingId, request, TestContext.Current.CancellationToken);
 
         var sent = handler.Requests.ShouldHaveSingleItem();
         sent.Method.ShouldBe(HttpMethod.Patch);
-        sent.RequestUri!.AbsolutePath.ShouldBe($"/api/v1/sessions/{sessionId}");
+        sent.RequestUri!.AbsolutePath.ShouldBe($"/api/v1/sessions/{recordingId}");
         sent.Headers.GetValues("X-Api-Key").ShouldHaveSingleItem().ShouldBe(ApiKey);
 
         httpClient.Dispose();
@@ -68,14 +68,14 @@ public class IngestClientTests
     {
         var handler = new FakeHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
         var client = CreateClient(handler, out var httpClient);
-        var sessionId = Guid.NewGuid();
+        var recordingId = Guid.NewGuid();
         var request = new LapCompletedRequest(SchemaVersion.Current, 1, TimeSpan.FromMinutes(2), true, Details: null);
 
-        await client.RecordLapAsync(sessionId, request, TestContext.Current.CancellationToken);
+        await client.RecordLapAsync(recordingId, request, TestContext.Current.CancellationToken);
 
         var sent = handler.Requests.ShouldHaveSingleItem();
         sent.Method.ShouldBe(HttpMethod.Post);
-        sent.RequestUri!.AbsolutePath.ShouldBe($"/api/v1/sessions/{sessionId}/laps");
+        sent.RequestUri!.AbsolutePath.ShouldBe($"/api/v1/sessions/{recordingId}/laps");
         sent.Headers.GetValues("X-Api-Key").ShouldHaveSingleItem().ShouldBe(ApiKey);
 
         httpClient.Dispose();
@@ -90,15 +90,15 @@ public class IngestClientTests
             Content = JsonContent.Create(expectedResponse),
         });
         var client = CreateClient(handler, out var httpClient);
-        var sessionId = Guid.NewGuid();
-        var sample = FakeSample.Create(sessionId, 0);
-        var batch = new TelemetryBatchRequest<FakeSample>(SchemaVersion.Current, sessionId, [sample]);
+        var recordingId = Guid.NewGuid();
+        var sample = FakeSample.Create(recordingId, 0);
+        var batch = new TelemetryBatchRequest<FakeSample>(SchemaVersion.Current, recordingId, [sample]);
 
-        var response = await client.UploadTelemetryBatchAsync(sessionId, batch, TestContext.Current.CancellationToken);
+        var response = await client.UploadTelemetryBatchAsync(recordingId, batch, TestContext.Current.CancellationToken);
 
         var sent = handler.Requests.ShouldHaveSingleItem();
         sent.Method.ShouldBe(HttpMethod.Post);
-        sent.RequestUri!.AbsolutePath.ShouldBe($"/api/v1/sessions/{sessionId}/telemetry:batch");
+        sent.RequestUri!.AbsolutePath.ShouldBe($"/api/v1/sessions/{recordingId}/telemetry:batch");
         sent.Headers.GetValues("X-Api-Key").ShouldHaveSingleItem().ShouldBe(ApiKey);
         sent.Content!.Headers.ContentType!.MediaType.ShouldBe("application/x-msgpack");
         sent.Content.Headers.ContentEncoding.ShouldBe(["br"]);

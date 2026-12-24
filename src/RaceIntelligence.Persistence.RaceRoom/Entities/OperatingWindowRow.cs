@@ -33,7 +33,7 @@ public sealed class OperatingWindowRow
     /// </summary>
     public long Id { get; init; }
 
-    public Guid SessionId { get; init; }
+    public Guid RecordingId { get; init; }
 
     /// <summary>FL, FR, RL, RR as 0-3 — the platform's corner order, stored as the ordinal.</summary>
     public short Corner { get; init; }

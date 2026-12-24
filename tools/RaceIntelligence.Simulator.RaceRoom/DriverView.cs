@@ -17,14 +17,14 @@ internal sealed class DriverView
     private int _laps;
     private double _sampledAt = -1;
 
-    public DriverView(SimulationOptions simulation, Race of, int slot, Guid sessionId, DateTimeOffset start)
+    public DriverView(SimulationOptions simulation, Race of, int slot, Guid recordingId, DateTimeOffset start)
     {
         _options = simulation;
         _race = of;
         _me = of.Cars[slot];
         _telemetry = new CarTelemetry(of, _me);
         _times = new SampleTimes(of.Draw, slot);
-        Session = Describe(of, _me, sessionId, start, simulation.Server);
+        Session = Describe(of, _me, recordingId, start, simulation.Server);
     }
 
     public static GameVersionIdentity Version { get; } = new()
@@ -65,7 +65,7 @@ internal sealed class DriverView
         var windows = _windowsReported ? null : _telemetry.Windows;
         _windowsReported = true;
         return new RaceRoomReading(_telemetry.ToSample(
-            Session.SessionId, Session.StartedAtUtc + TimeSpan.FromSeconds(time), _options.Clock + time, Math.Max(0, _race.Time - time)), windows)
+            Session.RecordingId, Session.StartedAtUtc + TimeSpan.FromSeconds(time), _options.Clock + time, Math.Max(0, _race.Time - time)), windows)
         {
             Clock = new SessionClock((float)_race.SecondsLeft, ExtraLap: false),
         };
@@ -86,9 +86,9 @@ internal sealed class DriverView
         return Lap();
     }
 
-    private static SessionInfo Describe(Race race, RaceCar me, Guid sessionId, DateTimeOffset start, int server) => new()
+    private static SessionInfo Describe(Race race, RaceCar me, Guid recordingId, DateTimeOffset start, int server) => new()
     {
-        SessionId = sessionId,
+        RecordingId = recordingId,
         GameVersion = Version,
         Capabilities = RaceRoomGame.Capabilities,
         TrackName = me.Circuit.TrackName,
@@ -121,7 +121,7 @@ internal sealed class DriverView
 
     private LapInfo Lap() => new()
     {
-        SessionId = Session.SessionId,
+        RecordingId = Session.RecordingId,
         LapNumber = _me.CompletedLaps,
         LapTime = _me.PreviousLap,
         IsValid = _me.PreviousLapCounts,
@@ -134,7 +134,7 @@ internal sealed class DriverView
         var yellow = _race.Yellow;
         return new SessionStandings
         {
-            SessionId = Session.SessionId,
+            RecordingId = Session.RecordingId,
             CapturedAtUtc = Now,
             SimulationTime = _options.Clock + _race.Time,
             SecondsRemaining = _race.SecondsLeft,

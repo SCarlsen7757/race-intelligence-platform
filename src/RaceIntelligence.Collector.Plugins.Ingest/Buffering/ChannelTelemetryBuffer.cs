@@ -75,11 +75,11 @@ public sealed class ChannelTelemetryBuffer<TSample> : ITelemetryBuffer<TSample>
         // Count each failed write, but warn only once for that session until it gets through.
         if (item is SessionInfo session)
         {
-            if (_blockedRegistration != session.SessionId)
+            if (_blockedRegistration != session.RecordingId)
             {
-                _blockedRegistration = session.SessionId;
-                _logger.LogWarning("Archive queue full or closed. Registration for {SessionId} is pending. Dependent events will be dropped until it is queued.",
-                    session.SessionId);
+                _blockedRegistration = session.RecordingId;
+                _logger.LogWarning("Archive queue full or closed. Registration for {RecordingId} is pending. Dependent events will be dropped until it is queued.",
+                    session.RecordingId);
             }
         }
         else if (control || dropped == 1 || dropped % 100 == 0)

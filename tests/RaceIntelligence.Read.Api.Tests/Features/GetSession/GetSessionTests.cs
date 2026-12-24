@@ -19,7 +19,7 @@ public sealed class GetSessionTests(ReadAppFixture fixture)
         var session = await fixture.ReadClient.GetFromJsonAsync<SessionSummaryResponse>($"/api/v1/sessions/{id}");
 
         session.ShouldNotBeNull();
-        session.SessionId.ShouldBe(id);
+        session.RecordingId.ShouldBe(id);
         session.TrackName.ShouldBe("Suzuka");
         session.LayoutName.ShouldBe("Grand Prix");
         session.LayoutId.ShouldNotBeNull();

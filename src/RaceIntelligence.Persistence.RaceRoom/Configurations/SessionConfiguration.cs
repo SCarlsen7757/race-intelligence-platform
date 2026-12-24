@@ -74,7 +74,7 @@ public sealed class SessionConfiguration : IEntityTypeConfiguration<Session>
 
         builder.HasMany(s => s.Laps)
             .WithOne(l => l.Session)
-            .HasForeignKey(l => l.SessionId)
+            .HasForeignKey(l => l.RecordingId)
             .OnDelete(DeleteBehavior.Restrict);
 
         // The telemetry foreign key is declared from the sample's own side: the sample is RaceRoom's

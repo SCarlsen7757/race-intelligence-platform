@@ -11,7 +11,7 @@ namespace RaceIntelligence.Core.Sessions;
 public sealed record SessionStandings
 {
     /// <summary>The session these standings belong to.</summary>
-    public required Guid SessionId { get; init; }
+    public required Guid RecordingId { get; init; }
 
     /// <summary>UTC time the snapshot was taken, as observed by the connector.</summary>
     public required DateTimeOffset CapturedAtUtc { get; init; }

@@ -3,7 +3,7 @@ using RaceIntelligence.Core.Sessions;
 namespace RaceIntelligence.Core.Storage;
 
 /// <summary>A timestamp alone is an exclusive filter. A page cursor also breaks ties by id.</summary>
-public readonly record struct SessionCursor(DateTimeOffset StartedAt, Guid? SessionId);
+public readonly record struct SessionCursor(DateTimeOffset StartedAt, Guid? RecordingId);
 
 public interface ISessionReader
 {
@@ -16,5 +16,5 @@ public interface ISessionReader
     Task<bool> ExistsAsync(Guid id, CancellationToken ct);
 
     /// <summary>Every lap of one session, in lap order.</summary>
-    Task<IReadOnlyList<LapInfo>> ListLapsAsync(Guid sessionId, CancellationToken ct);
+    Task<IReadOnlyList<LapInfo>> ListLapsAsync(Guid recordingId, CancellationToken ct);
 }

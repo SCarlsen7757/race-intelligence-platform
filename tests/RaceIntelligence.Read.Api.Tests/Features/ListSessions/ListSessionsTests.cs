@@ -24,7 +24,7 @@ public sealed class ListSessionsTests(ReadAppFixture fixture)
 
         page.ShouldNotBeNull();
 
-        var ids = page.Sessions.Select(s => s.SessionId).ToList();
+        var ids = page.Sessions.Select(s => s.RecordingId).ToList();
         ids.ShouldContain(older);
         ids.ShouldContain(newer);
 
@@ -49,7 +49,7 @@ public sealed class ListSessionsTests(ReadAppFixture fixture)
             $"/api/v1/sessions?before={Uri.EscapeDataString(anchor.AddHours(-2).ToString("O"))}&limit=200");
 
         page.ShouldNotBeNull();
-        page.Sessions.Select(s => s.SessionId).ShouldNotContain(first);
+        page.Sessions.Select(s => s.RecordingId).ShouldNotContain(first);
     }
 
     [Fact]
@@ -68,14 +68,14 @@ public sealed class ListSessionsTests(ReadAppFixture fixture)
         first.ShouldNotBeNull();
         var last = first.Sessions.ShouldHaveSingleItem();
         first.NextBefore.ShouldBe(started);
-        first.NextBeforeId.ShouldBe(last.SessionId);
+        first.NextBeforeId.ShouldBe(last.RecordingId);
 
         var before = Uri.EscapeDataString(first.NextBefore.GetValueOrDefault().ToString("O"));
         var second = await fixture.ReadClient.GetFromJsonAsync<SessionPageResponse>(
             $"/api/v1/sessions?limit=1&before={before}&beforeId={first.NextBeforeId}");
         second.ShouldNotBeNull();
         var next = second.Sessions.ShouldHaveSingleItem();
-        new[] { last.SessionId, next.SessionId }.ShouldBe([left, right], ignoreOrder: true);
+        new[] { last.RecordingId, next.RecordingId }.ShouldBe([left, right], ignoreOrder: true);
         second.NextBefore.ShouldBeNull();
         second.NextBeforeId.ShouldBeNull();
     }
@@ -87,10 +87,10 @@ public sealed class ListSessionsTests(ReadAppFixture fixture)
 
         var here = await new Seed(fixture).SessionAsync();
         var all = await fixture.ReadClient.GetFromJsonAsync<SessionPageResponse>("/api/v1/sessions?limit=200");
-        var layout = all.ShouldNotBeNull().Sessions.Single(s => s.SessionId == here).LayoutId.ShouldNotBeNull();
+        var layout = all.ShouldNotBeNull().Sessions.Single(s => s.RecordingId == here).LayoutId.ShouldNotBeNull();
 
         var same = await fixture.ReadClient.GetFromJsonAsync<SessionPageResponse>($"/api/v1/sessions?limit=200&layoutId={layout}");
-        same.ShouldNotBeNull().Sessions.Select(s => s.SessionId).ShouldContain(here);
+        same.ShouldNotBeNull().Sessions.Select(s => s.RecordingId).ShouldContain(here);
         same.Sessions.ShouldAllBe(s => s.LayoutId == layout);
 
         var other = await fixture.ReadClient.GetFromJsonAsync<SessionPageResponse>($"/api/v1/sessions?layoutId={Guid.CreateVersion7()}");

@@ -15,7 +15,7 @@ public static class SessionContractMapper
     /// </summary>
     public static CoreSessions.SessionInfo ToSessionInfo(SessionCreateRequest request) => new()
     {
-        SessionId = request.SessionId,
+        RecordingId = request.RecordingId,
         GameVersion = GameVersionContractMapper.ToCore(request.GameVersion),
         Capabilities = (Core.Capabilities.SimCapabilities)request.Capabilities,
         TrackName = request.TrackName,
@@ -35,11 +35,11 @@ public static class SessionContractMapper
     };
 
     /// <summary>Converts a lap-completed request into its canonical <see cref="CoreSessions.LapInfo"/> form.</summary>
-    /// <param name="sessionId">The session the lap belongs to (from the route, not the body).</param>
+    /// <param name="recordingId">The session the lap belongs to (from the route, not the body).</param>
     /// <param name="request">The lap-completed request body.</param>
-    public static CoreSessions.LapInfo ToLapInfo(Guid sessionId, LapCompletedRequest request) => new()
+    public static CoreSessions.LapInfo ToLapInfo(Guid recordingId, LapCompletedRequest request) => new()
     {
-        SessionId = sessionId,
+        RecordingId = recordingId,
         LapNumber = request.LapNumber,
         LapTime = request.LapTime,
         // QualityScore is deliberately never accepted from the wire: it is computed later by the

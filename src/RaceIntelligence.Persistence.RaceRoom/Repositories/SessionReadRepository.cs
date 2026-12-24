@@ -27,7 +27,7 @@ public sealed class SessionReadRepository(RaceRoomDbContext db) : ISessionReader
 
         if (before is { } cursor)
         {
-            query = cursor.SessionId is { } id
+            query = cursor.RecordingId is { } id
                 ? query.Where(s => s.StartedAt < cursor.StartedAt ||
                     (s.StartedAt == cursor.StartedAt && s.Id.CompareTo(id) < 0))
                 : query.Where(s => s.StartedAt < cursor.StartedAt);
@@ -64,11 +64,11 @@ public sealed class SessionReadRepository(RaceRoomDbContext db) : ISessionReader
     /// of an endurance stint — and the row is a handful of numbers. Paging it would be machinery for
     /// a size it does not reach.
     /// </remarks>
-    public async Task<IReadOnlyList<LapInfo>> ListLapsAsync(Guid sessionId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<LapInfo>> ListLapsAsync(Guid recordingId, CancellationToken ct = default)
     {
         var rows = await db.Laps
             .AsNoTracking()
-            .Where(l => l.SessionId == sessionId)
+            .Where(l => l.RecordingId == recordingId)
             .OrderBy(l => l.LapNumber)
             .Select(l => new { Lap = l, FuelUsed = EF.Property<float?>(l, LapConfiguration.FuelUsed) })
             .ToListAsync(ct)
@@ -78,7 +78,7 @@ public sealed class SessionReadRepository(RaceRoomDbContext db) : ISessionReader
         [
             .. rows.Select(row => new LapInfo
             {
-                SessionId = row.Lap.SessionId,
+                RecordingId = row.Lap.RecordingId,
                 LapNumber = row.Lap.LapNumber,
                 LapTime = row.Lap.LapTime,
                 QualityScore = row.Lap.QualityScore,
@@ -90,7 +90,7 @@ public sealed class SessionReadRepository(RaceRoomDbContext db) : ISessionReader
 
     private Expression<Func<Session, StoredSession>> Projection() => s => new StoredSession
     {
-        SessionId = s.Id,
+        RecordingId = s.Id,
         StartedAtUtc = s.StartedAt,
         EndedAtUtc = s.EndedAt,
         DriverName = s.Driver == null ? null : s.Driver.DisplayName,
@@ -108,6 +108,6 @@ public sealed class SessionReadRepository(RaceRoomDbContext db) : ISessionReader
         DriverMismatch = s.DriverMismatch,
         LapCount = s.Laps.Count,
         BestLapTime = s.Laps.Where(l => l.IsValid).Min(l => l.LapTime),
-        SampleCount = db.TelemetrySamples.Count(t => t.SessionId == s.Id),
+        SampleCount = db.TelemetrySamples.Count(t => t.RecordingId == s.Id),
     };
 }

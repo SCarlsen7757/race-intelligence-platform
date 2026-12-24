@@ -15,7 +15,7 @@ namespace RaceIntelligence.Read.Api.Shared;
 /// it belongs to the sim-aware translator (ADR 0002) and not to a read endpoint.
 /// </para>
 /// </remarks>
-/// <param name="SessionId">The session's id, and the key for every other read.</param>
+/// <param name="RecordingId">The session's id, and the key for every other read.</param>
 /// <param name="StartedAtUtc">When the session began.</param>
 /// <param name="EndedAtUtc">When it ended, or <see langword="null"/> if it never recorded an end.</param>
 /// <param name="DriverName">The driver's current display name, if the session has a driver.</param>
@@ -32,7 +32,7 @@ namespace RaceIntelligence.Read.Api.Shared;
 /// <param name="BestLapMs">The fastest valid lap, if any valid lap has a time.</param>
 /// <param name="SampleCount">How many telemetry samples were recorded. Zero means there is nothing to chart.</param>
 public sealed record SessionSummaryResponse(
-    Guid SessionId,
+    Guid RecordingId,
     DateTimeOffset StartedAtUtc,
     DateTimeOffset? EndedAtUtc,
     string? DriverName,
@@ -53,7 +53,7 @@ internal static class SessionMapping
 {
     /// <summary>One session summary.</summary>
     public static SessionSummaryResponse ToResponse(this StoredSession session) => new(
-        session.SessionId,
+        session.RecordingId,
         session.StartedAtUtc,
         session.EndedAtUtc,
         session.DriverName,

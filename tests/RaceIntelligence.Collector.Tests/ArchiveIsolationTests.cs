@@ -55,12 +55,12 @@ public sealed class ArchiveIsolationTests
             new SessionStarted { Session = session, OccurredAtUtc = now },
             new LapCompleted
             {
-                Lap = new LapInfo { SessionId = session.SessionId, LapNumber = 1 },
+                Lap = new LapInfo { RecordingId = session.RecordingId, LapNumber = 1 },
                 OccurredAtUtc = now,
             },
             new TelemetrySampleReceived<FakeSample>
             {
-                Sample = FakeSample.Create(session.SessionId, 42),
+                Sample = FakeSample.Create(session.RecordingId, 42),
                 OccurredAtUtc = now,
             },
         ]);

@@ -11,9 +11,9 @@ namespace RaceIntelligence.Live.RaceRoom.Tests.Support;
 /// </remarks>
 public static class TelemetrySampleFactory
 {
-    public static RaceRoomTelemetrySample Create(Guid sessionId, long sequenceNumber = 0, DateTimeOffset? timestamp = null) => new()
+    public static RaceRoomTelemetrySample Create(Guid recordingId, long sequenceNumber = 0, DateTimeOffset? timestamp = null) => new()
     {
-        SessionId = sessionId,
+        RecordingId = recordingId,
         SequenceNumber = sequenceNumber,
         Timestamp = timestamp ?? DateTimeOffset.UtcNow,
         SimulationTime = sequenceNumber,

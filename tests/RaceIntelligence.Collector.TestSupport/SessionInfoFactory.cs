@@ -8,9 +8,9 @@ namespace RaceIntelligence.Collector.TestSupport;
 /// <summary>Builds minimal-but-valid <see cref="SessionInfo"/> instances for tests.</summary>
 public static class SessionInfoFactory
 {
-    public static SessionInfo Create(Guid? sessionId = null, DateTimeOffset? startedAtUtc = null) => new()
+    public static SessionInfo Create(Guid? recordingId = null, DateTimeOffset? startedAtUtc = null) => new()
     {
-        SessionId = sessionId ?? Guid.NewGuid(),
+        RecordingId = recordingId ?? Guid.NewGuid(),
         GameVersion = new GameVersionIdentity
         {
             Game = new GameIdentity("fake", "Fake Simulator"),

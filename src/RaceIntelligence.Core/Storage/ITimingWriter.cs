@@ -7,7 +7,7 @@ public interface ITimingWriter
     /// <param name="entries">Everyone the cars in <paramref name="snapshots"/> name.</param>
     /// <returns>How many of the snapshots were new.</returns>
     Task<int> WriteAsync(
-        Guid sessionId,
+        Guid recordingId,
         IReadOnlyList<TimingEntry> entries,
         IReadOnlyList<TimingSnapshot> snapshots,
         CancellationToken ct);

@@ -29,7 +29,7 @@ internal sealed class Seed(ReadAppFixture fixture)
 
         var request = new SessionCreateRequest(
             SchemaVersion: RaceIntelligence.Ingest.Contracts.SchemaVersion.Current,
-            SessionId: id,
+            RecordingId: id,
             // Unique per session so tests never contend on one game_versions row.
             GameVersion: new GameVersionDto(GameKey, "RaceRoom Racing Experience", "1.2.3", 1, 0, $"test-{Guid.NewGuid():N}"),
             Capabilities: 0,
@@ -59,7 +59,7 @@ internal sealed class Seed(ReadAppFixture fixture)
     /// is what the JSON-shape tests are about.
     /// </remarks>
     public async Task LapAsync(
-        Guid sessionId,
+        Guid recordingId,
         int lapNumber,
         TimeSpan? lapTime = null,
         bool isValid = true,
@@ -72,7 +72,7 @@ internal sealed class Seed(ReadAppFixture fixture)
             IsValid: isValid,
             Details: RaceRoomDetails.ToJson(new RaceRoomLapDetails(FuelUsed)));
 
-        var response = await PostJsonAsync($"/api/v1/sessions/{sessionId}/laps", request);
+        var response = await PostJsonAsync($"/api/v1/sessions/{recordingId}/laps", request);
         response.EnsureSuccessStatusCode();
     }
 
@@ -80,7 +80,7 @@ internal sealed class Seed(ReadAppFixture fixture)
     /// Uploads <paramref name="count"/> telemetry samples for one lap, with values that vary by
     /// sequence number so a test can tell one sample from another.
     /// </summary>
-    public async Task TelemetryAsync(Guid sessionId, int lapNumber, int count, long startSequence = 0,
+    public async Task TelemetryAsync(Guid recordingId, int lapNumber, int count, long startSequence = 0,
         IReadOnlyList<OperatingWindow>? windows = null, bool hasPositions = false)
     {
         var anchor = DateTimeOffset.UtcNow;
@@ -89,7 +89,7 @@ internal sealed class Seed(ReadAppFixture fixture)
         for (int i = 0; i < count; i++)
         {
             long sequence = startSequence + i;
-            var sample = Sample(sessionId, sequence, lapNumber, anchor.AddMilliseconds(sequence * 20));
+            var sample = Sample(recordingId, sequence, lapNumber, anchor.AddMilliseconds(sequence * 20));
             samples.Add(new RaceRoomReading(
                 hasPositions
                     ? sample with { WorldPositionX = sequence, WorldPositionZ = sequence, TrackPositionFraction = (i + 0.5f) / count }
@@ -99,17 +99,17 @@ internal sealed class Seed(ReadAppFixture fixture)
 
         var batch = new TelemetryBatchRequest<RaceRoomReading>(
             RaceIntelligence.Ingest.Contracts.SchemaVersion.Current,
-            sessionId,
+            recordingId,
             samples);
 
-        await PostBatchAsync($"/api/v1/sessions/{sessionId}/telemetry:batch", batch);
+        await PostBatchAsync($"/api/v1/sessions/{recordingId}/telemetry:batch", batch);
     }
 
     /// <summary>Uploads the timing of a session, as a collector does.</summary>
-    public async Task TimingAsync(Guid sessionId, IReadOnlyList<TimingEntry> entries, IReadOnlyList<TimingSnapshot> snapshots) =>
+    public async Task TimingAsync(Guid recordingId, IReadOnlyList<TimingEntry> entries, IReadOnlyList<TimingSnapshot> snapshots) =>
         await PostBatchAsync(
-            $"/api/v1/sessions/{sessionId}/timing:batch",
-            new TimingBatchRequest(RaceIntelligence.Ingest.Contracts.SchemaVersion.Current, sessionId, entries, snapshots));
+            $"/api/v1/sessions/{recordingId}/timing:batch",
+            new TimingBatchRequest(RaceIntelligence.Ingest.Contracts.SchemaVersion.Current, recordingId, entries, snapshots));
 
     private async Task PostBatchAsync<T>(string path, T batch)
     {
@@ -135,9 +135,9 @@ internal sealed class Seed(ReadAppFixture fixture)
 
     public static float CamberFor(long sequence) => -0.06f + (sequence % 120) * 0.001f;
 
-    private static RaceRoomTelemetrySample Sample(Guid sessionId, long sequence, int lapNumber, DateTimeOffset timestamp) => new()
+    private static RaceRoomTelemetrySample Sample(Guid recordingId, long sequence, int lapNumber, DateTimeOffset timestamp) => new()
     {
-        SessionId = sessionId,
+        RecordingId = recordingId,
         SequenceNumber = sequence,
         Timestamp = timestamp,
         SimulationTime = sequence * 0.1,

@@ -49,7 +49,7 @@ public sealed class SessionWriter(TelemetryDbContext db)
             return outOfRange;
         }
 
-        if (await FindUploaderAsync(session.SessionId, ct).ConfigureAwait(false) is { } earlier)
+        if (await FindUploaderAsync(session.RecordingId, ct).ConfigureAwait(false) is { } earlier)
         {
             return AlreadyStored(earlier, uploader);
         }
@@ -84,7 +84,7 @@ public sealed class SessionWriter(TelemetryDbContext db)
             // Another create for the same session id was first. Usually it is the same one, sent
             // twice, but the id could also be somebody else's.
             await transaction.RollbackAsync(ct).ConfigureAwait(false);
-            if (await FindUploaderAsync(session.SessionId, ct).ConfigureAwait(false) is { } winner)
+            if (await FindUploaderAsync(session.RecordingId, ct).ConfigureAwait(false) is { } winner)
             {
                 return AlreadyStored(winner, uploader);
             }
@@ -94,9 +94,9 @@ public sealed class SessionWriter(TelemetryDbContext db)
     }
 
     /// <inheritdoc cref="ISessionWriter.FindUploaderAsync"/>
-    public Task<Guid?> FindUploaderAsync(Guid sessionId, CancellationToken ct) =>
+    public Task<Guid?> FindUploaderAsync(Guid recordingId, CancellationToken ct) =>
         db.Sessions.AsNoTracking()
-            .Where(s => s.Id == sessionId)
+            .Where(s => s.Id == recordingId)
             .Select(s => (Guid?)s.UploaderId)
             .FirstOrDefaultAsync(ct);
 
@@ -104,11 +104,11 @@ public sealed class SessionWriter(TelemetryDbContext db)
         storedBy == uploader.PersonId ? new SessionAlreadyExists() : new SessionOfAnotherUploader();
 
     /// <inheritdoc cref="ISessionWriter.UpdateAsync"/>
-    public async Task<bool> UpdateAsync(Guid sessionId, SessionUpdate update, CancellationToken ct)
+    public async Task<bool> UpdateAsync(Guid recordingId, SessionUpdate update, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(update);
 
-        var session = await db.Sessions.FirstOrDefaultAsync(s => s.Id == sessionId, ct).ConfigureAwait(false);
+        var session = await db.Sessions.FirstOrDefaultAsync(s => s.Id == recordingId, ct).ConfigureAwait(false);
         if (session is null)
         {
             return false;

@@ -9,11 +9,11 @@ namespace RaceIntelligence.Collector.TestSupport;
 /// </summary>
 [MessagePackObject]
 public sealed record FakeSample(
-    [property: Key(0)] Guid SessionId,
+    [property: Key(0)] Guid RecordingId,
     [property: Key(1)] long SequenceNumber,
     [property: Key(2)] DateTimeOffset Timestamp,
     [property: Key(3)] double HeadingDegrees = 0) : ITelemetrySample
 {
-    public static FakeSample Create(Guid sessionId, long sequenceNumber = 0) =>
-        new(sessionId, sequenceNumber, DateTimeOffset.UtcNow, HeadingDegrees: 90.5);
+    public static FakeSample Create(Guid recordingId, long sequenceNumber = 0) =>
+        new(recordingId, sequenceNumber, DateTimeOffset.UtcNow, HeadingDegrees: 90.5);
 }

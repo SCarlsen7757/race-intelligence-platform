@@ -17,7 +17,7 @@ public sealed class SessionOwnershipTests(AspireAppFixture fixture)
         var session = DtoFactory.SessionCreateRequest();
         using var created = await fixture.PostAsync("/api/v1/sessions", session);
         created.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var path = $"/api/v1/sessions/{session.SessionId}";
+        var path = $"/api/v1/sessions/{session.RecordingId}";
 
         (await StatusAsync(HttpMethod.Post, "/api/v1/sessions", session)).ShouldBe(HttpStatusCode.Forbidden);
         (await StatusAsync(HttpMethod.Patch, path, new SessionUpdateRequest(SchemaVersion.Current, DateTimeOffset.UtcNow)))
@@ -29,7 +29,7 @@ public sealed class SessionOwnershipTests(AspireAppFixture fixture)
         await using var db = await fixture.OpenDatabaseAsync();
         (await IngestTestRequests.CountAsync(db,
             "SELECT count(*) FROM sessions s WHERE id = @id AND ended_at IS NULL AND NOT EXISTS (SELECT 1 FROM laps WHERE session_id = s.id)",
-            ("id", session.SessionId))).ShouldBe(1);
+            ("id", session.RecordingId))).ShouldBe(1);
 
         async Task<HttpStatusCode> StatusAsync<T>(HttpMethod method, string url, T body)
         {
@@ -66,6 +66,6 @@ public sealed class SessionOwnershipTests(AspireAppFixture fixture)
         await using var db = await fixture.OpenDatabaseAsync();
         (await IngestTestRequests.CountAsync(db,
             "SELECT count(*) FROM sessions WHERE id = @id AND driver_mismatch = @marked",
-            ("id", session.SessionId), ("marked", marked))).ShouldBe(1);
+            ("id", session.RecordingId), ("marked", marked))).ShouldBe(1);
     }
 }

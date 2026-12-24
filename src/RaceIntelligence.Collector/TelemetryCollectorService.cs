@@ -43,7 +43,7 @@ public sealed class TelemetryCollectorService<TSample>(
     private readonly ISampleObserver<TSample>[] _sampleObservers = [.. sampleObservers];
     private readonly IStandingsObserver[] _standingsObservers = [.. standingsObservers];
 
-    private Guid? _currentSessionId;
+    private Guid? _currentRecordingId;
 
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -101,11 +101,11 @@ public sealed class TelemetryCollectorService<TSample>(
 
     private Task HandleSessionStartedAsync(SessionStarted started, CancellationToken cancellationToken)
     {
-        _currentSessionId = started.Session.SessionId;
+        _currentRecordingId = started.Session.RecordingId;
 
         logger.LogInformation(
-            "Session {SessionId} started ({SessionType} at {Track}/{Layout}).",
-            started.Session.SessionId, started.Session.SessionTypeName ?? $"type {(int)started.Session.SessionType}", started.Session.TrackName, started.Session.LayoutName);
+            "Session {RecordingId} started ({SessionType} at {Track}/{Layout}).",
+            started.Session.RecordingId, started.Session.SessionTypeName ?? $"type {(int)started.Session.SessionType}", started.Session.TrackName, started.Session.LayoutName);
 
         return DispatchSessionAsync(
             observer => observer.OnSessionStartedAsync(started.Session, cancellationToken),
@@ -114,15 +114,15 @@ public sealed class TelemetryCollectorService<TSample>(
 
     private Task HandleSessionEndedAsync(SessionEnded sessionEnded, CancellationToken cancellationToken)
     {
-        if (_currentSessionId == sessionEnded.SessionId)
+        if (_currentRecordingId == sessionEnded.RecordingId)
         {
-            _currentSessionId = null;
+            _currentRecordingId = null;
         }
 
-        logger.LogInformation("Session {SessionId} ended.", sessionEnded.SessionId);
+        logger.LogInformation("Session {RecordingId} ended.", sessionEnded.RecordingId);
 
         return DispatchSessionAsync(
-            observer => observer.OnSessionEndedAsync(sessionEnded.SessionId, sessionEnded.OccurredAtUtc, cancellationToken),
+            observer => observer.OnSessionEndedAsync(sessionEnded.RecordingId, sessionEnded.OccurredAtUtc, cancellationToken),
             nameof(ISessionObserver.OnSessionEndedAsync));
     }
 
@@ -130,11 +130,11 @@ public sealed class TelemetryCollectorService<TSample>(
     {
         var sample = sampleReceived.Sample;
 
-        if (_currentSessionId is { } currentSessionId && sample.SessionId != currentSessionId)
+        if (_currentRecordingId is { } currentRecordingId && sample.RecordingId != currentRecordingId)
         {
             logger.LogWarning(
-                "Received a telemetry sample for session {SampleSessionId} while tracking session {CurrentSessionId}.",
-                sample.SessionId, currentSessionId);
+                "Received a telemetry sample for session {SampleRecordingId} while tracking session {CurrentRecordingId}.",
+                sample.RecordingId, currentRecordingId);
         }
 
         foreach (var observer in _sampleObservers)

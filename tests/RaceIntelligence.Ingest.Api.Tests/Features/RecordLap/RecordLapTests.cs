@@ -16,7 +16,7 @@ public sealed class RecordLapTests(AspireAppFixture fixture)
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire unavailable");
         var session = DtoFactory.SessionCreateRequest();
         (await fixture.PostAsync("/api/v1/sessions", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
-        var path = $"/api/v1/sessions/{session.SessionId}/laps";
+        var path = $"/api/v1/sessions/{session.RecordingId}/laps";
         var lap = new LapCompletedRequest(SchemaVersion.Current, 1, null, true, Details: null);
         var responses = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => fixture.PostAsync(path, lap)));
         foreach (var response in responses)
@@ -28,7 +28,7 @@ public sealed class RecordLapTests(AspireAppFixture fixture)
         }
 
         await using var db = await fixture.OpenDatabaseAsync();
-        var key = ("id", (object?)session.SessionId);
+        var key = ("id", (object?)session.RecordingId);
         (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM laps WHERE session_id = @id", key)).ShouldBe(1);
         await IngestTestRequests.ScalarAsync(db, "UPDATE laps SET quality_score = 0.75 WHERE session_id = @id RETURNING quality_score", key);
         using var updated = await fixture.PostAsync(path, lap with { Details = RaceRoomDetails.ToJson(new RaceRoomLapDetails(2f)), IsValid = false });
@@ -66,11 +66,11 @@ public sealed class RecordLapTests(AspireAppFixture fixture)
         (await fixture.PostAsync("/api/v1/sessions", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
         var lap = new LapCompletedRequest(SchemaVersion.Current, 1, TimeSpan.FromMinutes(1.5), true, Details: null);
-        var firstLap = await fixture.PostAsync($"/api/v1/sessions/{session.SessionId}/laps", lap);
+        var firstLap = await fixture.PostAsync($"/api/v1/sessions/{session.RecordingId}/laps", lap);
         firstLap.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         var updatedLap = lap with { LapTime = TimeSpan.FromMinutes(1.4) };
-        var secondLap = await fixture.PostAsync($"/api/v1/sessions/{session.SessionId}/laps", updatedLap);
+        var secondLap = await fixture.PostAsync($"/api/v1/sessions/{session.RecordingId}/laps", updatedLap);
         secondLap.StatusCode.ShouldBe(HttpStatusCode.OK, "re-submitting the same lap number must upsert, not error");
     }
 
@@ -82,7 +82,7 @@ public sealed class RecordLapTests(AspireAppFixture fixture)
         (await fixture.PostAsync("/api/v1/sessions", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
         var lap = new LapCompletedRequest(SchemaVersion.Current, 1, null, true, JsonElement.Parse("""{"fuelUsed":"lots"}"""));
 
-        using var response = await fixture.PostAsync($"/api/v1/sessions/{session.SessionId}/laps", lap);
+        using var response = await fixture.PostAsync($"/api/v1/sessions/{session.RecordingId}/laps", lap);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain("fuelUsed");

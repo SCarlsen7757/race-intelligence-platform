@@ -30,9 +30,9 @@ internal static class UploadTelemetryBatchEndpoint
             return ProblemResults.SchemaVersionUnsupported(batch.SchemaVersion);
         }
 
-        if (batch.SessionId != id)
+        if (batch.RecordingId != id)
         {
-            return BatchBody.SessionIdMismatch(id, batch.SessionId);
+            return BatchBody.RecordingIdMismatch(id, batch.RecordingId);
         }
 
         if (batch.Samples is null)

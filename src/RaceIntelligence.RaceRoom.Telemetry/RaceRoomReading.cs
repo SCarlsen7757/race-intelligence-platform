@@ -21,7 +21,7 @@ public sealed record RaceRoomReading(
     public SessionClock? Clock { get; init; }
 
     [IgnoreMember]
-    public Guid SessionId => Sample.SessionId;
+    public Guid RecordingId => Sample.RecordingId;
 
     [IgnoreMember]
     public long SequenceNumber => Sample.SequenceNumber;

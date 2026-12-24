@@ -18,7 +18,7 @@ public sealed class FindMapLapTests(ReadAppFixture fixture)
 
         var answer = await fixture.ReadClient.GetStringAsync($"/api/v1/sessions/{id}/map-lap");
 
-        answer.ShouldBe($$$"""{"lap":{"sessionId":"{{{id}}}","lapNumber":4}}""");
+        answer.ShouldBe($$$"""{"lap":{"recordingId":"{{{id}}}","lapNumber":4}}""");
     }
 
     [Fact]

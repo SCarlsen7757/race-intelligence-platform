@@ -128,11 +128,11 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
         }
     }
 
-    /// <param name="sessionId">The session that it belongs to.</param>
+    /// <param name="recordingId">The session that it belongs to.</param>
     /// <param name="at">The time of the sample.</param>
     /// <param name="gameTime">The same in the game's own time.</param>
     /// <param name="ago">Seconds from then to the step that the race has just taken.</param>
-    public RaceRoomTelemetrySample ToSample(Guid sessionId, DateTimeOffset at, double gameTime, double ago = 0)
+    public RaceRoomTelemetrySample ToSample(Guid recordingId, DateTimeOffset at, double gameTime, double ago = 0)
     {
         var speed = car.Speed;
         // The race may have crossed the line just after this sample.
@@ -154,7 +154,7 @@ internal sealed class CarTelemetry(Race race, RaceCar car)
 
         return new RaceRoomTelemetrySample
         {
-            SessionId = sessionId,
+            RecordingId = recordingId,
             Timestamp = at,
             SequenceNumber = _number++,
             SimulationTime = gameTime,

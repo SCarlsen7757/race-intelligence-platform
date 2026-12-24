@@ -7,13 +7,13 @@ namespace RaceIntelligence.Ingest.Contracts;
 /// confirms an already-registered one.
 /// </summary>
 /// <remarks>
-/// Idempotent on <see cref="SessionId"/>: the collector assigns the session id itself (it must be
+/// Idempotent on <see cref="RecordingId"/>: the collector assigns the session id itself (it must be
 /// known before the first telemetry sample can reference it), so a retried create after a dropped
 /// response must return success rather than a duplicate-key error. See the API's session endpoint
 /// for how that idempotency is implemented.
 /// </remarks>
 /// <param name="SchemaVersion">The wire schema version this body was written against. See <see cref="SchemaVersion"/>.</param>
-/// <param name="SessionId">Unique identifier for this session, assigned by the collector. Also referenced by every lap and telemetry sample the session produces.</param>
+/// <param name="RecordingId">Unique identifier for this session, assigned by the collector. Also referenced by every lap and telemetry sample the session produces.</param>
 /// <param name="GameVersion">The exact simulator build, telemetry API version, and connector version that will produce this session's data.</param>
 /// <param name="Capabilities">The <see cref="RaceIntelligence.Core.Capabilities.SimCapabilities"/> flag set available from this session's source, as its raw bit pattern.</param>
 /// <param name="TrackName">Name of the track.</param>
@@ -32,7 +32,7 @@ namespace RaceIntelligence.Ingest.Contracts;
 /// <param name="SimDriverId">The sim's own stable identifier for the player, if known — a durable account id rather than a display name, so a session still resolves to the right driver after they rename themselves. Only unique within the sim that issued it, so consumers must scope it by <paramref name="GameVersion"/>'s game. See <paramref name="SimCarId"/> for the same convention applied to cars.</param>
 public sealed record SessionCreateRequest(
     int SchemaVersion,
-    Guid SessionId,
+    Guid RecordingId,
     GameVersionDto GameVersion,
     ulong Capabilities,
     string TrackName,

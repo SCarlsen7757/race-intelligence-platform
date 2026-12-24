@@ -42,7 +42,7 @@ public sealed class LiveWireRoundTripTests
     public void SessionFrame_survives_the_round_trip()
     {
         var frame = new LiveSessionFrame(
-            SessionId: Guid.Parse("11111111-2222-3333-4444-555555555555"),
+            RecordingId: Guid.Parse("11111111-2222-3333-4444-555555555555"),
             GameKey: "raceroom",
             TrackName: "Spa-Francorchamps",
             LayoutName: "Grand Prix",
@@ -119,7 +119,7 @@ public sealed class LiveWireRoundTripTests
         var frame = RoundTrip(LiveStandingsContractMapper.ToFrame(original));
         var restored = LiveStandingsContractMapper.ToCore(frame);
 
-        restored.SessionId.ShouldBe(original.SessionId);
+        restored.RecordingId.ShouldBe(original.RecordingId);
         restored.CapturedAtUtc.ShouldBe(original.CapturedAtUtc);
         restored.SimulationTime.ShouldBe(original.SimulationTime);
         restored.LocalSimDriverId.ShouldBe(original.LocalSimDriverId);
@@ -190,7 +190,7 @@ public sealed class LiveWireRoundTripTests
         var restored = LiveStandingsContractMapper.ToCore(RoundTrip(LiveStandingsContractMapper.ToFrame(
             new SessionStandings
             {
-                SessionId = Guid.NewGuid(),
+                RecordingId = Guid.NewGuid(),
                 CapturedAtUtc = DateTimeOffset.UnixEpoch,
                 Drivers = [],
                 Sectors = sectors,

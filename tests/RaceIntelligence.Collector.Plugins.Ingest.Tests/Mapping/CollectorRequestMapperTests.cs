@@ -94,7 +94,7 @@ public class CollectorRequestMapperTests
 
         var request = CollectorRequestMapper.ToSessionCreateRequest(session);
 
-        request.SessionId.ShouldBe(session.SessionId);
+        request.RecordingId.ShouldBe(session.RecordingId);
         request.TrackName.ShouldBe("Track Name");
         request.LayoutName.ShouldBe("Layout Name");
         request.LayoutLengthMeters.ShouldBe(4321f);
@@ -109,7 +109,7 @@ public class CollectorRequestMapperTests
     {
         var details = JsonElement.Parse("""{"gameMode":3}""");
         var session = SessionInfoFactory.Create();
-        var lap = new LapInfo { SessionId = session.SessionId, LapNumber = 1 };
+        var lap = new LapInfo { RecordingId = session.RecordingId, LapNumber = 1 };
 
         CollectorRequestMapper.ToSessionCreateRequest(session with { Details = details }).Details.ShouldBe(details);
         CollectorRequestMapper.ToSessionCreateRequest(session with { Details = null }).Details.ShouldBeNull();
@@ -122,7 +122,7 @@ public class CollectorRequestMapperTests
     {
         var lap = new LapInfo
         {
-            SessionId = Guid.NewGuid(),
+            RecordingId = Guid.NewGuid(),
             LapNumber = 5,
             LapTime = TimeSpan.FromSeconds(91),
             IsValid = true,
@@ -138,7 +138,7 @@ public class CollectorRequestMapperTests
     [Fact]
     public void ToLapCompletedRequest_carries_unknown_lap_values_through_as_null()
     {
-        var lap = new LapInfo { SessionId = Guid.NewGuid(), LapNumber = 2, IsValid = false };
+        var lap = new LapInfo { RecordingId = Guid.NewGuid(), LapNumber = 2, IsValid = false };
 
         var request = CollectorRequestMapper.ToLapCompletedRequest(lap);
 

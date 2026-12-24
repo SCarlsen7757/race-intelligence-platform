@@ -19,13 +19,13 @@ public sealed class UpdateSessionTests(AspireAppFixture fixture)
         created.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         var end = session.StartedAtUtc.AddMinutes(1);
-        using var ended = await PatchAsync(session.SessionId, new(SchemaVersion.Current, end));
+        using var ended = await PatchAsync(session.RecordingId, new(SchemaVersion.Current, end));
         ended.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         await using var db = await fixture.OpenDatabaseAsync();
         var count = await IngestTestRequests.CountAsync(db,
             "SELECT count(*) FROM sessions WHERE id = @id AND ended_at = @endTime AND details ->> 'gameMode' = '3'",
-            ("id", session.SessionId), ("endTime", end));
+            ("id", session.RecordingId), ("endTime", end));
         count.ShouldBe(1);
     }
 

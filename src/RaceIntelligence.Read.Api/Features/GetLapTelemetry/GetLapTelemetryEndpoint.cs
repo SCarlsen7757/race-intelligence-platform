@@ -50,12 +50,12 @@ internal static class GetLapTelemetryEndpoint
     }
 
     /// <summary>404: the session exists but recorded no telemetry for some requested lap.</summary>
-    private static IResult LapsNotFound(Guid sessionId, IReadOnlyList<int> lapNumbers) => Results.Problem(
+    private static IResult LapsNotFound(Guid recordingId, IReadOnlyList<int> lapNumbers) => Results.Problem(
         statusCode: StatusCodes.Status404NotFound,
         title: "Lap not found",
         detail: lapNumbers.Count == 1
-            ? $"Session '{sessionId}' has no telemetry for lap {lapNumbers[0]}."
-            : $"Session '{sessionId}' has no telemetry for laps {string.Join(", ", lapNumbers)}.");
+            ? $"Session '{recordingId}' has no telemetry for lap {lapNumbers[0]}."
+            : $"Session '{recordingId}' has no telemetry for laps {string.Join(", ", lapNumbers)}.");
 
     /// <summary>
     /// 400: the requested lap holds more samples than this endpoint will serve at once.

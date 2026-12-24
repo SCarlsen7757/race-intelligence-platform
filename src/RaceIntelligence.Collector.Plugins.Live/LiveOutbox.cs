@@ -140,7 +140,7 @@ public sealed class LiveOutbox : ILiveOutbox
         ArgumentNullException.ThrowIfNull(session);
 
         var frame = new LiveSessionFrame(
-            session.SessionId,
+            session.RecordingId,
             session.GameVersion.Game.Key,
             session.TrackName ?? string.Empty,
             session.LayoutName ?? string.Empty,
@@ -190,7 +190,7 @@ public sealed class LiveOutbox : ILiveOutbox
     }
 
     /// <inheritdoc />
-    public void PublishSessionEnded(Guid sessionId, string? reason)
+    public void PublishSessionEnded(Guid recordingId, string? reason)
     {
         // The session is over, so any data frame still waiting describes a session the hub is about
         // to be told has ended. Clearing them keeps the goodbye from being overtaken by a stale
@@ -204,13 +204,13 @@ public sealed class LiveOutbox : ILiveOutbox
         // Stop re-announcing it on reconnect — but only if it is still the session being published.
         // The next session can start before the previous one's end is processed, and clearing that
         // one would leave the hub receiving standings for a session it was never told about.
-        if (Volatile.Read(ref _currentSession) is { } current && current.SessionId == sessionId)
+        if (Volatile.Read(ref _currentSession) is { } current && current.RecordingId == recordingId)
         {
             Interlocked.CompareExchange(ref _currentSession, null, current);
             Volatile.Write(ref _sessionAnnouncementPending, 0);
         }
 
-        PublishControl(new LiveGoodbye(sessionId, reason));
+        PublishControl(new LiveGoodbye(recordingId, reason));
     }
 
     /// <summary>

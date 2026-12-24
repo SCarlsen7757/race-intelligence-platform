@@ -63,11 +63,11 @@ public sealed class SessionWriterTests(PostgresFixture fixture)
         var endedAt = session.StartedAtUtc.AddMinutes(20);
 
         await using var db = fixture.CreateContext();
-        (await new RaceRoomSessionWriter(db).UpdateAsync(session.SessionId, new SessionUpdate(endedAt), ct)).ShouldBeTrue();
+        (await new RaceRoomSessionWriter(db).UpdateAsync(session.RecordingId, new SessionUpdate(endedAt), ct)).ShouldBeTrue();
         (await new RaceRoomSessionWriter(db).UpdateAsync(Guid.CreateVersion7(), new SessionUpdate(endedAt), ct)).ShouldBeFalse();
 
         await using var check = fixture.CreateContext();
-        var stored = await Ef.SingleAsync(check.Sessions, s => s.Id == session.SessionId, ct);
+        var stored = await Ef.SingleAsync(check.Sessions, s => s.Id == session.RecordingId, ct);
         stored.EndedAt.ShouldBe(endedAt);
         stored.Details.ShouldNotBeNull().GetProperty("pushToPass").GetProperty("usesRemaining").GetInt32().ShouldBe(5);
     }
@@ -79,16 +79,16 @@ public sealed class SessionWriterTests(PostgresFixture fixture)
         var ct = TestContext.Current.CancellationToken;
         var session = NewSession();
         await CreateAsync(session, ct);
-        var lap = new LapInfo { SessionId = session.SessionId, LapNumber = 1, LapTime = TimeSpan.FromSeconds(92.5), IsValid = true, Details = RaceRoomDetails.ToJson(new RaceRoomLapDetails(2.5f)) };
+        var lap = new LapInfo { RecordingId = session.RecordingId, LapNumber = 1, LapTime = TimeSpan.FromSeconds(92.5), IsValid = true, Details = RaceRoomDetails.ToJson(new RaceRoomLapDetails(2.5f)) };
 
         await using var db = fixture.CreateContext();
         (await new LapWriter(db).UpsertAsync(lap, ct)).Value.ShouldBeOfType<LapRecorded>();
         var reader = new SessionReadRepository(db);
 
-        var found = (await reader.FindAsync(session.SessionId, ct)).ShouldNotBeNull();
+        var found = (await reader.FindAsync(session.RecordingId, ct)).ShouldNotBeNull();
         found.ShouldBe(new StoredSession
         {
-            SessionId = session.SessionId,
+            RecordingId = session.RecordingId,
             StartedAtUtc = session.StartedAtUtc,
             DriverName = session.PlayerName,
             PlayerName = session.PlayerName,
@@ -106,7 +106,7 @@ public sealed class SessionWriterTests(PostgresFixture fixture)
         });
         RaceRoomDetails.FromJson<RaceRoomSessionDetails>(found.Details)
             .ShouldBe(new RaceRoomSessionDetails { FuelUsageRate = 1, TyreWearRate = 4 });
-        var storedLap = (await reader.ListLapsAsync(session.SessionId, ct)).ShouldHaveSingleItem();
+        var storedLap = (await reader.ListLapsAsync(session.RecordingId, ct)).ShouldHaveSingleItem();
         storedLap.ShouldBe(lap with { Details = storedLap.Details });
         RaceRoomDetails.FromJson<RaceRoomLapDetails>(storedLap.Details).ShouldBe(new RaceRoomLapDetails(2.5f));
     }
@@ -123,17 +123,17 @@ public sealed class SessionWriterTests(PostgresFixture fixture)
 
         await AddLapAsync(1, seconds: 90, isValid: false);
         await AddLapAsync(2, seconds: null, isValid: true);
-        (await reader.FindAsync(session.SessionId, ct)).ShouldNotBeNull().BestLapTime.ShouldBeNull();
+        (await reader.FindAsync(session.RecordingId, ct)).ShouldNotBeNull().BestLapTime.ShouldBeNull();
 
         await AddLapAsync(3, seconds: 93, isValid: true);
         await AddLapAsync(4, seconds: 92, isValid: true);
-        (await reader.FindAsync(session.SessionId, ct)).ShouldNotBeNull().BestLapTime.ShouldBe(TimeSpan.FromSeconds(92));
+        (await reader.FindAsync(session.RecordingId, ct)).ShouldNotBeNull().BestLapTime.ShouldBe(TimeSpan.FromSeconds(92));
 
         async Task AddLapAsync(int number, double? seconds, bool isValid) =>
             (await new LapWriter(db).UpsertAsync(
                 new LapInfo
                 {
-                    SessionId = session.SessionId,
+                    RecordingId = session.RecordingId,
                     LapNumber = number,
                     LapTime = seconds is { } value ? TimeSpan.FromSeconds(value) : null,
                     IsValid = isValid,
@@ -153,10 +153,10 @@ public sealed class SessionWriterTests(PostgresFixture fixture)
 
         await using var db = fixture.CreateContext();
         var reader = new SessionReadRepository(db);
-        var stored = (await reader.FindAsync(first.SessionId, ct)).ShouldNotBeNull();
+        var stored = (await reader.FindAsync(first.RecordingId, ct)).ShouldNotBeNull();
 
         stored.LayoutLengthMeters.ShouldBeNull();
-        (await reader.FindAsync(second.SessionId, ct)).ShouldNotBeNull().LayoutId.ShouldBe(stored.LayoutId.ShouldNotBeNull());
+        (await reader.FindAsync(second.RecordingId, ct)).ShouldNotBeNull().LayoutId.ShouldBe(stored.LayoutId.ShouldNotBeNull());
     }
 
     [Fact]
@@ -171,7 +171,7 @@ public sealed class SessionWriterTests(PostgresFixture fixture)
         (await CreateAsync(session, ct, other)).ShouldBeOfType<SessionOfAnotherUploader>();
 
         await using var db = fixture.CreateContext();
-        (await new RaceRoomSessionWriter(db).FindUploaderAsync(session.SessionId, ct)).ShouldBe(Uploader.PersonId);
+        (await new RaceRoomSessionWriter(db).FindUploaderAsync(session.RecordingId, ct)).ShouldBe(Uploader.PersonId);
         (await new RaceRoomSessionWriter(db).FindUploaderAsync(Guid.CreateVersion7(), ct)).ShouldBeNull();
     }
 
@@ -200,7 +200,7 @@ public sealed class SessionWriterTests(PostgresFixture fixture)
         (await CreateAsync(session, ct, Uploader with { DriverMismatch = true })).ShouldBeOfType<SessionCreated>();
 
         await using var db = fixture.CreateContext();
-        (await new SessionReadRepository(db).FindAsync(session.SessionId, ct)).ShouldNotBeNull().DriverMismatch.ShouldBeTrue();
+        (await new SessionReadRepository(db).FindAsync(session.RecordingId, ct)).ShouldNotBeNull().DriverMismatch.ShouldBeTrue();
     }
 
     private static readonly SessionUploader Uploader = new(Guid.CreateVersion7(), DriverMismatch: false);
@@ -213,7 +213,7 @@ public sealed class SessionWriterTests(PostgresFixture fixture)
 
     private static SessionInfo NewSession() => new()
     {
-        SessionId = Guid.CreateVersion7(),
+        RecordingId = Guid.CreateVersion7(),
         GameVersion = SampleFactory.UniqueGameVersion(),
         Capabilities = SimCapabilities.TyreWear,
         TrackName = SampleFactory.Unique("track"),

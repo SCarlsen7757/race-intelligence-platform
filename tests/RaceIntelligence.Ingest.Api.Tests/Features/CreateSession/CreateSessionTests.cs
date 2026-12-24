@@ -45,7 +45,7 @@ public sealed class CreateSessionTests(AspireAppFixture fixture)
         first.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         var second = await fixture.PostAsync("/api/v1/sessions", request);
-        second.StatusCode.ShouldBe(HttpStatusCode.OK, "a repeated create with the same SessionId must succeed, not conflict or duplicate");
+        second.StatusCode.ShouldBe(HttpStatusCode.OK, "a repeated create with the same RecordingId must succeed, not conflict or duplicate");
     }
 
     /// <summary>
@@ -152,14 +152,14 @@ public sealed class CreateSessionTests(AspireAppFixture fixture)
         (await IngestTestRequests.CountAsync(
             db,
             "SELECT count(DISTINCT driver_id) FROM sessions WHERE id IN (@first, @second)",
-            ("first", before.SessionId),
-            ("second", after.SessionId)))
+            ("first", before.RecordingId),
+            ("second", after.RecordingId)))
             .ShouldBe(1, "both sessions belong to the same person");
 
         // The name used at the time is per session, so overwriting display_name loses nothing.
-        (await IngestTestRequests.ScalarAsync(db, "SELECT player_name FROM sessions WHERE id = @id", ("id", before.SessionId)))
+        (await IngestTestRequests.ScalarAsync(db, "SELECT player_name FROM sessions WHERE id = @id", ("id", before.RecordingId)))
             .ShouldBe("Name Before Rename");
-        (await IngestTestRequests.ScalarAsync(db, "SELECT player_name FROM sessions WHERE id = @id", ("id", after.SessionId)))
+        (await IngestTestRequests.ScalarAsync(db, "SELECT player_name FROM sessions WHERE id = @id", ("id", after.RecordingId)))
             .ShouldBe("Name After Rename");
     }
 
@@ -213,11 +213,11 @@ public sealed class CreateSessionTests(AspireAppFixture fixture)
 
         await using var db = await fixture.OpenDatabaseAsync();
 
-        var storedFuel = await IngestTestRequests.ScalarAsync(db, "SELECT fuel_usage_rate FROM sessions WHERE id = @id", ("id", request.SessionId));
+        var storedFuel = await IngestTestRequests.ScalarAsync(db, "SELECT fuel_usage_rate FROM sessions WHERE id = @id", ("id", request.RecordingId));
         storedFuel.ShouldNotBeOfType<DBNull>("a rate that was reported must never read back as unknown");
         Convert.ToInt32(storedFuel, CultureInfo.InvariantCulture).ShouldBe(fuelUsageRate);
 
-        var storedWear = await IngestTestRequests.ScalarAsync(db, "SELECT tyre_wear_rate FROM sessions WHERE id = @id", ("id", request.SessionId));
+        var storedWear = await IngestTestRequests.ScalarAsync(db, "SELECT tyre_wear_rate FROM sessions WHERE id = @id", ("id", request.RecordingId));
         storedWear.ShouldNotBeOfType<DBNull>();
         Convert.ToInt32(storedWear, CultureInfo.InvariantCulture).ShouldBe(tyreWearRate);
     }
@@ -251,8 +251,8 @@ public sealed class CreateSessionTests(AspireAppFixture fixture)
         (await IngestTestRequests.CountAsync(
             db,
             "SELECT count(DISTINCT driver_id) FROM sessions WHERE id IN (@first, @second)",
-            ("first", first.SessionId),
-            ("second", second.SessionId)))
+            ("first", first.RecordingId),
+            ("second", second.RecordingId)))
             .ShouldBe(1);
     }
 
@@ -315,8 +315,8 @@ public sealed class CreateSessionTests(AspireAppFixture fixture)
         (await IngestTestRequests.CountAsync(
             db,
             "SELECT count(DISTINCT car_id) FROM sessions WHERE id IN (@first, @second)",
-            ("first", before.SessionId),
-            ("second", after.SessionId)))
+            ("first", before.RecordingId),
+            ("second", after.RecordingId)))
             .ShouldBe(1, "both sessions were driven in the same car");
     }
 
@@ -351,7 +351,7 @@ public sealed class CreateSessionTests(AspireAppFixture fixture)
 
         await using var db = await fixture.OpenDatabaseAsync();
 
-        (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM sessions WHERE id = @id", ("id", doomed.SessionId)))
+        (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM sessions WHERE id = @id", ("id", doomed.RecordingId)))
             .ShouldBe(0);
         (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM game_versions WHERE connector_version = @v", ("v", gameVersion.ConnectorVersion)))
             .ShouldBe(0, "the game version resolved on the way to the failed insert must be rolled back with it");
@@ -438,7 +438,7 @@ public sealed class CreateSessionTests(AspireAppFixture fixture)
         (await IngestTestRequests.CountAsync(
             db,
             "SELECT count(*) FROM sessions WHERE id = @id AND fuel_usage_rate = @fuel AND tyre_wear_rate = @wear",
-            ("id", request.SessionId),
+            ("id", request.RecordingId),
             ("fuel", (short)short.MaxValue),
             ("wear", (short)short.MinValue))).ShouldBe(1);
     }

@@ -109,7 +109,7 @@ internal static class BatchBody
     private static IResult Malformed(string detail) => Results.Problem(
         statusCode: StatusCodes.Status400BadRequest, title: "Malformed batch", detail: detail);
 
-    internal static IResult SessionIdMismatch(Guid route, Guid batch) => Results.Problem(
+    internal static IResult RecordingIdMismatch(Guid route, Guid batch) => Results.Problem(
         statusCode: StatusCodes.Status400BadRequest,
         title: "Session id mismatch",
         detail: $"Route session id '{route}' does not match batch session id '{batch}'.");

@@ -31,6 +31,6 @@ public interface IModelTrainer
 {
     /// <summary>Trains a model over the given sessions and returns a descriptor of the artifact.</summary>
     Task<TrainedModelDescriptor> TrainAsync(
-        IReadOnlyList<Guid> sessionIds,
+        IReadOnlyList<Guid> recordingIds,
         CancellationToken cancellationToken = default);
 }

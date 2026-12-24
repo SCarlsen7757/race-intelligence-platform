@@ -64,7 +64,7 @@ public sealed class ReadContractShapeTests
         PropertyNames(Serialize(lap)).ShouldBe(["lapNumber", "sampleCount", "channels"], ignoreOrder: true);
 
         PropertyNames(Serialize(new TelemetryResponse(Guid.Empty, [lap])))
-            .ShouldBe(["sessionId", "laps"], ignoreOrder: true);
+            .ShouldBe(["recordingId", "laps"], ignoreOrder: true);
     }
 
     /// <summary>The timing has the same names in both languages.</summary>

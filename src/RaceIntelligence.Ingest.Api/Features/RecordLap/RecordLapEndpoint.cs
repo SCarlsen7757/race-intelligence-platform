@@ -26,7 +26,7 @@ internal static class RecordLapEndpoint
         var result = await writer.UpsertAsync(lap, ct).ConfigureAwait(false);
         return result switch
         {
-            LapRecorded => Results.Ok(new { SessionId = id, request.LapNumber }),
+            LapRecorded => Results.Ok(new { RecordingId = id, request.LapNumber }),
             LapSessionMissing => ProblemResults.SessionNotFound(id),
             InvalidDetails invalid => ProblemResults.InvalidDetails(invalid.Message),
         };

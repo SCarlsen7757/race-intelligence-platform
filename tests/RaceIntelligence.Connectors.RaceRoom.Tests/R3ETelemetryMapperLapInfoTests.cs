@@ -24,14 +24,14 @@ public class R3ETelemetryMapperLapInfoTests
     }
 
     [Fact]
-    public void SessionIdAndLapNumber_ArePassedThrough()
+    public void RecordingIdAndLapNumber_ArePassedThrough()
     {
         var raw = new R3ESharedRawBuilder().InRaceSession("Lap Track", "Lap Layout").Build();
-        var sessionId = Guid.NewGuid();
+        var recordingId = Guid.NewGuid();
 
-        var lap = R3ETelemetryMapper.ToLapInfo(in raw, sessionId, completedLapNumber: 7);
+        var lap = R3ETelemetryMapper.ToLapInfo(in raw, recordingId, completedLapNumber: 7);
 
-        lap.SessionId.ShouldBe(sessionId);
+        lap.RecordingId.ShouldBe(recordingId);
         lap.LapNumber.ShouldBe(7);
     }
 

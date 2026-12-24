@@ -57,18 +57,18 @@ public sealed class DatabaseLoginTests : IAsyncLifetime
 
         // Everything an ingest API does, telemetry through a temporary table included.
         await using var writer = Context("writer");
-        var sessionId = await SampleFactory.CreateSessionAsync(writer);
+        var recordingId = await SampleFactory.CreateSessionAsync(writer);
         await using var source = NpgsqlDataSource.Create(ConnectionString("writer"));
         var telemetry = new NpgsqlTelemetryWriter(source);
-        var written = await telemetry.WriteAsync(sessionId, SampleFactory.TelemetryBatch(sessionId, 5), CancellationToken.None);
+        var written = await telemetry.WriteAsync(recordingId, SampleFactory.TelemetryBatch(recordingId, 5), CancellationToken.None);
         written.Inserted.ShouldBe(5);
-        (await new RaceRoomSessionWriter(writer).UpdateAsync(sessionId, new SessionUpdate(DateTimeOffset.UtcNow), CancellationToken.None))
+        (await new RaceRoomSessionWriter(writer).UpdateAsync(recordingId, new SessionUpdate(DateTimeOffset.UtcNow), CancellationToken.None))
             .ShouldBeTrue();
         await ShouldBeRefusedAsync("writer", "DELETE FROM sessions");
         await ShouldBeRefusedAsync("writer", "DROP TABLE sessions");
 
         await using var reader = Context("reader");
-        (await new SessionReadRepository(reader).FindAsync(sessionId)).ShouldNotBeNull().SampleCount.ShouldBe(5);
+        (await new SessionReadRepository(reader).FindAsync(recordingId)).ShouldNotBeNull().SampleCount.ShouldBe(5);
         await ShouldBeRefusedAsync("reader", "UPDATE sessions SET player_name = 'Someone else'");
         await ShouldBeRefusedAsync("reader", "CREATE TABLE notes (id int)");
         await ShouldBeRefusedAsync("reader", "CREATE TEMPORARY TABLE notes (id int)");

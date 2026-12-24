@@ -73,15 +73,15 @@ internal static class SampleFactory
         }
         """);
 
-    /// <summary>Builds a telemetry sample for <paramref name="sessionId"/> at <paramref name="sequenceNumber"/>.</summary>
+    /// <summary>Builds a telemetry sample for <paramref name="recordingId"/> at <paramref name="sequenceNumber"/>.</summary>
     /// <remarks>
     /// Asymmetric across the corners throughout, so a column written at the wrong position — the one
     /// failure a binary <c>COPY</c> will not report — shows up as a wrong value rather than passing.
     /// Channels not set here are left null, which is what "the simulator did not report this" means.
     /// </remarks>
-    public static RaceRoomTelemetrySample TelemetrySample(Guid sessionId, long sequenceNumber, DateTimeOffset? timestamp = null) => new()
+    public static RaceRoomTelemetrySample TelemetrySample(Guid recordingId, long sequenceNumber, DateTimeOffset? timestamp = null) => new()
     {
-        SessionId = sessionId,
+        RecordingId = recordingId,
         SequenceNumber = sequenceNumber,
         Timestamp = timestamp ?? DateTimeOffset.UtcNow.AddMilliseconds(sequenceNumber),
         SimulationTime = sequenceNumber * 0.1,
@@ -160,21 +160,21 @@ internal static class SampleFactory
     ];
 
     /// <summary>
-    /// Builds <paramref name="count"/> sequential telemetry samples for <paramref name="sessionId"/>
+    /// Builds <paramref name="count"/> sequential telemetry samples for <paramref name="recordingId"/>
     /// starting at <paramref name="startSequence"/>. Each sample's timestamp is derived
     /// deterministically from <paramref name="anchor"/> and its own sequence number (rather than
     /// wall-clock time at call time), so two independently-built batches that share a sequence
     /// number also share that sample's primary key — required for the bulk writer's duplicate
     /// detection to be exercised meaningfully across overlapping batches in tests.
     /// </summary>
-    public static IReadOnlyList<RaceRoomReading> TelemetryBatch(Guid sessionId, int count, long startSequence = 0, DateTimeOffset? anchor = null)
+    public static IReadOnlyList<RaceRoomReading> TelemetryBatch(Guid recordingId, int count, long startSequence = 0, DateTimeOffset? anchor = null)
     {
         var start = anchor ?? DateTimeOffset.UtcNow;
         var samples = new List<RaceRoomReading>(count);
         for (var i = 0; i < count; i++)
         {
             var sequenceNumber = startSequence + i;
-            samples.Add(new RaceRoomReading(TelemetrySample(sessionId, sequenceNumber, start.AddMilliseconds(sequenceNumber * 20))));
+            samples.Add(new RaceRoomReading(TelemetrySample(recordingId, sequenceNumber, start.AddMilliseconds(sequenceNumber * 20))));
         }
 
         return samples;

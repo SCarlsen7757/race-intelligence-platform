@@ -74,7 +74,7 @@ public sealed record LiveHello(
 /// The simulator doesn't say which server it is on. The hub finds out who is in the same session by comparing
 /// what the clients see. See <see cref="RaceIntelligence.Core.Sessions.SessionMatcher"/>.
 /// </remarks>
-/// <param name="SessionId">The publishing client's own id for this session. Not shared between clients.</param>
+/// <param name="RecordingId">The publishing client's own id for this session. Not shared between clients.</param>
 /// <param name="GameKey">Which simulator produced it.</param>
 /// <param name="TrackName">Track name as the simulator reports it.</param>
 /// <param name="LayoutName">Layout name as the simulator reports it.</param>
@@ -112,7 +112,7 @@ public sealed record LiveHello(
 /// </param>
 [MessagePackObject]
 public sealed record LiveSessionFrame(
-    [property: Key(0)] Guid SessionId,
+    [property: Key(0)] Guid RecordingId,
     [property: Key(1)] string GameKey,
     [property: Key(2)] string TrackName,
     [property: Key(3)] string LayoutName,
@@ -127,7 +127,7 @@ public sealed record LiveSessionFrame(
 /// <summary>
 /// A snapshot of every car this client can see — the observed, scoring-granularity view.
 /// </summary>
-/// <param name="SessionId">The publishing client's session id.</param>
+/// <param name="RecordingId">The publishing client's session id.</param>
 /// <param name="CapturedAtUtc">
 /// When the client captured it. Useful for reporting a client's own latency, but never for
 /// ordering one client's frames against another's — two gaming PCs have two unsynchronised
@@ -144,7 +144,7 @@ public sealed record LiveSessionFrame(
 /// <param name="SecondsRemaining">Until the session's time runs out, or <see langword="null"/> when it has none.</param>
 [MessagePackObject]
 public sealed record LiveStandingsFrame(
-    [property: Key(0)] Guid SessionId,
+    [property: Key(0)] Guid RecordingId,
     [property: Key(1)] DateTimeOffset CapturedAtUtc,
     [property: Key(2)] double? SimulationTime,
     [property: Key(3)] string? LocalSimDriverId,
@@ -227,23 +227,23 @@ public enum LiveRate
 /// channel is named here because no channel is common to every simulator, not even speed, and a
 /// required field one of them lacks would have to be filled with an invented value.
 /// </remarks>
-/// <param name="SessionId">The session these values belong to.</param>
+/// <param name="RecordingId">The session these values belong to.</param>
 /// <param name="SimDriverId">Whose car it is, or <see langword="null"/> when the simulator does not say.</param>
 /// <param name="CapturedAtUtc">When the simulator was read, on the publishing machine's clock.</param>
 /// <param name="Rate">Which of the car's three streams this is.</param>
 /// <param name="Payload">A UTF-8 JSON object that only the simulator's own collector and frontend understand.</param>
 [MessagePackObject]
 public sealed record LiveCarFrame(
-    [property: Key(0)] Guid SessionId,
+    [property: Key(0)] Guid RecordingId,
     [property: Key(1)] string? SimDriverId,
     [property: Key(2)] DateTimeOffset CapturedAtUtc,
     [property: Key(3)] LiveRate Rate,
     [property: Key(4)] ReadOnlyMemory<byte> Payload) : LivePublisherMessage;
 
 /// <summary>Sent when a client stops publishing a session cleanly, so the hub need not wait for a timeout.</summary>
-/// <param name="SessionId">The session being closed.</param>
+/// <param name="RecordingId">The session being closed.</param>
 /// <param name="Reason">A short human-readable explanation, shown in the dashboard's client list.</param>
 [MessagePackObject]
 public sealed record LiveGoodbye(
-    [property: Key(0)] Guid SessionId,
+    [property: Key(0)] Guid RecordingId,
     [property: Key(1)] string? Reason) : LivePublisherMessage;
