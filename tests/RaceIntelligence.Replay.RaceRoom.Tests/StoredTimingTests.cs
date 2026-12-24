@@ -83,7 +83,7 @@ public sealed class StoredTimingTests
 
         (float?, float?, float?) After(int? laps)
         {
-            var (last, best, sectors) = history.After(laps, Recorded.At(1_000));
+            var (last, best, sectors) = history.After(laps);
             return (last?.LapTimeMs, best, sectors.Single());
         }
 
@@ -95,22 +95,7 @@ public sealed class StoredTimingTests
         After(6).ShouldBe((null, 19_000, 19_000));
         // After the flag, where laps are not counted.
         After(7).ShouldBe((null, 19_000, 19_000));
-        new CarHistory(car with { Laps = [] }).After(5, Recorded.At(1_000)).ShouldBe((null, null, Array.Empty<float?>()));
-    }
-
-    [Fact]
-    public void A_driver_who_starts_again_does_not_have_the_laps_that_come_later()
-    {
-        var car = Recorded.Driver(1);
-        var history = new CarHistory(car with
-        {
-            Entry = car.Entry with { CountedFromUtc = Recorded.At(480) },
-            Laps = [Recorded.Lap(1, 1, 20)],
-        });
-
-        // Lap 1 of the first start is not stored any more.
-        history.After(1, Recorded.At(100)).Last.ShouldBeNull();
-        history.After(1, Recorded.At(500)).Last!.LapTimeMs.ShouldBe(20_000);
+        new CarHistory(car with { Laps = [] }).After(5).ShouldBe((null, null, Array.Empty<float?>()));
     }
 
     [Fact]

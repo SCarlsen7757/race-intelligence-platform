@@ -30,10 +30,15 @@ export interface CarReport extends CarTiming {
   readonly stints: readonly Stint[];
 }
 
+export const hasTelemetry = ({ recordingIds }: CarTiming) => recordingIds.length > 0;
+
 /** The driver's own laps, for a session that was stored without the timing. */
-export const ownTiming = (name: string, laps: readonly StoredLap[]): CarTiming => ({
+export const ownTiming = (
+  { recordingId, name }: { readonly recordingId: string; readonly name: string },
+  laps: readonly StoredLap[],
+): CarTiming => ({
   entryNumber: 0,
-  isLocal: true,
+  recordingIds: [recordingId],
   displayName: name,
   finishStatus: -1,
   completedLaps: laps.at(-1)?.lapNumber ?? 0,

@@ -16,7 +16,10 @@ public sealed record SessionEntry
     /// <summary>What a collector calls the car that its telemetry comes from.</summary>
     public const int Own = 0;
 
-    /// <summary>Given by the collector, and only means something within its session.</summary>
+    /// <summary>
+    /// A collector numbers the cars itself, in the order that it sees them. A session has numbers of its own, which
+    /// every recording of it is translated to.
+    /// </summary>
     [Key(0)]
     public required int EntryNumber { get; init; }
 
@@ -50,31 +53,30 @@ public sealed record SessionEntry
     [Key(9)]
     public int? GridPosition { get; init; }
 
-    /// <summary>
-    /// Also those from before anybody recorded. A driver who starts again counts from zero, and a
-    /// <see cref="TimedLap"/> with a higher number is from before that.
-    /// </summary>
+    /// <summary>Also those from before anybody recorded.</summary>
     [Key(10)]
     public int? CompletedLaps { get; init; }
 
-    /// <summary>How many times it was seen in the pits. Like the laps, a <see cref="PitVisit"/> beyond it is an old one.</summary>
     [Key(11)]
-    public int PitVisitCount { get; init; }
-
-    [Key(12)]
     public DriverFinishStatus FinishStatus { get; init; } = DriverFinishStatus.Unavailable;
 
     /// <summary>The best lap from before anybody recorded. The others are in <see cref="TimedLap"/>.</summary>
-    [Key(13)]
+    [Key(12)]
     public float? EarlierBestLapTimeMs { get; init; }
 
     /// <summary>Cumulative, so the last is the whole lap.</summary>
-    [Key(14)]
+    [Key(13)]
     public float?[] EarlierBestSectorTimesMs { get; init; } = [];
 
-    /// <summary>When it was first seen, or started again. Nothing is known of its laps from before that.</summary>
+    [Key(14)]
+    public DateTimeOffset? FirstSeenAtUtc { get; init; }
+
+    /// <summary>
+    /// Whether its driver has begun again from zero since, which is another entry. Otherwise the new laps would
+    /// take the place of the old ones.
+    /// </summary>
     [Key(15)]
-    public DateTimeOffset? CountedFromUtc { get; init; }
+    public bool StartedAgain { get; init; }
 }
 
 /// <summary>One completed lap of any car. What was not seen of it is null.</summary>
@@ -87,10 +89,7 @@ public sealed record TimedLap
     [Key(1)]
     public required int LapNumber { get; init; }
 
-    /// <summary>
-    /// When it ended, in time that stands still while the game is paused. Counted from when the first
-    /// <see cref="TimingSnapshot"/> was captured.
-    /// </summary>
+    /// <summary>When it ended.</summary>
     [Key(2)]
     public DateTimeOffset? CrossedAtUtc { get; init; }
 
@@ -107,6 +106,13 @@ public sealed record TimedLap
 
     [Key(6)]
     public bool? IsValid { get; init; }
+
+    /// <summary>
+    /// When it ended, in seconds since the first <see cref="TimingSnapshot"/>, by a clock that stands still while the
+    /// game is paused. Every collector has its own, so it can't be compared with that of another.
+    /// </summary>
+    [Key(7)]
+    public double? GameSeconds { get; init; }
 }
 
 /// <summary>One time through the pit lane, seen from one end to the other.</summary>
@@ -116,9 +122,8 @@ public sealed record PitVisit
     [Key(0)]
     public required int EntryNumber { get; init; }
 
-    /// <summary>Counts up from zero for each car.</summary>
     [Key(1)]
-    public required int VisitNumber { get; init; }
+    public required DateTimeOffset EnteredAtUtc { get; init; }
 
     /// <summary>The lap it came in on.</summary>
     [Key(2)]
@@ -141,7 +146,7 @@ public sealed record PitVisit
 [MessagePackObject]
 public sealed record TimingSnapshot
 {
-    /// <summary>Counts up from zero in each session, so that one that is sent twice is stored once.</summary>
+    /// <summary>Counts up from zero in each recording, so that one that is sent twice is stored once.</summary>
     [Key(0)]
     public required int SnapshotNumber { get; init; }
 

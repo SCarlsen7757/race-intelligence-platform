@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using RaceIntelligence.Collector.Plugins.Ingest.Upload;
+using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Core.Telemetry;
 using RaceIntelligence.Ingest.Contracts;
 using RaceIntelligence.Ingest.Contracts.Telemetry;
@@ -51,8 +52,11 @@ public sealed class FillCommandTests
             session.Ended.ShouldNotBeNull().ShouldBeGreaterThan(session.Start.AddMinutes(2));
         }
 
-        server.Sessions.Values.GroupBy(session => session.Start).Select(race => race.Key)
-            .ShouldBe([Two.Start!.Value, Two.Start.Value.AddDays(7)]);
+        // The clocks of the two are not the same, and neither are the moments that they look at the timing.
+        var races = server.Sessions.Values.GroupBy(session => session.Start.Date).Select(race => race.ToList()).ToList();
+        races.Select(race => race[0].Start - Two.Start!.Value).ShouldAllBe(late => Math.Abs(late.TotalSeconds % TimeSpan.SecondsPerDay) <= 10);
+        races.Select(race => Math.Abs((race[0].Start - race[1].Start).TotalSeconds)).ShouldAllBe(apart => apart > 0.5 && apart <= 20);
+        races.ShouldAllBe(race => race[0].Timing[5].At - race[0].Start != race[1].Timing[5].At - race[1].Start);
         server.Sessions.Values.Select(session => session.Driver).Distinct().Count().ShouldBe(2);
     }
 
@@ -61,11 +65,31 @@ public sealed class FillCommandTests
     {
         var server = await StoreAsync(Two with { Weekends = 1, Minutes = 6, Session = SessionChoice.Weekend });
 
-        var sessions = server.Sessions.Values.GroupBy(session => session.Start).OrderBy(session => session.Key).ToList();
+        var sessions = server.Sessions.Values.GroupBy(session => session.Type).OrderBy(session => session.Min(driver => driver.Start)).ToList();
         sessions.Select(session => session.Count()).ShouldBe([2, 2, 2]);
-        sessions[0].Key.ShouldBe(Two.Start!.Value);
-        sessions.Zip(sessions.Skip(1)).ShouldAllBe(pair => pair.Second.Key > pair.First.Max(session => session.Ended));
+        sessions[0].ShouldAllBe(session => (session.Start - Two.Start!.Value).Duration() <= TimeSpan.FromSeconds(10));
+        sessions.Zip(sessions.Skip(1)).ShouldAllBe(pair => pair.Second.Min(session => session.Start) > pair.First.Max(session => session.Ended));
         server.Sessions.Values.ShouldAllBe(session => session.Laps.Count > 0);
+    }
+
+    /// <summary>What the server works out from the timing, for the same weekend and for one on another server.</summary>
+    [Fact]
+    public async Task Two_drivers_of_one_weekend_are_known_to_be_in_the_same_sessions()
+    {
+        var weekend = Two with { Weekends = 1, Minutes = 6, Session = SessionChoice.Weekend };
+        var sessions = (await StoreAsync(weekend)).Sessions.Values.GroupBy(session => session.Type).Select(session => session.ToList()).ToList();
+        var elsewhere = (await StoreAsync(weekend with { Server = 2, Seed = 2 })).Sessions.Values.ToLookup(session => session.Type);
+
+        sessions.Count.ShouldBe(3);
+        foreach (var drivers in sessions)
+        {
+            var ahead = SessionJoin.ClockDifference(drivers[0].Cars, drivers[1].Cars).ShouldNotBeNull();
+            ahead.TotalSeconds.ShouldBe((drivers[0].Start - drivers[1].Start).TotalSeconds, 0.1);
+            foreach (var other in elsewhere[drivers[0].Type].Concat(sessions.Where(another => another != drivers).SelectMany(another => another)))
+            {
+                SessionJoin.ClockDifference(drivers[0].Cars, other.Cars).ShouldBeNull();
+            }
+        }
     }
 
     [Fact]
@@ -163,8 +187,10 @@ public sealed class FillCommandTests
             Task.FromResult(new HttpResponseMessage(status));
     }
 
-    private sealed class Stored(DateTimeOffset start, string? driver)
+    private sealed class Stored(DateTimeOffset start, string? driver, int type)
     {
+        public int Type => type;
+
         public DateTimeOffset Start => start;
 
         public string? Driver => driver;
@@ -173,9 +199,22 @@ public sealed class FillCommandTests
 
         public List<int> Laps { get; } = [];
 
-        public List<(int Number, float? FirstCar)> Timing { get; } = [];
+        public List<(int Number, DateTimeOffset At, float? FirstCar)> Timing { get; } = [];
 
         public DateTimeOffset? Ended { get; set; }
+
+        public Dictionary<int, SessionEntry> Entries { get; } = [];
+
+        public List<TimedLap> TimedLaps { get; } = [];
+
+        public IReadOnlyList<TimedCar> Cars =>
+        [
+            .. Entries.Values.Select(entry => new TimedCar(
+                entry,
+                entry.EntryNumber == SessionEntry.Own ? [Guid.CreateVersion7()] : [],
+                [.. TimedLaps.Where(lap => lap.EntryNumber == entry.EntryNumber)],
+                [])),
+        ];
     }
 
     private sealed class FakeServer : IIngestClient
@@ -188,7 +227,7 @@ public sealed class FillCommandTests
 
         public Task CreateRecordingAsync(RecordingCreateRequest request, CancellationToken cancellationToken = default)
         {
-            Sessions.Add(request.RecordingId, new Stored(request.StartedAtUtc, request.SimDriverId));
+            Sessions.Add(request.RecordingId, new Stored(request.StartedAtUtc, request.SimDriverId, request.SessionType));
             return Task.CompletedTask;
         }
 
@@ -220,7 +259,14 @@ public sealed class FillCommandTests
 
         public Task UploadTimingBatchAsync(Guid recordingId, TimingBatchRequest batch, CancellationToken cancellationToken = default)
         {
-            Sessions[recordingId].Timing.AddRange(batch.Snapshots.Select(snapshot => (snapshot.SnapshotNumber, snapshot.Cars[0].TrackPositionFraction)));
+            var session = Sessions[recordingId];
+            foreach (var entry in batch.Entries)
+            {
+                session.Entries[entry.EntryNumber] = entry;
+            }
+
+            session.TimedLaps.AddRange(batch.Laps);
+            session.Timing.AddRange(batch.Snapshots.Select(snapshot => (snapshot.SnapshotNumber, snapshot.CapturedAtUtc, snapshot.Cars[0].TrackPositionFraction)));
             return Task.CompletedTask;
         }
     }

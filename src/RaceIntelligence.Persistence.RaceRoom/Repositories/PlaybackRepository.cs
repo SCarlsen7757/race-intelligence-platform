@@ -20,15 +20,22 @@ public sealed class PlaybackRepository(RaceRoomDbContext db) : IPlaybackReader
         }
 
         // The timing of the others can go on after the driver has stopped.
-        var sessionId = await db.Recordings.Where(recording => recording.Id == recordingId)
-            .Select(recording => recording.SessionId).SingleAsync(ct).ConfigureAwait(false);
-        var timing = db.TimingSnapshots.AsNoTracking()
-            .Where(snapshot => EF.Property<Guid>(snapshot, TimingRepository.SessionId) == sessionId);
-        var firstTiming = await timing.OrderBy(snapshot => snapshot.SnapshotNumber)
-            .Select(snapshot => (DateTimeOffset?)snapshot.CapturedAtUtc).FirstOrDefaultAsync(ct).ConfigureAwait(false);
-        var lastTiming = await timing.OrderByDescending(snapshot => snapshot.SnapshotNumber)
-            .Select(snapshot => (DateTimeOffset?)snapshot.CapturedAtUtc).FirstOrDefaultAsync(ct).ConfigureAwait(false);
-        return (firstTiming < start ? firstTiming.Value : start, lastTiming > end ? lastTiming.Value : end);
+        var ahead = await db.Recordings.Where(recording => recording.Id == recordingId)
+            .Select(recording => recording.ClockAhead).SingleAsync(ct).ConfigureAwait(false);
+        var others = await db.Recordings
+            .Where(other => other.Session!.Recordings.Any(recording => recording.Id == recordingId))
+            .Select(other => new
+            {
+                other.ClockAhead,
+                First = db.TimingSnapshots.Where(snapshot => EF.Property<Guid>(snapshot, TimingRepository.RecordingId) == other.Id)
+                    .Min(snapshot => (DateTimeOffset?)snapshot.CapturedAtUtc),
+                Last = db.TimingSnapshots.Where(snapshot => EF.Property<Guid>(snapshot, TimingRepository.RecordingId) == other.Id)
+                    .Max(snapshot => (DateTimeOffset?)snapshot.CapturedAtUtc),
+            })
+            .ToListAsync(ct).ConfigureAwait(false);
+        return (
+            others.Select(other => other.First - other.ClockAhead + ahead).Append(start).Min()!.Value,
+            others.Select(other => other.Last - other.ClockAhead + ahead).Append(end).Max()!.Value);
     }
 
     public async Task<IReadOnlyList<RaceRoomTelemetrySample>> ReadSamplesAsync(

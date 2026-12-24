@@ -25,17 +25,9 @@ internal sealed class CarHistory
 
     public SessionEntry Entry { get; }
 
-    /// <summary>The last and the best lap of a car that has completed this many at this time.</summary>
-    /// <remarks>
-    /// Of a driver who started again, only the laps from after that are known.
-    /// </remarks>
-    public (TimedLap? Last, float? BestMs, float?[] BestSectorsMs) After(int? completedLaps, DateTimeOffset time)
+    /// <summary>The last and the best lap of a car that has completed this many.</summary>
+    public (TimedLap? Last, float? BestMs, float?[] BestSectorsMs) After(int? completedLaps)
     {
-        if (time < Entry.CountedFromUtc)
-        {
-            return (null, null, []);
-        }
-
         var count = _laps.Count(lap => lap.LapNumber <= completedLaps);
         var (bestMs, bestSectorsMs) = _bests[count];
         return (count == 0 ? null : _laps[count - 1], bestMs, bestSectorsMs);

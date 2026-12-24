@@ -16,7 +16,7 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224194111_InitialCreate";
+    public override string LastMigrationId => "20261224202212_AllowJoining";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -37,9 +37,9 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("entry_number");
 
-                b.Property<int>("VisitNumber")
-                    .HasColumnType("integer")
-                    .HasColumnName("visit_number");
+                b.Property<DateTimeOffset>("EnteredAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("entered_at_utc");
 
                 b.Property<int>("InLap")
                     .HasColumnType("integer")
@@ -57,7 +57,7 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("stopped");
 
-                b.HasKey("SessionId", "EntryNumber", "VisitNumber");
+                b.HasKey("SessionId", "EntryNumber", "EnteredAtUtc");
 
                 b.ToTable("pit_visits");
             });
@@ -80,10 +80,6 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("completed_laps");
 
-                b.Property<DateTimeOffset?>("CountedFromUtc")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("counted_from_utc");
-
                 b.Property<string>("DisplayName")
                     .IsRequired()
                     .HasColumnType("text")
@@ -102,6 +98,10 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("smallint")
                     .HasColumnName("finish_status");
 
+                b.Property<DateTimeOffset?>("FirstSeenAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("first_seen_at_utc");
+
                 b.Property<int?>("GridPosition")
                     .HasColumnType("integer")
                     .HasColumnName("grid_position");
@@ -109,10 +109,6 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("LastSeenAtUtc")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("last_seen_at_utc");
-
-                b.Property<int>("PitVisitCount")
-                    .HasColumnType("integer")
-                    .HasColumnName("pit_visit_count");
 
                 b.Property<int?>("Position")
                     .HasColumnType("integer")
@@ -134,6 +130,10 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("sim_manufacturer_id");
 
+                b.Property<bool>("StartedAgain")
+                    .HasColumnType("boolean")
+                    .HasColumnName("started_again");
+
                 b.HasKey("SessionId", "EntryNumber");
 
                 b.ToTable("session_entries");
@@ -141,9 +141,9 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("RaceIntelligence.Core.Storage.TimingCar", b =>
             {
-                b.Property<Guid>("SessionId")
+                b.Property<Guid>("RecordingId")
                     .HasColumnType("uuid")
-                    .HasColumnName("session_id");
+                    .HasColumnName("recording_id");
 
                 b.Property<int>("SnapshotNumber")
                     .HasColumnType("integer")
@@ -151,7 +151,7 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<int>("EntryNumber")
                     .HasColumnType("integer")
-                    .HasColumnName("entry_number");
+                    .HasColumnName("recorded_number");
 
                 b.Property<int?>("CompletedLaps")
                     .HasColumnType("integer")
@@ -218,18 +218,18 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("real")
                     .HasColumnName("track_position_fraction");
 
-                b.HasKey("SessionId", "SnapshotNumber", "EntryNumber");
+                b.HasKey("RecordingId", "SnapshotNumber", "EntryNumber");
 
-                b.HasIndex("SessionId", "EntryNumber");
+                b.HasIndex("RecordingId", "EntryNumber");
 
                 b.ToTable("timing_cars");
             });
 
         modelBuilder.Entity("RaceIntelligence.Core.Storage.TimingSnapshot", b =>
             {
-                b.Property<Guid>("SessionId")
+                b.Property<Guid>("RecordingId")
                     .HasColumnType("uuid")
-                    .HasColumnName("session_id");
+                    .HasColumnName("recording_id");
 
                 b.Property<int>("SnapshotNumber")
                     .HasColumnType("integer")
@@ -285,7 +285,10 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("double precision")
                     .HasColumnName("simulation_time");
 
-                b.HasKey("SessionId", "SnapshotNumber");
+                b.HasKey("RecordingId", "SnapshotNumber");
+
+                b.HasIndex("RecordingId", "CapturedAtUtc")
+                    .HasDatabaseName("ix_timing_snapshots_recording_captured");
 
                 b.ToTable("timing_snapshots");
             });
@@ -433,6 +436,10 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("real")
                     .HasColumnName("fuel_used");
 
+                b.Property<double?>("GameSeconds")
+                    .HasColumnType("double precision")
+                    .HasColumnName("game_seconds");
+
                 b.Property<bool?>("IsValid")
                     .HasColumnType("boolean")
                     .HasColumnName("is_valid");
@@ -457,6 +464,10 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("real[]")
                     .HasColumnName("sector_times_ms");
+
+                b.Property<Guid?>("TimedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("timed_by");
 
                 b.HasKey("SessionId", "EntryNumber", "LapNumber");
 
@@ -498,6 +509,10 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("car_id");
 
+                b.Property<TimeSpan>("ClockAhead")
+                    .HasColumnType("interval")
+                    .HasColumnName("clock_ahead");
+
                 b.Property<string>("Details")
                     .HasColumnType("jsonb")
                     .HasColumnName("details");
@@ -521,6 +536,10 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("GameVersionId")
                     .HasColumnType("uuid")
                     .HasColumnName("game_version_id");
+
+                b.Property<int?>("LastSnapshotNumber")
+                    .HasColumnType("integer")
+                    .HasColumnName("last_snapshot_number");
 
                 b.Property<string>("PlayerName")
                     .HasColumnType("text")
@@ -566,6 +585,31 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("SessionId", "EntryNumber");
 
                 b.ToTable("recordings");
+            });
+
+        modelBuilder.Entity("RaceIntelligence.Persistence.Core.Entities.RecordingEntry", b =>
+            {
+                b.Property<Guid>("RecordingId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("recording_id");
+
+                b.Property<int>("RecordedNumber")
+                    .HasColumnType("integer")
+                    .HasColumnName("recorded_number");
+
+                b.Property<int>("EntryNumber")
+                    .HasColumnType("integer")
+                    .HasColumnName("entry_number");
+
+                b.Property<Guid>("SessionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("session_id");
+
+                b.HasKey("RecordingId", "RecordedNumber");
+
+                b.HasIndex("SessionId", "EntryNumber");
+
+                b.ToTable("recording_entries");
             });
 
         modelBuilder.Entity("RaceIntelligence.Persistence.Core.Entities.Session", b =>
@@ -1442,24 +1486,24 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("RaceIntelligence.Core.Storage.TimingCar", b =>
             {
-                b.HasOne("RaceIntelligence.Core.Storage.SessionEntry", null)
+                b.HasOne("RaceIntelligence.Persistence.Core.Entities.RecordingEntry", null)
                     .WithMany()
-                    .HasForeignKey("SessionId", "EntryNumber")
+                    .HasForeignKey("RecordingId", "EntryNumber")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
 
                 b.HasOne("RaceIntelligence.Core.Storage.TimingSnapshot", null)
                     .WithMany("Cars")
-                    .HasForeignKey("SessionId", "SnapshotNumber")
-                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasForeignKey("RecordingId", "SnapshotNumber")
+                    .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });
 
         modelBuilder.Entity("RaceIntelligence.Core.Storage.TimingSnapshot", b =>
             {
-                b.HasOne("RaceIntelligence.Persistence.Core.Entities.Session", null)
+                b.HasOne("RaceIntelligence.Persistence.Core.Entities.Recording", null)
                     .WithMany()
-                    .HasForeignKey("SessionId")
+                    .HasForeignKey("RecordingId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
             });
@@ -1534,6 +1578,21 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("GameVersion");
 
                 b.Navigation("Session");
+            });
+
+        modelBuilder.Entity("RaceIntelligence.Persistence.Core.Entities.RecordingEntry", b =>
+            {
+                b.HasOne("RaceIntelligence.Persistence.Core.Entities.Recording", null)
+                    .WithMany()
+                    .HasForeignKey("RecordingId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("RaceIntelligence.Core.Storage.SessionEntry", null)
+                    .WithMany()
+                    .HasForeignKey("SessionId", "EntryNumber")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("RaceIntelligence.Persistence.Core.Entities.Session", b =>

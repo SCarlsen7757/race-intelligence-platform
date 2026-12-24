@@ -19,6 +19,9 @@ public sealed record StoredRecording
     /// <summary>The driver's car among the entries of the session.</summary>
     public required int EntryNumber { get; init; }
 
+    /// <summary>How far the clock of the driver's computer is ahead of that of the session.</summary>
+    public TimeSpan ClockAhead { get; init; }
+
     public required DateTimeOffset StartedAtUtc { get; init; }
 
     /// <summary><see langword="null"/> if the collector never reported an end.</summary>

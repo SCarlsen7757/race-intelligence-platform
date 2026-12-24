@@ -25,7 +25,7 @@ import { trackLabel } from '../sessions/trackLabel';
 import { sessionTypeName, useSim, type SimDefinition } from '../sim/sim';
 import { Page } from '../ui/Page';
 import { NOT_SAVED, PACE_TAB, RACE_TAB, STORED_CHARTS } from './charts';
-import { ownTiming, raceReport } from './raceReport';
+import { hasTelemetry, ownTiming, raceReport } from './raceReport';
 import { StoredRaceContext, type StoredRace } from './session';
 import { useStoredTiming } from './useStoredTiming';
 
@@ -104,16 +104,24 @@ export function SessionView(props: SessionViewProps) {
     [sampledLapNumbers, onSearch],
   );
 
+  const { recordingId } = session;
   const driverName = session.playerName ?? session.driverName ?? 'Unknown driver';
   const known = useMemo(
-    () => (cars === null || cars === 'failed' ? null : describe(cars, isRace, driverName, laps)),
-    [cars, isRace, driverName, laps],
+    () =>
+      cars === null || cars === 'failed'
+        ? null
+        : describe(
+            cars.length > 0 ? cars : [ownTiming({ recordingId, name: driverName }, laps)],
+            isRace,
+          ),
+    [cars, isRace, recordingId, driverName, laps],
   );
   const race: StoredRace | null = known && {
     ...known,
+    timing: cars !== null && cars.length > 0,
     driver:
       known.cars.find(({ entryNumber }) => entryNumber === search.driver) ??
-      known.cars.find(({ isLocal }) => isLocal) ??
+      known.cars.find(({ recordingIds }) => recordingIds.includes(recordingId)) ??
       known.cars[0]!,
     select: (key) => onSearch({ driver: Number(key) }),
   };
@@ -137,10 +145,10 @@ export function SessionView(props: SessionViewProps) {
           {ofSim && lap !== null && <LapChooser laps={sampledLapNumbers} lap={lap} onLap={onLap} />}
           {!comparing && !ofSim && race !== null && race.cars.length > 1 && (
             <DriverPicker
-              rows={race.cars.map(({ key, displayName, isLocal }) => ({
-                driverKey: key,
-                displayName,
-                tier: isLocal ? 'Self' : 'Observed',
+              rows={race.cars.map((car) => ({
+                driverKey: car.key,
+                displayName: car.displayName,
+                tier: hasTelemetry(car) ? 'Self' : 'Observed',
               }))}
               selected={race.driver.key}
               onSelect={race.select}
@@ -271,16 +279,13 @@ function Compared({
 function describe(
   cars: readonly CarTiming[],
   isRace: boolean,
-  driverName: string,
-  laps: StoredSessionData['laps'],
-): Omit<StoredRace, 'driver' | 'select'> {
-  const timing = cars.length > 0;
-  const reports = raceReport(timing ? cars : [ownTiming(driverName, laps)], isRace);
+): Omit<StoredRace, 'driver' | 'select' | 'timing'> {
+  const reports = raceReport(cars, isRace);
   const field = reports.map(({ key, displayName, simCarClassId = null }) => ({
     driverKey: key,
     displayName,
     simCarClassId,
   }));
 
-  return { isRace, timing, cars: reports, names: shortNames(field), classes: carClasses(field) };
+  return { isRace, cars: reports, names: shortNames(field), classes: carClasses(field) };
 }

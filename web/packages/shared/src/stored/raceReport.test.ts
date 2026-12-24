@@ -26,7 +26,7 @@ function car(
 
   return {
     entryNumber,
-    isLocal: false,
+    recordingIds: [],
     displayName: `Driver ${'ABCDEFGH'[entryNumber]}`,
     finishStatus: 1,
     position: entryNumber,
@@ -147,7 +147,7 @@ describe('a driver', () => {
   it('is there with only lap times when the timing was not saved', () => {
     const [report] = raceReport(
       [
-        ownTiming('Me', [
+        ownTiming({ recordingId: 'mine', name: 'Me' }, [
           { lapNumber: 1, isValid: false },
           { lapNumber: 2, lapTimeMs: 90, isValid: true },
         ]),
@@ -157,7 +157,7 @@ describe('a driver', () => {
 
     expect(report).toMatchObject({
       displayName: 'Me',
-      isLocal: true,
+      recordingIds: ['mine'],
       bestLapMs: 90,
       possibleMs: null,
     });

@@ -58,7 +58,7 @@ public sealed class ReplayApp(string key = "key") : WebApplicationFactory<Progra
         public Task<IReadOnlyList<TimedCar>> ListCarsAsync(Guid sessionId, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<TimedCar>>([]);
 
-        public Task<IReadOnlyList<TimingSnapshot>> ReadAsync(Guid recordingId, int from, int limit, CancellationToken ct = default) =>
+        public Task<IReadOnlyList<TimingSnapshot>> ReadAsync(Guid sessionId, DateTimeOffset? after, int limit, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<TimingSnapshot>>([]);
     }
 

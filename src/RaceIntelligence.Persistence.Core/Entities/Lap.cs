@@ -41,6 +41,15 @@ public sealed class Lap
     /// <summary>The position at the end of it.</summary>
     public int? Position { get; set; }
 
-    /// <summary>See <see cref="RaceIntelligence.Core.Storage.TimedLap.CrossedAtUtc"/>.</summary>
+    /// <summary>When it ended, by the clock of the session.</summary>
     public DateTimeOffset? CrossedAt { get; set; }
+
+    /// <summary>See <see cref="RaceIntelligence.Core.Storage.TimedLap.GameSeconds"/>.</summary>
+    public double? GameSeconds { get; set; }
+
+    /// <summary>
+    /// The recording whose timing this is from. When several saw the lap, the first one's is kept, whoever uploads
+    /// first. Null as long as only the driver's own collector has reported it.
+    /// </summary>
+    public Guid? TimedBy { get; set; }
 }

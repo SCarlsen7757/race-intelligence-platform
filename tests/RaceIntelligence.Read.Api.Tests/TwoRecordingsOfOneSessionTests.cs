@@ -1,4 +1,3 @@
-using System.Net;
 using System.Net.Http.Json;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
@@ -35,12 +34,12 @@ public sealed class TwoRecordingsOfOneSessionTests(ReadAppFixture fixture)
             windows: [new(Corner.FrontLeft, Compound: 2, 90f, 70f, 110f, 410f, 200f, 600f)]);
 
         // Sent by the second one, and it belongs to the session that both are in.
-        await seed.TimingAsync(second, [new() { EntryNumber = 1, DisplayName = "Bo", LastSeenAtUtc = start, CompletedLaps = 4 }], [new TimingSnapshot
+        await seed.TimingAsync(second, [new() { EntryNumber = SessionEntry.Own, DisplayName = "Bo", LastSeenAtUtc = start, CompletedLaps = 4 }], [new TimingSnapshot
         {
             SnapshotNumber = 0,
             CapturedAtUtc = start.AddMinutes(3),
-            Cars = [new() { EntryNumber = 1, Position = 1, PitLaneState = PitLaneState.OnTrack, FinishStatus = DriverFinishStatus.None }],
-        }], [new() { EntryNumber = 1, LapNumber = 4, Position = 6 }]);
+            Cars = [new() { EntryNumber = SessionEntry.Own, Position = 1, PitLaneState = PitLaneState.OnTrack, FinishStatus = DriverFinishStatus.None }],
+        }], [new() { EntryNumber = SessionEntry.Own, LapNumber = 4, Position = 6 }]);
 
         var recording = (await GetAsync<RecordingSummaryResponse>($"recordings/{second}")).ShouldNotBeNull();
         (recording.RecordingId, recording.SessionId, recording.PlayerName).ShouldBe((second, session, "Bo"));
@@ -58,13 +57,14 @@ public sealed class TwoRecordingsOfOneSessionTests(ReadAppFixture fixture)
             .ShouldBe($$$"""{"lap":{"recordingId":"{{{second}}}","lapNumber":4}}""");
         (await GetAsync<CarTiming[]>($"sessions/{session}/timing")).ShouldHaveSingleItem()
             .ShouldSatisfyAllConditions(
-                car => (car.DisplayName, car.IsLocal).ShouldBe(("Bo", true)),
+                car => (car.DisplayName, car.EntryNumber).ShouldBe(("Bo", 1)),
+                car => car.RecordingIds.ShouldBe([second]),
                 car => car.Laps.ShouldHaveSingleItem().ShouldSatisfyAllConditions(
                     lap => lap.Position.ShouldBe(6),
                     lap => lap.LapTimeMs.ShouldBe(96_500)));
 
-        // A recording is not a session.
-        (await fixture.ReadClient.GetAsync($"/api/v1/sessions/{second}/timing", ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        // It had a session of its own until it was known to be the same one, and a link to that still works.
+        (await GetAsync<CarTiming[]>($"sessions/{second}/timing")).ShouldHaveSingleItem().DisplayName.ShouldBe("Bo");
 
         Task<T?> GetAsync<T>(string path) => fixture.ReadClient.GetFromJsonAsync<T>("/api/v1/" + path, ct);
     }

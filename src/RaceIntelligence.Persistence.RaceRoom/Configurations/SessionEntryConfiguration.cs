@@ -24,11 +24,11 @@ public sealed class SessionEntryConfiguration : IEntityTypeConfiguration<Session
         builder.Property(t => t.PositionInClass).HasColumnName("position_in_class");
         builder.Property(t => t.GridPosition).HasColumnName("grid_position");
         builder.Property(t => t.CompletedLaps).HasColumnName("completed_laps");
-        builder.Property(t => t.PitVisitCount).HasColumnName("pit_visit_count");
         builder.Property(t => t.FinishStatus).HasColumnName("finish_status").HasColumnType("smallint");
         builder.Property(t => t.EarlierBestLapTimeMs).HasColumnName("earlier_best_lap_time_ms");
         builder.PrimitiveCollection(t => t.EarlierBestSectorTimesMs).HasColumnName("earlier_best_sector_times_ms");
-        builder.Property(t => t.CountedFromUtc).HasColumnName("counted_from_utc");
+        builder.Property(t => t.FirstSeenAtUtc).HasColumnName("first_seen_at_utc");
+        builder.Property(t => t.StartedAgain).HasColumnName("started_again");
 
         builder.HasKey(TimingRepository.SessionId, nameof(SessionEntry.EntryNumber));
         builder.HasOne<Session>().WithMany().HasForeignKey(TimingRepository.SessionId).OnDelete(DeleteBehavior.Restrict);

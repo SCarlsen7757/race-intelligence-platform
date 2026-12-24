@@ -58,7 +58,7 @@ internal static class Recorded
     /// <summary>With laps that each took a second less than the one before.</summary>
     public static TimedCar Driver(int number, int laps = 3) => new(
         new SessionEntry { EntryNumber = number, DisplayName = $"Driver {number}", CompletedLaps = laps },
-        HasTelemetry: number == 1,
+        RecordingIds: number == 1 ? [Guid.CreateVersion7()] : [],
         [.. Enumerable.Range(1, laps).Select(lap => Lap(number, lap, LapSeconds + 1 - lap))],
         []);
 

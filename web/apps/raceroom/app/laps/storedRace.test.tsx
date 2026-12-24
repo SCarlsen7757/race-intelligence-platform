@@ -18,7 +18,7 @@ const car = (
 ): CarTiming => ({
   entryNumber,
   displayName,
-  isLocal: false,
+  recordingIds: [],
   finishStatus: 1,
   position: entryNumber,
   gridPosition: 3 - entryNumber,
@@ -38,7 +38,7 @@ const car = (
 const FIELD = [
   car(1, 'Ada Ash', [91, 90, 89.5]),
   car(2, 'Ben Blue', [92, 91, 90], {
-    isLocal: true,
+    recordingIds: ['33333333-3333-3333-3333-333333333333', ID],
     pitVisits: [
       { inLap: 1, outLap: 2, seconds: 24.5, stopped: true },
       { inLap: 2, outLap: 2, seconds: 12, stopped: false },

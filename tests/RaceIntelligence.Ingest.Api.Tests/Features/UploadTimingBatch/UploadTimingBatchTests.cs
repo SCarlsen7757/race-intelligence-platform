@@ -28,7 +28,7 @@ public sealed class UploadTimingBatchTests(AspireAppFixture fixture)
     private static TimedLap Lap(int entry, int number) => new() { EntryNumber = entry, LapNumber = number, LapTimeMs = 90_000 };
 
     private static PitVisit Visit(int entry) =>
-        new() { EntryNumber = entry, VisitNumber = 0, InLap = 1, OutLap = 2, Seconds = 20, Stopped = true };
+        new() { EntryNumber = entry, EnteredAtUtc = DateTimeOffset.UtcNow, InLap = 1, OutLap = 2, Seconds = 20, Stopped = true };
 
     private async Task<Guid> SessionAsync()
     {
@@ -63,7 +63,7 @@ public sealed class UploadTimingBatchTests(AspireAppFixture fixture)
         (await PostAsync(session, batch)).ShouldBe(HttpStatusCode.OK);
 
         await using var db = await fixture.OpenDatabaseAsync();
-        (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM timing_cars WHERE session_id = @id", ("id", session)))
+        (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM timing_cars WHERE recording_id = @id", ("id", session)))
             .ShouldBe(4);
         (await IngestTestRequests.CountAsync(db,
             "SELECT count(*) FROM session_entries WHERE session_id = @id AND entry_number = 0 AND display_name = 'Me'", ("id", session)))

@@ -25,11 +25,10 @@ public sealed class TimingRepositoryTests(PostgresFixture fixture)
         PositionInClass = 3,
         GridPosition = 4,
         CompletedLaps = 5,
-        PitVisitCount = 6,
         FinishStatus = DriverFinishStatus.DidNotFinish,
         EarlierBestLapTimeMs = 7.5f,
         EarlierBestSectorTimesMs = [null, 8.5f],
-        CountedFromUtc = Noon,
+        FirstSeenAtUtc = Noon,
     };
 
     private static TimedLap Lap(int entry, int number) => new()
@@ -41,10 +40,11 @@ public sealed class TimingRepositoryTests(PostgresFixture fixture)
         LapTimeMs = 90_000.5f + number,
         SectorTimesMs = [30_000, null, 90_000.5f + number],
         IsValid = false,
+        GameSeconds = 6.5 + number,
     };
 
     private static PitVisit Visit(int entry, int number) =>
-        new() { EntryNumber = entry, VisitNumber = number, InLap = 2, OutLap = 3, Seconds = 4.5, Stopped = true };
+        new() { EntryNumber = entry, EnteredAtUtc = Noon.AddMinutes(number), InLap = 2, OutLap = 3, Seconds = 4.5, Stopped = true };
 
     /// <summary>Another value in every field, so that two that are swapped do not look the same.</summary>
     private static TimingSnapshot Snapshot(int number, params int[] entries) => new()
@@ -83,6 +83,16 @@ public sealed class TimingRepositoryTests(PostgresFixture fixture)
             PenaltyCount = 21,
         })],
     };
+
+    /// <summary>The driver's own car is 1 in the session, so what a collector calls 0 is that one, and the rest comes after it.</summary>
+    private static SessionEntry Stored(SessionEntry entry) => entry with { EntryNumber = entry.EntryNumber + 1 };
+
+    private static TimedLap Stored(TimedLap lap) => lap with { EntryNumber = lap.EntryNumber + 1 };
+
+    private static PitVisit Stored(PitVisit visit) => visit with { EntryNumber = visit.EntryNumber + 1 };
+
+    private static TimingSnapshot Stored(TimingSnapshot snapshot) =>
+        snapshot with { Cars = [.. snapshot.Cars.Select(car => car with { EntryNumber = car.EntryNumber + 1 })] };
 
     private Task<int> WriteAsync(Guid recording, SessionEntry[] entries, params TimingSnapshot[] snapshots) =>
         WriteAsync(recording, new TimingBatch(entries, snapshots, [], []));
@@ -125,13 +135,13 @@ public sealed class TimingRepositoryTests(PostgresFixture fixture)
 
         var timing = new TimingRepository(db);
         var cars = await timing.ListCarsAsync(session, ct);
-        cars.Select(car => car.Entry).ToList().ShouldBeEquivalentTo(new List<SessionEntry> { Entry(0), Entry(1), Entry(2) });
-        cars.Select(car => car.HasTelemetry).ShouldBe([false, true, false]);
-        (await timing.ReadAsync(session, from: 0, limit: 10, ct))
-            .ShouldBeEquivalentTo(new List<TimingSnapshot> { Snapshot(0, 0, 1), Snapshot(1, 0, 1), Snapshot(2, 1, 2) });
-        (await timing.ReadAsync(session, from: 1, limit: 1, ct))
-            .ShouldBeEquivalentTo(new List<TimingSnapshot> { Snapshot(1, 0, 1) });
-        (await timing.ReadAsync(other, from: 0, limit: 10, ct)).ShouldHaveSingleItem().Cars.ShouldHaveSingleItem();
+        cars.Select(car => car.Entry).ToList().ShouldBeEquivalentTo(new List<SessionEntry> { Stored(Entry(0)), Stored(Entry(1)), Stored(Entry(2)) });
+        cars.Select(car => car.RecordingIds.SingleOrDefault()).ShouldBe([recording, Guid.Empty, Guid.Empty]);
+        (await timing.ReadAsync(session, after: null, limit: 10, ct)).ToList()
+            .ShouldBeEquivalentTo(new List<TimingSnapshot> { Stored(Snapshot(0, 0, 1)), Stored(Snapshot(1, 0, 1)), Stored(Snapshot(2, 1, 2)) });
+        (await timing.ReadAsync(session, after: Noon, limit: 1, ct)).ToList()
+            .ShouldBeEquivalentTo(new List<TimingSnapshot> { Stored(Snapshot(1, 0, 1)) });
+        (await timing.ReadAsync(other, after: null, limit: 10, ct)).ShouldHaveSingleItem().Cars.ShouldHaveSingleItem();
     }
 
     [Fact]
@@ -144,35 +154,15 @@ public sealed class TimingRepositoryTests(PostgresFixture fixture)
         var session = await SampleFactory.SessionOfAsync(db, recording);
 
         await WriteAsync(recording, new TimingBatch(
-            [Entry(0), Entry(2)], [Snapshot(0, 0, 2)], [Lap(2, 2), Lap(0, 1), Lap(2, 1) with { LapTimeMs = 1 }, Lap(2, 1)], [Visit(2, 0)]));
+            [Entry(1), Entry(2)], [Snapshot(0, 1, 2)], [Lap(2, 2) with { Position = null }, Lap(1, 1), Lap(2, 1)], [Visit(2, 0)]));
         // More is known of one of them.
-        await WriteAsync(recording, new TimingBatch([Entry(2)], [Snapshot(1, 2)], [Lap(2, 2) with { Position = 9 }], [Visit(2, 1)]));
+        await WriteAsync(recording, new TimingBatch([Entry(2)], [Snapshot(1, 2)], [Lap(2, 2) with { Position = 9 }], [Visit(2, 0), Visit(2, 1)]));
 
         var cars = await new TimingRepository(db).ListCarsAsync(session, ct);
-        cars.Select(car => car.Entry.EntryNumber).ShouldBe([0, 2], "the driver's own car was not in the timing");
-        cars[0].Laps.ToList().ShouldBeEquivalentTo(new List<TimedLap> { Lap(0, 1) });
-        cars[1].Laps.ToList().ShouldBeEquivalentTo(new List<TimedLap> { Lap(2, 1), Lap(2, 2) with { Position = 9 } });
-        cars[1].PitVisits.ShouldBe([Visit(2, 0), Visit(2, 1)]);
-    }
-
-    [Fact]
-    public async Task A_driver_who_starts_again_has_no_laps_or_stops_from_before()
-    {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
-        var ct = TestContext.Current.CancellationToken;
-        await using var db = fixture.CreateContext();
-        var recording = await SampleFactory.CreateRecordingAsync(db);
-        var session = await SampleFactory.SessionOfAsync(db, recording);
-
-        await WriteAsync(recording, new TimingBatch(
-            [Entry(0)], [Snapshot(0, 0)], [Lap(0, 1), Lap(0, 2), Lap(0, 3)], [Visit(0, 0), Visit(0, 1)]));
-        await WriteAsync(recording, new TimingBatch(
-            [Entry(0) with { CompletedLaps = 1, PitVisitCount = 1 }], [Snapshot(1, 0)],
-            [Lap(0, 1) with { Position = 7 }], [Visit(0, 0) with { InLap = 1 }]));
-
-        var car = (await new TimingRepository(db).ListCarsAsync(session, ct)).ShouldHaveSingleItem();
-        car.Laps.ShouldHaveSingleItem().Position.ShouldBe(7);
-        car.PitVisits.ShouldHaveSingleItem().InLap.ShouldBe(1);
+        cars.Select(car => car.Entry.EntryNumber).ShouldBe([2, 3], "the driver's own car was not in the timing");
+        cars[0].Laps.ToList().ShouldBeEquivalentTo(new List<TimedLap> { Stored(Lap(1, 1)) });
+        cars[1].Laps.ToList().ShouldBeEquivalentTo(new List<TimedLap> { Stored(Lap(2, 1)), Stored(Lap(2, 2)) with { Position = 9 } });
+        cars[1].PitVisits.ShouldBe([Stored(Visit(2, 0)), Stored(Visit(2, 1))]);
     }
 
     [Theory]
@@ -185,7 +175,7 @@ public sealed class TimingRepositoryTests(PostgresFixture fixture)
         await using var db = fixture.CreateContext();
         var recording = await SampleFactory.CreateRecordingAsync(db);
         var session = await SampleFactory.SessionOfAsync(db, recording);
-        var timing = new TimingBatch([Entry(1), Entry(2)], [Snapshot(0, 1, 2)], [Lap(1, 1), Lap(1, 2), Lap(2, 1)], []);
+        var timing = new TimingBatch([Entry(0), Entry(2)], [Snapshot(0, 0, 2)], [Lap(0, 1), Lap(0, 2), Lap(2, 1)], []);
 
         if (timingFirst)
         {
@@ -201,7 +191,7 @@ public sealed class TimingRepositoryTests(PostgresFixture fixture)
         }
 
         var cars = await new TimingRepository(db).ListCarsAsync(session, ct);
-        cars.Single(car => car.HasTelemetry).Laps.ToList().ShouldBeEquivalentTo(new List<TimedLap>
+        cars.Single(car => car.RecordingIds.Contains(recording)).Laps.ToList().ShouldBeEquivalentTo(new List<TimedLap>
         {
             Lap(1, 1) with { LapTimeMs = 91_000, IsValid = true },
             Lap(1, 2),
@@ -220,11 +210,16 @@ public sealed class TimingRepositoryTests(PostgresFixture fixture)
         var recording = await SampleFactory.CreateRecordingAsync(db);
         var laps = Enumerable.Range(1, 40).ToList();
 
-        await Task.WhenAll(laps.SelectMany(number => new[]
+        async Task TimeAsync()
         {
-            WriteAsync(recording, new TimingBatch([Entry(1)], [Snapshot(number, 1)], [Lap(1, number)], [])),
-            RecordAsync(recording, number, 91),
-        }));
+            // A collector sends its timing in order.
+            foreach (var number in laps)
+            {
+                await WriteAsync(recording, new TimingBatch([Entry(0)], [Snapshot(number, 0)], [Lap(0, number)], []));
+            }
+        }
+
+        await Task.WhenAll([TimeAsync(), .. laps.Select(number => RecordAsync(recording, number, 91))]);
 
         var own = await new RecordingReadRepository(db).ListLapsAsync(recording, TestContext.Current.CancellationToken);
         own.Select(lap => (lap.LapNumber, lap.LapTime?.TotalSeconds, lap.IsValid)).ShouldBe(laps.Select(number => (number, (double?)91, true)));

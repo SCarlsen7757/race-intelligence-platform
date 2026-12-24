@@ -8,7 +8,7 @@ namespace RaceIntelligence.Persistence.Core.Entities;
 /// <remarks>What one driver's collector adds to it is a <see cref="Recording"/>. See ADR 0005.</remarks>
 public sealed class Session
 {
-    /// <summary>Primary key. The id of the recording that it was first known from.</summary>
+    /// <summary>Primary key. The id of its first recording, which is the one with the lowest.</summary>
     public Guid Id { get; set; }
 
     /// <summary>The track layout used, if known.</summary>

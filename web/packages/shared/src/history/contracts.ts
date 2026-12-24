@@ -62,8 +62,8 @@ export interface StoredLap {
 export interface CarTiming {
   /** Only means something within the session. */
   readonly entryNumber: number;
-  /** Whether this is the car that the session's telemetry comes from. */
-  readonly isLocal: boolean;
+  /** What its driver recorded. Empty for somebody without telemetry, and more than one when they came back. */
+  readonly recordingIds: readonly string[];
   readonly displayName: string;
   readonly carNumber?: number;
   readonly simCarId?: string;

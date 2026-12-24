@@ -26,7 +26,7 @@ public sealed class GetTimingTests(ReadAppFixture fixture)
                 EntryNumber = 0, DisplayName = "Me", CarNumber = 7, SimCarClassId = "1703", LastSeenAtUtc = start, Position = 2,
                 PositionInClass = 1, GridPosition = 3, CompletedLaps = 1, FinishStatus = DriverFinishStatus.Finished,
             },
-            new() { EntryNumber = 1, DisplayName = "Anna", LastSeenAtUtc = start, CompletedLaps = 1, PitVisitCount = 1 },
+            new() { EntryNumber = 1, DisplayName = "Anna", LastSeenAtUtc = start, CompletedLaps = 1 },
         ];
         await seed.LapAsync(id, 1, TimeSpan.FromMilliseconds(91_500));
         await seed.TimingAsync(
@@ -43,26 +43,29 @@ public sealed class GetTimingTests(ReadAppFixture fixture)
             {
                 EntryNumber = entry.EntryNumber,
                 LapNumber = 1,
-                CrossedAtUtc = start.AddSeconds(0.75),
+                CrossedAtUtc = start.AddSeconds(9),
+                // The game was paused.
+                GameSeconds = 0.75,
                 Position = 4,
                 LapTimeMs = 92_000.5f,
                 SectorTimesMs = [30_000, null, 92_000.5f],
                 IsValid = false,
             })],
-            [new() { EntryNumber = 1, VisitNumber = 0, InLap = 1, OutLap = 2, Seconds = 0.5, Stopped = true }]);
+            [new() { EntryNumber = 1, EnteredAtUtc = start, InLap = 1, OutLap = 2, Seconds = 0.5, Stopped = true }]);
 
         var cars = (await fixture.ReadClient.GetFromJsonAsync<CarTiming[]>($"/api/v1/sessions/{id}/timing", ct))!;
 
         cars.Select(car => car.DisplayName).ShouldBe(["Me", "Anna"]);
         cars[0].ShouldBe(cars[0] with
         {
-            IsLocal = true, CarNumber = 7, SimCarClassId = "1703", Position = 2, PositionInClass = 1, GridPosition = 3,
+            CarNumber = 7, SimCarClassId = "1703", Position = 2, PositionInClass = 1, GridPosition = 3,
             CompletedLaps = 1, FinishStatus = DriverFinishStatus.Finished,
         });
+        cars[0].RecordingIds.ShouldBe([id]);
         var own = cars[0].Laps.ShouldHaveSingleItem();
         (own.LapNumber, own.CrossedAt, own.Position, own.LapTimeMs, own.IsValid).ShouldBe((1, 0.75, 4, 91_500, true));
         own.SectorMs.ShouldBe([30_000, null, 92_000.5f]);
-        cars[1].IsLocal.ShouldBeFalse();
+        cars[1].RecordingIds.ShouldBeEmpty();
         cars[1].Laps.ShouldHaveSingleItem().ShouldSatisfyAllConditions(
             lap => lap.LapTimeMs.ShouldBe(92_000.5f),
             lap => lap.IsValid.ShouldBe(false));
