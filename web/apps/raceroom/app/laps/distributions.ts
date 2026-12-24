@@ -13,17 +13,17 @@ const DAMPERS: Pick<Distribution, 'limits' | 'about'> = {
   about: `The four numbers are percentages of the time: fast rebound, slow rebound, slow bump and fast bump. The lines in the chart are between them, at ${FAST_DAMPER} mm/s and at zero.`,
 };
 
-/** Everything that has a trace of its own can also be counted. `reader` is for those without one. */
+/** Everything that has a trace of its own can also be counted. `readerOf` is for the rows that every lap has. */
 export function distributionsOf(
   singles: readonly TraceSet[],
-  reader: TraceReader,
+  readerOf: (row: string) => TraceReader,
 ): SimLaps['distributions'] {
   return {
     charts: singles.map((set): Distribution => ({
       id: set.id.replace('only-', 'histogram-'),
       name: set.name,
       rows: set.rows,
-      reader: set.reader ?? reader,
+      reader: set.reader ?? readerOf(set.rows[0]!.key),
       ...(set.id === 'only-suspensionSpeed' && DAMPERS),
     })),
     pane: {

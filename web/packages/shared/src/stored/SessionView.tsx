@@ -139,7 +139,7 @@ export function SessionView(props: SessionViewProps) {
       {(comparing || ofSim) && lap === null ? (
         <p className="compare__state">No telemetry stored</p>
       ) : comparing ? (
-        <OwnLaps {...props}>
+        <OwnLaps {...props} onlyCorners={histograms}>
           {(compared) =>
             corners ? (
               <CornerView
@@ -243,9 +243,13 @@ function LapChooser({
 /** The laps of the driver. They are loaded once for all the tabs that are about them. */
 function OwnLaps({
   children,
+  onlyCorners,
   ...props
-}: SessionViewProps & { children: (compared: ComparedLaps) => ReactNode }) {
-  return children(useComparedLaps(props, props.search));
+}: SessionViewProps & {
+  onlyCorners: boolean;
+  children: (compared: ComparedLaps) => ReactNode;
+}) {
+  return children(useComparedLaps(props, props.search, onlyCorners));
 }
 
 /** What the charts share, whoever is chosen. */

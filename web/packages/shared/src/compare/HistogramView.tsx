@@ -12,7 +12,7 @@ import {
   type CompareSearch,
   type Part,
 } from './comparison';
-import { cornerParts, isSettled } from './cornerTimes';
+import { cornerCandidates, cornerParts } from './cornerTimes';
 import { drawHistogram, type HistogramDrawing } from './drawHistogram';
 import { binsFor, inOrder, middleOf, sharesBetween, sharesOf } from './histogram';
 import type { Distribution, LapReading, TraceRow } from './simLaps';
@@ -82,10 +82,23 @@ export function HistogramView({
 
   const problem = compared.otherFailed
     ? 'The session of the reference could not be loaded.'
-    : (own.problem ?? others.problem);
+    : (own.problem ??
+      others.problem ??
+      (compared.own.failed ? 'The corners could not be loaded.' : null));
   const isLoading =
     problem === null &&
-    (own.samples === null || ((reference !== null || isOther) && others.samples === null));
+    (own.samples === null ||
+      (isOther && other === null) ||
+      (reference !== null && others.samples === null));
+  const samplesFailed = own.failed || others.failed;
+  const retry = () => {
+    if (samplesFailed) {
+      setAttempt(attempt + 1);
+    }
+    if (compared.own.failed) {
+      compared.retry();
+    }
+  };
 
   return (
     <div className="histograms">
@@ -95,8 +108,8 @@ export function HistogramView({
       <div className="compare__state" role="status">
         {isLoading && <p>Loading laps…</p>}
         {problem !== null && <p>{problem}</p>}
-        {(own.failed || others.failed) && (
-          <button type="button" className="button" onClick={() => setAttempt(attempt + 1)}>
+        {(samplesFailed || compared.own.failed) && (
+          <button type="button" className="button" onClick={retry}>
             Try again
           </button>
         )}
@@ -119,9 +132,14 @@ function PartPicker({
   onSearch: (change: CompareChange) => void;
 }) {
   const { laps } = useSim();
+  // Not from a slower lap while the fastest is still loading, because the corners would then move.
+  const fastest = cornerCandidates(entries).find(
+    (lap) => !own.refused.has(lap) && own.traces.get(lap) !== null,
+  );
+  const isReady = fastest !== undefined && own.traces.has(fastest);
   const corners = useMemo(
-    () => (isSettled(entries, own) ? cornerParts(laps, track, entries, own.traces) : null) ?? [],
-    [laps, track, entries, own],
+    () => (isReady ? cornerParts(laps, track, entries, own.traces) : null) ?? [],
+    [isReady, laps, track, entries, own.traces],
   );
   const options = corners.map(({ corner, part }) => ({
     value: writePart(track, part),

@@ -233,6 +233,12 @@ const READER: TraceReader = {
   }),
 };
 
+/** One of the rows, without the channels of the others. */
+const readerOfRow = (row: string): TraceReader => ({
+  channels: ['simulationTime', 'trackPositionFraction', row === 'engineSpeed' ? 'engineRpm' : row],
+  read: READER.read,
+});
+
 const TRACES = traceSets(ROWS);
 
 /** RaceRoom's channels, as the Compare screen uses them. */
@@ -241,7 +247,7 @@ export const STORED_LAPS: SimLaps = {
 
   rows: ROWS,
   ...TRACES,
-  distributions: distributionsOf(TRACES.singles, READER),
+  distributions: distributionsOf(TRACES.singles, readerOfRow),
 
   recent: { name: 'Pedals', rows: ['brake', 'throttle'] },
 

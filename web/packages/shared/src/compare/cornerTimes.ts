@@ -1,5 +1,4 @@
 import { rankedLaps, type LapEntry, type Part } from './comparison';
-import type { LoadedLaps } from './LapLoader';
 import type { LapTrace, SimLaps } from './simLaps';
 import type { Track } from './track';
 
@@ -38,12 +37,9 @@ function quantile(sorted: readonly number[], share: number): number {
   return sorted[below]! + (next - sorted[below]!) * (at - below);
 }
 
-/** Whether every lap is there or never will be. Before that the corners can still move. */
-export const isSettled = (
-  entries: readonly LapEntry[],
-  { traces, refused }: Pick<LoadedLaps, 'traces' | 'refused'>,
-): boolean =>
-  entries.every(({ number, recorded }) => !recorded || traces.has(number) || refused.has(number));
+/** The corners are those of the first of these laps that has a trace. */
+export const cornerCandidates = (entries: readonly LapEntry[]): readonly number[] =>
+  rankedLaps(entries.filter(({ recorded }) => recorded)).map(({ number }) => number);
 
 /**
  * The corners of the fastest lap, whatever is being compared, so that they keep their numbers. The
@@ -55,8 +51,8 @@ export function cornerParts(
   entries: readonly LapEntry[],
   traces: ReadonlyMap<number, LapTrace | null>,
 ): readonly { readonly corner: number; readonly part: Part }[] | null {
-  const fastest = rankedLaps(entries)
-    .map(({ number }) => traces.get(number))
+  const fastest = cornerCandidates(entries)
+    .map((lap) => traces.get(lap))
     .find((trace) => trace != null);
   if (fastest === undefined) {
     return null;

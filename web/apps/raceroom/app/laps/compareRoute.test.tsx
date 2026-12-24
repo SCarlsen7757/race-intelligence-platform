@@ -153,7 +153,57 @@ describe('the histograms of a stored session', () => {
     // Only what is on screen, for both laps.
     const loaded = requests.filter((url) => url.includes('suspensionVelocityFl'));
     expect(loaded.map((url) => /lap=([\d,]+)/.exec(url)![1])).toEqual(['1', '2']);
-    expect(loaded[0]).not.toContain('brakeTempFl');
+    expect(loaded[0]).not.toMatch(/brakeTempFl|clutch|gear/);
+  });
+
+  it('loads only the fastest lap for the corners, and the others when they are to be seen', async () => {
+    const laps = Array.from({ length: 12 }, (_, i) => ({ seconds: i === 5 ? 39 : 40 }));
+    const requests = serve({
+      [HERE]: { type: 2, laps, finished: 12, sampled: laps.map((_, i) => i + 1), channels },
+    });
+    const { router } = await renderApp(`/sessions/${HERE}?tab=histograms`);
+    await chart('Speed');
+    const withPedals = () =>
+      requests
+        .filter((url) => url.includes('throttle'))
+        .flatMap((url) => /lap=([\d,]+)/.exec(url)![1]!.split(',').map(Number));
+    await waitFor(() => expect(withPedals()).toEqual([6, 5, 7]));
+
+    await act(() => router.navigate({ to: '.', search: { tab: 'laps' } }));
+    await waitFor(() => expect(withPedals()).toHaveLength(12));
+    expect(new Set(withPedals()).size).toBe(12);
+  });
+
+  it('can try again when the corners could not be loaded', async () => {
+    let isDown = true;
+    serve(
+      {
+        [HERE]: {
+          ...SESSION,
+          channels: (place) => ({ ...channels(place), brake: place > 0.5 && place < 0.6 ? 1 : 0 }),
+        },
+      },
+      (_, asked) =>
+        isDown && asked.includes('throttle') ? { status: 503, detail: 'Down.' } : null,
+    );
+    await renderApp(`/sessions/${HERE}?tab=histograms&lap=1`);
+
+    expect(await screen.findByText('The corners could not be loaded.')).toBeDefined();
+    expect(await chart('Damper speed')).toBeDefined();
+    isDown = false;
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Try again' })));
+    expect(await screen.findByRole('option', { name: /^Corner 1,/ })).toBeDefined();
+  });
+
+  it('is not loading for ever when the other session has no lap to compare with', async () => {
+    serve({
+      [HERE]: { ...SESSION, channels },
+      [THERE]: { ...SESSION, channels, finished: 3, sampled: [4] },
+    });
+    await renderApp(`/sessions/${HERE}?tab=histograms&lap=1&refSession=${THERE}`);
+
+    await chart('Damper speed');
+    await waitFor(() => expect(screen.queryByText('Loading laps…')).toBeNull());
   });
 
   it('can be about a part of the lap, which is in the address', async () => {

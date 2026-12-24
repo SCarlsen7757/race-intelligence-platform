@@ -51,6 +51,16 @@ describe('the shares', () => {
     expect(shares.reduce((sum, share) => sum + share)).toBeCloseTo(100);
   });
 
+  it.each([30.5 * 3.6, 0.1 + 0.2, -30.5 * 3.6, 7 * 0.1])(
+    'have a value that is always %d, also when it is on the edge of a bin',
+    (value) => {
+      const values = inOrder([value, value]);
+      const shares = sharesOf(values, binsFor({ decimals: 1 }, [values])!);
+
+      expect(shares.reduce((sum, share) => sum + share)).toBeCloseTo(100);
+    },
+  );
+
   it('count what is outside the scale as time that was driven', () => {
     expect(sharesOf(inOrder([1, 1, 1, 9]), { from: 0, width: 1, count: 2 })).toEqual(
       Float64Array.of(0, 75),

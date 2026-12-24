@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } fro
 import { formatLapTime, formatSigned } from '../format/format';
 import { useSim } from '../sim/sim';
 import { writePart, type CompareChange } from './comparison';
-import { cornerTimes, isSettled, type CornerRow, type CornerTimes } from './cornerTimes';
+import { cornerTimes, type CornerRow, type CornerTimes } from './cornerTimes';
 import { formatPlace, type Track } from './track';
 import type { ComparedLaps } from './useComparedLaps';
 
@@ -23,7 +23,9 @@ export function CornerView({
 }) {
   const sim = useSim();
   // The best is not known before every lap is there, and numbers that change cannot be read.
-  const settled = isSettled(entries, own);
+  const settled = entries.every(
+    ({ number, recorded }) => !recorded || own.traces.has(number) || own.refused.has(number),
+  );
   const times = useMemo(
     () => (settled ? cornerTimes(sim.laps, track, entries, own.traces) : null),
     [settled, sim, track, entries, own.traces],

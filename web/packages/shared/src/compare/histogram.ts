@@ -11,6 +11,8 @@ export interface Bins {
 const BINS = 60;
 /** This share of the values at each end is left out of the axis. One kerb would take most of the room. */
 const RARE = 0.0025;
+/** As a share of a bin. */
+const ROUNDING = 1e-6;
 
 const isKnown = (value: number) => !Number.isNaN(value);
 
@@ -52,8 +54,8 @@ export function binsFor(
 /** Bins with round numbers between them. They are never finer than what is worth telling apart. */
 function across(low: number, high: number, decimals: number): Bins {
   const width = roundStep(Math.max((high - low) / BINS, 10 ** -decimals / 5));
-  const from = Math.floor(low / width + 1e-6);
-  const to = Math.max(from + 1, Math.ceil(high / width - 1e-6));
+  const from = Math.floor(low / width + ROUNDING);
+  const to = Math.max(from + 1, Math.ceil(high / width - ROUNDING));
 
   return { from: from * width, width, count: to - from };
 }
@@ -63,9 +65,9 @@ export function sharesOf(sorted: Float64Array, { from, width, count }: Bins): Fl
   const shares = new Float64Array(count);
   for (const value of sorted) {
     const at = (value - from) / width;
-    // The last bin has its upper end too, as 100 % throttle.
-    const bin = at === count ? count - 1 : Math.floor(at);
-    if (bin >= 0 && bin < count) {
+    // A value on the edge of a bin can be rounded to either side of it, also at the ends.
+    if (at > -ROUNDING && at < count + ROUNDING) {
+      const bin = Math.min(count - 1, Math.max(0, Math.floor(at + ROUNDING)));
       shares[bin]! += 100 / sorted.length;
     }
   }
