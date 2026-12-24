@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
+using Microsoft.Extensions.Configuration;
 
 namespace RaceIntelligence.Simulator.RaceRoom;
 
@@ -41,5 +43,16 @@ internal sealed record FillOptions : SimulationOptions
         return failures;
     }
 
-    public static new FillOptions From(string[] args) => From<FillOptions>(args);
+    public static new FillOptions From(string[] args)
+    {
+        // Without a date it would be today, and tomorrow the same command would make other sessions.
+        if (new ConfigurationBuilder().AddCommandLine(args).Build()[nameof(Start)] is { } start
+            && DateTime.TryParse(start, CultureInfo.InvariantCulture, DateTimeStyles.NoCurrentDateDefault, out var parsed)
+            && parsed.Year == 1)
+        {
+            throw new ValidationException("--start needs a date, such as 2026-01-03T18:00:00Z.");
+        }
+
+        return From<FillOptions>(args);
+    }
 }
