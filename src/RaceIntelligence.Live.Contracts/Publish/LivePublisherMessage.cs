@@ -49,10 +49,6 @@ public abstract record LivePublisherMessage;
 /// <param name="ClientName">A human-readable label for the machine or driver, shown in the dashboard's client list.</param>
 /// <param name="ClientVersion">The collector's assembly version, for diagnosing a mixed-version fleet.</param>
 /// <param name="GameKey">Which simulator this client is collecting from (e.g. <c>raceroom</c>).</param>
-/// <param name="Capabilities">
-/// The connector's <see cref="RaceIntelligence.Core.Capabilities.SimCapabilities"/> bitmask. The
-/// dashboard renders panels from this rather than branching on <paramref name="GameKey"/>.
-/// </param>
 /// <param name="ReplayId">
 /// Which replay of a stored session this is, or null for a session being driven now. Only a replay
 /// service's key may give one, and it must.
@@ -64,8 +60,7 @@ public sealed record LiveHello(
     [property: Key(2)] string ClientName,
     [property: Key(3)] string ClientVersion,
     [property: Key(4)] string GameKey,
-    [property: Key(5)] ulong Capabilities,
-    [property: Key(6)] Guid? ReplayId = null) : LivePublisherMessage;
+    [property: Key(5)] Guid? ReplayId = null) : LivePublisherMessage;
 
 /// <summary>
 /// Announces the session this client is now publishing.

@@ -28,7 +28,6 @@ function room(overrides: Partial<LiveRoomSummary> = {}): LiveRoomSummary {
         driverName: 'Mark',
         simDriverId: '4242',
         connectedAtUtc: new Date().toISOString(),
-        capabilities: ['TyreWear'],
       },
     ],
     lastUpdatedAtUtc: new Date().toISOString(),

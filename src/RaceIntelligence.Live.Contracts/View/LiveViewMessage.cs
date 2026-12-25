@@ -100,19 +100,12 @@ public sealed record LiveRoomSummary(
 /// <param name="DriverName">The driver this client is collecting for, when known.</param>
 /// <param name="SimDriverId">That driver's simulator identity — which tower row this client enriches.</param>
 /// <param name="ConnectedAtUtc">When the publishing connection was established.</param>
-/// <param name="Capabilities">
-/// What this client's connector can report, as <see cref="RaceIntelligence.Core.Capabilities.SimCapabilities"/>
-/// flag names. The dashboard renders panels from this rather than branching on the game key, so a
-/// simulator that cannot report tyre wear simply has no tyre wear panel — no frontend change
-/// required to add one that can.
-/// </param>
 public sealed record LivePublisherSummary(
     Guid ClientId,
     string ClientName,
     string? DriverName,
     string? SimDriverId,
-    DateTimeOffset ConnectedAtUtc,
-    IReadOnlyList<string> Capabilities);
+    DateTimeOffset ConnectedAtUtc);
 
 /// <summary>
 /// What is true of the session itself rather than of any car in it.

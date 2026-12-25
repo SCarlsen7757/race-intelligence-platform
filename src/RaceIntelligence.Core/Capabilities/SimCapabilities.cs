@@ -5,11 +5,9 @@ namespace RaceIntelligence.Core.Capabilities;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>This is the platform's one rule for staying simulator-agnostic, stated here and not
-/// repeated elsewhere:</b> code asks <c>caps.Has(SimCapabilities.TyreWear)</c>, never
-/// <c>if (sim == RaceRoom)</c>. Adding a simulator then means writing a connector that reports an
-/// accurate capability set — no backend change is needed for algorithms to include or exclude its
-/// data correctly.
+/// Stored with each recording, for the analysis that needs to know what its data can have: code asks
+/// <c>caps.Has(SimCapabilities.TyreWear)</c>, never <c>if (sim == RaceRoom)</c>. A dashboard doesn't need
+/// it, because each simulator has its own.
 /// </para>
 /// <para>
 /// Backed by <see cref="ulong"/> so up to 64 independent capabilities can be represented without

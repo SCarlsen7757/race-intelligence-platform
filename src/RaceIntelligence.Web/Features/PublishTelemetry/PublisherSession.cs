@@ -62,7 +62,6 @@ public sealed class PublisherSession(
                 hello.ClientName,
                 hello.ClientVersion,
                 timeProvider.GetUtcNow(),
-                hello.Capabilities,
                 hello.ReplayId);
 
             logger.LogInformation(
