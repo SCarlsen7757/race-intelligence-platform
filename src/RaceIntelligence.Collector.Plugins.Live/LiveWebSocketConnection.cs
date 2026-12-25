@@ -51,21 +51,13 @@ public sealed class LiveWebSocketConnection : ILiveConnection
     private async Task<string?> ReceiveUntilClosedAsync()
     {
         var ignored = new byte[256];
-        try
+        while (true)
         {
-            while (true)
+            var received = await _socket.ReceiveAsync(ignored.AsMemory(), CancellationToken.None).ConfigureAwait(false);
+            if (received.MessageType == WebSocketMessageType.Close)
             {
-                var received = await _socket.ReceiveAsync(ignored.AsMemory(), CancellationToken.None).ConfigureAwait(false);
-                if (received.MessageType == WebSocketMessageType.Close)
-                {
-                    return _socket.CloseStatusDescription;
-                }
+                return _socket.CloseStatusDescription;
             }
-        }
-        catch (Exception ex) when (ex is WebSocketException or OperationCanceledException or ObjectDisposedException)
-        {
-            _logger.LogDebug(ex, "The live connection broke.");
-            return null;
         }
     }
 

@@ -44,6 +44,12 @@ internal sealed class LapHistoryAccumulator
     /// </remarks>
     public const int MaxLapsPerDriver = 512;
 
+    /// <summary>
+    /// How long a driver must be at no laps before their old ones are forgotten. A collector that is a moment behind
+    /// the one before it can still have a driver at zero who has just completed the first lap.
+    /// </summary>
+    internal static readonly TimeSpan BeganAgainAfter = TimeSpan.FromSeconds(3);
+
     private readonly Dictionary<string, DriverLapHistory> _drivers = [with(StringComparer.Ordinal)];
 
     /// <summary>
@@ -54,7 +60,9 @@ internal sealed class LapHistoryAccumulator
     /// rather than to snapshots received: standings arrive at 10 Hz and a lap finishes about once a
     /// minute, so all but a handful of calls return nothing at all.
     /// </remarks>
-    public IReadOnlyList<string> Observe(SessionStandings standings)
+    /// <param name="standings">The snapshot.</param>
+    /// <param name="receivedAtUtc">When it came.</param>
+    public IReadOnlyList<string> Observe(SessionStandings standings, DateTimeOffset receivedAtUtc)
     {
         ArgumentNullException.ThrowIfNull(standings);
 
@@ -70,7 +78,7 @@ internal sealed class LapHistoryAccumulator
                 _drivers[key] = history;
             }
 
-            if (history.Observe(driver))
+            if (history.Observe(driver, receivedAtUtc))
             {
                 (changed ??= []).Add(key);
             }
@@ -157,9 +165,12 @@ internal sealed class LapHistoryAccumulator
         /// </remarks>
         private bool? _lapInProgressValid;
 
+        /// <summary>When a snapshot that says this driver has completed laps last came.</summary>
+        private DateTimeOffset _hadLapsAtUtc;
+
         public int TimedLaps => _laps.Count(lap => lap.LapTimeMs is not null);
 
-        public bool Observe(DriverStanding driver)
+        public bool Observe(DriverStanding driver, DateTimeOffset receivedAtUtc)
         {
             // Without a lap count there is no edge to trigger on. Ignored entirely rather than
             // treated as zero: a simulator that does not report lap counts must produce no history,
@@ -185,6 +196,11 @@ internal sealed class LapHistoryAccumulator
             // The driver has begun again from zero. Those laps have the numbers of the ones before.
             if (completed == 0 && _highestRecorded > 0)
             {
+                if (receivedAtUtc - _hadLapsAtUtc < BeganAgainAfter)
+                {
+                    return false;
+                }
+
                 _laps.Clear();
                 _truncated = false;
                 _highestRecorded = 0;
@@ -192,6 +208,7 @@ internal sealed class LapHistoryAccumulator
                 return true;
             }
 
+            _hadLapsAtUtc = receivedAtUtc > _hadLapsAtUtc ? receivedAtUtc : _hadLapsAtUtc;
             if (completed <= _highestRecorded)
             {
                 _lapInProgressValid = driver.CurrentLapValid;
@@ -247,6 +264,7 @@ internal sealed class LapHistoryAccumulator
             }
 
             _highestRecorded = highest;
+            _hadLapsAtUtc = other._hadLapsAtUtc > _hadLapsAtUtc ? other._hadLapsAtUtc : _hadLapsAtUtc;
             _seeded |= other._seeded;
 
             if (!gained)

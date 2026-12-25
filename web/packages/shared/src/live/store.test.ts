@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { LapHistoryMessage, TowerSnapshotMessage } from './contracts';
+import type { CarFrameMessage, LapHistoryMessage, TowerSnapshotMessage } from './contracts';
 import { LiveStore } from './store';
 
 const tower: TowerSnapshotMessage = {
@@ -26,6 +26,25 @@ function lapHistory(driverKey: string, laps: number[]): LapHistoryMessage {
 }
 
 describe('LiveStore', () => {
+  it('takes back that a driver has no telemetry when some of it comes', () => {
+    const store = new LiveStore();
+    const frame = (driverKey: string): CarFrameMessage => ({
+      type: 'carFrame',
+      roomId: 'room',
+      driverKey,
+      capturedAtUtc: '2026-08-16T12:00:00Z',
+      rate: 'Fast',
+      payload: {},
+    });
+    store.setFollowedDrivers(['1', '2']);
+    store.apply({ type: 'error', code: 'noTelemetryForDriver', message: 'none', driverKey: '2' });
+
+    store.apply(frame('1'));
+    expect(store.getLastError()).not.toBeNull();
+    store.apply(frame('2'));
+    expect(store.getLastError()).toBeNull();
+  });
+
   it('notifies subscribers for the slow-changing streams', () => {
     const store = new LiveStore();
     const listener = vi.fn();

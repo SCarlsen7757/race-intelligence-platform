@@ -44,12 +44,22 @@ public sealed class LivePublishService(
 
         while (!stoppingToken.IsCancellationRequested)
         {
-            long? connectedAt = null;
             try
             {
                 await using var connection = await connectionFactory.ConnectAsync(stoppingToken).ConfigureAwait(false);
-                connectedAt = timeProvider.GetTimestamp();
-                await PumpAsync(connection, stoppingToken).ConfigureAwait(false);
+                var connectedAt = timeProvider.GetTimestamp();
+                try
+                {
+                    await PumpAsync(connection, stoppingToken).ConfigureAwait(false);
+                }
+                finally
+                {
+                    // Before it is disposed, which can take a while of its own.
+                    if (timeProvider.GetElapsedTime(connectedAt) >= HoldsAfter)
+                    {
+                        backoff = _live.ReconnectDelay;
+                    }
+                }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -57,11 +67,6 @@ public sealed class LivePublishService(
             }
             catch (Exception ex)
             {
-                if (connectedAt is { } since && timeProvider.GetElapsedTime(since) >= HoldsAfter)
-                {
-                    backoff = _live.ReconnectDelay;
-                }
-
                 logger.LogWarning(
                     ex is LiveConnectionClosedException ? null : ex,
                     "{Failure} Reconnecting in {Backoff}. Archiving is unaffected.",

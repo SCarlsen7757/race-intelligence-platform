@@ -378,7 +378,7 @@ public sealed class SameSessionTests
             var laps = LapsOfCy(new Seen(stays));
             laps.Add(LapsOfCy(new Seen(goes)));
 
-            laps.Observe(Standings(new(5, Seconds: 90)));
+            laps.Observe(Standings(new(5, Seconds: 90)), default);
 
             laps.SnapshotFor("cy").Laps.Select(lap => (lap.LapNumber, lap.LapTimeMs)).ShouldBe([(5, 90_000)]);
         }
@@ -391,7 +391,7 @@ public sealed class SameSessionTests
         var laps = new LapHistoryAccumulator();
         foreach (var moment in seen)
         {
-            laps.Observe(Standings(moment));
+            laps.Observe(Standings(moment), default);
         }
 
         return laps;

@@ -269,16 +269,16 @@ public sealed class ViewerSession(
         switch (availability)
         {
             case DriverFocusAvailability.Available:
-                viewer.Focus(driverKey, room.LatestCarFramesFor(driverKey));
+                viewer.Focus(driverKey, () => room.LatestCarFramesFor(driverKey));
                 break;
 
             case DriverFocusAvailability.ObservedOnly:
                 // Remembered all the same. Their collector may be on its way back, after the same hiccup as this
                 // viewer, and nobody asks again when it is.
-                viewer.Focus(driverKey, []);
+                viewer.Focus(driverKey, () => []);
                 viewer.Queue.OfferError(new LiveErrorMessage(
                     LiveErrorCodes.NoTelemetryForDriver,
-                    "That driver is not running a collector, so only timing is available for them."));
+                    "That driver is not running a collector, so only timing is available for them.", driverKey));
                 break;
 
             default:

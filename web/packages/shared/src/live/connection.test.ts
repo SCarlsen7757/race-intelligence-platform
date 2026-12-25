@@ -124,7 +124,7 @@ describe('LiveConnection', () => {
   });
 
   /** Down longer than the hub keeps a room, so the replayed `watchRoom` is refused. */
-  it('forgets the race when the reconnect finds the room gone', () => {
+  it('keeps the race when the reconnect finds the room gone', () => {
     const { store, connection } = watching();
 
     socket().close();
@@ -132,7 +132,7 @@ describe('LiveConnection', () => {
     socket().onopen?.();
     socket().deliver({ type: 'error', code: 'unknownRoom', message: 'No such room.' });
 
-    expect(store.getRace()).toBeNull();
+    expect(store.getRace()?.at).toBe(10);
 
     connection.dispose();
   });

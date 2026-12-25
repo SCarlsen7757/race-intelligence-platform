@@ -275,6 +275,8 @@ export interface LiveErrorMessage {
   type: 'error';
   code: LiveErrorCode;
   message: string;
+  /** Whose telemetry is missing. The error is over when some of it comes. */
+  driverKey?: string;
 }
 
 export type LiveViewMessage =

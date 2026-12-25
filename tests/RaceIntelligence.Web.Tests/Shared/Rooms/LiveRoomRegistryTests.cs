@@ -4,6 +4,7 @@ using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
 using RaceIntelligence.Web.Shared;
 using RaceIntelligence.Web.Shared.Rooms;
+using RaceIntelligence.Web.Shared.Viewers;
 using RaceIntelligence.Web.Tests.Support;
 using Shouldly;
 
@@ -357,6 +358,22 @@ public sealed class LiveRoomRegistryTests
         viewer.Queue.TryRead().ShouldBeOfType<TowerSnapshotMessage>().Drivers.Count.ShouldBe(20);
     }
 
+    /// <summary>Read before that, the last frame could be older than one that the viewer was not offered yet.</summary>
+    [Fact]
+    public void A_viewer_already_gets_new_frames_when_the_last_one_is_read()
+    {
+        var viewer = new LiveViewer();
+        bool? wasFocused = null;
+
+        viewer.Focus("77", () =>
+        {
+            wasFocused = viewer.IsFocused("77");
+            return [];
+        });
+
+        wasFocused.ShouldBe(true);
+    }
+
     /// <summary>A lost connection is not the end of the race. The pit window and the length of it must not go blank.</summary>
     [Fact]
     public void Viewers_keep_what_they_have_while_the_only_collector_is_away()
@@ -367,9 +384,11 @@ public sealed class LiveRoomRegistryTests
         hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame() with
         {
             PitWindow = new LivePitWindowDto((int)PitWindowStatus.Open, 10, 20, (int)PitWindowUnit.Laps),
+            RaceLength = new LiveRaceLengthDto(30, null, (int)RaceLengthUnit.Laps),
         });
         var before = room.SessionState();
         before.PitWindow.ShouldNotBeNull();
+        before.RaceLength.ShouldNotBeNull();
         var viewer = hub.AddViewer(room.RoomId);
 
         hub.Rooms.RemovePublisher(identity);

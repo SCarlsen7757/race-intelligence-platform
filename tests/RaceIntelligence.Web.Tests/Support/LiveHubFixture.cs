@@ -71,7 +71,7 @@ public sealed class LiveHubFixture
 
         if (focusDriverKey is not null)
         {
-            viewer.Focus(focusDriverKey, []);
+            viewer.Focus(focusDriverKey, () => []);
         }
 
         return viewer;

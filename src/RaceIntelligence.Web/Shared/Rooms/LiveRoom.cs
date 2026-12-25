@@ -554,7 +554,7 @@ public sealed class LiveRoom
         _outdated = source.StandingsReceivedAtUtc < _shownAtUtc;
         _shownAtUtc = _outdated ? _shownAtUtc : source.StandingsReceivedAtUtc;
         _clock.Advance(standings, source.StandingsReceivedAtUtc);
-        var changedDrivers = _lapHistory.Observe(standings);
+        var changedDrivers = _lapHistory.Observe(standings, source.StandingsReceivedAtUtc);
         if (gainedLaps is { Count: > 0 })
         {
             changedDrivers = [.. gainedLaps.Union(changedDrivers)];

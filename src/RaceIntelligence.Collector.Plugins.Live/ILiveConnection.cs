@@ -20,7 +20,8 @@ public interface ILiveConnection : IAsyncDisposable
     ValueTask SendAsync(LivePublisherMessage message, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Completes when the hub ends the connection, with the reason if it gave one. The hub reads
+    /// Completes when the hub ends the connection, with the reason if it gave one, and fails when the connection
+    /// broke. The hub reads
     /// <see cref="LiveHello"/> only after it has accepted the socket, so this is also how it refuses a collector.
     /// </summary>
     Task<string?> Closed { get; }

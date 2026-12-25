@@ -177,10 +177,45 @@ public sealed class LivePublishServiceTests
         log.Entries[0].Message.ShouldContain("This driver may not publish this simulator.");
     }
 
+    [Fact]
+    public async Task A_connection_that_broke_is_not_called_closed_by_the_hub()
+    {
+        var log = new CapturingLogger<LivePublishService>();
+        var service = new LivePublishService(
+            CreateOutbox(),
+            new StubConnectionFactory(() =>
+            {
+                var connection = new RecordingLiveConnection();
+                connection.Break(new IOException("no answer to a ping"));
+                return connection;
+            }),
+            Options(), new FakeTimeProvider(), log);
+
+        await service.StartAsync(TestContext.Current.CancellationToken);
+        await WaitUntilAsync(() => log.Entries.Count > 0);
+        await service.StopAsync(TestContext.Current.CancellationToken);
+
+        log.Entries[0].Message.ShouldStartWith("The live publishing connection failed.");
+    }
+
+    /// <summary>Closing can take two seconds of its own.</summary>
+    [Fact]
+    public async Task The_time_it_takes_to_close_does_not_count_as_holding()
+    {
+        FakeTimeProvider? clock = null;
+        var waits = await WaitsAsync(
+            () => RecordingLiveConnection.ClosedBecause("No.", whileClosing: () => clock!.Advance(TimeSpan.FromSeconds(6))),
+            lasts: TimeSpan.Zero, time => clock = time);
+
+        waits.ShouldBe([1, 2, 4, 8, 8]);
+    }
+
     /// <summary>The first five waits, in seconds, when each connection lasts as long as said.</summary>
-    private static async Task<IReadOnlyList<double>> WaitsAsync(Func<RecordingLiveConnection> connect, TimeSpan lasts)
+    private static async Task<IReadOnlyList<double>> WaitsAsync(
+        Func<RecordingLiveConnection> connect, TimeSpan lasts, Action<FakeTimeProvider>? withClock = null)
     {
         var time = new WaitsTimeProvider();
+        withClock?.Invoke(time);
         RecordingLiveConnection? open = null;
         var service = CreateService(CreateOutbox(), new StubConnectionFactory(() => open = connect()), time);
 
@@ -189,7 +224,7 @@ public sealed class LivePublishServiceTests
         {
             if (lasts > TimeSpan.Zero)
             {
-                await WaitUntilAsync(() => open is not null);
+                await WaitUntilAsync(() => open is { IsWatched: true });
                 time.Advance(lasts);
                 var ends = open!;
                 open = null;
@@ -275,14 +310,29 @@ public sealed class LivePublishServiceTests
         private readonly Lock _gate = new();
         private readonly TaskCompletionSource<string?> _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public static RecordingLiveConnection ClosedBecause(string reason)
+        public static RecordingLiveConnection ClosedBecause(string reason, Action? whileClosing = null)
         {
-            var connection = new RecordingLiveConnection();
+            var connection = new RecordingLiveConnection { OnDispose = whileClosing };
             connection.Close(reason);
             return connection;
         }
 
-        public Task<string?> Closed => _closed.Task;
+        public Task<string?> Closed
+        {
+            get
+            {
+                IsWatched = true;
+                return _closed.Task;
+            }
+        }
+
+        /// <summary>Whether the service has got it.</summary>
+        public bool IsWatched { get; private set => Volatile.Write(ref field, value); }
+
+        public void Break(Exception reason) => _closed.TrySetException(reason);
+
+        /// <summary>Runs while it is closing.</summary>
+        public Action? OnDispose { get; init; }
 
         public void Close(string? reason) => _closed.TrySetResult(reason);
 
@@ -325,6 +375,10 @@ public sealed class LivePublishServiceTests
             Sent.Count.ShouldBeGreaterThanOrEqualTo(count, "the publish loop did not send what was expected.");
         }
 
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        public ValueTask DisposeAsync()
+        {
+            OnDispose?.Invoke();
+            return ValueTask.CompletedTask;
+        }
     }
 }

@@ -481,12 +481,12 @@ below.
 `RoomExpiry` is measured from the **last frame**, or from when the last collector left if that was later. That
 gap is what lets a collector whose socket drops mid-race rejoin the room it was already in, keeping
 its room id, its accumulated lap history and every viewer's subscription intact across the reconnect. Viewers
-are sent nothing when the last collector leaves, so they keep what they have until it is back.
+keep the timing and the state of the session that they have until it is back.
 
-A collector that loses its power or its network says nothing. The hub pings every 15 seconds and takes it out of the
-room when no answer has come within 20.
+A collector that loses its power or its network says nothing. The hub sends a ping after 15 seconds without a word
+from it, and takes it out of the room when no answer has come 20 seconds later.
 
-With several collectors in a race, viewers get the timing of one of them, and a new tower only when that one sends one.
+With several collectors in a race, viewers get the timing of one of them. What the others send makes no new tower.
 
 ### What a viewer can say, and what it is sent
 

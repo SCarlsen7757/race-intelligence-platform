@@ -134,6 +134,9 @@ export class LiveStore {
       case 'carFrame':
         if (this.followedDriverKeys.has(message.driverKey)) {
           this.applyCar(message);
+          if (this.lastError?.driverKey === message.driverKey) {
+            this.clearError();
+          }
         }
         break;
 
@@ -149,13 +152,10 @@ export class LiveStore {
         break;
 
       case 'error':
-        // A room that is gone is the other half of `interruptFocus`. A socket down longer than the
-        // hub's room expiry reconnects and replays a `watchRoom` the hub can no longer honour, and
-        // this is how it says so — at which point every driver key in flight stops meaning
-        // anything, exactly as it does on a room switch.
+        // Nothing more comes from a session that is over, but what it was is still true. A socket that was
+        // down for longer than the hub keeps a room hears about it as an unknown room.
         if (message.code === 'unknownRoom' || message.code === 'roomClosed') {
-          this.resetFocus();
-          this.resetLapHistory();
+          this.interruptFocus();
         }
 
         this.lastError = message;
