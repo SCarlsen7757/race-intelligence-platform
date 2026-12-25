@@ -374,8 +374,7 @@ current. One interface spanning both would force one path into the other's failu
 | `Live:ClientId` | *(generated)* | Set once per machine so a restart isn't a new client |
 | `Live:ClientName` | *(machine name)* | Label shown in the dashboard's client list |
 | `Live:StandingsInterval` | `00:00:00.100` | 10 Hz timing tower. Must not be shorter than `PollInterval` |
-| `Live:MediumInterval` | `00:00:01` | Values read over a stint, for RaceRoom the tyres. Must not be shorter than `PollInterval` |
-| `Live:SlowInterval` | `00:00:01` | Everything else about the car, such as damage. Must not be shorter than `PollInterval` |
+| `Live:SlowInterval` | `00:00:01` | Everything else about the car, such as tyres and damage. Must not be shorter than `PollInterval` |
 | `Live:ReconnectDelay` | `00:00:01` | First backoff after the socket drops. It doubles until a connection has held for 5 seconds, as the hub refuses a collector only after it has accepted the socket |
 | `Live:MaxReconnectDelay` | `00:00:30` | Backoff ceiling |
 
@@ -422,8 +421,8 @@ With `Live:Enabled` off, nothing consumes standings, and the connector is told n
 simulator's driver array. That decision is made from the registered plugins rather than by naming
 the live plugin, so a future plugin that wants standings gets them without a change to the collector.
 
-Every value a driver uses through a corner is sent at the poll rate; `Live:MediumInterval` and
-`Live:SlowInterval` cover the rest. What goes at which rate is the simulator's choice, made in its
+Every value a driver uses through a corner is sent at the poll rate, and the rest at
+`Live:SlowInterval`. What goes at which rate is the simulator's choice, made in its
 `ILiveProjection` (`RaceRoomLiveProjection` for RaceRoom).
 
 ### Live hub settings
@@ -528,11 +527,11 @@ sentinel-free — the connector turns RaceRoom's `-1` into null, so a banner can
 opening on lap −1 — and `unit` must be honoured rather than guessed: the same `25` is lap 25 in a lap
 race and the 25-minute mark in a timed one.
 
-`carFrame` is a followed driver's own telemetry: `driverKey`, `capturedAtUtc`, a `rate` (`Fast`,
-`Medium` or `Slow`) and a `payload`. The hub checks that the payload is a JSON object and otherwise
+`carFrame` is a followed driver's own telemetry: `driverKey`, `capturedAtUtc`, a `rate` (`Fast`
+or `Slow`) and a `payload`. The hub checks that the payload is a JSON object and otherwise
 never reads it, so its shape is an agreement between one simulator's collector and that simulator's
 dashboard. The newest frame at each rate replaces the one before it, never one at another rate, and
-the last medium and slow frames are sent straight away to a viewer that starts following a driver.
+the last slow frame is sent straight away to a viewer that starts following a driver.
 
 Publishers declare a `LiveSchemaVersion` in their hello and the hub refuses a version it does not
 speak, naming both. **It is pinned at 1 and does not move before the first release tag** — nothing

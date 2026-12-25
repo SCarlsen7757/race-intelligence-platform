@@ -32,25 +32,6 @@ export interface OperatingWindow {
   hot?: number | null;
 }
 
-/**
- * One tyre's temperatures across the tread. Celsius.
- *
- * Three readings rather than one because the spread across the tread is the question a temperature
- * is usually being asked: **inner against outer is the camber and pressure story**, and a front left
- * twenty degrees hotter on its inner shoulder is a setup that is wrong in a nameable way. The middle
- * reading alone says only "warm".
- *
- * **The window is not here.** It never changes between frames, so it comes on {@link SlowFrame},
- * keyed by compound, which is also what keeps it correct across a stop onto a different tyre.
- *
- * A null shoulder is a hole in the chart, never a zero.
- */
-export interface TreadTemperatures {
-  inner?: number | null;
-  middle?: number | null;
-  outer?: number | null;
-}
-
 /** The rich channels, for a driver whose own machine is publishing. Per-wheel arrays are FL, FR, RL, RR. */
 export interface FocusFrame {
   driverKey: string;
@@ -62,11 +43,8 @@ export interface FocusFrame {
   speedMetersPerSecond: number;
   throttle?: number | null;
   brake?: number | null;
-  absSetting?: number | null;
   absActive?: boolean | null;
-  tractionControlSetting?: number | null;
   tractionControlActive?: boolean | null;
-  brakeBias?: number | null;
   /**
    * Absent on a simulator that does not report a clutch, which is not zero — an unreported clutch
    * is not a released one.
@@ -85,23 +63,6 @@ export interface FocusFrame {
    * zero reads as a brake that did nothing.
    */
   brakePressureKiloNewtons: (number | null)[];
-}
-
-/**
- * The focused driver's tyre channels, at roughly 1 Hz.
- *
- * Not on `FocusFrame`, where these would be most of the message: twelve values a corner, sixty
- * times a second, for readings nobody needs faster than this.
- *
- * Shares its cadence with {@link SlowFrame}, and stays a separate channel: a tyre is read
- * across a stint where damage is read the moment it happens, and the two want different tiles.
- */
-export interface StintFrame {
-  driverKey: string;
-  capturedAtUtc: string;
-  tyrePressureKpa: (number | null)[];
-  tyreWear: (number | null)[];
-  tyreTemperatureCelsius: TreadTemperatures[];
 }
 
 /**

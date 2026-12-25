@@ -109,7 +109,6 @@ describe('a replay', () => {
       currentSectorMs: [],
       previousSectorMs: [],
       bestSectorMs: [],
-      pitLaneState: -1,
       pitStopStatus: -1,
       finishStatus: 0,
     });

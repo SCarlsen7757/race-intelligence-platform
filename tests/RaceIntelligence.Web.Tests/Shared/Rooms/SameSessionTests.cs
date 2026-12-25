@@ -233,10 +233,10 @@ public sealed class SameSessionTests
         var room = _hub.Rooms.BuildRoomList().Rooms.Single(open => open.Publishers.Count > 0);
 
         _hub.Rooms.ApplyCar(anna.Identity, LiveDtoFactory.CarFrame(rate: LiveRate.Slow) with { RecordingId = before });
-        _hub.Rooms.FindByRoomId(room.RoomId)!.LatestCarFramesFor("anna").ShouldBeEmpty();
+        _hub.Rooms.FindByRoomId(room.RoomId)!.LatestSlowFrameFor("anna").ShouldBeNull();
 
         _hub.Rooms.ApplyCar(anna.Identity, LiveDtoFactory.CarFrame(rate: LiveRate.Slow) with { RecordingId = anna.Session });
-        _hub.Rooms.FindByRoomId(room.RoomId)!.LatestCarFramesFor("anna").ShouldHaveSingleItem();
+        _hub.Rooms.FindByRoomId(room.RoomId)!.LatestSlowFrameFor("anna").ShouldNotBeNull();
     }
 
     [Fact]

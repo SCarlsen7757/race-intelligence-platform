@@ -1,7 +1,4 @@
-import type {
-  CarFrameMessage,
-  LapHistoryMessage,
-} from '@race-intelligence/shared/live/contracts.ts';
+import type { LapHistoryMessage } from '@race-intelligence/shared/live/contracts.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { carFrame } from '../testing/carFrame';
 import { fastFrame } from '../testing/fastFrame';
@@ -23,14 +20,7 @@ function following(...driverKeys: string[]): RaceRoomStore {
 const fast = (values: Partial<FocusFrame> = {}) => carFrame('Fast', fastFrame(values));
 const slow = (sample: RaceRoomSample, driverKey = ME) => slowFrame(driverKey, sample);
 
-const tyres = (worn: number): CarFrameMessage =>
-  carFrame('Medium', {
-    driverKey: ME,
-    capturedAtUtc: '2026-01-01T00:00:00Z',
-    tyrePressureKpa: [],
-    tyreWear: [worn, worn, worn, worn],
-    tyreTemperatureCelsius: [],
-  });
+const tyres = (worn: number) => slow({ tyreWearFl: worn, tyreWearFr: worn, tyreWearRl: worn });
 
 const laps = (...lapTimesMs: number[]): LapHistoryMessage => ({
   type: 'lapHistory',
@@ -144,8 +134,11 @@ describe('what a lap cost', () => {
     expect(
       driven()
         .getLapSummaries()
-        [ME]?.map(({ tyreWear }) => tyreWear?.[0]),
-    ).toEqual([0.2, 0.3]);
+        [ME]?.map(({ tyreWear }) => tyreWear),
+    ).toEqual([
+      [0.2, 0.2, 0.2, null],
+      [0.3, 0.3, 0.3, null],
+    ]);
   });
 
   it('is unknown when the lap ended during an outage', () => {

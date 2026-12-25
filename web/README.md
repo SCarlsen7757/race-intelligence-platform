@@ -143,18 +143,16 @@ laptop well before it does on a desktop.
 
 `telemetry/store.test.ts` pins that rule directly, and it is the one to keep passing.
 
-A followed car sends one `carFrame` message at three rates. The hub passes its `payload` on without
+A followed car sends one `carFrame` message at two rates. The hub passes its `payload` on without
 reading it, so what is inside is an agreement between the RaceRoom collector
 (`RaceRoomLiveProjection`) and this app:
 
-| Rate     | How often           | Carries                                                                                                                  |
-| -------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `Fast`   | collector poll rate | pedals, steering, speed, gear, RPM, fuel, brake pressure, assists                                                        |
-| `Medium` | ~1 Hz               | tyre pressure, wear and tread temperatures                                                                               |
-| `Slow`   | ~1 Hz               | the whole sample (damage, brake temperature, tyre grip and load, engine, flags, DRS and so on) and the operating windows |
+| Rate   | How often           | Carries                                                                                          |
+| ------ | ------------------- | ------------------------------------------------------------------------------------------------ |
+| `Fast` | collector poll rate | pedals, steering, speed, gear, RPM, fuel, brake pressure, assists                                |
+| `Slow` | ~1 Hz               | the whole sample (tyres, damage, brakes, engine, flags, DRS and so on) and the operating windows |
 
-Tyre channels are on their own frame because they are read over a stint. Brake pressure is on the fast frame for the opposite reason — a braking event lasts
-about a second, and at 1 Hz that is one or two samples of the thing being asked about.
+Brake pressure is on the fast frame because a braking event lasts about a second, and at 1 Hz that is one or two samples of the thing being asked about.
 
 `RaceRoomLiveProjectionTests` limits the fast frame's size, because a field added there is multiplied
 by sixty and again by the audience.

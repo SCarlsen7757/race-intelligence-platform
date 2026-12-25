@@ -27,7 +27,6 @@ public class LiveOptionsValidatorTests
 
     private static LiveOptions Configured(
         TimeSpan? standingsInterval = null,
-        TimeSpan? mediumInterval = null,
         TimeSpan? slowInterval = null,
         string baseUrl = "https://home-server:5444/",
         string apiKey = "key") => new()
@@ -35,7 +34,6 @@ public class LiveOptionsValidatorTests
         BaseUrl = baseUrl,
         ApiKey = apiKey,
         StandingsInterval = standingsInterval ?? TimeSpan.FromMilliseconds(100),
-        MediumInterval = mediumInterval ?? TimeSpan.FromSeconds(1),
         SlowInterval = slowInterval ?? TimeSpan.FromSeconds(1),
     };
 
@@ -116,11 +114,10 @@ public class LiveOptionsValidatorTests
     public void Car_frames_published_faster_than_the_poll_rate_are_rejected()
     {
         var result = Validate(
-            Configured(mediumInterval: TimeSpan.FromMilliseconds(40), slowInterval: TimeSpan.FromMilliseconds(50)),
+            Configured(slowInterval: TimeSpan.FromMilliseconds(50)),
             pollInterval: TimeSpan.FromMilliseconds(100));
 
         result.Failed.ShouldBeTrue();
-        result.FailureMessage.ShouldContain("Collector:Live:MediumInterval");
         result.FailureMessage.ShouldContain("Collector:Live:SlowInterval");
         result.FailureMessage.ShouldContain("Collector:PollInterval");
     }

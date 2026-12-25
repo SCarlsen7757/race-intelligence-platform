@@ -16,8 +16,8 @@ public sealed class ViewerQueueTests
         new("room", DateTimeOffset.UnixEpoch, 0, [.. Enumerable.Range(0, driverCount).Select(Row)]);
 
     private static TowerRow Row(int index) => new(
-        $"{index}", $"Driver {index}", false, null, null, null, index + 1, null, null, null, null,
-        null, null, null, null, null, [], [], [], null, null, null, -1, -1, null, -1, null, LiveDataTier.Observed);
+        $"{index}", $"Driver {index}", false, null, null, index + 1, null, null, null,
+        null, null, null, [], [], [], null, null, -1, null, -1, null, LiveDataTier.Observed);
 
     /// <summary>A car frame, told apart from others by the number in its payload.</summary>
     private static CarFrameMessage Car(LiveRate rate, int number = 1, string driverKey = "1") => new(
@@ -182,11 +182,10 @@ public sealed class ViewerQueueTests
     /// behind it.
     /// </summary>
     [Fact]
-    public void Slower_frames_wait_behind_the_fast_stream_without_being_lost()
+    public void A_slow_frame_waits_behind_the_fast_stream_without_being_lost()
     {
         var queue = new ViewerQueue();
         queue.OfferCar(Car(LiveRate.Slow));
-        queue.OfferCar(Car(LiveRate.Medium));
         queue.OfferTower(Tower(driverCount: 1));
 
         queue.TryRead().ShouldBeOfType<TowerSnapshotMessage>();
@@ -197,7 +196,6 @@ public sealed class ViewerQueueTests
             queue.TryRead().ShouldBeOfType<CarFrameMessage>().Rate.ShouldBe(LiveRate.Fast);
         }
 
-        queue.TryRead().ShouldBeOfType<CarFrameMessage>().Rate.ShouldBe(LiveRate.Medium);
         queue.TryRead().ShouldBeOfType<CarFrameMessage>().Rate.ShouldBe(LiveRate.Slow);
         queue.TryRead().ShouldBeNull();
         queue.DroppedFrames.Fast.ShouldBe(0);

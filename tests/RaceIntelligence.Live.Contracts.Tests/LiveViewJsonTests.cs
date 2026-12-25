@@ -98,14 +98,9 @@ public sealed class LiveViewJsonTests
     }
 
     [Fact]
-    public void A_command_can_clear_its_subscription_with_a_null_target()
-    {
+    public void Leaving_a_room_is_watching_none() =>
         JsonSerializer.Deserialize<LiveViewCommand>("""{"type":"watchRoom"}""", LiveViewJson.Default)
             .ShouldBeOfType<WatchRoomCommand>().RoomId.ShouldBeNull();
-
-        JsonSerializer.Deserialize<LiveViewCommand>("""{"type":"focusDriver","driverKey":null}""", LiveViewJson.Default)
-            .ShouldBeOfType<FocusDriverCommand>().DriverKey.ShouldBeNull();
-    }
 
     /// <summary>
     /// The viewing endpoint is open, so a command arrives from an unauthenticated source. An
@@ -124,25 +119,19 @@ public sealed class LiveViewJsonTests
         DisplayName: "Kimi",
         IsComputer: false,
         CarNumber: null,
-        SimCarId: null,
         SimCarClassId: null,
         Position: null,
         PositionInClass: null,
         CompletedLaps: 0,
         TrackPositionFraction: null,
-        Sector: null,
-        CurrentLapMs: null,
         PreviousLapMs: null,
         BestLapMs: null,
-        CurrentLapValid: null,
         PreviousLapValid: null,
         CurrentSectorMs: [],
         PreviousSectorMs: [],
         BestSectorMs: [],
         GapToCarAheadMs: null,
-        GapToCarBehindMs: null,
         InPitLane: null,
-        PitLaneState: (int)Core.Sessions.PitLaneState.Unavailable,
         PitStopStatus: (int)Core.Sessions.PitStopStatus.Unavailable,
         PitStopCount: null,
         FinishStatus: (int)Core.Sessions.DriverFinishStatus.Unavailable,

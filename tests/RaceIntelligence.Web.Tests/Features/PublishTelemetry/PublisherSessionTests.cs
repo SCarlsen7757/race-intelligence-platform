@@ -86,14 +86,16 @@ public sealed class PublisherSessionTests
     /// Undecodable bytes leave the stream position untrustworthy, so there is nothing to
     /// resynchronise to — the connection ends and the collector's own retry loop reconnects.
     /// </summary>
-    [Fact]
-    public async Task An_undecodable_frame_closes_the_connection()
+    [Theory]
+    [InlineData((byte)0xC1)]
+    [InlineData((byte)0xC0)] // Nothing, in MessagePack.
+    public async Task An_undecodable_or_empty_frame_closes_the_connection(byte frame)
     {
         var hub = new LiveHubFixture();
         var socket = new FakeLiveSocket();
 
         socket.Push(LiveDtoFactory.Hello());
-        socket.Push([0xC1, 0xC1, 0xC1]);
+        socket.Push([frame]);
 
         await hub.PublishAsync(socket);
 
