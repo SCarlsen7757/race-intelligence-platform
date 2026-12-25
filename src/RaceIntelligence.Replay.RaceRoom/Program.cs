@@ -6,6 +6,7 @@ using RaceIntelligence.Persistence.RaceRoom;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
 using RaceIntelligence.Replay.RaceRoom;
 using RaceIntelligence.Replay.RaceRoom.Playback;
+using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -33,6 +34,7 @@ builder.Services.AddHostedService(services => services.GetRequiredService<Replay
 
 var app = builder.Build();
 
+app.UseSerilogRequestLogging();
 app.UseProblemAnswers();
 
 app.MapDefaultEndpoints();
