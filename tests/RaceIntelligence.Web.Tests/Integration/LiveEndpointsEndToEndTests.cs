@@ -73,7 +73,7 @@ public sealed class LiveEndpointsEndToEndTests
         await using var server = await LiveHubServer.StartAsync();
         using var publisher = await server.ConnectPublisherAsync();
         await LiveHubServer.SendAsync(publisher, LiveDtoFactory.Hello(gameKey: session.GameVersion.Game.Key));
-        observer.OnSessionStarted(session, ct);
+        observer.OnSessionStarted(session);
         await SendOutboxAsync();
 
         using var viewer = await server.ConnectViewerAsync();

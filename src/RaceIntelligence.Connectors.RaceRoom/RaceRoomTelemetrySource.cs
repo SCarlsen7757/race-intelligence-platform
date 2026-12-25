@@ -60,8 +60,9 @@ namespace RaceIntelligence.Connectors.RaceRoom;
 /// session, this source therefore treats <c>game_simulation_ticks</c> not advancing for
 /// <see cref="RaceRoomConnectorOptions.StaleFrameTimeout"/> as the game being gone — it ends the
 /// session and drops back to Disconnected so the reconnect loop can pick the game back up when it
-/// returns. It starts no session from that same frame, which is still there. Note that a *frozen* counter cannot be caught by the tick-regression check, which only
-/// fires on a counter that moves backwards.
+/// returns. A session also starts only from a frame that has moved, as the last one is still there.
+/// Note that a *frozen* counter cannot be caught by the tick-regression check, which only fires on a
+/// counter that moves backwards.
 /// </para>
 /// </remarks>
 public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
@@ -208,8 +209,8 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
             }
 
             _run.View = view;
-            _version = BuildVersionIdentity(major, minor);
-            _run.SectorTimeConvention = R3ESectorTimeConvention.Cumulative;
+            _run.VersionMajor = major;
+            _run.VersionMinor = minor;
             SetState(ConnectionState.Connected, events, now, reason: null);
         }
         catch (FileNotFoundException)
@@ -254,6 +255,17 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
             return;
         }
 
+        // The block stays open when somebody quits the game, so the next one to write it can be another version.
+        // Then nothing else in it can be trusted before the version is checked again.
+        if (raw.VersionMajor != _run.VersionMajor || raw.VersionMinor != _run.VersionMinor)
+        {
+            Disconnect(events, now, "RaceRoom's shared memory block is from another version than before.");
+            return;
+        }
+
+        _run.HasMoved = raw.Player.GameSimulationTicks != _run.SeenTicks;
+        _run.SeenTicks = raw.Player.GameSimulationTicks;
+
         var frame = FrameStatus.Of(in raw);
         if (_state == ConnectionState.Connected)
         {
@@ -285,12 +297,6 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     private void ProcessFrameWithoutSession(
         List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now, in R3ESharedRaw raw, FrameStatus frame)
     {
-        if (raw.Player.GameSimulationTicks == _run.AbandonedTicks)
-        {
-            return;
-        }
-
-        _run.AbandonedTicks = null;
         if (frame.IsOnTrack)
         {
             StartSessionOnceKeyIsStable(events, now, in raw, frame.Key);
@@ -380,7 +386,6 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         // key, and has ticks that are equal rather than lower — so nothing else here would ever fire.
         if (HasGameStoppedWriting(in raw, now))
         {
-            _run.AbandonedTicks = raw.Player.GameSimulationTicks;
             Disconnect(events, now, $"RaceRoom's simulation tick counter has not advanced for {_options.StaleFrameTimeout}; presuming the game exited.");
             return;
         }
@@ -432,7 +437,8 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
             _run.ToldThatIdIsMissing = false;
         }
 
-        if (now - _run.PendingKeySinceUtc < _options.SessionStartDebounce)
+        // A game that has exited leaves its last frame behind, which looks like a session that is going on.
+        if (now - _run.PendingKeySinceUtc < _options.SessionStartDebounce || !_run.HasMoved)
         {
             return;
         }
@@ -450,30 +456,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         }
 
         _run.ClearPendingStart();
-        if (!RecognizesGame(out string? failureReason))
-        {
-            Disconnect(events, now, failureReason);
-            return;
-        }
-
         StartSession(events, now, in raw, ownId);
-    }
-
-    /// <summary>
-    /// Checks the version again. The block stays open when somebody quits the game from a menu, so it can be another
-    /// version by now.
-    /// </summary>
-    private bool RecognizesGame([NotNullWhen(false)] out string? failureReason)
-    {
-        failureReason = null;
-        if (_run.View is not { } view || !R3EVersionGate.TryValidate(view, out int major, out int minor, out failureReason))
-        {
-            failureReason ??= "lost connection to the RaceRoom shared memory block.";
-            return false;
-        }
-
-        _version = BuildVersionIdentity(major, minor);
-        return true;
     }
 
     /// <summary>Connected -&gt; InSession: begin tracking a new session and emit its first sample.</summary>
@@ -490,8 +473,14 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
 
         SetState(ConnectionState.InSession, events, now, reason: null);
 
-        var gameVersion = _version
-            ?? throw new InvalidOperationException("A session cannot start before a game version has been established.");
+        // Looked up again for each session, as the game may have been updated since the last one.
+        var gameVersion = BuildVersionIdentity(raw.VersionMajor, raw.VersionMinor);
+        if (gameVersion != _version)
+        {
+            _version = gameVersion;
+            _run.SectorTimeConvention = R3ESectorTimeConvention.Cumulative;
+        }
+
         var sessionInfo = R3ETelemetryMapper.ToSessionInfo(in raw, _run.RecordingId, ownId, gameVersion, RaceRoomGame.Capabilities, now);
         events.Add(new SessionStarted { OccurredAtUtc = now, Session = sessionInfo });
 
@@ -800,8 +789,13 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         /// <summary>When <see cref="LastTicks"/> last changed — the clock behind the stale-frame (game exited) check.</summary>
         public DateTimeOffset LastTicksChangedAtUtc;
 
-        /// <summary>The frame that a game left behind when it stopped. No session starts from it.</summary>
-        public int? AbandonedTicks;
+        /// <summary>The version that the block had when it was opened.</summary>
+        public int VersionMajor;
+        public int VersionMinor;
+
+        /// <summary>The tick counter of the last frame, also without a session, and whether that was another one than before.</summary>
+        public int? SeenTicks;
+        public bool HasMoved;
 
         public long SequenceNumber;
 

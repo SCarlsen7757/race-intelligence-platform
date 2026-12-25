@@ -304,12 +304,12 @@ public class TelemetryUploadServiceTests
             Options.Create(new IngestOptions { MaxBatchSize = 2 }), clock, logger);
         var observer = new IngestObserver<FakeSample>(buffer, NullLogger<IngestObserver<FakeSample>>.Instance);
         var id = Guid.NewGuid();
-        observer.OnSessionStarted(SessionInfoFactory.Create(id), ct);
+        observer.OnSessionStarted(SessionInfoFactory.Create(id));
         observer.OnSample(FakeSample.Create(id, 1), ct);
         observer.OnSample(FakeSample.Create(id, 2), ct);
-        observer.OnLapCompleted(new LapInfo { RecordingId = id, LapNumber = 1 }, ct);
+        observer.OnLapCompleted(new LapInfo { RecordingId = id, LapNumber = 1 });
         observer.OnSample(FakeSample.Create(id, 3), ct);
-        observer.OnSessionEnded(id, clock.GetUtcNow(), ct);
+        observer.OnSessionEnded(id, clock.GetUtcNow());
         buffer.Complete();
 
         await service.StartAsync(ct);
@@ -395,12 +395,12 @@ public class TelemetryUploadServiceTests
         foreach (var session in new[] { rejected, summariesFail, healthy })
         {
             var id = session.RecordingId;
-            observer.OnSessionStarted(session, ct);
+            observer.OnSessionStarted(session);
             observer.OnSample(FakeSample.Create(id), ct);
             if (session != healthy)
             {
-                observer.OnLapCompleted(new LapInfo { RecordingId = id, LapNumber = 1 }, ct);
-                observer.OnSessionEnded(id, clock.GetUtcNow(), ct);
+                observer.OnLapCompleted(new LapInfo { RecordingId = id, LapNumber = 1 });
+                observer.OnSessionEnded(id, clock.GetUtcNow());
             }
         }
 
@@ -499,10 +499,10 @@ public class TelemetryUploadServiceTests
             clock, NullLogger<TelemetryUploadService<FakeSample>>.Instance);
         var session = SessionInfoFactory.Create();
         var id = session.RecordingId;
-        observer.OnSessionStarted(session, ct);
+        observer.OnSessionStarted(session);
         observer.OnSample(FakeSample.Create(id, 1), ct);
-        observer.OnLapCompleted(new LapInfo { RecordingId = id, LapNumber = 1 }, ct);
-        observer.OnSessionEnded(id, clock.GetUtcNow(), ct);
+        observer.OnLapCompleted(new LapInfo { RecordingId = id, LapNumber = 1 });
+        observer.OnSessionEnded(id, clock.GetUtcNow());
         buffer.Complete();
 
         await service.StartAsync(ct);
@@ -566,16 +566,16 @@ public class TelemetryUploadServiceTests
         var second = SessionInfoFactory.Create();
 
         await service.StartAsync(ct);
-        observer.OnSessionStarted(first, ct);
-        observer.OnLapCompleted(new LapInfo { RecordingId = first.RecordingId, LapNumber = 1 }, ct);
+        observer.OnSessionStarted(first);
+        observer.OnLapCompleted(new LapInfo { RecordingId = first.RecordingId, LapNumber = 1 });
         await entered.Task.WaitAsync(ct);
         foreach (var session in new[] { first, second })
         {
             observer.OnSample(FakeSample.Create(session.RecordingId, 1), ct);
-            observer.OnSessionEnded(session.RecordingId, DateTimeOffset.UtcNow, ct);
+            observer.OnSessionEnded(session.RecordingId, DateTimeOffset.UtcNow);
             if (session == first)
             {
-                observer.OnSessionStarted(second, ct);
+                observer.OnSessionStarted(second);
             }
         }
 

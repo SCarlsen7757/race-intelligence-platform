@@ -488,16 +488,20 @@ public class RaceRoomTelemetrySourceStateMachineTests
         next.IsCompleted.ShouldBeFalse("a glimpse is no session.");
 
         // The session that actually loads is the one that must be recorded.
-        view.SetFrame(new R3ESharedRawBuilder()
-            .InRaceSession("Real Track", "Real Layout")
-            .WithTicks(500)
-            .Build()
-            .ToBytes());
+        void Drive(int ticks) => view.SetFrame(
+            new R3ESharedRawBuilder().InRaceSession("Real Track", "Real Layout").WithTicks(ticks).Build().ToBytes());
 
+        Drive(500);
         await PollForAsync(190);
         next.IsCompleted.ShouldBeFalse("the session has not been there for long enough yet.");
-        while (!next.IsCompleted)
+
+        // Long enough, but this can be the last frame of a game that has exited.
+        await PollForAsync(400);
+        next.IsCompleted.ShouldBeFalse("nothing moves.");
+
+        for (var ticks = 501; !next.IsCompleted; ticks++)
         {
+            Drive(ticks);
             clock.Advance(options.PollInterval);
             await Task.Delay(1, cts.Token);
         }
@@ -832,10 +836,10 @@ public class RaceRoomTelemetrySourceStateMachineTests
     }
 
     [Fact]
-    public async Task Another_version_of_the_game_is_noticed_when_a_session_starts()
+    public async Task Another_version_of_the_game_ends_the_session_that_the_last_one_left_behind()
     {
-        // Quitting the game from a menu can't be seen, and the block stays open. The game that writes to it next
-        // can be another version.
+        // Quitting the game from a menu can't be seen, and the block stays open. The game that writes to it next can
+        // be another version, and can be in what looks like the same session.
         var view = new FakeSharedMemoryView(new R3ESharedRawBuilder().InMenus().Build().ToBytes());
         await using var source = new RaceRoomTelemetrySource(FastOptions, () => view);
 
@@ -844,9 +848,15 @@ public class RaceRoomTelemetrySourceStateMachineTests
         await using var enumerator = source.ReadAllAsync(cts.Token).GetAsyncEnumerator();
 
         await NextAsync<ConnectionStateChanged>(enumerator); // -> Connected
+        view.SetFrame(new R3ESharedRawBuilder().InRaceSession("Track", "Layout").WithTicks(100).Build().ToBytes());
+        await NextAsync<ConnectionStateChanged>(enumerator); // -> InSession
+        await NextAsync<SessionStarted>(enumerator);
+        view.SetFrame(new R3ESharedRawBuilder().InRaceSession("Track", "Layout").WithTicks(100).InMenus().Build().ToBytes());
+        (await NextSkippingSamplesAsync<ConnectionStateChanged>(enumerator)).State.ShouldBe(ConnectionState.SessionSuspended);
 
-        view.SetFrame(new R3ESharedRawBuilder().InRaceSession("Track", "Layout").WithTicks(100).WithVersion(4, 0).Build().ToBytes());
+        view.SetFrame(new R3ESharedRawBuilder().InRaceSession("Track", "Layout").WithTicks(200).WithVersion(4, 0).Build().ToBytes());
 
+        await NextAsync<SessionEnded>(enumerator);
         (await NextAsync<ConnectionStateChanged>(enumerator)).State.ShouldBe(ConnectionState.Disconnected);
         (await NextAsync<ConnectionStateChanged>(enumerator)).State.ShouldBe(ConnectionState.WaitingForSimulator);
     }

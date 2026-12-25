@@ -47,7 +47,7 @@ public sealed class LiveObserver<TSample>(
     public TimeSpan StandingsInterval => options.Value.StandingsInterval;
 
     /// <inheritdoc />
-    public void OnSessionStarted(SessionInfo session, CancellationToken cancellationToken)
+    public void OnSessionStarted(SessionInfo session)
     {
         ArgumentNullException.ThrowIfNull(session);
         _lastMediumAtUtc = DateTimeOffset.MinValue;
@@ -61,7 +61,7 @@ public sealed class LiveObserver<TSample>(
     /// Nothing to do: completed laps are archive business. The tower reads lap times from the
     /// standings snapshot instead, which has them for every car rather than only the local one.
     /// </summary>
-    public void OnLapCompleted(LapInfo lap, CancellationToken cancellationToken)
+    public void OnLapCompleted(LapInfo lap)
     {
     }
 
@@ -71,7 +71,7 @@ public sealed class LiveObserver<TSample>(
     /// land before marking a session ended; the live view has no tail to wait for, and telling the
     /// hub now is what stops a finished session sitting in the dashboard until its room times out.
     /// </remarks>
-    public void OnSessionEnded(Guid recordingId, DateTimeOffset occurredAtUtc, CancellationToken cancellationToken)
+    public void OnSessionEnded(Guid recordingId, DateTimeOffset occurredAtUtc)
     {
         outbox.PublishSessionEnded(recordingId);
     }

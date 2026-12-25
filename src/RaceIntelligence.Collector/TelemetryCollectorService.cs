@@ -45,9 +45,6 @@ public sealed class TelemetryCollectorService<TSample>(
     private readonly ISampleObserver<TSample>[] _sampleObservers = [.. sampleObservers];
     private readonly IStandingsObserver[] _standingsObservers = [.. standingsObservers];
 
-    // Only a plugin that waits for room in its queue needs it, when the server is away.
-    private static readonly TimeSpan LastWords = TimeSpan.FromSeconds(5);
-
     private Guid? _currentRecordingId;
     private DateTimeOffset _lastSeenAtUtc;
 
@@ -85,8 +82,7 @@ public sealed class TelemetryCollectorService<TSample>(
             return;
         }
 
-        using var limit = new CancellationTokenSource(LastWords);
-        HandleSessionEnded(new SessionEnded { RecordingId = recordingId, OccurredAtUtc = _lastSeenAtUtc }, limit.Token);
+        HandleSessionEnded(new SessionEnded { RecordingId = recordingId, OccurredAtUtc = _lastSeenAtUtc });
     }
 
     private void HandleEvent(TelemetryEvent<TSample> telemetryEvent, CancellationToken cancellationToken)
@@ -94,7 +90,7 @@ public sealed class TelemetryCollectorService<TSample>(
         switch (telemetryEvent)
         {
             case SessionStarted started:
-                HandleSessionStarted(started, cancellationToken);
+                HandleSessionStarted(started);
                 break;
             case TelemetrySampleReceived<TSample> received:
                 HandleSample(received, cancellationToken);
@@ -103,10 +99,10 @@ public sealed class TelemetryCollectorService<TSample>(
                 Notify(_standingsObservers, observer => observer.OnStandings(updated.Standings, cancellationToken), nameof(IStandingsObserver.OnStandings));
                 break;
             case LapCompleted completed:
-                Notify(_sessionObservers, observer => observer.OnLapCompleted(completed.Lap, cancellationToken), nameof(ISessionObserver.OnLapCompleted));
+                Notify(_sessionObservers, observer => observer.OnLapCompleted(completed.Lap), nameof(ISessionObserver.OnLapCompleted));
                 break;
             case SessionEnded ended:
-                HandleSessionEnded(ended, cancellationToken);
+                HandleSessionEnded(ended);
                 break;
             case ConnectionStateChanged changed:
                 logger.LogInformation(
@@ -116,7 +112,7 @@ public sealed class TelemetryCollectorService<TSample>(
         }
     }
 
-    private void HandleSessionStarted(SessionStarted started, CancellationToken cancellationToken)
+    private void HandleSessionStarted(SessionStarted started)
     {
         _currentRecordingId = started.Session.RecordingId;
         _lastSeenAtUtc = started.OccurredAtUtc;
@@ -125,10 +121,10 @@ public sealed class TelemetryCollectorService<TSample>(
             "Session {RecordingId} started ({SessionType} at {Track}/{Layout}).",
             started.Session.RecordingId, started.Session.SessionTypeName ?? $"type {(int)started.Session.SessionType}", started.Session.TrackName, started.Session.LayoutName);
 
-        Notify(_sessionObservers, observer => observer.OnSessionStarted(started.Session, cancellationToken), nameof(ISessionObserver.OnSessionStarted));
+        Notify(_sessionObservers, observer => observer.OnSessionStarted(started.Session), nameof(ISessionObserver.OnSessionStarted));
     }
 
-    private void HandleSessionEnded(SessionEnded ended, CancellationToken cancellationToken)
+    private void HandleSessionEnded(SessionEnded ended)
     {
         if (_currentRecordingId == ended.RecordingId)
         {
@@ -137,7 +133,7 @@ public sealed class TelemetryCollectorService<TSample>(
 
         logger.LogInformation("Session {RecordingId} ended.", ended.RecordingId);
 
-        Notify(_sessionObservers, observer => observer.OnSessionEnded(ended.RecordingId, ended.OccurredAtUtc, cancellationToken), nameof(ISessionObserver.OnSessionEnded));
+        Notify(_sessionObservers, observer => observer.OnSessionEnded(ended.RecordingId, ended.OccurredAtUtc), nameof(ISessionObserver.OnSessionEnded));
     }
 
     private void HandleSample(TelemetrySampleReceived<TSample> received, CancellationToken cancellationToken)

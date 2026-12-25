@@ -16,7 +16,10 @@ public sealed class ChannelTelemetryBuffer<TSample> : ITelemetryBuffer<TSample>
     private readonly Channel<ArchiveItem<TSample>> _channel;
     private readonly ILogger<ChannelTelemetryBuffer<TSample>> _logger;
     private readonly BoundedChannelFullMode _fullMode;
-    private readonly int _capacity;
+
+    /// <summary>What is left for samples. Boundaries don't take any of it.</summary>
+    private readonly SemaphoreSlim _room;
+    private readonly CancellationTokenSource _completed = new();
     private long _totalWritten;
     private long _totalRead;
     private long _totalDropped;
@@ -27,10 +30,10 @@ public sealed class ChannelTelemetryBuffer<TSample> : ITelemetryBuffer<TSample>
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
         ArgumentNullException.ThrowIfNull(logger);
 
-        _capacity = capacity;
+        _room = new SemaphoreSlim(capacity);
         _fullMode = fullMode;
         _logger = logger;
-        int reserve = fullMode == BoundedChannelFullMode.Wait ? 0 : Math.Min(ReservedControlSlots, int.MaxValue - capacity);
+        int reserve = Math.Min(ReservedControlSlots, int.MaxValue - capacity);
         _channel = Channel.CreateBounded<ArchiveItem<TSample>>(new BoundedChannelOptions(capacity + reserve)
         {
             // Explicit TryWrite failure lets us count and report drops.
@@ -43,23 +46,9 @@ public sealed class ChannelTelemetryBuffer<TSample> : ITelemetryBuffer<TSample>
     public bool TryWrite(ArchiveItem<TSample> item, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(item.Value);
-        if (_fullMode == BoundedChannelFullMode.Wait)
-        {
-            try
-            {
-                _channel.Writer.WriteAsync(item, cancellationToken).AsTask().GetAwaiter().GetResult();
-                Interlocked.Increment(ref _totalWritten);
-                return true;
-            }
-            catch (Exception ex) when (ex is ChannelClosedException or OperationCanceledException)
-            {
-                Interlocked.Increment(ref _totalDropped);
-                return false;
-            }
-        }
 
-        bool control = item is SessionInfo or LapInfo or SessionEnded or SessionTiming { IsLast: true };
-        if ((control || _channel.Reader.Count < _capacity) && _channel.Writer.TryWrite(item))
+        bool control = IsControl(item);
+        if ((control || TryTakeRoom(cancellationToken)) && _channel.Writer.TryWrite(item))
         {
             if (item is SessionInfo)
             {
@@ -91,6 +80,33 @@ public sealed class ChannelTelemetryBuffer<TSample> : ITelemetryBuffer<TSample>
         return false;
     }
 
+    private static bool IsControl(ArchiveItem<TSample> item) => item is SessionInfo or LapInfo or SessionEnded or SessionTiming { IsLast: true };
+
+    /// <summary>Only a sample waits, and only in <see cref="BoundedChannelFullMode.Wait"/>. The end of a session must get through while the collector stops.</summary>
+    private bool TryTakeRoom(CancellationToken cancellationToken)
+    {
+        if (_room.Wait(0, CancellationToken.None))
+        {
+            return true;
+        }
+
+        if (_fullMode != BoundedChannelFullMode.Wait)
+        {
+            return false;
+        }
+
+        using var released = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _completed.Token);
+        try
+        {
+            _room.Wait(released.Token);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+    }
+
     public ValueTask<bool> WaitToReadAsync(CancellationToken cancellationToken = default) =>
         _channel.Reader.WaitToReadAsync(cancellationToken);
 
@@ -101,11 +117,20 @@ public sealed class ChannelTelemetryBuffer<TSample> : ITelemetryBuffer<TSample>
             return false;
         }
 
+        if (!IsControl(item))
+        {
+            _room.Release();
+        }
+
         Interlocked.Increment(ref _totalRead);
         return true;
     }
 
-    public void Complete() => _channel.Writer.TryComplete();
+    public void Complete()
+    {
+        _channel.Writer.TryComplete();
+        _completed.Cancel();
+    }
 
     public BufferMetrics Metrics => new(
         Interlocked.Read(ref _totalWritten),

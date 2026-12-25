@@ -139,7 +139,7 @@ internal sealed class Player
         foreach (var sender in joining)
         {
             sender.Present = true;
-            sender.Observer.OnSessionStarted(sender.Recording.Session, ct);
+            sender.Observer.OnSessionStarted(sender.Recording.Session);
         }
 
         return joining.Count > 0;
@@ -166,7 +166,7 @@ internal sealed class Player
     private void Leave(Sender sender, CancellationToken ct)
     {
         sender.Present = false;
-        sender.Observer.OnSessionEnded(sender.Recording.Session.RecordingId, _clock.GetUtcNow(), ct);
+        sender.Observer.OnSessionEnded(sender.Recording.Session.RecordingId, _clock.GetUtcNow());
     }
 
     /// <summary>Everybody sends the same, so that the timing goes on when one of them leaves.</summary>

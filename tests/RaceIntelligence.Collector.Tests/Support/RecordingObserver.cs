@@ -37,17 +37,17 @@ internal sealed class RecordingObserver(
 
     public TimeSpan StandingsInterval { get; } = standingsInterval ?? TimeSpan.FromMilliseconds(100);
 
-    public void OnSessionStarted(SessionInfo session, CancellationToken cancellationToken)
+    public void OnSessionStarted(SessionInfo session)
     {
         Record("sessionStarted", session.RecordingId.ToString());
     }
 
-    public void OnLapCompleted(LapInfo lap, CancellationToken cancellationToken)
+    public void OnLapCompleted(LapInfo lap)
     {
         Record("lapCompleted", lap.LapNumber.ToString());
     }
 
-    public void OnSessionEnded(Guid recordingId, DateTimeOffset occurredAtUtc, CancellationToken cancellationToken)
+    public void OnSessionEnded(Guid recordingId, DateTimeOffset occurredAtUtc)
     {
         EndedAtUtc = occurredAtUtc;
         Record("sessionEnded", recordingId.ToString());
