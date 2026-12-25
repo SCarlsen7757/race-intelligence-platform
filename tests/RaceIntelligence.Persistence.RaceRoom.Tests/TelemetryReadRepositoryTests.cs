@@ -15,20 +15,20 @@ public sealed class TelemetryReadRepositoryTests(PostgresFixture fixture)
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         await using var db = fixture.CreateContext();
         var id = await SampleFactory.CreateRecordingAsync(db);
-        // Two samples on the first lap and three on the second.
+        // Two samples on the lap out of the pits, which is lap 0, and three on the next.
         await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(id, [.. SampleFactory.TelemetryBatch(id, 5)
             .Select(reading => reading with
             {
                 Sample = reading.Sample with
                 {
-                    LapNumber = reading.Sample.SequenceNumber < 2 ? 1 : 2,
+                    LapNumber = reading.Sample.SequenceNumber < 2 ? 0 : 1,
                     CamberFl = reading.Sample.SequenceNumber == 3 ? null : reading.Sample.SequenceNumber,
                 },
             })]);
 
-        var laps = (await ReadAsync(db, id, [1, 2], ["camberFl", "tyreWearRr"])).ShouldBeOfType<LapsRead>().Laps;
+        var laps = (await ReadAsync(db, id, [0, 1], ["camberFl", "tyreWearRr"])).ShouldBeOfType<LapsRead>().Laps;
 
-        laps.Select(lap => (lap.LapNumber, lap.SampleCount)).ShouldBe([(1, 2), (2, 3)]);
+        laps.Select(lap => (lap.LapNumber, lap.SampleCount)).ShouldBe([(0, 2), (1, 3)]);
         laps.ShouldAllBe(lap => lap.Channels.Count == 1, "nobody reported the wear of that tyre");
         laps[0].Channels["camberFl"].ShouldBe([0f, 1f]);
         laps[1].Channels["camberFl"].ShouldBe([2f, null, 4f]);

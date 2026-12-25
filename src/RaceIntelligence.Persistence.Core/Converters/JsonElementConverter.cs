@@ -9,23 +9,14 @@ namespace RaceIntelligence.Persistence.Core.Converters;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Why a converter alone is not enough.</b> <see cref="JsonElement"/> is a struct that wraps a
-/// reference to its parent <see cref="JsonDocument"/>; it has no value-based <see cref="object.Equals(object?)"/>
-/// override, so it falls back to reference/bitwise struct equality. Every time EF Core materializes
-/// an entity it round-trips the JSON column through <see cref="Deserialize"/>, producing a brand
-/// new <see cref="JsonElement"/> instance. Without an explicit structural
-/// <see cref="ValueComparer{T}"/>, the change tracker's default comparer sees "old instance" versus
-/// "new instance" and considers the property changed even when nothing was touched — every entity
-/// with a jsonb column would look permanently modified, and every <c>SaveChanges</c> would emit a
-/// spurious <c>UPDATE</c>. Supplying a comparer that compares by <see cref="JsonElement.GetRawText"/>
-/// fixes this. This is exercised directly by the regression test that loads an entity, changes
-/// nothing, and asserts <c>ChangeTracker.HasChanges()</c> is <see langword="false"/>.
+/// <b>Why a converter alone is not enough.</b> <see cref="JsonElement"/> is a struct around its
+/// <see cref="JsonDocument"/> and has no equality of its own, so the same text that was read twice is not equal.
+/// The comparer makes it equal, and setting a property to the text it already has is then not a change.
 /// </para>
 /// <para>
-/// Equality and hashing compare <see cref="JsonElement.GetRawText"/> rather than performing a
-/// semantic deep-compare (e.g. treating <c>{"a":1,"b":2}</c> and <c>{"b":2,"a":1}</c> as equal).
-/// This is intentional and cheap. PostgreSQL gives a value back with its own order of keys and spaces, but both sides
-/// of the comparison were read from it, so the same text means that nothing changed.
+/// It compares the text and not the meaning, which is cheap: <c>{"a":1}</c> and <c>{ "a": 1 }</c> are different.
+/// PostgreSQL gives a value back with its own order of keys and spaces, so sending the original text again is an
+/// update that changes nothing.
 /// </para>
 /// </remarks>
 public static class JsonElementConverter

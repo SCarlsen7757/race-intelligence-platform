@@ -87,7 +87,8 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
         command.Parameters.Add(Parameter(command, "lap_numbers", counts.Keys.ToArray()));
 
         var values = counts.ToDictionary(lap => lap.Key, _ => new object?[]?[channels.Count]);
-        int at = 0, before = 0;
+        int at = 0;
+        int? before = null;
         await using var row = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
         while (await row.ReadAsync(ct).ConfigureAwait(false))
         {

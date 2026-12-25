@@ -29,6 +29,7 @@ public sealed class TwoRecordingsOfOneSessionTests(ReadAppFixture fixture)
         var second = await seed.JoinAsync(session, start.AddMinutes(3), "Bo");
         await seed.LapAsync(session, 1);
         await seed.TelemetryAsync(session, lapNumber: 1, count: 5);
+        (await GetAsync<SessionResponse>($"sessions/{session}")).ShouldNotBeNull().Recordings.Select(recording => recording.HasTelemetry).ShouldBe([true, false]);
         await seed.LapAsync(second, 4);
         await seed.TelemetryAsync(second, lapNumber: 4, count: 400, hasPositions: true,
             windows: [new(Corner.FrontLeft, Compound: 2, 90f, 70f, 110f, 410f, 200f, 600f)]);
