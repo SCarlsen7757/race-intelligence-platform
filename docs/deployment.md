@@ -133,37 +133,6 @@ same commit.
 `--pull` fetches newer base images. Without it, an old .NET image can fail the build with "Requested
 SDK version".
 
-### Convert a database from before 24 December 2026
-
-Since then drivers who race together share a session, and a RaceRoom database from before that has other tables. Until it
-is converted, `raceroom-migrate` stops with an error and the new version does not start. Everybody has to stop recording first, and needs the new collector
-afterwards.
-
-```bash
-git pull
-docker compose build --pull
-docker compose stop raceroom-ingest raceroom-read raceroom-replay
-docker compose exec -T postgres pg_dump -U postgres -Fc raceroom > raceroom-before.dump
-docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d raceroom < tools/split-sessions.sql
-docker compose up -d
-```
-
-Every session, lap and sample stays, and old links still work. The script changes everything or nothing, so after an
-error the old version can be started again. It takes seconds, because the telemetry itself is not touched.
-
-Sessions that are already stored stay apart, also when two of them were the same race. There is nothing in them to
-compare.
-
-A database from after that converts by itself when the new version starts. Make a backup first with the `pg_dump` line above.
-
-Until 25 December 2026 cars could be stored without the id of their driver. `raceroom-migrate` then stops, changes nothing
-and says how many there are, because it can't know whether a player or the computer drove them. This lists their
-sessions. If you don't need them, start over with empty databases as below.
-
-```bash
-docker compose exec -T postgres psql -U postgres -d raceroom -c "SELECT s.started_at, count(*) AS cars FROM sessions s JOIN session_entries e ON e.session_id = s.id WHERE NOT EXISTS (SELECT FROM recordings r JOIN drivers d ON d.id = r.driver_id WHERE r.session_id = e.session_id AND r.entry_number = e.entry_number AND d.sim_driver_id IS NOT NULL) GROUP BY s.id ORDER BY 1"
-```
-
 ### Turn on replays
 
 An `.env` made before 24 December 2026 has no key for them. Everything else works, but stored sessions
@@ -179,9 +148,20 @@ same time.
 
 ### Start over with empty databases
 
-There is no release yet, so a change to the tables is made in the existing migration, and an existing
-database does not get it. Pull requests say when that happens. This **permanently deletes** every
-stored session, driver, key and admin login:
+There is no release yet, so a change to the tables is made in the one migration that there is, and an existing
+database can't be converted. `raceroom-migrate` then stops with `relation "..." already exists`, and the new version does not
+start. Pull requests say when that happens.
+
+This **permanently deletes** every stored session, lap and driver. People, their keys and the admin login stay, so
+nobody needs a new key:
+
+```bash
+docker compose stop raceroom-ingest raceroom-read raceroom-replay
+docker compose exec postgres dropdb -U postgres --force raceroom
+docker compose up -d
+```
+
+This **permanently deletes** those too:
 
 ```bash
 docker compose down --volumes

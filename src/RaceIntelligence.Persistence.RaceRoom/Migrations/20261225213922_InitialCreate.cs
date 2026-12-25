@@ -7,7 +7,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace RaceIntelligence.Persistence.RaceRoom.Migrations;
 
 /// <inheritdoc />
-public partial class _20260820174838_InitialCreate : Migration
+public partial class _20261225213922_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -29,8 +29,8 @@ public partial class _20260820174838_InitialCreate : Migration
             columns: table => new
             {
                 id = table.Column<Guid>(type: "uuid", nullable: false),
-                sim_driver_id = table.Column<string>(type: "text", nullable: true),
-                display_name = table.Column<string>(type: "text", nullable: false),
+                sim_driver_id = table.Column<string>(type: "text", nullable: false),
+                is_computer = table.Column<bool>(type: "boolean", nullable: false),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
             },
             constraints: table =>
@@ -79,6 +79,26 @@ public partial class _20260820174838_InitialCreate : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "driver_names",
+            columns: table => new
+            {
+                driver_id = table.Column<Guid>(type: "uuid", nullable: false),
+                name = table.Column<string>(type: "text", nullable: false),
+                first_seen_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                last_seen_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_driver_names", x => new { x.driver_id, x.name });
+                table.ForeignKey(
+                    name: "FK_driver_names_drivers_driver_id",
+                    column: x => x.driver_id,
+                    principalTable: "drivers",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+            });
+
+        migrationBuilder.CreateTable(
             name: "cars",
             columns: table => new
             {
@@ -111,8 +131,7 @@ public partial class _20260820174838_InitialCreate : Migration
             {
                 id = table.Column<Guid>(type: "uuid", nullable: false),
                 track_id = table.Column<Guid>(type: "uuid", nullable: false),
-                name = table.Column<string>(type: "text", nullable: false),
-                length_meters = table.Column<double>(type: "double precision", nullable: false)
+                name = table.Column<string>(type: "text", nullable: false)
             },
             constraints: table =>
             {
@@ -131,6 +150,7 @@ public partial class _20260820174838_InitialCreate : Migration
             {
                 id = table.Column<Guid>(type: "uuid", nullable: false),
                 track_layout_id = table.Column<Guid>(type: "uuid", nullable: true),
+                layout_length_meters = table.Column<double>(type: "double precision", nullable: true),
                 session_type = table.Column<short>(type: "smallint", nullable: false),
                 iteration = table.Column<int>(type: "integer", nullable: true),
                 started_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
@@ -154,7 +174,6 @@ public partial class _20260820174838_InitialCreate : Migration
             {
                 entry_number = table.Column<int>(type: "integer", nullable: false),
                 session_id = table.Column<Guid>(type: "uuid", nullable: false),
-                display_name = table.Column<string>(type: "text", nullable: false),
                 car_number = table.Column<int>(type: "integer", nullable: true),
                 sim_car_id = table.Column<string>(type: "text", nullable: true),
                 sim_car_class_id = table.Column<string>(type: "text", nullable: true),
@@ -168,11 +187,18 @@ public partial class _20260820174838_InitialCreate : Migration
                 earlier_best_lap_time_ms = table.Column<float>(type: "real", nullable: true),
                 earlier_best_sector_times_ms = table.Column<float?[]>(type: "real[]", nullable: false),
                 first_seen_at_utc = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                started_again = table.Column<bool>(type: "boolean", nullable: false)
+                started_again = table.Column<bool>(type: "boolean", nullable: false),
+                driver_id = table.Column<Guid>(type: "uuid", nullable: false)
             },
             constraints: table =>
             {
                 table.PrimaryKey("PK_session_entries", x => new { x.session_id, x.entry_number });
+                table.ForeignKey(
+                    name: "FK_session_entries_drivers_driver_id",
+                    column: x => x.driver_id,
+                    principalTable: "drivers",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
                 table.ForeignKey(
                     name: "FK_session_entries_sessions_session_id",
                     column: x => x.session_id,
@@ -214,8 +240,6 @@ public partial class _20260820174838_InitialCreate : Migration
                 clock_ahead = table.Column<TimeSpan>(type: "interval", nullable: false),
                 last_snapshot_number = table.Column<int>(type: "integer", nullable: true),
                 game_version_id = table.Column<Guid>(type: "uuid", nullable: false),
-                driver_id = table.Column<Guid>(type: "uuid", nullable: true),
-                player_name = table.Column<string>(type: "text", nullable: true),
                 uploader_id = table.Column<Guid>(type: "uuid", nullable: false),
                 driver_mismatch = table.Column<bool>(type: "boolean", nullable: false),
                 car_id = table.Column<Guid>(type: "uuid", nullable: true),
@@ -235,12 +259,6 @@ public partial class _20260820174838_InitialCreate : Migration
                     name: "FK_recordings_cars_car_id",
                     column: x => x.car_id,
                     principalTable: "cars",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Restrict);
-                table.ForeignKey(
-                    name: "FK_recordings_drivers_driver_id",
-                    column: x => x.driver_id,
-                    principalTable: "drivers",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Restrict);
                 table.ForeignKey(
@@ -636,13 +654,6 @@ public partial class _20260820174838_InitialCreate : Migration
             unique: true);
 
         migrationBuilder.CreateIndex(
-            name: "IX_drivers_display_name",
-            table: "drivers",
-            column: "display_name",
-            unique: true,
-            filter: "sim_driver_id IS NULL");
-
-        migrationBuilder.CreateIndex(
             name: "IX_drivers_sim_driver_id",
             table: "drivers",
             column: "sim_driver_id",
@@ -683,11 +694,6 @@ public partial class _20260820174838_InitialCreate : Migration
             column: "car_id");
 
         migrationBuilder.CreateIndex(
-            name: "IX_recordings_driver_id",
-            table: "recordings",
-            column: "driver_id");
-
-        migrationBuilder.CreateIndex(
             name: "IX_recordings_session_id_entry_number",
             table: "recordings",
             columns: new[] { "session_id", "entry_number" });
@@ -696,6 +702,11 @@ public partial class _20260820174838_InitialCreate : Migration
             name: "ix_recordings_game_version",
             table: "recordings",
             column: "game_version_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_session_entries_driver_id",
+            table: "session_entries",
+            column: "driver_id");
 
         migrationBuilder.CreateIndex(
             name: "IX_sessions_track_layout_id",
@@ -734,11 +745,33 @@ public partial class _20260820174838_InitialCreate : Migration
             table: "tracks",
             column: "name",
             unique: true);
+
+        // What is left over when two sessions become one can be deleted by who writes. Only what sessions share: telemetry
+        // and recordings can not be. Here and not in deploy/create-database.sh, because that runs before there are tables
+        // and can only give a right on all of them. The login has a name of its own on every server, so it is found by
+        // what it already may.
+        migrationBuilder.Sql(
+            """
+            DO $$
+            DECLARE writer record;
+            BEGIN
+                FOR writer IN
+                    SELECT grantee FROM information_schema.role_table_grants
+                    WHERE table_schema = current_schema() AND table_name = 'recordings' AND privilege_type = 'INSERT'
+                        AND grantee NOT IN (current_user, 'PUBLIC')
+                LOOP
+                    EXECUTE format('GRANT DELETE ON sessions, session_entries, laps, pit_visits, timing_snapshots TO %I', writer.grantee);
+                END LOOP;
+            END $$;
+            """);
     }
 
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
+        migrationBuilder.DropTable(
+            name: "driver_names");
+
         migrationBuilder.DropTable(
             name: "laps");
 
@@ -767,9 +800,6 @@ public partial class _20260820174838_InitialCreate : Migration
             name: "cars");
 
         migrationBuilder.DropTable(
-            name: "drivers");
-
-        migrationBuilder.DropTable(
             name: "game_versions");
 
         migrationBuilder.DropTable(
@@ -780,6 +810,9 @@ public partial class _20260820174838_InitialCreate : Migration
 
         migrationBuilder.DropTable(
             name: "manufacturers");
+
+        migrationBuilder.DropTable(
+            name: "drivers");
 
         migrationBuilder.DropTable(
             name: "sessions");
