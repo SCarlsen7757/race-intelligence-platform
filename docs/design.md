@@ -81,7 +81,7 @@ chart.
 - A screen is made of charts from a catalogue, and each race engineer decides where they go. Panes fill the
   window, with one thin line between them and no holes.
 - **Nothing moves by accident.** Without Edit there are no handles and no buttons on the charts.
-- **Every change is saved at once, and can be undone.** What cannot be saved is said out loud and stays in the
+- **Every change is saved at once, and can be undone.** Cancel takes back everything since Edit was pressed. What cannot be saved is said out loud and stays in the
   window.
 - **Many lines are one line and a background.** Where every car has a line, only the chosen driver's is white.
   The others are told apart by the name at their end, not by thirty colours.

@@ -143,6 +143,64 @@ describe('undo', () => {
   });
 });
 
+describe('cancel', () => {
+  it('takes back everything since Edit was pressed, and nothing from before', () => {
+    const store = open();
+    const mine = store.add('Mine', A);
+    store.change('car', { name: 'My car' });
+    const before = store.get();
+
+    store.begin();
+    store.change('race', { pane: B });
+    store.change('race', { name: 'Start' });
+    store.change('car', { pane: A });
+    store.shift('car', -1);
+    store.delete(mine);
+    store.add('Another', B);
+    store.cancel();
+
+    expect(store.get()).toEqual(before);
+    expect(open().get().tabs).toEqual(before.tabs);
+    // What was done earlier can still be undone.
+    expect(store.undo()).toBe('car');
+    expect(names(store)).toEqual(['Race', 'Car', 'Mine']);
+  });
+
+  it('also brings back what was undone from before Edit', () => {
+    const store = open();
+    store.change('race', { name: 'Start' });
+    store.begin();
+    store.undo();
+    store.cancel();
+    expect(names(store)).toEqual(['Start', 'Car']);
+    expect(store.undo()).toBe('race');
+  });
+
+  it('is over when it is done', () => {
+    const store = open();
+    store.begin();
+    store.change('race', { name: 'Start' });
+    store.finish();
+    store.cancel();
+    expect(names(store)).toEqual(['Start', 'Car']);
+  });
+
+  it('leaves alone what another window has changed since', () => {
+    const { stores, from } = windows();
+    const [one, other] = stores;
+    one.begin();
+    from(() => one.change('race', { name: 'Mine' }));
+    from(() => one.change('car', { name: 'Mine too' }));
+    from(() => other.change('race', { name: 'Theirs' }));
+    from(() => one.change('race', { pane: B }));
+    from(() => one.cancel());
+
+    expect(names(one)).toEqual(['Theirs', 'Car']);
+    expect(tab(one, 'race').pane).toEqual(A);
+    expect(names(other)).toEqual(['Theirs', 'Car']);
+  });
+});
+
 describe('two windows', () => {
   it('see what the other one does, and neither loses a tab', () => {
     const { stores, from } = windows();

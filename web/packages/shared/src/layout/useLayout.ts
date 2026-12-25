@@ -25,7 +25,10 @@ export interface Layout extends TabState {
   readonly tab: Tab;
   readonly store: TabStore;
   readonly editing: boolean;
+  /** Begins to change the tabs, or keeps what was changed. */
   readonly edit: (editing: boolean) => void;
+  /** Takes back everything since Edit was pressed, and ends it. */
+  readonly cancel: () => void;
   readonly show: (id: string) => void;
   /** Changes the charts of the tab on screen. */
   readonly arrange: (change: (pane: Pane | null) => Pane | null, what?: string) => void;
@@ -36,7 +39,9 @@ export function useLayout(kind: 'live' | 'stored', ready: readonly ReadyTab[]): 
   const { gameKey } = useSim();
   const [store] = useState(() => new TabStore(`layout:${gameKey}:${kind}:`, ready));
   const state = useSyncExternalStore(store.subscribe, store.get);
-  const [editing, edit] = useState(false);
+  const [editing, setEditing] = useState(false);
+  /** The tab that Edit was pressed on. */
+  const [began, setBegan] = useState<string>();
   const wanted = useSearch({ strict: false, select: (search) => (search as TabSearch).tab });
   const navigate = useNavigate();
   const show = useCallback(
@@ -61,7 +66,27 @@ export function useLayout(kind: 'live' | 'stored', ready: readonly ReadyTab[]): 
     tab,
     store,
     editing,
-    edit,
+    edit(on) {
+      if (on === editing) {
+        return;
+      }
+
+      if (on) {
+        store.begin();
+        setBegan(tab.id);
+      } else {
+        store.finish();
+      }
+      setEditing(on);
+    },
+    cancel() {
+      store.cancel();
+      setEditing(false);
+      // The one on screen may have been made since.
+      if (began !== undefined && !store.get().tabs.some(({ id }) => id === tab.id)) {
+        show(began);
+      }
+    },
     show,
     arrange(change, what) {
       // As it is now. Another window can have changed it since this one was drawn.
