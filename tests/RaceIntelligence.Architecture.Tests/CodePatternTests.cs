@@ -42,8 +42,8 @@ public sealed class CodePatternTests
 
         problems.ShouldBeEmpty();
 
-        // The clock itself, by its name, as this only sees the text. A duration made with a clock doesn't count.
-        static bool HasClock(ArgumentListSyntax? arguments) => arguments?.Arguments.Any(argument =>
+        // It comes after the duration, and is known by its name, as this only sees the text.
+        static bool HasClock(ArgumentListSyntax? arguments) => arguments?.Arguments.Skip(1).Any(argument =>
             argument.Expression is IdentifierNameSyntax or MemberAccessExpressionSyntax
             && (argument.ToString().Contains("clock", StringComparison.OrdinalIgnoreCase)
                 || argument.ToString().Contains("timeProvider", StringComparison.OrdinalIgnoreCase))) ?? false;
