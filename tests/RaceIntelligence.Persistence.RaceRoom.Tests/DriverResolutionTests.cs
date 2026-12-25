@@ -99,11 +99,14 @@ public sealed class DriverResolutionTests(PostgresFixture fixture)
     public async Task Offline_it_is_nobody_when_two_who_use_one_key_have_the_name()
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
-        var uploader = Guid.CreateVersion7();
-        await RecordAsync(Noon, "Dan", SampleFactory.Unique("one"), uploader);
+        var (one, uploader) = (SampleFactory.Unique("one"), Guid.CreateVersion7());
+        await RecordAsync(Noon, "Dan", one, uploader);
         await RecordAsync(Noon, "Dan", SampleFactory.Unique("two"), uploader);
 
-        (await ReadAsync(await RecordAsync(Noon, "Dan", simDriverId: null, uploader))).RecorderId.ShouldBeNull();
+        var offline = await RecordAsync(Noon, "Dan", simDriverId: null, uploader);
+        (await ReadAsync(offline)).RecorderId.ShouldBeNull();
+        await RecordAsync(Noon, "Dan", one, uploader);
+        (await ReadAsync(offline)).RecorderId.ShouldBeNull();
     }
 
     [Fact]

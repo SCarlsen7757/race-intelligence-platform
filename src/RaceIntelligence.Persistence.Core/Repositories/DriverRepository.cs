@@ -56,13 +56,7 @@ public sealed class DriverRepository(TelemetryDbContext db)
             return null;
         }
 
-        var trimmed = name.Trim();
-        var found = await OwnEntries(uploaderId)
-            .Where(entry => db.DriverNames.Any(other => other.DriverId == entry.DriverId && other.Name == trimmed))
-            .Select(entry => entry.DriverId!.Value)
-            .Distinct()
-            .Take(2)
-            .ToListAsync(ct).ConfigureAwait(false);
+        var found = await DriversNamed(uploaderId, name.Trim()).Distinct().Take(2).ToListAsync(ct).ConfigureAwait(false);
         if (found is not [var driverId])
         {
             return null;
@@ -72,13 +66,24 @@ public sealed class DriverRepository(TelemetryDbContext db)
         return driverId;
     }
 
-    /// <summary>The other way around: the recordings from before the id was known are this driver's too.</summary>
-    public Task ClaimAsync(Guid driverId, Guid uploaderId, string? name, CancellationToken ct = default) =>
-        string.IsNullOrWhiteSpace(name)
-            ? Task.CompletedTask
-            : OwnEntries(uploaderId)
-                .Where(entry => entry.DriverId == null && entry.DisplayName == name)
-                .ExecuteUpdateAsync(set => set.SetProperty(entry => entry.DriverId, driverId), ct);
+    /// <summary>
+    /// The other way around: the recordings from before the id was known are this driver's too. Not when this uploader has
+    /// recorded somebody else with the name.
+    /// </summary>
+    public async Task ClaimAsync(Guid driverId, Guid uploaderId, string? name, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return;
+        }
+
+        var unknown = OwnEntries(uploaderId).Where(entry => entry.DriverId == null && entry.DisplayName == name);
+        if (await unknown.AnyAsync(ct).ConfigureAwait(false)
+            && await DriversNamed(uploaderId, name.Trim()).AllAsync(other => other == driverId, ct).ConfigureAwait(false))
+        {
+            await unknown.ExecuteUpdateAsync(set => set.SetProperty(entry => entry.DriverId, driverId), ct).ConfigureAwait(false);
+        }
+    }
 
     /// <summary>The newest name of each.</summary>
     public async Task<IReadOnlyDictionary<Guid, string>> NamesOfAsync(IReadOnlyCollection<Guid> driverIds, CancellationToken ct = default) =>
@@ -87,6 +92,11 @@ public sealed class DriverRepository(TelemetryDbContext db)
             .ToDictionary(
                 names => names.Key,
                 names => names.OrderByDescending(name => name.LastSeenAt).ThenByDescending(name => name.FirstSeenAt).ThenBy(name => name.Name, StringComparer.Ordinal).First().Name);
+
+    /// <summary>Whom this uploader has recorded, of those who have ever had the name.</summary>
+    private IQueryable<Guid> DriversNamed(Guid uploaderId, string name) => OwnEntries(uploaderId)
+        .Where(entry => db.DriverNames.Any(other => other.DriverId == entry.DriverId && other.Name == name))
+        .Select(entry => entry.DriverId!.Value);
 
     /// <summary>The cars that this uploader's telemetry comes from.</summary>
     private IQueryable<RaceIntelligence.Core.Storage.SessionEntry> OwnEntries(Guid uploaderId) =>
