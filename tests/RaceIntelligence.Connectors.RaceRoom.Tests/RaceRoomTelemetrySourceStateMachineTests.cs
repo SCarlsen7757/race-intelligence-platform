@@ -516,6 +516,45 @@ public class RaceRoomTelemetrySourceStateMachineTests
     }
 
     [Fact]
+    public async Task The_time_without_the_game_does_not_count_for_a_session_that_is_loading()
+    {
+        var options = FastOptions with { SessionStartDebounce = TimeSpan.FromMilliseconds(200) };
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var view = new FakeSharedMemoryView(new R3ESharedRawBuilder().InMenus().Build().ToBytes());
+        await using var source = new RaceRoomTelemetrySource(options, () => view, clock: clock);
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cts.CancelAfter(TimeSpan.FromSeconds(15));
+        await using var enumerator = source.ReadAllAsync(cts.Token).GetAsyncEnumerator();
+        int ticks = 0;
+        void Drive(int major) => view.SetFrame(
+            new R3ESharedRawBuilder().InRaceSession("Track", "Layout").WithTicks(++ticks).WithVersion(major, 5).Build().ToBytes());
+
+        async Task<ConnectionState> NextStateAsync(int major, int framesOfThree = 0)
+        {
+            var next = NextAsync<ConnectionStateChanged>(enumerator);
+            for (int frame = 0; !next.IsCompleted; frame++)
+            {
+                Drive(frame < framesOfThree ? 3 : major);
+                clock.Advance(options.ReconnectDelay);
+                await Task.Delay(1, cts.Token);
+            }
+
+            return (await next).State;
+        }
+
+        (await NextStateAsync(3)).ShouldBe(ConnectionState.Connected);
+        (await NextStateAsync(4, framesOfThree: 10)).ShouldBe(ConnectionState.Disconnected);
+        (await NextStateAsync(4)).ShouldBe(ConnectionState.WaitingForSimulator);
+
+        clock.Advance(TimeSpan.FromMinutes(2));
+        (await NextStateAsync(3)).ShouldBe(ConnectionState.Connected);
+        var back = clock.GetUtcNow();
+        (await NextStateAsync(3)).ShouldBe(ConnectionState.InSession);
+        (clock.GetUtcNow() - back).ShouldBeGreaterThanOrEqualTo(options.SessionStartDebounce);
+    }
+
+    [Fact]
     public async Task ASuspensionOutlastingMaxSuspendDuration_EndsTheSession()
     {
         // Suspension keeps a session open across a pause, so it needs its own upper bound: quitting
@@ -835,8 +874,10 @@ public class RaceRoomTelemetrySourceStateMachineTests
         refused.Reason.ShouldNotBeNull().ShouldContain("4");
     }
 
-    [Fact]
-    public async Task Another_version_of_the_game_ends_the_session_that_the_last_one_left_behind()
+    [Theory]
+    [InlineData(4, 0, 0)]
+    [InlineData(3, 5, 8)] // The same version, with something more about each driver.
+    public async Task Another_version_of_the_game_ends_the_session_that_the_last_one_left_behind(int major, int minor, int moreAboutDrivers)
     {
         // Quitting the game from a menu can't be seen, and the block stays open. The game that writes to it next can
         // be another version, and can be in what looks like the same session.
@@ -854,7 +895,8 @@ public class RaceRoomTelemetrySourceStateMachineTests
         view.SetFrame(new R3ESharedRawBuilder().InRaceSession("Track", "Layout").WithTicks(100).InMenus().Build().ToBytes());
         (await NextSkippingSamplesAsync<ConnectionStateChanged>(enumerator)).State.ShouldBe(ConnectionState.SessionSuspended);
 
-        view.SetFrame(new R3ESharedRawBuilder().InRaceSession("Track", "Layout").WithTicks(200).WithVersion(4, 0).Build().ToBytes());
+        view.SetFrame(new R3ESharedRawBuilder().InRaceSession("Track", "Layout").WithTicks(200).WithVersion(major, minor)
+            .WithLayoutSelfDescription(R3EVersionGate.ExpectedAllDriversOffset, R3EVersionGate.ExpectedDriverDataSize + moreAboutDrivers).Build().ToBytes());
 
         await NextAsync<SessionEnded>(enumerator);
         (await NextAsync<ConnectionStateChanged>(enumerator)).State.ShouldBe(ConnectionState.Disconnected);
