@@ -11,7 +11,7 @@ import { formatAge } from './format';
  * consumer subscribes and stops when the last one unsubscribes, and every consumer just listens.
  */
 class AgeClock {
-  private listeners = new Set<() => void>();
+  private readonly listeners = new Set<() => void>();
   private timer: ReturnType<typeof setInterval> | null = null;
 
   subscribe = (listener: () => void): (() => void) => {
