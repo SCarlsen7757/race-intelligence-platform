@@ -1,6 +1,7 @@
 import { formatFinishStatus, formatLapTime, NOT_REPORTED } from '../format/format';
 import { isBest } from '../race/BestSectors';
 import { ClassMark } from '../race/ClassMark';
+import { ComputerMark } from '../race/ComputerMark';
 import { least } from '../race/least';
 import { behindWinner, hasTelemetry, type CarReport } from './raceReport';
 import { useStoredRace } from './session';
@@ -53,10 +54,13 @@ export function Result() {
                 </td>
               )}
               <th scope="row" className="timing__text timing__driver">
-                <button type="button" aria-pressed={chosen}>
-                  {hasTelemetry(car) ? <b>{car.displayName}</b> : car.displayName}
-                  {hasTelemetry(car) && <span className="visually-hidden">, with telemetry</span>}
-                </button>
+                <div className="timing__name">
+                  <button type="button" aria-pressed={chosen}>
+                    {hasTelemetry(car) ? <b>{car.displayName}</b> : car.displayName}
+                    {hasTelemetry(car) && <span className="visually-hidden">, with telemetry</span>}
+                  </button>
+                  {car.isComputer && <ComputerMark />}
+                </div>
               </th>
               <td>{i === 0 ? '' : behind(cars[0]!, car)}</td>
               <td>{car.gridPosition ?? NOT_REPORTED}</td>

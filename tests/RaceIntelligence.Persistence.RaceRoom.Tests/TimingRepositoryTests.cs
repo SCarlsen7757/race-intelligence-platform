@@ -16,6 +16,7 @@ public sealed class TimingRepositoryTests(PostgresFixture fixture)
     {
         EntryNumber = number,
         DisplayName = $"Driver {number}",
+        SimDriverId = $"timing repository {number}",
         CarNumber = 40 + number,
         SimCarId = "car",
         SimCarClassId = "class",
@@ -85,7 +86,7 @@ public sealed class TimingRepositoryTests(PostgresFixture fixture)
     };
 
     /// <summary>The driver's own car is 1 in the session, so what a collector calls 0 is that one, and the rest comes after it.</summary>
-    private static SessionEntry Stored(SessionEntry entry) => entry with { EntryNumber = entry.EntryNumber + 1 };
+    private static SessionEntry Stored(SessionEntry entry) => entry with { SimDriverId = null, EntryNumber = entry.EntryNumber + 1 };
 
     private static TimedLap Stored(TimedLap lap) => lap with { EntryNumber = lap.EntryNumber + 1 };
 
@@ -135,7 +136,9 @@ public sealed class TimingRepositoryTests(PostgresFixture fixture)
 
         var timing = new TimingRepository(db);
         var cars = await timing.ListCarsAsync(session, ct);
-        cars.Select(car => car.Entry).ToList().ShouldBeEquivalentTo(new List<SessionEntry> { Stored(Entry(0)), Stored(Entry(1)), Stored(Entry(2)) });
+        cars.Select(car => car.Entry with { DriverId = Guid.Empty }).ToList()
+            .ShouldBeEquivalentTo(new List<SessionEntry> { Stored(Entry(0)), Stored(Entry(1)), Stored(Entry(2)) });
+        cars.Select(car => car.Entry.DriverId).ShouldBeUnique();
         cars.Select(car => car.RecordingIds.SingleOrDefault()).ShouldBe([recording, Guid.Empty, Guid.Empty]);
         (await timing.ReadAsync(session, after: null, limit: 10, ct)).ToList()
             .ShouldBeEquivalentTo(new List<TimingSnapshot> { Stored(Snapshot(0, 0, 1)), Stored(Snapshot(1, 0, 1)), Stored(Snapshot(2, 1, 2)) });

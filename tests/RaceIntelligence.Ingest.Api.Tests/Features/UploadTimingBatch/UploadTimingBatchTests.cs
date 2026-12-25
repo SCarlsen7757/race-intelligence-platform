@@ -59,15 +59,21 @@ public sealed class UploadTimingBatchTests(AspireAppFixture fixture)
         var batch = new TimingBatchRequest(
             SchemaVersion.Current, session, Entries, [Snapshot(0, 0, 1), Snapshot(1, 1, 0)], [Lap(0, 1), Lap(1, 1), Lap(1, 2)], [Visit(1)]);
 
+        await using var db = await fixture.OpenDatabaseAsync();
+        Task<object> DriverOfAsync(int entry) => IngestTestRequests.ScalarAsync(db,
+            "SELECT driver.sim_driver_id FROM session_entries entry JOIN drivers driver ON driver.id = entry.driver_id WHERE entry.session_id = @id AND entry.entry_number = @entry",
+            ("id", session), ("entry", entry));
+        var recorder = await DriverOfAsync(0);
+
         (await PostAsync(session, batch)).ShouldBe(HttpStatusCode.OK);
         (await PostAsync(session, batch)).ShouldBe(HttpStatusCode.OK);
 
-        await using var db = await fixture.OpenDatabaseAsync();
         (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM timing_cars WHERE recording_id = @id", ("id", session)))
             .ShouldBe(4);
-        (await IngestTestRequests.CountAsync(db,
-            "SELECT count(*) FROM session_entries WHERE session_id = @id AND entry_number = 0 AND display_name = 'Me'", ("id", session)))
-            .ShouldBe(1);
+        (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM session_entries WHERE session_id = @id", ("id", session))).ShouldBe(2);
+        recorder.ShouldNotBe("upload-Me");
+        (await DriverOfAsync(0)).ShouldBe(recorder, "whoever records is known from the start");
+        (await DriverOfAsync(1)).ShouldBe("upload-Anna");
         (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM laps WHERE session_id = @id", ("id", session))).ShouldBe(3);
         (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM pit_visits WHERE session_id = @id", ("id", session))).ShouldBe(1);
     }
@@ -83,6 +89,7 @@ public sealed class UploadTimingBatchTests(AspireAppFixture fixture)
             good with { SchemaVersion = SchemaVersion.Current + 1 },
             good with { RecordingId = Guid.NewGuid() },
             good with { Entries = [.. Entries, null!] },
+            good with { Entries = [.. Entries, Entries[0]] },
             good with { Entries = [Entries[0], Entries[1] with { SimDriverId = null }] },
             good with { Entries = [Entries[0], Entries[1] with { SimDriverId = "" }] },
             good with { Snapshots = [null!] },

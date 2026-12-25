@@ -23,7 +23,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     /// <param name="Phase">How long after a round moment it looks, in seconds.</param>
     private sealed record View(string Driver, Guid Id, double Ahead = 0, double Phase = 0, double From = 0, double To = 100, bool SeesStops = true)
     {
-        /// <summary>The ids that the game gives this driver, by name. Usually none.</summary>
+        /// <summary>What the game knows everybody by. Those on one track are the same people, unless a test says something else.</summary>
         public IReadOnlyDictionary<string, string> Ids { get; init; } = new Dictionary<string, string>();
 
         /// <summary>Those whom this driver sees with another name.</summary>
@@ -47,7 +47,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
                     {
                         EntryNumber = car.Number,
                         DisplayName = Names.GetValueOrDefault(car.Name, car.Name),
-                        SimDriverId = Ids.GetValueOrDefault(car.Name),
+                        SimDriverId = Ids[car.Name],
                         SimCarId = "car",
                         CarNumber = 1,
                         FirstSeenAtUtc = At(From + Phase),
@@ -103,7 +103,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     {
         // Two in the same millisecond have no order.
         await Task.Delay(2, TestContext.Current.CancellationToken);
-        var started = view with { Id = Guid.CreateVersion7() };
+        var started = view with { Id = Guid.CreateVersion7(), Ids = view.Ids.Count > 0 ? view.Ids : Drivers.ToDictionary(name => name, name => $"{name} on {track}") };
         var created = await new RaceRoomRecordingWriter(db).CreateAsync(
             new SessionInfo
             {
@@ -116,7 +116,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
                 SessionIteration = 1,
                 StartedAtUtc = Noon.AddSeconds(view.From + view.Ahead),
                 PlayerName = view.Names.GetValueOrDefault(view.Driver, view.Driver),
-                SimDriverId = view.Ids.GetValueOrDefault(view.Driver)!,
+                SimDriverId = started.Ids[view.Driver],
             },
             schemaVersion: 1, new RecordingUploader(Guid.CreateVersion7(), DriverMismatch: false), TestContext.Current.CancellationToken);
         created.Value.ShouldBeOfType<RecordingCreated>();
@@ -224,27 +224,23 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
         lines.Count(line => line.StartsWith("at ", StringComparison.Ordinal)).ShouldBe(200);
     }
 
-    /// <summary>With all the ids, or when each only knows their own. Both get every id that somebody knows.</summary>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Drivers_with_an_id_are_joined_by_it_and_have_one_name(bool ofEverybody)
+    /// <summary>Bo knows Carl by another name.</summary>
+    [Fact]
+    public async Task Drivers_are_joined_by_their_id_and_have_one_name()
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
         await using var db = fixture.CreateContext();
-        var ids = Drivers[..3].ToDictionary(name => name, name => SampleFactory.Unique(name));
-        Dictionary<string, string> IdsOf(string driver) => ofEverybody ? ids : new() { [driver] = ids[driver] };
-        // The names can only differ when the ids are there to say that it is the same driver.
-        Dictionary<string, string> names = ofEverybody ? new() { ["Carl"] = "Carlos" } : [];
+        var ids = Drivers.ToDictionary(name => name, name => SampleFactory.Unique(name));
+        Dictionary<string, string> names = new() { ["Carl"] = "Carlos" };
         List<string> stored = [];
         foreach (var annaFirst in new[] { true, false })
         {
             var track = SampleFactory.Unique("track");
             View[] views =
             [
-                await StartAsync(db, track, new View("Anna", default) { Ids = IdsOf("Anna") }),
-                await StartAsync(db, track, new View("Bo", default, Ahead: 4, Phase: 0.2) { Ids = IdsOf("Bo"), Names = names }),
+                await StartAsync(db, track, new View("Anna", default) { Ids = ids }),
+                await StartAsync(db, track, new View("Bo", default, Ahead: 4, Phase: 0.2) { Ids = ids, Names = names }),
             ];
             foreach (var view in annaFirst ? views : views.Reverse())
             {
@@ -252,11 +248,10 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
             }
 
             var cars = await new TimingRepository(db).ListCarsAsync(views[0].Id, ct);
-            cars.Count.ShouldBe(4);
             cars.Count(car => car.RecordingIds.Count > 0).ShouldBe(2);
             var known = await db.Drivers.Where(driver => ids.Values.Contains(driver.SimDriverId)).ToDictionaryAsync(driver => driver.Id, driver => driver.SimDriverId, ct);
-            var described = cars.Select(car => $"{car.Entry.DisplayName} {(car.Entry.DriverId is { } id ? known[id] : "nobody")} {car.Laps.Count}").Order().ToList();
-            described.Count(car => car.Contains("nobody", StringComparison.Ordinal)).ShouldBe(ofEverybody ? 1 : 2);
+            var described = cars.Select(car => $"{car.Entry.DisplayName} {known[car.Entry.DriverId]} {car.Laps.Count}").Order().ToList();
+            described.Count.ShouldBe(4);
             described.ShouldContain($"Anna {ids["Anna"]} 4");
             described.ShouldContain($"Bo {ids["Bo"]} 4");
             stored.Add(string.Join('\n', described));
@@ -314,7 +309,45 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
         }
     }
 
-    /// <summary>The page shows the new name by then, but the race was driven with the old one, and Bo's game gives no id.</summary>
+    /// <summary>The recordings are one session already. Bo saw Eve begin again after one lap, and Anna only what came after.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Somebody_who_began_again_a_moment_ago_is_not_taken_for_who_they_were_before(bool annaFirst)
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        await using var db = fixture.CreateContext();
+        var track = SampleFactory.Unique("track");
+        var anna = await StartAsync(db, track, new View("Anna", default));
+        var bo = await StartAsync(db, track, new View("Bo", default, Phase: 0.2));
+        await SendAsync(anna, anna.Batches()[..^1]);
+        await SendAsync(bo, bo.Batches()[..^1]);
+        TimingBatch With(View view, params SessionEntry[] eves)
+        {
+            var batch = view.Batches()[^1];
+            return batch with
+            {
+                Entries = [.. batch.Entries, .. eves.Select(eve => eve with
+                {
+                    DisplayName = "Eve", SimDriverId = $"Eve on {track}", SimCarId = "car", FirstSeenAtUtc = batch.Entries[0].LastSeenAtUtc, LastSeenAtUtc = batch.Entries[0].LastSeenAtUtc,
+                })],
+            };
+        }
+
+        var annas = With(anna, new SessionEntry { EntryNumber = 10, CompletedLaps = 0 });
+        var bos = With(bo, new SessionEntry { EntryNumber = 11, CompletedLaps = 1, StartedAgain = true }, new SessionEntry { EntryNumber = 12, CompletedLaps = 0 });
+        foreach (var (view, batch) in annaFirst ? [(anna, annas), (bo, bos)] : new[] { (bo, bos), (anna, annas) })
+        {
+            await SendAsync(view, batch);
+        }
+
+        var meant = await db.RecordingEntries.Where(entry => entry.SessionId == anna.Id && entry.RecordedNumber >= 10)
+            .ToDictionaryAsync(entry => entry.RecordedNumber, entry => entry.EntryNumber, TestContext.Current.CancellationToken);
+        meant[10].ShouldBe(meant[12]);
+        meant[11].ShouldNotBe(meant[12]);
+    }
+
+    /// <summary>The page shows the new name by then, but the race was driven with the old one.</summary>
     [Fact]
     public async Task Somebody_can_change_their_name_before_another_uploads_the_race()
     {
@@ -322,60 +355,18 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
         var ct = TestContext.Current.CancellationToken;
         await using var db = fixture.CreateContext();
         var track = SampleFactory.Unique("track");
-        Dictionary<string, string> annas = new() { ["Anna"] = SampleFactory.Unique("Anna") };
-        var anna = await StartAsync(db, track, new View("Anna", default) { Ids = annas });
-        var bo = await StartAsync(db, track, new View("Bo", default, Phase: 0.2) { Ids = new Dictionary<string, string> { ["Bo"] = SampleFactory.Unique("Bo") } });
+        var ids = Drivers.ToDictionary(name => name, name => SampleFactory.Unique(name));
+        var anna = await StartAsync(db, track, new View("Anna", default) { Ids = ids });
+        var bo = await StartAsync(db, track, new View("Bo", default, Phase: 0.2) { Ids = ids });
         await SendAsync(anna, anna.Batches());
         // An hour later, on another track.
-        await StartAsync(db, SampleFactory.Unique("track"), new View("Anna", default, From: 3600) { Ids = annas, Names = new Dictionary<string, string> { ["Anna"] = "Annika" } });
+        await StartAsync(db, SampleFactory.Unique("track"), new View("Anna", default, From: 3600) { Ids = ids, Names = new Dictionary<string, string> { ["Anna"] = "Annika" } });
 
         await SendAsync(bo, bo.Batches());
 
         var cars = await new TimingRepository(db).ListCarsAsync(anna.Id, ct);
         cars.Select(car => car.Entry.DisplayName).Order().ShouldBe(["Annika", "Bo", "Carl", "Computer"]);
         cars.Count(car => car.RecordingIds.Count > 0).ShouldBe(2);
-    }
-
-    /// <summary>Two have one name and one kind of car, and only one of them an id. No lap says who is who.</summary>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task A_namesake_without_an_id_does_not_take_the_place_of_somebody_with_one(bool joinedBefore)
-    {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
-        var ct = TestContext.Current.CancellationToken;
-        await using var db = fixture.CreateContext();
-        var track = SampleFactory.Unique("track");
-        var twin = SampleFactory.Unique("Twin");
-        var anna = await StartAsync(db, track, new View("Anna", default));
-        var bo = await StartAsync(db, track, new View("Bo", default, Phase: 0.2));
-        // They come in the opposite order.
-        TimingBatch With(TimingBatch batch, params string?[] ids) => batch with
-        {
-            Entries = [.. batch.Entries, .. ids.Select((id, index) => batch.Entries[0] with
-            {
-                EntryNumber = 10 + index, DisplayName = "Twin", SimDriverId = id, CompletedLaps = 0, GridPosition = null,
-            })],
-        };
-        var (annas, bos) = (anna.Batches(), bo.Batches());
-        if (joinedBefore)
-        {
-            await SendAsync(anna, annas[..^1]);
-            await SendAsync(bo, bos[..^1]);
-            await SendAsync(anna, With(annas[^1], twin, null));
-            await SendAsync(bo, With(bos[^1], null, twin));
-        }
-        else
-        {
-            await SendAsync(anna, [With(annas[0], twin, null), .. annas[1..]]);
-            await SendAsync(bo, [With(bos[0], null, twin), .. bos[1..]]);
-        }
-
-        var twins = (await new TimingRepository(db).ListCarsAsync(anna.Id, ct)).Where(car => car.Entry.DisplayName == "Twin").ToList();
-        twins.Count.ShouldBe(2);
-        twins.Count(car => car.Entry.DriverId is not null).ShouldBe(1);
-        var known = twins.Single(car => car.Entry.DriverId is not null).Entry.EntryNumber;
-        (await db.RecordingEntries.CountAsync(entry => entry.SessionId == anna.Id && entry.EntryNumber == known, ct)).ShouldBe(2);
     }
 
     [Fact]
@@ -482,8 +473,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
         await DriveAsync(views[2], 4);
         var lap = await db.Laps.SingleAsync(lap => lap.RecordingId == views[2].Id, ct);
         (lap.SessionId, lap.LapNumber).ShouldBe((views[0].Id, 4));
-        (await db.SessionEntries.SingleAsync(entry => EF.Property<Guid>(entry, TimingRepository.SessionId) == views[0].Id && entry.EntryNumber == lap.EntryNumber, ct))
-            .DisplayName.ShouldBe("Carl");
+        (await new TimingRepository(db).ListCarsAsync(views[0].Id, ct)).Single(car => car.Entry.EntryNumber == lap.EntryNumber).Entry.DisplayName.ShouldBe("Carl");
     }
 
     [Fact]
@@ -491,10 +481,11 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         await using var db = fixture.CreateContext();
+        var ids = Drivers.ToDictionary(name => name, name => SampleFactory.Unique(name));
         View[] views =
         [
-            await StartAsync(db, SampleFactory.Unique("track"), new View("Anna", default)),
-            await StartAsync(db, SampleFactory.Unique("track"), new View("Bo", default)),
+            await StartAsync(db, SampleFactory.Unique("track"), new View("Anna", default) { Ids = ids }),
+            await StartAsync(db, SampleFactory.Unique("track"), new View("Bo", default) { Ids = ids }),
         ];
         foreach (var view in views)
         {

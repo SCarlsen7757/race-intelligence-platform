@@ -40,21 +40,13 @@ internal sealed class RecordedSession
             .. recorded.Select(one =>
             {
                 var recording = one.Recording;
-                var entry = _cars.GetValueOrDefault(recording.EntryNumber)?.Entry;
-                return new Recording(
-                    session,
-                    one,
-                    samplesOf(recording),
-                    entry?.DisplayName ?? recording.DriverName ?? "Driver",
-                    // A car that was stored without a driver is not in the timing here, so nobody else has this.
-                    IdOf(entry?.DriverId ?? recording.DriverId ?? recording.RecordingId));
+                return new Recording(session, one, samplesOf(recording), recording.DriverName, IdOf(recording.DriverId));
             }),
         ];
         Drivers =
         [
             .. recorded.Zip(Recordings, (one, recording) => new ReplayDriver(one.Recording.EntryNumber, recording.Session.SimDriverId))
-                .Concat(cars.Where(car => car.Entry.DriverId is not null)
-                    .Select(car => new ReplayDriver(car.Entry.EntryNumber, IdOf(car.Entry.DriverId!.Value))))
+                .Concat(cars.Select(car => new ReplayDriver(car.Entry.EntryNumber, IdOf(car.Entry.DriverId))))
                 .DistinctBy(driver => driver.EntryNumber),
         ];
     }

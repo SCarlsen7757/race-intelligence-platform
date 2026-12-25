@@ -29,7 +29,10 @@ interface FakeSession {
   mapFrom?: string;
 }
 
-const summary = (id: string, { type, laps, layoutId = 'layout', driverId }: FakeSession) => ({
+const summary = (
+  id: string,
+  { type, laps, layoutId = 'layout', driverId = 'ayrton' }: FakeSession,
+) => ({
   sessionId: id,
   startedAtUtc: '2026-08-24T18:15:00Z',
   trackName: 'Suzuka',

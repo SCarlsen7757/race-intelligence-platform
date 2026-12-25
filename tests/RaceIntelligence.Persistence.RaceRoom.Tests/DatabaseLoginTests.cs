@@ -61,7 +61,7 @@ public sealed class DatabaseLoginTests : IAsyncLifetime
         var recordingId = await SampleFactory.CreateRecordingAsync(writer);
         for (var twice = 0; twice < 2; twice++)
         {
-            (await new DriverRepository(writer).PutAsync([new SeenDriver("1", "Dan", DateTimeOffset.UtcNow)])).Count.ShouldBe(1);
+            (await new DriverRepository(writer).PutAsync([new SeenDriver("1", "Dan", DateTimeOffset.UtcNow)], names: [])).Count.ShouldBe(1);
         }
 
         await using var source = NpgsqlDataSource.Create(ConnectionString("writer"));

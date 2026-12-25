@@ -182,18 +182,16 @@ public sealed class PlayerTests
     }
 
     [Fact]
-    public async Task A_car_that_was_stored_without_a_driver_is_left_out_and_a_computer_driver_is_marked()
+    public async Task A_computer_driver_is_marked()
     {
-        var (own, computer, nobody) = (Recorded.Driver(1), Recorded.Driver(2), Recorded.Driver(3));
+        var (own, computer) = (Recorded.Driver(1), Recorded.Driver(2));
         computer = computer with { Entry = computer.Entry with { IsComputer = true } };
-        nobody = nobody with { Entry = nobody.Entry with { DriverId = null } };
-        var snapshot = Recorded.Snapshot(0);
         var session = new RecordedSession(
             Recorded.Session(Recorded.Stored()),
-            [own, computer, nobody],
+            [own, computer],
             [Recorded.Telemetry(Recorded.Stored(), 0, 1)],
             _ => Recorded.Read([Recorded.Sample(0), Recorded.Sample(1)], sample => sample.Timestamp),
-            Recorded.Read([snapshot with { Cars = [.. snapshot.Cars, Recorded.Car(3, Recorded.LapSeconds)] }], one => one.CapturedAtUtc));
+            Recorded.Read([Recorded.Snapshot(0)], one => one.CapturedAtUtc));
 
         await RunAsync(Play(session), 0.5);
 

@@ -6,7 +6,7 @@ export interface StoredDriver {
   /** Their car in the timing. */
   readonly entryNumber: number;
   /** See {@link StoredRecording.driverId}. */
-  readonly driverId: string | undefined;
+  readonly driverId: string;
   /** The driver's newest name. */
   readonly name: string;
   /** Not the same as somebody else's in the session, see {@link withOwnNames}. */
@@ -27,20 +27,19 @@ const sum = (values: readonly number[]) => values.reduce((total, value) => total
 /** Everybody who sent data, in the order they began. */
 export function driversOf({ recordings }: StoredSession): readonly StoredDriver[] {
   const drivers = [...Map.groupBy(recordings, ({ entryNumber }) => entryNumber)];
-  const nameOf = ({ driverName }: StoredRecording) => driverName ?? 'Unknown driver';
   const names = new Map(
     withOwnNames(
-      drivers.map(([entryNumber, own]) => ({ entryNumber, displayName: nameOf(own[0]!) })),
+      drivers.map(([entryNumber, own]) => ({ entryNumber, displayName: own[0]!.driverName })),
     ).map(({ entryNumber, displayName }) => [entryNumber, displayName]),
   );
 
   return drivers.map(([entryNumber, own]) => {
-    const { carName } = own[0]!;
+    const { driverId, driverName, carName } = own[0]!;
 
     return {
       entryNumber,
-      driverId: own.find(({ driverId }) => driverId !== undefined)?.driverId,
-      name: nameOf(own[0]!),
+      driverId,
+      name: driverName,
       displayName: names.get(entryNumber)!,
       carName,
       driverMismatch: own.some(({ driverMismatch }) => driverMismatch),
@@ -51,15 +50,6 @@ export function driversOf({ recordings }: StoredSession): readonly StoredDriver[
     };
   });
 }
-
-/** Whether it is the same person in two sessions. Without an id of both there is only the name to go by. */
-export const isSameDriver = (
-  one: Pick<StoredDriver, 'driverId' | 'name'>,
-  other: Pick<StoredDriver, 'driverId' | 'name'>,
-) =>
-  one.driverId === undefined || other.driverId === undefined
-    ? one.name === other.name
-    : one.driverId === other.driverId;
 
 /**
  * Tells those with the same name apart. Somebody who left and had to begin again from the first lap is

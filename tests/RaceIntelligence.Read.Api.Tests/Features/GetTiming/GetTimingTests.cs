@@ -17,7 +17,7 @@ public sealed class GetTimingTests(ReadAppFixture fixture)
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
         var ct = TestContext.Current.CancellationToken;
         var seed = new Seed(fixture);
-        var id = await seed.SessionAsync();
+        var id = await seed.SessionAsync(playerName: "Me");
         var start = new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero);
         SessionEntry[] entries =
         [

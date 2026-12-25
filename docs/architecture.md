@@ -311,9 +311,8 @@ Everybody in a race is stored this way, not only who sends data
 ([0006](decisions/0006-everybody-has-an-id.md)). RaceRoom's id is in the database and in the live view. The read API
 gives out an id of its own.
 
-Not every car has an id: computer drivers and offline sessions don't. Those are known by their name in the
-session. When a recording without an id is read, it is shown as that of the only driver whom the same uploader has
-recorded with that name. That is a guess, so it isn't stored.
+Every car in a session has a driver. A computer driver is one too, marked with `is_computer`. The game gives it no id,
+so the connector makes one from its name and the number of its livery. A car that is neither is left out.
 
 ---
 
@@ -346,8 +345,7 @@ which encoding is canonical; normalizing belongs to a later pass that knows whic
 sim produced the value. When querying, note that `-1` sorts below `0`: use
 `> 0` to mean "the rate was on", not `>= 0`.
 
-**The driver** follows from the car in the session. The car keeps the name it had then, because that is what two
-recordings of one session have in common when an id is missing.
+**The driver** follows from the car in the session, and the name from the driver.
 
 ---
 
@@ -385,9 +383,9 @@ shows, so a stored race can be shown again. An hour with 30 cars is 216,000 rows
 what only changes once a lap: the last and the best lap are found among the laps. When several drivers record,
 each moment is still stored once.
 
-An entry has a number that means nothing outside its session, and the driver if their id is known. The driver can't be
-the key: computer drivers have none, and somebody who begins again from zero is there twice. A recording says which entry its driver is, and
-`recording_entries` which one is meant by each number that its collector uses.
+An entry has a number that means nothing outside its session, and its driver. The driver can't be the key, because
+somebody who begins again from zero is there twice. A recording says which entry its driver is, and `recording_entries`
+which one is meant by each number that its collector uses.
 
 `GET /api/v1/sessions` lists the sessions, newest first, each with everybody who recorded it.
 `GET /api/v1/sessions/{id}` is one of them, also by the id of one of its recordings.

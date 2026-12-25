@@ -62,8 +62,8 @@ internal sealed class Seed(ReadAppFixture fixture)
         var id = await SessionAsync(startedAt, playerName);
         await fixture.ExecuteAsync(
             """
-            INSERT INTO session_entries (session_id, entry_number, display_name, finish_status, earlier_best_sector_times_ms, started_again)
-            SELECT $1, 1, display_name, finish_status, earlier_best_sector_times_ms, started_again
+            INSERT INTO session_entries (session_id, entry_number, driver_id, finish_status, earlier_best_sector_times_ms, started_again)
+            SELECT $1, 1, driver_id, finish_status, earlier_best_sector_times_ms, started_again
             FROM session_entries WHERE session_id = $2
             """, sessionId, id);
         await fixture.ExecuteAsync("UPDATE recordings SET session_id = $1, entry_number = 1 WHERE id = $2", sessionId, id);

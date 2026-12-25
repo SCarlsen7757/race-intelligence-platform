@@ -1,5 +1,6 @@
 import { formatLapTime, formatSector } from '../format/format';
 import { BEST_TOLERANCE_MS, SECTOR_COUNT } from '../format/sectors';
+import { ComputerMark } from './ComputerMark';
 import { least } from './least';
 import { useRaceSession } from './session';
 import { together } from './together';
@@ -7,6 +8,7 @@ import { together } from './together';
 interface Driver {
   readonly key: string;
   readonly name: string;
+  readonly isComputer: boolean;
   /** The best of each, whichever laps they are from. */
   readonly sectors: readonly (number | null)[];
   readonly bestLapMs: number | null;
@@ -21,6 +23,7 @@ export function BestSectors() {
       drivers={standings.map(({ row }) => ({
         key: row.driverKey,
         name: row.displayName,
+        isComputer: row.isComputer,
         sectors: race.story.sectors.get(row.driverKey) ?? [],
         bestLapMs: row.bestLapMs ?? null,
       }))}
@@ -62,9 +65,11 @@ export function SectorTable({
         </tr>
       </thead>
       <tbody>
-        {rows.map(({ key, name, sectors, possible, bestLapMs }) => (
+        {rows.map(({ key, name, isComputer, sectors, possible, bestLapMs }) => (
           <tr key={key} data-selected={key === selected} onClick={() => select(key)}>
-            <th scope="row">{name}</th>
+            <th scope="row">
+              {name} {isComputer && <ComputerMark />}
+            </th>
             {numbers.map((i) => (
               <td key={i} className={isBest(sectors[i], fastest[i]) ? 'best' : undefined}>
                 {formatSector(sectors[i])}

@@ -8,12 +8,12 @@ using Shouldly;
 
 namespace RaceIntelligence.Persistence.RaceRoom.Tests;
 
-/// <summary>What was recorded before every driver had an id is still there, and is known by it where it can be.</summary>
+/// <summary>What was recorded before every driver had an id is still there, unless it is not known who drove.</summary>
 [Collection(PostgresCollection.Name)]
 public sealed class DriverNamesMigrationTests(PostgresFixture fixture)
 {
     [Fact]
-    public async Task Recorded_sessions_keep_their_drivers_and_names()
+    public async Task Recorded_sessions_keep_their_drivers_and_names_and_nothing_changes_when_there_is_a_car_without_an_id()
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
@@ -46,21 +46,36 @@ public sealed class DriverNamesMigrationTests(PostgresFixture fixture)
             UNION ALL SELECT id, 2, 'Danny', -1, '{{}}'::real[], false, '2026-12-01'::timestamptz FROM old;
             INSERT INTO recordings (id, session_id, entry_number, clock_ahead, game_version_id, driver_id, player_name, uploader_id, driver_mismatch, capabilities, schema_version, details, started_at)
             SELECT id, id, 1, '0', '00000000-0000-0000-0000-0000000000ff', driver, player, uploader, false, 0, 1, details, '2026-12-01'::timestamptz + day * interval '1 day' FROM old;
+            -- Taken for the same car by the name: one of another driver, and one of somebody unknown.
+            INSERT INTO recordings (id, session_id, entry_number, clock_ahead, game_version_id, driver_id, player_name, uploader_id, driver_mismatch, capabilities, schema_version, details, started_at)
+            SELECT added.id, session_id, entry_number, clock_ahead, game_version_id, added.driver, player_name, uploader_id, driver_mismatch, capabilities, schema_version, details, started_at
+            FROM recordings JOIN (VALUES
+                ('00000000-0000-0000-0000-000000000005'::uuid, '00000000-0000-0000-0000-000000000008'::uuid, '00000000-0000-0000-0000-00000000000a'::uuid),
+                ('00000000-0000-0000-0000-000000000002'::uuid, '00000000-0000-0000-0000-000000000009'::uuid, '00000000-0000-0000-0000-00000000000b'::uuid)
+            ) added (of, id, driver) ON added.of = recordings.id;
             """, ct);
 
+        // Those that were offline, the others in every session, and the two that were taken for one.
+        (await Should.ThrowAsync<PostgresException>(() => db.Database.MigrateAsync(ct))).MessageText.ShouldStartWith("12 cars in 7 sessions were stored without one driver");
+        (await db.Database.GetPendingMigrationsAsync(ct)).ShouldHaveSingleItem();
+        (await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM session_entries WHERE display_name = 'Danny'").SingleAsync(ct)).ShouldBe(9);
+
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            DELETE FROM recordings WHERE right(id::text, 1) IN ('3', '4', '6', '8', '9');
+            DELETE FROM session_entries WHERE entry_number = 2 OR right(session_id::text, 1) IN ('3', '4', '6');
+            DELETE FROM sessions WHERE right(id::text, 1) IN ('3', '4', '6');
+            """, ct);
         await db.Database.MigrateAsync(ct);
 
         var known = Guid.Parse("00000000-0000-0000-0000-00000000000a");
         var nameless = Guid.Parse("00000000-0000-0000-0000-00000000000c");
         var sessions = await new SessionReadRepository(db).ListAsync(10, before: null, layoutId: null, ct);
-        // The second was offline, and the fourth is by somebody else with the same name.
         sessions.Reverse().Select(session => session.Recordings.Single()).Select(recording => (recording.DriverId, recording.DriverName))
-            .ShouldBe([(known, "Danny"), (known, "Danny"), (known, "Danny"), (null, "Dan"), (nameless, "Early"), (null, "Danny"), (nameless, "Early")]);
+            .ShouldBe([(known, "Danny"), (known, "Danny"), (nameless, "Early"), (nameless, "Early")]);
         (await db.DriverNames.OrderBy(name => name.Name).ToListAsync(ct)).Select(name => (name.DriverId, name.Name, name.FirstSeenAt.Day, name.LastSeenAt.Day))
             .ShouldBe([(known, "Dan", 2, 2), (known, "Danny", 4, 4), (nameless, "Early", DateTime.UtcNow.Day, DateTime.UtcNow.Day)]);
         (await db.Drivers.CountAsync(ct)).ShouldBe(2);
-        // Another car with a name that somebody has is not that person.
-        (await db.SessionEntries.CountAsync(entry => entry.EntryNumber == 2 && entry.DriverId != null, ct)).ShouldBe(0);
         sessions.Single(session => session.StartedAtUtc.Day == 2 && session.StartedAtUtc.Year == 2026).Recordings.Single().Details!.Value.GetRawText().ShouldBe("""{"vehicle": {"slotId": 3}}""", StringCompareShould.IgnoreLineEndings);
 
         await db.Database.EnsureDeletedAsync(ct);

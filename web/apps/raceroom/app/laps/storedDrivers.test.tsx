@@ -21,6 +21,7 @@ const recording = (recordingId: string, entryNumber: number, driverName: string)
   ({
     recordingId,
     entryNumber,
+    driverId: `id of ${driverName}`,
     driverName,
     startedAtUtc: '2026-08-24T18:15:00Z',
     carName: `Car of ${driverName}`,
@@ -41,7 +42,9 @@ const SESSION = {
 
 const timing = (entryNumber: number, displayName: string, recordingIds: string[]): CarTiming => ({
   entryNumber,
+  driverId: `id of ${displayName}`,
   displayName,
+  isComputer: false,
   recordingIds,
   finishStatus: 1,
   position: entryNumber + 1,

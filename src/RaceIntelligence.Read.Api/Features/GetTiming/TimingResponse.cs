@@ -5,8 +5,9 @@ namespace RaceIntelligence.Read.Api.Features.GetTiming;
 
 /// <summary>How the session went for one driver.</summary>
 /// <param name="RecordingIds">What its driver recorded. Empty for somebody without telemetry.</param>
-/// <param name="DriverId">The same in every session. Null if it is not known who it is, as of a computer driver.</param>
+/// <param name="DriverId">The same in every session, whatever the driver is called. It is ours, and not that of the simulator.</param>
 /// <param name="DisplayName">The driver's newest name.</param>
+/// <param name="IsComputer">Whether the game drove it, and not a player.</param>
 /// <param name="Position">The last that was reported.</param>
 /// <param name="GridPosition">Null when the car was not seen before the end of its first lap.</param>
 /// <param name="CompletedLaps">Also those from before the recording began, which are not in <paramref name="Laps"/>.</param>
@@ -14,8 +15,9 @@ namespace RaceIntelligence.Read.Api.Features.GetTiming;
 public sealed record CarTiming(
     int EntryNumber,
     IReadOnlyList<Guid> RecordingIds,
-    Guid? DriverId,
+    Guid DriverId,
     string DisplayName,
+    bool IsComputer,
     int? CarNumber,
     string? SimCarId,
     string? SimCarClassId,
@@ -34,6 +36,7 @@ public sealed record CarTiming(
         car.RecordingIds,
         car.Entry.DriverId,
         car.Entry.DisplayName,
+        car.Entry.IsComputer,
         car.Entry.CarNumber,
         car.Entry.SimCarId,
         car.Entry.SimCarClassId,

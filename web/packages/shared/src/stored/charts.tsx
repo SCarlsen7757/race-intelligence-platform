@@ -3,6 +3,7 @@ import { Term, Terms } from '../guide/Terms';
 import type { Chart } from '../layout/catalogue';
 import type { ReadyTab } from '../layout/TabStore';
 import { SectorTable } from '../race/BestSectors';
+import { ComputerMark } from '../race/ComputerMark';
 import { EACH_SIDE, LapCanvas, lapTimes, positions } from '../race/LapCharts';
 import { LapSectors } from './LapSectors';
 import { booked, gapLines, histories } from './lines';
@@ -64,9 +65,10 @@ function BestSectors() {
 
   return (
     <SectorTable
-      drivers={cars.map(({ key, displayName, bestSectors, bestLapMs }) => ({
+      drivers={cars.map(({ key, displayName, isComputer, bestSectors, bestLapMs }) => ({
         key,
         name: displayName,
+        isComputer,
         sectors: bestSectors,
         bestLapMs,
       }))}
@@ -196,6 +198,7 @@ function ResultTerms() {
   return (
     <Terms>
       <Term name={<b>Bold name</b>}>The driver whose telemetry was stored.</Term>
+      <Term name={<ComputerMark />}>The game drove the car, and not a player.</Term>
       <Term name="Behind">
         Seconds behind the winner at the flag, or whole laps. DNF is out of the race.
       </Term>

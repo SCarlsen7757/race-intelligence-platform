@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StoredRecording, StoredSession } from './contracts';
-import { driversOf, isSameDriver, withOwnNames } from './drivers';
+import { driversOf, withOwnNames } from './drivers';
 
 const recording = (recordingId: string, more: Partial<StoredRecording>) =>
   ({
@@ -74,19 +74,5 @@ describe('the drivers of a session', () => {
       named(4, 'Anna'),
       named(9, 'Bo (2)'),
     ]);
-  });
-
-  it.each([
-    ['one id', { driverId: '1', name: 'Bo' }, { driverId: '1', name: 'Bob' }, true],
-    ['one name and two ids', { driverId: '1', name: 'Bo' }, { driverId: '2', name: 'Bo' }, false],
-    [
-      'one name and one id',
-      { driverId: '1', name: 'Bo' },
-      { driverId: undefined, name: 'Bo' },
-      true,
-    ],
-    ['two names', { driverId: undefined, name: 'Bo' }, { driverId: undefined, name: 'Al' }, false],
-  ])('are the same person in two sessions or not, with %s', (_, one, other, same) => {
-    expect(isSameDriver(one, other)).toBe(same);
   });
 });

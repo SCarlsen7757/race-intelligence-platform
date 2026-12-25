@@ -20,12 +20,11 @@ public static class RecordingMapper
 
     /// <summary>The driver's own car, as far as it is known before there is any timing.</summary>
     /// <param name="info">The session as this collector reported it.</param>
-    /// <param name="driverId">The <c>drivers</c> row, if it is known who drove.</param>
-    public static SessionEntry ToEntry(CoreSessions.SessionInfo info, Guid? driverId) => new()
+    /// <param name="driverId">The <c>drivers</c> row of who drove.</param>
+    public static SessionEntry ToEntry(CoreSessions.SessionInfo info, Guid driverId) => new()
     {
         EntryNumber = SessionEntry.Own,
         DriverId = driverId,
-        DisplayName = info.PlayerName ?? string.Empty,
         SimCarId = info.SimCarId,
         SimCarClassId = info.SimCarClassId,
         SimManufacturerId = info.SimManufacturerId,

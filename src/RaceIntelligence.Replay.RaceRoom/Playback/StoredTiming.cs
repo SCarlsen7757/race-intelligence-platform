@@ -58,8 +58,7 @@ internal static class StoredTiming
             Drivers =
             [
                 .. before.Cars
-                    // One that was stored without a driver is left out, as a live race has none.
-                    .Where(car => cars.TryGetValue(car.EntryNumber, out var history) && history.Entry.DriverId is not null)
+                    .Where(car => cars.ContainsKey(car.EntryNumber))
                     .Select(car => Standing(cars[car.EntryNumber], car, later?.GetValueOrDefault(car.EntryNumber), share, gap)),
             ],
         };
@@ -86,7 +85,7 @@ internal static class StoredTiming
         var entry = car.Entry;
         return new DriverStanding
         {
-            SimDriverId = RecordedSession.IdOf(entry.DriverId!.Value),
+            SimDriverId = RecordedSession.IdOf(entry.DriverId),
             IsComputer = entry.IsComputer,
             DisplayName = entry.DisplayName,
             CarNumber = entry.CarNumber,
