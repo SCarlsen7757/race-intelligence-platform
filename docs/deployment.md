@@ -152,10 +152,15 @@ There is no release yet, so a change to the tables is made in the one migration 
 database can't be converted. `raceroom-migrate` then stops with `relation "..." already exists`, and the new version does not
 start. Pull requests say when that happens.
 
+Everybody has to stop their collector first, and start the new one afterwards. A collector that goes on sends to a
+recording that is gone, and what it sends is lost.
+
 This **permanently deletes** every stored session, lap and driver. People, their keys and the admin login stay, so
-nobody needs a new key:
+nobody needs a new key. The new version is built first, because the old one would make the old tables again:
 
 ```bash
+git pull
+docker compose build --pull
 docker compose stop raceroom-ingest raceroom-read raceroom-replay
 docker compose exec postgres dropdb -U postgres --force raceroom
 docker compose up -d

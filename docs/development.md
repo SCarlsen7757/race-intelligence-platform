@@ -703,6 +703,11 @@ the right to delete, and `DatabaseLoginTests` fails without it. Then delete the 
 ```powershell
 dotnet tool restore
 dotnet ef migrations add InitialCreate --project src/RaceIntelligence.Persistence.RaceRoom
+```
+
+Put the SQL back at the end of `Up`, and then write the tables to `docs`:
+
+```powershell
 dotnet ef migrations script --project src/RaceIntelligence.Persistence.RaceRoom --output docs/raceroom-schema.sql
 ```
 
