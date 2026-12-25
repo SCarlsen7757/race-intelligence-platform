@@ -15,7 +15,7 @@ SELECT
     t.name                                               AS track,
     tl.name                                              AS layout,
     s.track_layout_id,
-    nullif(greatest(tl.length_meters, 0), 0)             AS layout_length_meters,
+    s.layout_length_meters,
     c.name                                               AS car,
     -- session_type is the sim's raw session-type value, untranslated (the collector performs no
     -- analysis and doesn't know the canonical mapping) — a later analysis pass, which does know

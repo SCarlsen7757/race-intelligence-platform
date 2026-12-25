@@ -61,8 +61,7 @@ public sealed class RecordingWriter(TelemetryDbContext db)
         var drivers = await _drivers.PutAsync(
             [new SeenDriver(session.SimDriverId, session.PlayerName ?? string.Empty, session.StartedAtUtc)], names: [], ct).ConfigureAwait(false);
 
-        var (_, layout) = await _tracks.ResolveOrCreateAsync(
-            session.TrackName, session.LayoutName, session.LayoutLengthMeters ?? 0, ct).ConfigureAwait(false);
+        var (_, layout) = await _tracks.ResolveOrCreateAsync(session.TrackName, session.LayoutName, ct).ConfigureAwait(false);
 
         // SimCarId is the identity; CarName is only the label shown for it. Null when neither was reported.
         var car = await _cars.ResolveOrCreateCarAsync(

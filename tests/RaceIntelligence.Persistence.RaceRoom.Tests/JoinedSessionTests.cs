@@ -113,6 +113,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
                 Capabilities = SimCapabilities.None,
                 TrackName = track,
                 LayoutName = "Grand Prix",
+                LayoutLengthMeters = view.Driver == "Anna" ? null : 5807,
                 SessionType = SessionType.Race,
                 SessionIteration = 1,
                 StartedAtUtc = Noon.AddSeconds(view.From + view.Ahead),
@@ -254,6 +255,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
             described.ShouldContain($"Anna {ids["Anna"]} 4");
             described.ShouldContain($"Bo {ids["Bo"]} 4");
             stored.Add(string.Join('\n', described));
+            (await new SessionReadRepository(db).FindAsync(views[0].Id, ct)).ShouldNotBeNull().LayoutLengthMeters.ShouldBe(5807, "only Bo's game said so");
         }
 
         stored[1].ShouldBe(stored[0]);

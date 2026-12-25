@@ -562,3 +562,17 @@ VALUES ('20261225004749_DriverNames', '11.0.1');
 
 COMMIT;
 
+START TRANSACTION;
+ALTER TABLE sessions ADD layout_length_meters double precision;
+
+UPDATE sessions session SET layout_length_meters = layout.length_meters
+FROM track_layouts layout
+WHERE layout.id = session.track_layout_id AND layout.length_meters > 0;
+
+ALTER TABLE track_layouts DROP COLUMN length_meters;
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261225193739_SessionTrackLength', '11.0.1');
+
+COMMIT;
+

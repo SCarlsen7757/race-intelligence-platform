@@ -156,6 +156,30 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task A_session_keeps_its_length_when_the_layout_has_another_one_later()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var before = NewSession() with { LayoutLengthMeters = null };
+        SessionInfo On(float length) => NewSession() with { TrackName = before.TrackName, LayoutLengthMeters = length };
+        var (first, updated) = (On(3934.5f), On(4000));
+        await CreateAsync(before, ct);
+        await CreateAsync(first, ct);
+        await CreateAsync(updated, ct);
+
+        await using var db = fixture.CreateContext();
+        var reader = new SessionReadRepository(db);
+        var stored = new[]
+        {
+            (await reader.FindAsync(before.RecordingId, ct)).ShouldNotBeNull(),
+            (await reader.FindAsync(first.RecordingId, ct)).ShouldNotBeNull(),
+            (await reader.FindAsync(updated.RecordingId, ct)).ShouldNotBeNull(),
+        };
+
+        stored.Select(session => session.LayoutLengthMeters).ShouldBe([null, 3934.5, 4000]);
+        stored.Select(session => session.LayoutId).Distinct().ShouldHaveSingleItem();
+    }
+
+    [Fact]
     public async Task Someone_elses_recording_id_is_refused_and_their_recording_is_unchanged()
     {
         var ct = TestContext.Current.CancellationToken;

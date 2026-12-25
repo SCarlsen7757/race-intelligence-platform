@@ -16,7 +16,7 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225004749_DriverNames";
+    public override string LastMigrationId => "20261225193739_SessionTrackLength";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -636,6 +636,10 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("iteration");
 
+                b.Property<double?>("LayoutLengthMeters")
+                    .HasColumnType("double precision")
+                    .HasColumnName("layout_length_meters");
+
                 b.Property<short>("SessionType")
                     .HasColumnType("smallint")
                     .HasColumnName("session_type");
@@ -683,10 +687,6 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
                     .HasColumnName("id");
-
-                b.Property<double>("LengthMeters")
-                    .HasColumnType("double precision")
-                    .HasColumnName("length_meters");
 
                 b.Property<string>("Name")
                     .IsRequired()

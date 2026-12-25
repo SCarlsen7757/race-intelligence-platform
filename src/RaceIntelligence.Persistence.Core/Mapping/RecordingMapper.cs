@@ -13,6 +13,7 @@ public static class RecordingMapper
     {
         Id = info.RecordingId,
         TrackLayoutId = trackLayoutId,
+        LayoutLengthMeters = info.LayoutLengthMeters is > 0 and var length ? length : null,
         SessionType = info.SessionType,
         Iteration = info.SessionIteration,
         StartedAt = info.StartedAtUtc,

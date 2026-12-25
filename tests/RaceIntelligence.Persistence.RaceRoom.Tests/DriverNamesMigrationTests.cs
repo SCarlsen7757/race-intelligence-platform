@@ -56,7 +56,7 @@ public sealed class DriverNamesMigrationTests(PostgresFixture fixture)
 
         // Those that were offline, the others in every session, and the two that were taken for one.
         (await Should.ThrowAsync<PostgresException>(() => db.Database.MigrateAsync(ct))).MessageText.ShouldStartWith("12 cars in 7 sessions were stored without one driver");
-        (await db.Database.GetPendingMigrationsAsync(ct)).ShouldHaveSingleItem();
+        (await db.Database.GetPendingMigrationsAsync(ct)).ShouldContain("20261225004749_DriverNames");
         (await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM session_entries WHERE display_name = 'Danny'").SingleAsync(ct)).ShouldBe(9);
 
         await db.Database.ExecuteSqlRawAsync(

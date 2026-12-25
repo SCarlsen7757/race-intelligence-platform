@@ -20,6 +20,7 @@ public sealed class SessionConfiguration : IEntityTypeConfiguration<Session>
         builder.Property(s => s.Id).HasColumnName("id").ValueGeneratedNever();
 
         builder.Property(s => s.TrackLayoutId).HasColumnName("track_layout_id");
+        builder.Property(s => s.LayoutLengthMeters).HasColumnName("layout_length_meters").HasColumnType("double precision");
 
         // Stored as smallint, not a native Postgres enum: see TelemetrySample entity remarks.
         builder.Property(s => s.SessionType)

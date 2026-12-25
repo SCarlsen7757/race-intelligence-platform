@@ -11,11 +11,10 @@ public sealed class TrackRepository(TelemetryDbContext db)
     public async Task<(Track Track, TrackLayout Layout)> ResolveOrCreateAsync(
         string trackName,
         string layoutName,
-        double lengthMeters,
         CancellationToken ct = default)
     {
         var track = await ResolveOrCreateTrackAsync(trackName, ct).ConfigureAwait(false);
-        var layout = await ResolveOrCreateLayoutAsync(track.Id, layoutName, lengthMeters, ct).ConfigureAwait(false);
+        var layout = await ResolveOrCreateLayoutAsync(track.Id, layoutName, ct).ConfigureAwait(false);
         return (track, layout);
     }
 
@@ -32,7 +31,7 @@ public sealed class TrackRepository(TelemetryDbContext db)
             ct);
 
     /// <summary>Resolves or creates a layout by (track, name).</summary>
-    public Task<TrackLayout> ResolveOrCreateLayoutAsync(Guid trackId, string layoutName, double lengthMeters, CancellationToken ct = default) =>
+    public Task<TrackLayout> ResolveOrCreateLayoutAsync(Guid trackId, string layoutName, CancellationToken ct = default) =>
         db.RowAsync(
             token => db.TrackLayouts.FirstOrDefaultAsync(l => l.TrackId == trackId && l.Name == layoutName, token),
             () => new TrackLayout
@@ -40,7 +39,6 @@ public sealed class TrackRepository(TelemetryDbContext db)
                 Id = Guid.CreateVersion7(),
                 TrackId = trackId,
                 Name = layoutName,
-                LengthMeters = lengthMeters,
             },
             "track_layouts",
             ct);
