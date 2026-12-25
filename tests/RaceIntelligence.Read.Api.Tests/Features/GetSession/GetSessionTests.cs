@@ -29,9 +29,9 @@ public sealed class GetSessionTests(ReadAppFixture fixture)
         recording.DriverName.ShouldBe("Ayrton");
     }
 
-    /// <summary>Everybody who can open the dashboard can read this.</summary>
+    /// <summary>Everybody who can open the dashboard can read this, and the others in a race have not agreed to that.</summary>
     [Fact]
-    public async Task drivers_are_told_apart_without_giving_away_the_id_of_their_account()
+    public async Task only_who_recorded_is_given_with_the_id_of_their_account()
     {
         var (seed, start) = (new Seed(fixture), DateTimeOffset.UtcNow);
         var account = $"account-{Guid.NewGuid():N}";
@@ -49,7 +49,9 @@ public sealed class GetSessionTests(ReadAppFixture fixture)
         var list = await fixture.ReadClient.GetStringAsync("/api/v1/sessions?limit=100");
         var timing = await fixture.ReadClient.GetStringAsync($"/api/v1/sessions/{id}/timing");
 
-        (session + list + timing).ShouldNotContain(account);
+        timing.ShouldNotContain(account);
+        (session + list).ShouldNotContain(account + "-2");
+        JsonElement.Parse(session).GetProperty("recordings")[0].GetProperty("simDriverId").GetString().ShouldBe(account + "-1");
         var drivers = JsonElement.Parse(timing).EnumerateArray().Select(car => car.GetProperty("driverId").GetGuid()).ToList();
         drivers.Distinct().Count().ShouldBe(2);
         JsonElement.Parse(session).GetProperty("recordings")[0].GetProperty("driverId").GetGuid().ShouldBe(drivers[0]);

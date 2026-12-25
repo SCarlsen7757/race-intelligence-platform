@@ -47,7 +47,7 @@ public sealed class RecordingReadRepository(RaceRoomDbContext db) : IRecordingRe
         ];
     }
 
-    /// <summary>Without the driver's name, which is not stored with the recording.</summary>
+    /// <summary>Without the driver's name and simulator id, which are not stored with the recording.</summary>
     internal static Expression<Func<Recording, SessionEntry, StoredRecording>> ToStored(RaceRoomDbContext db) => (r, entry) => new StoredRecording
     {
         RecordingId = r.Id,
@@ -57,6 +57,7 @@ public sealed class RecordingReadRepository(RaceRoomDbContext db) : IRecordingRe
         StartedAtUtc = r.StartedAt,
         EndedAtUtc = r.EndedAt,
         DriverId = entry.DriverId,
+        SimDriverId = string.Empty,
         DriverName = string.Empty,
         CarName = r.Car == null ? null : r.Car.Name,
         Details = r.Details,

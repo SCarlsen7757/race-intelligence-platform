@@ -119,7 +119,7 @@ so that marking counts nothing again. The choices under When are `SimLaps.condit
 
 Export CSV on those three tabs loads the two laps again and writes the samples as they were recorded, with
 the rows or series on screen as columns, after the start of the session, the driver's name and
-our id of the driver.
+their id in the simulator.
 `compare/lapsCsv.ts` makes the file.
 
 Shared charts for a live session are in `race/charts.tsx`, and RaceRoom's own in `race/raceScreen.tsx` and

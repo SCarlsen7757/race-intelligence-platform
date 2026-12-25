@@ -26,7 +26,9 @@ name, number, slot, or a guess. Most mistakes were made there.
   kind of car are the same.
 - Every session shows the newest name, also an old one. The newest is the one from the latest session, so a race that is
   uploaded late doesn't bring an old name back.
-- The simulator's id is not given out by the read API. The live view does use it, to tell the cars apart.
+- The read API gives the simulator's id only of a driver who recorded the session, so that exported laps can be told
+  apart in other programs. Of everybody else in the race it gives our own id. The live view tells the cars
+  apart by the id that the connector gives them: that of the account, or the one it made for a computer driver.
 
 ## Consequences
 

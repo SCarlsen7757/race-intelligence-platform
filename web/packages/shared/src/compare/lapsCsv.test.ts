@@ -46,7 +46,7 @@ const lines = (text: string) => text.split('\r\n');
 
 it('has a line for every sample of the lap, and nothing where nothing was recorded', () => {
   const csv = lapsCsv(createTrack(2000), content, [
-    { sessionStart: '2026-08-24', driver: 'Bo', driverId: 'id-1', samples },
+    { sessionStart: '2026-08-24', driver: 'Bo', simDriverId: 'id-1', samples },
   ]);
 
   expect(lines(csv)).toEqual([
@@ -64,7 +64,7 @@ it('keeps samples from places that are not known', () => {
     {
       sessionStart: '',
       driver: '',
-      driverId: '',
+      simDriverId: '',
       samples: { ...samples, channels: { ...samples.channels, place } },
     },
   ]);
@@ -87,7 +87,7 @@ it('leaves out a sample from an unknown place on the lap before', () => {
     {
       sessionStart: '',
       driver: '',
-      driverId: '',
+      simDriverId: '',
       samples: { ...samples, channels: { ...samples.channels, place } },
     },
   ]);
@@ -97,7 +97,7 @@ it('leaves out a sample from an unknown place on the lap before', () => {
 
 it('says the place in percent when nobody knows how long the track is', () => {
   const csv = lapsCsv(createTrack(undefined), content, [
-    { sessionStart: '', driver: '', driverId: '', samples },
+    { sessionStart: '', driver: '', simDriverId: '', samples },
   ]);
 
   expect(lines(csv)[0]).toContain('Place (%)');
@@ -110,7 +110,7 @@ it.each([
   ['@Bo,', `"'@Bo,"`],
 ])('writes the name %s so that it is only a name', (driver, cell) => {
   const csv = lapsCsv(createTrack(2000), content, [
-    { sessionStart: '', driver, driverId: '', samples },
+    { sessionStart: '', driver, simDriverId: '', samples },
   ]);
 
   expect(lines(csv)[1]!.startsWith(`,${cell},,3,`)).toBe(true);
