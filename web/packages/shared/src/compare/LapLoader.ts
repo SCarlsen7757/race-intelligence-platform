@@ -45,6 +45,8 @@ export class LapLoader {
   /** Instead of the wanted ones, the first of these that has a trace. */
   private candidates: readonly number[] | null = null;
   private request: AbortController | null = null;
+  /** What the request is for. */
+  private asked: readonly number[] = [];
   private snapshot: LoadedLaps = NOTHING_LOADED;
 
   constructor(
@@ -69,6 +71,11 @@ export class LapLoader {
   want(laps: readonly number[]): void {
     this.wanted = laps;
     this.candidates = null;
+    // Nobody looks at those any more, and they would be waited for.
+    if (this.extent !== 'every' && !this.asked.some((lap) => laps.includes(lap))) {
+      this.stop();
+    }
+
     this.start();
   }
 
@@ -115,6 +122,7 @@ export class LapLoader {
 
     for (let laps = this.next(); laps.length > 0; laps = this.next()) {
       let failed = false;
+      this.asked = laps;
       try {
         const answer = await fetchLapsTelemetry(
           this.recordingId,
@@ -173,8 +181,9 @@ export class LapLoader {
 
     for (const [number, lap] of this.waiting) {
       if (settled(number - 1) && settled(number + 1)) {
-        const before = this.edges.get(number - 1)?.tail;
-        const after = this.edges.get(number + 1)?.head;
+        // Also when they happen to be here, or its values would depend on what was looked at before.
+        const before = untimed ? undefined : this.edges.get(number - 1)?.tail;
+        const after = untimed ? undefined : this.edges.get(number + 1)?.head;
         this.traces.set(number, lapTrace(this.sim, this.track, lap, before, after, untimed));
         this.waiting.delete(number);
       }

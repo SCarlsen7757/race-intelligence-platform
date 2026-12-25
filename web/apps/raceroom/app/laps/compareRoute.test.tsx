@@ -777,7 +777,7 @@ describe('comparing the laps of a stored session', () => {
 
   it('does not take a click with a small move for a drag, also when zoomed in', async () => {
     serve({ [HERE]: SESSION });
-    const { router } = await renderApp(`/sessions/${HERE}?part=0.10000-0.20000`);
+    const { router } = await renderApp(`/sessions/${HERE}?part=0.10000-0.18000`);
     await marked();
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Zoom' })));
 
@@ -785,8 +785,8 @@ describe('comparing the laps of a stored session', () => {
     fireEvent.pointerDown(place(), { button: 0, clientX: 501, pointerId: 1 });
     fireEvent.pointerMove(place(), { clientX: 504, pointerId: 1 });
     await act(async () => fireEvent.pointerUp(place(), { clientX: 504, pointerId: 1 }));
-    expect(await marked()).toBe('200 to 400 m');
-    expect(router.state.location.search).toMatchObject({ part: '0.10000-0.20000' });
+    expect(await marked()).toBe('200 to 360 m');
+    expect(router.state.location.search).toMatchObject({ part: '0.10000-0.18000' });
   });
 
   it('drags an edge of the marked part, also past the other one', async () => {

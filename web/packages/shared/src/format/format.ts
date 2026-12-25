@@ -30,10 +30,9 @@ export function formatSigned(value: number, decimals: number): string {
 export const formatValue = (value: number, decimals: number): string =>
   formatSigned(value, decimals).replace('+', '');
 
-/** The colour of a time difference. No difference has none. */
+/** The colour of a time difference in thousandths, as it is shown. No difference has none. */
 export function tone(seconds: number): 'lost' | 'won' | undefined {
-  const ms = Math.round(seconds * 1000);
-  return ms === 0 ? undefined : ms > 0 ? 'lost' : 'won';
+  return Number(seconds.toFixed(3)) === 0 ? undefined : seconds > 0 ? 'lost' : 'won';
 }
 
 /** A sector split, shown in seconds — nobody reads a sector as minutes. */

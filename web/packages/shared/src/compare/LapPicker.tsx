@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { formatLapTime, formatSigned } from '../format/format';
+import { formatLapTime, formatSigned, tone } from '../format/format';
 import { driversOf } from '../history/drivers';
 import { sessionTypeName, useSim } from '../sim/sim';
 import { fastestLap, sessionLabel, type LapEntry } from './comparison';
@@ -36,7 +36,6 @@ interface LapPickerProps {
 }
 
 const OWN = 'own';
-const tone = (seconds: number) => (seconds > 0 ? 'lost' : 'won');
 
 /** Which lap is compared with which, and the difference between them. */
 export function LapPicker(props: LapPickerProps) {
