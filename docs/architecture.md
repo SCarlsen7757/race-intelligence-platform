@@ -308,12 +308,12 @@ simulators — moved to the identity registry, which is asserted by a person rat
 an id ([0002](decisions/0002-cross-sim-translator.md), built).
 
 Everybody in a race is stored this way, not only who sends data
-([0006](decisions/0006-everybody-has-an-id.md)). RaceRoom's id is only in the database. The read API gives out
-an id of its own.
+([0006](decisions/0006-everybody-has-an-id.md)). RaceRoom's id is in the database and in the live view. The read API
+gives out an id of its own.
 
 Not every car has an id: computer drivers and offline sessions don't. Those are known by their name in the
-session. A recording without an id is tied to a driver when the same uploader has recorded with that name before
-and it was always the same driver, or when that turns out later.
+session. When a recording without an id is read, it is shown as that of the only driver whom the same uploader has
+recorded with that name. That is a guess, so it isn't stored.
 
 ---
 

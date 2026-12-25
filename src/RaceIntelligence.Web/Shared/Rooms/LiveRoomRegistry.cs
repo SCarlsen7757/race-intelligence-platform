@@ -176,7 +176,11 @@ public sealed class LiveRoomRegistry(
             return;
         }
 
-        LogIds(identity, frame);
+        if (room.Key.ReplayId is null)
+        {
+            LogIds(identity, frame);
+        }
+
         if (_rooms.Count > 1 && room.Key.ReplayId is null)
         {
             JoinIfSameSession(room);

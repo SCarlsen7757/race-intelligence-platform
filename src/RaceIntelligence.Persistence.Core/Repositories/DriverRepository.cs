@@ -45,63 +45,50 @@ public sealed class DriverRepository(TelemetryDbContext db)
     }
 
     /// <summary>
-    /// Who drove a recording for which the simulator gave no id, which it does not offline. That is whoever has had this
-    /// name in the recordings of the same uploader, as other people can have it too.
+    /// Who drove the recordings of these sessions for which the simulator gave no id, which it does not offline. That is the
+    /// only driver whom the same uploader has recorded with this name, as other people can have it too.
     /// </summary>
-    /// <returns>Null when it is nobody, or when it could be several.</returns>
-    public async Task<Guid?> FindByNameAsync(Guid uploaderId, string? name, DateTimeOffset at, CancellationToken ct = default)
+    /// <remarks>
+    /// It is a guess, so it is only made when reading. Stored, it would depend on what had been uploaded by then, and look
+    /// like something that the simulator said.
+    /// </remarks>
+    /// <returns>By session and car.</returns>
+    public async Task<IReadOnlyDictionary<(Guid SessionId, int EntryNumber), Guid>> FindOfflineAsync(
+        IReadOnlyCollection<Guid> sessionIds, CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(name))
+        if (sessionIds.Count == 0)
         {
-            return null;
+            return new Dictionary<(Guid, int), Guid>();
         }
 
-        var found = await DriversNamed(uploaderId, name.Trim()).Distinct().Take(2).ToListAsync(ct).ConfigureAwait(false);
-        if (found is not [var driverId])
-        {
-            return null;
-        }
-
-        await NoteNamesAsync([(driverId, name, at)], ct).ConfigureAwait(false);
-        return driverId;
-    }
-
-    /// <summary>
-    /// The other way around: the recordings from before the id was known are this driver's too. Not when this uploader has
-    /// recorded somebody else with the name.
-    /// </summary>
-    public async Task ClaimAsync(Guid driverId, Guid uploaderId, string? name, CancellationToken ct = default)
-    {
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            return;
-        }
-
-        var unknown = OwnEntries(uploaderId).Where(entry => entry.DriverId == null && entry.DisplayName == name);
-        if (await unknown.AnyAsync(ct).ConfigureAwait(false)
-            && await DriversNamed(uploaderId, name.Trim()).AllAsync(other => other == driverId, ct).ConfigureAwait(false))
-        {
-            await unknown.ExecuteUpdateAsync(set => set.SetProperty(entry => entry.DriverId, driverId), ct).ConfigureAwait(false);
-        }
+        var recorded = db.Recordings.AsNoTracking().Join(
+            db.SessionEntries,
+            recording => new { recording.SessionId, recording.EntryNumber },
+            entry => new { SessionId = EF.Property<Guid>(entry, TimingRepository.SessionId), entry.EntryNumber },
+            (recording, entry) => new { recording.UploaderId, recording.SessionId, recording.EntryNumber, entry.DriverId, Name = entry.DisplayName.Trim() });
+        var found = await recorded
+            .Where(offline => sessionIds.Contains(offline.SessionId) && offline.DriverId == null && offline.Name != "")
+            .Join(
+                recorded.Where(known => known.DriverId != null),
+                offline => new { offline.UploaderId, offline.Name },
+                known => new { known.UploaderId, known.Name },
+                (offline, known) => new { offline.SessionId, offline.EntryNumber, DriverId = known.DriverId!.Value })
+            .Distinct()
+            .ToListAsync(ct).ConfigureAwait(false);
+        return found
+            .GroupBy(match => (match.SessionId, match.EntryNumber), match => match.DriverId)
+            .Where(drivers => drivers.Count() == 1)
+            .ToDictionary(drivers => drivers.Key, drivers => drivers.Single());
     }
 
     /// <summary>The newest name of each.</summary>
-    public async Task<IReadOnlyDictionary<Guid, string>> NamesOfAsync(IReadOnlyCollection<Guid> driverIds, CancellationToken ct = default) =>
-        (await db.DriverNames.AsNoTracking().Where(name => driverIds.Contains(name.DriverId)).ToListAsync(ct).ConfigureAwait(false))
+    public async Task<IReadOnlyDictionary<Guid, string>> NamesOfAsync(IReadOnlyCollection<Guid> driverIds, CancellationToken ct = default) => driverIds.Count == 0
+        ? new Dictionary<Guid, string>()
+        : (await db.DriverNames.AsNoTracking().Where(name => driverIds.Contains(name.DriverId)).ToListAsync(ct).ConfigureAwait(false))
             .GroupBy(name => name.DriverId)
             .ToDictionary(
                 names => names.Key,
                 names => names.OrderByDescending(name => name.LastSeenAt).ThenByDescending(name => name.FirstSeenAt).ThenBy(name => name.Name, StringComparer.Ordinal).First().Name);
-
-    /// <summary>Whom this uploader has recorded, of those who have ever had the name.</summary>
-    private IQueryable<Guid> DriversNamed(Guid uploaderId, string name) => OwnEntries(uploaderId)
-        .Where(entry => db.DriverNames.Any(other => other.DriverId == entry.DriverId && other.Name == name))
-        .Select(entry => entry.DriverId!.Value);
-
-    /// <summary>The cars that this uploader's telemetry comes from.</summary>
-    private IQueryable<RaceIntelligence.Core.Storage.SessionEntry> OwnEntries(Guid uploaderId) =>
-        db.SessionEntries.Where(entry => db.Recordings.Any(recording => recording.UploaderId == uploaderId
-            && recording.SessionId == EF.Property<Guid>(entry, TimingRepository.SessionId) && recording.EntryNumber == entry.EntryNumber));
 
     private Task<Dictionary<string, Guid>> FindAsync(string[] simIds, CancellationToken ct) => db.Drivers.AsNoTracking()
         .Where(driver => simIds.Contains(driver.SimDriverId))

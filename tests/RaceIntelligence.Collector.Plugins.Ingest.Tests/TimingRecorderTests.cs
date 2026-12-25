@@ -106,6 +106,22 @@ public sealed class TimingRecorderTests
         Numbers(6, Driver("Dina", 5, "account-4") with { SimCarId = "car-2" }).ShouldBe([5]);
     }
 
+    [Fact]
+    public void An_id_that_comes_later_or_is_gone_for_a_moment_does_not_make_another_car()
+    {
+        var recorder = new TimingRecorder(Session);
+        int[] Numbers(double at, params DriverStanding[] drivers) =>
+            [.. recorder.Add(Standings(at, drivers))!.Snapshot.Cars.Select(car => car.EntryNumber)];
+
+        Numbers(1, Driver("Eve", 4)).ShouldBe([1]);
+        Numbers(2, Driver("Eve", 4, "account-4")).ShouldBe([1]);
+        Numbers(3, Driver("Eve", 4)).ShouldBe([1]);
+        Numbers(4, Driver("Eve", 6, "account-4")).ShouldBe([1]);
+        // A namesake gets the slot.
+        Numbers(5, Driver("Eve", 6, "account-5"), Driver("Eve", 7, "account-4")).ShouldBe([2, 1]);
+        recorder.Finish();
+    }
+
     [Theory]
     [InlineData("sim-driver-4711", 1, true)]
     [InlineData("somebody-else", 7, false)]

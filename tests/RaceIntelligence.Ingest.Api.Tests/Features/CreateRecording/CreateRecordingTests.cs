@@ -149,13 +149,13 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
         (await IngestTestRequests.CountAsync(
             db,
             """
-            SELECT count(DISTINCT driver.id) FROM session_entries entry JOIN drivers driver ON driver.id = entry.driver_id
+            SELECT count(*) FROM session_entries entry JOIN drivers driver ON driver.id = entry.driver_id
             WHERE entry.session_id IN (@first, @second) AND driver.sim_driver_id = @simDriverId
             """,
             ("first", before.RecordingId),
             ("second", after.RecordingId),
             ("simDriverId", simDriverId)))
-            .ShouldBe(1, "both sessions belong to the same person");
+            .ShouldBe(2, "both sessions belong to the same person");
         (await IngestTestRequests.CountAsync(
             db,
             "SELECT count(*) FROM driver_names JOIN drivers ON id = driver_id WHERE sim_driver_id = @simDriverId AND name IN ('Name Before Rename', 'Name After Rename')",

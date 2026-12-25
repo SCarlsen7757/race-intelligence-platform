@@ -4,6 +4,7 @@ using Npgsql;
 using RaceIntelligence.Containers.TestSupport;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Persistence.RaceRoom.Bulk;
+using RaceIntelligence.Persistence.Core.Repositories;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
 using RaceIntelligence.Persistence.RaceRoom.Tests.Support;
 using Shouldly;
@@ -58,6 +59,11 @@ public sealed class DatabaseLoginTests : IAsyncLifetime
         // Everything an ingest API does, telemetry through a temporary table included.
         await using var writer = Context("writer");
         var recordingId = await SampleFactory.CreateRecordingAsync(writer);
+        for (var twice = 0; twice < 2; twice++)
+        {
+            (await new DriverRepository(writer).PutAsync([new SeenDriver("1", "Dan", DateTimeOffset.UtcNow)])).Count.ShouldBe(1);
+        }
+
         await using var source = NpgsqlDataSource.Create(ConnectionString("writer"));
         var telemetry = new NpgsqlTelemetryWriter(source);
         var written = await telemetry.WriteAsync(recordingId, SampleFactory.TelemetryBatch(recordingId, 5), CancellationToken.None);

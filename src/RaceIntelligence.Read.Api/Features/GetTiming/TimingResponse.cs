@@ -5,7 +5,7 @@ namespace RaceIntelligence.Read.Api.Features.GetTiming;
 
 /// <summary>How the session went for one driver.</summary>
 /// <param name="RecordingIds">What its driver recorded. Empty for somebody without telemetry.</param>
-/// <param name="DriverId">The same in every session. Null if the simulator gave no id, as for a computer driver.</param>
+/// <param name="DriverId">The same in every session. Null if it is not known who it is, as of a computer driver.</param>
 /// <param name="DisplayName">The driver's newest name.</param>
 /// <param name="Position">The last that was reported.</param>
 /// <param name="GridPosition">Null when the car was not seen before the end of its first lap.</param>

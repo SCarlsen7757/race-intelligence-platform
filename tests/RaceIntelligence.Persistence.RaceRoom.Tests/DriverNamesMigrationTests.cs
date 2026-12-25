@@ -36,7 +36,10 @@ public sealed class DriverNamesMigrationTests(PostgresFixture fixture)
                 ('00000000-0000-0000-0000-000000000002', 3, '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000e1', 'Danny', NULL),
                 ('00000000-0000-0000-0000-000000000003', 2, '00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000e1', 'Dan', NULL),
                 ('00000000-0000-0000-0000-000000000004', 4, '00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000e2', 'Dan', NULL),
-                ('00000000-0000-0000-0000-000000000005', 5, '00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-0000000000e2', NULL, NULL);
+                ('00000000-0000-0000-0000-000000000005', 5, '00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-0000000000e2', NULL, NULL),
+                -- Offline, and the old version took them for their namesake.
+                ('00000000-0000-0000-0000-000000000006', 6, '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000e2', 'Danny', '{{"vehicle": {{"userId": -1, "slotId": 3}}}}'),
+                ('00000000-0000-0000-0000-000000000007', 9999, '00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-0000000000e2', 'Early', NULL);
             INSERT INTO sessions (id, session_type, started_at) SELECT id, 1, '2026-12-01'::timestamptz + day * interval '1 day' FROM old;
             INSERT INTO session_entries (session_id, entry_number, display_name, finish_status, earlier_best_sector_times_ms, started_again, last_seen_at_utc)
             SELECT id, 1, coalesce(player, ''), -1, '{{}}'::real[], false, '2026-12-01'::timestamptz FROM old
@@ -52,13 +55,13 @@ public sealed class DriverNamesMigrationTests(PostgresFixture fixture)
         var sessions = await new SessionReadRepository(db).ListAsync(10, before: null, layoutId: null, ct);
         // The second was offline, and the fourth is by somebody else with the same name.
         sessions.Reverse().Select(session => session.Recordings.Single()).Select(recording => (recording.DriverId, recording.DriverName))
-            .ShouldBe([(known, "Danny"), (known, "Danny"), (known, "Danny"), (null, "Dan"), (nameless, null)]);
+            .ShouldBe([(known, "Danny"), (known, "Danny"), (known, "Danny"), (null, "Dan"), (nameless, "Early"), (null, "Danny"), (nameless, "Early")]);
         (await db.DriverNames.OrderBy(name => name.Name).ToListAsync(ct)).Select(name => (name.DriverId, name.Name, name.FirstSeenAt.Day, name.LastSeenAt.Day))
-            .ShouldBe([(known, "Dan", 2, 3), (known, "Danny", 4, 4)]);
+            .ShouldBe([(known, "Dan", 2, 2), (known, "Danny", 4, 4), (nameless, "Early", DateTime.UtcNow.Day, DateTime.UtcNow.Day)]);
         (await db.Drivers.CountAsync(ct)).ShouldBe(2);
         // Another car with a name that somebody has is not that person.
         (await db.SessionEntries.CountAsync(entry => entry.EntryNumber == 2 && entry.DriverId != null, ct)).ShouldBe(0);
-        sessions[^1].Recordings.Single().Details!.Value.GetRawText().ShouldBe("""{"vehicle": {"slotId": 3}}""", StringCompareShould.IgnoreLineEndings);
+        sessions.Single(session => session.StartedAtUtc.Day == 2 && session.StartedAtUtc.Year == 2026).Recordings.Single().Details!.Value.GetRawText().ShouldBe("""{"vehicle": {"slotId": 3}}""", StringCompareShould.IgnoreLineEndings);
 
         await db.Database.EnsureDeletedAsync(ct);
     }

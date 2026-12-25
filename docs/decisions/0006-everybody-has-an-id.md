@@ -18,11 +18,12 @@ another person in every comparison, and two people with one name were the same.
   uploaded late doesn't bring an old name back.
 - `session_entries` also keeps the name from that session. A car without an id has nothing else, and an id can
   be missing in one of two recordings that have to be recognised as the same session.
-- A car without an id is never tied to a driver by its name. The one exception is the car of whoever records, when their
-  uploader has recorded with that name before and it was always the same driver. So somebody who drives offline is
-  still themself, and a namesake with another key is not.
 - Two recordings mean the same car when the driver and the car are the same. Two ids are never the same driver, whatever
   they are called. If one of the two recordings has no id, the name, number and car have to be the same.
+- A car without an id is never tied to a driver by its name. The one exception is the car of whoever records, when it is
+  the name of the only driver whom the same uploader has recorded with it. So somebody who drives offline is
+  still themself, and a namesake with another key is not. This is worked out when it is read. If it were stored, it
+  would depend on the order of the uploads, and look like something that the simulator said.
 - The simulator's id is not given out by the read API. The live view does use it, to tell the cars apart.
 
 ## Consequences

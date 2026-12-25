@@ -34,7 +34,7 @@ JOIN sessions s ON s.id = r.session_id
 JOIN session_entries e ON e.session_id = r.session_id AND e.entry_number = r.entry_number
 LEFT JOIN drivers d ON d.id = e.driver_id
 LEFT JOIN LATERAL (
-    SELECT n.name FROM driver_names n WHERE n.driver_id = d.id ORDER BY n.last_seen_at DESC LIMIT 1
+    SELECT n.name FROM driver_names n WHERE n.driver_id = d.id ORDER BY n.last_seen_at DESC, n.first_seen_at DESC, n.name COLLATE "C" LIMIT 1
 ) newest ON true
 LEFT JOIN track_layouts tl ON tl.id = s.track_layout_id
 LEFT JOIN tracks t ON t.id = tl.track_id

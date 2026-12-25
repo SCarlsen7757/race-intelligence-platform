@@ -162,22 +162,40 @@ internal sealed class TimingRecorder(SessionInfo session)
             : driver.SlotId is not null && driver.SlotId == session.SimSlotId;
 
         // A slot is given to somebody else when its driver leaves. An account id is not, but only
-        // exists online.
-        object key = own ? OwnCar
-            : driver.SimDriverId is { } id ? (id, driver.SimCarId)
-            : (driver.SlotId, driver.DisplayName, driver.SimCarId);
-        if (_numbers.TryGetValue(key, out var number))
+        // exists online, and the game can have it later than the driver.
+        object inSlot = (driver.SlotId, driver.DisplayName, driver.SimCarId);
+        object[] keys = own ? [OwnCar] : driver.SimDriverId is { } id ? [(id, driver.SimCarId), inSlot] : [inSlot];
+        foreach (var key in keys)
         {
+            if (!_numbers.TryGetValue(key, out var number) || (!own && IsSomebodyElse(number)))
+            {
+                continue;
+            }
+
             if (own || driver.CompletedLaps != 0 || !_cars.TryGetValue(number, out var car) || !(car.Entry.CompletedLaps > 0))
             {
-                return number;
+                return Known(number);
             }
 
             car.Replace();
             _seen.Add(number);
+            break;
         }
 
-        return _numbers[key] = _nextNumber++;
+        return Known(_nextNumber++);
+
+        bool IsSomebodyElse(int number) => driver.SimDriverId is { } id
+            && _cars.TryGetValue(number, out var car) && car.Entry.SimDriverId is { } known && known != id;
+
+        int Known(int number)
+        {
+            foreach (var key in keys)
+            {
+                _numbers[key] = number;
+            }
+
+            return number;
+        }
     }
 
     private static TimingCar ToCar(int entryNumber, DriverStanding driver) => new()

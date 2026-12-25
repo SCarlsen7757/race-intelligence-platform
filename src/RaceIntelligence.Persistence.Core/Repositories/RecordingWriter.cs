@@ -58,7 +58,10 @@ public sealed class RecordingWriter(TelemetryDbContext db)
 
         var version = await _versions.ResolveOrCreateAsync(session.GameVersion, ct).ConfigureAwait(false);
 
-        var driverId = await FindDriverAsync(session, uploader.PersonId, ct).ConfigureAwait(false);
+        Guid? driverId = string.IsNullOrWhiteSpace(session.SimDriverId)
+            ? null
+            : (await _drivers.PutAsync([new SeenDriver(session.SimDriverId, session.PlayerName ?? string.Empty, session.StartedAtUtc)], ct)
+                .ConfigureAwait(false))[session.SimDriverId];
 
         var (_, layout) = await _tracks.ResolveOrCreateAsync(
             session.TrackName, session.LayoutName, session.LayoutLengthMeters ?? 0, ct).ConfigureAwait(false);
@@ -98,20 +101,6 @@ public sealed class RecordingWriter(TelemetryDbContext db)
 
             throw;
         }
-    }
-
-    private async Task<Guid?> FindDriverAsync(SessionInfo session, Guid uploaderId, CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(session.SimDriverId))
-        {
-            return await _drivers.FindByNameAsync(uploaderId, session.PlayerName, session.StartedAtUtc, ct).ConfigureAwait(false);
-        }
-
-        var found = await _drivers.PutAsync([new SeenDriver(session.SimDriverId, session.PlayerName ?? string.Empty, session.StartedAtUtc)], ct)
-            .ConfigureAwait(false);
-        var driverId = found[session.SimDriverId];
-        await _drivers.ClaimAsync(driverId, uploaderId, session.PlayerName, ct).ConfigureAwait(false);
-        return driverId;
     }
 
     /// <inheritdoc cref="IRecordingWriter.FindUploaderAsync"/>
