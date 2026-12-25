@@ -383,6 +383,116 @@
   color: inherit;
 }
 
+/* What is in one chart, beside it so that it can be seen to change. */
+
+.parts {
+  position: fixed;
+  width: min(330px, 100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  margin: 0;
+  padding: 0;
+  border: 2px solid var(--ink);
+  background: var(--ground);
+  color: var(--ink);
+}
+
+.parts[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.parts::backdrop {
+  background: none;
+}
+
+.parts :is(header, footer) {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+}
+
+.parts h2 {
+  margin: 0;
+}
+
+.parts ul {
+  margin: 0;
+  padding: 0 14px;
+  overflow: auto;
+  border-block: 1px solid var(--rule);
+  list-style: none;
+}
+
+.parts li {
+  display: flex;
+  align-items: stretch;
+  min-height: 34px;
+}
+
+.parts li + li {
+  border-top: 1px solid var(--grid);
+}
+
+.parts label {
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.parts input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.parts small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--small);
+}
+
+.parts li button {
+  flex: none;
+  width: 34px;
+}
+
+.parts li button:hover {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.parts li button[aria-disabled='true'] {
+  background: none;
+  color: var(--rule);
+  cursor: default;
+}
+
+.parts svg {
+  display: block;
+  width: 16px;
+  margin: auto;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+}
+
+.parts :is(li button, input):focus-visible {
+  outline-offset: -2px;
+}
+
+.parts .button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 @media (width < 760px) {
   .tabs {
     margin-inline: 12px;

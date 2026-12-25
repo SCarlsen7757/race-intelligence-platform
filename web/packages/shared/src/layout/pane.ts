@@ -11,6 +11,8 @@ export type Pane = ChartPane | SplitPane;
 
 export interface ChartPane {
   readonly chart: string;
+  /** The parts of the chart to show, in this order. As usual when this is absent. */
+  readonly show?: readonly string[];
 }
 
 export interface SplitPane {
@@ -137,6 +139,9 @@ function splitAround(root: Pane, pane: Pane): SplitPane | null {
         null);
 }
 
+const isAlike = (one: ChartPane, other: ChartPane) =>
+  one.chart === other.chart && one.show?.join('\n') === other.show?.join('\n');
+
 /** The same tree with the charts of another one where they are alike, so that they are still the same panes. */
 export function keepCharts(pane: Pane, from: Pane | null): Pane {
   const old = [...chartsOf(from)];
@@ -145,7 +150,7 @@ export function keepCharts(pane: Pane, from: Pane | null): Pane {
       return each;
     }
 
-    const at = old.findIndex(({ chart }) => chart === each.chart);
+    const at = old.findIndex((pane) => isAlike(pane, each));
     return at < 0 ? each : old.splice(at, 1)[0]!;
   })!;
 }
@@ -172,9 +177,9 @@ export function chartsOf(pane: Pane | null): readonly ChartPane[] {
 }
 
 /** The least room that all its charts can be read in. */
-export function leastSize(pane: Pane, of: (chart: string) => Size): Size {
+export function leastSize(pane: Pane, of: (pane: ChartPane) => Size): Size {
   if (!isSplit(pane)) {
-    return of(pane.chart);
+    return of(pane);
   }
 
   const sizes = pane.parts.map((part) => leastSize(part.pane, of));
@@ -189,11 +194,12 @@ export function leastSize(pane: Pane, of: (chart: string) => Size): Size {
 
 const MOST_DEEP = 20;
 const MOST_CHARTS = 100;
+const MOST_PARTS = 100;
 
 /**
  * A pane from outside, such as storage or a file. Null when it is not one.
  *
- * A chart that nobody knows is still a pane: it may be from a newer version.
+ * A chart that nobody knows is still a pane: it may be from a newer version. So may a part of one.
  */
 export function readPane(value: unknown): Pane | null {
   const pane = read(value, 0);
@@ -205,9 +211,14 @@ function read(value: unknown, depth: number): Pane | null {
     return null;
   }
 
-  const { chart, split: direction, parts } = value as Record<string, unknown>;
+  const { chart, show, split: direction, parts } = value as Record<string, unknown>;
   if (typeof chart === 'string') {
-    return { chart };
+    return Array.isArray(show) &&
+      show.length > 0 &&
+      show.length <= MOST_PARTS &&
+      show.every((part) => typeof part === 'string')
+      ? { chart, show }
+      : { chart };
   }
 
   if (

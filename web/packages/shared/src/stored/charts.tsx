@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import { Term, Terms } from '../guide/Terms';
-import type { Chart } from '../layout/catalogue';
+import type { Chart, ChartProps } from '../layout/catalogue';
+import { leastTable } from '../layout/parts';
 import type { ReadyTab } from '../layout/TabStore';
-import { SectorTable } from '../race/BestSectors';
+import { SECTOR_PARTS, SectorTable } from '../race/BestSectors';
 import { ComputerMark } from '../race/ComputerMark';
 import { EACH_SIDE, LapCanvas, lapTimes, positions } from '../race/LapCharts';
 import { LapSectors } from './LapSectors';
@@ -60,7 +61,7 @@ function LapTimes() {
 
 const Empty = () => <p className="race__state">{NO_LAPS}</p>;
 
-function BestSectors() {
+function BestSectors({ show }: ChartProps) {
   const { cars, driver, select } = useStoredRace();
 
   return (
@@ -74,6 +75,7 @@ function BestSectors() {
       }))}
       selected={driver.key}
       select={select}
+      show={show}
     />
   );
 }
@@ -147,6 +149,8 @@ export const STORED_CHARTS: readonly Chart<StoredRace>[] = [
     about: 'The best sectors of everybody, and the lap they would make together.',
     Terms: SectorTerms,
     missing: ({ timing }) => (timing ? null : NOT_SAVED),
+    parts: SECTOR_PARTS,
+    leastWith: leastTable(SECTOR_PARTS, 120),
     Component: BestSectors,
   },
 ];

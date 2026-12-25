@@ -127,6 +127,10 @@ Shared charts for a live session are in `race/charts.tsx`, and RaceRoom's own in
 show when it hasn't, and what the guide says about it. To add a chart, add an entry. It is then in
 the list under Edit and in the guide.
 
+An entry with `parts` lets people choose what is in it. The choice is saved on the pane, as in
+`{ "chart": "engine", "show": ["water", "turbo"] }`, and is absent for a chart as it was made. An id is
+saved in layouts, so it never changes.
+
 The ready-made tabs have the same form as those an engineer makes. `TabStore` keeps the changed ones in
 `localStorage`, one key per tab, so that two windows can change different ones.
 

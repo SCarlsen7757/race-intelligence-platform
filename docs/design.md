@@ -97,6 +97,9 @@ chart.
   down to 11 px for small text and 12 px for the rest. Below that, what matters least is left out, but never
   a word such as estimate or not valid. Only a list of cars, laps, events or very many warnings scrolls, and only
   down. On a phone the text keeps its size.
+- **What is in a chart is the engineer's choice too.** In Edit, rows, columns and numbers can be shown, hidden and
+  moved, for each pane by itself. What somebody chose is never left out because the pane is small. The pane gets
+  the room it takes instead. What the car does not report is in the list, and says so.
 - Charts along the lap have the same margins, so they line up when one is below the other.
 - Everything the mouse can do in Edit, the keyboard can do.
 - What charts share, such as the chosen driver, belongs to the session and not to a chart, so nothing is lost

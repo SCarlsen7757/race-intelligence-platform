@@ -1,7 +1,12 @@
+import type { CSSProperties } from 'react';
 import { formatLapTime } from '../format/format';
 import { BEST_TOLERANCE_MS } from '../format/sectors';
+import type { ChartProps } from '../layout/catalogue';
+import { pick, widthOf, type ChartPart } from '../layout/parts';
 import { useSim } from '../sim/sim';
+import { NEEDS_COLLECTOR } from './needsCollector';
 import { useRaceSession } from './session';
+import type { SimRace } from './simRace';
 
 /** The right edge of the pace chart: this much slower than the best lap. A lap with a stop is off it. */
 const SLOWEST = 1.04;
@@ -17,10 +22,37 @@ function Pace({ lapTimeMs, best }: { lapTimeMs: number | null | undefined; best:
   );
 }
 
+const OWN: readonly ChartPart[] = [
+  { id: 'lap', name: 'Lap', about: 'Its number.', always: true, width: 40 },
+  { id: 'time', name: 'Time', about: 'With whether the lap counted.', width: 110 },
+  {
+    id: 'pace',
+    name: 'Pace',
+    about:
+      'How far each lap is behind the best one, up to 4 %. Laps with a stop and laps that are not valid are not drawn.',
+    width: 76,
+  },
+];
+
+/** The columns, with those of the simulator. */
+export const lapParts = ({ lapColumns }: Pick<SimRace, 'lapColumns'>): readonly ChartPart[] => [
+  ...OWN,
+  ...lapColumns,
+];
+
+export function useAbsentLapColumns(): ReadonlyMap<string, string> {
+  const { lapColumns } = useSim().race;
+  const { telemetry } = useRaceSession();
+  return new Map(telemetry ? [] : lapColumns.map(({ id }) => [id, NEEDS_COLLECTOR]));
+}
+
 /** The laps of one driver, newest first. What the game knows about a lap is for cars with telemetry. */
-export function LapsDriven() {
-  const { lapColumns, LapCells } = useSim().race;
+export function LapsDriven({ show }: ChartProps) {
+  const { lapColumns, useLapCells } = useSim().race;
   const { selected, telemetry, laps, driver } = useRaceSession();
+  const cells = useLapCells(selected);
+  const isOwn = (id: string) => OWN.some((column) => column.id === id);
+  const columns = pick(lapParts({ lapColumns }), show).filter(({ id }) => telemetry || isOwn(id));
   // Null when the last stop has not been seen.
   const stintFrom = driver?.car?.stintFrom ?? null;
   const best = Math.min(
@@ -28,21 +60,18 @@ export function LapsDriven() {
   );
 
   return (
-    <div className="laps-driven fits">
+    <div
+      className="laps-driven fits"
+      style={{ '--chosen-wide': widthOf(columns, show) } as CSSProperties}
+    >
       <table>
         <thead>
           <tr>
-            <th scope="col">Lap</th>
-            <th scope="col">Time</th>
-            <th scope="col" className="laps-driven__pace">
-              Pace
-            </th>
-            {telemetry &&
-              lapColumns.map(({ name }) => (
-                <th key={name} scope="col">
-                  {name}
-                </th>
-              ))}
+            {columns.map(({ id, name }) => (
+              <th key={id} scope="col" className={isOwn(id) ? `laps-driven__${id}` : undefined}>
+                {name}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
@@ -54,20 +83,39 @@ export function LapsDriven() {
                 data-stint={stintFrom === lapNumber}
                 data-old={stintFrom !== null && lapNumber < stintFrom}
               >
-                <th scope="row">{lapNumber}</th>
-                <td
-                  className={
-                    valid !== false && lapTimeMs != null && lapTimeMs <= best + BEST_TOLERANCE_MS
-                      ? 'best'
-                      : undefined
+                {columns.map(({ id }) => {
+                  switch (id) {
+                    case 'lap':
+                      return (
+                        <th key={id} scope="row" className="laps-driven__lap">
+                          {lapNumber}
+                        </th>
+                      );
+                    case 'time':
+                      return (
+                        <td
+                          key={id}
+                          className={
+                            valid !== false &&
+                            lapTimeMs != null &&
+                            lapTimeMs <= best + BEST_TOLERANCE_MS
+                              ? 'best'
+                              : undefined
+                          }
+                        >
+                          {formatLapTime(lapTimeMs)}
+                          {valid === false && ' '}
+                          {valid === false && <small>not valid</small>}
+                        </td>
+                      );
+                    case 'pace':
+                      return (
+                        <Pace key={id} lapTimeMs={valid === false ? null : lapTimeMs} best={best} />
+                      );
+                    default:
+                      return <td key={id}>{cells(id, lapNumber)}</td>;
                   }
-                >
-                  {formatLapTime(lapTimeMs)}
-                  {valid === false && ' '}
-                  {valid === false && <small>not valid</small>}
-                </td>
-                <Pace lapTimeMs={valid === false ? null : lapTimeMs} best={best} />
-                {telemetry && <LapCells driverKey={selected} lapNumber={lapNumber} />}
+                })}
               </tr>
             ))}
         </tbody>

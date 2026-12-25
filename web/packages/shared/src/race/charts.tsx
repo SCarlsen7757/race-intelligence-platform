@@ -1,30 +1,44 @@
 import { Term, Terms } from '../guide/Terms';
+import type { TraceRow } from '../compare/simLaps';
 import type { Chart } from '../layout/catalogue';
+import { leastTable } from '../layout/parts';
 import { useSim, type SimDefinition } from '../sim/sim';
-import { Board, BoardWarnings } from './Board';
-import { CircleOfDoom } from './CircleOfDoom';
+import { Board, boardParts, BoardWarnings } from './Board';
+import { CIRCLE_PARTS, CircleOfDoom } from './CircleOfDoom';
 import { ClassMark } from './ClassMark';
 import { ComputerMark } from './ComputerMark';
-import { BestSectors } from './BestSectors';
+import { BestSectors, SECTOR_PARTS } from './BestSectors';
 import { GapChart } from './GapChart';
-import { BestLap, Gap, KeyFigures, LapsLeft, LastLap, Position } from './KeyFigures';
+import {
+  BestLap,
+  figureParts,
+  Gap,
+  KeyFigures,
+  LapsLeft,
+  LastLap,
+  leastFigures,
+  Position,
+  useAbsentFigures,
+  usualFigures,
+} from './KeyFigures';
+import { HAPPENINGS } from './RaceBook';
 import { Happenings } from './Happenings';
 import { LapTimes, Positions } from './LapCharts';
-import { LapsDriven } from './LapsDriven';
-import { LiveLap, LiveRows } from './LiveLap';
+import { lapParts, LapsDriven, useAbsentLapColumns } from './LapsDriven';
+import { lapRowParts, LiveLap, traceParts } from './LiveLap';
 import { RecentRows } from './RecentRows';
 import { RECENT_SECONDS } from './recent';
 import { needsCollector } from './needsCollector';
 import type { RaceSession } from './session';
-import { TimingTable } from './TimingTable';
+import { TIMING_PARTS, TimingTable, useAbsentColumns, usualColumns } from './TimingTable';
 
 const onlyInRace = ({ isRace }: RaceSession) => (isRace ? null : 'Only in a race');
 
 /** One figure by itself. */
 export const BOARD = { subject: 'Pit board', least: { width: 150, height: 150 } };
 
-/** The live charts that every simulator has. */
-export const RACE_CHARTS: readonly Chart<RaceSession>[] = [
+/** The live charts that every simulator has, with its parts in them. */
+const raceCharts = ({ laps: { rows }, race }: SimDefinition): readonly Chart<RaceSession>[] => [
   {
     id: 'timing',
     name: 'Timing',
@@ -32,6 +46,10 @@ export const RACE_CHARTS: readonly Chart<RaceSession>[] = [
     least: { width: 350, height: 120 },
     about: 'Every car, with its gaps and lap times.',
     Terms: TimingTerms,
+    parts: TIMING_PARTS,
+    usual: usualColumns,
+    leastWith: leastTable(TIMING_PARTS, 120),
+    useAbsent: useAbsentColumns,
     Component: TimingTable,
   },
   {
@@ -41,6 +59,10 @@ export const RACE_CHARTS: readonly Chart<RaceSession>[] = [
     least: { width: 340, height: 195 },
     about: 'Position, gaps, laps left and fuel, and what is out of the ordinary.',
     Terms: FigureTerms,
+    parts: figureParts(race),
+    usual: ({ isRace }) => usualFigures(figureParts(race), isRace),
+    leastWith: leastFigures,
+    useAbsent: useAbsentFigures,
     Component: KeyFigures,
   },
   {
@@ -50,6 +72,9 @@ export const RACE_CHARTS: readonly Chart<RaceSession>[] = [
     least: { width: 400, height: 250 },
     about: 'The lap being driven over the best one. Each of its rows is also a chart of its own.',
     Terms: LapTerms,
+    parts: lapRowParts(rows),
+    usual: () => ['delta', ...idsOf(rows.filter(({ raceHeight }) => raceHeight !== undefined))],
+    leastWith: (show) => ({ width: 400, height: 50 + 50 * show.length }),
     missing: needsCollector,
     Component: LiveLap,
   },
@@ -71,6 +96,7 @@ export const RACE_CHARTS: readonly Chart<RaceSession>[] = [
     least: { width: 340, height: 330 },
     about: 'The field round the lap, and where the driver comes out after a stop.',
     Terms: CircleTerms,
+    parts: CIRCLE_PARTS,
     Component: CircleOfDoom,
   },
   {
@@ -80,6 +106,9 @@ export const RACE_CHARTS: readonly Chart<RaceSession>[] = [
     least: { width: 350, height: 110 },
     about: 'Every lap of the driver, newest first.',
     Terms: LapsDrivenTerms,
+    parts: lapParts(race),
+    leastWith: leastTable(lapParts(race), 110),
+    useAbsent: useAbsentLapColumns,
     missing: ({ laps }) => (laps.length === 0 ? 'No laps yet' : null),
     Component: LapsDriven,
   },
@@ -109,6 +138,7 @@ export const RACE_CHARTS: readonly Chart<RaceSession>[] = [
     least: { width: 300, height: 120 },
     about: 'Stops, yellow sectors, penalties, retirements and changes of place, newest first.',
     Terms: HappeningTerms,
+    parts: [...HAPPENINGS, ...race.happenings],
     Component: Happenings,
   },
   {
@@ -118,6 +148,8 @@ export const RACE_CHARTS: readonly Chart<RaceSession>[] = [
     least: { width: 360, height: 120 },
     about: 'The best sectors of everybody, and the lap they would make together.',
     Terms: SectorTerms,
+    parts: SECTOR_PARTS,
+    leastWith: leastTable(SECTOR_PARTS, 120),
     Component: BestSectors,
   },
   {
@@ -127,6 +159,7 @@ export const RACE_CHARTS: readonly Chart<RaceSession>[] = [
     least: { width: 220, height: 110 },
     about: 'Yellow sectors and everything else that is out of the ordinary, in large letters.',
     Terms: BoardTerms,
+    parts: boardParts(race),
     Component: BoardWarnings,
   },
   {
@@ -200,18 +233,19 @@ export const RACE_CHARTS: readonly Chart<RaceSession>[] = [
   },
 ];
 
+const idsOf = (rows: readonly TraceRow[]) => rows.map(({ key }) => key);
+
 /** One row by itself. */
 const ROW = { least: { width: 220, height: 90 }, missing: needsCollector };
 const RUNNING = { ...ROW, subject: 'Lap in progress' };
 const RECENT = { ...ROW, subject: `Last ${RECENT_SECONDS} seconds` };
 
 /** All charts for a live session, with those that follow from what a simulator records. */
-export function liveCharts({ laps, race }: SimDefinition): readonly Chart<RaceSession>[] {
-  const { rows, recent } = laps;
-  const followed = rows.filter(({ key }) => recent.rows.includes(key));
+export function liveCharts(sim: SimDefinition): readonly Chart<RaceSession>[] {
+  const { rows, recent } = sim.laps;
 
   return [
-    ...RACE_CHARTS,
+    ...raceCharts(sim),
     {
       ...RECENT,
       id: 'recent',
@@ -219,30 +253,33 @@ export function liveCharts({ laps, race }: SimDefinition): readonly Chart<RaceSe
       least: { width: 220, height: 170 },
       about: `The last ${RECENT_SECONDS} seconds against the lap before.`,
       Terms: RecentTerms,
-      Component: () => <RecentRows rows={followed} />,
+      parts: traceParts(rows),
+      usual: () => recent.rows,
+      leastWith: (show) => ({ width: 220, height: 50 + 60 * show.length }),
+      Component: RecentRows,
     },
     ...rows.map((row) => ({
       ...RECENT,
       id: `recent-${row.key}`,
       name: `${row.name}, last ${RECENT_SECONDS} s`,
       about: row.about,
-      Component: () => <RecentRows rows={[row]} />,
+      Component: () => <RecentRows show={[row.key]} />,
     })),
     {
       ...RUNNING,
       id: 'running-lap-delta',
       name: 'Time lost',
       about: 'How far the lap is behind the best one.',
-      Component: () => <LiveRows delta rows={[]} />,
+      Component: () => <LiveLap show={['delta']} />,
     },
     ...rows.map((row) => ({
       ...RUNNING,
       id: `running-lap-${row.key}`,
       name: row.name,
       about: row.about,
-      Component: () => <LiveRows rows={[row]} />,
+      Component: () => <LiveLap show={[row.key]} />,
     })),
-    ...race.charts,
+    ...sim.race.charts,
   ];
 }
 
@@ -285,7 +322,7 @@ function TimingTerms() {
 }
 
 function FigureTerms() {
-  const { about: explained } = useSim().race;
+  const { figures, warnings } = useSim().race;
   return (
     <Terms>
       <Term name="Closer, further">
@@ -299,8 +336,8 @@ function FigureTerms() {
         With the lap in progress. A car that has been lapped drives fewer than the leader. An
         estimate when the race ends on the clock: the time left at the leader&apos;s recent pace.
       </Term>
-      {explained.map(({ name, about }) => (
-        <Term key={name} name={name}>
+      {[...figures, ...warnings].map(({ id, name, about }) => (
+        <Term key={id} name={name}>
           {about}
         </Term>
       ))}
@@ -471,8 +508,8 @@ function LapsDrivenTerms() {
         How far each lap is behind the best one, up to 4 %. Laps with a stop and laps that are not
         valid are not drawn.
       </Term>
-      {lapColumns.map(({ name, about }) => (
-        <Term key={name} name={name}>
+      {lapColumns.map(({ id, name, about }) => (
+        <Term key={id} name={name}>
           {about}
         </Term>
       ))}

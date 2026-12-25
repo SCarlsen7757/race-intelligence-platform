@@ -12,7 +12,18 @@ import { ordinaryLaps } from '@race-intelligence/shared/race/ordinaryLaps.ts';
 import { TrendCanvas } from '@race-intelligence/shared/race/TrendCanvas.tsx';
 import type { SimStored } from '@race-intelligence/shared/stored/simStored.ts';
 import { WHEELS } from '../telemetry/contracts';
-import { Condition, Engine, Fuel, Settings } from './CarTrends';
+import {
+  absentIn,
+  Condition,
+  CONDITION,
+  Engine,
+  ENGINE,
+  Fuel,
+  leastEngine,
+  leastStates,
+  Settings,
+  SETTINGS,
+} from './CarTrends';
 import type { CarSamples } from './CarHistory';
 import { useCarView } from './carView';
 import { CAR_TAB } from './charts';
@@ -184,6 +195,12 @@ function CarStints() {
   );
 }
 
+/** What the car did not report in this session. */
+const absentStored = (rows: Parameters<typeof absentIn>[1]) =>
+  function useAbsent() {
+    return absentIn(useCarView().samples, rows);
+  };
+
 const CAR = { subject: 'Car' };
 const OF_WHEELS = { subject: 'Tyres and brakes', least: { width: 230, height: 190 } };
 
@@ -295,6 +312,9 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     name: 'Engine',
     least: { width: 220, height: 170 },
     about: 'Temperatures, pressures and energy over the laps. Only what was recorded.',
+    parts: ENGINE,
+    leastWith: leastEngine,
+    useAbsent: absentStored(ENGINE),
     Component: Engine,
   },
   {
@@ -304,6 +324,9 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     least: { width: 190, height: 110 },
     about:
       'How much was left of the engine, the gearbox, the aerodynamics and the suspension, and the incident points.',
+    parts: CONDITION,
+    leastWith: leastStates,
+    useAbsent: absentStored(CONDITION),
     Component: Condition,
   },
   {
@@ -312,6 +335,9 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     name: 'Settings',
     least: { width: 190, height: 145 },
     about: 'Driver aids, brake balance and engine settings, with what was changed last and when.',
+    parts: SETTINGS,
+    leastWith: leastStates,
+    useAbsent: absentStored(SETTINGS),
     Component: Settings,
   },
 ];

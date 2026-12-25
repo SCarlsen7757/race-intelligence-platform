@@ -142,6 +142,75 @@ describe('the layout of the live screen', () => {
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveProperty('disabled', true);
   });
 
+  it('shows what was chosen in each chart, also after the page was opened again', async () => {
+    await mine('best-sectors', 'best-sectors');
+    const heads = () =>
+      screen.getAllByRole('table').map((table) =>
+        within(table)
+          .getAllByRole('columnheader')
+          .map(({ textContent }) => textContent)
+          .join(' '),
+      );
+    const usual = 'Driver S1 S2 S3 Together Best lap';
+    expect(heads()).toEqual([usual, usual]);
+
+    await click('Edit');
+    const [, second] = screen.getAllByRole('button', { name: /^Choose what to show/ });
+    await act(async () => second!.click());
+    const box = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name });
+    expect(box('Driver').disabled).toBe(true);
+    await act(async () => box('Sector 1').click());
+    await act(async () => box('Sector 3').click());
+    expect(heads()).toEqual([usual, 'Driver S2 Together Best lap']);
+
+    // The button goes up with its row, and keeps the keyboard for the next step.
+    await click('Move up: Best lap');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Move up: Best lap');
+    expect(screen.getAllByRole('status').map((it) => it.textContent)).toContain('Best lap, 3 of 4');
+    await click('Move up: Best lap');
+    await click('Move up: Best lap');
+    await click('Move up: Best lap');
+    expect(heads()[1]).toBe('Best lap Driver S2 Together');
+    expect(saved('mine').pane).toMatchObject({
+      parts: [
+        { pane: { chart: 'best-sectors' } },
+        { pane: { chart: 'best-sectors', show: ['best', 'driver', 's2', 'together'] } },
+      ],
+    });
+
+    cleanup();
+    await open('/rooms/room?tab=mine');
+    expect(heads()).toEqual([usual, 'Best lap Driver S2 Together']);
+
+    await click('Edit');
+    const [, again] = screen.getAllByRole('button', { name: /^Choose what to show/ });
+    await act(async () => again!.click());
+    await click('Back to the original');
+    expect(heads()).toEqual([usual, usual]);
+    expect(localStorage.getItem(`${KEY}mine`)).not.toContain('show');
+    await click('Undo');
+    expect(heads()[1]).toBe('Best lap Driver S2 Together');
+  });
+
+  it('always leaves something in a chart', async () => {
+    await mine('board-warnings', 'gaps');
+    await click('Edit');
+    await click('Choose what to show: Flags and warnings');
+    const boxes = () => screen.getAllByRole<HTMLInputElement>('checkbox');
+    for (let i = boxes().length - 1; i > 0; i--) {
+      await act(async () => boxes()[i]!.click());
+    }
+    expect(boxes().map(({ checked }) => checked)).toEqual([
+      true,
+      ...boxes()
+        .slice(1)
+        .map(() => false),
+    ]);
+    expect(boxes()[0]!.disabled).toBe(true);
+    // These are always in the same order.
+    expect(screen.queryByRole('button', { name: /^Move (up|down)/ })).toBeNull();
+  });
+
   it('can be cancelled, also when that takes the tab on screen away', async () => {
     const { router } = await mine('timing', 'gaps');
     await click('Edit');

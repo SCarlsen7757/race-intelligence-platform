@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
 import { formatNumber, NOT_REPORTED } from '@race-intelligence/shared/format/format.ts';
+import type { ChartProps, Size } from '@race-intelligence/shared/layout/catalogue.ts';
+import { pick, type ChartPart } from '@race-intelligence/shared/layout/parts.ts';
 import type { TrendDrawing } from '@race-intelligence/shared/race/drawTrend.ts';
 import { TrendCanvas } from '@race-intelligence/shared/race/TrendCanvas.tsx';
 import { isKnown, lastChange, ofLaps, type CarChannel, type CarSamples } from './CarHistory';
@@ -89,9 +91,8 @@ export function Fuel() {
   );
 }
 
-interface Row {
+interface Row extends ChartPart {
   readonly channel: CarChannel;
-  readonly name: string;
   readonly unit: string;
   readonly scale: Scale;
   readonly digits?: number;
@@ -99,42 +100,95 @@ interface Row {
   readonly perLap?: 'highest' | 'average';
 }
 
-const ENGINE: readonly Row[] = [
-  { channel: 'engineTempCelsius', name: 'Water', unit: '\u00b0C', scale: { least: 20 } },
-  { channel: 'engineOilTempCelsius', name: 'Oil', unit: '\u00b0C', scale: { least: 20 } },
+export const ENGINE: readonly Row[] = [
   {
-    channel: 'engineOilPressureKpa',
+    id: 'water',
+    name: 'Water',
+    about: 'The temperature of the cooling water.',
+    channel: 'engineTempCelsius',
+    unit: '\u00b0C',
+    scale: { least: 20 },
+  },
+  {
+    id: 'oil',
+    name: 'Oil',
+    about: 'The temperature of the oil.',
+    channel: 'engineOilTempCelsius',
+    unit: '\u00b0C',
+    scale: { least: 20 },
+  },
+  {
+    id: 'oil-pressure',
     name: 'Oil pressure',
+    about: 'The number is now, and the line is the average of each lap.',
+    channel: 'engineOilPressureKpa',
     unit: 'kPa',
     scale: { least: 100 },
     perLap: 'average',
   },
-  { channel: 'fuelPressureKpa', name: 'Fuel pressure', unit: 'kPa', scale: { least: 20 } },
   {
-    channel: 'turboPressureBar',
+    id: 'fuel-pressure',
+    name: 'Fuel pressure',
+    about: 'It falls when the tank is almost empty.',
+    channel: 'fuelPressureKpa',
+    unit: 'kPa',
+    scale: { least: 20 },
+  },
+  {
+    id: 'turbo',
     name: 'Turbo',
+    about: 'The number is now, and the line is the highest of each lap.',
+    channel: 'turboPressureBar',
     unit: 'bar',
     scale: { least: 0.5 },
     digits: 1,
     perLap: 'highest',
   },
-  { channel: 'batteryStateOfChargePercent', name: 'Battery', unit: '%', scale: { least: 20 } },
-  { channel: 'virtualEnergyLeftMj', name: 'Virtual energy', unit: 'MJ', scale: { least: 50 } },
+  {
+    id: 'battery',
+    name: 'Battery',
+    about: 'How much is in it.',
+    channel: 'batteryStateOfChargePercent',
+    unit: '%',
+    scale: { least: 20 },
+  },
+  {
+    id: 'virtual-energy',
+    name: 'Virtual energy',
+    about: 'What is left of what the rules allow for the stint.',
+    channel: 'virtualEnergyLeftMj',
+    unit: 'MJ',
+    scale: { least: 50 },
+  },
 ];
 
+/** Those of the rows that this car has never reported. */
+export function absentIn(
+  samples: CarSamples,
+  rows: readonly { readonly id: string; readonly channel: CarChannel }[],
+): ReadonlyMap<string, string> {
+  return new Map(
+    rows
+      .filter(({ channel }) => !isKnown(samples, channel))
+      .map(({ id }) => [id, samples.count === 0 ? 'No telemetry yet' : 'Not reported by this car']),
+  );
+}
+
 /** The measurements of the engine that the car has ever reported. */
-export function Engine() {
+export function Engine({ show }: ChartProps) {
   const { samples, now, lap, onLap } = useCarView();
   const shown = useMemo(
     () =>
-      ENGINE.filter(({ channel }) => isKnown(samples, channel)).map((row) => ({
-        ...row,
-        drawing: {
-          ...trendOf(samples, row.channel, row.scale, row.perLap, lap !== undefined),
-          ...(lap !== undefined && { chosen: lap }),
-        },
-      })),
-    [samples, lap],
+      pick(ENGINE, show)
+        .filter(({ channel }) => isKnown(samples, channel))
+        .map((row) => ({
+          ...row,
+          drawing: {
+            ...trendOf(samples, row.channel, row.scale, row.perLap, lap !== undefined),
+            ...(lap !== undefined && { chosen: lap }),
+          },
+        })),
+    [samples, lap, show],
   );
   if (shown.length === 0) {
     return <Missing name="Engine" />;
@@ -166,37 +220,83 @@ export function Engine() {
 const offOr = (value: number) => (value === 0 ? 'Off' : value.toFixed(0));
 const count = (value: number) => value.toFixed(0);
 
-interface State {
+interface State extends ChartPart {
   readonly channel: CarChannel;
-  readonly name: string;
   readonly format: (value: number) => string;
   /** The most there can be of it. */
   readonly of?: CarChannel;
 }
 
 /** What the driver can change on the way. */
-const SETTINGS: readonly State[] = [
-  { channel: 'absSetting', name: 'ABS', format: offOr },
-  { channel: 'tractionControlSetting', name: 'Traction control', format: offOr },
+export const SETTINGS: readonly State[] = [
+  {
+    id: 'abs',
+    name: 'ABS',
+    about: 'The step it is on.',
+    channel: 'absSetting',
+    format: offOr,
+  },
+  {
+    id: 'traction-control',
+    name: 'Traction control',
+    about: 'The step it is on.',
+    channel: 'tractionControlSetting',
+    format: offOr,
+  },
   // The simulator says how much of it is at the rear. Everybody speaks about the front.
   {
-    channel: 'brakeBias',
+    id: 'brake-balance',
     name: 'Brakes, front',
+    about: 'How much of the braking the front wheels do.',
+    channel: 'brakeBias',
     format: (rear) => `${((1 - rear) * 100).toFixed(1)} %`,
   },
-  { channel: 'engineMapSetting', name: 'Engine map', format: count },
-  { channel: 'engineBrakeSetting', name: 'Engine braking', format: count },
-  { channel: 'pushToPassAmountLeft', name: 'Push to pass left', format: count },
-  { channel: 'drsActivationsLeft', name: 'DRS left', format: count },
+  {
+    id: 'engine-map',
+    name: 'Engine map',
+    about: 'The setting of the engine.',
+    channel: 'engineMapSetting',
+    format: count,
+  },
+  {
+    id: 'engine-braking',
+    name: 'Engine braking',
+    about: 'How much the engine brakes when the throttle is let go.',
+    channel: 'engineBrakeSetting',
+    format: count,
+  },
+  {
+    id: 'push-to-pass',
+    name: 'Push to pass left',
+    about: 'How many times it can still be used.',
+    channel: 'pushToPassAmountLeft',
+    format: count,
+  },
+  {
+    id: 'drs',
+    name: 'DRS left',
+    about: 'How many times it can still be used.',
+    channel: 'drsActivationsLeft',
+    format: count,
+  },
 ];
 
-const CONDITION: readonly State[] = [
-  ...DAMAGE_PARTS.map(({ key, label }) => ({
-    channel: key,
+export const CONDITION: readonly State[] = [
+  ...DAMAGE_PARTS.map(({ key, id, label }) => ({
+    id,
     name: label,
+    about: 'How much is left of it.',
+    channel: key,
     format: (left: number) => `${Math.round((toCondition(left) ?? 0) * 100)} %`,
   })),
-  { channel: 'incidentPoints', name: 'Incidents', format: count, of: 'maxIncidentPoints' },
+  {
+    id: 'incidents',
+    name: 'Incidents',
+    about: 'The points so far, and the most there can be.',
+    channel: 'incidentPoints',
+    format: count,
+    of: 'maxIncidentPoints',
+  },
 ];
 
 /** What seldom changes: how it is, and how it was before the last change. */
@@ -235,5 +335,19 @@ function States({ name, states }: { name: string; states: readonly State[] }) {
   );
 }
 
-export const Settings = () => <States name="Settings" states={SETTINGS} />;
-export const Condition = () => <States name="Condition" states={CONDITION} />;
+export const Settings = ({ show }: ChartProps) => (
+  <States name="Settings" states={pick(SETTINGS, show)} />
+);
+export const Condition = ({ show }: ChartProps) => (
+  <States name="Condition" states={pick(CONDITION, show)} />
+);
+
+/** The least room for these: a heading, and a line for each. */
+export const leastEngine = (show: readonly string[]): Size => ({
+  width: 220,
+  height: 44 + 18 * show.length,
+});
+export const leastStates = (show: readonly string[]): Size => ({
+  width: 190,
+  height: 42 + 15 * show.length,
+});

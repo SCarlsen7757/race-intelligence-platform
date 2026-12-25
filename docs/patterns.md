@@ -350,7 +350,12 @@ colours. The same scale serves drawing and the pointer.
 
 ### Charts are entries in a list
 An entry has a name, a subject, a size, a component and what the guide says. The layout and the guide are made
-from the list, so a new chart is a new entry. A chart takes no props and reads its screen's context.
+from the list, so a new chart is a new entry. A chart reads its screen's context.
+
+What can be shown and hidden in it is its `parts`, declared once with an id, a name and what each means. The list
+in Edit, the chart and the guide all read those. The only prop of a chart is `show`: the ids to draw, in order. The
+layout has already put them right, so a chart draws them and does not check. Columns have a class each, because
+their number changes.
 - **Example:** `web/packages/shared/src/race/charts.tsx`
 
 ### Calculations are functions, with the test beside them

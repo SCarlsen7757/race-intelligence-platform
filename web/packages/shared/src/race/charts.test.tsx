@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Chart } from '../layout/catalogue';
+import { chartsFor, type Chart } from '../layout/catalogue';
 import type { LiveConnection } from '../live/connection';
 import type { TowerRow } from '../live/contracts';
 import { LiveStore } from '../live/store';
@@ -8,10 +8,13 @@ import { LiveContext } from '../live/useLive';
 import { SimContext } from '../sim/sim';
 import { simulateRace } from '../testing/simulatedRace';
 import { testSim } from '../testing/testSim';
-import { RACE_CHARTS } from './charts';
+import { liveCharts } from './charts';
 import { RaceSessionProvider } from './RaceSessionProvider';
 import { RaceTracker, type RaceState } from './RaceTracker';
 import { useRaceSession, type RaceSession } from './session';
+
+/** Without anything of a simulator. */
+const RACE_CHARTS = liveCharts(testSim());
 
 const CARS = ['Ada Ash', 'Ben Blue', 'Cleo Cole'].map((key, i) => ({
   key,
@@ -34,10 +37,9 @@ const connection = {
   unsubscribeLapHistory: () => undefined,
 } as unknown as LiveConnection;
 
-function Alone({ chart }: { chart: Chart<RaceSession> }) {
-  const session = useRaceSession();
-  const reason = chart.missing?.(session) ?? null;
-  return reason === null ? <chart.Component /> : <p>{reason}</p>;
+function Alone({ chart, chosen }: { chart: Chart<RaceSession>; chosen?: readonly string[] }) {
+  const { missing, usual, Component } = chartsFor([chart], useRaceSession()).get(chart.id)!;
+  return missing === null ? <Component show={chosen ?? usual} /> : <p>{missing}</p>;
 }
 
 function show(
@@ -49,6 +51,7 @@ function show(
     stale = false,
     flags = [],
     row = {},
+    chosen,
   }: {
     isRace?: boolean;
     telemetry?: boolean;
@@ -56,6 +59,7 @@ function show(
     stale?: boolean;
     flags?: RaceState['flags'];
     row?: Partial<TowerRow>;
+    chosen?: readonly string[];
   } = {},
 ) {
   const { container } = render(
@@ -72,7 +76,7 @@ function show(
           stale={stale}
           select={() => undefined}
         >
-          <Alone chart={chart} />
+          <Alone chart={chart} {...(chosen && { chosen })} />
         </RaceSessionProvider>
       </LiveContext>
     </SimContext>,
@@ -107,12 +111,33 @@ describe.each(RACE_CHARTS)(
     ])('can be shown %s', (_name, session) => {
       expect(() => show(chart, session)).not.toThrow();
     });
+
+    it('can be shown with any one of its parts', () => {
+      for (const { id } of chart.parts ?? []) {
+        for (const isRace of [true, false]) {
+          expect(() => show(chart, { isRace, chosen: [id] })).not.toThrow();
+          cleanup();
+        }
+      }
+    });
   },
 );
 
 describe('the charts', () => {
   it('have an id each', () => {
     expect(new Set(RACE_CHARTS.map(({ id }) => id)).size).toBe(RACE_CHARTS.length);
+  });
+
+  it('have parts with an id each', () => {
+    for (const { parts = [], usual } of RACE_CHARTS) {
+      const ids = parts.map(({ id }) => id);
+      expect(new Set(ids).size).toBe(ids.length);
+      for (const isRace of [true, false]) {
+        expect(ids).toEqual(
+          expect.arrayContaining([...(usual?.({ isRace } as RaceSession) ?? [])]),
+        );
+      }
+    }
   });
 
   it('say why there is nothing to show', () => {
@@ -132,6 +157,23 @@ describe('the timing', () => {
     );
 
   afterEach(cleanup);
+
+  it('has the columns that were chosen, in that order, as far as the session has them', () => {
+    const heads = (session: Parameters<typeof show>[1]) => {
+      timing(session);
+      const names = screen.getAllByRole('columnheader').map(({ textContent }) => textContent);
+      const cells = screen.getAllByRole('row')[1]!.children.length;
+      cleanup();
+      expect(cells).toBe(names.length);
+      return names.join(' ');
+    };
+
+    expect(heads({})).toBe('Pos Driver Leader Interval Stops Last Best');
+    expect(heads({ isRace: false })).toBe('Pos Driver Behind Laps S1 S2 S3 Last Best');
+    const chosen = ['best', 'driver', 'sectors', 'interval'];
+    expect(heads({ chosen })).toBe('Best Driver S1 S2 S3 Interval');
+    expect(heads({ chosen, isRace: false })).toBe('Best Driver S1 S2 S3');
+  });
 
   it('marks who is not a player', () => {
     expect(timing()).not.toContain('AI');
@@ -165,6 +207,34 @@ describe('the timing', () => {
     expect(stops({ pitStopCount: 2, pitStopStatus: -1 })).toBe('2');
     expect(stops({ pitStopCount: 1, pitStopStatus: 2 })).toBe('1, done');
     expect(timing({ isRace: false })).not.toContain('Stops');
+  });
+});
+
+describe('the key figures', () => {
+  const figures = (session: Parameters<typeof show>[1]) => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    show(
+      RACE_CHARTS.find(({ id }) => id === 'figures')!,
+      session,
+    );
+    const names = screen.queryAllByRole('term').map(({ textContent }) => textContent);
+    const { textContent } = document.body;
+    cleanup();
+    vi.unstubAllGlobals();
+    return names.length > 0 ? names : textContent;
+  };
+
+  it('are about the race or the laps, unless somebody chose others', () => {
+    expect(figures({})).toEqual(['Position', 'Car ahead', 'Car behind', 'Laps left']);
+    expect(figures({ isRace: false })).toEqual(['Position', 'Best lap', 'Last lap']);
+    expect(figures({ chosen: ['last-lap', 'position'] })).toEqual(['Last lap', 'Position']);
+    expect(figures({ chosen: ['ahead'], isRace: false })).toBe('Only in a race');
   });
 });
 

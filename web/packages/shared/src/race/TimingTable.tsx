@@ -1,11 +1,13 @@
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { formatFinishStatus, formatLapTime, formatSector, NOT_REPORTED } from '../format/format';
 import { BEST_TOLERANCE_MS, SECTOR_COUNT, toPerSector } from '../format/sectors';
+import type { ChartProps } from '../layout/catalogue';
+import { pick, widthOf, type ChartPart } from '../layout/parts';
 import type { TowerRow } from '../live/contracts';
 import { ClassMark } from './ClassMark';
 import { ComputerMark } from './ComputerMark';
 import { fastestSectors } from './RaceBook';
-import { useRaceSession } from './session';
+import { useRaceSession, type RaceSession } from './session';
 import { hasServed, type Standing } from './standings';
 
 /** Scrolls the pane that a row is in and never the page, which has other things to look at. */
@@ -31,13 +33,247 @@ function keepInView(row: HTMLElement) {
 
 const seconds = (value: number | null) => (value === null ? NOT_REPORTED : value.toFixed(1));
 
-/** The whole field. A race is about the gaps, and everything else is about the best lap. */
-export function TimingTable() {
+/** What the cells need to know besides their own car. */
+interface Field {
+  readonly isRace: boolean;
+  readonly classes: ReadonlyMap<string, number>;
+  readonly selected: string;
+  /** The best lap of anybody. */
+  readonly best: number;
+  readonly bestSectors: readonly (number | null)[];
+}
+
+interface Column extends ChartPart {
+  /** The heading and the cells. Each can be more than one. */
+  readonly head: (field: Field) => ReactNode;
+  readonly cell: (standing: Standing, field: Field) => ReactNode;
+}
+
+const isBestLap = ({ bestLapMs }: TowerRow, { best }: Field) =>
+  bestLapMs != null && bestLapMs <= best + BEST_TOLERANCE_MS;
+
+const COLUMNS: readonly Column[] = [
+  {
+    id: 'position',
+    name: 'Position',
+    about: 'The place of the car.',
+    width: 40,
+    head: () => <th scope="col">Pos</th>,
+    cell: ({ row }) => <td>{row.position ?? NOT_REPORTED}</td>,
+  },
+  {
+    id: 'class',
+    name: 'Class',
+    about: 'Its mark, and the place in it. Not there when all cars are in the same one.',
+    width: 50,
+    head: () => (
+      <th scope="col" className="timing__text">
+        Class
+      </th>
+    ),
+    cell: ({ row }, { classes }) => {
+      const index = classes.get(row.simCarClassId ?? '');
+      return (
+        <td className="timing__text timing__class">
+          {index !== undefined && <ClassMark index={index} />} {row.positionInClass}
+        </td>
+      );
+    },
+  },
+  {
+    id: 'number',
+    name: 'Car number',
+    about: 'The number on the car, when the game gives one.',
+    width: 44,
+    head: () => (
+      <th scope="col" className="timing__number">
+        Car
+      </th>
+    ),
+    cell: ({ row }) => <td className="timing__number">{row.carNumber}</td>,
+  },
+  {
+    id: 'driver',
+    name: 'Driver',
+    about: 'The name. In bold, the driver sends telemetry.',
+    always: true,
+    width: 110,
+    head: () => (
+      <th scope="col" className="timing__text timing__driver">
+        Driver
+      </th>
+    ),
+    cell: ({ row }, { selected }) => (
+      <th scope="row" className="timing__text timing__driver">
+        <div className="timing__name">
+          <button type="button" aria-pressed={row.driverKey === selected}>
+            {row.tier === 'Self' ? <b>{row.displayName}</b> : row.displayName}
+            {row.tier === 'Self' && <span className="visually-hidden">, with telemetry</span>}
+          </button>
+          {row.isComputer && <ComputerMark />}
+        </div>
+      </th>
+    ),
+  },
+  {
+    id: 'gap',
+    name: 'Behind the leader',
+    about:
+      'In a race, the seconds since the leader was where the car is now, or the whole laps it is behind. Otherwise how far its best lap is from the best of all.',
+    width: 56,
+    head: ({ isRace }) => <th scope="col">{isRace ? 'Leader' : 'Behind'}</th>,
+    cell: ({ row, car, toLeader, lapsDown, interval }, field) =>
+      !field.isRace ? (
+        <td>
+          {row.bestLapMs == null || isBestLap(row, field)
+            ? ''
+            : ((row.bestLapMs - field.best) / 1000).toFixed(3)}
+        </td>
+      ) : (
+        <td>
+          {car === null
+            ? formatFinishStatus(row.finishStatus)
+            : interval === null && toLeader === 0
+              ? ''
+              : lapsDown > 0
+                ? `${lapsDown} ${lapsDown === 1 ? 'lap' : 'laps'}`
+                : seconds(toLeader)}
+        </td>
+      ),
+  },
+  {
+    id: 'interval',
+    name: 'Interval',
+    about: 'The seconds to the car in front. The simulator reports it.',
+    width: 62,
+    head: () => <th scope="col">Interval</th>,
+    cell: ({ row, car, toLeader, interval }) => (
+      <td>
+        {car === null
+          ? ''
+          : row.inPitLane === true
+            ? 'Pit'
+            : interval === null && toLeader === 0
+              ? ''
+              : seconds(interval)}
+      </td>
+    ),
+  },
+  {
+    id: 'laps',
+    name: 'Laps',
+    about: 'How many the car has done, or that it is in the pits. In a race, only when chosen.',
+    width: 46,
+    head: () => <th scope="col">Laps</th>,
+    cell: ({ row }) => <td>{row.inPitLane === true ? 'Pit' : row.completedLaps}</td>,
+  },
+  {
+    id: 'sectors',
+    name: 'Sectors',
+    about:
+      'Of the lap being driven, and of the last lap until the first sector is there. In a race, only when chosen.',
+    width: 156,
+    head: ({ bestSectors }) =>
+      bestSectors.map((_, i) => (
+        <th key={i} scope="col" className="timing__more">
+          {`S${i + 1}`}
+        </th>
+      )),
+    cell: ({ row }, { bestSectors }) => <Sectors row={row} best={bestSectors} />,
+  },
+  {
+    id: 'stops',
+    name: 'Stops',
+    about: 'How many. Done means that the stop everybody has to make is made.',
+    width: 60,
+    head: () => (
+      <th scope="col" className="timing__more">
+        Stops
+      </th>
+    ),
+    cell: ({ row }) => <td className="timing__more">{stopsOf(row)}</td>,
+  },
+  {
+    id: 'last',
+    name: 'Last lap',
+    about: 'Struck through when it did not count.',
+    width: 76,
+    head: () => (
+      <th scope="col" className="timing__last">
+        Last
+      </th>
+    ),
+    cell: ({ row }) => (
+      <td className="timing__last">
+        {row.previousLapValid === false ? (
+          <s>
+            {formatLapTime(row.previousLapMs)}
+            <span className="visually-hidden"> not valid</span>
+          </s>
+        ) : (
+          formatLapTime(row.previousLapMs)
+        )}
+      </td>
+    ),
+  },
+  {
+    id: 'best',
+    name: 'Best lap',
+    about: 'The best valid one. In another colour when nobody has a better one.',
+    width: 76,
+    head: () => (
+      <th scope="col" className="timing__best">
+        Best
+      </th>
+    ),
+    cell: ({ row }, field) => (
+      <td className={isBestLap(row, field) ? 'timing__best best' : 'timing__best'}>
+        {formatLapTime(row.bestLapMs)}
+      </td>
+    ),
+  },
+];
+
+export const TIMING_PARTS: readonly ChartPart[] = COLUMNS;
+
+/** A race is about the gaps, and everything else is about the best lap. */
+export const usualColumns = ({ isRace }: RaceSession): readonly string[] =>
+  COLUMNS.map(({ id }) => id).filter((id) => !isRace || (id !== 'laps' && id !== 'sectors'));
+
+export function useAbsentColumns(): ReadonlyMap<string, string> {
+  const { isRace, classes, standings } = useRaceSession();
+  const absent = new Map<string, string>();
+  if (classes.size === 0) {
+    absent.set('class', 'All cars are in the same one');
+  }
+  if (!isNumbered(standings)) {
+    absent.set('number', 'Not reported');
+  }
+  if (!isRace) {
+    absent.set('interval', 'Only in a race');
+    absent.set('stops', 'Only in a race');
+  }
+
+  return absent;
+}
+
+const isNumbered = (standings: readonly Standing[]) =>
+  standings.some(({ row }) => row.carNumber != null);
+
+/** The whole field. */
+export function TimingTable({ show }: ChartProps) {
   const { race, standings, classes, selected, select, isRace, stop } = useRaceSession();
   // The cars that the driver would come out between.
   const near = [stop.rejoin?.ahead, stop.rejoin?.behind].map((next) => next?.car.row.driverKey);
-  const best = Math.min(...standings.map(({ row }) => row.bestLapMs ?? Infinity));
-  const bestSectors = isRace ? null : fastestSectors(race.story);
+  const field = {
+    isRace,
+    classes,
+    selected,
+    best: Math.min(...standings.map(({ row }) => row.bestLapMs ?? Infinity)),
+    bestSectors: fastestSectors(race.story),
+  };
+  const absent = useAbsentColumns();
+  const columns = pick(COLUMNS, show).filter(({ id }) => !absent.has(id));
   const chosen = standings.findIndex(({ row }) => row.driverKey === selected);
   const table = useRef<HTMLTableElement>(null);
   useEffect(() => {
@@ -46,47 +282,24 @@ export function TimingTable() {
       keepInView(row);
     }
   }, [chosen]);
-  const numbered = standings.some(({ row }) => row.carNumber != null);
 
   return (
-    <table ref={table} className="timing fits" data-race={isRace}>
+    <table
+      ref={table}
+      className="timing fits"
+      data-race={isRace}
+      style={{ '--chosen-wide': widthOf(columns, show) } as CSSProperties}
+    >
       <thead>
         <tr>
-          <th scope="col">Pos</th>
-          {classes.size > 0 && (
-            <th scope="col" className="timing__text">
-              Class
-            </th>
-          )}
-          {numbered && (
-            <th scope="col" className="timing__number">
-              Car
-            </th>
-          )}
-          <th scope="col" className="timing__text timing__driver">
-            Driver
-          </th>
-          <th scope="col">{isRace ? 'Leader' : 'Behind'}</th>
-          <th scope="col">{isRace ? 'Interval' : 'Laps'}</th>
-          {bestSectors?.map((_, i) => (
-            <th key={i} scope="col" className="timing__more">
-              {`S${i + 1}`}
-            </th>
+          {columns.map(({ id, head }) => (
+            <Fragment key={id}>{head(field)}</Fragment>
           ))}
-          {isRace && (
-            <th scope="col" className="timing__more">
-              Stops
-            </th>
-          )}
-          <th scope="col">Last</th>
-          <th scope="col">Best</th>
         </tr>
       </thead>
       <tbody>
         {standings.map((standing) => {
           const { row } = standing;
-          const index = classes.get(row.simCarClassId ?? '');
-          const isBest = row.bestLapMs != null && row.bestLapMs <= best + BEST_TOLERANCE_MS;
 
           return (
             <tr
@@ -96,49 +309,9 @@ export function TimingTable() {
               data-out={standing.car === null}
               onClick={() => select(row.driverKey)}
             >
-              <td>{row.position ?? NOT_REPORTED}</td>
-              {classes.size > 0 && (
-                <td className="timing__text timing__class">
-                  {index !== undefined && <ClassMark index={index} />} {row.positionInClass}
-                </td>
-              )}
-              {numbered && <td className="timing__number">{row.carNumber}</td>}
-              <th scope="row" className="timing__text timing__driver">
-                <div className="timing__name">
-                  <button type="button" aria-pressed={row.driverKey === selected}>
-                    {row.tier === 'Self' ? <b>{row.displayName}</b> : row.displayName}
-                    {row.tier === 'Self' && (
-                      <span className="visually-hidden">, with telemetry</span>
-                    )}
-                  </button>
-                  {row.isComputer && <ComputerMark />}
-                </div>
-              </th>
-              {isRace ? (
-                <Gaps {...standing} />
-              ) : (
-                <>
-                  <td>
-                    {row.bestLapMs == null || isBest
-                      ? ''
-                      : ((row.bestLapMs - best) / 1000).toFixed(3)}
-                  </td>
-                  <td>{row.inPitLane === true ? 'Pit' : row.completedLaps}</td>
-                </>
-              )}
-              {bestSectors !== null && <Sectors row={row} best={bestSectors} />}
-              {isRace && <td className="timing__more">{stopsOf(row)}</td>}
-              <td>
-                {row.previousLapValid === false ? (
-                  <s>
-                    {formatLapTime(row.previousLapMs)}
-                    <span className="visually-hidden"> not valid</span>
-                  </s>
-                ) : (
-                  formatLapTime(row.previousLapMs)
-                )}
-              </td>
-              <td className={isBest ? 'best' : undefined}>{formatLapTime(row.bestLapMs)}</td>
+              {columns.map(({ id, cell }) => (
+                <Fragment key={id}>{cell(standing, field)}</Fragment>
+              ))}
             </tr>
           );
         })}
@@ -170,31 +343,4 @@ function Sectors({ row, best }: { row: TowerRow; best: readonly (number | null)[
       </td>
     );
   });
-}
-
-function Gaps({ row, car, toLeader, lapsDown, interval }: Standing) {
-  const finish = formatFinishStatus(row.finishStatus);
-
-  return (
-    <>
-      <td>
-        {car === null
-          ? finish
-          : interval === null && toLeader === 0
-            ? ''
-            : lapsDown > 0
-              ? `${lapsDown} ${lapsDown === 1 ? 'lap' : 'laps'}`
-              : seconds(toLeader)}
-      </td>
-      <td>
-        {car === null
-          ? ''
-          : row.inPitLane === true
-            ? 'Pit'
-            : interval === null && toLeader === 0
-              ? ''
-              : seconds(interval)}
-      </td>
-    </>
-  );
 }

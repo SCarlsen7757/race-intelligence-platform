@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import type { ChartProps } from '../layout/catalogue';
 import { useSim } from '../sim/sim';
 import { NOT_REPORTED } from '../format/format';
 import { placesOf } from './RaceBook';
@@ -7,7 +8,7 @@ import { useRaceSession } from './session';
 const NOBODY: readonly never[] = [];
 
 /** What has happened in the race, newest first. */
-export function Happenings() {
+export function Happenings({ show }: ChartProps) {
   const { race, selected, telemetry } = useRaceSession();
   const { useHappenings } = useSim().race;
   const own = useHappenings(selected);
@@ -20,8 +21,10 @@ export function Happenings() {
         ),
         ...placesOf(selected, story.laps.get(selected) ?? NOBODY),
         ...(telemetry ? own : NOBODY),
-      ].sort((a, b) => b.at - a.at),
-    [story, selected, own, telemetry],
+      ]
+        .filter(({ kind }) => show.includes(kind))
+        .sort((a, b) => b.at - a.at),
+    [story, selected, own, telemetry, show],
   );
   if (list.length === 0) {
     return <p className="race__state">Nothing yet</p>;
@@ -32,7 +35,9 @@ export function Happenings() {
     <table className="happenings fits">
       <thead>
         <tr>
-          <th scope="col">Lap</th>
+          <th scope="col" className="happenings__lap">
+            Lap
+          </th>
           <th scope="col">Driver</th>
           <th scope="col">What happened</th>
         </tr>
@@ -40,7 +45,7 @@ export function Happenings() {
       <tbody>
         {list.map(({ at, lap, driverKey, what }) => (
           <tr key={`${at} ${driverKey} ${what}`}>
-            <td>{lap ?? NOT_REPORTED}</td>
+            <td className="happenings__lap">{lap ?? NOT_REPORTED}</td>
             <td>
               {driverKey === null ? (
                 ''
@@ -50,7 +55,7 @@ export function Happenings() {
                 names.get(driverKey)
               )}
             </td>
-            <td>{what}</td>
+            <td className="happenings__what">{what}</td>
           </tr>
         ))}
       </tbody>

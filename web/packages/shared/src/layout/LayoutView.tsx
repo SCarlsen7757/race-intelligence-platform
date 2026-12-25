@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ShownCharts } from './catalogue';
-import { chartsOf } from './pane';
+import { chartsOf, type ChartPane } from './pane';
 import { ChartBody, Panes } from './Panes';
 import type { Layout } from './useLayout';
 
@@ -32,14 +32,14 @@ export function LayoutView({
 function Stack({ layout: { tab }, charts }: { layout: Layout; charts: ShownCharts }) {
   const phone = tab.pane === tab.ready?.pane ? tab.ready?.phone : undefined;
   const [open, setOpen] = useState(0);
-  const always = phone?.always ?? chartsOf(tab.pane).map(({ chart }) => chart);
-  const list = (ids: readonly string[]) =>
-    ids.map((id, i) => <ChartBody key={i} chart={id} charts={charts} />);
+  const list = (panes: readonly ChartPane[]) =>
+    panes.map((pane, i) => <ChartBody key={i} pane={pane} charts={charts} />);
+  const as = (chart: string) => ({ chart });
 
   return (
     <>
       {tab.pane === null && <p className="pane__missing">There are no charts in this tab.</p>}
-      {list(always)}
+      {list(phone?.always.map(as) ?? chartsOf(tab.pane))}
       {phone !== undefined && (
         <>
           <div className="layout__switch">
@@ -55,7 +55,7 @@ function Stack({ layout: { tab }, charts }: { layout: Layout; charts: ShownChart
               </button>
             ))}
           </div>
-          {list(phone.tabs[open]!.charts)}
+          {list(phone.tabs[open]!.charts.map(as))}
         </>
       )}
     </>

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import type { ChartProps } from '../layout/catalogue';
+import type { ChartPart } from '../layout/parts';
 import { ClassShape, classColour } from './ClassMark';
 import {
   labelAt,
@@ -49,16 +51,30 @@ function flagTexts(flags: readonly SectorFlag[]) {
   });
 }
 
+const part = (id: string, name: string, about: string): ChartPart => ({
+  id,
+  name,
+  about,
+  fixed: true,
+});
+
+export const CIRCLE_PARTS: readonly ChartPart[] = [
+  { ...part('circle', 'Circle', 'The field round the lap.'), always: true },
+  part('seconds', 'Seconds on the labels', 'How far each car is behind the driver on the track.'),
+  part('stop-loss', 'Lost in a stop', 'What a stop costs, as measured or as typed in.'),
+  part('list', 'List below', 'Who the driver comes out between, and what would change it.'),
+];
+
 /** The field round the lap, and where the driver would be in it after a stop. */
-export function CircleOfDoom() {
+export function CircleOfDoom({ show }: ChartProps) {
   const { race, stop } = useRaceSession();
   const unplaced = race.cars.filter((car) => car.share === null);
 
   return (
     <div className="doom">
-      {stop.possible && <StopLoss {...stop} />}
-      <Circle />
-      {stop.rejoin !== null && <RejoinList rejoin={stop.rejoin} />}
+      {show.includes('stop-loss') && stop.possible && <StopLoss {...stop} />}
+      <Circle seconds={show.includes('seconds')} />
+      {show.includes('list') && stop.rejoin !== null && <RejoinList rejoin={stop.rejoin} />}
       {unplaced.length > 0 && (
         <p className="race__state">
           No position: {unplaced.map((car) => car.row.displayName).join(', ')}
@@ -116,7 +132,7 @@ const NEXT: Readonly<Record<string, 1 | -1>> = {
   ArrowUp: -1,
 };
 
-function Circle() {
+function Circle({ seconds }: { seconds: boolean }) {
   const { race, selected, select, names, classes, stop, stale } = useRaceSession();
   const { cars, byTime } = race;
   const { rejoin, lossSeconds } = stop;
@@ -305,7 +321,7 @@ function Circle() {
         const [x, y] = labels.get(car)!;
         const isDriver = car === driver;
         const index = classOf(car);
-        const behind = driver === null || small ? null : secondsBehind(car, driver);
+        const behind = driver === null || small || !seconds ? null : secondsBehind(car, driver);
         const down =
           driver?.laps == null || car.laps === null ? 0 : Math.floor(driver.laps - car.laps);
 

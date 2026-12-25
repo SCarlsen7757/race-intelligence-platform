@@ -15,7 +15,10 @@ export function useFit<T extends HTMLElement>() {
       do {
         box.style.setProperty('--fit', String(size));
         size -= STEP;
-      } while (size >= SMALLEST && box.scrollHeight > box.clientHeight);
+      } while (
+        size >= SMALLEST &&
+        (box.scrollHeight > box.clientHeight || box.scrollWidth > box.clientWidth)
+      );
     };
 
     const resized = new ResizeObserver(fit);
