@@ -20,9 +20,9 @@ public sealed record SessionEntry
     [Key(0)]
     public required int EntryNumber { get; init; }
 
-    /// <summary>The name in this session. Drivers can change it.</summary>
+    /// <summary>From a collector the name in this session, and of what is stored the driver's newest name.</summary>
     [Key(1)]
-    public required string DisplayName { get; init; }
+    public string DisplayName { get; init; } = string.Empty;
 
     [Key(2)]
     public int? CarNumber { get; init; }
@@ -90,7 +90,7 @@ public sealed record SessionEntry
 
     /// <summary>Our id of the driver, in every session. Only known of what is stored.</summary>
     [IgnoreMember]
-    public Guid? DriverId { get; init; }
+    public Guid DriverId { get; init; }
 }
 
 /// <summary>One completed lap of any car. What was not seen of it is null.</summary>

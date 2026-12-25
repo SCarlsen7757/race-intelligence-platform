@@ -27,6 +27,8 @@ function car(
   return {
     entryNumber,
     recordingIds: [],
+    driverId: `id ${entryNumber}`,
+    isComputer: false,
     displayName: `Driver ${'ABCDEFGH'[entryNumber]}`,
     finishStatus: 1,
     position: entryNumber,
@@ -147,7 +149,7 @@ describe('a driver', () => {
   it('is there with only lap times when the timing was not saved', () => {
     const [report] = raceReport(
       [
-        ownTiming({ entryNumber: 0, recordingIds: ['mine'], displayName: 'Me' }, [
+        ownTiming({ entryNumber: 0, recordingIds: ['mine'], driverId: 'me', displayName: 'Me' }, [
           { lapNumber: 1, isValid: false },
           { lapNumber: 2, lapTimeMs: 90, isValid: true },
         ]),

@@ -50,6 +50,7 @@ const recording = (overrides: Overrides<StoredRecording> = {}) =>
     entryNumber: 0,
     startedAtUtc: '2026-08-24T12:00:00Z',
     carName: 'Test GT3 Car',
+    driverId: 'ayrton',
     driverName: 'Ayrton',
     driverMismatch: false,
     lapCount: 12,
@@ -186,12 +187,6 @@ describe('StoredSessions', () => {
     expect((await screen.findByRole('link')).getAttribute('href')).toBe(
       '/sessions/11111111-1111-1111-1111-111111111111',
     );
-  });
-
-  it('says so when the name of a driver is not known', async () => {
-    await renderSessions(session({ driverName: undefined }));
-
-    expect(await screen.findByText('Unknown driver')).toBeDefined();
   });
 
   it('survives a session whose track never resolved', async () => {

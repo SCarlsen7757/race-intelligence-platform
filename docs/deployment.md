@@ -150,6 +150,8 @@ Sessions that are already stored stay apart, also when two of them were the same
 compare.
 
 A database from after that converts by itself when the new version starts. Make a backup first with the `pg_dump` line above.
+`raceroom-migrate` stops and changes nothing when there are cars whose driver has no RaceRoom id, and says how many. It
+can't know whether a player or the computer drove them, so those have to be removed first.
 
 ### Turn on replays
 

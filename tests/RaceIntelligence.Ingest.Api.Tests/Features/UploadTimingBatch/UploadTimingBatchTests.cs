@@ -66,7 +66,7 @@ public sealed class UploadTimingBatchTests(AspireAppFixture fixture)
         (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM timing_cars WHERE recording_id = @id", ("id", session)))
             .ShouldBe(4);
         (await IngestTestRequests.CountAsync(db,
-            "SELECT count(*) FROM session_entries WHERE session_id = @id AND entry_number = 0 AND display_name = 'Me'", ("id", session)))
+            "SELECT count(*) FROM session_entries WHERE session_id = @id AND entry_number = 0 AND driver_id IS NOT NULL", ("id", session)))
             .ShouldBe(1);
         (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM laps WHERE session_id = @id", ("id", session))).ShouldBe(3);
         (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM pit_visits WHERE session_id = @id", ("id", session))).ShouldBe(1);

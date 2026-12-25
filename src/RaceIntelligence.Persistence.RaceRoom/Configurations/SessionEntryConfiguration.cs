@@ -15,10 +15,10 @@ public sealed class SessionEntryConfiguration : IEntityTypeConfiguration<Session
         builder.Property<Guid>(TimingRepository.SessionId).HasColumnName("session_id");
         builder.Property(t => t.EntryNumber).HasColumnName("entry_number");
         builder.Property(t => t.DriverId).HasColumnName("driver_id");
-        // Both belong to the driver.
+        // These belong to the driver.
         builder.Ignore(t => t.SimDriverId);
         builder.Ignore(t => t.IsComputer);
-        builder.Property(t => t.DisplayName).HasColumnName("display_name");
+        builder.Ignore(t => t.DisplayName);
         builder.Property(t => t.CarNumber).HasColumnName("car_number");
         builder.Property(t => t.SimCarId).HasColumnName("sim_car_id");
         builder.Property(t => t.SimCarClassId).HasColumnName("sim_car_class_id");

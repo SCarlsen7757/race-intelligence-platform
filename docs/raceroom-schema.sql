@@ -516,6 +516,19 @@ GROUP BY 1, 2;
 -- It is of use to nobody there, and everybody who can open the session could read it.
 UPDATE recordings SET details = details #- '{vehicle,userId}' WHERE details #> '{vehicle,userId}' IS NOT NULL;
 
+DO $$
+DECLARE cars bigint; races bigint;
+BEGIN
+    SELECT count(*), count(DISTINCT session_id) INTO cars, races FROM session_entries WHERE driver_id IS NULL;
+    IF cars > 0 THEN
+        RAISE EXCEPTION '% cars in % sessions have no driver with an id. Nothing was changed. Remove those cars or sessions first, or start with an empty database.', cars, races;
+    END IF;
+END $$;
+
+ALTER TABLE session_entries ALTER COLUMN driver_id SET NOT NULL;
+
+ALTER TABLE session_entries DROP COLUMN display_name;
+
 ALTER TABLE recordings DROP CONSTRAINT "FK_recordings_drivers_driver_id";
 
 DROP INDEX "IX_recordings_driver_id";

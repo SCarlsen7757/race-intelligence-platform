@@ -66,8 +66,8 @@ public static class SessionJoin
     }
 
     /// <summary>
-    /// The laps that both have of a car. Not when another car with that lap could be meant as well, because it is not known
-    /// then which of them is which.
+    /// The laps that both have of a car. Not when its driver has done that lap twice, before and after beginning again, because
+    /// it is not known then which of them is which.
     /// </summary>
     private static IEnumerable<(TimedLap Lap, TimedLap Same)> SharedLaps(IReadOnlyList<TimedCar> one, IReadOnlyList<TimedCar> other)
     {
@@ -104,33 +104,29 @@ public static class SessionJoin
         .Select(other => (Car: other, Fit: Fit(car, other)))
         .Where(match => match.Fit is not null)
         .OrderByDescending(match => match.Fit)
-        // Of a driver who has begun again, whoever came later only saw the second one.
-        .ThenBy(match => match.Car.Entry.StartedAgain != car.Entry.StartedAgain)
         .ThenBy(match => match.Car.Entry.EntryNumber)
         .FirstOrDefault().Car;
 
     /// <summary>
-    /// How sure it is that it is one of these cars. Whoever is the most sure chooses first, or somebody of whom little is
-    /// known could take their place.
+    /// How sure it is that it is one of these cars. Of a driver who has begun again, the entry that is the most sure chooses
+    /// first, or the other one could take its place.
     /// </summary>
-    public static (bool SameDriver, int Laps) Evidence(TimedCar car, IEnumerable<TimedCar> cars) => cars.Max(other => Fit(car, other)) ?? default;
+    public static (int Laps, bool SameStart) Evidence(TimedCar car, IEnumerable<TimedCar> cars) => cars.Max(other => Fit(car, other)) ?? default;
 
     /// <summary>
-    /// How well two cars fit, or null when they can't be the same. An id says more than laps, as a namesake can cross the line
-    /// just behind. But without laps, the id does not say whether it is the car from before the driver began again.
+    /// How well two cars fit, or null when they can't be the same. Without laps, whoever came after a driver began again has
+    /// only seen the second entry.
     /// </summary>
-    private static (bool SameDriver, int Laps)? Fit(TimedCar one, TimedCar other) =>
-        CanBeSame(one.Entry, other.Entry) && Agreeing(one, other) is { } laps
-            ? (one.Entry.DriverId is { } driver && driver == other.Entry.DriverId && (laps > 0 || one.Entry.StartedAgain == other.Entry.StartedAgain), laps)
-            : null;
+    private static (int Laps, bool SameStart)? Fit(TimedCar one, TimedCar other) =>
+        Agreeing(one, other) is { } laps ? (laps, one.Entry.StartedAgain == other.Entry.StartedAgain) : null;
 
     /// <summary>What two collectors know of the same car, in the same clock.</summary>
     public static SessionEntry Merge(SessionEntry stored, SessionEntry other)
     {
         if (stored.LastSeenAtUtc is null || other.LastSeenAtUtc is null)
         {
-            var (seen, unseen) = stored.LastSeenAtUtc is null ? (other, stored) : (stored, other);
-            return seen with { EntryNumber = stored.EntryNumber, DriverId = seen.DriverId ?? unseen.DriverId };
+            var seen = stored.LastSeenAtUtc is null ? other : stored;
+            return seen with { EntryNumber = stored.EntryNumber };
         }
 
         var (before, last) = other.LastSeenAtUtc < stored.LastSeenAtUtc ? (other, stored) : (stored, other);
@@ -138,7 +134,6 @@ public static class SessionJoin
         return last with
         {
             EntryNumber = stored.EntryNumber,
-            DriverId = last.DriverId ?? before.DriverId,
             Position = last.Position ?? before.Position,
             PositionInClass = last.PositionInClass ?? before.PositionInClass,
             GridPosition = first.GridPosition ?? second.GridPosition,
@@ -168,6 +163,11 @@ public static class SessionJoin
     /// <summary>How many laps ended at the same moment. Null when it can't be the same car.</summary>
     private static int? Agreeing(TimedCar one, TimedCar other)
     {
+        if (!CanBeSame(one.Entry, other.Entry))
+        {
+            return null;
+        }
+
         var laps = other.Laps.Where(lap => lap.CrossedAtUtc is not null).ToDictionary(lap => lap.LapNumber, lap => lap.CrossedAtUtc);
         var (shared, agree) = (0, 0);
         foreach (var lap in one.Laps)
@@ -190,12 +190,6 @@ public static class SessionJoin
         return last.CompletedLaps + behind < before.CompletedLaps ? null : 0;
     }
 
-    /// <summary>
-    /// Whether two collectors can mean the same car. An id says more than a name, as two people can have the same name and one
-    /// can change it. Each collector may know other ids, so without both of them the names have to do.
-    /// </summary>
-    private static bool CanBeSame(SessionEntry one, SessionEntry other) => one.SimCarId == other.SimCarId
-        && (one.DriverId is { } driver && other.DriverId is { } otherDriver
-            ? driver == otherDriver
-            : one.CarNumber == other.CarNumber && one.DisplayName.Trim() == other.DisplayName.Trim());
+    /// <summary>The same driver in another car is another entry.</summary>
+    private static bool CanBeSame(SessionEntry one, SessionEntry other) => one.DriverId == other.DriverId && one.SimCarId == other.SimCarId;
 }

@@ -58,10 +58,8 @@ public sealed class RecordingWriter(TelemetryDbContext db)
 
         var version = await _versions.ResolveOrCreateAsync(session.GameVersion, ct).ConfigureAwait(false);
 
-        Guid? driverId = string.IsNullOrWhiteSpace(session.SimDriverId)
-            ? null
-            : (await _drivers.PutAsync([new SeenDriver(session.SimDriverId, session.PlayerName ?? string.Empty, session.StartedAtUtc)], ct)
-                .ConfigureAwait(false))[session.SimDriverId];
+        var drivers = await _drivers.PutAsync(
+            [new SeenDriver(session.SimDriverId, session.PlayerName ?? string.Empty, session.StartedAtUtc)], names: [], ct).ConfigureAwait(false);
 
         var (_, layout) = await _tracks.ResolveOrCreateAsync(
             session.TrackName, session.LayoutName, session.LayoutLengthMeters ?? 0, ct).ConfigureAwait(false);
@@ -72,7 +70,7 @@ public sealed class RecordingWriter(TelemetryDbContext db)
 
         var stored = RecordingMapper.ToSession(session, layout.Id);
         setSimColumns(db.Sessions.Add(stored));
-        var entry = RecordingMapper.ToEntry(session, driverId);
+        var entry = RecordingMapper.ToEntry(session, drivers[session.SimDriverId]);
         db.Entry(entry).Property(TimingRepository.SessionId).CurrentValue = stored.Id;
         db.SessionEntries.Add(entry);
         db.RecordingEntries.Add(new RecordingEntry

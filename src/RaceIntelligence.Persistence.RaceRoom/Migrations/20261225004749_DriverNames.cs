@@ -10,7 +10,8 @@ namespace RaceIntelligence.Persistence.RaceRoom.Migrations;
 /// a change to the first, because there are recorded sessions by now that are worth keeping.
 /// </summary>
 /// <remarks>
-/// Other drivers in the sessions that are already stored have no id, so those stay known by their name in the session.
+/// It stops and changes nothing when there are cars whose driver has no id. They were stored without one before, and it
+/// can't be known afterwards whether a player or the computer drove them.
 /// </remarks>
 public partial class _20261225004749_DriverNames : Migration
 {
@@ -64,7 +65,29 @@ public partial class _20261225004749_DriverNames : Migration
 
             -- It is of use to nobody there, and everybody who can open the session could read it.
             UPDATE recordings SET details = details #- '{vehicle,userId}' WHERE details #> '{vehicle,userId}' IS NOT NULL;
+
+            DO $$
+            DECLARE cars bigint; races bigint;
+            BEGIN
+                SELECT count(*), count(DISTINCT session_id) INTO cars, races FROM session_entries WHERE driver_id IS NULL;
+                IF cars > 0 THEN
+                    RAISE EXCEPTION '% cars in % sessions have no driver with an id. Nothing was changed. Remove those cars or sessions first, or start with an empty database.', cars, races;
+                END IF;
+            END $$;
             """);
+
+        migrationBuilder.AlterColumn<Guid>(
+            name: "driver_id",
+            table: "session_entries",
+            type: "uuid",
+            nullable: false,
+            oldClrType: typeof(Guid),
+            oldType: "uuid",
+            oldNullable: true);
+
+        migrationBuilder.DropColumn(
+            name: "display_name",
+            table: "session_entries");
 
         migrationBuilder.DropForeignKey(
             name: "FK_recordings_drivers_driver_id",
@@ -90,7 +113,7 @@ public partial class _20261225004749_DriverNames : Migration
             name: "display_name",
             table: "drivers");
 
-        // Their name is on the car in the session.
+        // Nobody drove with these any more.
         migrationBuilder.Sql("DELETE FROM drivers WHERE sim_driver_id IS NULL;");
 
         migrationBuilder.AlterColumn<string>(

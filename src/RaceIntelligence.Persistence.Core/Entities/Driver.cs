@@ -3,8 +3,7 @@ namespace RaceIntelligence.Persistence.Core.Entities;
 /// <summary>Somebody who was in a session, whether they recorded it or not.</summary>
 /// <remarks>
 /// Known by the simulator's own id, because a name can change and two people can have the same one. A computer driver is
-/// one too, with an id that the connector makes. A car that was stored without an id has no driver, only a name
-/// (<see cref="RaceIntelligence.Core.Storage.SessionEntry"/>).
+/// one too, with an id that the connector makes, so every car in a session has a driver.
 /// <para>
 /// Each simulator has a database of its own, so the same person in another one is another row there. Who they are
 /// across simulators is said by a person, in the identity registry (ADR 0002).

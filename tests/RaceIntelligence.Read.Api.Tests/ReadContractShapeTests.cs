@@ -75,7 +75,7 @@ public sealed class ReadContractShapeTests
 
         var lap = new LapTiming(1, null, null, null, [], null);
         var visit = new PitVisitTiming(1, 2, 25, Stopped: true);
-        var car = new CarTiming(1, [], null, "", null, null, null, null, null, null, null, DriverFinishStatus.None, [lap], [visit]);
+        var car = new CarTiming(1, [], Guid.Empty, "", IsComputer: true, null, null, null, null, null, null, null, DriverFinishStatus.None, [lap], [visit]);
 
         PropertyNames(Serialize(car)).ShouldBe(Declared(contracts, nameof(CarTiming)), ignoreOrder: true);
         PropertyNames(Serialize(lap)).ShouldBe(Declared(contracts, nameof(LapTiming)), ignoreOrder: true);

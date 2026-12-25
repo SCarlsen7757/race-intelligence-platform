@@ -80,12 +80,7 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("completed_laps");
 
-                b.Property<string>("DisplayName")
-                    .IsRequired()
-                    .HasColumnType("text")
-                    .HasColumnName("display_name");
-
-                b.Property<Guid?>("DriverId")
+                b.Property<Guid>("DriverId")
                     .HasColumnType("uuid")
                     .HasColumnName("driver_id");
 
@@ -1495,7 +1490,8 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("RaceIntelligence.Persistence.Core.Entities.Driver", null)
                     .WithMany()
                     .HasForeignKey("DriverId")
-                    .OnDelete(DeleteBehavior.Restrict);
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
 
                 b.HasOne("RaceIntelligence.Persistence.Core.Entities.Session", null)
                     .WithMany()

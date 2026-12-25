@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { isSameDriver } from '../history/drivers';
 import { sessionTypeName, useSim, type SimDefinition } from '../sim/sim';
 import type { CompareChange, LapEntry } from './comparison';
 import { LapPicker } from './LapPicker';
@@ -25,7 +24,7 @@ export function nameOfReference(
     data.session.sessionId === session.sessionId ||
     data.driver === null ||
     driver === null ||
-    !isSameDriver(data.driver, driver);
+    data.driver.driverId !== driver.driverId;
   const name = isSomebodyElse
     ? (data.driver?.displayName ?? 'Unknown driver')
     : sessionTypeName(sim, data.session.sessionType);

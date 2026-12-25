@@ -16,7 +16,9 @@ const car = (
   rest: Partial<CarTiming> = {},
 ): CarTiming => ({
   entryNumber,
+  driverId: `id of ${displayName}`,
   displayName,
+  isComputer: false,
   recordingIds: [],
   finishStatus: 1,
   position: entryNumber,
@@ -64,6 +66,7 @@ const serve = (timing: { body: unknown; status?: number }, sessionType = 2, samp
             recordingId: ID,
             entryNumber: 2,
             startedAtUtc: '2026-08-24T18:15:00Z',
+            driverId: 'id of Ben Blue',
             driverName: 'Ben Blue',
             driverMismatch: false,
             lapCount: 2,
@@ -106,6 +109,17 @@ describe('a stored race', () => {
       ['Ben Blue', '1 laps2 laps 1:30.000', '37 s'],
     ]);
     expect(screen.getByLabelText<HTMLSelectElement>('Driver').value).toBe('2');
+  });
+
+  it('marks a driver who is not a player', async () => {
+    serve({ body: [FIELD[1], { ...FIELD[0], isComputer: true }] });
+    await renderApp(`/sessions/${ID}?tab=race`);
+
+    await screen.findByRole('region', { name: 'Result' });
+    expect(rowsOf('Result').map(([, driver]) => driver)).toEqual([
+      'Ada AshAI',
+      'Ben Blue, with telemetry',
+    ]);
   });
 
   it('shows the driver that is clicked on, in every tab', async () => {

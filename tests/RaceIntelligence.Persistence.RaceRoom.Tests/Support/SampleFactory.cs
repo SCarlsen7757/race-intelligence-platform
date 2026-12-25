@@ -62,7 +62,9 @@ internal static class SampleFactory
             db.Sessions.Add(new() { Id = sessionId.Value, SessionType = SessionType.Race, StartedAt = DateTimeOffset.UtcNow });
         }
 
-        var car = new SessionEntry { EntryNumber = entry, DisplayName = $"Driver {entry}" };
+        var driver = new Core.Entities.Driver { Id = Guid.CreateVersion7(), SimDriverId = Unique("driver"), CreatedAt = DateTimeOffset.UtcNow };
+        db.Add(driver);
+        var car = new SessionEntry { EntryNumber = entry, DriverId = driver.Id };
         db.Entry(car).Property(TimingRepository.SessionId).CurrentValue = sessionId.Value;
         db.Add(car);
         var id = Guid.CreateVersion7();

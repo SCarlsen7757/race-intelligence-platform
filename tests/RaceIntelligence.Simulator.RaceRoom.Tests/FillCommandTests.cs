@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -291,7 +293,8 @@ public sealed class FillCommandTests
             var session = Sessions[recordingId];
             foreach (var entry in batch.Entries)
             {
-                session.Entries[entry.EntryNumber] = entry;
+                // The same id for the same driver, as the server has it.
+                session.Entries[entry.EntryNumber] = entry with { DriverId = new Guid(MD5.HashData(Encoding.UTF8.GetBytes(entry.SimDriverId!))) };
             }
 
             session.TimedLaps.AddRange(batch.Laps);

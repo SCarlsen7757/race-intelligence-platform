@@ -9,9 +9,12 @@ namespace RaceIntelligence.Persistence.Core.Repositories;
 /// <param name="IsComputer">See <see cref="Driver.IsComputer"/>.</param>
 public sealed record SeenDriver(string SimDriverId, string Name, DateTimeOffset At, bool IsComputer = false);
 
-/// <param name="Name">The newest. Null if the simulator never gave one.</param>
+/// <summary>What a driver we know was called, and when.</summary>
+public sealed record SeenName(Guid DriverId, string Name, DateTimeOffset At);
+
+/// <param name="Name">The newest.</param>
 /// <param name="IsComputer">See <see cref="Driver.IsComputer"/>.</param>
-public sealed record KnownDriver(string? Name, bool IsComputer);
+public sealed record KnownDriver(string Name, bool IsComputer);
 
 /// <summary>Knows drivers by the simulator's id, and notes the names that they have had.</summary>
 /// <remarks>
@@ -20,17 +23,19 @@ public sealed record KnownDriver(string? Name, bool IsComputer);
 /// </remarks>
 public sealed class DriverRepository(TelemetryDbContext db)
 {
-    /// <summary>Adds those that are new, and returns our ids by those of the simulator.</summary>
-    /// <remarks>Call it in a transaction, and once. A second call could break the order.</remarks>
-    public async Task<IReadOnlyDictionary<string, Guid>> PutAsync(IReadOnlyCollection<SeenDriver> seen, CancellationToken ct = default)
-    {
-        if (seen.Count == 0)
-        {
-            return new Dictionary<string, Guid>();
-        }
+    /// <summary>What somebody is called whose name the simulator has never given.</summary>
+    private const string Unnamed = "Unknown driver";
 
+    /// <summary>Adds those that are new, and returns our ids by those of the simulator.</summary>
+    /// <param name="seen">Drivers by the simulator's id.</param>
+    /// <param name="names">More names to note, of drivers whom we know already.</param>
+    /// <param name="ct">Cancels it.</param>
+    /// <remarks>Call it in a transaction, and once. A second call could break the order.</remarks>
+    public async Task<IReadOnlyDictionary<string, Guid>> PutAsync(
+        IReadOnlyCollection<SeenDriver> seen, IReadOnlyCollection<SeenName> names, CancellationToken ct = default)
+    {
         var simIds = seen.Select(driver => driver.SimDriverId).Distinct().Order(StringComparer.Ordinal).ToArray();
-        var known = await FindAsync(simIds, ct).ConfigureAwait(false);
+        var known = simIds.Length == 0 ? [] : await FindAsync(simIds, ct).ConfigureAwait(false);
         if (known.Count < simIds.Length)
         {
             var added = simIds.Where(id => !known.ContainsKey(id)).ToArray();
@@ -47,46 +52,15 @@ public sealed class DriverRepository(TelemetryDbContext db)
             known = await FindAsync(simIds, ct).ConfigureAwait(false);
         }
 
-        await NoteNamesAsync([.. seen.Select(driver => (known[driver.SimDriverId], driver.Name, driver.At))], ct).ConfigureAwait(false);
+        await NoteNamesAsync([.. names, .. seen.Select(driver => new SeenName(known[driver.SimDriverId], driver.Name, driver.At))], ct).ConfigureAwait(false);
         return known;
     }
 
-    /// <summary>
-    /// Who drove the recordings of these sessions for which the simulator gave no id, which it does not offline. That is the
-    /// only driver whom the same uploader has recorded with this name, as other people can have it too.
-    /// </summary>
-    /// <remarks>
-    /// It is a guess, so it is only made when reading. Stored, it would depend on what had been uploaded by then, and look
-    /// like something that the simulator said.
-    /// </remarks>
-    /// <returns>By session and car.</returns>
-    public async Task<IReadOnlyDictionary<(Guid SessionId, int EntryNumber), Guid>> FindOfflineAsync(
-        IReadOnlyCollection<Guid> sessionIds, CancellationToken ct = default)
-    {
-        if (sessionIds.Count == 0)
-        {
-            return new Dictionary<(Guid, int), Guid>();
-        }
-
-        var recorded = db.Recordings.AsNoTracking().Join(
-            db.SessionEntries,
-            recording => new { recording.SessionId, recording.EntryNumber },
-            entry => new { SessionId = EF.Property<Guid>(entry, TimingRepository.SessionId), entry.EntryNumber },
-            (recording, entry) => new { recording.UploaderId, recording.SessionId, recording.EntryNumber, entry.DriverId, Name = entry.DisplayName.Trim() });
-        var found = await recorded
-            .Where(offline => sessionIds.Contains(offline.SessionId) && offline.DriverId == null && offline.Name != "")
-            .Join(
-                recorded.Where(known => known.DriverId != null),
-                offline => new { offline.UploaderId, offline.Name },
-                known => new { known.UploaderId, known.Name },
-                (offline, known) => new { offline.SessionId, offline.EntryNumber, DriverId = known.DriverId!.Value })
-            .Distinct()
-            .ToListAsync(ct).ConfigureAwait(false);
-        return found
-            .GroupBy(match => (match.SessionId, match.EntryNumber), match => match.DriverId)
-            .Where(drivers => drivers.Count() == 1)
-            .ToDictionary(drivers => drivers.Key, drivers => drivers.Single());
-    }
+    /// <summary>Which of these the simulator has never given a name of.</summary>
+    public Task<HashSet<Guid>> FindNamelessAsync(IReadOnlyCollection<Guid> driverIds, CancellationToken ct = default) => db.Drivers
+        .Where(driver => driverIds.Contains(driver.Id) && !db.DriverNames.Any(name => name.DriverId == driver.Id))
+        .Select(driver => driver.Id)
+        .ToHashSetAsync(ct);
 
     /// <summary>What is known of each.</summary>
     public async Task<IReadOnlyDictionary<Guid, KnownDriver>> DescribeAsync(IReadOnlyCollection<Guid> driverIds, CancellationToken ct = default) => driverIds.Count == 0
@@ -98,14 +72,14 @@ public sealed class DriverRepository(TelemetryDbContext db)
             .ToDictionary(
                 driver => driver.Id,
                 driver => new KnownDriver(
-                    driver.Names.OrderByDescending(name => name.LastSeenAt).ThenByDescending(name => name.FirstSeenAt).ThenBy(name => name.Name, StringComparer.Ordinal).FirstOrDefault()?.Name,
+                    driver.Names.OrderByDescending(name => name.LastSeenAt).ThenByDescending(name => name.FirstSeenAt).ThenBy(name => name.Name, StringComparer.Ordinal).FirstOrDefault()?.Name ?? Unnamed,
                     driver.IsComputer));
 
     private Task<Dictionary<string, Guid>> FindAsync(string[] simIds, CancellationToken ct) => db.Drivers.AsNoTracking()
         .Where(driver => simIds.Contains(driver.SimDriverId))
         .ToDictionaryAsync(driver => driver.SimDriverId, driver => driver.Id, ct);
 
-    private async Task NoteNamesAsync(IReadOnlyCollection<(Guid DriverId, string Name, DateTimeOffset At)> seen, CancellationToken ct)
+    private async Task NoteNamesAsync(IReadOnlyCollection<SeenName> seen, CancellationToken ct)
     {
         // A computer whose clock is far ahead would otherwise have the newest name for good.
         var now = DateTimeOffset.UtcNow;

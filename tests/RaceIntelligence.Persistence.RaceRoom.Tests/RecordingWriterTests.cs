@@ -98,8 +98,8 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
             SessionId = session.RecordingId,
             EntryNumber = 0,
             StartedAtUtc = session.StartedAtUtc,
-            DriverId = found.DriverId.ShouldNotBeNull(),
-            DriverName = session.PlayerName,
+            DriverId = found.DriverId,
+            DriverName = session.PlayerName!,
             CarName = session.CarName,
             // JsonElement compares by identity, so its content is checked below.
             Details = found.Details,

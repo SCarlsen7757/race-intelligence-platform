@@ -140,6 +140,7 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
             {
               entryNumber,
               recordingIds: driver?.recordings.map(({ recordingId }) => recordingId) ?? [],
+              driverId: driver?.driverId ?? '',
               displayName: driver?.name ?? 'Unknown driver',
             },
             laps,

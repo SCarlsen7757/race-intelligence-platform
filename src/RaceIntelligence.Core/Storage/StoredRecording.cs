@@ -27,11 +27,11 @@ public sealed record StoredRecording
     /// <summary><see langword="null"/> if the collector never reported an end.</summary>
     public DateTimeOffset? EndedAtUtc { get; init; }
 
-    /// <summary>The same in every session. <see langword="null"/> if it is not known who it is.</summary>
-    public Guid? DriverId { get; init; }
+    /// <summary>Ours, and the same in every session.</summary>
+    public required Guid DriverId { get; init; }
 
     /// <summary>The driver's newest name, which can be from a later session.</summary>
-    public string? DriverName { get; init; }
+    public required string DriverName { get; init; }
 
     public string? CarName { get; init; }
 

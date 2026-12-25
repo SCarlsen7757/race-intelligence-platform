@@ -34,10 +34,10 @@ export interface StoredRecording {
   readonly entryNumber: number;
   readonly startedAtUtc: string;
   readonly endedAtUtc?: string;
-  /** The same in every session, whatever the driver is called. Absent if it is not known who it is. */
-  readonly driverId?: string;
+  /** The same in every session, whatever the driver is called. */
+  readonly driverId: string;
   /** The driver's newest name. */
-  readonly driverName?: string;
+  readonly driverName: string;
   readonly carName?: string;
   /** What this simulator reports about a session that others may not. Only its own code reads it. */
   readonly details?: unknown;
@@ -73,10 +73,12 @@ export interface CarTiming {
   readonly entryNumber: number;
   /** What its driver recorded. Empty for somebody without telemetry, and more than one when they came back. */
   readonly recordingIds: readonly string[];
-  /** The same in every session. Absent if it is not known who it is, as of a computer driver. */
-  readonly driverId?: string;
+  /** The same in every session. */
+  readonly driverId: string;
   /** The driver's newest name. */
   readonly displayName: string;
+  /** Whether the game drove it, and not a player. */
+  readonly isComputer: boolean;
   readonly carNumber?: number;
   readonly simCarId?: string;
   readonly simCarClassId?: string;
