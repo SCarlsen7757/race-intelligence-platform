@@ -201,7 +201,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         {
             view = _viewFactory();
 
-            if (!R3EVersionGate.TryValidate(view, out int major, out int minor, out string? failureReason))
+            if (!R3EVersionGate.TryValidate(view, out _, out _, out string? failureReason))
             {
                 SetState(ConnectionState.WaitingForSimulator, events, now, failureReason);
                 view.Dispose();
@@ -209,8 +209,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
             }
 
             _run.View = view;
-            _run.VersionMajor = major;
-            _run.VersionMinor = minor;
+            _run.Layout = LayoutOf(view.Read<R3ESharedRaw>());
             SetState(ConnectionState.Connected, events, now, reason: null);
         }
         catch (FileNotFoundException)
@@ -256,8 +255,8 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         }
 
         // The block stays open when somebody quits the game, so the next one to write it can be another version.
-        // Then nothing else in it can be trusted before the version is checked again.
-        if (raw.VersionMajor != _run.VersionMajor || raw.VersionMinor != _run.VersionMinor)
+        // Then nothing else in it can be trusted before its layout is checked again.
+        if (LayoutOf(in raw) != _run.Layout)
         {
             Disconnect(events, now, "RaceRoom's shared memory block is from another version than before.");
             return;
@@ -285,6 +284,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     private void Disconnect(List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now, string reason)
     {
         EndCurrentSessionIfAny(events, now);
+        _run.ClearPendingStart();
         _run.View?.Dispose();
         _run.View = null;
         SetState(ConnectionState.Disconnected, events, now, reason);
@@ -721,6 +721,9 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         }
     }
 
+    private static (int Major, int Minor, int DriversOffset, int DriverSize) LayoutOf(in R3ESharedRaw raw) =>
+        (raw.VersionMajor, raw.VersionMinor, raw.AllDriversOffset, raw.DriverDataSize);
+
     private GameVersionIdentity BuildVersionIdentity(int apiMajor, int apiMinor) => new()
     {
         Game = RaceRoomGame.Identity,
@@ -789,9 +792,8 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         /// <summary>When <see cref="LastTicks"/> last changed — the clock behind the stale-frame (game exited) check.</summary>
         public DateTimeOffset LastTicksChangedAtUtc;
 
-        /// <summary>The version that the block had when it was opened.</summary>
-        public int VersionMajor;
-        public int VersionMinor;
+        /// <summary>What the block said about itself when it was opened.</summary>
+        public (int Major, int Minor, int DriversOffset, int DriverSize) Layout;
 
         /// <summary>The tick counter of the last frame, also without a session, and whether that was another one than before.</summary>
         public int? SeenTicks;
