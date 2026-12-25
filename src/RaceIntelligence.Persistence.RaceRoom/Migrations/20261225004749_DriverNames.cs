@@ -46,11 +46,11 @@ public partial class _20261225004749_DriverNames : Migration
         migrationBuilder.Sql(
             """
             -- Somebody without an id could be tied to a driver with the same name, who uploads with another key. The details
-            -- say what the game gave, except for simulated drivers.
+            -- say what the game gave, except for simulated drivers. A mismatch is only found when it gave an id.
             UPDATE session_entries entry SET driver_id = driver.id
             FROM recordings recording JOIN drivers driver ON driver.id = recording.driver_id
             WHERE driver.sim_driver_id IS NOT NULL
-              AND coalesce(recording.details #>> '{vehicle,userId}', driver.sim_driver_id) = driver.sim_driver_id
+              AND (recording.driver_mismatch OR coalesce(recording.details #>> '{vehicle,userId}', driver.sim_driver_id) = driver.sim_driver_id)
               AND recording.session_id = entry.session_id AND recording.entry_number = entry.entry_number;
 
             -- As now, a clock that is ahead does not decide on the newest name.
