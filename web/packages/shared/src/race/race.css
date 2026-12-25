@@ -626,7 +626,8 @@
     gap: 10px;
   }
 
-  /* Is cut off, and doesn't make its column wider. */
+  /* These don't make a column wider: the small text is cut off, and the second row has room at its end. */
+  .figures .figure:nth-child(n + 4),
   .figures .figure dd > small {
     width: 0;
     min-width: 100%;

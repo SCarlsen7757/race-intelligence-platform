@@ -42,10 +42,11 @@ public sealed class CodePatternTests
 
         problems.ShouldBeEmpty();
 
-        // By its name, as this only sees the text.
+        // The clock itself, by its name, as this only sees the text. A duration made with a clock doesn't count.
         static bool HasClock(ArgumentListSyntax? arguments) => arguments?.Arguments.Any(argument =>
-            argument.ToString().Contains("clock", StringComparison.OrdinalIgnoreCase)
-            || argument.ToString().Contains("timeProvider", StringComparison.OrdinalIgnoreCase)) ?? false;
+            argument.Expression is IdentifierNameSyntax or MemberAccessExpressionSyntax
+            && (argument.ToString().Contains("clock", StringComparison.OrdinalIgnoreCase)
+                || argument.ToString().Contains("timeProvider", StringComparison.OrdinalIgnoreCase))) ?? false;
     }
 
     [Fact]
@@ -59,19 +60,24 @@ public sealed class CodePatternTests
 
         var added = Code()
             .SelectMany(file => file.Root.DescendantNodes().OfType<GenericNameSyntax>()
-                .Where(name => name.Identifier.Text is "AddOptions" or "Configure" && ours.Contains(name.TypeArgumentList.Arguments[0].ToString()))
+                .Where(IsAdded)
                 .Select(name => (Place: file.At(name), Checked: CalledAfter(name).Contains("ValidateOnStart"))))
             .ToList();
 
         added.ShouldNotBeEmpty();
         added.Where(options => !options.Checked).Select(options => options.Place).ShouldBeEmpty();
 
-        // The methods that are called on the result, one after another.
-        static IEnumerable<string> CalledAfter(SyntaxNode node) =>
-            node.Ancestors()
+        bool IsAdded(GenericNameSyntax name) =>
+            name.Identifier.Text is "AddOptions" or "Configure" && ours.Contains(name.TypeArgumentList.Arguments[0].ToString());
+
+        // The methods that are called on the result, one after another, until the next settings are added.
+        IEnumerable<string> CalledAfter(GenericNameSyntax added) =>
+            added.Ancestors()
                 .TakeWhile(parent => parent is MemberAccessExpressionSyntax or InvocationExpressionSyntax)
                 .OfType<MemberAccessExpressionSyntax>()
-                .Select(access => access.Name.Identifier.Text);
+                .Select(access => access.Name)
+                .TakeWhile(name => name == added || name is not GenericNameSyntax generic || !IsAdded(generic))
+                .Select(name => name.Identifier.Text);
     }
 
     private static IEnumerable<CodeFile> Code() =>

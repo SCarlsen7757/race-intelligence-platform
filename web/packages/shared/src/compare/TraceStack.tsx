@@ -309,6 +309,8 @@ function Marks({
       return;
     }
 
+    // The last move can be missing.
+    move(event);
     drag.current = null;
     if (current.moved) {
       onPartDone();
@@ -316,7 +318,6 @@ function Marks({
     }
 
     const position = positionOf(event);
-    onCursor(position);
     const hit = losses.find((loss) => position >= loss.from && position <= loss.to);
     if (hit !== undefined) {
       onLoss(hit);
