@@ -111,7 +111,7 @@ A group of settings is an options class that is validated with `ValidateOnStart`
 program with a text that names the setting, and not in the middle of a race.
 - **Example:** `src/RaceIntelligence.Identity.Client/CollectorKeysRegistration.cs`
 - **Not for:** a single value that is read in one place and checked there
-- **Checked by:** review
+- **Checked by:** `CodePatternTests`
 
 ### A type for the wire, where the wire differs
 When an upload or answer has exactly the shape of a record in `Core`, send that record, as the timing does.
@@ -139,6 +139,7 @@ charts wrong.
 Code that needs the time or waits gets a `TimeProvider`, so tests can move the clock.
 - **Example:** `src/RaceIntelligence.Collector.Plugins.Live/LiveObserver.cs`
 - **Not for:** tools that run once, and a repository that only notes a time or limits one
+- **Checked by:** `CodePatternTests`
 
 ---
 
@@ -409,10 +410,11 @@ Break the code once and see the test go red before you trust it.
 
 ## Names and comments
 
-- The namespace is the project's name and then the folders. No project sets `RootNamespace`.
+- The namespace is the project's name and then the folders, and the build checks it. No project sets `RootNamespace`.
 - A comment gives the reason, or what would go wrong, in short and plain English. It doesn't repeat the code or
   tell its history. When a name already says it, write nothing.
-- The style is in `.editorconfig` and Prettier, and isn't discussed in a review.
+- The style is in `.editorconfig` and Prettier, and isn't discussed in a review. The build checks the rules that all
+  code follows, and that a link in a comment (`<see cref="..."/>`) leads somewhere. `dotnet format` fixes most of them.
 
 ---
 

@@ -4,7 +4,7 @@ namespace RaceIntelligence.Collector.Plugins.Ingest.Tests.Support;
 
 /// <summary>
 /// An <see cref="HttpMessageHandler"/> that records every request it sees and answers with a
-/// caller-supplied responder, for driving <see cref="Upload.IngestClient"/> without a
+/// caller-supplied responder, for driving <c>IngestClient</c> without a
 /// real network call.
 /// </summary>
 internal sealed class FakeHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler

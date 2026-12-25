@@ -1,12 +1,11 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using RaceIntelligence.Core.Capabilities;
 using RaceIntelligence.Core.Games;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
-using RaceIntelligence.Collector.Abstractions.Telemetry;
-using RaceIntelligence.RaceRoom.Telemetry;
 using RaceIntelligence.Persistence.Core.Repositories;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
+using RaceIntelligence.RaceRoom.Telemetry;
 
 namespace RaceIntelligence.Persistence.RaceRoom.Tests.Support;
 

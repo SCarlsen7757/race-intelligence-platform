@@ -245,7 +245,10 @@ public sealed class SessionJoinTests
         };
         var both = first with
         {
-            LastSeenAtUtc = Noon.AddMinutes(9), Position = 1, CompletedLaps = 7, FinishStatus = DriverFinishStatus.Finished,
+            LastSeenAtUtc = Noon.AddMinutes(9),
+            Position = 1,
+            CompletedLaps = 7,
+            FinishStatus = DriverFinishStatus.Finished,
         };
 
         SessionJoin.Merge(first, second).ShouldBeEquivalentTo(both);

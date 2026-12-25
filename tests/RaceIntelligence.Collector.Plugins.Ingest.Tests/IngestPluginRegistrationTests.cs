@@ -11,7 +11,7 @@ using Shouldly;
 namespace RaceIntelligence.Collector.Plugins.Ingest.Tests;
 
 /// <summary>
-/// Covers what <see cref="IngestPlugin"/> configures on the ingest <c>HttpClient</c>.
+/// Covers what <c>IngestPlugin</c> configures on the ingest <c>HttpClient</c>.
 /// </summary>
 /// <remarks>
 /// <para>

@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Read.Api.Features.GetTiming;
@@ -57,8 +56,13 @@ public sealed class GetTimingTests(ReadAppFixture fixture)
         cars.Select(car => car.DisplayName).ShouldBe(["Me", "Anna"]);
         cars[0].ShouldBe(cars[0] with
         {
-            CarNumber = 7, SimCarClassId = "1703", Position = 2, PositionInClass = 1, GridPosition = 3,
-            CompletedLaps = 1, FinishStatus = DriverFinishStatus.Finished,
+            CarNumber = 7,
+            SimCarClassId = "1703",
+            Position = 2,
+            PositionInClass = 1,
+            GridPosition = 3,
+            CompletedLaps = 1,
+            FinishStatus = DriverFinishStatus.Finished,
         });
         cars[0].RecordingIds.ShouldBe([id]);
         var own = cars[0].Laps.ShouldHaveSingleItem();
