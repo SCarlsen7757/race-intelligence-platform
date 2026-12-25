@@ -20,7 +20,7 @@ export function defaultDriver(drivers: readonly StoredDriver[]): StoredDriver {
     // As above.
   }
 
-  const sampled = drivers.filter(({ sampleCount }) => sampleCount > 0);
+  const sampled = drivers.filter(({ hasTelemetry }) => hasTelemetry);
   const chosen = sampled.find(({ driverId }) => driverId === last);
 
   return chosen ?? sampled[0] ?? drivers[0]!;

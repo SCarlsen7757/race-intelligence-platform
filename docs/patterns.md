@@ -138,7 +138,7 @@ charts wrong.
 ### Time comes from a TimeProvider
 Code that needs the time or waits gets a `TimeProvider`, so tests can move the clock.
 - **Example:** `src/RaceIntelligence.Collector.Plugins.Live/LiveObserver.cs`
-- **Not for:** tools that run once
+- **Not for:** tools that run once, or the time in a column that only says when a row was made
 
 ---
 
@@ -421,7 +421,6 @@ Break the code once and see the test go red before you trust it.
 Where the code doesn't follow this page, and will. Take a line out when it is done.
 
 - The kinds of live messages aren't closed records, and are handled in switch statements.
-- Two repositories read the clock themselves.
 - The timing of a session is read in two transactions.
 - `GapChart`, `Marking` and `TraceRows` draw inside the component.
 - Some tests of the hub wait for a number of messages.

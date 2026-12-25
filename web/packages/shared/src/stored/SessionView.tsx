@@ -179,10 +179,10 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
         displayName: car.displayName,
         tier: hasTelemetry(car) ? ('Self' as const) : ('Observed' as const),
       })) ??
-      driversOf(session).map(({ entryNumber, displayName, sampleCount }) => ({
+      driversOf(session).map(({ entryNumber, displayName, hasTelemetry: sampled }) => ({
         driverKey: String(entryNumber),
         displayName,
-        tier: sampleCount > 0 ? ('Self' as const) : ('Observed' as const),
+        tier: sampled ? ('Self' as const) : ('Observed' as const),
       })),
     [everybody, session],
   );
@@ -201,7 +201,7 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
     driver: known.cars.find(({ key }) => key === selected) ?? known.cars[0]!,
     select,
   };
-  const canReplay = session.recordings.some(({ sampleCount }) => sampleCount > 0);
+  const canReplay = session.recordings.some((recording) => recording.hasTelemetry);
 
   return (
     <Page

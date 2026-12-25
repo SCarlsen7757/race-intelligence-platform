@@ -24,11 +24,9 @@ public sealed class CarRepository(TelemetryDbContext db)
             ct);
 
     /// <summary>
-    /// Resolves the car identified by <paramref name="simCarId"/> within <paramref name="gameId"/> —
-    /// or, when the sim supplies no id, by <paramref name="name"/> — creating the row (and its
-    /// manufacturer/class) if this is the first time it has been seen. Returns
-    /// <see langword="null"/> when neither an id nor a name is available, in which case the caller
-    /// has nothing to attribute the session to and should leave <c>sessions.car_id</c> null.
+    /// Resolves the car identified by <paramref name="simCarId"/> or, when the sim supplies no id, by
+    /// <paramref name="name"/>, creating the row (and its manufacturer/class) if this is the first time it has been
+    /// seen. Returns <see langword="null"/> when there is neither.
     /// </summary>
     /// <remarks>
     /// Does not use <see cref="ResolveOrCreate.RowAsync"/> wholesale, only its insert-and-retry half:
@@ -51,9 +49,7 @@ public sealed class CarRepository(TelemetryDbContext db)
         }
 
         // cars.sim_car_id is NOT NULL and is the sole identity column, so a sim that reports only a
-        // name has to be identified by that name. Such a car cannot survive a rename — the same
-        // limit DriverRepository's name-only path documents, and for the same reason: the source
-        // gave nothing stabler to key on.
+        // name has to be identified by that name. Such a car cannot survive a rename.
         var identity = hasSimId ? simCarId! : name!;
         var existing = await FindCarAsync(identity, ct).ConfigureAwait(false);
         if (existing is not null)

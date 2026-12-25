@@ -37,15 +37,6 @@ namespace RaceIntelligence.Persistence.RaceRoom.Bulk;
 /// <c>sequence_number</c> (collector-assigned and monotonic per recording) makes the primary key —
 /// and therefore the conflict target — exactly reproducible across retries.
 /// </para>
-/// <para>
-/// <b>Column type notes for the binary COPY protocol</b> (verified against Npgsql 10):
-/// <c>timestamptz</c> accepts a <see cref="DateTimeOffset"/> directly (Npgsql normalizes it to the
-/// stored UTC instant regardless of the offset carried); <c>real[]</c>/<c>real?[]</c> arrays are
-/// written via <see cref="NpgsqlDbType.Array"/> combined with <see cref="NpgsqlDbType.Real"/>;
-/// <c>jsonb</c> is written as a UTF-8 string tagged <see cref="NpgsqlDbType.Jsonb"/>, not as a
-/// <c>json</c>/text-typed value, or Postgres rejects the binary payload; <c>smallint</c> columns
-/// (<c>gear</c>, <c>position</c>) are written as <see cref="short"/>.
-/// </para>
 /// </remarks>
 /// <param name="dataSource">
 /// The <see cref="NpgsqlDataSource"/> to open bulk-import connections from. Kept separate from

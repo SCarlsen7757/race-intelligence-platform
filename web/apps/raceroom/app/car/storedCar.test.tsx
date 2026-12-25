@@ -43,7 +43,7 @@ const serve = (trend: StubResponse, sampled = [1, 2, 3]) => {
             startedAtUtc: '2026-08-24T18:15:00Z',
             driverMismatch: false,
             lapCount: 2,
-            sampleCount: 1,
+            hasTelemetry: true,
           },
         ],
       },

@@ -20,12 +20,6 @@ namespace RaceIntelligence.Persistence.Core;
 /// <c>RaceIntelligence.Persistence.RaceRoom</c> for the first one; a second simulator adds a
 /// project beside it and changes nothing here.
 /// </para>
-/// <para>
-/// <b>Raw telemetry is insert-only.</b> <see cref="TelemetrySamples"/> is exposed as a
-/// <see cref="DbSet{TEntity}"/> for querying and migrations, but the actual write path is a binary
-/// <c>COPY</c> that bypasses <c>SaveChanges</c> entirely — see each simulator's bulk writer. Nothing
-/// in this project updates or deletes a <see cref="TelemetrySample"/>.
-/// </para>
 /// </remarks>
 /// <param name="options">
 /// The configured options. Untyped, because a derived context is constructed with
@@ -67,9 +61,5 @@ public abstract class TelemetryDbContext(DbContextOptions options) : DbContext(o
 
     public DbSet<TimingCar> TimingCars => Set<TimingCar>();
 
-    // There is deliberately no telemetry DbSet here. Since #109 the sample is RaceRoom's — a
-    // hundred and seventy-five columns naming push-to-pass, DRS and third-spring velocity are not a
-    // shape a second simulator would inherit — so it is declared, configured and exposed by
-    // RaceRoomDbContext. What stays above is what genuinely is shared: sessions, laps, and the
-    // reference data they point at.
+    // There is no DbSet for the telemetry here, because a sample is the simulator's own. RaceRoomDbContext has it.
 }

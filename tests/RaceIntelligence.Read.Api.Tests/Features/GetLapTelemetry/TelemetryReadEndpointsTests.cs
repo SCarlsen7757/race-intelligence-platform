@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using RaceIntelligence.Core.Storage;
 using RaceIntelligence.RaceRoom.Telemetry;
 using RaceIntelligence.Read.Api.Features.GetLapTelemetry;
 using RaceIntelligence.Read.Api.Shared;
@@ -18,7 +19,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
     /// The response is keyed by lap even for a single lap — see <see cref="TelemetryResponse"/> —
     /// so most tests here want the one entry rather than the envelope.
     /// </remarks>
-    private async Task<LapSamplesResponse> OneLapAsync(string query)
+    private async Task<LapSamples> OneLapAsync(string query)
     {
         var response = await fixture.ReadClient.GetFromJsonAsync<TelemetryResponse>(query);
 
@@ -26,7 +27,7 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         return response.Laps.ShouldHaveSingleItem();
     }
 
-    private static double[] Numbers(LapSamplesResponse lap, string channel) =>
+    private static double[] Numbers(LapSamples lap, string channel) =>
         [.. lap.Channels[channel].Select(value => ((JsonElement)value!).GetDouble())];
 
     [Fact]

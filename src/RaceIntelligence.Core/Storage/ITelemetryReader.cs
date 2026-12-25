@@ -48,14 +48,18 @@ public interface ITelemetryReader
     Task<IReadOnlyList<int>> ListSampledLapNumbersAsync(Guid recordingId, CancellationToken ct);
 }
 
-/// <param name="Channels">The requested channels. One the simulator did not report is absent.</param>
-public sealed record StoredSample(
-    long SequenceNumber,
-    DateTimeOffset Timestamp,
-    IReadOnlyDictionary<string, object> Channels);
-
-/// <param name="Samples">In capture order.</param>
-public sealed record LapSamples(int LapNumber, IReadOnlyList<StoredSample> Samples);
+/// <summary>
+/// One lap's samples, one list per channel. A lap is thousands of samples, and naming every channel in each of them
+/// would make the answer to a browser four times as large.
+/// </summary>
+/// <param name="SampleCount">How many samples the lap has, which is the length of every list.</param>
+/// <param name="Channels">
+/// The requested channels in capture order, with null where a sample has no value. A channel without any is absent.
+/// </param>
+public sealed record LapSamples(
+    int LapNumber,
+    int SampleCount,
+    IReadOnlyDictionary<string, IReadOnlyList<object?>> Channels);
 
 /// <param name="Laps">One entry per requested lap, in the order requested.</param>
 public sealed record LapsRead(IReadOnlyList<LapSamples> Laps);

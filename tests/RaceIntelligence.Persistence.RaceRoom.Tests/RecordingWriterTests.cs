@@ -105,7 +105,7 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
             Details = found.Details,
             LapCount = 1,
             BestLapTime = lap.LapTime,
-            SampleCount = 0,
+            HasTelemetry = false,
         });
         RaceRoomDetails.FromJson<RaceRoomSessionDetails>(found.Details)
             .ShouldBe(new RaceRoomSessionDetails { FuelUsageRate = 1, TyreWearRate = 4 });

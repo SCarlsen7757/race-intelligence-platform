@@ -8,7 +8,7 @@ const recording = (recordingId: string, more: Partial<StoredRecording>) =>
     entryNumber: 0,
     driverMismatch: false,
     lapCount: 0,
-    sampleCount: 0,
+    hasTelemetry: false,
     ...more,
   }) as StoredRecording;
 
@@ -21,7 +21,6 @@ describe('the drivers of a session', () => {
           driverName: 'Bo',
           lapCount: 8,
           bestLapMs: 91,
-          sampleCount: 5,
         }),
         recording('b', { entryNumber: 0, driverName: 'Anna', lapCount: 20 }),
         recording('c', {
@@ -29,7 +28,7 @@ describe('the drivers of a session', () => {
           driverName: 'Bo',
           lapCount: 12,
           bestLapMs: 90,
-          sampleCount: 7,
+          hasTelemetry: true,
         }),
       ],
     } as object as StoredSession;
@@ -45,7 +44,7 @@ describe('the drivers of a session', () => {
         name: 'Bo',
         lapCount: 20,
         bestLapMs: 90,
-        sampleCount: 12,
+        hasTelemetry: true,
         recordings: ['a', 'c'],
       },
       {
@@ -53,7 +52,7 @@ describe('the drivers of a session', () => {
         name: 'Anna',
         lapCount: 20,
         bestLapMs: null,
-        sampleCount: 0,
+        hasTelemetry: false,
         recordings: ['b'],
       },
     ]);

@@ -10,18 +10,28 @@ namespace RaceIntelligence.Persistence.RaceRoom.Tests;
 public sealed class TelemetryReadRepositoryTests(PostgresFixture fixture)
 {
     [Fact]
-    public async Task A_sample_holds_the_channels_asked_for_and_leaves_out_what_was_not_reported()
+    public async Task A_lap_has_a_list_for_each_channel_that_was_reported()
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         await using var db = fixture.CreateContext();
         var id = await SampleFactory.CreateRecordingAsync(db);
-        await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(id, SampleFactory.TelemetryBatch(id, 2));
+        // Two samples on the first lap and three on the second.
+        await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(id, [.. SampleFactory.TelemetryBatch(id, 5)
+            .Select(reading => reading with
+            {
+                Sample = reading.Sample with
+                {
+                    LapNumber = reading.Sample.SequenceNumber < 2 ? 1 : 2,
+                    CamberFl = reading.Sample.SequenceNumber == 3 ? null : reading.Sample.SequenceNumber,
+                },
+            })]);
 
-        var laps = (await ReadAsync(db, id, [1], ["camberFl", "tyreWearRr"])).ShouldBeOfType<LapsRead>().Laps;
+        var laps = (await ReadAsync(db, id, [1, 2], ["camberFl", "tyreWearRr"])).ShouldBeOfType<LapsRead>().Laps;
 
-        var samples = laps.ShouldHaveSingleItem().Samples;
-        samples.Select(s => s.SequenceNumber).ShouldBe([0L, 1L]);
-        samples[0].Channels.ShouldBe(new Dictionary<string, object> { ["camberFl"] = -0.06f });
+        laps.Select(lap => (lap.LapNumber, lap.SampleCount)).ShouldBe([(1, 2), (2, 3)]);
+        laps.ShouldAllBe(lap => lap.Channels.Count == 1, "nobody reported the wear of that tyre");
+        laps[0].Channels["camberFl"].ShouldBe([0f, 1f]);
+        laps[1].Channels["camberFl"].ShouldBe([2f, null, 4f]);
     }
 
     [Fact]

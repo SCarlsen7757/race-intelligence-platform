@@ -88,7 +88,7 @@ internal static class Recorded
         DriverId = DriverOf(entry),
         DriverName = $"Driver {entry}",
         LapCount = 0,
-        SampleCount = 0,
+        HasTelemetry = false,
     };
 
     public static StoredSession Session(params IReadOnlyList<StoredRecording> recordings) => new()

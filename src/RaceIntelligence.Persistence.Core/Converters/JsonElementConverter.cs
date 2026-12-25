@@ -24,9 +24,8 @@ namespace RaceIntelligence.Persistence.Core.Converters;
 /// <para>
 /// Equality and hashing compare <see cref="JsonElement.GetRawText"/> rather than performing a
 /// semantic deep-compare (e.g. treating <c>{"a":1,"b":2}</c> and <c>{"b":2,"a":1}</c> as equal).
-/// This is intentional and cheap: values only ever reach the database through
-/// <see cref="Serialize"/>, so the raw text a value round-trips to is always the same raw text it
-/// was written with, and comparing raw text is enough to correctly detect "nothing changed".
+/// This is intentional and cheap. PostgreSQL gives a value back with its own order of keys and spaces, but both sides
+/// of the comparison were read from it, so the same text means that nothing changed.
 /// </para>
 /// </remarks>
 public static class JsonElementConverter
