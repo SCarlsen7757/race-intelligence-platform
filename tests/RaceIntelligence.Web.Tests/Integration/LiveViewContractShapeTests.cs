@@ -54,6 +54,11 @@ public sealed class LiveViewContractShapeTests
         {
             var kind = type.BaseType!.GetCustomAttributes<JsonDerivedTypeAttribute>().FirstOrDefault(kind => kind.DerivedType == type);
             var fields = DashboardTypes.FieldsInJson(type, LiveViewJson.Default);
+            if (type.IsAssignableTo(typeof(LiveViewCommand)))
+            {
+                // The page writes these, and says null where the hub leaves a field out.
+                fields = [.. fields.Select(field => field.TrimEnd('?'))];
+            }
 
             Pages.FieldsOf(type.Name).ShouldBe(kind is null ? fields : fields.Append("type"), ignoreOrder: true, type.Name);
             Pages.KindOf(type.Name).ShouldBe(kind?.TypeDiscriminator as string ?? "", type.Name);
@@ -74,8 +79,9 @@ public sealed class LiveViewContractShapeTests
                 .ShouldBe(Pages.ValuesOf(name), ignoreOrder: true, name);
         }
 
-        typeof(LiveErrorCodes).GetFields().Select(code => (string)code.GetValue(null)!)
-            .ShouldBe(Pages.ValuesOf("LiveErrorCode"), ignoreOrder: true);
+        var codes = typeof(LiveErrorCodes).GetFields();
+        codes.Select(code => JsonNamingPolicy.CamelCase.ConvertName(code.Name)).ShouldBe(codes.Select(code => (string)code.GetValue(null)!));
+        codes.Select(code => (string)code.GetValue(null)!).ShouldBe(Pages.ValuesOf("LiveErrorCode"), ignoreOrder: true);
     }
 
     private static JsonElement Serialize(LiveViewMessage message) =>
@@ -172,20 +178,23 @@ public sealed class LiveViewContractShapeTests
     [Fact]
     public void Durations_cross_as_numeric_milliseconds()
     {
-        var message = new TowerSnapshotMessage(
-            "room-1",
-            DateTimeOffset.UnixEpoch,
-            0,
-            LiveTowerProjector.Project(
-                LiveDtoFactory.Standings(LiveDtoFactory.Standing(
-                    simDriverId: "1", position: 1, bestLap: TimeSpan.FromSeconds(102.5))),
-                new HashSet<string>(),
-                static _ => null));
+        var driver = LiveDtoFactory.Standing(simDriverId: "1", position: 1, bestLap: TimeSpan.FromSeconds(102.5)) with
+        {
+            GapToCarAhead = TimeSpan.FromSeconds(1.25),
+        };
+        var row = Serialize(new TowerSnapshotMessage(
+                "room-1",
+                DateTimeOffset.UnixEpoch,
+                0,
+                LiveTowerProjector.Project(LiveDtoFactory.Standings(driver), new HashSet<string>(), static _ => null)))
+            .GetProperty("drivers")[0];
 
-        var bestLap = Serialize(message).GetProperty("drivers")[0].GetProperty("bestLapMs");
+        // As numbers, which this refuses for a text.
+        row.GetProperty("bestLapMs").GetDouble().ShouldBe(102_500);
+        row.GetProperty("gapToCarAheadMs").GetDouble().ShouldBe(1_250);
 
-        bestLap.ValueKind.ShouldBe(JsonValueKind.Number);
-        bestLap.GetDouble().ShouldBe(102_500);
+        Serialize(new LapHistoryMessage("room-1", "1", [new LapRecord(7, 91_125, [30_500], Valid: true)], Truncated: false))
+            .GetProperty("laps")[0].GetProperty("lapTimeMs").GetDouble().ShouldBe(91_125);
     }
 
     /// <summary>
@@ -210,6 +219,20 @@ public sealed class LiveViewContractShapeTests
         names.ShouldNotContain("bestLapMs");
         names.ShouldNotContain("gapToCarAheadMs");
         names.ShouldNotContain("completedLaps");
+    }
+
+    /// <summary>A real zero is not left out like an unknown value.</summary>
+    [Fact]
+    public void A_driver_without_a_finished_lap_has_zero_laps()
+    {
+        var driver = LiveDtoFactory.Standing(simDriverId: "1", position: 1) with { CompletedLaps = 0 };
+
+        Serialize(new TowerSnapshotMessage(
+                "room-1",
+                DateTimeOffset.UnixEpoch,
+                0,
+                LiveTowerProjector.Project(LiveDtoFactory.Standings(driver), new HashSet<string>(), static _ => null)))
+            .GetProperty("drivers")[0].GetProperty("completedLaps").GetInt32().ShouldBe(0);
     }
 
     [Fact]

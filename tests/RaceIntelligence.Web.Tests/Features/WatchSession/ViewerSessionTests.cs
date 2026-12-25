@@ -1,4 +1,5 @@
 using System.Net.WebSockets;
+using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
 using RaceIntelligence.Web.Shared;
 using RaceIntelligence.Web.Shared.Rooms;
@@ -305,8 +306,9 @@ public sealed class ViewerSessionTests
         var (socket, running, _) = await StartAsync(
             hub, room, new FocusDriverCommand("1"), new FocusDriverCommand("2"), new UnfocusDriverCommand("1"));
 
-        hub.Rooms.ApplyCar(first, LiveDtoFactory.CarFrame());
-        hub.Rooms.ApplyCar(second, LiveDtoFactory.CarFrame());
+        // Slow frames go last, so when the second driver's has come, the first one's would have as well.
+        hub.Rooms.ApplyCar(first, LiveDtoFactory.CarFrame(LiveRate.Fast));
+        hub.Rooms.ApplyCar(second, LiveDtoFactory.CarFrame(LiveRate.Slow));
 
         var messages = await EndAsync(socket, running, await socket.CollectUntilAllAsync(sent => HasFramesOf(sent, "2")));
         messages.OfType<CarFrameMessage>().ShouldAllBe(frame => frame.DriverKey == "2");
@@ -516,24 +518,21 @@ public sealed class ViewerSessionTests
         socket.BlockSends();
 
         // A thousand snapshots into a viewer that is not reading. Each of these returns immediately
-        // or the test would never finish.
+        // or the test would never finish. Only the last one has 21 cars.
         for (int i = 0; i < 1_000; i++)
         {
             hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(driverCount: 20));
         }
 
-        // Released and given time to drain everything it holds *before* the socket closes. Closing
-        // straight away would end the send pump early and make this pass on a queue that had
-        // buffered all thousand — the count would be low because the pump was cut off, not because
-        // the frames were conflated.
-        socket.ReleaseSends();
-        await Task.Delay(200, TestContext.Current.CancellationToken);
+        hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(driverCount: 21));
 
+        // Everything that was kept is sent before the last one, so the number until then tells how much that was.
+        socket.ReleaseSends();
+        var messages = await socket.CollectUntilAsync(message => message is TowerSnapshotMessage { Drivers.Count: 21 });
         socket.PushClose();
         await running;
 
-        // Nowhere near a thousand: the queue holds one tower snapshot, so the backlog collapsed
-        // into the newest rather than accumulating.
-        socket.DrainViewMessages().OfType<TowerSnapshotMessage>().Count().ShouldBeLessThan(10);
+        // The one that was being sent, and the newest.
+        messages.OfType<TowerSnapshotMessage>().Count().ShouldBeLessThan(10);
     }
 }

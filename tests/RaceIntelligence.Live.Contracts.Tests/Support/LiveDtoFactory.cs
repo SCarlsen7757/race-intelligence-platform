@@ -37,7 +37,7 @@ internal static class LiveDtoFactory
         GapToCarAhead = TimeSpan.FromSeconds(1.25),
         GapToCarBehind = TimeSpan.FromSeconds(0.75),
         InPitLane = false,
-        PitLaneState = PitLaneState.Requested,
+        PitLaneState = PitLaneState.Stopped,
         PitStopStatus = PitStopStatus.FourTyresUnserved,
         PitStopCount = 2,
         FinishStatus = DriverFinishStatus.None,
