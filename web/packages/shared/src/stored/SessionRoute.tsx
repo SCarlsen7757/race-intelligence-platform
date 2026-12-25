@@ -5,6 +5,7 @@ import { loadDriver, recorderOf, type StoredSessionData } from '../compare/store
 import { fetchSession } from '../history/client';
 import { driversOf } from '../history/drivers';
 import { parseTabSearch } from '../layout/useLayout';
+import { Page } from '../ui/Page';
 import { defaultDriver } from './lastDriver';
 import { SessionView, type SessionChange, type SessionSearch } from './SessionView';
 
@@ -53,6 +54,22 @@ function SessionRoute() {
   );
 }
 
+/** Also for a mistake while the page is drawn. For a session that does not exist the router has a page. */
+function SessionProblem() {
+  const router = useRouter();
+
+  return (
+    <Page title="Session">
+      <div className="compare__state" role="status">
+        <p>The session could not be shown.</p>
+        <button type="button" className="button" onClick={() => void router.invalidate()}>
+          Try again
+        </button>
+      </div>
+    </Page>
+  );
+}
+
 /**
  * The session and the driver that the address is about. When it leaves open who that is, it goes on to
  * one that says it, so that a link shows everybody the same.
@@ -97,4 +114,5 @@ export const SESSION_ROUTE = {
   shouldReload: ({ cause }: { cause: string }) => cause !== 'stay',
   validateSearch: parseSearch,
   component: SessionRoute,
+  errorComponent: SessionProblem,
 };

@@ -12,9 +12,10 @@ export function formatLapTime(ms: number | null | undefined): string {
     return NOT_REPORTED;
   }
 
-  const totalSeconds = ms / 1000;
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds - minutes * 60;
+  // Rounded first, or it could be 60 seconds.
+  const whole = Math.round(ms);
+  const minutes = Math.floor(whole / 60_000);
+  const seconds = (whole % 60_000) / 1000;
 
   return minutes > 0 ? `${minutes}:${seconds.toFixed(3).padStart(6, '0')}` : seconds.toFixed(3);
 }
@@ -23,6 +24,16 @@ export function formatLapTime(ms: number | null | undefined): string {
 export function formatSigned(value: number, decimals: number): string {
   const size = Math.abs(value).toFixed(decimals);
   return `${value < 0 && Number(size) !== 0 ? '\u2212' : '+'}${size}`;
+}
+
+/** Such as a steering angle, which only has a sign when it is below zero. */
+export const formatValue = (value: number, decimals: number): string =>
+  formatSigned(value, decimals).replace('+', '');
+
+/** The colour of a time difference. No difference has none. */
+export function tone(seconds: number): 'lost' | 'won' | undefined {
+  const ms = Math.round(seconds * 1000);
+  return ms === 0 ? undefined : ms > 0 ? 'lost' : 'won';
 }
 
 /** A sector split, shown in seconds — nobody reads a sector as minutes. */

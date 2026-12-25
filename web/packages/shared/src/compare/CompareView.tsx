@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { Loss } from '../lap/losses';
 import { useSim } from '../sim/sim';
 import {
@@ -66,8 +66,7 @@ function useDifference(
 export function CompareView({ data, compared, search, onSearch }: CompareViewProps) {
   const sim = useSim();
   const { session } = data;
-  const { track, entries, lap, lapFrom, isOther, other, reference, referenceFrom, own, source } =
-    compared;
+  const { track, entries, lap, lapFrom, isOther, other, reference, own, source } = compared;
   const trace = lap === null ? undefined : own.traces.get(lap.number);
   const referenceTrace = reference === null ? null : (source.traces.get(reference.number) ?? null);
 
@@ -75,9 +74,9 @@ export function CompareView({ data, compared, search, onSearch }: CompareViewPro
   const shown = useTraceSet(
     set,
     track,
-    { recordingId: lapFrom?.recordingId ?? null, number: lap?.number, trace: trace ?? null },
+    { of: data, number: lap?.number, trace: trace ?? null },
     {
-      recordingId: referenceFrom?.recordingId ?? null,
+      of: isOther ? (other?.data ?? null) : data,
       number: reference?.number,
       trace: referenceTrace,
     },
@@ -91,6 +90,8 @@ export function CompareView({ data, compared, search, onSearch }: CompareViewPro
 
   /** The last part marked here. The address gets it a moment later, when it is final. */
   const [draft, setDraft] = useState<Part | null>(null);
+  /** The same, for when the button is let go before React has shown it. */
+  const latest = useRef<Part | null>(null);
   const [zoom, setZoom] = useState<Part | null>(null);
   const marked = readPart(track, search.part);
   const part = draft ?? marked ?? (losses[0] === undefined ? null : [losses[0].from, losses[0].to]);
@@ -113,15 +114,20 @@ export function CompareView({ data, compared, search, onSearch }: CompareViewPro
     }
   };
 
+  const drawPart = (next: Part) => {
+    latest.current = next;
+    setDraft(next);
+  };
   const finishPart = () => {
-    if (draft !== null && writePart(track, draft) !== search.part) {
-      markPart(draft);
-      showPart(draft);
+    const { current } = latest;
+    if (current !== null && writePart(track, current) !== search.part) {
+      markPart(current);
+      showPart(current);
     }
   };
   const selectLoss = (loss: Loss) => {
     const next: Part = [loss.from, loss.to];
-    setDraft(next);
+    drawPart(next);
     markPart(next);
     showPart(next);
   };
@@ -143,8 +149,8 @@ export function CompareView({ data, compared, search, onSearch }: CompareViewPro
     if (own.failed || source.failed) {
       return 'The laps could not be loaded.';
     }
-    if (compared.otherFailed) {
-      return 'The session of the reference could not be loaded.';
+    if (compared.otherProblem !== null) {
+      return compared.otherProblem;
     }
 
     const refusal =
@@ -190,7 +196,7 @@ export function CompareView({ data, compared, search, onSearch }: CompareViewPro
       <div className="compare__state" role="status">
         {loading && <p>Loading laps…</p>}
         {problem !== null && <p>{problem}</p>}
-        {(own.failed || source.failed) && (
+        {(own.failed || source.failed || compared.otherFailed) && (
           <button type="button" className="button" onClick={compared.retry}>
             Try again
           </button>
@@ -215,7 +221,7 @@ export function CompareView({ data, compared, search, onSearch }: CompareViewPro
               part={part}
               view={view}
               cursor={cursor}
-              onPart={setDraft}
+              onPart={drawPart}
               onPartDone={finishPart}
               onLoss={selectLoss}
               onZoom={toggleZoom}
@@ -271,7 +277,7 @@ export function CompareView({ data, compared, search, onSearch }: CompareViewPro
           moments={found.moments}
           part={part}
           cursor={cursor}
-          onPart={setDraft}
+          onPart={drawPart}
           onPartDone={finishPart}
           onLoss={selectLoss}
         />

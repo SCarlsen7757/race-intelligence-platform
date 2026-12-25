@@ -1,4 +1,4 @@
-import { inOrder, middleOf } from './histogram';
+import { commonEnds, inOrder, middleOf, seriesOf } from './histogram';
 import type { IsMoment, LapReading, Relation, RelationAxis } from './simLaps';
 
 /** Samples where both values are known. */
@@ -11,9 +11,6 @@ export interface Points {
 
 /** Places on a line. NaN where it is broken. */
 export type Line = readonly (readonly [number, number])[];
-
-const seriesOf = (reading: LapReading, key: string): ArrayLike<number> =>
-  reading.lines[key] ?? reading.steps[key] ?? [];
 
 export function pointsOf(
   reading: LapReading,
@@ -51,14 +48,11 @@ export function rangeOf(
   if (known.length === 0) {
     return null;
   }
-  if (Array.isArray(range)) {
-    return range as unknown as readonly [number, number];
+  if (typeof range === 'object') {
+    return range;
   }
 
-  const low = Math.min(...known.map((sorted) => sorted[Math.floor(sorted.length * RARE)]!));
-  const high = Math.max(
-    ...known.map((sorted) => sorted[Math.ceil(sorted.length * (1 - RARE)) - 1]!),
-  );
+  const [low, high] = commonEnds(known, RARE);
   if (range === 'centred') {
     const furthest = Math.max(Math.abs(low), Math.abs(high)) * (1 + ROOM) || 1;
     return [-furthest, furthest];

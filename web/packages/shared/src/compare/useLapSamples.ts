@@ -12,7 +12,12 @@ export interface LapSamplesState {
   readonly retry: () => void;
 }
 
-const LOADING: Omit<LapSamplesState, 'retry'> = { samples: null, problem: null, failed: false };
+type Answer = Omit<LapSamplesState, 'retry'>;
+
+const LOADING: Answer = { samples: null, problem: null, failed: false };
+
+/** Laps to keep, so that going back and forth between a few does not load them again. */
+const KEPT = 8;
 
 /** One lap as it was recorded. Keep `channels` the same between renders. */
 export function useLapSamples(
@@ -21,22 +26,23 @@ export function useLapSamples(
   lap: number | undefined,
   channels: readonly string[],
 ): LapSamplesState {
-  const [attempt, setAttempt] = useState(0);
   const wanted =
     recordingId === null || lap === undefined || channels.length === 0
       ? null
-      : `${recordingId} ${lap} ${attempt} ${channels.join()}`;
-  const [answer, setAnswer] = useState({ wanted: '', state: LOADING });
+      : `${recordingId} ${lap} ${channels.join()}`;
+  const [answers, setAnswers] = useState<ReadonlyMap<string, Answer>>(new Map());
+  const answer = wanted === null ? undefined : answers.get(wanted);
+  const missing = answer === undefined ? wanted : null;
 
   useEffect(() => {
-    if (wanted === null) {
+    if (missing === null) {
       return;
     }
 
     const controller = new AbortController();
-    const settle = (state: typeof LOADING) => {
+    const settle = (state: Answer) => {
       if (!controller.signal.aborted) {
-        setAnswer({ wanted, state });
+        setAnswers((kept) => new Map([...kept, [missing, state] as const].slice(-KEPT)));
       }
     };
     fetchLapsTelemetry(recordingId!, [lap!], channels, controller.signal).then(
@@ -55,15 +61,13 @@ export function useLapSamples(
     );
 
     return () => controller.abort();
-  }, [wanted, recordingId, lap, channels]);
-
-  const state = answer.wanted === wanted ? answer.state : LOADING;
+  }, [missing, recordingId, lap, channels]);
 
   return {
-    ...state,
+    ...(answer ?? LOADING),
     retry: () => {
-      if (state.failed) {
-        setAttempt(attempt + 1);
+      if (answer?.failed === true) {
+        setAnswers((kept) => new Map([...kept].filter(([key]) => key !== wanted)));
       }
     },
   };

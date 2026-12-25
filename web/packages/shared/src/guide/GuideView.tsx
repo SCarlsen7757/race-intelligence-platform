@@ -18,6 +18,7 @@ export function GuideView() {
         <nav aria-label="Sections">
           <a href="#compare">Comparing laps</a>
           <a href="#stored-race">A stored race</a>
+          {sim.stored.charts.length > 0 && <a href="#stored-car">A stored car</a>}
           <a href="#race">Live</a>
           <a href="#layout">Tabs and layout</a>
           <a href="#sessions">Sessions</a>

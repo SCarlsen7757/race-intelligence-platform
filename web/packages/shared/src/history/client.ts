@@ -35,7 +35,10 @@ export class ReadApiError extends Error {
     this.name = 'ReadApiError';
   }
 
-  /** Whether this was a 404, i.e. the thing asked for does not exist rather than could not be fetched. */
+  /**
+   * Whether this was a 404, i.e. the thing asked for does not exist rather than could not be fetched.
+   * The router looks for this name too, and then shows the page for an address that does not exist.
+   */
   get isNotFound(): boolean {
     return this.status === 404;
   }

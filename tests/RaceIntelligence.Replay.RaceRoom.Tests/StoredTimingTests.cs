@@ -95,6 +95,8 @@ public sealed class StoredTimingTests
         After(6).ShouldBe((null, 19_000, 19_000));
         // After the flag, where laps are not counted.
         After(7).ShouldBe((null, 19_000, 19_000));
+        var untimed = Recorded.Lap(1, 3, null) with { SectorTimesMs = [9_000] };
+        new CarHistory(car with { Laps = [untimed] }).After(3).ShouldBe((untimed, null, []));
         new CarHistory(car with { Laps = [] }).After(5).ShouldBe((null, null, Array.Empty<float?>()));
     }
 

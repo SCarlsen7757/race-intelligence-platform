@@ -240,6 +240,16 @@ function MapCursor({ outline, cursor }: { outline: Outline; cursor: Cursor }) {
   return <canvas ref={canvas} className="track-map__cursor" aria-hidden="true" />;
 }
 
+interface Drag {
+  /** Another finger does nothing. */
+  readonly pointer: number;
+  readonly anchor: number;
+  readonly pressed: readonly [number, number];
+  /** Goes on below zero or past the end when the pointer goes over the line. */
+  last: number;
+  moved: boolean;
+}
+
 /** What the mouse and a finger do on the map. The keyboard does the same on the traces. */
 function usePointer({
   track,
@@ -253,15 +263,7 @@ function usePointer({
   PlotProps,
   'track' | 'outline' | 'losses' | 'cursor' | 'onPart' | 'onPartDone' | 'onLoss'
 >) {
-  const drag = useRef<{
-    /** Another finger does nothing. */
-    readonly pointer: number;
-    readonly anchor: number;
-    readonly pressed: readonly [number, number];
-    /** Goes on below zero or past the end when the pointer goes over the line. */
-    last: number;
-    moved: boolean;
-  } | null>(null);
+  const drag = useRef<Drag | null>(null);
 
   const whole: Part = [0, track.end];
   const pointOf = ({ currentTarget: canvas, clientX, clientY }: PointerEvent<HTMLElement>) => {
@@ -306,15 +308,16 @@ function usePointer({
       }
     },
     onPointerMove: (event: PointerEvent<HTMLElement>) => {
-      const { current } = drag;
       if (isOther(event)) {
         return;
       }
-      if (current === null) {
+
+      if (drag.current === null) {
         cursor.set(onTrack(event));
         return;
       }
 
+      const { current } = drag;
       const [left, top] = pointOf(event);
       current.moved ||= Math.hypot(left - current.pressed[0], top - current.pressed[1]) >= DRAG;
       const jump = Math.round(track.end * JUMP);
@@ -332,15 +335,16 @@ function usePointer({
       }
     },
     onPointerUp: (event: PointerEvent<HTMLElement>) => {
-      if (isOther(event)) {
+      const { current } = drag;
+      if (current === null || isOther(event)) {
         return;
       }
 
-      const at = drag.current?.anchor;
-      if (at === undefined || stop()) {
+      if (stop()) {
         return;
       }
 
+      const at = current.anchor;
       cursor.set(at);
       const hit = losses.find((loss) => at >= loss.from && at <= loss.to);
       if (hit !== undefined) {

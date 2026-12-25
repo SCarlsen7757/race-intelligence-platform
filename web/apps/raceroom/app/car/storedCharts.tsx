@@ -8,6 +8,7 @@ import {
 import { Term, Terms } from '@race-intelligence/shared/guide/Terms.tsx';
 import type { StoredLap } from '@race-intelligence/shared/history/contracts.ts';
 import type { Chart } from '@race-intelligence/shared/layout/catalogue.ts';
+import { ordinaryLaps } from '@race-intelligence/shared/race/ordinaryLaps.ts';
 import { TrendCanvas } from '@race-intelligence/shared/race/TrendCanvas.tsx';
 import type { SimStored } from '@race-intelligence/shared/stored/simStored.ts';
 import { WHEELS } from '../telemetry/contracts';
@@ -29,9 +30,6 @@ import {
 } from './wheelCharts';
 import { Missing, WheelTrends } from './WheelTrends';
 
-/** Laps this many times slower than the best are left out of the line. They have a stop or a mistake in them. */
-const SLOWEST = 1.06;
-
 /** Something with one number for each lap. */
 interface OfLap {
   readonly name: string;
@@ -41,8 +39,8 @@ interface OfLap {
   readonly format: (value: number) => string;
   /** Whether it counts for less on a lap that is not valid. */
   readonly judged?: boolean;
-  /** Whether a lap belongs in the line, among all that have a number. */
-  readonly ordinary?: (value: number, all: readonly number[]) => boolean;
+  /** Which laps belong in the line. All of them when this is absent. */
+  readonly ordinary?: (laps: readonly StoredLap[]) => ReadonlySet<number>;
   readonly scale: Scale;
 }
 
@@ -57,7 +55,14 @@ const LAP_TIME: OfLap = {
     ),
   format: formatLapTime,
   judged: true,
-  ordinary: (value, all) => value <= Math.min(...all) * SLOWEST,
+  ordinary: (laps) =>
+    new Set(
+      ordinaryLaps(
+        laps.flatMap(({ lapNumber, lapTimeMs: value, isValid: valid }) =>
+          value === undefined ? [] : [{ lapNumber, value, valid }],
+        ),
+      ).map(({ lapNumber }) => lapNumber),
+    ),
   scale: { least: 1000, label: (value) => formatLapTime(value).slice(0, -2) },
 };
 
@@ -76,14 +81,13 @@ function LapSteps({ chart }: { chart: OfLap }) {
   const laps = useStoredLaps();
   const values = useMemo(() => chart.read(laps, samples), [chart, laps, samples]);
   const drawing = useMemo(() => {
-    const all = [...values.values()];
+    const ordinary = chart.ordinary?.(laps);
     const steps = Array.from({ length: Math.max(0, ...values.keys()) }, (_, i) => {
       const value = values.get(i + 1);
-      const shown =
-        value !== undefined && (chart.ordinary?.(value, all) ?? true) ? value : Number.NaN;
+      const shown = value !== undefined && ordinary?.has(i + 1) !== false ? value : Number.NaN;
       return [[i + 1, shown] as const, [i + 2, shown] as const];
     }).flat();
-    if (samples.count === 0 || all.length === 0) {
+    if (samples.count === 0 || values.size === 0) {
       return null;
     }
 
@@ -97,7 +101,7 @@ function LapSteps({ chart }: { chart: OfLap }) {
       ...(chosen !== undefined && { chosen }),
       ...(chart.scale.label && { label: chart.scale.label }),
     };
-  }, [chart, values, samples, chosen]);
+  }, [chart, values, laps, samples, chosen]);
   if (drawing === null) {
     return <Missing name={chart.name} />;
   }
@@ -194,7 +198,7 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     Terms: () => (
       <Terms>
         <Term name="Gap in the line">
-          A lap that was more than 6 % slower than the best, such as one with a stop.
+          A lap that was more than 6 % off the best valid one, such as one with a stop.
         </Term>
       </Terms>
     ),

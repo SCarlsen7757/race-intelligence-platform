@@ -20,10 +20,12 @@ function keepInView(row: HTMLElement) {
   // The header lies over the first row, and a little more shows who is next.
   const above = around.top + 2 * height - top;
   const below = bottom - (around.bottom - height);
+  // The sizes are those on screen, and scrolling is in the units of the chart. Not everywhere yet.
+  const zoom = (box as { currentCSSZoom?: number }).currentCSSZoom ?? 1;
   if (above > 0) {
-    box.scrollTop -= above;
+    box.scrollTop -= above / zoom;
   } else if (below > 0) {
-    box.scrollTop += below;
+    box.scrollTop += below / zoom;
   }
 }
 

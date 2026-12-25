@@ -1,6 +1,6 @@
 import type { StoredLapSamples } from '../history/contracts';
 import type { Part } from './comparison';
-import { insideOf } from './histogram';
+import { insideOf, seriesOf } from './histogram';
 import type { Condition, IsMoment, LapReading, SimLaps, TraceReader } from './simLaps';
 
 /** From a value up to another one, which can both be infinite. The last value itself is not in it. */
@@ -51,9 +51,6 @@ export function readSelection(text: string | undefined): Selection | null {
     y: values.length === 2 ? null : [fromY!, toY!],
   };
 }
-
-const seriesOf = (reading: LapReading, key: string): ArrayLike<number> =>
-  reading.lines[key] ?? reading.steps[key] ?? [];
 
 const isIn = (value: number | undefined, [from, to]: Ends) => value! >= from && value! < to;
 

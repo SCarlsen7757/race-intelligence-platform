@@ -1,5 +1,5 @@
 import { memo, useCallback, useMemo, type CSSProperties } from 'react';
-import { formatSigned } from '../format/format';
+import { formatSigned, formatValue, tone } from '../format/format';
 import type { Part } from './comparison';
 import { deltaRange, drawTrace, type TraceDrawing } from './drawTrace';
 import type { Moments } from './moments';
@@ -8,12 +8,8 @@ import type { LapTrace, TraceRow } from './simLaps';
 import { placeUnit, placeValue, type Track } from './track';
 import { colours, useCanvas } from './useCanvas';
 
-export const tone = (seconds: number) => (seconds > 0 ? 'lost' : 'won');
-
 const text = (value: number | undefined, decimals: number): string =>
-  value === undefined || Number.isNaN(value)
-    ? 'No data'
-    : formatSigned(value, decimals).replace('+', '');
+  value === undefined || Number.isNaN(value) ? 'No data' : formatValue(value, decimals);
 
 function LostSoFar({ at, delta }: { at: number; delta: Float64Array }) {
   const seconds = delta[at]!;

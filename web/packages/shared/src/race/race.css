@@ -25,13 +25,6 @@
 
 /* Timing */
 
-.timing thead th {
-  position: sticky;
-  z-index: 1;
-  top: calc(-1 * var(--pane-space));
-  background: var(--ground);
-}
-
 /* Nine columns, and a name should still fit. */
 .timing :is(th, td) {
   padding: 0 6px;
@@ -233,13 +226,6 @@
 .happenings td:last-child {
   width: 100%;
   white-space: normal;
-}
-
-:is(.happenings, .best-sectors) thead th {
-  position: sticky;
-  z-index: 1;
-  top: calc(-1 * var(--pane-space));
-  background: var(--ground);
 }
 
 .best-sectors tbody tr {
@@ -570,12 +556,6 @@
 }
 
 /* Laps driven */
-
-.laps-driven thead th {
-  position: sticky;
-  top: calc(-1 * var(--pane-space));
-  background: var(--ground);
-}
 
 .laps-driven :is(th, td):first-child {
   text-align: left;

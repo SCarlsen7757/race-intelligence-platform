@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { fetchSessions } from '../history/client';
+import { fetchSessions, ReadApiError } from '../history/client';
 import type { StoredSession } from '../history/contracts';
 import { driversOf, type StoredDriver } from '../history/drivers';
 import { least } from '../race/least';
@@ -73,12 +73,23 @@ export interface OtherSession {
   readonly laps: readonly LapEntry[];
 }
 
-/** Whose lap the reference is, and the session it is from. Null while it is loading. */
+interface Reference {
+  /** Null while it is loading, and when there is a problem. */
+  readonly session: OtherSession | null;
+  readonly problem: string | null;
+  /** Whether it can help to try again. */
+  readonly failed: boolean;
+}
+
+const LOADING: Reference = { session: null, problem: null, failed: false };
+
+/** Whose lap the reference is, and the session it is from. */
 export function useReferenceSession(
   id: string | undefined,
   { sessionId, layoutId }: StoredSession,
-): OtherSession | 'failed' | null {
-  const [loaded, setLoaded] = useState<OtherSession | { id: string; failed: true } | null>(null);
+): Reference & { readonly retry: () => void } {
+  const [answer, setAnswer] = useState<{ of: string; is: Reference } | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (id === undefined) {
@@ -86,28 +97,42 @@ export function useReferenceSession(
     }
 
     const controller = new AbortController();
+    const settle = (is: Partial<Reference>) => {
+      if (!controller.signal.aborted) {
+        setAnswer({ of: id, is: { ...LOADING, ...is } });
+      }
+    };
     loadRecorder(id, controller.signal).then(
-      (data) =>
-        setLoaded(
-          // A link can name any session, but only laps of the same layout line up.
+      (data) => {
+        // A link can name any session, but only laps of the same layout line up.
+        const isAlike =
           data.session.sessionId === sessionId ||
-            (layoutId !== undefined && data.session.layoutId === layoutId)
-            ? { id, data, laps: lapEntries(data.laps, data.sampledLapNumbers) }
-            : { id, failed: true },
-        ),
-      () => {
-        if (!controller.signal.aborted) {
-          setLoaded({ id, failed: true });
-        }
+          (layoutId !== undefined && data.session.layoutId === layoutId);
+        settle(
+          isAlike
+            ? { session: { id, data, laps: lapEntries(data.laps, data.sampledLapNumbers) } }
+            : { problem: 'The reference is from another layout.' },
+        );
       },
+      (cause: unknown) =>
+        settle({
+          problem: 'The session of the reference could not be loaded.',
+          failed: !(cause instanceof ReadApiError && cause.isNotFound),
+        }),
     );
 
     return () => controller.abort();
-  }, [id, sessionId, layoutId]);
+  }, [id, sessionId, layoutId, attempt]);
 
-  if (loaded === null || loaded.id !== id) {
-    return null;
-  }
+  const current = answer !== null && answer.of === id ? answer.is : LOADING;
 
-  return 'failed' in loaded ? 'failed' : loaded;
+  return {
+    ...current,
+    retry: () => {
+      if (current.failed) {
+        setAnswer(null);
+        setAttempt(attempt + 1);
+      }
+    },
+  };
 }

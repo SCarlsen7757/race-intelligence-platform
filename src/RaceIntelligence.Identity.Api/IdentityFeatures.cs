@@ -29,9 +29,10 @@ public static class IdentityFeatures
         anyone.MapGetAccount();
         anyone.MapCreateFirstAdmin();
         anyone.MapSignIn();
+        // Also when the login has ended by itself.
+        anyone.MapSignOut();
 
         var admins = portal.MapGroup("").RequireAuthorization();
-        admins.MapSignOut();
         admins.MapListSims();
         admins.MapListPeople();
         admins.MapGetPerson();

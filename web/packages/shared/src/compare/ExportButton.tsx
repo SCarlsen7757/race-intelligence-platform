@@ -22,7 +22,7 @@ export const exportKey = ({ lap, reference, other }: ComparedLaps) =>
 /** Saves the laps on screen with these channels as a file. */
 export function ExportButton({
   session,
-  compared: { track, lap, lapFrom, reference, referenceFrom, isOther, other, otherFailed },
+  compared: { track, lap, lapFrom, reference, referenceFrom, isOther, other, otherProblem },
   content,
 }: {
   session: StoredSession;
@@ -68,7 +68,7 @@ export function ExportButton({
       <button
         type="button"
         className="button"
-        disabled={state === 'busy' || (isOther && other === null && !otherFailed)}
+        disabled={state === 'busy' || (isOther && other === null && otherProblem === null)}
         onClick={() => void save()}
       >
         {state === 'busy' ? 'Exporting…' : 'Export CSV'}

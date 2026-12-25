@@ -19,5 +19,9 @@ public sealed class SignOutTests(IdentityPostgresFixture fixture)
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         (await browser.GetAsync("/api/v1/people")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+
+        // As after some hours, when the login has ended by itself.
+        using var again = await browser.PostAsync("/api/v1/sign-out", content: null);
+        again.StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
 }

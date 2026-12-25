@@ -14,7 +14,7 @@ namespace RaceIntelligence.Identity.Tests;
 [Collection(IdentityPostgresCollection.Name)]
 public sealed class AccessTests(IdentityPostgresFixture fixture)
 {
-    private static readonly string[] OpenToAnyone = ["/api/v1/account", "/api/v1/setup", "/api/v1/sign-in"];
+    private static readonly string[] OpenToAnyone = ["/api/v1/account", "/api/v1/setup", "/api/v1/sign-in", "/api/v1/sign-out"];
 
     private List<(string Path, string Method, bool NeedsLogin)> Endpoints() =>
     [

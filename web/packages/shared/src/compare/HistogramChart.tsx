@@ -1,11 +1,12 @@
 import { useCallback, useMemo } from 'react';
-import { formatNumber } from '../format/format';
+import { formatValue } from '../format/format';
 import { drawHistogram, histogramScale, type HistogramDrawing } from './drawHistogram';
 import {
   binsFor,
   inOrder,
   insideOf,
   middleOf,
+  seriesOf,
   sharesBetween,
   sharesOf,
   type Bins,
@@ -17,17 +18,15 @@ import { colours, useCanvas } from './useCanvas';
 
 /** One row of one lap: the values of these samples, in order. */
 function valuesOf({ key }: TraceRow, reading: LapReading, isChosen: IsMoment): Float64Array {
-  const values = reading.lines[key] ?? reading.steps[key] ?? [];
-
-  return inOrder(Float64Array.from(values).filter((_, at) => isChosen(at)));
+  return inOrder(Float64Array.from(seriesOf(reading, key)).filter((_, at) => isChosen(at)));
 }
 
 /** A little over the highest bin, so that its top can be seen. */
 const ROOM = 1.05;
 
-function useHistograms({ rows, reader, limits }: Distribution) {
-  const readings = useReadings(reader);
+type Readings = ReturnType<typeof useReadings>;
 
+function useHistograms({ rows, limits }: Distribution, readings: Readings) {
   return useMemo(() => {
     const { lap, reference, whyNone } = readings;
     const all = rows.map((row) => ({
@@ -55,7 +54,7 @@ function useHistograms({ rows, reader, limits }: Distribution) {
       sorted === null || sorted.length === 0
         ? []
         : limits === undefined
-          ? [formatNumber(middleOf(sorted), decimals)]
+          ? [formatValue(middleOf(sorted), decimals)]
           : sharesBetween(sorted, limits).map((percent) => percent.toFixed(0));
 
     return {
@@ -67,6 +66,7 @@ function useHistograms({ rows, reader, limits }: Distribution) {
       ),
       rows: all.map((each, i) => ({
         row: each.row,
+        count: each.lap.length,
         missing: each.lap.length > 0 ? null : whyNone(isRecorded(each.row, lap)),
         lap: numbers(each.lap, each.row),
         reference: numbers(each.reference, each.row),
@@ -76,21 +76,28 @@ function useHistograms({ rows, reader, limits }: Distribution) {
   }, [readings, rows, limits]);
 }
 
+interface Counted {
+  readonly row: TraceRow;
+  /** How many values it has. */
+  readonly count: number;
+}
+
 /** How much of the lap is marked, in every bin of every row. Null when nothing is. */
-function useMarkedShares({ rows, reader }: Distribution, bins: Bins | null) {
-  const { lap } = useReadings(reader);
+function useMarkedShares(
+  { lap }: Readings,
+  found: { readonly bins: Bins; readonly rows: readonly Counted[] } | null,
+) {
   const { marks } = useMarks();
 
   return useMemo(
     () =>
-      bins === null || marks === null
+      found === null || marks === null
         ? null
-        : rows.map((row) => {
-            const all = valuesOf(row, lap, lap.isCounted).length;
+        : found.rows.map(({ row, count }) => {
             const chosen = valuesOf(row, lap, (at) => marks[at] === 1 && lap.isCounted(at));
-            return all === 0 ? null : sharesOf(chosen, bins, all);
+            return count === 0 ? null : sharesOf(chosen, found.bins, count);
           }),
-    [rows, lap, marks, bins],
+    [found, lap, marks],
   );
 }
 
@@ -98,8 +105,9 @@ type Unmarked = Omit<HistogramDrawing, 'marked'>;
 
 /** How often each value came, on both laps. */
 export function Histogram({ distribution }: { distribution: Distribution }) {
-  const found = useHistograms(distribution);
-  const marked = useMarkedShares(distribution, typeof found === 'string' ? null : found.bins);
+  const readings = useReadings(distribution.reader);
+  const found = useHistograms(distribution, readings);
+  const marked = useMarkedShares(readings, typeof found === 'string' ? null : found);
   const { id, name, rows } = distribution;
   if (typeof found === 'string') {
     return (
