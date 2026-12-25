@@ -304,13 +304,13 @@ public class TelemetryUploadServiceTests
             Options.Create(new IngestOptions { MaxBatchSize = 2 }), clock, logger);
         var observer = new IngestObserver<FakeSample>(buffer, NullLogger<IngestObserver<FakeSample>>.Instance);
         var id = Guid.NewGuid();
-        await observer.OnSessionStartedAsync(SessionInfoFactory.Create(id), ct);
+        observer.OnSessionStarted(SessionInfoFactory.Create(id));
         observer.OnSample(FakeSample.Create(id, 1), ct);
         observer.OnSample(FakeSample.Create(id, 2), ct);
-        await observer.OnLapCompletedAsync(new LapInfo { RecordingId = id, LapNumber = 1 }, ct);
+        observer.OnLapCompleted(new LapInfo { RecordingId = id, LapNumber = 1 });
         observer.OnSample(FakeSample.Create(id, 3), ct);
-        await observer.OnSessionEndedAsync(id, clock.GetUtcNow(), ct);
-        observer.OnSampleStreamCompleted();
+        observer.OnSessionEnded(id, clock.GetUtcNow());
+        buffer.Complete();
 
         await service.StartAsync(ct);
         await WaitUntilAsync(() => logger.Entries.Count > 0, ct);
@@ -395,16 +395,16 @@ public class TelemetryUploadServiceTests
         foreach (var session in new[] { rejected, summariesFail, healthy })
         {
             var id = session.RecordingId;
-            await observer.OnSessionStartedAsync(session, ct);
+            observer.OnSessionStarted(session);
             observer.OnSample(FakeSample.Create(id), ct);
             if (session != healthy)
             {
-                await observer.OnLapCompletedAsync(new LapInfo { RecordingId = id, LapNumber = 1 }, ct);
-                await observer.OnSessionEndedAsync(id, clock.GetUtcNow(), ct);
+                observer.OnLapCompleted(new LapInfo { RecordingId = id, LapNumber = 1 });
+                observer.OnSessionEnded(id, clock.GetUtcNow());
             }
         }
 
-        observer.OnSampleStreamCompleted();
+        buffer.Complete();
         await service.StartAsync(ct);
         await AdvanceUntilAsync(clock, TimeSpan.FromSeconds(30), () => service.ExecuteTask!.IsCompleted, ct);
         await service.StopAsync(ct);
@@ -499,11 +499,11 @@ public class TelemetryUploadServiceTests
             clock, NullLogger<TelemetryUploadService<FakeSample>>.Instance);
         var session = SessionInfoFactory.Create();
         var id = session.RecordingId;
-        await observer.OnSessionStartedAsync(session, ct);
+        observer.OnSessionStarted(session);
         observer.OnSample(FakeSample.Create(id, 1), ct);
-        await observer.OnLapCompletedAsync(new LapInfo { RecordingId = id, LapNumber = 1 }, ct);
-        await observer.OnSessionEndedAsync(id, clock.GetUtcNow(), ct);
-        observer.OnSampleStreamCompleted();
+        observer.OnLapCompleted(new LapInfo { RecordingId = id, LapNumber = 1 });
+        observer.OnSessionEnded(id, clock.GetUtcNow());
+        buffer.Complete();
 
         await service.StartAsync(ct);
         await AdvanceUntilAsync(clock, TimeSpan.FromSeconds(1), () => service.ExecuteTask!.IsCompleted, ct);
@@ -566,16 +566,16 @@ public class TelemetryUploadServiceTests
         var second = SessionInfoFactory.Create();
 
         await service.StartAsync(ct);
-        await observer.OnSessionStartedAsync(first, ct);
-        await observer.OnLapCompletedAsync(new LapInfo { RecordingId = first.RecordingId, LapNumber = 1 }, ct);
+        observer.OnSessionStarted(first);
+        observer.OnLapCompleted(new LapInfo { RecordingId = first.RecordingId, LapNumber = 1 });
         await entered.Task.WaitAsync(ct);
         foreach (var session in new[] { first, second })
         {
             observer.OnSample(FakeSample.Create(session.RecordingId, 1), ct);
-            await observer.OnSessionEndedAsync(session.RecordingId, DateTimeOffset.UtcNow, ct);
+            observer.OnSessionEnded(session.RecordingId, DateTimeOffset.UtcNow);
             if (session == first)
             {
-                await observer.OnSessionStartedAsync(second, ct);
+                observer.OnSessionStarted(second);
             }
         }
 

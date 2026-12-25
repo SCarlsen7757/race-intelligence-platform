@@ -1,5 +1,6 @@
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging.Abstractions;
+using RaceIntelligence.Collector.Abstractions.Telemetry;
 using RaceIntelligence.Collector.Abstractions.Buffering;
 using RaceIntelligence.Collector.Plugins.Ingest.Buffering;
 using RaceIntelligence.Collector.Plugins.Ingest.Tests.Support;
@@ -105,13 +106,13 @@ public class ChannelTelemetryBufferTests
         await using var buffer = new ChannelTelemetryBuffer<FakeSample>(1, BoundedChannelFullMode.DropWrite, logger);
         var observer = new IngestObserver<FakeSample>(buffer, NullLogger<IngestObserver<FakeSample>>.Instance);
         var previous = Guid.NewGuid();
-        for (int i = 0; i < 65; i++)
+        for (int i = 0; i < 64; i++)
         {
             buffer.TryWrite(new LapInfo { RecordingId = previous, LapNumber = i }, ct).ShouldBeTrue();
         }
 
         var start = SessionInfoFactory.Create();
-        await observer.OnSessionStartedAsync(start, ct);
+        observer.OnSessionStarted(start);
         for (int i = 0; i < 600; i++)
         {
             observer.OnSample(FakeSample.Create(start.RecordingId, i), ct);
@@ -121,11 +122,10 @@ public class ChannelTelemetryBufferTests
         logger.Entries[0].Message.ShouldContain(start.RecordingId.ToString());
         buffer.Metrics.TotalDropped.ShouldBe(601);
         while (buffer.TryRead(out _)) { }
-        observer.OnSample(FakeSample.Create(start.RecordingId, 600), ct);
+        var next = FakeSample.Create(start.RecordingId, 600);
+        observer.OnSample(next, ct);
         buffer.TryRead(out var registration).ShouldBeTrue();
         registration.Value.ShouldBeSameAs(start);
-        var next = FakeSample.Create(start.RecordingId, 601);
-        observer.OnSample(next, ct);
         buffer.TryRead(out var sample).ShouldBeTrue();
         sample.Value.ShouldBeSameAs(next);
     }
@@ -139,15 +139,15 @@ public class ChannelTelemetryBufferTests
         await using var buffer = new ChannelTelemetryBuffer<FakeSample>(1, BoundedChannelFullMode.DropWrite, queueLog);
         var observer = new IngestObserver<FakeSample>(buffer, logger);
         var previous = Guid.NewGuid();
-        for (int i = 0; i < 65; i++)
+        for (int i = 0; i < 64; i++)
         {
             buffer.TryWrite(new LapInfo { RecordingId = previous, LapNumber = i }, ct).ShouldBeTrue();
         }
 
         var session = SessionInfoFactory.Create();
-        await observer.OnSessionStartedAsync(session, ct);
-        await observer.OnLapCompletedAsync(new LapInfo { RecordingId = session.RecordingId, LapNumber = 3 }, ct);
-        await observer.OnSessionEndedAsync(session.RecordingId, DateTimeOffset.UtcNow, ct);
+        observer.OnSessionStarted(session);
+        observer.OnLapCompleted(new LapInfo { RecordingId = session.RecordingId, LapNumber = 3 });
+        observer.OnSessionEnded(session.RecordingId, DateTimeOffset.UtcNow);
         logger.Entries.ShouldContain(e => e.Message.Contains("Dropped lap 3"));
         logger.Entries.ShouldContain(e => e.Message.Contains("ended before"));
         queueLog.Entries.ShouldHaveSingleItem().Message.ShouldContain(session.RecordingId.ToString());
@@ -156,13 +156,13 @@ public class ChannelTelemetryBufferTests
         var late = FakeSample.Create(session.RecordingId);
         observer.OnSample(late, ct);
         buffer.Metrics.CurrentDepth.ShouldBe(0);
-        for (int i = 0; i < 65; i++)
+        for (int i = 0; i < 64; i++)
         {
             buffer.TryWrite(new LapInfo { RecordingId = previous, LapNumber = i }, ct).ShouldBeTrue();
         }
 
         var next = SessionInfoFactory.Create();
-        await observer.OnSessionStartedAsync(next, ct);
+        observer.OnSessionStarted(next);
         observer.OnSample(FakeSample.Create(next.RecordingId), ct);
         queueLog.Entries.Count.ShouldBe(2);
         queueLog.Entries[1].Message.ShouldContain(next.RecordingId.ToString());
@@ -204,6 +204,87 @@ public class ChannelTelemetryBufferTests
         var metrics = buffer.Metrics;
         metrics.TotalWritten.ShouldBe(2);
         metrics.TotalDropped.ShouldBe(0);
+    }
+
+    /// <summary>The collector may be stopping, with a server that is away. Without its end a recording stays open for good.</summary>
+    [Fact]
+    public async Task Wait_mode_has_room_for_the_end_of_a_session_when_samples_fill_the_queue()
+    {
+        await using var buffer = CreateBuffer(capacity: 2, BoundedChannelFullMode.Wait);
+        var observer = new IngestObserver<FakeSample>(buffer, NullLogger<IngestObserver<FakeSample>>.Instance);
+        var session = SessionInfoFactory.Create();
+
+        await Task.Run(() =>
+        {
+            observer.OnSessionStarted(session);
+            observer.OnSample(FakeSample.Create(session.RecordingId, 0), TestContext.Current.CancellationToken);
+            observer.OnSample(FakeSample.Create(session.RecordingId, 1), TestContext.Current.CancellationToken);
+            observer.OnSessionEnded(session.RecordingId, DateTimeOffset.UtcNow);
+        }, TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        ReadAll(buffer).Select(item => item.Value?.GetType())
+            .ShouldBe([typeof(SessionInfo), typeof(FakeSample), typeof(FakeSample), typeof(SessionEnded)]);
+    }
+
+    [Fact]
+    public async Task The_end_of_a_session_and_its_result_get_in_when_laps_have_taken_every_place()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var buffer = CreateBuffer(capacity: 1, BoundedChannelFullMode.DropWrite);
+        var observer = new IngestObserver<FakeSample>(buffer, NullLogger<IngestObserver<FakeSample>>.Instance);
+        var session = SessionInfoFactory.Create();
+        observer.OnSessionStarted(session);
+        var standings = new SessionStandings
+        {
+            RecordingId = session.RecordingId,
+            CapturedAtUtc = DateTimeOffset.UnixEpoch,
+            Drivers = [new DriverStanding { DisplayName = "Anna", SimDriverId = "1" }],
+        };
+        observer.OnStandings(standings, ct);
+        // Too soon after the first to be sent, so it is kept for the end.
+        observer.OnStandings(standings with { CapturedAtUtc = DateTimeOffset.UnixEpoch.AddMilliseconds(100) }, ct);
+        for (int lap = 1; lap <= 100; lap++)
+        {
+            observer.OnLapCompleted(new LapInfo { RecordingId = session.RecordingId, LapNumber = lap });
+        }
+
+        observer.OnSessionEnded(session.RecordingId, DateTimeOffset.UtcNow);
+
+        var queued = ReadAll(buffer);
+        queued.Count(item => item is LapInfo).ShouldBe(63);
+        queued[^2].Value.ShouldBeOfType<SessionTiming>().IsLast.ShouldBeTrue();
+        queued[^1].Value.ShouldBeOfType<SessionEnded>();
+    }
+
+    [Theory]
+    [InlineData(BoundedChannelFullMode.DropWrite)]
+    [InlineData(BoundedChannelFullMode.Wait)]
+    public async Task A_queue_that_was_full_of_laps_takes_samples_again_afterwards(BoundedChannelFullMode mode)
+    {
+        await using var buffer = CreateBuffer(capacity: 1, mode);
+        var id = Guid.NewGuid();
+        for (int round = 0; round < 3; round++)
+        {
+            for (int lap = 0; lap < 100; lap++)
+            {
+                buffer.TryWrite(new LapInfo { RecordingId = id, LapNumber = lap });
+            }
+
+            using var soon = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            buffer.TryWrite(FakeSample.Create(id, round), soon.Token).ShouldBeTrue();
+            ReadAll(buffer).Count.ShouldBe(65);
+        }
+    }
+
+    private static List<ArchiveItem<FakeSample>> ReadAll(ChannelTelemetryBuffer<FakeSample> buffer)
+    {
+        var items = new List<ArchiveItem<FakeSample>>();
+        while (buffer.TryRead(out var item))
+        {
+            items.Add(item);
+        }
+
+        return items;
     }
 
     [Fact]

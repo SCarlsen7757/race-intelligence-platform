@@ -37,7 +37,7 @@ internal static class R3ETelemetryMapper
 
     /// <summary>
     /// Converts RaceRoom's <c>tire_wear</c> to the canonical
-    /// <see cref="TelemetrySample.TyreWear"/> convention.
+    /// <see cref="RaceRoomTelemetrySample.TyreWearFl"/> convention.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -479,12 +479,7 @@ internal static class R3ETelemetryMapper
             TrackName = DecodeUtf8Name(raw.TrackName),
             LayoutName = DecodeUtf8Name(raw.LayoutName),
             LayoutLengthMeters = raw.LayoutLength > 0f ? raw.LayoutLength : null,
-            // The connector performs no analysis (see file remarks), so it does not translate
-            // RaceRoom's raw session_type into the canonical enum's own numbering — that mapping
-            // is really a property of the game/analysis layer, not the collector, since it depends
-            // on which sim produced the value. The raw sim int is carried through as-is (reinterpreted
-            // through the enum's underlying type); a later analysis pass, which knows the sim, is
-            // expected to rewrite it to the canonical numbering.
+            // RaceRoom's own number, not the one of the shared enum. See SessionInfo.SessionType.
             SessionType = (SessionType)raw.SessionType,
             SessionTypeName = Enum.GetName((R3ESessionType)raw.SessionType),
             SessionIteration = NullIfNegative(raw.SessionIteration),
@@ -792,10 +787,8 @@ internal static class R3ETelemetryMapper
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The one place RaceRoom's <c>-1</c> sentinels are turned into nulls. Everywhere the connector
-    /// writes extras it leaves them raw and says so; this is a canonical field, and a canonical field
-    /// carrying a sim-specific "not available" code is the bug every consumer would then have to know
-    /// about individually.
+    /// RaceRoom's <c>-1</c> becomes null, so that nobody who reads it has to know RaceRoom's code for
+    /// "not available".
     /// </para>
     /// <para>
     /// The unit is read off <c>SessionLengthFormat</c> rather than guessed, because the same integer

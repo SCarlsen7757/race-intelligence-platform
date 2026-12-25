@@ -11,12 +11,17 @@ namespace RaceIntelligence.Collector.Plugins.Ingest.Buffering;
 public sealed class ChannelTelemetryBuffer<TSample> : ITelemetryBuffer<TSample>
     where TSample : class, ITelemetrySample
 {
-    // Keep room for session and lap boundaries, and for the result of the session, even if samples have filled the queue.
-    private const int ReservedControlSlots = 64;
+    /// <summary>For registrations and laps, which samples can't fill.</summary>
+    private const int BoundaryPlaces = 64;
+
+    /// <summary>Has no limit of its own. <see cref="TakePlace"/> keeps it.</summary>
     private readonly Channel<ArchiveItem<TSample>> _channel;
     private readonly ILogger<ChannelTelemetryBuffer<TSample>> _logger;
     private readonly BoundedChannelFullMode _fullMode;
-    private readonly int _capacity;
+
+    private readonly SemaphoreSlim _samplePlaces;
+    private readonly SemaphoreSlim _boundaryPlaces = new(BoundaryPlaces);
+    private readonly CancellationTokenSource _completed = new();
     private long _totalWritten;
     private long _totalRead;
     private long _totalDropped;
@@ -27,39 +32,17 @@ public sealed class ChannelTelemetryBuffer<TSample> : ITelemetryBuffer<TSample>
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
         ArgumentNullException.ThrowIfNull(logger);
 
-        _capacity = capacity;
+        _samplePlaces = new SemaphoreSlim(capacity);
         _fullMode = fullMode;
         _logger = logger;
-        int reserve = fullMode == BoundedChannelFullMode.Wait ? 0 : Math.Min(ReservedControlSlots, int.MaxValue - capacity);
-        _channel = Channel.CreateBounded<ArchiveItem<TSample>>(new BoundedChannelOptions(capacity + reserve)
-        {
-            // Explicit TryWrite failure lets us count and report drops.
-            FullMode = BoundedChannelFullMode.Wait,
-            SingleWriter = true,
-            SingleReader = true,
-        });
+        _channel = Channel.CreateUnbounded<ArchiveItem<TSample>>(new UnboundedChannelOptions { SingleWriter = true });
     }
 
     public bool TryWrite(ArchiveItem<TSample> item, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(item.Value);
-        if (_fullMode == BoundedChannelFullMode.Wait)
-        {
-            try
-            {
-                _channel.Writer.WriteAsync(item, cancellationToken).AsTask().GetAwaiter().GetResult();
-                Interlocked.Increment(ref _totalWritten);
-                return true;
-            }
-            catch (Exception ex) when (ex is ChannelClosedException or OperationCanceledException)
-            {
-                Interlocked.Increment(ref _totalDropped);
-                return false;
-            }
-        }
 
-        bool control = item is SessionInfo or LapInfo or SessionEnded or SessionTiming { IsLast: true };
-        if ((control || _channel.Reader.Count < _capacity) && _channel.Writer.TryWrite(item))
+        if (TakePlace(item, cancellationToken) && _channel.Writer.TryWrite(item))
         {
             if (item is SessionInfo)
             {
@@ -82,13 +65,50 @@ public sealed class ChannelTelemetryBuffer<TSample> : ITelemetryBuffer<TSample>
                     session.RecordingId);
             }
         }
-        else if (control || dropped == 1 || dropped % 100 == 0)
+        else if (PlacesFor(item) != _samplePlaces || dropped == 1 || dropped % 100 == 0)
         {
             _logger.LogWarning("Archive queue full or closed. Dropped {ItemType}, {Dropped} total drops.",
                 item.Value.GetType().Name, dropped);
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Null for the end of a recording, which always gets in: without it the recording stays open for good. There are
+    /// only two such items for each registration, so they can't fill the queue.
+    /// </summary>
+    private SemaphoreSlim? PlacesFor(ArchiveItem<TSample> item) => item switch
+    {
+        SessionEnded or SessionTiming { IsLast: true } => null,
+        SessionInfo or LapInfo => _boundaryPlaces,
+        _ => _samplePlaces,
+    };
+
+    /// <summary>Only a sample waits, and only in <see cref="BoundedChannelFullMode.Wait"/>.</summary>
+    private bool TakePlace(ArchiveItem<TSample> item, CancellationToken cancellationToken)
+    {
+        var places = PlacesFor(item);
+        if (places is null || places.Wait(0, CancellationToken.None))
+        {
+            return true;
+        }
+
+        if (places != _samplePlaces || _fullMode != BoundedChannelFullMode.Wait)
+        {
+            return false;
+        }
+
+        using var released = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _completed.Token);
+        try
+        {
+            places.Wait(released.Token);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
     }
 
     public ValueTask<bool> WaitToReadAsync(CancellationToken cancellationToken = default) =>
@@ -101,11 +121,17 @@ public sealed class ChannelTelemetryBuffer<TSample> : ITelemetryBuffer<TSample>
             return false;
         }
 
+        PlacesFor(item)?.Release();
+
         Interlocked.Increment(ref _totalRead);
         return true;
     }
 
-    public void Complete() => _channel.Writer.TryComplete();
+    public void Complete()
+    {
+        _channel.Writer.TryComplete();
+        _completed.Cancel();
+    }
 
     public BufferMetrics Metrics => new(
         Interlocked.Read(ref _totalWritten),

@@ -425,7 +425,7 @@ Where the code doesn't follow this page, and will. Take a line out when it is do
 - The live connection's wait starts over when it is opened, not when it has lasted.
 - The hub sends the timing once for each collector in a race.
 - The kinds of live messages aren't closed records, and are handled in switch statements.
-- The connector, `UploadTelemetryBatchEndpoint` and two repositories read the clock themselves.
+- `UploadTelemetryBatchEndpoint` and two repositories read the clock themselves.
 - The timing of a session is read in two transactions.
 - `GapChart`, `Marking` and `TraceRows` draw inside the component.
 - Some tests of the hub wait for a number of messages.

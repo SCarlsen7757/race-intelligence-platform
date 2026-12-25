@@ -71,8 +71,7 @@ public class TelemetryCollectorServiceTests
 
         foreach (var observer in new[] { first, second })
         {
-            observer.Calls.Where(call => call != "streamCompleted")
-                .ShouldBe(expected, $"{observer.Name} should have seen every event, in order.");
+            observer.Calls.ShouldBe(expected, $"{observer.Name} should have seen every event, in order, and the end only once.");
         }
     }
 
@@ -133,10 +132,8 @@ public class TelemetryCollectorServiceTests
     [Fact]
     public async Task Shutdown_completes_promptly_when_an_observer_is_parked_applying_backpressure()
     {
-        // The archive buffer defaults to Wait, whose entire purpose is to fill up and park the
-        // producer. A parked observer holds this loop's thread and so can never observe the
-        // stoppingToken; only being told the stream is over releases it. Without that signal,
-        // shutting down mid-race would wait out the host's whole ShutdownTimeout.
+        // An archive that is set to wait for room parks the loop's thread when the server is away. Stopping
+        // must release it, or it would take the host's whole ShutdownTimeout.
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         cts.CancelAfter(Timeout);
 
@@ -153,8 +150,6 @@ public class TelemetryCollectorServiceTests
         await WaitForAsync(() => blocking.Calls.Contains("sample:0"), cts.Token);
 
         await service.StopAsync(cts.Token).WaitAsync(TimeSpan.FromSeconds(10), cts.Token);
-
-        blocking.StreamCompleted.ShouldBeTrue("the parked observer must be told the stream is over.");
     }
 
     [Fact]
@@ -178,23 +173,35 @@ public class TelemetryCollectorServiceTests
         await WaitForAsync(() => source.YieldedEventCount == 2, cts.Token);
         await service.StopAsync(cts.Token);
 
-        observer.Calls.Where(call => call != "streamCompleted").ShouldBeEmpty();
+        observer.Calls.ShouldBeEmpty();
     }
 
     [Fact]
-    public async Task The_sample_stream_completing_is_reported_even_when_no_sample_ever_arrived()
+    public async Task Stopping_the_collector_ends_the_session_that_is_going_on()
     {
+        // Ctrl+C is how the collector is stopped, often with the game still in the session. The source says
+        // nothing then, and a recording without an end can't be replayed.
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         cts.CancelAfter(Timeout);
 
-        var source = new ScriptedTelemetrySource([]);
-        var observer = new RecordingObserver("only");
-        var service = CreateService(source, observer);
+        var session = SessionInfoFactory.Create();
+        var lastSample = DateTimeOffset.UtcNow;
+        var source = new ScriptedTelemetrySource(
+        [
+            new SessionStarted { Session = session, OccurredAtUtc = lastSample.AddMinutes(-1) },
+            new TelemetrySampleReceived<FakeSample> { Sample = FakeSample.Create(session.RecordingId, 0), OccurredAtUtc = lastSample },
+        ]);
+
+        var failing = new RecordingObserver("failing") { ThrowOn = "sessionEnded" };
+        var healthy = new RecordingObserver("healthy");
+        var service = CreateService(source, failing, healthy);
 
         await service.StartAsync(cts.Token);
+        await WaitForAsync(() => source.YieldedEventCount == 2, cts.Token);
         await service.StopAsync(cts.Token);
 
-        observer.StreamCompleted.ShouldBeTrue();
+        healthy.Calls.ShouldBe([$"sessionStarted:{session.RecordingId}", "sample:0", $"sessionEnded:{session.RecordingId}"]);
+        healthy.EndedAtUtc.ShouldBe(lastSample);
     }
 
     private static async Task WaitForAsync(Func<bool> condition, CancellationToken cancellationToken)

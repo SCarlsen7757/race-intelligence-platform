@@ -1,8 +1,9 @@
-using System.Diagnostics;
+using System.Collections.Concurrent;
 using System.Net;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Http.Resilience;
 using RaceIntelligence.Collector.Plugins.Ingest;
 using RaceIntelligence.Collector.Plugins.Ingest.Upload;
 using RaceIntelligence.Collector.TestSupport;
@@ -34,46 +35,34 @@ public sealed class IngestPluginRegistrationTests
     ];
 
     /// <summary>
-    /// Proves the resilience overrides actually reach the handler, rather than merely binding to a
-    /// name nothing reads.
+    /// With the handler that the collector really has, and the options that it asks for when it sends something.
+    /// Options under a name that nothing reads would pass a test that only looks at the options.
     /// </summary>
-    /// <remarks>
-    /// Asserting the options object back would prove nothing — it would read the same name this
-    /// test wrote. So this drives a real request through the pipeline against a handler that never
-    /// responds, and checks it is still going well after the framework's default 30-second total
-    /// would have abandoned it. If the override bound to the wrong name, the default would win and
-    /// the request would give up early.
-    /// </remarks>
     [Fact]
-    public async Task The_ingest_client_waits_longer_than_the_framework_default()
+    public async Task Uploads_get_longer_than_the_framework_gives_them()
     {
-        using var neverResponds = new BlockingHandler();
+        var timeouts = new ConcurrentBag<(TimeSpan Attempt, TimeSpan Total)>();
 
         var builder = Host.CreateApplicationBuilder();
         builder.Configuration.AddInMemoryCollection(Settings);
+        builder.AddServiceDefaults();
         new IngestPlugin<FakeSample>().Register(builder);
-        builder.Services.AddHttpClient(nameof(IIngestClient))
-            .ConfigurePrimaryHttpMessageHandler(() => neverResponds);
+        builder.Services.PostConfigureAll<HttpStandardResilienceOptions>(options =>
+            timeouts.Add((options.AttemptTimeout.Timeout, options.TotalRequestTimeout.Timeout)));
+        builder.Services.AddHttpClient(nameof(IIngestClient)).ConfigurePrimaryHttpMessageHandler(() => new AnsweringHandler());
 
-        var client = builder.Build().Services
-            .GetRequiredService<IHttpClientFactory>().CreateClient(nameof(IIngestClient));
+        using var host = builder.Build();
+        var client = host.Services.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(IIngestClient));
+        using var response = await client.GetAsync("api/v1/recordings", TestContext.Current.CancellationToken);
 
-        var request = client.GetAsync("api/v1/recordings", TestContext.Current.CancellationToken);
-        var finishedEarly = await Task.WhenAny(request, Task.Delay(TimeSpan.FromSeconds(35), TestContext.Current.CancellationToken));
-
-        finishedEarly.ShouldNotBe(
-            request,
-            "the request gave up inside the framework's default 30s total, so the configured 120s never took effect.");
+        timeouts.ShouldNotBeEmpty("the request went through no resilience handler at all.");
+        timeouts.Distinct().ShouldBe([(TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(120))]);
     }
 
-    /// <summary>A handler that accepts a request and never answers it.</summary>
-    private sealed class BlockingHandler : HttpMessageHandler
+    private sealed class AnsweringHandler : HttpMessageHandler
     {
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
-            throw new UnreachableException();
-        }
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
     }
 
     private static HttpClient Client()

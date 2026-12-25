@@ -107,8 +107,8 @@ internal static class R3EDriverDataReader
         {
             // Re-read the tick counter immediately before the array rather than reusing the value
             // captured with `raw`. Between that capture and here the caller has mapped a whole
-            // telemetry sample, including two JSON writer passes — easily longer than RaceRoom's
-            // ~16.7 ms write interval on a loaded machine. Comparing against the stale value would
+            // telemetry sample, which can take longer than RaceRoom's ~16.7 ms write interval on a
+            // loaded machine. Comparing against the stale value would
             // report a tear whenever the game wrote at any point in the tick, which on a slow tick
             // is every time: standings would stop entirely, silently, with nothing to see in the
             // logs. Bracketing only the copy asks the question actually worth asking.

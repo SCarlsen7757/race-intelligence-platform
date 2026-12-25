@@ -7,17 +7,18 @@ namespace RaceIntelligence.Collector.Abstractions;
 /// session ending.
 /// </summary>
 /// <remarks>
-/// The loop awaits observers before reading the next simulator frame. Enqueue network work
-/// on a background worker so a slow destination cannot delay the other observers.
+/// Called on the collect loop, like <see cref="ISampleObserver{TSample}"/>. Enqueue network work
+/// on a background worker so a slow destination cannot delay the other observers. These get no token: they are rare,
+/// must never wait, and the end of a session also has to be noted while the collector is stopping.
 /// </remarks>
 public interface ISessionObserver
 {
     /// <summary>A session has started. The same instance is given to every observer; treat it as read-only.</summary>
-    ValueTask OnSessionStartedAsync(SessionInfo session, CancellationToken cancellationToken);
+    void OnSessionStarted(SessionInfo session);
 
     /// <summary>A lap has been completed and scored.</summary>
-    ValueTask OnLapCompletedAsync(LapInfo lap, CancellationToken cancellationToken);
+    void OnLapCompleted(LapInfo lap);
 
-    /// <summary>A session has ended.</summary>
-    ValueTask OnSessionEndedAsync(Guid recordingId, DateTimeOffset occurredAtUtc, CancellationToken cancellationToken);
+    /// <summary>A session has ended, or the collector stops while it is going on.</summary>
+    void OnSessionEnded(Guid recordingId, DateTimeOffset occurredAtUtc);
 }

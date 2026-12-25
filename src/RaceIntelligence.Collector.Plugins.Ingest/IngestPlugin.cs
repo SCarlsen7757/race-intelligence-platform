@@ -74,26 +74,18 @@ public sealed class IngestPlugin<TSample> : ITelemetryPlugin
         // attempt can expire on the body write and three retries of a doomed upload then burn the
         // 30s total before anything lands.
         //
-        // Configured through the standard handler's named options rather than by calling
-        // AddStandardResilienceHandler again — AddServiceDefaults already attached it to every
-        // client via ConfigureHttpClientDefaults, and adding a second would stack a second set of
-        // retries. The "-standard" suffix is the pipeline name that handler registers for a client,
-        // so these override that client's options and no other's; the hub and read API clients are
-        // on a LAN and keep the tighter defaults. IngestPluginRegistrationTests asserts a request
-        // actually gives up on this schedule, because binding the wrong name here would leave the
-        // framework defaults silently in force rather than fail.
-        builder.Services.Configure<HttpStandardResilienceOptions>(
-            $"{nameof(IIngestClient)}-standard",
-            resilience =>
-            {
-                resilience.AttemptTimeout.Timeout = TimeSpan.FromSeconds(30);
-                resilience.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(120);
+        // For every client of this process, because the options that AddServiceDefaults attaches are not named
+        // after the client. Options for a name that nothing reads would leave the defaults in force without a word.
+        builder.Services.ConfigureAll<HttpStandardResilienceOptions>(resilience =>
+        {
+            resilience.AttemptTimeout.Timeout = TimeSpan.FromSeconds(30);
+            resilience.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(120);
 
-                // Must stay at least twice the attempt timeout or the options fail validation, and
-                // the ratio is the point: a window shorter than a couple of attempts would trip the
-                // breaker on one slow upload rather than on a pattern.
-                resilience.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(60);
-            });
+            // Must stay at least twice the attempt timeout or the options fail validation, and
+            // the ratio is the point: a window shorter than a couple of attempts would trip the
+            // breaker on one slow upload rather than on a pattern.
+            resilience.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(60);
+        });
 
         builder.Services.AddSingleton<IngestObserver<TSample>>();
         builder.Services.AddSingleton<ISessionObserver>(sp => sp.GetRequiredService<IngestObserver<TSample>>());

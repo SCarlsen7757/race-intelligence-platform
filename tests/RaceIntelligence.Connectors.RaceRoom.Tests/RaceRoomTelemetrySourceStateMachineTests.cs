@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using RaceIntelligence.Connectors.RaceRoom.Interop;
 using RaceIntelligence.Connectors.RaceRoom.Tests.Support;
 using RaceIntelligence.Collector.Abstractions.Telemetry;
@@ -336,9 +337,10 @@ public class RaceRoomTelemetrySourceStateMachineTests
         var suspended = await NextAsync<ConnectionStateChanged>(enumerator);
         suspended.State.ShouldBe(ConnectionState.SessionSuspended);
 
-        // Let the poll loop run over the frozen frame many times. The very next event must be the
-        // resume, with nothing sampled in between.
-        await Task.Delay(TimeSpan.FromMilliseconds(60), cts.Token);
+        // The very next event must be the resume, however often the frozen frame is polled before.
+        var following = enumerator.MoveNextAsync().AsTask();
+        await view.WaitForPollsAsync(10, cts.Token);
+        following.IsCompleted.ShouldBeFalse("nothing may be emitted while the session is suspended.");
 
         view.SetFrame(new R3ESharedRawBuilder()
             .InRaceSession("Track", "Layout")
@@ -346,8 +348,8 @@ public class RaceRoomTelemetrySourceStateMachineTests
             .Build()
             .ToBytes());
 
-        var next = await NextAsync<ConnectionStateChanged>(enumerator);
-        next.State.ShouldBe(
+        (await following).ShouldBeTrue();
+        enumerator.Current.Value.ShouldBeOfType<ConnectionStateChanged>().State.ShouldBe(
             ConnectionState.InSession,
             "no TelemetrySampleReceived may be emitted between suspending and resuming.");
     }
@@ -456,9 +458,10 @@ public class RaceRoomTelemetrySourceStateMachineTests
         // The game publishes the next session's type while it is still loading, which produced real
         // database rows lasting a fraction of a second and holding a handful of samples.
         var options = FastOptions with { SessionStartDebounce = TimeSpan.FromMilliseconds(200) };
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
 
         var view = new FakeSharedMemoryView(new R3ESharedRawBuilder().InMenus().Build().ToBytes());
-        await using var source = new RaceRoomTelemetrySource(options, () => view);
+        await using var source = new RaceRoomTelemetrySource(options, () => view, clock: clock);
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         cts.CancelAfter(TimeSpan.FromSeconds(15));
@@ -467,32 +470,88 @@ public class RaceRoomTelemetrySourceStateMachineTests
         await NextAsync<ConnectionStateChanged>(enumerator); // -> Connected
 
         // A brief glimpse of a session that is still loading...
+        var next = enumerator.MoveNextAsync().AsTask();
+        Task PollForAsync(int milliseconds) =>
+            view.WaitForPollsAsync(milliseconds / 2, cts.Token, () => clock.Advance(options.PollInterval));
+
         view.SetFrame(new R3ESharedRawBuilder()
             .InRaceSession("Flicker Track", "Flicker Layout")
             .WithTicks(10)
             .Build()
             .ToBytes());
 
-        await Task.Delay(TimeSpan.FromMilliseconds(40), cts.Token);
+        await PollForAsync(100);
 
         // ...gone again before the debounce elapses.
         view.SetFrame(new R3ESharedRawBuilder().InMenus().Build().ToBytes());
-        await Task.Delay(TimeSpan.FromMilliseconds(40), cts.Token);
+        await PollForAsync(150);
+        next.IsCompleted.ShouldBeFalse("a glimpse is no session.");
 
         // The session that actually loads is the one that must be recorded.
-        view.SetFrame(new R3ESharedRawBuilder()
-            .InRaceSession("Real Track", "Real Layout")
-            .WithTicks(500)
-            .Build()
-            .ToBytes());
+        void Drive(int ticks) => view.SetFrame(
+            new R3ESharedRawBuilder().InRaceSession("Real Track", "Real Layout").WithTicks(ticks).Build().ToBytes());
 
-        var toInSession = await NextAsync<ConnectionStateChanged>(enumerator);
-        toInSession.State.ShouldBe(ConnectionState.InSession);
+        Drive(500);
+        await PollForAsync(190);
+        next.IsCompleted.ShouldBeFalse("the session has not been there for long enough yet.");
+
+        // Long enough, but this can be the last frame of a game that has exited.
+        await PollForAsync(400);
+        next.IsCompleted.ShouldBeFalse("nothing moves.");
+
+        for (var ticks = 501; !next.IsCompleted; ticks++)
+        {
+            Drive(ticks);
+            clock.Advance(options.PollInterval);
+            await Task.Delay(1, cts.Token);
+        }
+
+        (await next).ShouldBeTrue();
+        enumerator.Current.Value.ShouldBeOfType<ConnectionStateChanged>().State.ShouldBe(ConnectionState.InSession);
 
         var started = await NextAsync<SessionStarted>(enumerator);
         started.Session.TrackName.ShouldBe(
             "Real Track",
             "the half-loaded session must never have been started -- only the one whose key settled.");
+    }
+
+    [Fact]
+    public async Task The_time_without_the_game_does_not_count_for_a_session_that_is_loading()
+    {
+        var options = FastOptions with { SessionStartDebounce = TimeSpan.FromMilliseconds(200) };
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var view = new FakeSharedMemoryView(new R3ESharedRawBuilder().InMenus().Build().ToBytes());
+        await using var source = new RaceRoomTelemetrySource(options, () => view, clock: clock);
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cts.CancelAfter(TimeSpan.FromSeconds(15));
+        await using var enumerator = source.ReadAllAsync(cts.Token).GetAsyncEnumerator();
+        int ticks = 0;
+        void Drive(int major) => view.SetFrame(
+            new R3ESharedRawBuilder().InRaceSession("Track", "Layout").WithTicks(++ticks).WithVersion(major, 5).Build().ToBytes());
+
+        async Task<ConnectionState> NextStateAsync(int major, int framesOfThree = 0)
+        {
+            var next = NextAsync<ConnectionStateChanged>(enumerator);
+            for (int frame = 0; !next.IsCompleted; frame++)
+            {
+                Drive(frame < framesOfThree ? 3 : major);
+                clock.Advance(options.ReconnectDelay);
+                await Task.Delay(1, cts.Token);
+            }
+
+            return (await next).State;
+        }
+
+        (await NextStateAsync(3)).ShouldBe(ConnectionState.Connected);
+        (await NextStateAsync(4, framesOfThree: 10)).ShouldBe(ConnectionState.Disconnected);
+        (await NextStateAsync(4)).ShouldBe(ConnectionState.WaitingForSimulator);
+
+        clock.Advance(TimeSpan.FromMinutes(2));
+        (await NextStateAsync(3)).ShouldBe(ConnectionState.Connected);
+        var back = clock.GetUtcNow();
+        (await NextStateAsync(3)).ShouldBe(ConnectionState.InSession);
+        (clock.GetUtcNow() - back).ShouldBeGreaterThanOrEqualTo(options.SessionStartDebounce);
     }
 
     [Fact]
@@ -783,6 +842,93 @@ public class RaceRoomTelemetrySourceStateMachineTests
         var reconnected = await NextAsync<ConnectionStateChanged>(enumerator);
         reconnected.State.ShouldBe(ConnectionState.Connected);
         viewsOpened.ShouldBe(2, "a stale-frame disconnect must be followed by a genuine reconnect attempt.");
+
+        // The frame that the game left behind is still there, and still looks like somebody driving.
+        var next = enumerator.MoveNextAsync().AsTask();
+        await view.WaitForPollsAsync(10, cts.Token);
+        next.IsCompleted.ShouldBeFalse("no session may start from the frame that ended the last one.");
+
+        view.SetFrame(new R3ESharedRawBuilder().InRaceSession("Track", "Layout").WithTicks(20).Build().ToBytes());
+        (await next).ShouldBeTrue();
+        enumerator.Current.Value.ShouldBeOfType<ConnectionStateChanged>().State.ShouldBe(ConnectionState.InSession);
+    }
+
+    [Fact]
+    public async Task A_new_reason_for_waiting_is_reported()
+    {
+        // The collector is started before the game, so "not running" always comes first. A game that it then
+        // refuses would otherwise look like one that isn't running.
+        FakeSharedMemoryView? view = null;
+        await using var source = new RaceRoomTelemetrySource(FastOptions, () => view ?? throw new FileNotFoundException());
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cts.CancelAfter(TimeSpan.FromSeconds(15));
+        await using var enumerator = source.ReadAllAsync(cts.Token).GetAsyncEnumerator();
+
+        (await NextAsync<ConnectionStateChanged>(enumerator)).Reason.ShouldNotBeNull().ShouldContain("not currently running");
+
+        view = new FakeSharedMemoryView(new R3ESharedRawBuilder().WithVersion(4, 0).Build().ToBytes());
+
+        var refused = await NextAsync<ConnectionStateChanged>(enumerator);
+        refused.State.ShouldBe(ConnectionState.WaitingForSimulator);
+        refused.Reason.ShouldNotBeNull().ShouldContain("4");
+    }
+
+    [Theory]
+    [InlineData(4, 0, 0)]
+    [InlineData(3, 5, 8)] // The same version, with something more about each driver.
+    public async Task Another_version_of_the_game_ends_the_session_that_the_last_one_left_behind(int major, int minor, int moreAboutDrivers)
+    {
+        // Quitting the game from a menu can't be seen, and the block stays open. The game that writes to it next can
+        // be another version, and can be in what looks like the same session.
+        var view = new FakeSharedMemoryView(new R3ESharedRawBuilder().InMenus().Build().ToBytes());
+        await using var source = new RaceRoomTelemetrySource(FastOptions, () => view);
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cts.CancelAfter(TimeSpan.FromSeconds(15));
+        await using var enumerator = source.ReadAllAsync(cts.Token).GetAsyncEnumerator();
+
+        await NextAsync<ConnectionStateChanged>(enumerator); // -> Connected
+        view.SetFrame(new R3ESharedRawBuilder().InRaceSession("Track", "Layout").WithTicks(100).Build().ToBytes());
+        await NextAsync<ConnectionStateChanged>(enumerator); // -> InSession
+        await NextAsync<SessionStarted>(enumerator);
+        view.SetFrame(new R3ESharedRawBuilder().InRaceSession("Track", "Layout").WithTicks(100).InMenus().Build().ToBytes());
+        (await NextSkippingSamplesAsync<ConnectionStateChanged>(enumerator)).State.ShouldBe(ConnectionState.SessionSuspended);
+
+        view.SetFrame(new R3ESharedRawBuilder().InRaceSession("Track", "Layout").WithTicks(200).WithVersion(major, minor)
+            .WithLayoutSelfDescription(R3EVersionGate.ExpectedAllDriversOffset, R3EVersionGate.ExpectedDriverDataSize + moreAboutDrivers).Build().ToBytes());
+
+        await NextAsync<SessionEnded>(enumerator);
+        (await NextAsync<ConnectionStateChanged>(enumerator)).State.ShouldBe(ConnectionState.Disconnected);
+        (await NextAsync<ConnectionStateChanged>(enumerator)).State.ShouldBe(ConnectionState.WaitingForSimulator);
+    }
+
+    [Fact]
+    public async Task A_lap_count_that_comes_late_is_no_completed_lap()
+    {
+        var view = new FakeSharedMemoryView(new R3ESharedRawBuilder().InMenus().Build().ToBytes());
+        await using var source = new RaceRoomTelemetrySource(FastOptions, () => view);
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cts.CancelAfter(TimeSpan.FromSeconds(15));
+        await using var enumerator = source.ReadAllAsync(cts.Token).GetAsyncEnumerator();
+
+        await NextAsync<ConnectionStateChanged>(enumerator); // -> Connected
+
+        byte[] Frame(int ticks, int laps) =>
+            new R3ESharedRawBuilder().InRaceSession("Track", "Layout").WithTicks(ticks).WithCompletedLaps(laps).Build().ToBytes();
+
+        view.SetFrame(Frame(100, -1));
+        await NextAsync<ConnectionStateChanged>(enumerator); // -> InSession
+        await NextAsync<SessionStarted>(enumerator);
+        await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
+
+        view.SetFrame(Frame(110, 5));
+        await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
+        await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
+
+        view.SetFrame(Frame(120, 6));
+        (await NextSkippingSamplesAsync<LapCompleted>(enumerator)).Lap.LapNumber.ShouldBe(6);
     }
 
     /// <summary>
