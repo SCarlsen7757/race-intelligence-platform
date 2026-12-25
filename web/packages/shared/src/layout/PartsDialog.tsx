@@ -58,8 +58,11 @@ export function PartsDialog({
     }
   });
 
+  /** What this version does not know stays. The layout can come from a newer one. */
+  const unknown = (show ?? []).filter((id) => !parts.some((part) => part.id === id));
+  const change = (ids: readonly string[], what?: string) => onShow([...ids, ...unknown], what);
   const toggle = ({ id }: ChartPart) =>
-    onShow(list.map((part) => part.id).filter((each) => shown.includes(each) !== (each === id)));
+    change(list.map((part) => part.id).filter((each) => shown.includes(each) !== (each === id)));
   const move = ({ id, name: moved }: ChartPart, by: 1 | -1) => {
     const from = free.indexOf(id);
     const to = from + by;
@@ -69,7 +72,7 @@ export function PartsDialog({
 
     usedRef.current = `${id} ${by}`;
     setSaid(`${moved}, ${to + 1} of ${free.length}`);
-    onShow(
+    change(
       [...shown.filter(isFixed), ...free.toSpliced(from, 1).toSpliced(to, 0, id)],
       `order ${chart.id}`,
     );
@@ -108,8 +111,14 @@ export function PartsDialog({
         <button
           type="button"
           className="button"
-          disabled={show === undefined}
-          onClick={() => onShow(undefined)}
+          // Not disabled, which would take the keyboard away when it is used.
+          aria-disabled={show === undefined}
+          onClick={() => {
+            if (show !== undefined) {
+              onShow(undefined);
+              setSaid('As it was made');
+            }
+          }}
         >
           Back to the original
         </button>

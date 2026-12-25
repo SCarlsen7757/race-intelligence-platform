@@ -1,13 +1,15 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chartsFor, type Chart } from '../layout/catalogue';
 import type { LiveConnection } from '../live/connection';
-import type { TowerRow } from '../live/contracts';
+import type { LapRecord, TowerRow } from '../live/contracts';
 import { LiveStore } from '../live/store';
 import { LiveContext } from '../live/useLive';
 import { SimContext } from '../sim/sim';
 import { simulateRace } from '../testing/simulatedRace';
+import { driveTestLaps, TEST_LAPS } from '../testing/testLaps';
 import { testSim } from '../testing/testSim';
+import { chosenParts } from '../layout/parts';
 import { liveCharts } from './charts';
 import { RaceSessionProvider } from './RaceSessionProvider';
 import { RaceTracker, type RaceState } from './RaceTracker';
@@ -37,9 +39,26 @@ const connection = {
   unsubscribeLapHistory: () => undefined,
 } as unknown as LiveConnection;
 
+const LAPS: readonly LapRecord[] = [
+  { lapNumber: 1, lapTimeMs: 69_000, sectorMs: [] },
+  { lapNumber: 2, lapTimeMs: 68_000, sectorMs: [] },
+  { lapNumber: 3, lapTimeMs: 67_000, sectorMs: [], valid: false },
+];
+
+/** With these laps by the chosen driver. */
+function storeOf(driverKey: string, laps: readonly LapRecord[]) {
+  const store = new LiveStore();
+  store.apply({ type: 'lapHistory', roomId: 'r', driverKey, laps: [...laps], truncated: false });
+  return store;
+}
+
 function Alone({ chart, chosen }: { chart: Chart<RaceSession>; chosen?: readonly string[] }) {
   const { missing, usual, Component } = chartsFor([chart], useRaceSession()).get(chart.id)!;
-  return missing === null ? <Component show={chosen ?? usual} /> : <p>{missing}</p>;
+  return missing === null ? (
+    <Component show={chosenParts(chart, chosen) ?? usual} />
+  ) : (
+    <p>{missing}</p>
+  );
 }
 
 function show(
@@ -52,6 +71,7 @@ function show(
     flags = [],
     row = {},
     chosen,
+    laps = [],
   }: {
     isRace?: boolean;
     telemetry?: boolean;
@@ -60,11 +80,12 @@ function show(
     flags?: RaceState['flags'];
     row?: Partial<TowerRow>;
     chosen?: readonly string[];
+    laps?: readonly LapRecord[];
   } = {},
 ) {
   const { container } = render(
     <SimContext value={testSim()}>
-      <LiveContext value={{ store: new LiveStore(), connection }}>
+      <LiveContext value={{ store: storeOf(selected, laps), connection }}>
         <RaceSessionProvider
           rows={rows.map((it) => ({ ...it, ...row }))}
           race={{ ...race, flags }}
@@ -115,7 +136,9 @@ describe.each(RACE_CHARTS)(
     it('can be shown with any one of its parts', () => {
       for (const { id } of chart.parts ?? []) {
         for (const isRace of [true, false]) {
-          expect(() => show(chart, { isRace, chosen: [id] })).not.toThrow();
+          // Nothing to show is said, and never left empty. No warnings is good news.
+          const text = show(chart, { isRace, chosen: [id], laps: LAPS });
+          expect(id === 'warnings' || text !== '').toBe(true);
           cleanup();
         }
       }
@@ -235,6 +258,84 @@ describe('the key figures', () => {
     expect(figures({ isRace: false })).toEqual(['Position', 'Best lap', 'Last lap']);
     expect(figures({ chosen: ['last-lap', 'position'] })).toEqual(['Last lap', 'Position']);
     expect(figures({ chosen: ['ahead'], isRace: false })).toBe('Only in a race');
+  });
+});
+
+describe('the laps of a driver', () => {
+  it('have the columns that were chosen, with the same number of cells below them', () => {
+    show(
+      RACE_CHARTS.find(({ id }) => id === 'laps-driven')!,
+      {
+        laps: LAPS,
+        chosen: ['pace', 'time', 'lap'],
+      },
+    );
+    const rows = screen
+      .getAllByRole('row')
+      .map((row) => [...row.children].map(({ textContent }) => textContent));
+    expect(rows).toEqual([
+      ['Pace', 'Time', 'Lap'],
+      ['', '1:07.000 not valid', '3'],
+      ['0.0 % behind', '1:08.000', '2'],
+      ['1.5 % behind', '1:09.000', '1'],
+    ]);
+  });
+});
+
+describe('the lap in progress', () => {
+  it('has the rows that were chosen, in that order', async () => {
+    vi.useFakeTimers();
+    const [first, second, third] = driveTestLaps([
+      { seconds: 60 },
+      { seconds: 61 },
+      { seconds: 62 },
+    ]);
+    const recorded = (lap: typeof first, before: typeof first, after: typeof first) => ({
+      lap: lap!,
+      before,
+      after,
+    });
+    const store = new LiveStore();
+    store.lapsFor = () => ({
+      version: 1,
+      running: recorded(second, first, third),
+      best: { recorded: recorded(first, undefined, second), timeMs: 60_000 },
+      completed: [],
+      recent: { time: [], lapNumber: [], channels: {} },
+    });
+    const sim = testSim({ laps: TEST_LAPS });
+    const chart = liveCharts(sim).find(({ id }) => id === 'running-lap')!;
+    const names = async (chosen: readonly string[]) => {
+      render(
+        <SimContext value={sim}>
+          <LiveContext value={{ store, connection }}>
+            <RaceSessionProvider
+              rows={rows}
+              race={race}
+              state={null}
+              end={null}
+              isRace={false}
+              selected="Ben Blue"
+              telemetry
+              stale={false}
+              select={() => undefined}
+            >
+              <Alone chart={chart} chosen={chosen} />
+            </RaceSessionProvider>
+          </LiveContext>
+        </SimContext>,
+      );
+      await act(async () => vi.advanceTimersByTime(200));
+      const { textContent } = document.body;
+      cleanup();
+      return ['Time lost', 'Effort']
+        .filter((name) => textContent.includes(name))
+        .sort((a, b) => textContent.indexOf(a) - textContent.indexOf(b));
+    };
+    expect(await names(['delta', 'effort'])).toEqual(['Time lost', 'Effort']);
+    expect(await names(['effort', 'delta'])).toEqual(['Effort', 'Time lost']);
+    expect(await names(['effort'])).toEqual(['Effort']);
+    vi.useRealTimers();
   });
 });
 

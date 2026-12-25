@@ -36,7 +36,7 @@ function Fuel({ driverKey, lapsToGo }: { driverKey: string; lapsToGo: number | n
   const left = useFuel(driverKey);
   const { burnPerLap } = modelFrom(useLapSummaries(driverKey));
   if (left === null) {
-    return null;
+    return <Figure name="Spare fuel">{NOT_REPORTED}</Figure>;
   }
 
   const liters = `${formatNumber(left, 1)} L`;

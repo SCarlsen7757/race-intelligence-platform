@@ -14,10 +14,16 @@ const SLOWEST = 1.04;
 /** One lap in a chart that runs down the table. */
 function Pace({ lapTimeMs, best }: { lapTimeMs: number | null | undefined; best: number }) {
   const behind = lapTimeMs == null ? Infinity : (lapTimeMs / best - 1) / (SLOWEST - 1);
+  const isDrawn = behind >= 0 && behind <= 1;
 
   return (
-    <td className="laps-driven__pace" aria-hidden="true">
-      <span>{behind >= 0 && behind <= 1 && <i style={{ left: `${behind * 100}%` }} />}</span>
+    <td className="laps-driven__pace">
+      <span>{isDrawn && <i style={{ left: `${behind * 100}%` }} />}</span>
+      {isDrawn && (
+        <span className="visually-hidden">
+          {(behind * (SLOWEST - 1) * 100).toFixed(1)} % behind
+        </span>
+      )}
     </td>
   );
 }

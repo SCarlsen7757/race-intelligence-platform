@@ -60,10 +60,26 @@ const part = (id: string, name: string, about: string): ChartPart => ({
 
 export const CIRCLE_PARTS: readonly ChartPart[] = [
   { ...part('circle', 'Circle', 'The field round the lap.'), always: true },
-  part('seconds', 'Seconds on the labels', 'How far each car is behind the driver on the track.'),
+  part(
+    'seconds',
+    'Seconds on the labels',
+    'How far each car is behind the driver on the track. Only where the labels have room for them.',
+  ),
   part('stop-loss', 'Lost in a stop', 'What a stop costs, as measured or as typed in.'),
   part('list', 'List below', 'Who the driver comes out between, and what would change it.'),
 ];
+
+export function useAbsentInCircle(): ReadonlyMap<string, string> {
+  const { race, stop } = useRaceSession();
+  return new Map([
+    ...(trackLabels(race.cars.length) === TRACK_LABELS
+      ? []
+      : [['seconds', 'No room with this many cars'] as const]),
+    ...(stop.possible
+      ? []
+      : (['stop-loss', 'list'] as const).map((id) => [id, 'Only in a race'] as const)),
+  ]);
+}
 
 /** The field round the lap, and where the driver would be in it after a stop. */
 export function CircleOfDoom({ show }: ChartProps) {

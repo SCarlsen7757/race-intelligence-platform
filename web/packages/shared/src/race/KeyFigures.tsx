@@ -97,17 +97,21 @@ export function useAbsentFigures(): ReadonlyMap<string, string> {
 
 /** The numbers an engineer reads out, always in the same places. */
 export function KeyFigures({ show }: ChartProps) {
-  const { driver, isRace, lapsToGo } = useRaceSession();
+  const { driver, lapsToGo } = useRaceSession();
+  const absent = useAbsentFigures();
   const { figures } = useSim().race;
-  const numbers = show.flatMap((id) => {
-    const own = FIGURES.find((figure) => figure.id === id);
-    const sims = figures.find((figure) => figure.id === id);
-    return own !== undefined
-      ? own.race === true && !isRace
-        ? []
-        : [<own.Component key={id} />]
-      : sims !== undefined && driver !== undefined
-        ? [<sims.Component key={id} driverKey={driver.row.driverKey} lapsToGo={lapsToGo} />]
+  const chosen = show.filter((id) => id !== WARNINGS.id);
+  const numbers = chosen.flatMap((id) => {
+    if (driver === undefined || absent.has(id)) {
+      return [];
+    }
+
+    const Own = FIGURES.find((figure) => figure.id === id)?.Component;
+    const Sims = figures.find((figure) => figure.id === id)?.Component;
+    return Own !== undefined
+      ? [<Own key={id} />]
+      : Sims !== undefined
+        ? [<Sims key={id} driverKey={driver.row.driverKey} lapsToGo={lapsToGo} />]
         : [];
   });
 
@@ -117,7 +121,7 @@ export function KeyFigures({ show }: ChartProps) {
       {driver === undefined ? (
         <p className="race__state">Not in the timing</p>
       ) : numbers.length === 0 ? (
-        !isRace && <p className="race__state">Only in a race</p>
+        chosen.length > 0 && <p className="race__state">{absent.get(chosen[0]!)}</p>
       ) : (
         <dl className="figures">{numbers}</dl>
       )}
@@ -148,6 +152,13 @@ export const warningParts = ({ warnings }: SimRace): readonly ChartPart[] => [
   { id: PENALTY, name: 'Penalty', about: 'The driver has one to serve.', fixed: true },
   ...warnings,
 ];
+
+/** Those of the simulator are only known with telemetry. */
+export function useAbsentWarnings(): ReadonlyMap<string, string> {
+  const { telemetry } = useRaceSession();
+  const { warnings } = useSim().race;
+  return new Map(telemetry ? [] : warnings.map(({ id }) => [id, NEEDS_COLLECTOR]));
+}
 
 /** List items for only what is out of the ordinary, so most of the time there are none. */
 export function Warnings({ show }: { show?: readonly string[] }) {

@@ -205,6 +205,8 @@
 
 .pane__bar {
   display: flex;
+  /* A narrow chart has no room for all of the buttons beside its name. */
+  flex-wrap: wrap;
   background: var(--surface);
 }
 
@@ -233,7 +235,7 @@
 }
 
 .pane__grip {
-  flex: 1;
+  flex: 1 1 60px;
   min-width: 0;
   padding: 5px 10px;
   overflow: hidden;
@@ -488,7 +490,7 @@
   outline-offset: -2px;
 }
 
-.parts .button:disabled {
+.parts .button[aria-disabled='true'] {
   opacity: 0.5;
   cursor: default;
 }

@@ -187,9 +187,53 @@ describe('the layout of the live screen', () => {
     await act(async () => again!.click());
     await click('Back to the original');
     expect(heads()).toEqual([usual, usual]);
+    // The button is still there for the keyboard.
+    screen.getByRole('button', { name: 'Back to the original' }).focus();
+    expect(document.activeElement?.textContent).toBe('Back to the original');
     expect(localStorage.getItem(`${KEY}mine`)).not.toContain('show');
     await click('Undo');
     expect(heads()[1]).toBe('Best lap Driver S2 Together');
+  });
+
+  it('keeps what a newer version has put in a chart', async () => {
+    localStorage.setItem(
+      `${KEY}mine`,
+      JSON.stringify({
+        version: 1,
+        name: 'Mine',
+        order: 5,
+        pane: { chart: 'best-sectors', show: ['driver', 's9', 'best', 's1'] },
+      }),
+    );
+    await open('/rooms/room?tab=mine');
+    await click('Edit');
+    await click('Choose what to show: Best sectors');
+    await click('Move up: Sector 1');
+    expect(saved('mine').pane).toEqual({
+      chart: 'best-sectors',
+      show: ['driver', 's1', 'best', 's9'],
+    });
+  });
+
+  it('never changes another chart than the one that was opened', async () => {
+    await mine('best-sectors', 'best-sectors');
+    await click('Edit');
+    const [first] = screen.getAllByRole('button', { name: /^Choose what to show/ });
+    await act(async () => first!.click());
+    expect(screen.getByRole('dialog')).toBeTruthy();
+
+    // Another window puts something else there, of the same kind.
+    const key = `${KEY}mine`;
+    const now = JSON.parse(localStorage.getItem(key)!) as { pane: { parts: { pane: object }[] } };
+    now.pane.parts[0]!.pane = { chart: 'best-sectors', show: ['driver', 's2'] };
+    const newValue = JSON.stringify(now);
+    localStorage.setItem(key, newValue);
+    await act(async () => {
+      window.dispatchEvent(new StorageEvent('storage', { key, newValue }));
+    });
+    expect(screen.getAllByRole('columnheader', { name: 'S2' })).toHaveLength(2);
+    expect(screen.getAllByRole('columnheader', { name: 'S1' })).toHaveLength(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('always leaves something in a chart', async () => {

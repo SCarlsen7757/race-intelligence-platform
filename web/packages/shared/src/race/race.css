@@ -123,11 +123,11 @@
   color: var(--muted);
 }
 
-.timing [data-near='true'] td:first-child {
+.timing [data-near='true'] > :first-child {
   position: relative;
 }
 
-.timing [data-near='true'] td:first-child::before {
+.timing [data-near='true'] > :first-child::before {
   content: '';
   position: absolute;
   inset: 0 auto 0 0;
@@ -712,7 +712,7 @@
   text-align: left;
 }
 
-.laps-driven__pace span {
+.laps-driven__pace span:not(.visually-hidden) {
   position: relative;
   display: block;
   height: var(--row);

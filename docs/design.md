@@ -99,7 +99,7 @@ chart.
   down. On a phone the text keeps its size.
 - **What is in a chart is the engineer's choice too.** In Edit, rows, columns and numbers can be shown, hidden and
   moved, for each pane by itself. What somebody chose is never left out because the pane is small. The pane gets
-  the room it takes instead. What the car does not report is in the list, and says so.
+  the room it takes instead. Only the seconds on the Circle of Doom need labels large enough for them. What the car does not report is in the list, and says so.
 - Charts along the lap have the same margins, so they line up when one is below the other.
 - Everything the mouse can do in Edit, the keyboard can do.
 - What charts share, such as the chosen driver, belongs to the session and not to a chart, so nothing is lost

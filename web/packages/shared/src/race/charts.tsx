@@ -4,7 +4,7 @@ import type { Chart } from '../layout/catalogue';
 import { leastTable } from '../layout/parts';
 import { useSim, type SimDefinition } from '../sim/sim';
 import { Board, boardParts, BoardWarnings } from './Board';
-import { CIRCLE_PARTS, CircleOfDoom } from './CircleOfDoom';
+import { CIRCLE_PARTS, CircleOfDoom, useAbsentInCircle } from './CircleOfDoom';
 import { ClassMark } from './ClassMark';
 import { ComputerMark } from './ComputerMark';
 import { BestSectors, SECTOR_PARTS } from './BestSectors';
@@ -19,10 +19,11 @@ import {
   leastFigures,
   Position,
   useAbsentFigures,
+  useAbsentWarnings,
   usualFigures,
 } from './KeyFigures';
 import { HAPPENINGS } from './RaceBook';
-import { Happenings } from './Happenings';
+import { Happenings, useAbsentHappenings } from './Happenings';
 import { LapTimes, Positions } from './LapCharts';
 import { lapParts, LapsDriven, useAbsentLapColumns } from './LapsDriven';
 import { lapRowParts, LiveLap, traceParts } from './LiveLap';
@@ -97,6 +98,7 @@ const raceCharts = ({ laps: { rows }, race }: SimDefinition): readonly Chart<Rac
     about: 'The field round the lap, and where the driver comes out after a stop.',
     Terms: CircleTerms,
     parts: CIRCLE_PARTS,
+    useAbsent: useAbsentInCircle,
     Component: CircleOfDoom,
   },
   {
@@ -139,6 +141,7 @@ const raceCharts = ({ laps: { rows }, race }: SimDefinition): readonly Chart<Rac
     about: 'Stops, yellow sectors, penalties, retirements and changes of place, newest first.',
     Terms: HappeningTerms,
     parts: [...HAPPENINGS, ...race.happenings],
+    useAbsent: useAbsentHappenings,
     Component: Happenings,
   },
   {
@@ -160,6 +163,7 @@ const raceCharts = ({ laps: { rows }, race }: SimDefinition): readonly Chart<Rac
     about: 'Yellow sectors and everything else that is out of the ordinary, in large letters.',
     Terms: BoardTerms,
     parts: boardParts(race),
+    useAbsent: useAbsentWarnings,
     Component: BoardWarnings,
   },
   {

@@ -260,8 +260,8 @@ function ChartFrame({ pane }: { pane: ChartPane }) {
   const name = chart?.name ?? pane.chart;
   const [drop, setDrop] = useState<Drop | null>(null);
   const frame = useRef<HTMLElement>(null);
-  /** The chart whose parts are being chosen. Another one can come here from another window. */
-  const [parts, setParts] = useState<string | null>(null);
+  /** The one whose parts are being chosen. Another window can put another one here, also of the same chart. */
+  const [choosing, setChoosing] = useState<ChartPane | null>(null);
 
   return (
     <section
@@ -299,28 +299,22 @@ function ChartFrame({ pane }: { pane: ChartPane }) {
           pane={pane}
           name={name}
           onParts={
-            chart === undefined || chart.parts.length === 0 ? undefined : () => setParts(pane.chart)
+            chart === undefined || chart.parts.length === 0 ? undefined : () => setChoosing(pane)
           }
         />
       )}
       <ChartBody pane={pane} charts={charts} still={editing} />
-      {editing && chart !== undefined && parts === pane.chart && (
+      {editing && chart !== undefined && choosing === pane && (
         <PartsDialog
           chart={chart}
           show={pane.show}
           beside={frame}
-          onClose={() => setParts(null)}
-          onShow={(show, what) =>
-            arrange(
-              (root) =>
-                replace(
-                  root,
-                  pane,
-                  show === undefined ? { chart: pane.chart } : { chart: pane.chart, show },
-                ),
-              what,
-            )
-          }
+          onClose={() => setChoosing(null)}
+          onShow={(show, what) => {
+            const changed = { chart: pane.chart, ...(show !== undefined && { show }) };
+            arrange((root) => replace(root, pane, changed), what);
+            setChoosing(changed);
+          }}
         />
       )}
     </section>

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { ChartProps } from '../layout/catalogue';
 import type { ChartPart } from '../layout/parts';
-import { warningParts, Warnings } from './KeyFigures';
+import { warningParts, Warnings, useAbsentWarnings } from './KeyFigures';
 import { useRaceSession } from './session';
 import type { SimRace } from './simRace';
 import { useFit } from './useFit';
@@ -24,6 +24,7 @@ export const boardParts = (race: SimRace): readonly ChartPart[] => [SECTORS, ...
 export function BoardWarnings({ show }: ChartProps) {
   const { race, stale } = useRaceSession();
   const list = useFit<HTMLUListElement>();
+  const absent = useAbsentWarnings();
   // Without news, a sector that was green can be yellow again.
   const flags = stale ? race.flags.filter(({ flag }) => flag === 'yellow') : race.flags;
 
@@ -39,6 +40,7 @@ export function BoardWarnings({ show }: ChartProps) {
           ))}
         <Warnings show={show} />
       </ul>
+      {show.every((id) => absent.has(id)) && <p className="race__state">{absent.get(show[0]!)}</p>}
     </section>
   );
 }

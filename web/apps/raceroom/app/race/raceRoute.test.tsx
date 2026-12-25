@@ -375,7 +375,7 @@ describe('the Race screen', () => {
     await select('Ben Blue');
     await deliver(laps('Ben Blue', 3));
     expect(screen.queryByRole('columnheader', { name: 'Most worn' })).toBeNull();
-    expect(screen.getByRole('row', { name: '3 1:02.000' })).toBeDefined();
+    expect(screen.getByRole('row', { name: /^3 1:02\.000/ })).toBeDefined();
   });
 
   it('only mentions what is out of the ordinary', async () => {
