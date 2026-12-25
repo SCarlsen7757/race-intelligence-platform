@@ -529,10 +529,9 @@ server cannot store it, it is kept and sent again after the next ones. Finished 
 finds the queue full goes with the next. After three failures in a row it is
 left out for the rest of the session.
 
-The default `DropWrite` mode keeps the live view responsive. Once the in-memory queue fills,
-the collector counts and logs dropped samples. It reserves 64 additional entries for session
-and lap events. Operators can select `Wait` to pause simulator polling when full. Process
-failure, permanent rejections or a shutdown that exceeds the drain deadline can lose data.
+A full queue never stops the game from being read, as the live view needs that too. The collector then
+drops new samples, counts them and logs it. It reserves 64 additional entries for session and lap events.
+Process failure, permanent rejections or a shutdown that exceeds the drain deadline can lose data.
 
 ### Composition is config-driven, not dynamic
 

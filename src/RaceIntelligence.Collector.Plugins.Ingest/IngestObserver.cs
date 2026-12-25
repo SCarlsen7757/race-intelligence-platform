@@ -66,7 +66,7 @@ public sealed class IngestObserver<TSample>(ITelemetryBuffer<TSample> buffer, IL
         _activeRecordingId = null;
         if (TryQueueRegistration())
         {
-            Write(_timing?.Finish(), CancellationToken.None);
+            Write(_timing?.Finish());
             buffer.TryWrite(new SessionEnded { RecordingId = recordingId, OccurredAtUtc = occurredAtUtc });
         }
         else
@@ -76,25 +76,25 @@ public sealed class IngestObserver<TSample>(ITelemetryBuffer<TSample> buffer, IL
         }
     }
 
-    public void OnSample(TSample sample, CancellationToken cancellationToken)
+    public void OnSample(TSample sample)
     {
         if (_activeRecordingId == sample.RecordingId && TryQueueRegistration())
         {
-            buffer.TryWrite(sample, cancellationToken);
+            buffer.TryWrite(sample);
         }
     }
 
-    public void OnStandings(SessionStandings standings, CancellationToken cancellationToken)
+    public void OnStandings(SessionStandings standings)
     {
         if (_activeRecordingId == standings.RecordingId && TryQueueRegistration())
         {
-            Write(_timing?.Add(standings), cancellationToken);
+            Write(_timing?.Add(standings));
         }
     }
 
-    private void Write(SessionTiming? timing, CancellationToken ct)
+    private void Write(SessionTiming? timing)
     {
-        if (timing is not null && !buffer.TryWrite(timing, ct))
+        if (timing is not null && !buffer.TryWrite(timing))
         {
             _timing?.PutBack(timing);
         }

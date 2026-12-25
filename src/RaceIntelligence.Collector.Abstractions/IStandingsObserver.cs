@@ -30,6 +30,5 @@ public interface IStandingsObserver
     /// A standings snapshot has been read. Always a whole snapshot, never a delta: positions and
     /// gaps are only internally consistent as a set.
     /// </summary>
-    /// <param name="cancellationToken">Unparks an observer that has to wait for room to store it.</param>
-    void OnStandings(SessionStandings standings, CancellationToken cancellationToken);
+    void OnStandings(SessionStandings standings);
 }

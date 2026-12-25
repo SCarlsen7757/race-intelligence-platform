@@ -1,5 +1,4 @@
 using System.Net;
-using System.Threading.Channels;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -16,19 +15,6 @@ namespace RaceIntelligence.Collector.Tests;
 
 public sealed class ArchiveIsolationTests
 {
-    [Fact]
-    public void Shipped_buffer_mode_and_deployment_guide_agree_with_the_plugin_default()
-    {
-        var config = new ConfigurationBuilder().AddJsonFile("appsettings.json").Build();
-        var mode = config.GetValue<BoundedChannelFullMode>("Collector:Ingest:BufferFullMode");
-        mode.ShouldBe(BoundedChannelFullMode.DropWrite);
-        mode.ShouldBe(new IngestOptions().BufferFullMode);
-
-        var guide = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "docs", "deployment.md");
-        var bufferRow = File.ReadLines(guide).Single(line => line.StartsWith("| **Buffer full**", StringComparison.Ordinal));
-        bufferRow.ShouldContain($"default `{mode}`");
-    }
-
     [Fact]
     public async Task Live_observer_receives_the_next_frame_before_a_slow_lap_post_returns()
     {

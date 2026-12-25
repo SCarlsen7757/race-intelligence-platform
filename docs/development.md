@@ -364,8 +364,7 @@ current. One interface spanning both would force one path into the other's failu
 | `Ingest:Enabled` | `true` | Archive to the ingest API |
 | `Ingest:BaseUrl` | `https://localhost:5443/` | Trailing slash required |
 | `Ingest:ApiKey` | *(empty)* | Required when enabled. The driver's key from the admin portal |
-| `Ingest:BufferCapacity` | `20000` | Queued items before `BufferFullMode` applies to samples |
-| `Ingest:BufferFullMode` | `DropWrite` | Drop incoming samples and log overflow to keep polling. Set `Wait` to block polling when full. |
+| `Ingest:BufferCapacity` | `20000` | Queued items before new samples are dropped and counted |
 | `Ingest:MaxBatchSize` | `500` | Flush trigger by size |
 | `Ingest:MaxBatchAge` | `00:00:02` | Flush trigger by age |
 | `Live:Enabled` | `false` | Publish to the dashboard hub |

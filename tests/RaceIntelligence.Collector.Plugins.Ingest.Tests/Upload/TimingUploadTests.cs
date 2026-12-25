@@ -1,5 +1,4 @@
 using System.Net;
-using System.Threading.Channels;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -33,7 +32,7 @@ public sealed class TimingUploadTests
         var ct = timeout.Token;
         var clock = new FakeTimeProvider();
         await using var buffer = new ChannelTelemetryBuffer<FakeSample>(
-            1_000, BoundedChannelFullMode.DropWrite, NullLogger<ChannelTelemetryBuffer<FakeSample>>.Instance);
+            1_000, NullLogger<ChannelTelemetryBuffer<FakeSample>>.Instance);
         var observer = new IngestObserver<FakeSample>(buffer, NullLogger<IngestObserver<FakeSample>>.Instance);
         using var service = new TelemetryUploadService<FakeSample>(buffer, client, Options.Create(new IngestOptions()),
             clock, NullLogger<TelemetryUploadService<FakeSample>>.Instance);
@@ -58,12 +57,12 @@ public sealed class TimingUploadTests
 
         await RunAsync(client, async (observer, ct) =>
         {
-            observer.OnStandings(Standings(1, "Anna", "Bo"), ct);
-            observer.OnSample(FakeSample.Create(_session.RecordingId, 1), ct);
-            observer.OnStandings(Standings(2, "Anna", "Carl"), ct);
-            observer.OnStandings(Standings(2.1, "Anna"), ct);
+            observer.OnStandings(Standings(1, "Anna", "Bo"));
+            observer.OnSample(FakeSample.Create(_session.RecordingId, 1));
+            observer.OnStandings(Standings(2, "Anna", "Carl"));
+            observer.OnStandings(Standings(2.1, "Anna"));
             observer.OnSessionEnded(_session.RecordingId, DateTimeOffset.UtcNow);
-            observer.OnStandings(Standings(3, "Anna"), ct);
+            observer.OnStandings(Standings(3, "Anna"));
         });
 
         var id = _session.RecordingId;
@@ -89,8 +88,8 @@ public sealed class TimingUploadTests
         {
             for (var lap = 1; lap <= 6; lap++)
             {
-                observer.OnSample(FakeSample.Create(_session.RecordingId, lap), ct);
-                observer.OnStandings(Standings(lap, "Anna"), ct);
+                observer.OnSample(FakeSample.Create(_session.RecordingId, lap));
+                observer.OnStandings(Standings(lap, "Anna"));
                 observer.OnLapCompleted(new LapInfo { RecordingId = _session.RecordingId, LapNumber = lap });
             }
         });
@@ -117,8 +116,8 @@ public sealed class TimingUploadTests
         {
             for (var lap = 1; lap <= laps; lap++)
             {
-                observer.OnSample(FakeSample.Create(_session.RecordingId, lap), ct);
-                observer.OnStandings(Standings(lap, "Anna"), ct);
+                observer.OnSample(FakeSample.Create(_session.RecordingId, lap));
+                observer.OnStandings(Standings(lap, "Anna"));
                 observer.OnLapCompleted(new LapInfo { RecordingId = _session.RecordingId, LapNumber = lap });
             }
 
@@ -138,7 +137,7 @@ public sealed class TimingUploadTests
         {
             for (var i = 0; i < 130; i++)
             {
-                observer.OnStandings(Standings(i, "Anna"), ct);
+                observer.OnStandings(Standings(i, "Anna"));
             }
 
             return Task.CompletedTask;

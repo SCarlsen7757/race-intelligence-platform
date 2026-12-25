@@ -38,34 +38,32 @@ public sealed class LiveObserverTests
     [Fact]
     public async Task Each_rate_goes_out_when_it_is_due()
     {
-        var ct = TestContext.Current.CancellationToken;
         var session = SessionInfoFactory.Create();
         _observer.OnSessionStarted(session);
 
-        _observer.OnSample(FakeSample.Create(session.RecordingId, 0), ct);
+        _observer.OnSample(FakeSample.Create(session.RecordingId, 0));
         PublishedRates.ShouldBe([LiveRate.Fast, LiveRate.Slow], "a new session shows everything at once");
 
-        _observer.OnSample(FakeSample.Create(session.RecordingId, 1), ct);
+        _observer.OnSample(FakeSample.Create(session.RecordingId, 1));
         PublishedRates.Skip(2).ShouldBe([LiveRate.Fast]);
 
         _clock.Advance(TimeSpan.FromSeconds(1));
-        _observer.OnSample(FakeSample.Create(session.RecordingId, 2), ct);
+        _observer.OnSample(FakeSample.Create(session.RecordingId, 2));
         PublishedRates.Skip(3).ShouldBe([LiveRate.Fast]);
 
         _clock.Advance(TimeSpan.FromSeconds(1));
-        _observer.OnSample(FakeSample.Create(session.RecordingId, 3), ct);
+        _observer.OnSample(FakeSample.Create(session.RecordingId, 3));
         PublishedRates.Skip(4).ShouldBe([LiveRate.Fast, LiveRate.Slow]);
     }
 
     [Fact]
     public async Task A_frame_carries_its_session_and_the_samples_own_time()
     {
-        var ct = TestContext.Current.CancellationToken;
         var session = SessionInfoFactory.Create();
         var sample = FakeSample.Create(session.RecordingId);
 
         _observer.OnSessionStarted(session);
-        _observer.OnSample(sample, ct);
+        _observer.OnSample(sample);
 
         var frame = _outbox.PublishedCarFrames[0];
         frame.RecordingId.ShouldBe(session.RecordingId);
@@ -86,7 +84,7 @@ public sealed class LiveObserverTests
     {
         _projection.IsSilent = true;
 
-        _observer.OnSample(FakeSample.Create(Guid.NewGuid()), TestContext.Current.CancellationToken);
+        _observer.OnSample(FakeSample.Create(Guid.NewGuid()));
 
         _outbox.PublishedCarFrames.ShouldBeEmpty();
     }

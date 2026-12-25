@@ -212,7 +212,7 @@ no life cycle to learn beside the host's.
 
 ### Archive: a limited queue, in order, tried again
 Everything to be stored goes into a bounded channel with one reader. When it is full, samples are dropped,
-counted and logged. A few places are kept free for sessions and laps. A setting makes it wait for room instead.
+counted and logged. A few places are kept free for sessions and laps. It never waits for room, as that would stop the live view too.
 - **Example:** `src/RaceIntelligence.Collector.Plugins.Ingest/Upload/TelemetryUploadService.cs`
 - **Not for:** live data, where an old value is worth nothing
 

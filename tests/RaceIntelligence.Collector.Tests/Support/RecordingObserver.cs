@@ -6,7 +6,7 @@ using RaceIntelligence.Core.Sessions;
 namespace RaceIntelligence.Collector.Tests.Support;
 
 /// <summary>
-/// A plugin observer that records what it was told, and can be made to fail or to block on demand.
+/// A plugin observer that records what it was told, and can be made to fail on demand.
 /// </summary>
 /// <remarks>
 /// Stands in for a whole plugin from the collect loop's point of view. The loop's contract is that
@@ -27,9 +27,6 @@ internal sealed class RecordingObserver(
 
     /// <summary>Thrown from whichever operation is named, to prove one plugin failing does not affect another.</summary>
     public string? ThrowOn { get; init; }
-
-    /// <summary>When set, <see cref="OnSample"/> blocks until it is cancelled, as a full queue that waits for room does.</summary>
-    public bool BlockInOnSample { get; init; }
 
     /// <summary>When the last session ended, as this observer was told.</summary>
     public DateTimeOffset? EndedAtUtc { get; private set; }
@@ -52,17 +49,12 @@ internal sealed class RecordingObserver(
         Record("sessionEnded", recordingId.ToString());
     }
 
-    public void OnSample(FakeSample sample, CancellationToken cancellationToken)
+    public void OnSample(FakeSample sample)
     {
         Record("sample", sample.SequenceNumber.ToString());
-
-        if (BlockInOnSample)
-        {
-            cancellationToken.WaitHandle.WaitOne();
-        }
     }
 
-    public void OnStandings(SessionStandings standings, CancellationToken cancellationToken)
+    public void OnStandings(SessionStandings standings)
     {
         Record("standings", standings.Drivers.Count.ToString());
     }
