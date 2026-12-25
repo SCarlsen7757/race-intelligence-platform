@@ -220,7 +220,7 @@ public sealed class ViewerSession(
             }
 
             viewer.Queue.OfferError(new LiveErrorMessage(
-                LiveErrorCodes.UnknownRoom, "That session is no longer live."));
+                LiveErrorCodes.UnknownRoom, "That session is no longer live.", RoomId: roomId));
         }
     }
 
@@ -243,7 +243,8 @@ public sealed class ViewerSession(
         var room = rooms.FindByRoomId(roomId);
         if (room is null && rooms.MovedTo(roomId) is null)
         {
-            viewer.Queue.OfferError(new LiveErrorMessage(LiveErrorCodes.UnknownRoom, "That session is no longer live."));
+            viewer.Queue.OfferError(new LiveErrorMessage(
+                LiveErrorCodes.UnknownRoom, "That session is no longer live.", RoomId: roomId));
         }
 
         return room;
@@ -266,25 +267,23 @@ public sealed class ViewerSession(
             return;
         }
 
-        switch (availability)
+        if (availability is DriverFocusAvailability.UnknownDriver)
         {
-            case DriverFocusAvailability.Available:
-                viewer.Focus(driverKey, () => room.LatestCarFramesFor(driverKey));
-                break;
+            viewer.Queue.OfferError(new LiveErrorMessage(
+                LiveErrorCodes.UnknownDriver, "That driver is not in this session."));
+            return;
+        }
 
-            case DriverFocusAvailability.ObservedOnly:
-                // Remembered all the same. Their collector may be on its way back, after the same hiccup as this
-                // viewer, and nobody asks again when it is.
-                viewer.Focus(driverKey, () => []);
-                viewer.Queue.OfferError(new LiveErrorMessage(
-                    LiveErrorCodes.NoTelemetryForDriver,
-                    "That driver is not running a collector, so only timing is available for them.", driverKey));
-                break;
+        // Also without a collector. It may be on its way back, after the same hiccup as this viewer, and nobody
+        // asks again when it is.
+        viewer.Focus(driverKey, () => room.LatestCarFramesFor(driverKey));
 
-            default:
-                viewer.Queue.OfferError(new LiveErrorMessage(
-                    LiveErrorCodes.UnknownDriver, "That driver is not in this session."));
-                break;
+        // Asked again, because it can have come back just before the viewer began to follow it.
+        if (room.GetFocusAvailability(driverKey) is DriverFocusAvailability.ObservedOnly)
+        {
+            viewer.Queue.OfferError(new LiveErrorMessage(
+                LiveErrorCodes.NoTelemetryForDriver,
+                "That driver is not running a collector, so only timing is available for them.", driverKey));
         }
     }
 

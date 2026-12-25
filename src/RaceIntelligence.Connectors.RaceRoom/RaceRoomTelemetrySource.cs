@@ -201,7 +201,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         {
             view = _viewFactory();
 
-            if (!R3EVersionGate.TryValidate(view, out _, out _, out string? failureReason))
+            if (!R3EVersionGate.TryValidate(view, out var layout, out string? failureReason))
             {
                 SetState(ConnectionState.WaitingForSimulator, events, now, failureReason);
                 view.Dispose();
@@ -209,7 +209,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
             }
 
             _run.View = view;
-            _run.Layout = LayoutOf(view.Read<R3ESharedRaw>());
+            _run.Layout = layout;
             SetState(ConnectionState.Connected, events, now, reason: null);
         }
         catch (FileNotFoundException)
@@ -256,7 +256,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
 
         // The block stays open when somebody quits the game, so the next one to write it can be another version.
         // Then nothing else in it can be trusted before its layout is checked again.
-        if (LayoutOf(in raw) != _run.Layout)
+        if (R3ELayout.Of(in raw) != _run.Layout)
         {
             Disconnect(events, now, "RaceRoom's shared memory block is from another version than before.");
             return;
@@ -721,9 +721,6 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         }
     }
 
-    private static (int Major, int Minor, int DriversOffset, int DriverSize) LayoutOf(in R3ESharedRaw raw) =>
-        (raw.VersionMajor, raw.VersionMinor, raw.AllDriversOffset, raw.DriverDataSize);
-
     private GameVersionIdentity BuildVersionIdentity(int apiMajor, int apiMinor) => new()
     {
         Game = RaceRoomGame.Identity,
@@ -793,7 +790,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         public DateTimeOffset LastTicksChangedAtUtc;
 
         /// <summary>What the block said about itself when it was opened.</summary>
-        public (int Major, int Minor, int DriversOffset, int DriverSize) Layout;
+        public R3ELayout Layout;
 
         /// <summary>The tick counter of the last frame, also without a session, and whether that was another one than before.</summary>
         public int? SeenTicks;

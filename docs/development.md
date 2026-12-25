@@ -486,7 +486,8 @@ keep the timing and the state of the session that they have until it is back.
 A collector that loses its power or its network says nothing. The hub sends a ping after 15 seconds without a word
 from it, and takes it out of the room when no answer has come 20 seconds later.
 
-With several collectors in a race, viewers get the timing of one of them. What the others send makes no new tower.
+With several collectors in a race, viewers get the timing of one of them. The timing that the others send makes no
+new tower.
 
 ### What a viewer can say, and what it is sent
 

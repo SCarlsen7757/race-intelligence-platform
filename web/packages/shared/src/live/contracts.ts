@@ -277,6 +277,8 @@ export interface LiveErrorMessage {
   message: string;
   /** Whose telemetry is missing. The error is over when some of it comes. */
   driverKey?: string;
+  /** Which room is gone. Another one may have been asked for since. */
+  roomId?: string;
 }
 
 export type LiveViewMessage =
