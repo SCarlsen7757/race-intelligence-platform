@@ -118,7 +118,8 @@ that it can be found on any lap. `compare/moments.ts` finds it, `useMoments` loa
 so that marking counts nothing again. The choices under When are `SimLaps.conditions`.
 
 Export CSV on those three tabs loads the two laps again and writes the samples as they were recorded, with
-the rows or series on screen as columns. `compare/lapsCsv.ts` makes the file.
+the rows or series on screen as columns, after the start of the session and the driver.
+`compare/lapsCsv.ts` makes the file.
 
 Shared charts for a live session are in `race/charts.tsx`, and RaceRoom's own in `race/raceScreen.tsx` and
 `car/charts.tsx`. An entry has a name, a subject, the least size it can be read in, why it has nothing to

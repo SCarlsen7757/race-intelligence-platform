@@ -23,6 +23,7 @@ interface FakeSession {
   sampled: readonly number[];
   layoutId?: string;
   driverId?: string;
+  driverName?: string;
   /** What its samples have besides the usual. */
   channels?: (place: number) => Record<string, number | null>;
   /** The session with a lap to draw the circuit from. Its second lap is the one. */
@@ -31,7 +32,7 @@ interface FakeSession {
 
 const summary = (
   id: string,
-  { type, laps, layoutId = 'layout', driverId = 'ayrton' }: FakeSession,
+  { type, laps, layoutId = 'layout', driverId = 'ayrton', driverName = 'Ayrton' }: FakeSession,
 ) => ({
   sessionId: id,
   startedAtUtc: '2026-08-24T18:15:00Z',
@@ -44,9 +45,9 @@ const summary = (
     {
       recordingId: id,
       entryNumber: 0,
-      startedAtUtc: '2026-08-24T18:15:00Z',
+      startedAtUtc: '2026-08-24T18:16:30Z',
       driverId,
-      driverName: 'Ayrton',
+      driverName,
       driverMismatch: false,
       lapCount: laps.length,
       bestLapMs: Math.min(...laps.map(durationOf)) * 1000,
@@ -597,7 +598,7 @@ describe('exporting laps', () => {
 
   it('saves both laps with the traces on screen, also from another session', async () => {
     const files = catchFiles();
-    serve({ [HERE]: SESSION, [THERE]: SESSION });
+    serve({ [HERE]: SESSION, [THERE]: { ...SESSION, driverName: 'Nelson' } });
     await renderApp(`/sessions/${HERE}?lap=3&ref=2&refSession=${THERE}`);
     await marked();
     await press();
@@ -605,6 +606,7 @@ describe('exporting laps', () => {
     await waitFor(() => expect(Object.keys(files)).toEqual(['suzuka-grand-prix-lap-3-lap-2.csv']));
     const lines = await read(files['suzuka-grand-prix-lap-3-lap-2.csv']!);
     expect(lines[0]!.slice(1)).toEqual([
+      'Driver',
       'Lap',
       'Time (s)',
       'Place (m)',
@@ -614,13 +616,17 @@ describe('exporting laps', () => {
       'Steering (% of full lock)',
       'Gear',
     ]);
-    expect(lines[1]!.slice(1, 3)).toEqual(['3', '0']);
-    expect(lines[1]!.slice(4)).toEqual(['180', '0', '100', '0', '4']);
+    // When the session began, and not this driver's recording of it.
+    expect(lines[1]!.slice(0, 4)).toEqual(['2026-08-24T18:15:00Z', 'Ayrton', '3', '0']);
+    expect(lines[1]!.slice(5)).toEqual(['180', '0', '100', '0', '4']);
     // The clock of the samples, and not the slower one of the positions.
-    expect(lines.slice(1, 4).map((line) => line[2])).toEqual(['0', '0.02', '0.04']);
-    expect([...new Set(lines.slice(1, -1).map((line) => line[1]))]).toEqual(['3', '2']);
+    expect(lines.slice(1, 4).map((line) => line[3])).toEqual(['0', '0.02', '0.04']);
+    expect([...new Set(lines.slice(1, -1).map((line) => `${line[1]} ${line[2]}`))]).toEqual([
+      'Ayrton 3',
+      'Nelson 2',
+    ]);
     // 50 samples a second.
-    expect(lines.filter((line) => line[1] === '2')).toHaveLength(2000);
+    expect(lines.filter((line) => line[2] === '2')).toHaveLength(2000);
   });
 
   it('has the charts of the tab, and nothing about what is limited or marked', async () => {
@@ -633,7 +639,7 @@ describe('exporting laps', () => {
     const [head, ...lines] = await read(Object.values(files)[0]!);
     expect(head).toContain('Engine speed (rpm)');
     expect(head).toContain('Damper FL (mm/s)');
-    expect(lines.filter((line) => line[1] === '1')).toHaveLength(2050);
+    expect(lines.filter((line) => line[2] === '1')).toHaveLength(2050);
     expect(lines[0]![head!.indexOf('Engine speed (rpm)')]).toBe('6000');
   });
 

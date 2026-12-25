@@ -177,7 +177,7 @@ export function SampledView({
         )}
         <ExportButton
           key={exportKey(compared)}
-          session={data.session}
+          data={data}
           compared={compared}
           content={contentOfCharts(distributions, relations)}
         />

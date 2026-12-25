@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { fetchLapsTelemetry, ReadApiError } from '../history/client';
-import type { StoredSession } from '../history/contracts';
 import { download } from '../ui/download';
 import { channelsOf, lapsCsv, type CsvContent } from './lapsCsv';
+import type { StoredSessionData } from './storedSession';
 import type { ComparedLaps } from './useComparedLaps';
 
 /** Excel reads the file as something else than UTF-8 without it, and the units have signs. */
@@ -21,11 +21,11 @@ export const exportKey = ({ lap, reference, other }: ComparedLaps) =>
 
 /** Saves the laps on screen with these channels as a file. */
 export function ExportButton({
-  session,
+  data,
   compared: { track, lap, lapFrom, reference, referenceFrom, isOther, other, otherProblem },
   content,
 }: {
-  session: StoredSession;
+  data: StoredSessionData;
   compared: ComparedLaps;
   content: CsvContent;
 }) {
@@ -35,23 +35,27 @@ export function ExportButton({
   }
 
   const chosen = [
-    { from: lapFrom, number: lap.number },
-    { from: referenceFrom, number: reference?.number ?? 0 },
-  ].flatMap(({ from, number }) => (from === null ? [] : [{ from, number }]));
+    { of: data, from: lapFrom, number: lap.number },
+    { of: other?.data ?? data, from: referenceFrom, number: reference?.number ?? 0 },
+  ].flatMap(({ from, ...rest }) => (from === null ? [] : [{ from, ...rest }]));
 
   const save = async () => {
     setState('busy');
     try {
       const channels = channelsOf(content);
       const laps = await Promise.all(
-        chosen.map(async ({ from, number }) => {
+        chosen.map(async ({ of, from, number }) => {
           const { laps: found } = await fetchLapsTelemetry(from.recordingId, [number], channels);
-          return found.map((samples) => ({ sessionStart: from.startedAtUtc, samples }));
+          return found.map((samples) => ({
+            sessionStart: of.session.startedAtUtc,
+            driver: of.driver?.displayName ?? '',
+            samples,
+          }));
         }),
       );
       const name = fileName([
-        session.trackName ?? '',
-        session.layoutName ?? '',
+        data.session.trackName ?? '',
+        data.session.layoutName ?? '',
         ...chosen.map(({ number }) => `lap ${number}`),
       ]);
       download(name, 'text/csv', UTF8_MARK + lapsCsv(track, content, laps.flat()));
