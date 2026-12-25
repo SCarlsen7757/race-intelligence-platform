@@ -713,8 +713,7 @@ work can start before multi-simulator support is finished, and probably will.
 - Whole-field standings from the connector, and the live wire contracts *(built)*
 - Collector live publishing, independently switchable from archiving *(built)*
 - Server-side lap history, so a race engineer sees a whole stint rather than the last lap *(built)*
-- A low-rate channel for slow-moving values such as car damage, typed rather than a JSON document
-  *(built)*
+- A low-rate channel for slow-moving values such as car damage *(built)*
 - Live hub: publisher and viewer sockets, room registry, timing tower *(built)*
 - Dashboard: TanStack Start on its own origin, the room in the URL, timing tower with expandable
   per-lap rows *(built)*

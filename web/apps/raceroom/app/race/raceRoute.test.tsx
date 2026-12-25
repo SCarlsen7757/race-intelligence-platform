@@ -425,6 +425,7 @@ describe('the Race screen', () => {
     });
     await deliver({ type: 'roomList', rooms: [] });
     expect(screen.getByText('Session closed')).toBeDefined();
+    expect(screen.getByText('The session has finished.')).toBeDefined();
     expect(screen.getByRole('heading', { name: 'Spa, Grand Prix' })).toBeDefined();
     expect(screen.getByText('Laps left')).toBeDefined();
 
@@ -432,6 +433,17 @@ describe('the Race screen', () => {
     await race(0.1);
     expect(screen.queryByText('No new timing')).toBeNull();
     expect(dimmed()).toBe('false');
+  });
+
+  it('leaves the message of the hub behind on the way to a page without live data', async () => {
+    await open();
+    await race(1);
+    await deliver({ type: 'error', code: 'unknownDriver', message: 'Not there.', roomId: 'room' });
+    expect(screen.getByText('Not there.')).toBeDefined();
+
+    await act(async () => fireEvent.click(screen.getByRole('link', { name: 'Guide' })));
+    expect(await screen.findByRole('heading', { name: 'Guide' })).toBeDefined();
+    expect(screen.queryByText('Not there.')).toBeNull();
   });
 
   it('has no stop to plan once somebody has finished, and one line to cross', async () => {

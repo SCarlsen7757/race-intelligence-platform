@@ -59,7 +59,7 @@ export function Page({
       </header>
 
       {row}
-      <ErrorBanner />
+      {live === true && <ErrorBanner />}
 
       <main className="page__main">{children}</main>
     </div>

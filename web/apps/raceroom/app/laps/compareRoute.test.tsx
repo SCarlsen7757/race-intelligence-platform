@@ -753,7 +753,6 @@ describe('comparing the laps of a stored session', () => {
     await act(async () => {
       fireEvent.pointerDown(place(), { button: 0, clientX: 100, pointerId: 1 });
       fireEvent.pointerMove(place(), { clientX: 200, pointerId: 1 });
-      fireEvent.pointerMove(place(), { clientX: 250, pointerId: 1 });
       fireEvent.pointerUp(place(), { clientX: 250, pointerId: 1 });
     });
     expect(router.state.location.search).toMatchObject({ part: '0.10000-0.25000' });
