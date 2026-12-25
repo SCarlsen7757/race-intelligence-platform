@@ -6,7 +6,6 @@ using RaceIntelligence.Collector.Abstractions;
 using RaceIntelligence.Collector.Abstractions.Telemetry;
 using RaceIntelligence.Collector.Plugins;
 using RaceIntelligence.Core.Telemetry;
-using Serilog;
 
 namespace RaceIntelligence.Collector;
 
@@ -27,12 +26,6 @@ public static class CollectorHost
         where TSample : class, ITelemetrySample
     {
         var builder = Host.CreateApplicationBuilder(CollectorCommandLine.Expand(args));
-
-        builder.Services.AddSerilog((services, configuration) => configuration
-            .ReadFrom.Configuration(builder.Configuration)
-            .ReadFrom.Services(services)
-            .Enrich.FromLogContext()
-            .WriteTo.Console());
 
         builder.AddServiceDefaults();
 

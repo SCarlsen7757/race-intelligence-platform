@@ -285,7 +285,7 @@ public sealed class FillCommandTests
             Batches++;
             Sessions[recordingId].Samples.AddRange(batch.Samples.Cast<RaceIntelligence.RaceRoom.Telemetry.RaceRoomReading>()
                 .Select(reading => (reading.SequenceNumber, reading.Timestamp, reading.Sample.Speed)));
-            return Task.FromResult(new TelemetryBatchResponse(batch.Samples.Count, 0, 0));
+            return Task.FromResult(new TelemetryBatchResponse(batch.Samples.Count, 0));
         }
 
         public Task UploadTimingBatchAsync(Guid recordingId, TimingBatchRequest batch, CancellationToken cancellationToken = default)

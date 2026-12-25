@@ -72,9 +72,12 @@ internal static class BatchBody
         {
             return (null, Malformed(ex.Message));
         }
-        catch (BadHttpRequestException)
+        catch (BadHttpRequestException ex)
         {
-            return (null, TooLarge());
+            // One that came too slowly can be sent again, and the collector does.
+            return (null, ex.StatusCode is StatusCodes.Status413PayloadTooLarge
+                ? TooLarge()
+                : Results.Problem(statusCode: ex.StatusCode, title: "The batch did not arrive", detail: ex.Message));
         }
     }
 

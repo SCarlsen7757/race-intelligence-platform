@@ -59,6 +59,6 @@ internal static class UploadTelemetryBatchEndpoint
             return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid telemetry batch", detail: ex.Message);
         }
 
-        return Results.Ok(new TelemetryBatchResponse(result.Inserted, result.Duplicates, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+        return Results.Ok(new TelemetryBatchResponse(result.Inserted, result.Duplicates));
     }
 }

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Core.Telemetry;
@@ -52,16 +53,23 @@ public sealed class CollectorKeyMiddlewareTests
         response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
     }
 
-    internal static async Task<WebApplication> StartAsync(bool withKeys, bool allowSimulated = false)
+    /// <summary>It would start, and tell every driver that they may not upload this simulator.</summary>
+    [Fact]
+    public async Task Without_a_simulator_to_store_the_server_does_not_start() =>
+        (await Should.ThrowAsync<OptionsValidationException>(() => StartAsync(withKeys: true, gameKey: "")))
+            .Message.ShouldContain("Ingest:GameKey");
+
+    internal static async Task<WebApplication> StartAsync(bool withKeys, bool allowSimulated = false, string gameKey = "raceroom")
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
-        builder.Configuration["Ingest:GameKey"] = "raceroom";
+        builder.Configuration["Ingest:GameKey"] = gameKey;
         builder.Configuration["Ingest:AllowSimulated"] = allowSimulated ? "true" : null;
         builder.Services.AddSingleton<ICollectorKeys, FakeKeys>();
         builder.Services.AddSingleton<IRecordingWriter, NoSessions>();
         builder.Services.AddSingleton<ILapWriter>(_ => throw new NotSupportedException());
         builder.Services.AddSingleton<ITelemetryWriter<Sample>>(_ => throw new NotSupportedException());
+        builder.Services.AddIngestApiOptions(builder.Configuration);
         var app = builder.Build();
         if (withKeys)
         {

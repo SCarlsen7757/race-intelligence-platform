@@ -65,10 +65,27 @@ public sealed class BatchBodyTests
         (await ReadAsync(Compress(two), "br")).Problem.ShouldBe(StatusCodes.Status400BadRequest);
     }
 
-    private static async Task<(string? Text, int? Problem)> ReadAsync(byte[] body, string? encoding)
+    /// <summary>The collector sends a batch again after a 408, but gives up one that is too large.</summary>
+    [Theory]
+    [InlineData(StatusCodes.Status408RequestTimeout)]
+    [InlineData(StatusCodes.Status413PayloadTooLarge)]
+    public async Task A_batch_that_did_not_arrive_is_refused_for_the_right_reason(int status) =>
+        (await ReadAsync(new Interrupted(status), null)).Problem.ShouldBe(status);
+
+    /// <summary>A body that the server stopped reading.</summary>
+    private sealed class Interrupted(int status) : MemoryStream
+    {
+        public override Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken) =>
+            throw new BadHttpRequestException("Reading stopped.", status);
+    }
+
+    private static Task<(string? Text, int? Problem)> ReadAsync(byte[] body, string? encoding) =>
+        ReadAsync(new MemoryStream(body), encoding);
+
+    private static async Task<(string? Text, int? Problem)> ReadAsync(Stream body, string? encoding)
     {
         var context = new DefaultHttpContext();
-        context.Request.Body = new MemoryStream(body);
+        context.Request.Body = body;
         context.Request.Headers.ContentEncoding = encoding;
 
         var (text, problem) = await BatchBody.ReadAsync<string>(context, TestContext.Current.CancellationToken);

@@ -3,7 +3,7 @@ using CoreSessions = RaceIntelligence.Core.Sessions;
 
 namespace RaceIntelligence.Persistence.Core.Mapping;
 
-/// <summary>Maps the canonical <see cref="CoreSessions.SessionInfo"/> and <see cref="CoreSessions.LapInfo"/> to their persisted row shapes.</summary>
+/// <summary>Maps the canonical <see cref="CoreSessions.SessionInfo"/> to its persisted row shapes.</summary>
 public static class RecordingMapper
 {
     /// <summary>What is the same for everybody in the session.</summary>
@@ -63,16 +63,5 @@ public static class RecordingMapper
             SchemaVersion = schemaVersion,
             Details = info.Details,
             StartedAt = info.StartedAtUtc,
-            EndedAt = info.EndedAtUtc,
         };
-
-    /// <summary>Converts a canonical lap summary into its EF entity form.</summary>
-    public static Entities.Lap ToEntity(CoreSessions.LapInfo lap) => new()
-    {
-        RecordingId = lap.RecordingId,
-        LapNumber = lap.LapNumber,
-        LapTime = lap.LapTime,
-        QualityScore = lap.QualityScore,
-        IsValid = lap.IsValid,
-    };
 }

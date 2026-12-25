@@ -10,17 +10,10 @@ using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Host.UseSerilog((context, services, configuration) => configuration
-    .ReadFrom.Configuration(context.Configuration)
-    .ReadFrom.Services(services)
-    .Enrich.FromLogContext()
-    .WriteTo.Console());
-
-// Service discovery, resilience, health checks (/health, /alive), and OpenTelemetry.
+// Logging, service discovery, resilience, health checks (/health, /alive), and OpenTelemetry.
 builder.AddServiceDefaults();
 
-// RFC 7807 ProblemDetails for unhandled errors and the framework's own 4xx responses.
-builder.Services.AddProblemDetails();
+builder.Services.AddProblemAnswers();
 
 // Absent fields are omitted rather than written as null, the same convention the live wire already
 // follows (RaceIntelligence.Live.Contracts.View.LiveViewJson) and the one the dashboard's
@@ -40,12 +33,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 var connectionString = builder.Configuration.GetConnectionString("raceintel")
     ?? throw new InvalidOperationException("Connection string 'raceintel' is not configured.");
 
-// The host supplies the simulator-specific readers and owns their database lifetime.
-builder.Services.AddDbContext<RaceRoomDbContext>(options => options
-    .UseNpgsql(connectionString)
-    // Nothing here saves, so the change tracker would only ever accumulate. The repositories say
-    // AsNoTracking on every query as well; this makes forgetting it harmless rather than slow.
-    .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
+builder.Services.AddReadOnlyRaceRoomDatabase(connectionString);
 builder.Services.AddScoped<IRecordingReader, RecordingReadRepository>();
 builder.Services.AddScoped<ISessionReader, SessionReadRepository>();
 builder.Services.AddScoped<ITelemetryReader, TelemetryReadRepository>();
@@ -79,6 +67,7 @@ builder.Services.AddOptions<Microsoft.AspNetCore.Cors.Infrastructure.CorsOptions
 var app = builder.Build();
 
 app.UseSerilogRequestLogging();
+app.UseProblemAnswers();
 
 app.UseResponseCompression();
 

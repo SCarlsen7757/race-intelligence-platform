@@ -81,6 +81,7 @@ public sealed class OtherSimulatorTests
         builder.Services.AddSingleton<IRecordingWriter>(store);
         builder.Services.AddSingleton<ILapWriter>(store);
         builder.Services.AddSingleton<ITelemetryWriter<FakeSample>>(store);
+        builder.Services.AddIngestApiOptions(builder.Configuration);
         var app = builder.Build();
         app.UseCollectorKeys();
         app.MapIngestFeatures<FakeSample>();

@@ -11,6 +11,15 @@ namespace RaceIntelligence.Ingest.Api;
 
 public static class IngestFeatures
 {
+    public static IServiceCollection AddIngestApiOptions(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<IngestApiOptions>()
+            .Bind(configuration.GetSection(IngestApiOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        return services;
+    }
+
     /// <summary>Maps the ingest endpoints for the simulator whose sample type is <typeparamref name="TSample"/>.</summary>
     public static void MapIngestFeatures<TSample>(this IEndpointRouteBuilder app)
         where TSample : class, ITelemetrySample

@@ -94,6 +94,9 @@ public sealed class SignInTests(IdentityPostgresFixture fixture)
 
         answers.Count(answer => answer == HttpStatusCode.Unauthorized).ShouldBe(10);
         answers[^1].ShouldBe(HttpStatusCode.TooManyRequests);
+
+        using var unknown = await browser.GetAsync("/api/v1/nothing", TestContext.Current.CancellationToken);
+        unknown.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
     }
 
     private sealed record Problem(string? Detail);

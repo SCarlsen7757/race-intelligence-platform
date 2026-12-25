@@ -13,7 +13,7 @@ internal static class ControlReplayEndpoint
     {
         if (replays.Find(id) is not { } replay)
         {
-            return Results.NotFound();
+            return ReplayFeatures.NotFound();
         }
 
         if (request.Speed is not (null or 1 or 2 or Playhead.MaxSpeed))

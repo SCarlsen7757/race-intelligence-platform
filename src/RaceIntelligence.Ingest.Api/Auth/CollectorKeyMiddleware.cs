@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Extensions.Options;
 using RaceIntelligence.Identity.Client;
 
 namespace RaceIntelligence.Ingest.Api.Auth;
@@ -13,9 +14,9 @@ internal sealed class CollectorKeyRequired;
 /// Middleware rather than an endpoint filter, because a filter runs after the request body has been
 /// read, and a stranger's body should not be read at all.
 /// </remarks>
-internal sealed class CollectorKeyMiddleware(RequestDelegate next, ICollectorKeys keys, IConfiguration configuration)
+internal sealed class CollectorKeyMiddleware(RequestDelegate next, ICollectorKeys keys, IOptions<IngestApiOptions> options)
 {
-    private readonly string? _gameKey = configuration["Ingest:GameKey"];
+    private readonly string _gameKey = options.Value.GameKey;
 
     public async Task InvokeAsync(HttpContext context)
     {

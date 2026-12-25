@@ -101,7 +101,7 @@ A method that can end in several expected ways, usually three or more, returns a
 ### A refusal says what to do
 Every answer that isn't a success is a problem (RFC 9457) with a title and a text somebody can act on,
 because the collector and the pages show it as it is. The common ones are in each service's
-`ProblemResults`.
+`ProblemResults`. `UseProblemAnswers` gives the errors that ASP.NET Core answers itself a body as well.
 - **Example:** `src/RaceIntelligence.Ingest.Api/Shared/ProblemResults.cs`
 - **Not for:** the WebSockets, which close with a status and a reason
 - **Checked by:** review
@@ -420,10 +420,8 @@ Break the code once and see the test go red before you trust it.
 
 Where the code doesn't follow this page, and will. Take a line out when it is done.
 
-- Errors that the framework answers itself, and an unknown replay, have no text, and the rate limit answers in plain text.
-- `Ingest:GameKey` accepts values that can't work.
 - The kinds of live messages aren't closed records, and are handled in switch statements.
-- `UploadTelemetryBatchEndpoint` and two repositories read the clock themselves.
+- Two repositories read the clock themselves.
 - The timing of a session is read in two transactions.
 - `GapChart`, `Marking` and `TraceRows` draw inside the component.
 - Some tests of the hub wait for a number of messages.

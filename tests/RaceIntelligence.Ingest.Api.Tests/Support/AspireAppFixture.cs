@@ -76,19 +76,17 @@ public sealed class AspireAppFixture : IAsyncLifetime
             appHost.Configuration["Parameters:postgres-password"] = Guid.NewGuid().ToString("N");
             appHost.Configuration["Parameters:identity-service-key"] = Guid.NewGuid().ToString("N");
 
-            appHost.Services.ConfigureHttpClientDefaults(http => http.AddStandardResilienceHandler());
-
             _app = await appHost.BuildAsync();
             await _app.StartAsync().WaitAsync(TimeSpan.FromMinutes(3));
 
             var notifications = _app.Services.GetRequiredService<ResourceNotificationService>();
             await notifications
-                .WaitForResourceAsync("ingest-api", KnownResourceStates.Running)
+                .WaitForResourceHealthyAsync("ingest-api")
                 .WaitAsync(TimeSpan.FromMinutes(3))
                 .ConfigureAwait(false);
 
             await notifications
-                .WaitForResourceAsync("identity-api", KnownResourceStates.Running)
+                .WaitForResourceHealthyAsync("identity-api")
                 .WaitAsync(TimeSpan.FromMinutes(3))
                 .ConfigureAwait(false);
 

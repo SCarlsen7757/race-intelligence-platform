@@ -57,7 +57,7 @@ public static class IngestRateLimiting
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-            options.OnRejected = async (context, ct) =>
+            options.OnRejected = (context, _) =>
             {
                 if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
                 {
@@ -65,7 +65,7 @@ public static class IngestRateLimiting
                         ((int)retryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
                 }
 
-                await context.HttpContext.Response.WriteAsync("Too many requests.", ct).ConfigureAwait(false);
+                return ValueTask.CompletedTask;
             };
 
             options.GlobalLimiter = PartitionedRateLimiter.CreateChained(

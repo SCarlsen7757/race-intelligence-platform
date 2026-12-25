@@ -47,8 +47,7 @@ internal static class FillCommand
             args = CollectorCommandLine.Expand(args);
             var options = FillOptions.From(args);
             var builder = Host.CreateApplicationBuilder(args);
-            builder.Logging.AddFilter("System.Net.Http", LogLevel.Warning);
-            builder.Logging.AddFilter("Polly", LogLevel.Error);
+            builder.Configuration["Serilog:MinimumLevel:Override:Polly"] = "Error";
             builder.AddServiceDefaults();
             builder.Services.AddSingleton(TimeProvider.System);
             new SimulatedIngestPlugin().Register(builder);

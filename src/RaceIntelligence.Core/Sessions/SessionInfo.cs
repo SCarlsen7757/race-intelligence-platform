@@ -52,9 +52,6 @@ public sealed record SessionInfo
 
     public required DateTimeOffset StartedAtUtc { get; init; }
 
-    /// <summary><see langword="null"/> while the session is still running.</summary>
-    public DateTimeOffset? EndedAtUtc { get; init; }
-
     /// <summary>
     /// A mutable label, not an identity — players rename themselves. <see cref="SimDriverId"/> is
     /// what ties sessions from the same person together across a rename; this is recorded per

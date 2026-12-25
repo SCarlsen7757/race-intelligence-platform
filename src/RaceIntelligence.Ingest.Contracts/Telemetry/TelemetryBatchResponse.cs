@@ -6,5 +6,4 @@ namespace RaceIntelligence.Ingest.Contracts.Telemetry;
 /// </summary>
 /// <param name="Accepted">Number of samples actually inserted as new rows.</param>
 /// <param name="Duplicates">Number of samples skipped because they had already been written by a previous attempt at this batch.</param>
-/// <param name="ServerReceivedAtUnixMs">Server wall-clock time the batch was processed, as Unix milliseconds, for client-side clock-skew/latency diagnostics.</param>
-public sealed record TelemetryBatchResponse(int Accepted, int Duplicates, long ServerReceivedAtUnixMs);
+public sealed record TelemetryBatchResponse(int Accepted, int Duplicates);

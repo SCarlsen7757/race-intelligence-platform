@@ -3,22 +3,17 @@ using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Host.UseSerilog((context, services, configuration) => configuration
-    .ReadFrom.Configuration(context.Configuration)
-    .ReadFrom.Services(services)
-    .Enrich.FromLogContext()
-    .WriteTo.Console());
-
-// Service discovery, resilience, health checks (/health, /alive), and OpenTelemetry.
+// Logging, service discovery, resilience, health checks (/health, /alive), and OpenTelemetry.
 builder.AddServiceDefaults();
 
-builder.Services.AddProblemDetails();
+builder.Services.AddProblemAnswers();
 
 builder.Services.AddLiveHub(builder.Configuration);
 
 var app = builder.Build();
 
 app.UseSerilogRequestLogging();
+app.UseProblemAnswers();
 
 app.UseLiveHub();
 

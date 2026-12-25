@@ -13,17 +13,10 @@ using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Host.UseSerilog((context, services, configuration) => configuration
-    .ReadFrom.Configuration(context.Configuration)
-    .ReadFrom.Services(services)
-    .Enrich.FromLogContext()
-    .WriteTo.Console());
-
-// Service discovery, resilience, health checks (/health, /alive), and OpenTelemetry.
+// Logging, service discovery, resilience, health checks (/health, /alive), and OpenTelemetry.
 builder.AddServiceDefaults();
 
-// RFC 7807 ProblemDetails for unhandled errors and the framework's own 4xx responses.
-builder.Services.AddProblemDetails();
+builder.Services.AddProblemAnswers();
 
 // Deliberately NOT Aspire.Npgsql.* client integration: an ingest API is the only kind of service in
 // this platform allowed to hold telemetry-database credentials, and it owns its own plain UseNpgsql
@@ -32,17 +25,7 @@ builder.Services.AddProblemDetails();
 var connectionString = builder.Configuration.GetConnectionString("raceintel")
     ?? throw new InvalidOperationException("Connection string 'raceintel' is not configured.");
 
-// Which simulator this database holds. One per simulator (ADR 0001), so this is not optional and
-// there is no sensible default: an ingest API with no simulator configured cannot tell a post it
-// should store from one it should refuse, and "accept anything" is precisely the silent mixing the
-// split was made to prevent.
-//
-// This host is RaceRoom's, so the value is effectively fixed — but it stays configuration rather
-// than a constant, because the check belongs to the shared endpoint and every host answers it the
-// same way.
-_ = builder.Configuration["Ingest:GameKey"]
-    ?? throw new InvalidOperationException(
-        "'Ingest:GameKey' is not configured. Each ingest API serves exactly one simulator; set it to that simulator's game key (e.g. 'raceroom').");
+builder.Services.AddIngestApiOptions(builder.Configuration);
 
 builder.Services.AddDbContext<RaceRoomDbContext>(options => options.UseNpgsql(connectionString));
 
@@ -64,6 +47,7 @@ builder.Services.AddScoped<ITimingWriter>(services =>
 var app = builder.Build();
 
 app.UseSerilogRequestLogging();
+app.UseProblemAnswers();
 
 // Before the endpoints, and exempting everything outside /api/v1 itself — see IngestRateLimiting.
 app.UseRateLimiter();
