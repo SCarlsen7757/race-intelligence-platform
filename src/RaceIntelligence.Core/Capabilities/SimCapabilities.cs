@@ -5,7 +5,7 @@ namespace RaceIntelligence.Core.Capabilities;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Stored with each recording, for the analysis that needs to know what its data can have: code asks
+/// Stored with each recording, for analysis that will need to know what its data can have. It asks
 /// <c>caps.Has(SimCapabilities.TyreWear)</c>, never <c>if (sim == RaceRoom)</c>. A dashboard doesn't need
 /// it, because each simulator has its own.
 /// </para>

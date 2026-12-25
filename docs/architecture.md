@@ -181,8 +181,9 @@ get a column.
 Each connector says what its simulator can report, such as tyre wear, brake temperatures or damage. That is
 stored with every recording (`SimCapabilities`).
 
-Only analysis uses it: an algorithm names what it needs, and is left out when the recording doesn't have it.
-It never asks which simulator it was. That way it works for a new simulator without a change.
+It is meant for analysis: an algorithm names what it needs (`RequiredCapabilities`), and never asks which
+simulator it was. That way it works for a new simulator without a change. Nothing checks it yet, because the
+only algorithm there is needs nothing but lap times.
 
 The live view doesn't have it. Each simulator has its own dashboard, which knows its own panels
 ([0004](decisions/0004-shared-code-and-per-game-services.md)).
