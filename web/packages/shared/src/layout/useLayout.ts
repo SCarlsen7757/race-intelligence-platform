@@ -82,9 +82,11 @@ export function useLayout(kind: 'live' | 'stored', ready: readonly ReadyTab[]): 
     cancel() {
       store.cancel();
       setEditing(false);
-      // The one on screen may have been made since.
-      if (began !== undefined && !store.get().tabs.some(({ id }) => id === tab.id)) {
-        show(began);
+      // The one in the address may have been made since.
+      const { tabs } = store.get();
+      const has = (id: string | undefined) => tabs.some((it) => it.id === id);
+      if (wanted !== undefined && !has(wanted)) {
+        show(has(began) ? began! : tabs[0]!.id);
       }
     },
     show,

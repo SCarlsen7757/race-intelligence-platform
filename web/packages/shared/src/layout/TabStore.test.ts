@@ -201,6 +201,40 @@ describe('cancel', () => {
   });
 });
 
+describe('cancel, when it is close', () => {
+  it('does not write over what another window saved a moment ago', () => {
+    const [one, other] = [open(), open()];
+    one.begin();
+    one.change('race', { name: 'Mine' });
+    one.change('car', { name: 'Mine too' });
+    // Nobody has been told of this yet.
+    other.change('race', { name: 'Theirs' });
+    one.cancel();
+
+    expect(names(one)).toEqual(['Theirs', 'Car']);
+    expect(names(open())).toEqual(['Theirs', 'Car']);
+  });
+
+  it('takes away what was added first, so that there is room for what comes back', () => {
+    const store = open();
+    const large = store.add('L'.repeat(100), A);
+    const set = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, text) {
+      if (this.length > 0 && !(key in this)) {
+        throw new DOMException('', 'QuotaExceededError');
+      }
+      set.call(this, key, text);
+    });
+    store.begin();
+    store.delete(large);
+    store.add('Another', B);
+    store.cancel();
+
+    expect(store.get().problem).toBeNull();
+    expect(names(open())).toEqual(['Race', 'Car', 'L'.repeat(100)]);
+  });
+});
+
 describe('two windows', () => {
   it('see what the other one does, and neither loses a tab', () => {
     const { stores, from } = windows();

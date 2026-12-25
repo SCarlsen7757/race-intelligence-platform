@@ -157,6 +157,12 @@ describe('the layout of the live screen', () => {
     expect(router.state.location.search).toEqual({ tab: 'mine' });
     expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
 
+    // Undo has already taken the tab in the address away.
+    await click('Add a tab');
+    await click('Undo');
+    await click('Cancel');
+    expect(router.state.location.search).toEqual({ tab: 'mine' });
+
     // A new tab begins Edit by itself, and that can be cancelled too.
     await click('Add a tab');
     await click('Cancel');

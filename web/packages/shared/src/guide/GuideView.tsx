@@ -339,6 +339,7 @@ export function GuideView() {
             <Term name="Edit">
               The charts can only be moved while this is on. Every change is saved at once in this
               browser. Undo takes back the last one, and Cancel all of them since Edit was pressed.
+              A tab that you have also changed in another window stays as it is there.
             </Term>
             <Term name="Lines between charts">
               Drag one to give more room to one side. With the keyboard, go to it with Tab and use
