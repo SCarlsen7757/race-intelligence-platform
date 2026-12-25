@@ -1,5 +1,16 @@
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { ClassShape, classColour } from './ClassMark';
-import { labelAt, PIT_LABELS, pointAt, spreadLabels, TRACK_LABELS, trackLabels } from './labels';
+import {
+  labelAt,
+  nearest,
+  PIT_LABELS,
+  pointAt,
+  spreadLabels,
+  TRACK_LABELS,
+  trackLabels,
+  type LabelRing,
+  type Point,
+} from './labels';
 import type { RaceCar } from './RaceTracker';
 import type { SectorFlag } from './SectorFlags';
 import { useRaceSession, type PlannedStop } from './session';
@@ -9,6 +20,8 @@ const TRACK = 165;
 const PITS = 122;
 /** How wide the place after a stop is drawn: this many seconds to each side. */
 const UNSURE_SECONDS = 1;
+/** Marks are small, and a press this near to one is meant for it. */
+const REACH = 14;
 /** Room for all three sectors. */
 const FLAG_WIDTH = 92;
 
@@ -83,15 +96,38 @@ function StopLoss({ typed, type, measured }: PlannedStop) {
   );
 }
 
+const placeOf = (car: RaceCar) => pointAt(car.share!, car.inPit ? PITS : TRACK);
+
+/** Where on the drawing somebody pressed. */
+function pointOf(event: MouseEvent<SVGElement>): Point | null {
+  const matrix = event.currentTarget.ownerSVGElement?.getScreenCTM?.();
+  if (matrix == null) {
+    return null;
+  }
+
+  const { x, y } = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+  return [x, y];
+}
+
+const NEXT: Readonly<Record<string, 1 | -1>> = {
+  ArrowRight: 1,
+  ArrowDown: 1,
+  ArrowLeft: -1,
+  ArrowUp: -1,
+};
+
 function Circle() {
-  const { race, selected, names, classes, stop, stale } = useRaceSession();
+  const { race, selected, select, names, classes, stop, stale } = useRaceSession();
   const { cars, byTime } = race;
   const { rejoin, lossSeconds } = stop;
   // Old timing cannot say that the track is clear.
   const flags = stale ? race.flags.filter(({ flag }) => flag === 'yellow') : race.flags;
   const driver = cars.find((car) => car.row.driverKey === selected) ?? null;
   const from = driver?.share ?? 0;
-  const placed = cars.filter((car) => car.share !== null);
+  // Always in the same order. What is chosen or has the keyboard would lose it if it was moved in the page.
+  const placed = cars
+    .filter((car) => car.share !== null)
+    .sort((a, b) => (a.row.driverKey < b.row.driverKey ? -1 : 1));
 
   // In order from the driver's car, so that nothing jumps when a car crosses the line.
   const labelled = [
@@ -115,17 +151,79 @@ function Circle() {
     inPits.map(({ share }) => share),
     PIT_LABELS,
   );
+  const labels = new Map(labelled.map(({ car }, i) => [car, labelAt(spread[i]!, ring)]));
+  const pitLabels = new Map(inPits.map(({ car }, i) => [car, labelAt(pitSpread[i]!, PIT_LABELS)]));
   const near = [rejoin?.ahead?.car, rejoin?.behind?.car];
   const classOf = (car: RaceCar) => classes.get(car.row.simCarClassId ?? '');
   const pace = driver?.pace ?? null;
   const texts = flagTexts(flags);
 
+  // One stop for the Tab key, and from there the arrow keys go round the circle.
+  const [focused, setFocused] = useState<string | null>(null);
+  const stopAt =
+    placed.find((car) => car.row.driverKey === focused) ??
+    placed.find((car) => car === driver) ??
+    placed[0];
+  const drawing = useRef<SVGSVGElement>(null);
+  const gone = focused !== null && !placed.some((car) => car.row.driverKey === focused);
+  useEffect(() => {
+    // The car that had the keyboard has left, and the page would start from the top again.
+    if (gone && document.activeElement === document.body) {
+      drawing.current?.querySelector<SVGGElement>('[data-car][tabindex="0"]')?.focus();
+    }
+  }, [gone]);
+
+  // Marks lie over each other, and the one on top is not always the one that was meant.
+  const pick = (car: RaceCar) => (event: MouseEvent<SVGElement>) => {
+    const at = pointOf(event);
+    select((at === null ? car : placed[nearest(at, placed.map(placeOf))]!).row.driverKey);
+  };
+  const press = (car: RaceCar) => (event: KeyboardEvent<SVGGElement>) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      select(car.row.driverKey);
+      return;
+    }
+
+    const by = NEXT[event.key];
+    if (by === undefined || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) {
+      return;
+    }
+
+    event.preventDefault();
+    const round = placed.toSorted((a, b) => a.share! - b.share!);
+    const next = round.at((round.indexOf(car) + by) % round.length)!;
+    event.currentTarget.ownerSVGElement
+      ?.querySelector<SVGGElement>(`[data-car="${CSS.escape(next.row.driverKey)}"]`)
+      ?.focus();
+  };
+  const option = (car: RaceCar) => ({
+    role: 'option',
+    'aria-selected': car === driver,
+    'aria-label': [
+      car.row.displayName,
+      car.row.position == null ? null : `position ${car.row.position}`,
+      car.inPit ? 'in the pits' : null,
+      car.row.tier === 'Self' ? 'with telemetry' : null,
+    ]
+      .filter((part) => part !== null)
+      .join(', '),
+    'data-car': car.row.driverKey,
+    'data-telemetry': car.row.tier === 'Self',
+    tabIndex: car === stopAt ? 0 : -1,
+    onClick: () => select(car.row.driverKey),
+    onFocus: () => setFocused(car.row.driverKey),
+    onBlur: () => setFocused(null),
+    onKeyDown: press(car),
+  });
+
   return (
     <svg
+      ref={drawing}
       className="doom__circle"
       data-small={small}
       viewBox="-236 -218 472 436"
-      role="img"
+      role={placed.length === 0 ? 'img' : 'listbox'}
       aria-label={[
         rejoin === null ? 'The field round the lap' : `After a stop: position ${rejoin.position}`,
         ...texts.map(({ text }) => text),
@@ -180,48 +278,33 @@ function Circle() {
 
       {placed.map((car) => {
         const isDriver = car === driver;
-        const [x, y] = pointAt(car.share!, car.inPit ? PITS : TRACK);
+        const [x, y] = placeOf(car);
         return (
-          <g key={car.row.driverKey}>
+          <g key={car.row.driverKey} className="doom__mark" onClick={pick(car)}>
+            <circle className="doom__reach" cx={x} cy={y} r={REACH} />
             {isDriver && <circle className="doom__halo" cx={x} cy={y} r={15} />}
             <ClassShape index={classOf(car)} x={x} y={y} size={isDriver ? 9 : 6} />
           </g>
         );
       })}
 
-      {inPits.map(({ car }, i) => {
-        const [x, y] = labelAt(pitSpread[i]!, PIT_LABELS);
-        return (
-          <text key={car.row.driverKey} x={x} y={y + 4}>
-            {names.get(car.row.driverKey)}
-          </text>
-        );
-      })}
-
-      {labelled.map(({ car }, i) => {
-        const [x, y] = labelAt(spread[i]!, ring);
-        const { width, height } = ring;
-        const box = {
-          x: x - width / 2,
-          y: y - height / 2,
-          width,
-          height,
-        };
-
-        if (car === null) {
+      {placed.map((car) => {
+        if (car.inPit) {
+          const [x, y] = pitLabels.get(car)!;
+          const { width, height } = PIT_LABELS;
           return (
-            <g key="rejoin" className="doom__label" data-kind="rejoin">
-              <rect {...box} />
-              <text className="doom__alone" x={x} y={y + (small ? 4 : 5)}>
-                P{rejoin!.position}
+            <g key={car.row.driverKey} className="doom__pit" {...option(car)}>
+              <rect x={x - width / 2} y={y - height / 2} width={width} height={height} />
+              <text x={x} y={y + 4}>
+                {names.get(car.row.driverKey)}
               </text>
             </g>
           );
         }
 
+        const [x, y] = labels.get(car)!;
         const isDriver = car === driver;
         const index = classOf(car);
-        const same = driver === null || index === classOf(driver);
         const behind = driver === null || small ? null : secondsBehind(car, driver);
         const down =
           driver?.laps == null || car.laps === null ? 0 : Math.floor(driver.laps - car.laps);
@@ -230,13 +313,13 @@ function Circle() {
           <g
             key={car.row.driverKey}
             className="doom__label"
-            data-kind={isDriver ? 'driver' : same ? 'same' : 'other'}
             data-plain={index === undefined}
             data-near={near.includes(car)}
             style={{ color: classColour(index) }}
+            {...option(car)}
           >
             <title>{car.row.displayName}</title>
-            <rect {...box} />
+            <rect {...boxAt(x, y, ring)} />
             <text
               className={isDriver || behind === null ? 'doom__alone' : 'doom__name'}
               x={x}
@@ -252,6 +335,8 @@ function Circle() {
           </g>
         );
       })}
+
+      {rejoin !== null && <RejoinLabel at={labels.get(null)!} ring={ring} {...rejoin} />}
 
       {texts.map(({ flag, text }, i) => {
         const x = (i - (texts.length - 1) / 2) * (FLAG_WIDTH + 4);
@@ -287,6 +372,33 @@ function Circle() {
         </text>
       )}
     </svg>
+  );
+}
+
+const boxAt = (x: number, y: number, { width, height }: LabelRing) => ({
+  x: x - width / 2,
+  y: y - height / 2,
+  width,
+  height,
+});
+
+/** Where the driver comes out after a stop. It is not a car, so it cannot be chosen. */
+function RejoinLabel({
+  at: [x, y],
+  ring,
+  position,
+}: {
+  at: Point;
+  ring: LabelRing;
+  position: number;
+}) {
+  return (
+    <g className="doom__label" data-rejoin="true">
+      <rect {...boxAt(x, y, ring)} />
+      <text className="doom__alone" x={x} y={y + (ring === TRACK_LABELS ? 5 : 4)}>
+        P{position}
+      </text>
+    </g>
   );
 }
 

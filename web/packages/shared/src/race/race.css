@@ -420,7 +420,7 @@
 
 /* Twice a second, and steady after three seconds in case the game is paused. */
 @media (prefers-reduced-motion: no-preference) {
-  :is(.doom__sector, .doom__flag)[data-flag='green'] {
+  .doom__sector[data-flag='green'] {
     animation: doom-cleared 0.5s step-end 6;
   }
 }
@@ -464,6 +464,21 @@
   stroke-width: 2.5;
 }
 
+.doom__mark,
+.doom__circle [data-car] {
+  cursor: pointer;
+}
+
+.doom__reach,
+.doom__pit rect {
+  fill: transparent;
+}
+
+/* Bold as in the timing. */
+.doom__circle .doom__pit[data-telemetry='true'] text {
+  font-weight: 750;
+}
+
 .doom__label rect {
   fill: var(--ground);
   stroke: currentcolor;
@@ -483,34 +498,39 @@
   font-size: 11px;
 }
 
-.doom__label[data-kind='same'] rect {
+/* Filled is a car that we have the telemetry of. */
+.doom__label[data-telemetry='true'] rect {
   fill: currentcolor;
 }
 
-.doom__circle .doom__label[data-kind='same'] text {
+.doom__circle .doom__label[data-telemetry='true'] text {
   fill: var(--ground);
 }
 
-/* One class only, so filling the labels would say nothing. */
-.doom__label[data-plain='true']:not([data-kind='driver']) rect {
-  fill: var(--surface);
-  stroke: none;
+/* One class only, so there are no colours, and white is for the chosen one. */
+.doom__label[data-plain='true'] rect {
+  stroke: var(--muted);
+}
+
+.doom__label[data-plain='true'][data-telemetry='true'] rect {
+  fill: var(--rule);
+  stroke: var(--ink);
 }
 
 .doom__circle .doom__label[data-plain='true'] text {
   fill: var(--ink);
 }
 
-.doom__label[data-kind='driver'] rect {
+.doom__circle [data-car][aria-selected='true'] rect {
   fill: var(--ink);
   stroke: var(--ink);
 }
 
-.doom__circle .doom__label[data-kind='driver'] text {
+.doom__circle [data-car][aria-selected='true'] text {
   fill: var(--ground);
 }
 
-.doom__label[data-kind='rejoin'] rect {
+.doom__label[data-rejoin='true'] rect {
   stroke: var(--ink);
   stroke-dasharray: 4 3;
 }

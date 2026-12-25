@@ -157,11 +157,11 @@ describe('the Race screen', () => {
       });
 
     await at(1, true);
-    expect(screen.getByRole('img', { name: /Yellow S2/ })).toBeDefined();
+    expect(screen.getByRole('listbox', { name: /Yellow S2/ })).toBeDefined();
     await at(5, false);
-    expect(screen.getByRole('img', { name: /Green S2/ })).toBeDefined();
+    expect(screen.getByRole('listbox', { name: /Green S2/ })).toBeDefined();
     await at(9, false);
-    expect(screen.queryByRole('img', { name: /Yellow|Green/ })).toBeNull();
+    expect(screen.queryByRole('listbox', { name: /Yellow|Green/ })).toBeNull();
   });
 
   it('opens on the driver with a collector, and follows only cars that have one', async () => {
@@ -240,19 +240,86 @@ describe('the Race screen', () => {
     const loss = screen.getByRole<HTMLInputElement>('spinbutton', { name: /Lost in a stop/ });
     expect(loss.placeholder).toBe('');
     expect(screen.getByText('no stop measured')).toBeDefined();
-    expect(screen.queryByRole('img', { name: /After a stop/ })).toBeNull();
+    expect(screen.queryByRole('listbox', { name: /After a stop/ })).toBeNull();
 
     fireEvent.change(loss, { target: { value: '4' } });
-    expect(screen.getByRole('img', { name: 'After a stop: position 2' })).toBeDefined();
+    expect(screen.getByRole('listbox', { name: 'After a stop: position 2' })).toBeDefined();
     fireEvent.change(loss, { target: { value: '6' } });
-    expect(screen.getByRole('img', { name: 'After a stop: position 3' })).toBeDefined();
+    expect(screen.getByRole('listbox', { name: 'After a stop: position 3' })).toBeDefined();
     expect(screen.getByText('typed in')).toBeDefined();
 
     fireEvent.change(loss, { target: { value: '' } });
     await race(420);
     expect(screen.getByText('1 stop measured')).toBeDefined();
     expect(Number(loss.placeholder)).toBeCloseTo(LANE_SECONDS + 10, 0);
-    expect(screen.getByRole('img', { name: 'After a stop: position 3' })).toBeDefined();
+    expect(screen.getByRole('listbox', { name: 'After a stop: position 3' })).toBeDefined();
+  });
+
+  it('has a circle on which every car can be chosen', async () => {
+    await open();
+    await race(250);
+    const cars = () => screen.getAllByRole('option', { name: /position \d/ });
+    const chosen = () =>
+      cars()
+        .find((it) => it.ariaSelected === 'true')
+        ?.getAttribute('aria-label');
+    expect(cars().map((it) => it.getAttribute('aria-label'))).toEqual([
+      expect.stringMatching(/^Ada Ash, position \d, with telemetry$/),
+      expect.stringMatching(/^Ben Blue, position \d$/),
+      expect.stringMatching(/^Cleo Cole, position \d$/),
+      expect.stringMatching(/^Dan Drum, position \d$/),
+    ]);
+    expect(chosen()).toMatch(/^Ada Ash/);
+
+    const dan = cars()[3]!;
+    fireEvent.click(dan);
+    expect(chosen()).toMatch(/^Dan Drum/);
+    // Still the same one on the page, so the keyboard stays with it.
+    expect(cars()[3]).toBe(dan);
+
+    fireEvent.click(document.querySelectorAll('.doom__mark')[1]!);
+    expect(chosen()).toMatch(/^Ben Blue/);
+  });
+
+  it('has a circle to go round with the keyboard, as one stop', async () => {
+    await open();
+    await race(250);
+    const cars = screen.getAllByRole('option', { name: /position \d/ });
+    expect(cars.filter((it) => it.tabIndex === 0)).toEqual([cars[0]]);
+
+    act(() => cars[0]!.focus());
+    const seen = [document.activeElement];
+    for (let i = 0; i < 3; i++) {
+      fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
+      seen.push(document.activeElement);
+    }
+    expect(new Set(seen)).toEqual(new Set(cars));
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(cars[0]);
+
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(seen[3]);
+    expect(cars[0]!.ariaSelected).toBe('true');
+    fireEvent.keyDown(document.activeElement!, { key: 'Enter' });
+    expect(seen[3]!.ariaSelected).toBe('true');
+    expect(document.activeElement).toBe(seen[3]);
+  });
+
+  it('has a circle that keeps the keyboard when the car that has it leaves', async () => {
+    await open();
+    await race(250);
+    const car = (name: string) => screen.queryByRole('option', { name: new RegExp(`^${name},`) });
+    act(() => car('Dan Drum')!.focus());
+    await race(250.1, (row) =>
+      row.driverKey === 'Dan Drum' ? { ...row, trackPositionFraction: null } : row,
+    );
+    expect(car('Dan Drum')).toBeNull();
+    expect(document.activeElement).toBe(car('Ada Ash'));
+
+    // Nobody to choose is only a picture.
+    await race(250.2, (row) => ({ ...row, trackPositionFraction: null }));
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(screen.getByRole('img', { name: 'The field round the lap' })).toBeDefined();
   });
 
   it('shows the lap in progress against the best, once there is a best', async () => {
@@ -367,7 +434,7 @@ describe('the Race screen', () => {
     expect(cells(/Dan Drum/)).toContain('0.250');
     expect(screen.queryByText('Laps left')).toBeNull();
     expect(screen.queryByRole('spinbutton')).toBeNull();
-    expect(screen.getByRole('img', { name: 'The field round the lap' })).toBeDefined();
+    expect(screen.getByRole('listbox', { name: 'The field round the lap' })).toBeDefined();
   });
 
   it('keeps the driver when the car leaves the timing, and says so', async () => {
@@ -398,11 +465,11 @@ describe('the Race screen', () => {
         ],
       });
     }
-    expect(screen.getByRole('img', { name: /Yellow S2, Green S1/ })).toBeDefined();
+    expect(screen.getByRole('listbox', { name: /Yellow S2, Green S1/ })).toBeDefined();
 
     await act(async () => vi.advanceTimersByTime(3100));
-    expect(screen.queryByRole('img', { name: /Green/ })).toBeNull();
-    expect(screen.getByRole('img', { name: /Yellow S2/ })).toBeDefined();
+    expect(screen.queryByRole('listbox', { name: /Green/ })).toBeNull();
+    expect(screen.getByRole('listbox', { name: /Yellow S2/ })).toBeDefined();
   });
 
   it('says when the timing has stopped, and is still about the race when the hub has closed it', async () => {
@@ -451,14 +518,14 @@ describe('the Race screen', () => {
     await deliver(lengthOf(30));
     await race(249);
     fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '6' } });
-    expect(screen.getByRole('img', { name: /After a stop/ })).toBeDefined();
+    expect(screen.getByRole('listbox', { name: /After a stop/ })).toBeDefined();
     expect(figure('Laps left')).toBe('26of 30');
 
     await race(250, (row) => (row.driverKey === 'Ben Blue' ? { ...row, finishStatus: 1 } : row));
     expect(screen.getByText('Race, finished')).toBeDefined();
     expect(figure('Laps left')).toMatch(/^1/);
     expect(screen.queryByRole('spinbutton')).toBeNull();
-    expect(screen.queryByRole('img', { name: /After a stop/ })).toBeNull();
+    expect(screen.queryByRole('listbox', { name: /After a stop/ })).toBeNull();
   });
 
   it('starts afresh in another session', async () => {

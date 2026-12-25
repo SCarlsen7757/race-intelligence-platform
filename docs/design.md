@@ -67,6 +67,9 @@ chart.
 - **The circle is by time**, because a gap in metres looks smaller in a slow corner. Labels never
   overlap and never change order.
 - A class has a shape as well as a colour.
+- A filled label on the circle is a driver who sends telemetry, and the others only have a border. The chosen
+  one is always white, as in the list. What flashes is the part of the track, and never the words.
+- **A car can be chosen wherever it is drawn**, and not only in the list.
 
 ## The car
 

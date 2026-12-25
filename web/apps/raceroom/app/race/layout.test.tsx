@@ -318,7 +318,7 @@ describe('the layout of the live screen', () => {
     await click('Race', 'link');
     expect(screen.getByRole('table').className).toBe('timing');
     await click('Driver');
-    expect(screen.getByRole('img', { name: /After a stop|The field/ })).toBeTruthy();
+    expect(screen.getByRole('listbox', { name: /After a stop|The field/ })).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
   });
 });
