@@ -145,24 +145,16 @@ public sealed class ViewerSession(
                 WatchRoom(viewer, watch.RoomId!);
                 break;
 
-            case FocusDriverCommand { DriverKey: null }:
-                viewer.UnfocusAll();
-                break;
-
-            case FocusDriverCommand focus:
-                FocusDriver(viewer, focus.DriverKey!);
+            case FocusDriverCommand { DriverKey: { } driverKey }:
+                FocusDriver(viewer, driverKey);
                 break;
 
             case UnfocusDriverCommand { DriverKey: { } driverKey }:
                 viewer.Unfocus(driverKey);
                 break;
 
-            case SubscribeLapHistoryCommand { DriverKey: null }:
-                viewer.UnsubscribeAllLapHistory();
-                break;
-
-            case SubscribeLapHistoryCommand subscribe:
-                SubscribeLapHistory(viewer, subscribe.DriverKey!);
+            case SubscribeLapHistoryCommand { DriverKey: { } driverKey }:
+                SubscribeLapHistory(viewer, driverKey);
                 break;
 
             case UnsubscribeLapHistoryCommand { DriverKey: { } driverKey }:
@@ -276,7 +268,7 @@ public sealed class ViewerSession(
 
         // Also without a collector. It may be on its way back, after the same hiccup as this viewer, and nobody
         // asks again when it is.
-        viewer.Focus(driverKey, () => room.LatestCarFramesFor(driverKey));
+        viewer.Focus(driverKey, () => room.LatestSlowFrameFor(driverKey));
 
         // Asked again, because it can have come back just before the viewer began to follow it.
         if (room.GetFocusAvailability(driverKey) is DriverFocusAvailability.ObservedOnly)

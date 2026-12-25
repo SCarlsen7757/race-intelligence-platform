@@ -274,14 +274,7 @@ public sealed class PublisherSession(
                 break;
 
             default:
-                // A message type added to the union by a newer client. Skipping it is the correct
-                // reading of a versioned wire format: the hub already accepted the schema version,
-                // and refusing everything it does not recognise would break forward compatibility
-                // the union was designed to allow.
-                logger.LogDebug(
-                    "Publisher {ClientId} sent an unhandled {MessageType}; ignoring.",
-                    identity.ClientId, message.GetType().Name);
-                break;
+                throw new InvalidDataException("The message is empty.");
         }
     }
 

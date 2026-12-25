@@ -197,11 +197,8 @@ public enum LiveRate
     /// <summary>Every poll. For what is read a corner at a time.</summary>
     Fast = 0,
 
-    /// <summary>About once a second. For what is read over a stint.</summary>
-    Medium = 1,
-
-    /// <summary>About once a second, and last in line. For what rarely changes.</summary>
-    Slow = 2,
+    /// <summary>About once a second, and last in line. For what is read over a stint or rarely changes.</summary>
+    Slow = 1,
 }
 
 /// <summary>
@@ -214,7 +211,7 @@ public enum LiveRate
 /// </remarks>
 /// <param name="RecordingId">The session these values belong to, whose announcement says who is driving.</param>
 /// <param name="CapturedAtUtc">When the simulator was read, on the publishing machine's clock.</param>
-/// <param name="Rate">Which of the car's three streams this is.</param>
+/// <param name="Rate">Which of the car's two streams this is.</param>
 /// <param name="Payload">A UTF-8 JSON object that only the simulator's own collector and frontend understand.</param>
 [MessagePackObject]
 public sealed record LiveCarFrame(

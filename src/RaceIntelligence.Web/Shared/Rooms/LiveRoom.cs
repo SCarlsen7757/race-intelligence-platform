@@ -252,9 +252,9 @@ public sealed class LiveRoom
             }
 
             // Fast frames are not kept: the next one arrives before anybody could ask for it.
-            if (frame.Rate is not LiveRate.Fast)
+            if (frame.Rate is LiveRate.Slow)
             {
-                state.LatestCar[frame.Rate] = frame;
+                state.LatestSlow = frame;
             }
 
             _lastUpdatedAtUtc = nowUtc;
@@ -276,26 +276,21 @@ public sealed class LiveRoom
             : null;
 
     /// <summary>
-    /// The last medium and slow frame for a driver, for a viewer that has just focused them.
+    /// The last slow frame of a driver, for a viewer that has just focused them.
     /// </summary>
     /// <remarks>
-    /// These are sent about once a second. Without this, a viewer would look at empty panels for
+    /// They are sent about once a second. Without this, a viewer would look at empty panels for
     /// that long and read them as "no damage" or "no tyre data" rather than "not known yet".
     /// </remarks>
-    public IReadOnlyList<CarFrameMessage> LatestCarFramesFor(string driverKey)
+    public CarFrameMessage? LatestSlowFrameFor(string driverKey)
     {
         ArgumentNullException.ThrowIfNull(driverKey);
 
         lock (_gate)
         {
-            return
-            [
-                .. _publishers.Values
-                    .Where(state => state.Session?.SimDriverId == driverKey)
-                    .SelectMany(state => state.LatestCar.Values)
-                    .DistinctBy(frame => frame.Rate)
-                    .Select(frame => ToMessage(driverKey, frame)),
-            ];
+            return _publishers.Values.FirstOrDefault(state => state.Session?.SimDriverId == driverKey && state.LatestSlow is not null)?.LatestSlow is { } frame
+                ? ToMessage(driverKey, frame)
+                : null;
         }
     }
 
@@ -835,10 +830,10 @@ internal sealed class LivePublisherState(LivePublisherIdentity identity)
     public SessionStandings? Standings { get; set; }
 
     /// <summary>
-    /// The last medium and slow frame this publisher sent, for a viewer that focuses mid-session.
-    /// See <see cref="LiveRoom.LatestCarFramesFor"/>.
+    /// The last slow frame this publisher sent, for a viewer that focuses mid-session.
+    /// See <see cref="LiveRoom.LatestSlowFrameFor"/>.
     /// </summary>
-    public Dictionary<LiveRate, LiveCarFrame> LatestCar { get; } = [];
+    public LiveCarFrame? LatestSlow { get; set; }
 
     /// <summary>
     /// Server time <see cref="Standings"/> arrived.

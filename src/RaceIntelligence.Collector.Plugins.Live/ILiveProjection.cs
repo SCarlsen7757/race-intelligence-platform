@@ -22,8 +22,8 @@ public interface ILiveProjection<in TSample>
     /// UTF-8 JSON object, or returns <see langword="null"/> when there is nothing to send.
     /// </summary>
     /// <remarks>
-    /// Called with <see cref="LiveRate.Fast"/> for every sample, and with the other two only when
-    /// they are due. A projection that remembers a value between samples can rely on that.
+    /// Called with <see cref="LiveRate.Fast"/> for every sample, and with <see cref="LiveRate.Slow"/> only
+    /// when it is due. A projection that remembers a value between samples can rely on that.
     /// </remarks>
     byte[]? Project(TSample sample, LiveRate rate);
 }

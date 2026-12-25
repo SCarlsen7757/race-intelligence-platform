@@ -61,15 +61,13 @@ public sealed class LiveOptions
     public TimeSpan StandingsInterval { get; init; } = TimeSpan.FromMilliseconds(100);
 
     /// <summary>
-    /// How often to publish the local car's medium-rate values, those read over a stint rather than
-    /// through a corner. Default: 1 Hz.
+    /// How often to publish the local car's slow values, those read over a stint rather than through a corner.
+    /// Default: 1 Hz.
     /// </summary>
-    /// <remarks>What belongs here is the simulator's choice. See <see cref="ILiveProjection{TSample}"/>.</remarks>
-    [Range(typeof(TimeSpan), "00:00:00.020", "00:01:00")]
-    public TimeSpan MediumInterval { get; init; } = TimeSpan.FromSeconds(1);
-
-    /// <summary>How often to publish the local car's values that rarely change. Default: 1 Hz.</summary>
-    /// <remarks>Sent behind everything else, so this is the first to wait when the connection is slow.</remarks>
+    /// <remarks>
+    /// Sent behind everything else, so this is the first to wait when the connection is slow. What belongs here
+    /// is the simulator's choice. See <see cref="ILiveProjection{TSample}"/>.
+    /// </remarks>
     [Range(typeof(TimeSpan), "00:00:00.020", "00:01:00")]
     public TimeSpan SlowInterval { get; init; } = TimeSpan.FromSeconds(1);
 
@@ -123,11 +121,6 @@ public sealed class LiveOptionsValidator(IOptions<CollectorOptions> collectorOpt
         if (options.StandingsInterval < pollInterval)
         {
             failures.Add(TooFast(nameof(LiveOptions.StandingsInterval), options.StandingsInterval, pollInterval));
-        }
-
-        if (options.MediumInterval < pollInterval)
-        {
-            failures.Add(TooFast(nameof(LiveOptions.MediumInterval), options.MediumInterval, pollInterval));
         }
 
         if (options.SlowInterval < pollInterval)
