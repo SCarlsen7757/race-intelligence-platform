@@ -29,11 +29,10 @@ internal static class PersonMapping
         person.Id,
         person.DisplayName,
         person.CreatedAt,
-        person.Aliases
+        [.. person.Aliases
             .OrderBy(a => a.SimKey, StringComparer.Ordinal)
             .ThenBy(a => a.SimDriverId, StringComparer.Ordinal)
-            .Select(ToResponse)
-            .ToList(),
+            .Select(ToResponse)],
         [.. person.UploadPermissions.Select(u => u.SimKey).Order(StringComparer.Ordinal)],
         [.. person.Keys.OrderByDescending(k => k.CreatedAt).ThenBy(k => k.Id).Select(ToResponse)]);
 }

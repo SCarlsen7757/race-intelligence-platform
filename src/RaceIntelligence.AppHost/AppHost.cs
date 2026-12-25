@@ -30,10 +30,10 @@ var identityServiceKey = AddSecret("identity-service-key");
 var postgresPassword = AddSecret("postgres-password");
 
 // The major version the compose files and the tests use, rather than Aspire's default.
-const string postgresVersion = "19";
+const string PostgresVersion = "19";
 
 var postgres = builder.AddPostgres("postgres", password: postgresPassword, port: isIntegrationTest ? null : 55432)
-    .WithImageTag(postgresVersion);
+    .WithImageTag(PostgresVersion);
 
 // Keeps telemetry across AppHost restarts. Skipped for integration tests, which must get a
 // throwaway container instead of the real dev database's volume.
@@ -42,7 +42,7 @@ var postgres = builder.AddPostgres("postgres", password: postgresPassword, port:
 // another major version's data. A new version starts with an empty database, and the old one is kept.
 if (!isIntegrationTest)
 {
-    postgres.WithDataVolume(VolumeNameGenerator.Generate(postgres, $"data-{postgresVersion}"));
+    postgres.WithDataVolume(VolumeNameGenerator.Generate(postgres, $"data-{PostgresVersion}"));
 }
 
 var database = postgres.AddDatabase("raceintel");

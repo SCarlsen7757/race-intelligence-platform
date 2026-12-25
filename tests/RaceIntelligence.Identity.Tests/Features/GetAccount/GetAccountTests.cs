@@ -1,5 +1,3 @@
-using System.Net;
-using System.Net.Http.Json;
 using RaceIntelligence.Identity.Tests.Support;
 using Shouldly;
 

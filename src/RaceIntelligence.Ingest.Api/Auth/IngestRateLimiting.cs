@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Threading.RateLimiting;
-using Microsoft.Extensions.DependencyInjection;
 using RaceIntelligence.Identity.Client;
 
 namespace RaceIntelligence.Ingest.Api.Auth;

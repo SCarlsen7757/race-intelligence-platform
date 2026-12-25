@@ -1,8 +1,8 @@
-﻿using Microsoft.EntityFrameworkCore;
-using RaceIntelligence.RaceRoom.Telemetry;
+using Microsoft.EntityFrameworkCore;
 using RaceIntelligence.Persistence.RaceRoom.Bulk;
 using RaceIntelligence.Persistence.RaceRoom.Entities;
 using RaceIntelligence.Persistence.RaceRoom.Tests.Support;
+using RaceIntelligence.RaceRoom.Telemetry;
 using Shouldly;
 
 namespace RaceIntelligence.Persistence.RaceRoom.Tests;

@@ -42,7 +42,7 @@ internal static class UploadTimingBatchEndpoint
     // MessagePack refuses null where a member may not be null, but not inside a list.
     private static string? FindMissing(TimingBatchRequest batch)
     {
-        if (batch.Entries.Contains(null!) || batch.Snapshots.Contains(null!))
+        if (batch.Entries.Contains(null) || batch.Snapshots.Contains(null))
         {
             return "an entry or a snapshot";
         }

@@ -3,7 +3,6 @@ using RaceIntelligence.Live.Contracts.View;
 using RaceIntelligence.Web.Shared.Rooms;
 using RaceIntelligence.Web.Tests.Support;
 using Shouldly;
-using Xunit;
 
 namespace RaceIntelligence.Web.Tests.Shared.Rooms;
 

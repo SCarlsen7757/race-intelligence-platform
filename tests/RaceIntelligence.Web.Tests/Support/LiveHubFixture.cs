@@ -2,7 +2,6 @@ using System.Text;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
-using RaceIntelligence.Collector.TestSupport;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Identity.Client;
 using RaceIntelligence.Live.Contracts.Publish;

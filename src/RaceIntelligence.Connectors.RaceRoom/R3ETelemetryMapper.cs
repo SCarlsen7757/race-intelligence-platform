@@ -1,9 +1,8 @@
 using System.Text;
 using RaceIntelligence.Connectors.RaceRoom.Interop;
-using RaceIntelligence.Core.Games;
 using RaceIntelligence.Core.Capabilities;
+using RaceIntelligence.Core.Games;
 using RaceIntelligence.Core.Sessions;
-using RaceIntelligence.Collector.Abstractions.Telemetry;
 using RaceIntelligence.RaceRoom.Telemetry;
 
 namespace RaceIntelligence.Connectors.RaceRoom;
@@ -461,7 +460,7 @@ internal static class R3ETelemetryMapper
     /// <see cref="RaceRoomTelemetrySample.DrsActivationsUnlimited"/> is what tells them apart.
     /// </remarks>
     private static int? DrsActivationsRemaining(int value) =>
-        value < 0 || value == EndlessDrsActivations ? null : value;
+        value is < 0 or EndlessDrsActivations ? null : value;
 
     /// <summary>Whether DRS activations are endless, or <see langword="null"/> if unreported.</summary>
     private static bool? DrsActivationsAreEndless(int value) =>

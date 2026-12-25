@@ -57,7 +57,7 @@ public sealed class RealismTests
     public void No_car_brakes_turns_or_pulls_harder_than_it_can(string cars)
     {
         Field.TryParse(cars, out var field, out _).ShouldBeTrue();
-        var race = new Race(RacePlan.Random(300, field!, 5));
+        var race = new Race(RacePlan.Random(300, field, 5));
         var before = race.Cars.Select(car => car.Speed).ToArray();
         while (!race.Over)
         {

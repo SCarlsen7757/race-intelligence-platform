@@ -149,7 +149,7 @@ public sealed class FeatureBoundaryTests
     public void Only_a_simulators_own_projects_reference_it()
     {
         var offenders = Directory.EnumerateDirectories(Source, "RaceIntelligence.*")
-            .Select(directory => Path.GetFileName(directory)!)
+            .Select(directory => Path.GetFileName(directory))
             .Where(project => File.Exists(ProjectFile(project)))
             // AppHost starts every simulator's services, so it is the one shared project that names them.
             .Where(project => !project.Contains("RaceRoom", StringComparison.Ordinal) && project != "RaceIntelligence.AppHost")

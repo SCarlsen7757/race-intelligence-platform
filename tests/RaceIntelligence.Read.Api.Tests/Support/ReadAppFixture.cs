@@ -2,8 +2,8 @@ using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
 using Microsoft.Extensions.DependencyInjection;
-using RaceIntelligence.Containers.TestSupport;
 using Npgsql;
+using RaceIntelligence.Containers.TestSupport;
 
 namespace RaceIntelligence.Read.Api.Tests.Support;
 

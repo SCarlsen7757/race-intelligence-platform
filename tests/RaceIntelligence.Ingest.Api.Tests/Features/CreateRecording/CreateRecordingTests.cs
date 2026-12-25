@@ -1,9 +1,9 @@
-using System.Text.Json;
-using RaceIntelligence.RaceRoom.Telemetry;
 using System.Globalization;
 using System.Net;
+using System.Text.Json;
 using RaceIntelligence.Ingest.Api.Tests.Support;
 using RaceIntelligence.Ingest.Contracts;
+using RaceIntelligence.RaceRoom.Telemetry;
 using Shouldly;
 
 namespace RaceIntelligence.Ingest.Api.Tests.Features.CreateRecording;
@@ -351,8 +351,8 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
             db,
             "SELECT count(*) FROM sessions WHERE id = @id AND fuel_usage_rate = @fuel AND tyre_wear_rate = @wear",
             ("id", request.RecordingId),
-            ("fuel", (short)short.MaxValue),
-            ("wear", (short)short.MinValue))).ShouldBe(1);
+            ("fuel", short.MaxValue),
+            ("wear", short.MinValue))).ShouldBe(1);
     }
 
     private static string UniqueSimDriverId() => $"sim-{Guid.NewGuid():N}";

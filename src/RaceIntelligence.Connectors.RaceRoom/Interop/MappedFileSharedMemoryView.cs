@@ -7,7 +7,7 @@ namespace RaceIntelligence.Connectors.RaceRoom.Interop;
 /// <see cref="MemoryMappedFile.OpenExisting(string, MemoryMappedFileRights)"/>.
 /// </summary>
 /// <remarks>
-/// Reads go through <see cref="MemoryMappedViewAccessor.Read{T}(long, out T)"/>, which copies the
+/// Reads go through <see cref="UnmanagedMemoryAccessor.Read{T}(long, out T)"/>, which copies the
 /// mapped bytes into a struct of the target type without interpreting them field by field. It is a
 /// copy, not a reinterpretation in place — but a cheap one, and far cheaper at a 60 Hz poll than
 /// the reflection-based

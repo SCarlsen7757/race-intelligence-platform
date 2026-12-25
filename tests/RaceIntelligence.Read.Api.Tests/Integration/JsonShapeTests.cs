@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using System.Text.Json;
 using RaceIntelligence.Read.Api.Features.ListLaps;
 using RaceIntelligence.Read.Api.Tests.Support;

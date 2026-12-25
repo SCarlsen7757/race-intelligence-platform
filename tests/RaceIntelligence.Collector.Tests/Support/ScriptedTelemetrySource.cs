@@ -1,8 +1,8 @@
 using System.Runtime.CompilerServices;
-using RaceIntelligence.Core.Capabilities;
-using RaceIntelligence.Core.Games;
 using RaceIntelligence.Collector.Abstractions.Telemetry;
 using RaceIntelligence.Collector.TestSupport;
+using RaceIntelligence.Core.Capabilities;
+using RaceIntelligence.Core.Games;
 
 namespace RaceIntelligence.Collector.Tests.Support;
 

@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -53,7 +52,8 @@ public sealed class ReplayApp(string key = "key") : WebApplicationFactory<Progra
                 : id == Together.First || id == Together.Second
                     ? Recorded.Session(app.IsAlone
                         ? [Recorded.Stored(1, Together.First)]
-                        : [Recorded.Stored(1, Together.First), Recorded.Stored(2, Together.Second, clockAhead: 5)]) with { SessionId = Together.First }
+                        : [Recorded.Stored(1, Together.First), Recorded.Stored(2, Together.Second, clockAhead: 5)]) with
+                    { SessionId = Together.First }
                     : Recorded.Session(Recorded.Stored(1, id)) with { SessionId = id });
 
         public Task<IReadOnlyList<StoredSession>> ListAsync(int limit, SessionCursor? before, Guid? layoutId, CancellationToken ct) =>

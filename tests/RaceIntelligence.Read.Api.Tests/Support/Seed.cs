@@ -1,9 +1,8 @@
-using RaceIntelligence.RaceRoom.Telemetry;
-using System.Net.Http.Json;
 using MessagePack;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Ingest.Contracts;
 using RaceIntelligence.Ingest.Contracts.Telemetry;
+using RaceIntelligence.RaceRoom.Telemetry;
 
 namespace RaceIntelligence.Read.Api.Tests.Support;
 

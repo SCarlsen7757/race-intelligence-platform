@@ -1,15 +1,12 @@
 using System.Diagnostics;
-using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using RaceIntelligence.Connectors.RaceRoom.Interop;
-using RaceIntelligence.Core.Capabilities;
-using RaceIntelligence.Core.Games;
-using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Collector.Abstractions.Telemetry;
+using RaceIntelligence.Connectors.RaceRoom.Interop;
+using RaceIntelligence.Core.Games;
 using RaceIntelligence.RaceRoom.Telemetry;
 
 namespace RaceIntelligence.Connectors.RaceRoom;

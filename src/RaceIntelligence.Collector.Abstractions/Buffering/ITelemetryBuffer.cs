@@ -1,6 +1,6 @@
+using RaceIntelligence.Collector.Abstractions.Telemetry;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
-using RaceIntelligence.Collector.Abstractions.Telemetry;
 using RaceIntelligence.Core.Telemetry;
 
 namespace RaceIntelligence.Collector.Abstractions.Buffering;

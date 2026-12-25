@@ -11,7 +11,6 @@ using Microsoft.Extensions.DependencyInjection;
 using RaceIntelligence.Identity.Client;
 using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
-using RaceIntelligence.Web;
 using RaceIntelligence.Web.Shared;
 using RaceIntelligence.Web.Shared.Transport;
 using Shouldly;

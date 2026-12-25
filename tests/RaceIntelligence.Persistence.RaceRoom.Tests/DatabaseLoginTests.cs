@@ -1,10 +1,9 @@
-using DotNet.Testcontainers.Containers;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using RaceIntelligence.Containers.TestSupport;
 using RaceIntelligence.Core.Storage;
-using RaceIntelligence.Persistence.RaceRoom.Bulk;
 using RaceIntelligence.Persistence.Core.Repositories;
+using RaceIntelligence.Persistence.RaceRoom.Bulk;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
 using RaceIntelligence.Persistence.RaceRoom.Tests.Support;
 using Shouldly;

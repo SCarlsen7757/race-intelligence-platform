@@ -1,9 +1,8 @@
 using Microsoft.Extensions.Logging.Abstractions;
-using RaceIntelligence.Collector.Abstractions;
-using RaceIntelligence.Collector.TestSupport;
-using RaceIntelligence.Collector.Tests.Support;
-using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Collector.Abstractions.Telemetry;
+using RaceIntelligence.Collector.Tests.Support;
+using RaceIntelligence.Collector.TestSupport;
+using RaceIntelligence.Core.Sessions;
 using Shouldly;
 
 namespace RaceIntelligence.Collector.Tests;

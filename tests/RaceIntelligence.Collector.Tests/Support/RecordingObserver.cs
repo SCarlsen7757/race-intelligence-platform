@@ -1,8 +1,7 @@
 using System.Collections.Concurrent;
 using RaceIntelligence.Collector.Abstractions;
-using RaceIntelligence.Core.Sessions;
-using RaceIntelligence.Collector.Abstractions.Telemetry;
 using RaceIntelligence.Collector.TestSupport;
+using RaceIntelligence.Core.Sessions;
 
 namespace RaceIntelligence.Collector.Tests.Support;
 

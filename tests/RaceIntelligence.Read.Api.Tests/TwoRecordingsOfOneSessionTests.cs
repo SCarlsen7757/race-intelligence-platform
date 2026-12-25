@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.RaceRoom.Telemetry;

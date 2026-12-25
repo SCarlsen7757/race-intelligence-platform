@@ -1,10 +1,7 @@
-using MessagePack;
 using RaceIntelligence.Collector.Abstractions.Buffering;
 using RaceIntelligence.Collector.TestSupport;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
-using RaceIntelligence.Ingest.Contracts;
-using RaceIntelligence.Ingest.Contracts.Telemetry;
 using Shouldly;
 
 namespace RaceIntelligence.Collector.Plugins.Ingest.Tests;

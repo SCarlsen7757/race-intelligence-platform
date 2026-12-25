@@ -1,6 +1,5 @@
 using System.Text.Json;
 using RaceIntelligence.Collector.Plugins.Ingest.Mapping;
-using RaceIntelligence.Collector.Plugins.Ingest.Tests.Support;
 using RaceIntelligence.Collector.TestSupport;
 using RaceIntelligence.Core.Sessions;
 using Shouldly;

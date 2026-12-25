@@ -137,7 +137,7 @@ public class R3EVersionGateTests
     [Fact]
     public void TryValidate_ViewTooSmallForVersionHeader_IsRefused()
     {
-        byte[] tooSmall = new byte[] { 1, 2, 3 }; // fewer than the 8 bytes needed for major+minor.
+        byte[] tooSmall = [1, 2, 3]; // fewer than the 8 bytes needed for major+minor.
 
         using var view = new FakeSharedMemoryView(tooSmall);
         bool result = R3EVersionGate.TryValidate(view, out var layout, out string? failureReason);

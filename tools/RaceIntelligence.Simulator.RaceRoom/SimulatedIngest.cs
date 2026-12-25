@@ -1,6 +1,4 @@
 using System.Net;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using RaceIntelligence.Collector.Abstractions;
 using RaceIntelligence.Collector.Plugins.Ingest;

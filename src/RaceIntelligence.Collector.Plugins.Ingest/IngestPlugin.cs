@@ -1,13 +1,13 @@
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Http.Resilience;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RaceIntelligence.Collector.Abstractions;
+using RaceIntelligence.Collector.Abstractions.Buffering;
 using RaceIntelligence.Collector.Plugins.Ingest.Buffering;
 using RaceIntelligence.Collector.Plugins.Ingest.Upload;
-using RaceIntelligence.Collector.Abstractions.Buffering;
 using RaceIntelligence.Core.Telemetry;
 
 namespace RaceIntelligence.Collector.Plugins.Ingest;

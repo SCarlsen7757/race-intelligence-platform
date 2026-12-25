@@ -54,14 +54,14 @@ internal sealed class Channel
 internal static class ChannelManifestParser
 {
     /// <summary>FL, FR, RL, RR — the platform's corner order, everywhere, without exception.</summary>
-    private static readonly string[] Corners = { "Fl", "Fr", "Rl", "Rr" };
+    private static readonly string[] Corners = ["Fl", "Fr", "Rl", "Rr"];
 
     /// <summary>
     /// The tread's three readings across the tyre, inboard first. These are the tyre's own edges
     /// resolved by which side of the car it is fitted to — see <c>MapTyreTemperature</c>, which is
     /// where the resolution happens and where getting it backwards was a real bug (#107).
     /// </summary>
-    private static readonly string[] TreadPositions = { "Inner", "Middle", "Outer" };
+    private static readonly string[] TreadPositions = ["Inner", "Middle", "Outer"];
 
     public static IReadOnlyList<Channel> Parse(string text, out IReadOnlyList<string> errors)
     {
@@ -79,7 +79,7 @@ internal static class ChannelManifestParser
                 continue;
             }
 
-            var parts = line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+            var parts = line.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
             if (parts[0] == "group")
             {
                 if (parts.Length != 2)

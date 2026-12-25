@@ -89,7 +89,7 @@ public sealed class BatchBodyTests
         context.Request.Headers.ContentEncoding = encoding;
 
         var (text, problem) = await BatchBody.ReadAsync<string>(context, TestContext.Current.CancellationToken);
-        return (text, problem is null ? null : problem.ShouldBeAssignableTo<IStatusCodeHttpResult>()!.StatusCode);
+        return (text, problem is null ? null : problem.ShouldBeAssignableTo<IStatusCodeHttpResult>().StatusCode);
     }
 
     private static byte[] Pack(string text) =>

@@ -73,7 +73,7 @@ internal sealed class Recording
 
     public DateTimeOffset Last => _stored.Last;
 
-    public ValueTask MoveToAsync(DateTimeOffset time, CancellationToken ct) => 
+    public ValueTask MoveToAsync(DateTimeOffset time, CancellationToken ct) =>
         _samples.MoveToAsync(time + _clockAhead, ct);
 
     /// <summary>The newest telemetry, or null when it has been given already.</summary>

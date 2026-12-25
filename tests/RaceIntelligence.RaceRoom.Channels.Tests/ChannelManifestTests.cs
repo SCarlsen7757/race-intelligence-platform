@@ -23,9 +23,7 @@ namespace RaceIntelligence.RaceRoom.Channels.Tests;
 public sealed class ChannelManifestTests
 {
     private static PropertyInfo[] SampleProperties() =>
-        typeof(RaceRoomTelemetrySample).GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .Where(property => property.GetCustomAttribute<KeyAttribute>() is not null)
-            .ToArray();
+        [.. typeof(RaceRoomTelemetrySample).GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(property => property.GetCustomAttribute<KeyAttribute>() is not null)];
 
     [Fact]
     public void The_manifest_describes_every_channel_and_nothing_else()

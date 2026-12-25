@@ -1,7 +1,7 @@
 using System.Text.Json;
 using MessagePack;
-using RaceIntelligence.Live.RaceRoom.Tests.Support;
 using RaceIntelligence.Live.Contracts.Publish;
+using RaceIntelligence.Live.RaceRoom.Tests.Support;
 using RaceIntelligence.RaceRoom.Telemetry;
 using Shouldly;
 

@@ -22,7 +22,7 @@ namespace RaceIntelligence.Identity.Entities;
 /// </remarks>
 public sealed class PersonSimAlias
 {
-    /// <summary>Primary key. Generated in application code via <see cref="Guid.CreateVersion7"/>, never by the database.</summary>
+    /// <summary>Primary key. Generated in application code via <see cref="Guid.CreateVersion7()"/>, never by the database.</summary>
     public Guid Id { get; set; }
 
     /// <summary>The person this simulator identity belongs to.</summary>

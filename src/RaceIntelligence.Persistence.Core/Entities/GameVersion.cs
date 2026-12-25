@@ -15,7 +15,7 @@ namespace RaceIntelligence.Persistence.Core.Entities;
 /// </remarks>
 public sealed class GameVersion
 {
-    /// <summary>Primary key. Generated in application code via <see cref="Guid.CreateVersion7"/>, never by the database.</summary>
+    /// <summary>Primary key. Generated in application code via <see cref="Guid.CreateVersion7()"/>, never by the database.</summary>
     public Guid Id { get; set; }
 
     /// <summary>
@@ -40,5 +40,5 @@ public sealed class GameVersion
     public DateTimeOffset FirstSeenAt { get; set; }
 
     /// <summary>Recordings made under this exact game/API/connector combination.</summary>
-    public ICollection<Recording> Recordings { get; set; } = new List<Recording>();
+    public ICollection<Recording> Recordings { get; set; } = [];
 }

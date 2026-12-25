@@ -1,8 +1,7 @@
-using RaceIntelligence.Connectors.RaceRoom;
 using RaceIntelligence.Connectors.RaceRoom.Interop;
 using RaceIntelligence.Connectors.RaceRoom.Tests.Support;
-using RaceIntelligence.RaceRoom.Telemetry;
 using RaceIntelligence.Core.Sessions;
+using RaceIntelligence.RaceRoom.Telemetry;
 using Shouldly;
 
 namespace RaceIntelligence.Connectors.RaceRoom.Tests;

@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using RaceIntelligence.Connectors.RaceRoom;
 using RaceIntelligence.Connectors.RaceRoom.Interop;
 using RaceIntelligence.Connectors.RaceRoom.Tests.Support;
 using Shouldly;

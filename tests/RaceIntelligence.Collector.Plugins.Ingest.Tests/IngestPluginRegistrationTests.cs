@@ -4,7 +4,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Http.Resilience;
-using RaceIntelligence.Collector.Plugins.Ingest;
 using RaceIntelligence.Collector.Plugins.Ingest.Upload;
 using RaceIntelligence.Collector.TestSupport;
 using Shouldly;
@@ -12,7 +11,7 @@ using Shouldly;
 namespace RaceIntelligence.Collector.Plugins.Ingest.Tests;
 
 /// <summary>
-/// Covers what <see cref="IngestPlugin.Register"/> configures on the ingest <c>HttpClient</c>.
+/// Covers what <see cref="IngestPlugin"/> configures on the ingest <c>HttpClient</c>.
 /// </summary>
 /// <remarks>
 /// <para>

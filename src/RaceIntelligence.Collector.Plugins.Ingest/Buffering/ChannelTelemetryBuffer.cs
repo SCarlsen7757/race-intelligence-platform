@@ -1,9 +1,9 @@
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
 using RaceIntelligence.Collector.Abstractions.Buffering;
+using RaceIntelligence.Collector.Abstractions.Telemetry;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Telemetry;
-using RaceIntelligence.Collector.Abstractions.Telemetry;
 
 namespace RaceIntelligence.Collector.Plugins.Ingest.Buffering;
 
