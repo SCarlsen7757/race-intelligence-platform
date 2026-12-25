@@ -455,9 +455,9 @@ Reasons:
 Each backend use case owns a folder under its project's `Features/`. How that looks and where shared code
 goes is in [patterns.md](patterns.md#backend).
 
-Endpoints reach storage through the interfaces in `Core.Storage`, such as `ISessionReader`,
-`IRecordingWriter` and `ILapWriter`. They take and return plain records, so no endpoint sees an EF
-entity or context, and each host registers the implementations. `IRecordingWriter` stores a recording
+The ingest and read endpoints reach storage through the interfaces in `Core.Storage`, such as `ISessionReader`,
+`IRecordingWriter` and `ILapWriter`. They take and return plain records, so no such endpoint sees an
+EF entity or context, and each host registers the implementations. `IRecordingWriter` stores a recording
 and its session, driver, car and track in one transaction. RaceRoom's `ILapWriter` upserts collector fields
 in one statement and preserves any quality score the analysis engine assigned.
 

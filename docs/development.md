@@ -504,8 +504,8 @@ The hub keeps no viewer memory across connections, so a reconnecting dashboard r
 `watchRoom`, `focusDriver` and `subscribeLapHistory` commands.
 
 Messages back carry the same discriminator: `roomList`, `sessionState`, `towerSnapshot`,
-`carFrame`, `lapHistory`, `roomMoved`, `error`. Durations are **milliseconds as JSON numbers**,
-never `TimeSpan` strings, and nulls are omitted — a value the simulator did not report must never
+`carFrame`, `lapHistory`, `roomMoved`, `error`. Durations are **JSON numbers, never
+`TimeSpan` strings**, and the name says the unit: `…Ms` or `…Seconds`. Nulls are omitted — a value the simulator did not report must never
 arrive as `0`.
 
 `sessionState` is what is true of the session rather than of any car in it: the layout's length in
@@ -716,8 +716,8 @@ fresh clone is configured by `dotnet build` rather than by a setup step someone 
 
 `post-commit` and `post-checkout` refresh the graphify knowledge graph in the background (a full
 update takes several seconds and a commit should not wait for it). Output goes to
-`graphify-out/hook.log`. Neither hook can fail a commit — every path exits 0 — and both skip during
-rebase, merge and cherry-pick. Set `GRAPHIFY_SKIP_HOOK=1` to bypass them.
+`graphify-out/hook.log`. Neither hook can fail a commit — every path exits 0 — and `post-commit` skips during
+rebase, merge and cherry-pick. Run `python tools/update-graph.py` after a rebase. Set `GRAPHIFY_SKIP_HOOK=1` to bypass them.
 
 To check or change what git is using:
 
