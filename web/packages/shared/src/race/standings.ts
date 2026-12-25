@@ -23,6 +23,8 @@ export const hasServed = ({ pitStopStatus }: TowerRow): boolean => pitStopStatus
 const known = (value: number | undefined): number | null =>
   value === undefined || Number.isNaN(value) ? null : value;
 
+const inSeconds = (ms: number | null | undefined): number | null => (ms == null ? null : ms / 1000);
+
 /**
  * The timing in the order it came, with the gaps in a race.
  *
@@ -40,20 +42,24 @@ export function standings(rows: readonly TowerRow[], race: RaceState | null): re
       : known(gapAt(ahead, log, race.at));
   };
 
-  const leader = rows[0];
+  // Somebody of whom it is not known yet who they are is not in the timing.
+  const follows = (front: TowerRow | undefined, row: TowerRow) =>
+    front?.position == null || row.position == null || row.position === front.position + 1;
+  const leader = (rows[0]?.position ?? 1) > 1 ? undefined : rows[0];
   const leaderLaps = leader === undefined ? null : (cars.get(leader.driverKey)?.laps ?? null);
   // For as long as the leader has not been seen where a car is now.
-  let summed: number | null = 0;
+  let summed: number | null = leader === undefined ? null : 0;
 
   return rows.map((row, i) => {
     const car = cars.get(row.driverKey) ?? null;
     if (i === 0) {
-      return { row, car, toLeader: 0, lapsDown: 0, interval: null };
+      const interval = leader === undefined ? inSeconds(row.gapToCarAheadMs) : null;
+      return { row, car, toLeader: leader === undefined ? null : 0, lapsDown: 0, interval };
     }
 
-    const interval =
-      row.gapToCarAheadMs == null ? gap(rows[i - 1], row) : row.gapToCarAheadMs / 1000;
-    summed = summed === null || interval === null ? null : summed + interval;
+    const next = follows(rows[i - 1], row);
+    const interval = inSeconds(row.gapToCarAheadMs) ?? (next ? gap(rows[i - 1], row) : null);
+    summed = summed === null || interval === null || !next ? null : summed + interval;
 
     return {
       row,

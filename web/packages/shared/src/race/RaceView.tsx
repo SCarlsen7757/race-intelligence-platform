@@ -167,7 +167,7 @@ function Room({
 
   const search: RaceSearch = useSearch({ strict: false });
   const wanted =
-    replayIdOf(roomId) !== null && search.driver !== undefined ? driverKeyOf(search.driver) : null;
+    replay !== null && search.driver !== undefined ? driverKeyOf(replay, search.driver) : null;
   // The wanted one can join later than the others.
   const joined = wanted !== null && rows?.some((row) => row.driverKey === wanted) === true;
   const first = byHand || rows === null ? null : joined ? wanted : (selected ?? firstDriver(rows));
@@ -213,7 +213,7 @@ function Room({
   // The hub keeps a session for a moment after its last message.
   const ended = replay?.state === 'Ended' || replay?.state === 'Failed';
   const closed = ended || (room !== null && open === null);
-  const shown = selected === null ? undefined : entryNumberOf(selected);
+  const shown = selected === null || replay === null ? undefined : entryNumberOf(replay, selected);
   const closedText = room?.isReplay === true ? 'Replay ended' : 'Session closed';
   const isRace = room !== null && room.sessionType === sim.raceSessionType;
   const end = isRace ? raceEnd(session?.raceLength, store.raceClock()) : null;

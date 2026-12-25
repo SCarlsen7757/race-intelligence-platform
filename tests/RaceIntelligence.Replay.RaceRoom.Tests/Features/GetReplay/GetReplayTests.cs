@@ -21,6 +21,8 @@ public sealed class GetReplayTests
             var (status, body) = await app.SendAsync(HttpMethod.Get, $"/api/replays/{id:N}");
             status.ShouldBe(200);
             state = body.GetProperty("state").GetString();
+            body.GetProperty("drivers")[0].GetProperty("entryNumber").GetInt32().ShouldBe(1);
+            body.GetProperty("drivers")[0].GetProperty("driverKey").GetString().ShouldBe(Recorded.DriverOf(1).ToString("N"));
             positions.Add(body.GetProperty("positionSeconds").GetDouble());
         }
         while (state == "Playing" && positions.Count < 200);

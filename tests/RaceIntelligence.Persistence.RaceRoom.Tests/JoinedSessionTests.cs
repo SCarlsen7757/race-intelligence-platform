@@ -301,7 +301,17 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
         cars.Select(car => (car.Entry.DisplayName, car.Entry.IsComputer, car.RecordingIds.Count)).Order()
             .ShouldBe([("Anna", false, 1), ("Bo", false, 1), ("Carl", false, 1), ("Computer", true, 0), ("Twin", true, 0), ("Twin", true, 0)]);
         cars.Select(car => car.Entry.DriverId).ShouldBeUnique();
-        (await db.RecordingEntries.CountAsync(entry => entry.SessionId == views[0].Id, ct)).ShouldBe(18);
+        var meant = await db.RecordingEntries.Where(entry => entry.SessionId == views[0].Id)
+            .Join(db.SessionEntries.Where(entry => EF.Property<Guid>(entry, TimingRepository.SessionId) == views[0].Id),
+                recorded => recorded.EntryNumber, entry => entry.EntryNumber, (recorded, entry) => new { recorded.RecordingId, recorded.RecordedNumber, entry.DriverId })
+            .Join(db.Drivers, entry => entry.DriverId, driver => driver.Id, (entry, driver) => new { entry.RecordingId, entry.RecordedNumber, driver.SimDriverId })
+            .ToListAsync(ct);
+        meant.Count.ShouldBe(18);
+        foreach (var (view, index) in views.Select((view, index) => (view, index)))
+        {
+            meant.Where(entry => entry.RecordingId == view.Id && entry.RecordedNumber >= 10).OrderBy(entry => entry.RecordedNumber).Select(entry => entry.SimDriverId)
+                .ShouldBe(index % 2 == 0 ? twins : twins.Reverse());
+        }
     }
 
     /// <summary>The page shows the new name by then, but the race was driven with the old one, and Bo's game gives no id.</summary>

@@ -427,6 +427,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         {
             _run.PendingKey = key;
             _run.PendingKeySinceUtc = now;
+            _run.ToldThatIdIsMissing = false;
         }
 
         if (now - _run.PendingKeySinceUtc < _options.SessionStartDebounce)

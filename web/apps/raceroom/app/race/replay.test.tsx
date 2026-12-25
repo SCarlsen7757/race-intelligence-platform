@@ -17,6 +17,11 @@ const status = (more: Partial<ReplayStatus> = {}): ReplayStatus => ({
   speed: 1,
   positionSeconds: 245,
   durationSeconds: 3845,
+  drivers: [
+    { entryNumber: 3, driverKey: 'ada' },
+    { entryNumber: 7, driverKey: 'bo' },
+    { entryNumber: 9, driverKey: 'cy' },
+  ],
   ...more,
 });
 
@@ -118,21 +123,21 @@ describe('a replay', () => {
         sessionSeconds: 0,
         drivers,
       });
-    const ada = car('slot:3', 'Ada Ash', 'Self');
-    const cy = car('slot:9', 'Cy Cole', 'Observed');
+    const ada = car('ada', 'Ada Ash', 'Self');
+    const cy = car('cy', 'Cy Cole', 'Observed');
     await see(ada, cy);
     const laps = () => screen.getByRole('link', { name: 'Laps' }).getAttribute('href');
 
     const picker = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Driver' });
-    expect(picker.value).toBe('slot:3');
+    expect(picker.value).toBe('ada');
 
     // The wanted driver joined later.
-    const bo = car('slot:7', 'Bo Birk', 'Self');
+    const bo = car('bo', 'Bo Birk', 'Self');
     await see(ada, bo, cy);
-    expect(picker.value).toBe('slot:7');
+    expect(picker.value).toBe('bo');
     expect(laps()).toBe(`/sessions/${SESSION}?driver=7`);
 
-    await act(async () => fireEvent.change(picker, { target: { value: 'slot:9' } }));
+    await act(async () => fireEvent.change(picker, { target: { value: 'cy' } }));
     await see(ada, bo, cy);
     expect(laps()).toBe(`/sessions/${SESSION}?driver=9`);
   });

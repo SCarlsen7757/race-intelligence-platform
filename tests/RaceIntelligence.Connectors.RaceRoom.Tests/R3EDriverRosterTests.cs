@@ -113,5 +113,18 @@ public sealed class R3EDriverRosterTests
     {
         Decide(0, Car("Me", 8, Me), Car("Me", 1, Me)).ShouldBe(["left out", "own 4242"]);
         Decide(1, Car("Me", 1, Me), Car("Me", 8, Me)).ShouldBe(["own 4242", "left out"]);
+        Decide(2, Car("Me", 8, Me), Car("Me", 1)).ShouldBe(["left out", "own 4242"]);
+        Decide(60, Car("Me", 1), Car("Me", 8)).ShouldBe(["own 4242", "left out"]);
+    }
+
+    /// <summary>Whichever of the two comes first in the field.</summary>
+    [Fact]
+    public void An_id_that_is_gone_belongs_to_the_slot_where_the_player_was_last()
+    {
+        Decide(0, Car("Anna", 2, 77));
+        Decide(1, Car("Anna", 2), Car("Anna", 3, 77)).ShouldBe(["left out", "77"]);
+
+        Decide(2, Car("Anna", 2), Car("Anna", 3)).ShouldBe(["left out", "77"]);
+        Decide(3, Car("Anna", 3), Car("Anna", 2)).ShouldBe(["77", "left out"]);
     }
 }

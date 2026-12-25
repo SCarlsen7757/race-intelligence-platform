@@ -50,9 +50,19 @@ internal sealed class RecordedSession
                     IdOf(entry?.DriverId ?? recording.DriverId ?? recording.RecordingId));
             }),
         ];
+        Drivers =
+        [
+            .. recorded.Zip(Recordings, (one, recording) => new ReplayDriver(one.Recording.EntryNumber, recording.Session.SimDriverId))
+                .Concat(cars.Where(car => car.Entry.DriverId is not null)
+                    .Select(car => new ReplayDriver(car.Entry.EntryNumber, IdOf(car.Entry.DriverId!.Value))))
+                .DistinctBy(driver => driver.EntryNumber),
+        ];
     }
 
     public IReadOnlyList<Recording> Recordings { get; }
+
+    /// <summary>Those with telemetry first. Somebody who began again is here once for each entry.</summary>
+    public IReadOnlyList<ReplayDriver> Drivers { get; }
 
     /// <summary>What a driver is known by in a replay: our own id, as the simulator's is not for everybody who watches.</summary>
     public static string IdOf(Guid driverId) => driverId.ToString("N");
@@ -81,18 +91,17 @@ internal sealed class RecordedSession
         if (_timing.Current is { } snapshot && time - snapshot.CapturedAtUtc <= TimingLasts)
         {
             var timed = StoredTiming.At(Recordings[0].Session.RecordingId, _cars, snapshot, _timing.Next, time);
-            var known = timed.Drivers.Select(driver => driver.SimDriverId).ToHashSet();
-            return timed with
-            {
-                Drivers = [.. timed.Drivers, .. own.SelectMany(standings => standings.Drivers).Where(driver => !known.Contains(driver.SimDriverId))],
-            };
+            return timed with { Drivers = EachOnce(timed.Drivers.Concat(own.SelectMany(standings => standings.Drivers))) };
         }
 
         return own.Count == 0 ? null : own[0] with
         {
             // Every computer has a game clock of its own.
             SimulationTime = _recordedAlone ? own[0].SimulationTime : null,
-            Drivers = [.. own.SelectMany(standings => standings.Drivers)],
+            Drivers = EachOnce(own.SelectMany(standings => standings.Drivers)),
         };
     }
+
+    /// <summary>One driver can have recorded with two computers, or have two entries. The hub only takes everybody once.</summary>
+    private static IReadOnlyList<DriverStanding> EachOnce(IEnumerable<DriverStanding> drivers) => [.. drivers.DistinctBy(driver => driver.SimDriverId)];
 }

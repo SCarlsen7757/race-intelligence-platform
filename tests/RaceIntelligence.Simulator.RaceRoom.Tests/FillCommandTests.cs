@@ -52,6 +52,20 @@ public sealed class FillCommandTests
         server.Sessions.Values.ShouldAllBe(session => session.Entries[SessionEntry.Own].SimDriverId == session.Driver);
     }
 
+    /// <summary>What was stored of a race can't be changed afterwards, so one with another player has to be another race.</summary>
+    [Fact]
+    public async Task More_who_send_data_are_added_and_other_computer_drivers_give_other_sessions()
+    {
+        var options = Two with { Cars = "LMP2=12", Drive = "LMP2:4", Drivers = 1 };
+        var one = await StoreAsync(options);
+        // The second is in the car that a computer drove.
+        var two = await StoreAsync(options with { Drivers = 2 });
+        one.Sessions.Keys.Intersect(two.Sessions.Keys).ShouldBeEmpty();
+
+        var fewer = await StoreAsync(Two with { Drivers = 1 });
+        (await StoreAsync(Two)).Sessions.Keys.Intersect(fewer.Sessions.Keys).Count().ShouldBe(fewer.Sessions.Count);
+    }
+
     [Fact]
     public async Task Every_session_is_whole()
     {

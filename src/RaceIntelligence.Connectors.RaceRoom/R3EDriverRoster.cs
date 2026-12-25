@@ -28,6 +28,9 @@ internal sealed class R3EDriverRoster(string ownId, TimeSpan idWait)
     /// <summary>Somebody new in a slot has another name, so what was known of the slot does not count for them.</summary>
     private readonly Dictionary<(int Slot, string Name), Seat> _seats = [];
 
+    /// <summary>Where each other player was seen last. They can have been in another slot before.</summary>
+    private readonly Dictionary<string, Seat> _playerSeats = [];
+
     /// <summary>Of the last field.</summary>
     public R3EDriverCounts Counts { get; private set; }
 
@@ -71,7 +74,11 @@ internal sealed class R3EDriverRoster(string ownId, TimeSpan idWait)
             }
 
             seat.PlayerId = id;
-            drivers[i] = taken.Add(id) ? new R3EDriverIdentity(id) : null;
+            if (taken.Add(id))
+            {
+                drivers[i] = new R3EDriverIdentity(id);
+                _playerSeats[id] = seat;
+            }
         }
 
         Waiting = 0;
@@ -89,6 +96,11 @@ internal sealed class R3EDriverRoster(string ownId, TimeSpan idWait)
                 continue;
             }
 
+            if (seat.PlayerId is { } player && _playerSeats.GetValueOrDefault(player) != seat)
+            {
+                continue;
+            }
+
             seat.IsComputer = seat.PlayerId is null;
             var id = seat.PlayerId ?? RaceRoomComputerDriver.IdOf(NameOf(in cars[i]), cars[i].DriverInfo.LiveryId);
             drivers[i] = taken.Add(id) ? new R3EDriverIdentity(id, seat.IsComputer) : null;
@@ -102,26 +114,30 @@ internal sealed class R3EDriverRoster(string ownId, TimeSpan idWait)
         return drivers;
     }
 
-    /// <summary>Where the player's own car is: the one with their id, or else the one without an id that has their slot and name.</summary>
+    /// <summary>
+    /// Where the player's own car is: in their slot, with their id or else with their name. Only when it is not there it is
+    /// another one with their id, as the game can still have that on a car that was theirs.
+    /// </summary>
     private int? OwnCarIn(ReadOnlySpan<R3EDriverData> cars, in R3ESharedRaw raw)
     {
         var name = R3ETelemetryMapper.DecodeUtf8Name(raw.PlayerName).Trim();
-        int? withId = null, withoutId = null;
+        int? elsewhere = null;
         for (var i = 0; i < cars.Length; i++)
         {
             var id = PlayerIdOf(cars[i].DriverInfo.UserId);
             var inOwnSlot = raw.VehicleInfo.SlotId >= 0 && cars[i].DriverInfo.SlotId == raw.VehicleInfo.SlotId;
-            if (id == ownId && (withId is null || inOwnSlot))
+            if (inOwnSlot && (id == ownId || (id is null && NameOf(in cars[i]) == name)))
             {
-                withId = i;
+                return i;
             }
-            else if (id is null && inOwnSlot && NameOf(in cars[i]) == name)
+
+            if (id == ownId)
             {
-                withoutId = i;
+                elsewhere ??= i;
             }
         }
 
-        return withId ?? withoutId;
+        return elsewhere;
     }
 
     private Seat SeatOf(in R3EDriverData car, DateTimeOffset now)

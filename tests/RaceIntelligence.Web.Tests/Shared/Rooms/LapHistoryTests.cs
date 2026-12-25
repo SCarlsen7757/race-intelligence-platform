@@ -60,6 +60,19 @@ public sealed class LapHistoryTests
         room.LapHistoryFor("77").ShouldNotBeNull().Laps.ShouldBeEmpty();
     }
 
+    /// <summary>The new laps have the same numbers as the old ones, and would not be recorded until there are more of them.</summary>
+    [Fact]
+    public void A_driver_who_begins_again_begins_a_new_history()
+    {
+        var (_, room, _) = RoomWith(
+            [Car(completedLaps: 0)], [Car(completedLaps: 1)], [Car(completedLaps: 2)], [Car(completedLaps: 0)],
+            [Car(completedLaps: 1, previousLapTime: TimeSpan.FromSeconds(90))]);
+
+        var lap = room.LapHistoryFor("77").ShouldNotBeNull().Laps.ShouldHaveSingleItem();
+        lap.LapNumber.ShouldBe(1);
+        lap.LapTimeMs.ShouldBe(90_000);
+    }
+
     [Fact]
     public void A_completed_lap_is_recorded_with_its_time_and_splits()
     {

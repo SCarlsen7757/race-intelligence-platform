@@ -165,6 +165,22 @@ public sealed class PlayerTests
         session.Recordings.ShouldHaveSingleItem().Session.SimDriverId.ShouldBe(RecordedSession.IdOf(Recorded.DriverOf(1)));
     }
 
+    /// <summary>The hub closes the connection of whoever sends somebody twice.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Somebody_who_recorded_twice_at_the_same_time_is_there_once(bool timing)
+    {
+        var session = Recorded.Playing(seconds: 2, timing, (Recorded.Stored(), 0, 2), (Recorded.Stored(id: Guid.CreateVersion7()), 0, 2));
+
+        await RunAsync(Play(session), 1);
+
+        SentByFirst.Standings.ShouldNotBeEmpty();
+        SentByFirst.Standings.ShouldAllBe(standings => standings.Drivers.Select(driver => driver.SimDriverId).Distinct().Count() == standings.Drivers.Count);
+        session.Drivers[0].ShouldBe(new ReplayDriver(1, RecordedSession.IdOf(Recorded.DriverOf(1))));
+        session.Drivers.Select(driver => driver.EntryNumber).ShouldBe(timing ? [1, 2] : [1]);
+    }
+
     [Fact]
     public async Task A_car_that_was_stored_without_a_driver_is_left_out_and_a_computer_driver_is_marked()
     {

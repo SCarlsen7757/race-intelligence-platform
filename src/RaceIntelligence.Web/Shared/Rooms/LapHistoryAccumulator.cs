@@ -182,6 +182,16 @@ internal sealed class LapHistoryAccumulator
                 return false;
             }
 
+            // The driver has begun again from zero. Those laps have the numbers of the ones before.
+            if (completed == 0 && _highestRecorded > 0)
+            {
+                _laps.Clear();
+                _truncated = false;
+                _highestRecorded = 0;
+                _lapInProgressValid = driver.CurrentLapValid;
+                return true;
+            }
+
             if (completed <= _highestRecorded)
             {
                 _lapInProgressValid = driver.CurrentLapValid;

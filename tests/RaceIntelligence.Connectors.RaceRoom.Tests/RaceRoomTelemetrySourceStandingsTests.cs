@@ -211,24 +211,26 @@ public class RaceRoomTelemetrySourceStandingsTests
         await NextSkippingSamplesAsync<ConnectionStateChanged>(enumerator);
 
         var next = enumerator.MoveNextAsync().AsTask();
-        for (var tick = 100; log.Lines.IsEmpty || tick < 200; tick++)
+        // Another session has the same problem, and somebody who only reads the last lines has to see it too.
+        for (var tick = 100; log.Lines.Count < 2 || tick < 200; tick++)
         {
             view.SetFrame(new R3ESharedRawBuilder()
-                .InRaceSession("Test Track", "Test Layout").WithTicks(tick).WithDrivers(Field())
+                .InRaceSession(log.Lines.IsEmpty ? "Practice Track" : "Test Track", "Test Layout").WithTicks(tick).WithDrivers(Field())
                 .Configure((ref R3ESharedRaw raw) => raw.Player.UserId = -1)
                 .BuildBytes());
             await Task.Delay(1, cts.Token);
         }
 
         next.IsCompleted.ShouldBeFalse();
-        log.Lines.ShouldHaveSingleItem().ShouldContain("no id for you");
+        log.Lines.Count.ShouldBe(2);
+        log.Lines.ShouldAllBe(line => line.Contains("no id for you"));
 
         view.SetFrame(OnTrackFrame(ticks: 1_000_000));
         (await next).ShouldBeTrue();
         (await NextSkippingSamplesAsync<SessionStarted>(enumerator)).Session.SimDriverId.ShouldBe("4242");
         await NextSkippingSamplesAsync<StandingsUpdated>(enumerator);
         await NextSkippingSamplesAsync<StandingsUpdated>(enumerator);
-        log.Lines.Count.ShouldBe(2);
+        log.Lines.Count.ShouldBe(3);
         log.Lines.Last().ShouldBe("The game gives 2 cars: 2 players, 0 computer drivers, 0 left out.");
         log.Lines.ShouldAllBe(line => !line.Contains("4242"));
     }
