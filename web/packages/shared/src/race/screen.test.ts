@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TowerRow } from '../live/contracts';
-import { labelAt, PIT_LABELS, spreadLabels, TRACK_LABELS, trackLabels } from './labels';
+import { labelAt, nearest, PIT_LABELS, spreadLabels, TRACK_LABELS, trackLabels } from './labels';
 import { lapsToGo, raceEnd } from './lapsToGo';
 import { carClasses, shortNames } from './names';
 import type { RaceCar } from './RaceTracker';
@@ -208,4 +208,17 @@ describe('the end of the race', () => {
     const end = { secondsRemaining: -secondsAgo, extraLap };
     expect(lapsToGo([car(laps)], 'leader', end)).toBeCloseTo(left);
   });
+});
+
+it('finds the mark that was meant, and the one on top when they are in the same place', () => {
+  const places = [
+    [0, 0],
+    [10, 0],
+    [10, 0],
+    [16, 0],
+  ] as const;
+
+  expect(nearest([4, 0], places)).toBe(0);
+  expect(nearest([10, 3], places)).toBe(2);
+  expect(nearest([14, 0], places)).toBe(3);
 });
