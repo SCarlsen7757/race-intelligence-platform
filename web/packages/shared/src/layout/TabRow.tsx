@@ -19,8 +19,8 @@ export function TabRow({
   const editing = canEdit && layout.editing;
   const at = tabs.indexOf(tab);
   const add = () => {
-    show(store.add('New tab', null));
     edit(true);
+    show(store.add('New tab', null));
   };
   const remove = () => {
     show((tabs[at + 1] ?? tabs[at - 1])!.id);

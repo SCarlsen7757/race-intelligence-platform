@@ -142,6 +142,34 @@ describe('the layout of the live screen', () => {
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveProperty('disabled', true);
   });
 
+  it('can be cancelled, also when that takes the tab on screen away', async () => {
+    const { router } = await mine('timing', 'gaps');
+    await click('Edit');
+    await click('Remove: Gaps');
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Other' } });
+    fireEvent.blur(screen.getByRole('textbox'));
+    await click('Add a tab');
+    expect(tabs()).toHaveLength(5);
+    await click('Cancel');
+
+    expect(charts()).toEqual(['Timing', 'Gaps']);
+    expect(tabs()).toEqual(['Race', 'Progress', 'Car', 'Pit board', 'Mine']);
+    expect(router.state.location.search).toEqual({ tab: 'mine' });
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
+
+    // Undo has already taken the tab in the address away.
+    await click('Add a tab');
+    await click('Undo');
+    await click('Cancel');
+    expect(router.state.location.search).toEqual({ tab: 'mine' });
+
+    // A new tab begins Edit by itself, and that can be cancelled too.
+    await click('Add a tab');
+    await click('Cancel');
+    expect(tabs()).toHaveLength(5);
+    expect(charts()).toEqual(['Timing', 'Gaps']);
+  });
+
   it('is arranged by keyboard', async () => {
     await mine('timing', 'gaps', 'laps-driven');
     await click('Edit');

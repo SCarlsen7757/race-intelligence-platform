@@ -167,6 +167,7 @@ describe('the dashboard', () => {
 
   /** Two drivers can each get a room before the hub sees that they are in the same race. */
   it('goes along to the room that this one became part of, with the same driver', async () => {
+    vi.stubGlobal('innerWidth', 1920);
     const app = await renderApp('/rooms/room-1');
     await act(async () => {
       socket().deliver(roomList);
@@ -176,6 +177,7 @@ describe('the dashboard', () => {
     await act(async () => {
       fireEvent.change(choose(), { target: { value: 'id:9' } });
     });
+    await act(async () => screen.getByRole('button', { name: 'Edit' }).click());
 
     await act(async () => {
       socket().deliver({ type: 'roomMoved', roomId: 'room-1', movedTo: 'room-2' });
@@ -187,6 +189,8 @@ describe('the dashboard', () => {
       socket().deliver({ ...tower, roomId: 'room-2' });
     });
     expect(choose().value).toBe('id:9');
+    // Nor does it end Edit, with what there is to cancel.
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDefined();
 
     await act(async () => {
       socket().deliver({ type: 'roomMoved', roomId: 'room-2', movedTo: 'room-3' });

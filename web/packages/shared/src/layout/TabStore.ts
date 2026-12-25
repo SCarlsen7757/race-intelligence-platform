@@ -56,6 +56,13 @@ interface Step {
   readonly at: number;
 }
 
+/** What it was like when Edit was pressed. */
+interface Beginning {
+  /** Every tab that this window has changed since. Null when nothing was saved of it. */
+  readonly saved: Map<string, SavedTab | null>;
+  steps: readonly Step[];
+}
+
 const VERSION = 1;
 /** Changes of one kind that come this close are undone together, such as a held arrow key. */
 const TOGETHER_MS = 1000;
@@ -110,6 +117,7 @@ export class TabStore {
   private readonly unsaved = new Set<string>();
   private failure: string | null = null;
   private steps: Step[] = [];
+  private beginning: Beginning | null = null;
   private state: TabState;
 
   /** `prefix` is what the keys in the browser's storage begin with. */
@@ -211,6 +219,34 @@ export class TabStore {
     return step.id;
   }
 
+  /** From here on, everything can be taken back at once. Does nothing when it can already. */
+  begin(): void {
+    this.beginning ??= { saved: new Map(), steps: [...this.steps] };
+  }
+
+  /** Keeps what was changed since the beginning. */
+  finish(): void {
+    this.beginning = null;
+  }
+
+  /** Takes back what this window has changed since the beginning. What another one did stays. */
+  cancel(): void {
+    const { beginning } = this;
+    if (beginning === null) {
+      return;
+    }
+
+    // Another window can have saved a moment ago, and the word of that is still on its way.
+    [...beginning.saved.keys()].filter((id) => !this.unsaved.has(id)).forEach(this.hear);
+    this.beginning = null;
+    this.steps = [...beginning.steps];
+    for (const [id, saved] of beginning.saved) {
+      this.keep(id, saved);
+    }
+    this.save();
+    this.tell();
+  }
+
   private readyTab(id: string): ReadyTab | null {
     return this.ready.find((tab) => tab.id === id) ?? null;
   }
@@ -228,6 +264,15 @@ export class TabStore {
   }
 
   private put(id: string, saved: SavedTab | null): void {
+    if (this.beginning?.saved.has(id) === false) {
+      this.beginning.saved.set(id, this.saved.get(id) ?? null);
+    }
+    this.keep(id, saved);
+    this.save();
+    this.tell();
+  }
+
+  private keep(id: string, saved: SavedTab | null): void {
     if (saved === null) {
       this.saved.delete(id);
     } else {
@@ -236,14 +281,14 @@ export class TabStore {
 
     this.unreadable.delete(id);
     this.unsaved.add(id);
-    this.save();
-    this.tell();
   }
 
   /** Also what could not be saved before, because there may be room now. */
   private save(): void {
     this.failure = null;
-    for (const id of this.unsaved) {
+    // What is gone first, which makes room for the others.
+    const gone = (id: string) => !this.saved.has(id);
+    for (const id of [...this.unsaved].sort((a, b) => Number(gone(b)) - Number(gone(a)))) {
       const saved = this.saved.get(id);
       try {
         if (saved === undefined) {
@@ -302,30 +347,42 @@ export class TabStore {
     if (key === null) {
       this.readAll();
       this.steps = [];
+      if (this.beginning !== null) {
+        this.beginning = { saved: new Map(), steps: [] };
+      }
     } else if (key.startsWith(this.prefix)) {
-      const id = key.slice(this.prefix.length);
-      // What the event brings can be older than what this window has saved since.
-      const text = localStorage.getItem(key);
-      const own = this.saved.get(id);
-      if (text === (own === undefined ? null : JSON.stringify(own))) {
-        return;
-      }
-
-      const before = this.state.tabs.find((tab) => tab.id === id)?.pane ?? null;
-      this.read(id, text);
-      const saved = this.saved.get(id);
-      if (saved?.pane != null) {
-        // What somebody has hold of here is still the same chart.
-        this.saved.set(id, { ...saved, pane: keepCharts(saved.pane, before) });
-      }
-      this.unsaved.delete(id);
-      // To undo from here would take back what the other window did.
-      this.steps = this.steps.filter((step) => step.id !== id);
+      this.hear(key.slice(this.prefix.length));
     } else {
       return;
     }
 
     this.tell();
+  };
+
+  /** Takes over what another window has saved of a tab. */
+  private readonly hear = (id: string) => {
+    // As it is now. What an event brings can be older than what this window has saved since.
+    const text = localStorage.getItem(this.prefix + id);
+    const own = this.saved.get(id);
+    if (text === (own === undefined ? null : JSON.stringify(own))) {
+      return;
+    }
+
+    const before = this.state.tabs.find((tab) => tab.id === id)?.pane ?? null;
+    this.read(id, text);
+    const saved = this.saved.get(id);
+    if (saved?.pane != null) {
+      // What somebody has hold of here is still the same chart.
+      this.saved.set(id, { ...saved, pane: keepCharts(saved.pane, before) });
+    }
+    this.unsaved.delete(id);
+    // To undo or cancel from here would take back what the other window did.
+    const others = (step: Step) => step.id !== id;
+    this.steps = this.steps.filter(others);
+    if (this.beginning !== null) {
+      this.beginning.saved.delete(id);
+      this.beginning.steps = this.beginning.steps.filter(others);
+    }
   };
 
   private tell(): void {

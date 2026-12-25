@@ -55,12 +55,15 @@ interface Choice {
   readonly byHand: boolean;
 }
 
-/** One live session. What is on screen belongs to it, so another session starts afresh. */
+/** One live session. What is on screen belongs to it, so another session starts afresh. The tabs are the window's. */
 function RaceView() {
   const { roomId } = useParams<AnyRouter, undefined, false>({ strict: false }) as {
     roomId: string;
   };
 
+  const sim = useSim();
+  const tabs = useMemo(() => [...LIVE_TABS, ...sim.race.tabs], [sim]);
+  const layout = useLayout('live', tabs);
   const [choice, setChoice] = useState<Choice | null>(null);
   const whereIs = useWhereRoomIs();
   const movedTo = whereIs(roomId);
@@ -86,6 +89,7 @@ function RaceView() {
     <Room
       key={roomId}
       roomId={roomId}
+      layout={layout}
       selected={chosen?.driver ?? null}
       byHand={chosen?.byHand === true}
       setSelected={choose}
@@ -136,11 +140,13 @@ function progressText(
 
 function Room({
   roomId,
+  layout,
   selected,
   byHand,
   setSelected,
 }: {
   roomId: string;
+  layout: Layout;
   selected: string | null;
   byHand: boolean;
   setSelected: (driver: string, byHand?: boolean) => void;
@@ -197,8 +203,6 @@ function Room({
 
   const charts = useMemo(() => liveCharts(sim), [sim]);
   const least = useMemo(() => leastOf(new Map(charts.map((chart) => [chart.id, chart]))), [charts]);
-  const tabs = useMemo(() => [...LIVE_TABS, ...sim.race.tabs], [sim]);
-  const layout = useLayout('live', tabs);
   const stacked = useStacked(layout, least);
 
   // Only a link from another game's dashboard leads here. Its cars could be named but not read.
