@@ -21,6 +21,8 @@ another person in every comparison, and two people with one name were the same.
 - A car without an id is never tied to a driver by its name. The one exception is the car of whoever records, when their
   uploader has recorded with that name before and it was always the same driver. So somebody who drives offline is
   still themself, and a namesake with another key is not.
+- Two recordings mean the same car when the driver and the car are the same. Two ids are never the same driver, whatever
+  they are called. If one of the two recordings has no id, the name, number and car have to be the same.
 - The simulator's id is not given out by the read API. The live view does use it, to tell the cars apart.
 
 ## Consequences

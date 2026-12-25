@@ -23,6 +23,12 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     /// <param name="Phase">How long after a round moment it looks, in seconds.</param>
     private sealed record View(string Driver, Guid Id, double Ahead = 0, double Phase = 0, double From = 0, double To = 100, bool SeesStops = true)
     {
+        /// <summary>The ids that the game gives this driver, by name. Usually none.</summary>
+        public IReadOnlyDictionary<string, string> Ids { get; init; } = new Dictionary<string, string>();
+
+        /// <summary>Those whom this driver sees with another name.</summary>
+        public IReadOnlyDictionary<string, string> Names { get; init; } = new Dictionary<string, string>();
+
         private DateTimeOffset At(double seconds) => Noon.AddSeconds(seconds + Ahead);
 
         /// <summary>The own car first, and the others in an order that is not the same for everybody.</summary>
@@ -40,7 +46,8 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
                     [.. cars.Select(car => new SessionEntry
                     {
                         EntryNumber = car.Number,
-                        DisplayName = car.Name,
+                        DisplayName = Names.GetValueOrDefault(car.Name, car.Name),
+                        SimDriverId = Ids.GetValueOrDefault(car.Name),
                         SimCarId = "car",
                         CarNumber = 1,
                         FirstSeenAtUtc = At(From + Phase),
@@ -108,7 +115,8 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
                 SessionType = SessionType.Race,
                 SessionIteration = 1,
                 StartedAtUtc = Noon.AddSeconds(view.From + view.Ahead),
-                PlayerName = view.Driver,
+                PlayerName = view.Names.GetValueOrDefault(view.Driver, view.Driver),
+                SimDriverId = view.Ids.GetValueOrDefault(view.Driver),
             },
             schemaVersion: 1, new RecordingUploader(Guid.CreateVersion7(), DriverMismatch: false), TestContext.Current.CancellationToken);
         created.Value.ShouldBeOfType<RecordingCreated>();
@@ -214,6 +222,47 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
         // All of them are Anna's, who sees the whole race.
         lines.Where(line => line.StartsWith("at ", StringComparison.Ordinal)).ShouldAllBe(line => line.Contains(".5 seen") || !line.Contains(".5:"));
         lines.Count(line => line.StartsWith("at ", StringComparison.Ordinal)).ShouldBe(200);
+    }
+
+    /// <summary>With all the ids, or when each only knows their own. Both get every id that somebody knows.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Drivers_with_an_id_are_joined_by_it_and_have_one_name(bool ofEverybody)
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = fixture.CreateContext();
+        var ids = Drivers[..3].ToDictionary(name => name, name => SampleFactory.Unique(name));
+        Dictionary<string, string> IdsOf(string driver) => ofEverybody ? ids : new() { [driver] = ids[driver] };
+        // The names can only differ when the ids are there to say that it is the same driver.
+        Dictionary<string, string> names = ofEverybody ? new() { ["Carl"] = "Carlos" } : [];
+        List<string> stored = [];
+        foreach (var annaFirst in new[] { true, false })
+        {
+            var track = SampleFactory.Unique("track");
+            View[] views =
+            [
+                await StartAsync(db, track, new View("Anna", default) { Ids = IdsOf("Anna") }),
+                await StartAsync(db, track, new View("Bo", default, Ahead: 4, Phase: 0.2) { Ids = IdsOf("Bo"), Names = names }),
+            ];
+            foreach (var view in annaFirst ? views : views.Reverse())
+            {
+                await SendAsync(view, view.Batches());
+            }
+
+            var cars = await new TimingRepository(db).ListCarsAsync(views[0].Id, ct);
+            cars.Count.ShouldBe(4);
+            cars.Count(car => car.RecordingIds.Count > 0).ShouldBe(2);
+            var known = await db.Drivers.Where(driver => ids.Values.Contains(driver.SimDriverId)).ToDictionaryAsync(driver => driver.Id, driver => driver.SimDriverId, ct);
+            var described = cars.Select(car => $"{car.Entry.DisplayName} {(car.Entry.DriverId is { } id ? known[id] : "nobody")} {car.Laps.Count}").Order().ToList();
+            described.Count(car => car.Contains("nobody", StringComparison.Ordinal)).ShouldBe(ofEverybody ? 1 : 2);
+            described.ShouldContain($"Anna {ids["Anna"]} 4");
+            described.ShouldContain($"Bo {ids["Bo"]} 4");
+            stored.Add(string.Join('\n', described));
+        }
+
+        stored[1].ShouldBe(stored[0]);
     }
 
     [Fact]
