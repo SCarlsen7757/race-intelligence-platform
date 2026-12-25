@@ -87,14 +87,20 @@ public sealed class PublisherSessionTests
     /// resynchronise to — the connection ends and the collector's own retry loop reconnects.
     /// </summary>
     [Theory]
-    [InlineData((byte)0xC1)]
-    [InlineData((byte)0xC0)] // Nothing, in MessagePack.
-    public async Task An_undecodable_or_empty_frame_closes_the_connection(byte frame)
+    [InlineData((byte)0xC1, true)]
+    [InlineData((byte)0xC1, false)]
+    [InlineData((byte)0xC0, true)] // Nothing, in MessagePack.
+    [InlineData((byte)0xC0, false)]
+    public async Task An_undecodable_or_empty_frame_closes_the_connection(byte frame, bool isFirst)
     {
         var hub = new LiveHubFixture();
         var socket = new FakeLiveSocket();
 
-        socket.Push(LiveDtoFactory.Hello());
+        if (!isFirst)
+        {
+            socket.Push(LiveDtoFactory.Hello());
+        }
+
         socket.Push([frame]);
 
         await hub.PublishAsync(socket);

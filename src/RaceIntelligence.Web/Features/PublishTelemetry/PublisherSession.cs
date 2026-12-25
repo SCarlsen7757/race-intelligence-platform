@@ -272,14 +272,12 @@ public sealed class PublisherSession(
                 // nothing worth dropping a live race's telemetry over.
                 logger.LogDebug("Publisher {ClientId} sent a duplicate hello; ignoring.", identity.ClientId);
                 break;
-
-            default:
-                throw new InvalidDataException("The message is empty.");
         }
     }
 
     private static LivePublisherMessage Deserialize(ReadOnlyMemory<byte> payload) =>
-        MessagePackSerializer.Deserialize<LivePublisherMessage>(payload.Span, LiveMessagePackOptions.Default);
+        MessagePackSerializer.Deserialize<LivePublisherMessage>(payload.Span, LiveMessagePackOptions.Default)
+        ?? throw new InvalidDataException("The message is empty.");
 
     private static async Task CloseQuietlyAsync(ILiveSocket socket, WebSocketCloseStatus status, string description)
     {
