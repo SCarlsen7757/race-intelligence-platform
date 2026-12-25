@@ -161,8 +161,10 @@
 /* A chart fits the room it gets, whatever the size of the window. */
 .pane__chart {
   flex: 1;
+  /* The header of a table stays above it while the rows go by, or they would show there. */
+  --pane-space: 10px;
   min-height: 0;
-  padding: 10px 14px;
+  padding: var(--pane-space) 14px;
   overflow: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--rule) transparent;
@@ -266,6 +268,7 @@
 }
 
 .layout[data-stacked='true'] > .pane__chart {
+  --pane-space: 0px;
   padding: 0;
 }
 

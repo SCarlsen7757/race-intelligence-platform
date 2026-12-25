@@ -17,7 +17,7 @@
 :is(.stints, .lap-sectors) thead th {
   position: sticky;
   z-index: 1;
-  top: 0;
+  top: calc(-1 * var(--pane-space));
   background: var(--ground);
 }
 
