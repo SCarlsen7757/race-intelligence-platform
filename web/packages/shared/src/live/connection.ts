@@ -40,7 +40,8 @@ export class LiveConnection {
 
   /**
    * Whether the hub has closed the watched room. Everything the page has of it is kept then, and nothing
-   * more is asked for: the hub can't send any of it again.
+   * more is asked for: the hub can't send any of it again. A replay can come back in the same room, and is
+   * then on the list again.
    */
   private roomIsGone = false;
 
@@ -72,6 +73,7 @@ export class LiveConnection {
 
     this.watchedRoomId = roomId;
     this.roomIsGone = false;
+    this.clearRoomError();
 
     // Mirrors what the hub does on its side: a driver key is only meaningful within a room, so a
     // focus cannot survive a room switch. Clearing it here as well keeps the reconnect replay
@@ -178,12 +180,8 @@ export class LiveConnection {
       // Re-state the subscription. The hub holds no memory of a viewer across connections — it
       // deliberately keeps no per-viewer identity — so a reconnect that said nothing would receive
       // only the room list and leave a tower frozen on screen looking live.
-      if (this.watchedRoomId !== null) {
-        this.send({ type: 'watchRoom', roomId: this.watchedRoomId });
-
-        if (!this.roomIsGone) {
-          this.stateDrivers();
-        }
+      if (!this.roomIsGone) {
+        this.stateSubscriptions();
       }
     };
 
@@ -218,8 +216,14 @@ export class LiveConnection {
     socket.onerror = () => socket.close();
   }
 
-  /** Asks for the cars and the laps that are wanted, in a room that knows of none of them. */
-  private stateDrivers(): void {
+  /** Asks for the room, the cars and the laps that are wanted, from a hub that knows of none of them. */
+  private stateSubscriptions(): void {
+    if (this.watchedRoomId === null) {
+      return;
+    }
+
+    this.send({ type: 'watchRoom', roomId: this.watchedRoomId });
+
     // Stated unconditionally because the replay has to be idempotent: the set may have changed while
     // the socket was down.
     this.store.setFollowedDrivers(this.focusedDriverKeys);
@@ -249,17 +253,24 @@ export class LiveConnection {
       return !(this.roomIsGone && message.code === 'notWatchingRoom');
     }
 
-    // A replay that comes back has the same room.
     if (
       this.roomIsGone &&
-      message.type === 'towerSnapshot' &&
-      message.roomId === this.watchedRoomId
+      message.type === 'roomList' &&
+      message.rooms.some((room) => room.roomId === this.watchedRoomId)
     ) {
       this.roomIsGone = false;
-      this.stateDrivers();
+      this.clearRoomError();
+      this.stateSubscriptions();
     }
 
     return true;
+  }
+
+  /** The error about a room that has gone is over when another one is watched, or when it is back. */
+  private clearRoomError(): void {
+    if (this.store.getLastError()?.roomId !== undefined) {
+      this.store.clearError();
+    }
   }
 
   private scheduleReconnect(): void {

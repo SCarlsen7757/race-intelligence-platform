@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LiveConnection } from './connection';
-import type { LiveViewCommand, LiveViewMessage, TowerSnapshotMessage } from './contracts';
+import type {
+  LiveRoomSummary,
+  LiveViewCommand,
+  LiveViewMessage,
+  TowerSnapshotMessage,
+} from './contracts';
 import { LiveStore } from './store';
 
 /**
@@ -177,10 +182,11 @@ describe('LiveConnection', () => {
     });
 
     it('asks for the drivers of the next session', () => {
-      const { connection } = watching();
+      const { store, connection } = watching();
       socket().deliver(closed('room-1'));
 
       connection.watchRoom('room-2');
+      expect(store.getLastError()).toBeNull();
       connection.focusDrivers(['id:3']);
 
       expect(socket().sent.at(-1)).toEqual({ type: 'focusDriver', driverKey: 'id:3' });
@@ -212,25 +218,38 @@ describe('LiveConnection', () => {
     });
 
     /** A replay keeps its room, also when the hub was away for longer than it keeps one. */
-    it('asks for the chosen drivers when the session is back after all', () => {
-      const { connection } = watching();
-      socket().deliver(closed('room-1'));
-      connection.focusDrivers(['id:3']);
-      connection.subscribeLapHistory('id:3');
+    it.each(['stayed open', 'came back'])(
+      'follows a session that is back when the socket %s',
+      (how) => {
+        const { store, connection } = watching();
+        socket().deliver(closed('room-1'));
+        connection.focusDrivers(['id:3']);
+        connection.subscribeLapHistory('id:3');
 
-      socket().close();
-      vi.advanceTimersByTime(1000);
-      socket().onopen?.();
-      expect(socket().sent).toEqual([{ type: 'watchRoom', roomId: 'room-1' }]);
-      socket().deliver(timing(20));
+        if (how === 'came back') {
+          socket().close();
+          vi.advanceTimersByTime(1000);
+          socket().onopen?.();
+        }
 
-      expect(socket().sent.slice(1)).toEqual([
-        { type: 'focusDriver', driverKey: 'id:3' },
-        { type: 'subscribeLapHistory', driverKey: 'id:3' },
-      ]);
+        const before = socket().sent.length;
+        socket().deliver({ type: 'roomList', rooms: [] });
+        // Was still on its way when the session closed.
+        socket().deliver(timing(20));
+        expect(socket().sent).toHaveLength(before);
+        expect(store.getLastError()?.code).toBe('roomClosed');
 
-      connection.dispose();
-    });
+        socket().deliver({ type: 'roomList', rooms: [{ roomId: 'room-1' } as LiveRoomSummary] });
+        expect(store.getLastError()).toBeNull();
+        expect(socket().sent.slice(before)).toEqual([
+          { type: 'watchRoom', roomId: 'room-1' },
+          { type: 'focusDriver', driverKey: 'id:3' },
+          { type: 'subscribeLapHistory', driverKey: 'id:3' },
+        ]);
+
+        connection.dispose();
+      },
+    );
   });
 
   /** Two charts can want the same driver's laps, and neither may end what the other still needs. */
