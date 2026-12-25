@@ -47,7 +47,7 @@ public sealed class LiveObserver<TSample>(
     public TimeSpan StandingsInterval => options.Value.StandingsInterval;
 
     /// <inheritdoc />
-    public ValueTask OnSessionStartedAsync(SessionInfo session, CancellationToken cancellationToken)
+    public void OnSessionStarted(SessionInfo session, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(session);
         _lastMediumAtUtc = DateTimeOffset.MinValue;
@@ -55,14 +55,15 @@ public sealed class LiveObserver<TSample>(
         projection.Reset();
 
         outbox.PublishSessionStarted(session);
-        return ValueTask.CompletedTask;
     }
 
     /// <summary>
     /// Nothing to do: completed laps are archive business. The tower reads lap times from the
     /// standings snapshot instead, which has them for every car rather than only the local one.
     /// </summary>
-    public ValueTask OnLapCompletedAsync(LapInfo lap, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+    public void OnLapCompleted(LapInfo lap, CancellationToken cancellationToken)
+    {
+    }
 
     /// <inheritdoc />
     /// <remarks>
@@ -70,11 +71,9 @@ public sealed class LiveObserver<TSample>(
     /// land before marking a session ended; the live view has no tail to wait for, and telling the
     /// hub now is what stops a finished session sitting in the dashboard until its room times out.
     /// </remarks>
-    public ValueTask OnSessionEndedAsync(Guid recordingId, DateTimeOffset occurredAtUtc, CancellationToken cancellationToken)
+    public void OnSessionEnded(Guid recordingId, DateTimeOffset occurredAtUtc, CancellationToken cancellationToken)
     {
         outbox.PublishSessionEnded(recordingId, reason: null);
-
-        return ValueTask.CompletedTask;
     }
 
     /// <inheritdoc />
@@ -107,14 +106,6 @@ public sealed class LiveObserver<TSample>(
             outbox.PublishCar(new LiveCarFrame(
                 sample.RecordingId, sample.Timestamp, rate, payload));
         }
-    }
-
-    /// <summary>
-    /// Nothing to unpark. The outbox drops rather than blocking, so this observer can never be
-    /// holding the collect loop when shutdown begins.
-    /// </summary>
-    public void OnSampleStreamCompleted()
-    {
     }
 
     /// <inheritdoc />

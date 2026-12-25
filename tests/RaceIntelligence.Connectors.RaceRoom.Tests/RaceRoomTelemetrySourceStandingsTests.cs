@@ -118,12 +118,15 @@ public class RaceRoomTelemetrySourceStandingsTests
         // Back on track. Every event between the suspension and the resume must be asserted
         // individually — draining with a "skip until you find X" helper would discard exactly the
         // StandingsUpdated this test exists to catch and pass whether or not the bug is present.
+        var next = enumerator.MoveNextAsync().AsTask();
+        await view.WaitForPollsAsync(10, cts.Token);
+        next.IsCompleted.ShouldBeFalse("nothing may be published while the session is suspended.");
         view.SetFrame(OnTrackFrame(ticks: 102));
 
         ConnectionStateChanged resumed;
         while (true)
         {
-            (await enumerator.MoveNextAsync()).ShouldBeTrue("the stream ended before the session resumed.");
+            (await next).ShouldBeTrue("the stream ended before the session resumed.");
 
             enumerator.Current.Value.ShouldNotBeOfType<StandingsUpdated>(
                 "no standings may be published while the session is suspended — a frozen menu frame "
@@ -134,6 +137,8 @@ public class RaceRoomTelemetrySourceStandingsTests
                 resumed = transition;
                 break;
             }
+
+            next = enumerator.MoveNextAsync().AsTask();
         }
 
         resumed.State.ShouldBe(ConnectionState.InSession);

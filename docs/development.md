@@ -150,16 +150,16 @@ The connector runs a small state machine, and the console is where you observe i
 Disconnected  →  WaitingForSimulator  →  Connected  →  InSession
 ```
 
-- **WaitingForSimulator** — polling for the `RRRE64` (or `RRRE`) process. Normal before you launch
-  the game.
+- **WaitingForSimulator** — trying to open the game's shared memory. Normal before you launch the game.
+  The line says why when the game runs but its version is not one that the collector can read.
 - **Connected** — shared memory opened and its layout accepted. The connector requires API major
   version 3 and refuses anything else rather than risk misreading every field. Within major 3 it
   checks the block's layout rather than its minor version — see
   [The RaceRoom shared-memory layout](#the-raceroom-shared-memory-layout) below.
 - **InSession** — you left the menus into a recognized session type. Telemetry is flowing at 60 Hz.
 
-A session ends when you return to the menus, pass the checkered flag, change track/layout/session
-type, or restart the session in-game.
+A session ends when you change track, layout or session type, restart it in the game, quit the game, or stop the
+collector. A menu or a pause only suspends it, for up to 10 minutes. The laps after the chequered flag still belong to it.
 
 ## A race without RaceRoom
 

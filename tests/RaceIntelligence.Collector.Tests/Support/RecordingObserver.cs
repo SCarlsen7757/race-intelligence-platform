@@ -20,7 +20,6 @@ internal sealed class RecordingObserver(
     : ISessionObserver, ISampleObserver<FakeSample>, IStandingsObserver
 {
     private readonly ConcurrentQueue<string> _calls = new();
-    private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public string Name => name;
 
@@ -30,30 +29,28 @@ internal sealed class RecordingObserver(
     /// <summary>Thrown from whichever operation is named, to prove one plugin failing does not affect another.</summary>
     public string? ThrowOn { get; init; }
 
-    /// <summary>When set, <see cref="OnSample"/> blocks until the sample stream is reported complete.</summary>
+    /// <summary>When set, <see cref="OnSample"/> blocks until it is cancelled, as a full queue that waits for room does.</summary>
     public bool BlockInOnSample { get; init; }
 
-    /// <summary>Set once <see cref="OnSampleStreamCompleted"/> has been called.</summary>
-    public bool StreamCompleted { get; private set; }
+    /// <summary>When the last session ended, as this observer was told.</summary>
+    public DateTimeOffset? EndedAtUtc { get; private set; }
 
     public TimeSpan StandingsInterval { get; } = standingsInterval ?? TimeSpan.FromMilliseconds(100);
 
-    public ValueTask OnSessionStartedAsync(SessionInfo session, CancellationToken cancellationToken)
+    public void OnSessionStarted(SessionInfo session, CancellationToken cancellationToken)
     {
         Record("sessionStarted", session.RecordingId.ToString());
-        return ValueTask.CompletedTask;
     }
 
-    public ValueTask OnLapCompletedAsync(LapInfo lap, CancellationToken cancellationToken)
+    public void OnLapCompleted(LapInfo lap, CancellationToken cancellationToken)
     {
         Record("lapCompleted", lap.LapNumber.ToString());
-        return ValueTask.CompletedTask;
     }
 
-    public ValueTask OnSessionEndedAsync(Guid recordingId, DateTimeOffset occurredAtUtc, CancellationToken cancellationToken)
+    public void OnSessionEnded(Guid recordingId, DateTimeOffset occurredAtUtc, CancellationToken cancellationToken)
     {
+        EndedAtUtc = occurredAtUtc;
         Record("sessionEnded", recordingId.ToString());
-        return ValueTask.CompletedTask;
     }
 
     public void OnSample(FakeSample sample, CancellationToken cancellationToken)
@@ -62,18 +59,8 @@ internal sealed class RecordingObserver(
 
         if (BlockInOnSample)
         {
-            // Deliberately ignores the token: this models a buffer applying backpressure, which
-            // parks the calling thread and therefore cannot observe cancellation. Only being told
-            // the stream is over can release it.
-            _released.Task.GetAwaiter().GetResult();
+            cancellationToken.WaitHandle.WaitOne();
         }
-    }
-
-    public void OnSampleStreamCompleted()
-    {
-        StreamCompleted = true;
-        _released.TrySetResult();
-        _calls.Enqueue("streamCompleted");
     }
 
     public void OnStandings(SessionStandings standings, CancellationToken cancellationToken)

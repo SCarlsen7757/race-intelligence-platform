@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -31,8 +32,7 @@ namespace RaceIntelligence.Connectors.RaceRoom;
 /// memory and validating its version takes a connection from Disconnected/WaitingForSimulator to
 /// Connected; a recognized session type, held steady for
 /// <see cref="RaceRoomConnectorOptions.SessionStartDebounce"/>, takes it from Connected to
-/// InSession; and a genuine session boundary — the session type becoming unavailable, the phase
-/// moving past checkered, the (track, layout, session type, session iteration) tuple changing, or
+/// InSession; and a genuine session boundary — the session type becoming unavailable, the (track, layout, session type, session iteration) tuple changing, or
 /// the simulation tick counter regressing (an in-game session restart, which otherwise looks
 /// identical) — ends the current session.
 /// </para>
@@ -60,7 +60,7 @@ namespace RaceIntelligence.Connectors.RaceRoom;
 /// session, this source therefore treats <c>game_simulation_ticks</c> not advancing for
 /// <see cref="RaceRoomConnectorOptions.StaleFrameTimeout"/> as the game being gone — it ends the
 /// session and drops back to Disconnected so the reconnect loop can pick the game back up when it
-/// returns. Note that a *frozen* counter cannot be caught by the tick-regression check, which only
+/// returns. It starts no session from that same frame, which is still there. Note that a *frozen* counter cannot be caught by the tick-regression check, which only
 /// fires on a counter that moves backwards.
 /// </para>
 /// </remarks>
@@ -71,8 +71,10 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     private readonly RaceRoomConnectorOptions _options;
     private readonly Func<ISharedMemoryView> _viewFactory;
     private readonly ILogger _logger;
+    private readonly TimeProvider _clock;
     private readonly RunState _run = new();
     private ConnectionState _state = ConnectionState.Disconnected;
+    private string? _reason;
     private GameVersionIdentity? _version;
     private bool _disposed;
 
@@ -85,7 +87,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     }
 
     /// <summary>Test seam: supply a fake shared-memory source instead of opening the real one.</summary>
-    internal RaceRoomTelemetrySource(RaceRoomConnectorOptions options, Func<ISharedMemoryView> viewFactory, ILogger? logger = null)
+    internal RaceRoomTelemetrySource(RaceRoomConnectorOptions options, Func<ISharedMemoryView> viewFactory, ILogger? logger = null, TimeProvider? clock = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(viewFactory);
@@ -93,6 +95,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         _options = options;
         _viewFactory = viewFactory;
         _logger = logger ?? NullLogger.Instance;
+        _clock = clock ?? TimeProvider.System;
     }
 
     /// <inheritdoc />
@@ -109,7 +112,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        using var timer = new PeriodicTimer(_options.PollInterval);
+        using var timer = new PeriodicTimer(_options.PollInterval, _clock);
         try
         {
             while (!cancellationToken.IsCancellationRequested)
@@ -126,7 +129,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
                 {
                     try
                     {
-                        await Task.Delay(_options.ReconnectDelay, cancellationToken).ConfigureAwait(false);
+                        await Task.Delay(_options.ReconnectDelay, _clock, cancellationToken).ConfigureAwait(false);
                     }
                     catch (OperationCanceledException)
                     {
@@ -168,7 +171,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     private List<TelemetryEvent<RaceRoomReading>> ProcessTick()
     {
         var events = new List<TelemetryEvent<RaceRoomReading>>(4);
-        var now = DateTimeOffset.UtcNow;
+        var now = _clock.GetUtcNow();
 
         switch (_state)
         {
@@ -179,8 +182,8 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
             // things that land there in practice (a transient permissions or mapping error while
             // the game is starting) clear on their own. Leaving it terminal cost a whole race for a
             // fault that a two-second retry would have cleared, and left the loop spinning at the
-            // full poll rate producing nothing. SetState is idempotent, so a fault that genuinely
-            // persists re-enters this branch silently rather than logging every retry.
+            // full poll rate producing nothing. A fault that persists is
+            // reported once, because SetState leaves out what it has said already.
             case ConnectionState.Faulted:
                 TryConnect(events, now);
                 break;
@@ -215,6 +218,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
 
             _run.View = view;
             _version = BuildVersionIdentity(major, minor);
+            _run.SectorTimeConvention = R3ESectorTimeConvention.Cumulative;
             SetState(ConnectionState.Connected, events, now, reason: null);
         }
         catch (FileNotFoundException)
@@ -290,6 +294,12 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     private void ProcessFrameWithoutSession(
         List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now, in R3ESharedRaw raw, FrameStatus frame)
     {
+        if (raw.Player.GameSimulationTicks == _run.AbandonedTicks)
+        {
+            return;
+        }
+
+        _run.AbandonedTicks = null;
         if (frame.IsOnTrack)
         {
             StartSessionOnceKeyIsStable(events, now, in raw, frame.Key);
@@ -379,6 +389,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         // key, and has ticks that are equal rather than lower — so nothing else here would ever fire.
         if (HasGameStoppedWriting(in raw, now))
         {
+            _run.AbandonedTicks = raw.Player.GameSimulationTicks;
             Disconnect(events, now, $"RaceRoom's simulation tick counter has not advanced for {_options.StaleFrameTimeout}; presuming the game exited.");
             return;
         }
@@ -399,7 +410,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         // for exactly that reason.
         bool ticksRegressed = !keyChanged && raw.Player.GameSimulationTicks < _run.LastTicks;
 
-        return !frame.HasSession || frame.IsPastCheckered || keyChanged || ticksRegressed;
+        return !frame.HasSession || keyChanged || ticksRegressed;
     }
 
     /// <summary>
@@ -448,7 +459,30 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         }
 
         _run.ClearPendingStart();
+        if (!RecognizesGame(out string? failureReason))
+        {
+            Disconnect(events, now, failureReason);
+            return;
+        }
+
         StartSession(events, now, in raw, ownId);
+    }
+
+    /// <summary>
+    /// Checks the version again. The block stays open when somebody quits the game from a menu, so it can be another
+    /// version by now.
+    /// </summary>
+    private bool RecognizesGame([NotNullWhen(false)] out string? failureReason)
+    {
+        failureReason = null;
+        if (_run.View is not { } view || !R3EVersionGate.TryValidate(view, out int major, out int minor, out failureReason))
+        {
+            failureReason ??= "lost connection to the RaceRoom shared memory block.";
+            return false;
+        }
+
+        _version = BuildVersionIdentity(major, minor);
+        return true;
     }
 
     /// <summary>Connected -&gt; InSession: begin tracking a new session and emit its first sample.</summary>
@@ -486,7 +520,12 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
             },
         });
 
-        if (raw.CompletedLaps > _run.LastCompletedLaps)
+        if (_run.LastCompletedLaps < 0)
+        {
+            // The count was not there yet when the session began, so the first one is no lap that was driven here.
+            _run.LastCompletedLaps = raw.CompletedLaps;
+        }
+        else if (raw.CompletedLaps > _run.LastCompletedLaps)
         {
             // One LapCompleted per lap actually completed, not one per observation. A skipped poll
             // (GC pause, a stalled frame, the process descheduled) can advance completed_laps by
@@ -631,15 +670,16 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         }
     }
 
-    /// <summary>Records a state transition and emits <see cref="ConnectionStateChanged"/> — a no-op if the state is unchanged.</summary>
+    /// <summary>Records a state transition and emits <see cref="ConnectionStateChanged"/>, unless neither the state nor the reason is new.</summary>
     private void SetState(ConnectionState newState, List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now, string? reason)
     {
-        if (_state == newState)
+        if (_state == newState && _reason == reason)
         {
             return;
         }
 
         _state = newState;
+        _reason = reason;
         events.Add(new ConnectionStateChanged { OccurredAtUtc = now, State = newState, Reason = reason });
     }
 
@@ -769,6 +809,9 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         /// <summary>When <see cref="LastTicks"/> last changed — the clock behind the stale-frame (game exited) check.</summary>
         public DateTimeOffset LastTicksChangedAtUtc;
 
+        /// <summary>The frame that a game left behind when it stopped. No session starts from it.</summary>
+        public int? AbandonedTicks;
+
         public long SequenceNumber;
 
         /// <summary>When the session was suspended — the clock behind the max-suspend check.</summary>
@@ -805,8 +848,8 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         public DateTimeOffset LastOperatingWindowsAtUtc;
 
         /// <summary>
-        /// How this game fills its sector triples. Held per session and re-established each time,
-        /// since a session boundary is also where a game update could take effect.
+        /// How this game fills its sector triples. Kept from session to session, because only another
+        /// version of the game could do it differently.
         /// </summary>
         public R3ESectorTimeConvention SectorTimeConvention;
 
@@ -832,7 +875,6 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
             SuspendedAtUtc = default;
             LastStandingsAtUtc = default;
             LastOperatingWindowsAtUtc = default;
-            SectorTimeConvention = R3ESectorTimeConvention.Cumulative;
         }
 
         public void ClearPendingStart()
@@ -850,17 +892,15 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     /// as if they were happening now, so collecting it would archive its laps as real ones.
     /// </param>
     /// <param name="HasSession">The game reports a session type.</param>
-    /// <param name="IsPastCheckered">The session has run past its chequered flag.</param>
     /// <param name="Key">Which session the frame names.</param>
-    private readonly record struct FrameStatus(bool IsSuspended, bool HasSession, bool IsPastCheckered, SessionKey Key)
+    private readonly record struct FrameStatus(bool IsSuspended, bool HasSession, SessionKey Key)
     {
         /// <summary>The frame describes somebody driving in a session.</summary>
-        public bool IsOnTrack => !IsSuspended && HasSession && !IsPastCheckered;
+        public bool IsOnTrack => !IsSuspended && HasSession;
 
         public static FrameStatus Of(in R3ESharedRaw raw) => new(
             IsSuspended: raw.GameInMenus != 0 || raw.GamePaused != 0 || raw.GameInReplay != 0,
             HasSession: raw.SessionType != (int)R3ESessionType.Unavailable,
-            IsPastCheckered: raw.SessionPhase > (int)R3ESessionPhase.Checkered,
             SessionKey.Of(in raw));
     }
 

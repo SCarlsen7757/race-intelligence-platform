@@ -21,6 +21,7 @@ internal sealed class FakeSharedMemoryView : ISharedMemoryView
     private byte[] _frame;
     private byte[]? _frameAfterNextRead;
     private bool _valid = true;
+    private int _polls;
 
     public FakeSharedMemoryView(byte[] initialFrame)
     {
@@ -29,6 +30,26 @@ internal sealed class FakeSharedMemoryView : ISharedMemoryView
 
     /// <summary>Replaces the bytes served by the next call to <see cref="Read{T}"/>.</summary>
     public void SetFrame(byte[] frame) => _frame = frame;
+
+    /// <summary>
+    /// Waits until the source has read the current frame a number of times. It only polls while somebody waits for
+    /// its next event, so a test has to ask for that first.
+    /// </summary>
+    /// <param name="polls">How often.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <param name="beforeEach">Runs before each one, such as to move a clock.</param>
+    public async Task WaitForPollsAsync(int polls, CancellationToken ct, Action? beforeEach = null)
+    {
+        for (var i = 0; i < polls; i++)
+        {
+            var before = Volatile.Read(ref _polls);
+            beforeEach?.Invoke();
+            while (Volatile.Read(ref _polls) == before)
+            {
+                await Task.Delay(1, ct);
+            }
+        }
+    }
 
     /// <summary>Simulates the shared memory source becoming unavailable (e.g. the game exited).</summary>
     public void Invalidate() => _valid = false;
@@ -66,6 +87,12 @@ internal sealed class FakeSharedMemoryView : ISharedMemoryView
         {
             _frame = rewritten;
             _frameAfterNextRead = null;
+        }
+
+        if (position == RaceRoomTelemetrySource.SimulationTicksOffset)
+        {
+            // The last thing it reads of a frame.
+            Interlocked.Increment(ref _polls);
         }
 
         return value;

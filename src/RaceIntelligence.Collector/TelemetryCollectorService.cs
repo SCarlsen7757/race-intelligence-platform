@@ -18,10 +18,12 @@ namespace RaceIntelligence.Collector;
 /// </para>
 /// <para>
 /// <b>Plugins are isolated from each other.</b> Every observer is invoked inside its own try/catch,
-/// so an ingest API outage cannot stop the live view and a wedged hub cannot stop archiving. The
-/// asynchronous observers are all <i>started</i> before any of them is awaited, which preserves the
-/// ordering that matters: a plugin doing its work synchronously — the live outbox, which only swaps
-/// a slot — completes before a plugin making an HTTP call has finished its first await.
+/// so an ingest API outage cannot stop the live view and a wedged hub cannot stop archiving.
+/// </para>
+/// <para>
+/// <b>Stopping the collector ends the session.</b> The source gives no <see cref="SessionEnded"/> when
+/// it is cancelled, so the loop tells the observers itself. Without that the recording would stay open
+/// for good, and what they hold back until the end would be lost.
 /// </para>
 /// <para>
 /// <b>Must survive the simulator not running.</b> <see cref="ITelemetrySource{TSample}"/> implementations
@@ -43,7 +45,11 @@ public sealed class TelemetryCollectorService<TSample>(
     private readonly ISampleObserver<TSample>[] _sampleObservers = [.. sampleObservers];
     private readonly IStandingsObserver[] _standingsObservers = [.. standingsObservers];
 
+    // Only a plugin that waits for room in its queue needs it, when the server is away.
+    private static readonly TimeSpan LastWords = TimeSpan.FromSeconds(5);
+
     private Guid? _currentRecordingId;
+    private DateTimeOffset _lastSeenAtUtc;
 
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -54,7 +60,7 @@ public sealed class TelemetryCollectorService<TSample>(
             {
                 try
                 {
-                    await HandleEventAsync(telemetryEvent, stoppingToken).ConfigureAwait(false);
+                    HandleEvent(telemetryEvent, stoppingToken);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -68,67 +74,76 @@ public sealed class TelemetryCollectorService<TSample>(
         }
         finally
         {
-            NotifySampleStreamCompleted();
+            EndCurrentSession();
         }
     }
 
-    /// <inheritdoc />
-    /// <remarks>
-    /// Tells the sample observers the stream is over <i>before</i> waiting for
-    /// <see cref="ExecuteAsync"/> to finish. An observer applying backpressure — the archive buffer
-    /// when explicitly configured in Wait mode — can have this loop parked
-    /// inside <see cref="ISampleObserver{TSample}.OnSample"/> when shutdown begins, holding its own thread
-    /// and so unable to ever observe <c>stoppingToken</c>. Signalling first unparks it, so shutdown
-    /// finishes immediately instead of waiting out the host's ShutdownTimeout.
-    /// </remarks>
-    public override async Task StopAsync(CancellationToken cancellationToken)
+    private void EndCurrentSession()
     {
-        NotifySampleStreamCompleted();
-        await base.StopAsync(cancellationToken).ConfigureAwait(false);
+        if (_currentRecordingId is not { } recordingId)
+        {
+            return;
+        }
+
+        using var limit = new CancellationTokenSource(LastWords);
+        HandleSessionEnded(new SessionEnded { RecordingId = recordingId, OccurredAtUtc = _lastSeenAtUtc }, limit.Token);
     }
 
-    private Task HandleEventAsync(TelemetryEvent<TSample> telemetryEvent, CancellationToken cancellationToken) => telemetryEvent switch
+    private void HandleEvent(TelemetryEvent<TSample> telemetryEvent, CancellationToken cancellationToken)
     {
-        SessionStarted started => HandleSessionStartedAsync(started, cancellationToken),
-        TelemetrySampleReceived<TSample> sample => HandleSampleReceived(sample, cancellationToken),
-        StandingsUpdated standings => HandleStandingsUpdated(standings, cancellationToken),
-        LapCompleted lap => DispatchSessionAsync(
-            observer => observer.OnLapCompletedAsync(lap.Lap, cancellationToken),
-            nameof(ISessionObserver.OnLapCompletedAsync)),
-        SessionEnded ended => HandleSessionEndedAsync(ended, cancellationToken),
-        ConnectionStateChanged stateChanged => HandleConnectionStateChanged(stateChanged),
-    };
+        switch (telemetryEvent)
+        {
+            case SessionStarted started:
+                HandleSessionStarted(started, cancellationToken);
+                break;
+            case TelemetrySampleReceived<TSample> received:
+                HandleSample(received, cancellationToken);
+                break;
+            case StandingsUpdated updated:
+                Notify(_standingsObservers, observer => observer.OnStandings(updated.Standings, cancellationToken), nameof(IStandingsObserver.OnStandings));
+                break;
+            case LapCompleted completed:
+                Notify(_sessionObservers, observer => observer.OnLapCompleted(completed.Lap, cancellationToken), nameof(ISessionObserver.OnLapCompleted));
+                break;
+            case SessionEnded ended:
+                HandleSessionEnded(ended, cancellationToken);
+                break;
+            case ConnectionStateChanged changed:
+                logger.LogInformation(
+                    "Telemetry source connection state changed to {State}{Reason}.",
+                    changed.State, changed.Reason is null ? string.Empty : $": {changed.Reason}");
+                break;
+        }
+    }
 
-    private Task HandleSessionStartedAsync(SessionStarted started, CancellationToken cancellationToken)
+    private void HandleSessionStarted(SessionStarted started, CancellationToken cancellationToken)
     {
         _currentRecordingId = started.Session.RecordingId;
+        _lastSeenAtUtc = started.OccurredAtUtc;
 
         logger.LogInformation(
             "Session {RecordingId} started ({SessionType} at {Track}/{Layout}).",
             started.Session.RecordingId, started.Session.SessionTypeName ?? $"type {(int)started.Session.SessionType}", started.Session.TrackName, started.Session.LayoutName);
 
-        return DispatchSessionAsync(
-            observer => observer.OnSessionStartedAsync(started.Session, cancellationToken),
-            nameof(ISessionObserver.OnSessionStartedAsync));
+        Notify(_sessionObservers, observer => observer.OnSessionStarted(started.Session, cancellationToken), nameof(ISessionObserver.OnSessionStarted));
     }
 
-    private Task HandleSessionEndedAsync(SessionEnded sessionEnded, CancellationToken cancellationToken)
+    private void HandleSessionEnded(SessionEnded ended, CancellationToken cancellationToken)
     {
-        if (_currentRecordingId == sessionEnded.RecordingId)
+        if (_currentRecordingId == ended.RecordingId)
         {
             _currentRecordingId = null;
         }
 
-        logger.LogInformation("Session {RecordingId} ended.", sessionEnded.RecordingId);
+        logger.LogInformation("Session {RecordingId} ended.", ended.RecordingId);
 
-        return DispatchSessionAsync(
-            observer => observer.OnSessionEndedAsync(sessionEnded.RecordingId, sessionEnded.OccurredAtUtc, cancellationToken),
-            nameof(ISessionObserver.OnSessionEndedAsync));
+        Notify(_sessionObservers, observer => observer.OnSessionEnded(ended.RecordingId, ended.OccurredAtUtc, cancellationToken), nameof(ISessionObserver.OnSessionEnded));
     }
 
-    private Task HandleSampleReceived(TelemetrySampleReceived<TSample> sampleReceived, CancellationToken cancellationToken)
+    private void HandleSample(TelemetrySampleReceived<TSample> received, CancellationToken cancellationToken)
     {
-        var sample = sampleReceived.Sample;
+        var sample = received.Sample;
+        _lastSeenAtUtc = received.OccurredAtUtc;
 
         if (_currentRecordingId is { } currentRecordingId && sample.RecordingId != currentRecordingId)
         {
@@ -137,97 +152,21 @@ public sealed class TelemetryCollectorService<TSample>(
                 sample.RecordingId, currentRecordingId);
         }
 
-        foreach (var observer in _sampleObservers)
+        Notify(_sampleObservers, observer => observer.OnSample(sample, cancellationToken), nameof(ISampleObserver<>.OnSample));
+    }
+
+    private void Notify<TObserver>(TObserver[] observers, Action<TObserver> call, string operation)
+        where TObserver : class
+    {
+        foreach (var observer in observers)
         {
             try
             {
-                observer.OnSample(sample, cancellationToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                LogObserverFailure(ex, observer, nameof(ISampleObserver<>.OnSample));
-            }
-        }
-
-        return Task.CompletedTask;
-    }
-
-    private Task HandleStandingsUpdated(StandingsUpdated standingsUpdated, CancellationToken cancellationToken)
-    {
-        foreach (var observer in _standingsObservers)
-        {
-            try
-            {
-                observer.OnStandings(standingsUpdated.Standings, cancellationToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                LogObserverFailure(ex, observer, nameof(IStandingsObserver.OnStandings));
-            }
-        }
-
-        return Task.CompletedTask;
-    }
-
-    /// <summary>
-    /// Invokes every session observer, then awaits them all.
-    /// </summary>
-    /// <remarks>
-    /// Started first and awaited afterwards, rather than awaited one at a time, so a plugin that is
-    /// merely slow cannot delay a plugin that is not. Each observer's failure is caught and logged
-    /// against that observer, so one throwing tells the others nothing.
-    /// </remarks>
-    private async Task DispatchSessionAsync(Func<ISessionObserver, ValueTask> invoke, string operation)
-    {
-        List<Task>? pending = null;
-
-        foreach (var observer in _sessionObservers)
-        {
-            try
-            {
-                var call = invoke(observer);
-                if (!call.IsCompletedSuccessfully)
-                {
-                    pending ??= new List<Task>(_sessionObservers.Length);
-                    pending.Add(AwaitObserverAsync(call, observer, operation));
-                }
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                LogObserverFailure(ex, observer, operation);
-            }
-        }
-
-        if (pending is not null)
-        {
-            await Task.WhenAll(pending).ConfigureAwait(false);
-        }
-    }
-
-    private async Task AwaitObserverAsync(ValueTask call, ISessionObserver observer, string operation)
-    {
-        try
-        {
-            await call.ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            LogObserverFailure(ex, observer, operation);
-        }
-    }
-
-    /// <remarks>Safe to call more than once: observers are required to tolerate it.</remarks>
-    private void NotifySampleStreamCompleted()
-    {
-        foreach (var observer in _sampleObservers)
-        {
-            try
-            {
-                observer.OnSampleStreamCompleted();
+                call(observer);
             }
             catch (Exception ex)
             {
-                LogObserverFailure(ex, observer, nameof(ISampleObserver<>.OnSampleStreamCompleted));
+                LogObserverFailure(ex, observer, operation);
             }
         }
     }
@@ -237,12 +176,4 @@ public sealed class TelemetryCollectorService<TSample>(
             exception,
             "Plugin observer {Observer} failed during {Operation}; other plugins are unaffected.",
             observer.GetType().Name, operation);
-
-    private Task HandleConnectionStateChanged(ConnectionStateChanged stateChanged)
-    {
-        logger.LogInformation(
-            "Telemetry source connection state changed to {State}{Reason}.",
-            stateChanged.State, stateChanged.Reason is null ? string.Empty : $": {stateChanged.Reason}");
-        return Task.CompletedTask;
-    }
 }

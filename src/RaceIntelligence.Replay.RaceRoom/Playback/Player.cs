@@ -77,7 +77,7 @@ internal sealed class Player
         await Task.Delay(LastWords, _clock, ct).ConfigureAwait(false);
         foreach (var sender in _senders.Where(sender => sender.Present))
         {
-            await LeaveAsync(sender, ct).ConfigureAwait(false);
+            Leave(sender, ct);
         }
 
         await Task.Delay(LastWords, _clock, ct).ConfigureAwait(false);
@@ -96,7 +96,7 @@ internal sealed class Player
         }
 
         var position = _playhead.Position;
-        var joined = await JoinAsync(position, ct).ConfigureAwait(false);
+        var joined = Join(position, ct);
         var sessionClock = _session.ClockAt(position);
         foreach (var sender in _senders.Where(sender => sender.Present))
         {
@@ -117,7 +117,7 @@ internal sealed class Player
         }
 
         _wasPaused = paused;
-        await LeaveAsync(position, now, ct).ConfigureAwait(false);
+        Leave(position, now, ct);
         return !ended;
     }
 
@@ -126,7 +126,7 @@ internal sealed class Player
     /// begin before anybody's telemetry.
     /// </summary>
     /// <returns>Whether there was any.</returns>
-    private async ValueTask<bool> JoinAsync(DateTimeOffset position, CancellationToken ct)
+    private bool Join(DateTimeOffset position, CancellationToken ct)
     {
         var joining = _senders
             .Where(sender => !sender.Present && sender.DoneAt is null && sender.Recording.First <= position)
@@ -139,7 +139,7 @@ internal sealed class Player
         foreach (var sender in joining)
         {
             sender.Present = true;
-            await sender.Observer.OnSessionStartedAsync(sender.Recording.Session, ct).ConfigureAwait(false);
+            sender.Observer.OnSessionStarted(sender.Recording.Session, ct);
         }
 
         return joining.Count > 0;
@@ -149,7 +149,7 @@ internal sealed class Player
     /// Lets those go who have stopped recording, once what they sent last is on its way. One stays until
     /// somebody else joins, because the timing can go on after everybody's telemetry.
     /// </summary>
-    private async ValueTask LeaveAsync(DateTimeOffset position, DateTimeOffset now, CancellationToken ct)
+    private void Leave(DateTimeOffset position, DateTimeOffset now, CancellationToken ct)
     {
         foreach (var sender in _senders.Where(sender => sender.Present && sender.Recording.Last <= position))
         {
@@ -159,14 +159,14 @@ internal sealed class Player
         var last = _senders.Where(sender => sender.Present).MaxBy(sender => sender.Recording.Last);
         foreach (var sender in _senders.Where(sender => sender.Present && sender != last && sender.DoneAt + LastWords <= now).ToList())
         {
-            await LeaveAsync(sender, ct).ConfigureAwait(false);
+            Leave(sender, ct);
         }
     }
 
-    private async ValueTask LeaveAsync(Sender sender, CancellationToken ct)
+    private void Leave(Sender sender, CancellationToken ct)
     {
         sender.Present = false;
-        await sender.Observer.OnSessionEndedAsync(sender.Recording.Session.RecordingId, _clock.GetUtcNow(), ct).ConfigureAwait(false);
+        sender.Observer.OnSessionEnded(sender.Recording.Session.RecordingId, _clock.GetUtcNow(), ct);
     }
 
     /// <summary>Everybody sends the same, so that the timing goes on when one of them leaves.</summary>

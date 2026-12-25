@@ -111,7 +111,7 @@ public class ChannelTelemetryBufferTests
         }
 
         var start = SessionInfoFactory.Create();
-        await observer.OnSessionStartedAsync(start, ct);
+        observer.OnSessionStarted(start, ct);
         for (int i = 0; i < 600; i++)
         {
             observer.OnSample(FakeSample.Create(start.RecordingId, i), ct);
@@ -145,9 +145,9 @@ public class ChannelTelemetryBufferTests
         }
 
         var session = SessionInfoFactory.Create();
-        await observer.OnSessionStartedAsync(session, ct);
-        await observer.OnLapCompletedAsync(new LapInfo { RecordingId = session.RecordingId, LapNumber = 3 }, ct);
-        await observer.OnSessionEndedAsync(session.RecordingId, DateTimeOffset.UtcNow, ct);
+        observer.OnSessionStarted(session, ct);
+        observer.OnLapCompleted(new LapInfo { RecordingId = session.RecordingId, LapNumber = 3 }, ct);
+        observer.OnSessionEnded(session.RecordingId, DateTimeOffset.UtcNow, ct);
         logger.Entries.ShouldContain(e => e.Message.Contains("Dropped lap 3"));
         logger.Entries.ShouldContain(e => e.Message.Contains("ended before"));
         queueLog.Entries.ShouldHaveSingleItem().Message.ShouldContain(session.RecordingId.ToString());
@@ -162,7 +162,7 @@ public class ChannelTelemetryBufferTests
         }
 
         var next = SessionInfoFactory.Create();
-        await observer.OnSessionStartedAsync(next, ct);
+        observer.OnSessionStarted(next, ct);
         observer.OnSample(FakeSample.Create(next.RecordingId), ct);
         queueLog.Entries.Count.ShouldBe(2);
         queueLog.Entries[1].Message.ShouldContain(next.RecordingId.ToString());

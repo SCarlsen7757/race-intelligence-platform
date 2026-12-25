@@ -484,8 +484,8 @@ internal struct R3ESharedRaw
 
     // The header's final field, all_drivers_data_1, is an R3E_NUM_DRIVERS_MAX (128) entry
     // R3EDriverData array — 41,984 of the block's 43,996 bytes. It is deliberately NOT mirrored
-    // here: nothing in this connector reads a single field of it, and every poll would otherwise
-    // copy it out of the mapping, ~2.5 MB/s of pure waste at 60 Hz. Being the *last* field, leaving
+    // here: R3EDriverDataReader reads the cars that are there, ten times a second, and every poll would
+    // otherwise copy it out of the mapping, ~2.5 MB/s of pure waste at 60 Hz. Being the *last* field, leaving
     // it out shifts no other field's offset, and the version gate only requires the mapping to be
     // at least this struct's size, so a shorter read of a longer block is exactly what we want.
     // See R3ESharedRawLayoutTests, which pins both this struct's size and the full published block

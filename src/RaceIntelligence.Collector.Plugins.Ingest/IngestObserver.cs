@@ -36,16 +36,15 @@ public sealed class IngestObserver<TSample>(ITelemetryBuffer<TSample> buffer, IL
         return true;
     }
 
-    public ValueTask OnSessionStartedAsync(SessionInfo session, CancellationToken cancellationToken)
+    public void OnSessionStarted(SessionInfo session, CancellationToken cancellationToken)
     {
         _activeRecordingId = session.RecordingId;
         _pendingStart = session;
         _timing = new TimingRecorder(session);
         TryQueueRegistration(cancellationToken);
-        return ValueTask.CompletedTask;
     }
 
-    public ValueTask OnLapCompletedAsync(LapInfo lap, CancellationToken cancellationToken)
+    public void OnLapCompleted(LapInfo lap, CancellationToken cancellationToken)
     {
         if (_activeRecordingId == lap.RecordingId && TryQueueRegistration(cancellationToken))
         {
@@ -55,15 +54,13 @@ public sealed class IngestObserver<TSample>(ITelemetryBuffer<TSample> buffer, IL
         {
             logger.LogWarning("Dropped lap {LapNumber} for unregistered session {RecordingId}.", lap.LapNumber, lap.RecordingId);
         }
-
-        return ValueTask.CompletedTask;
     }
 
-    public ValueTask OnSessionEndedAsync(Guid recordingId, DateTimeOffset occurredAtUtc, CancellationToken cancellationToken)
+    public void OnSessionEnded(Guid recordingId, DateTimeOffset occurredAtUtc, CancellationToken cancellationToken)
     {
         if (_activeRecordingId != recordingId)
         {
-            return ValueTask.CompletedTask;
+            return;
         }
 
         _activeRecordingId = null;
@@ -77,8 +74,6 @@ public sealed class IngestObserver<TSample>(ITelemetryBuffer<TSample> buffer, IL
             _pendingStart = null;
             logger.LogWarning("Session {RecordingId} ended before its registration could be queued. Skipping the session.", recordingId);
         }
-
-        return ValueTask.CompletedTask;
     }
 
     public void OnSample(TSample sample, CancellationToken cancellationToken)
@@ -104,6 +99,4 @@ public sealed class IngestObserver<TSample>(ITelemetryBuffer<TSample> buffer, IL
             _timing?.PutBack(timing);
         }
     }
-
-    public void OnSampleStreamCompleted() => buffer.Complete();
 }
