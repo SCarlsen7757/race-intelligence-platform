@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Options;
 using RaceIntelligence.Collector.Abstractions;
-using RaceIntelligence.Collector.Plugins.Live;
 using Shouldly;
 
 namespace RaceIntelligence.Collector.Plugins.Live.Tests;
@@ -30,12 +29,12 @@ public class LiveOptionsValidatorTests
         TimeSpan? slowInterval = null,
         string baseUrl = "https://home-server:5444/",
         string apiKey = "key") => new()
-    {
-        BaseUrl = baseUrl,
-        ApiKey = apiKey,
-        StandingsInterval = standingsInterval ?? TimeSpan.FromMilliseconds(100),
-        SlowInterval = slowInterval ?? TimeSpan.FromSeconds(1),
-    };
+        {
+            BaseUrl = baseUrl,
+            ApiKey = apiKey,
+            StandingsInterval = standingsInterval ?? TimeSpan.FromMilliseconds(100),
+            SlowInterval = slowInterval ?? TimeSpan.FromSeconds(1),
+        };
 
     [Fact]
     public void A_configured_endpoint_is_accepted()

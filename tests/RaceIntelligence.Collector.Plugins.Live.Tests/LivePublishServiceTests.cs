@@ -2,8 +2,6 @@ using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
-using RaceIntelligence.Collector.Plugins.Live;
-using RaceIntelligence.Collector.Plugins.Live.Tests.Support;
 using RaceIntelligence.Collector.TestSupport;
 using RaceIntelligence.Live.Contracts.Publish;
 using Shouldly;

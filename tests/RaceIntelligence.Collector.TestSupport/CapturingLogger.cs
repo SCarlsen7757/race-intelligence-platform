@@ -16,7 +16,7 @@ public sealed class CapturingLogger<T> : ILogger<T>
         {
             lock (_entries)
             {
-                return _entries.ToArray();
+                return [.. _entries];
             }
         }
     }

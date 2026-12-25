@@ -1,11 +1,10 @@
-using RaceIntelligence.RaceRoom.Telemetry;
 using System.Net;
-using System.Net.Http.Json;
 using MessagePack;
 using Npgsql;
 using RaceIntelligence.Ingest.Api.Tests.Support;
 using RaceIntelligence.Ingest.Contracts;
 using RaceIntelligence.Ingest.Contracts.Telemetry;
+using RaceIntelligence.RaceRoom.Telemetry;
 using Shouldly;
 
 namespace RaceIntelligence.Ingest.Api.Tests.Features.UploadTelemetryBatch;

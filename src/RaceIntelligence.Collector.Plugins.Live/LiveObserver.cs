@@ -2,7 +2,6 @@ using Microsoft.Extensions.Options;
 using RaceIntelligence.Collector.Abstractions;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Telemetry;
-using RaceIntelligence.Live.Contracts;
 using RaceIntelligence.Live.Contracts.Publish;
 
 namespace RaceIntelligence.Collector.Plugins.Live;

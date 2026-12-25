@@ -1,6 +1,5 @@
-using RaceIntelligence.RaceRoom.Telemetry;
 using RaceIntelligence.Ingest.Contracts;
-using RaceIntelligence.Ingest.Contracts.Telemetry;
+using RaceIntelligence.RaceRoom.Telemetry;
 
 namespace RaceIntelligence.Ingest.Api.Tests.Support;
 

@@ -64,7 +64,7 @@ public sealed class DriverRepository(TelemetryDbContext db)
 
     /// <summary>What is known of each.</summary>
     public async Task<IReadOnlyDictionary<Guid, KnownDriver>> DescribeAsync(IReadOnlyCollection<Guid> driverIds, CancellationToken ct = default) => driverIds.Count == 0
-        ? new Dictionary<Guid, KnownDriver>()
+        ? []
         : (await db.Drivers.AsNoTracking()
             .Where(driver => driverIds.Contains(driver.Id))
             .Select(driver => new { driver.Id, driver.IsComputer, Names = db.DriverNames.Where(name => name.DriverId == driver.Id).ToList() })

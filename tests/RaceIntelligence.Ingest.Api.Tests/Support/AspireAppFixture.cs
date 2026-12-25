@@ -7,7 +7,7 @@ using RaceIntelligence.Containers.TestSupport;
 namespace RaceIntelligence.Ingest.Api.Tests.Support;
 
 /// <summary>
-/// Boots the real AppHost graph (Postgres container + ingest API, via <see cref="RaceIntelligence.AppHost"/>)
+/// Boots the real AppHost graph (Postgres container + ingest API, via <c>RaceIntelligence.AppHost</c>)
 /// for the whole test assembly, using <c>Aspire.Hosting.Testing</c>'s
 /// <see cref="DistributedApplicationTestingBuilder"/>.
 /// </summary>

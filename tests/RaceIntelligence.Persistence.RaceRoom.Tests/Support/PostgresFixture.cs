@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using RaceIntelligence.Containers.TestSupport;
-using RaceIntelligence.Persistence.Core;
 using Testcontainers.PostgreSql;
 
 namespace RaceIntelligence.Persistence.RaceRoom.Tests.Support;

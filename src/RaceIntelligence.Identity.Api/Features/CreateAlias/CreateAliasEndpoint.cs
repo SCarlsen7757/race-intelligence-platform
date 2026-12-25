@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using RaceIntelligence.Identity;
 using RaceIntelligence.Identity.Api.Shared;
 using RaceIntelligence.Identity.Repositories;
 

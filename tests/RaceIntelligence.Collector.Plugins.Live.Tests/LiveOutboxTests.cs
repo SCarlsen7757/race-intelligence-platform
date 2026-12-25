@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
-using RaceIntelligence.Collector.Plugins.Live;
-using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Collector.TestSupport;
+using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Live.Contracts.Publish;
 using Shouldly;
 
@@ -274,7 +273,7 @@ public sealed class LiveOutboxTests
         outbox.PublishSessionEnded(previous);
 
         outbox.CurrentSession.ShouldNotBeNull();
-        outbox.CurrentSession!.RecordingId.ShouldBe(current);
+        outbox.CurrentSession.RecordingId.ShouldBe(current);
     }
 
     [Fact]

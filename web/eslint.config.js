@@ -72,6 +72,23 @@ export default tseslint.config(
   },
 
   {
+    files: ['packages/**/*.{ts,tsx}', 'apps/*/app/**/*.{ts,tsx}'],
+    rules: {
+      // A new kind of message or chart must be handled everywhere, or be left to a `default` on purpose.
+      '@typescript-eslint/switch-exhaustiveness-check': [
+        'error',
+        { considerDefaultExhaustiveForUnions: true },
+      ],
+      '@typescript-eslint/consistent-type-imports': 'error',
+      '@typescript-eslint/no-deprecated': 'error',
+      '@typescript-eslint/prefer-readonly': 'error',
+      // `== null` is how we ask for null and undefined at once.
+      eqeqeq: ['error', 'always', { null: 'ignore' }],
+      'no-console': 'error',
+    },
+  },
+
+  {
     // Not in tsconfig's `include`, so the type-aware rules have no program to consult. `server.mjs`
     // is here for the same reason and is deliberately outside it: it is the production entry point,
     // and it imports `dist/server/server.js`, which does not exist until after a build. Putting it

@@ -230,7 +230,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     {
         var ct = TestContext.Current.CancellationToken;
         await using var db = fixture.CreateContext();
-        var ids = Drivers.ToDictionary(name => name, name => SampleFactory.Unique(name));
+        var ids = Drivers.ToDictionary(name => name, SampleFactory.Unique);
         Dictionary<string, string> names = new() { ["Carl"] = "Carlos" };
         List<string> stored = [];
         foreach (var annaFirst in new[] { true, false })
@@ -266,7 +266,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
         var ct = TestContext.Current.CancellationToken;
         await using var db = fixture.CreateContext();
         var track = SampleFactory.Unique("track");
-        var ids = Drivers.ToDictionary(name => name, name => SampleFactory.Unique(name));
+        var ids = Drivers.ToDictionary(name => name, SampleFactory.Unique);
         string[] twins = [SampleFactory.Unique("ai:Twin"), SampleFactory.Unique("ai:Twin")];
         View[] views =
         [
@@ -351,7 +351,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
         var ct = TestContext.Current.CancellationToken;
         await using var db = fixture.CreateContext();
         var track = SampleFactory.Unique("track");
-        var ids = Drivers.ToDictionary(name => name, name => SampleFactory.Unique(name));
+        var ids = Drivers.ToDictionary(name => name, SampleFactory.Unique);
         var anna = await StartAsync(db, track, new View("Anna", default) { Ids = ids });
         var bo = await StartAsync(db, track, new View("Bo", default, Phase: 0.2) { Ids = ids });
         await SendAsync(anna, anna.Batches());
@@ -472,7 +472,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     public async Task The_same_people_on_another_track_are_not_joined()
     {
         await using var db = fixture.CreateContext();
-        var ids = Drivers.ToDictionary(name => name, name => SampleFactory.Unique(name));
+        var ids = Drivers.ToDictionary(name => name, SampleFactory.Unique);
         View[] views =
         [
             await StartAsync(db, SampleFactory.Unique("track"), new View("Anna", default) { Ids = ids }),

@@ -32,5 +32,5 @@ public sealed class Session
     /// <summary>When the first recording of it began.</summary>
     public DateTimeOffset StartedAt { get; set; }
 
-    public ICollection<Recording> Recordings { get; set; } = new List<Recording>();
+    public ICollection<Recording> Recordings { get; set; } = [];
 }

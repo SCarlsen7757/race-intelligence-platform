@@ -1,6 +1,5 @@
 using System.IO.Compression;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using MessagePack;
 using RaceIntelligence.Core.Telemetry;
 using RaceIntelligence.Ingest.Contracts;

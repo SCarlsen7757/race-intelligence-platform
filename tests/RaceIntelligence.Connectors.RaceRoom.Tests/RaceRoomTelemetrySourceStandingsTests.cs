@@ -1,8 +1,8 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
+using RaceIntelligence.Collector.Abstractions.Telemetry;
 using RaceIntelligence.Connectors.RaceRoom.Interop;
 using RaceIntelligence.Connectors.RaceRoom.Tests.Support;
-using RaceIntelligence.Collector.Abstractions.Telemetry;
 using RaceIntelligence.RaceRoom.Telemetry;
 using Shouldly;
 

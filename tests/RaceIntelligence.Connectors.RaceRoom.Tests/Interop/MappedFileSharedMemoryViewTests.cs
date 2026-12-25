@@ -43,7 +43,7 @@ public class MappedFileSharedMemoryViewTests
     {
         // The documented contract: RaceRoom not running is a FileNotFoundException, which
         // RaceRoomTelemetrySource catches specifically as "not connected yet" rather than fatal.
-        Should.Throw<FileNotFoundException>(() => MappedFileSharedMemoryView.Open());
+        Should.Throw<FileNotFoundException>(MappedFileSharedMemoryView.Open);
     }
 
     [Fact]

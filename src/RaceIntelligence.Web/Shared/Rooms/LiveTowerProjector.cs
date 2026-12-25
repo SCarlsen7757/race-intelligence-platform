@@ -1,5 +1,4 @@
 using RaceIntelligence.Core.Sessions;
-using RaceIntelligence.Live.Contracts;
 using RaceIntelligence.Live.Contracts.View;
 
 namespace RaceIntelligence.Web.Shared.Rooms;

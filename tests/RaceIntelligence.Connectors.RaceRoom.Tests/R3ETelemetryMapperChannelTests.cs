@@ -83,7 +83,7 @@ public class R3ETelemetryMapperChannelTests
         {
             sample.TyreSurfaceMaterialFl, sample.TyreSurfaceMaterialFr,
             sample.TyreSurfaceMaterialRl, sample.TyreSurfaceMaterialRr,
-        }.ShouldBe([(short)1, (short)2, (short)3, (short)4]);
+        }.ShouldBe([1, 2, 3, 4]);
     }
 
     /// <summary>

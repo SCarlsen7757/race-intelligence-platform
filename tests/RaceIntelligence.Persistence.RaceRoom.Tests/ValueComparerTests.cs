@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using RaceIntelligence.Persistence.RaceRoom.Tests.Support;
 using Shouldly;
 

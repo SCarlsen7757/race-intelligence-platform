@@ -1,4 +1,3 @@
-using RaceIntelligence.Connectors.RaceRoom.Interop;
 using RaceIntelligence.Core.Sessions;
 
 namespace RaceIntelligence.Connectors.RaceRoom;

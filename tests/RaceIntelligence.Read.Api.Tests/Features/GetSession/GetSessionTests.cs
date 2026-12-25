@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text.Json;
 using RaceIntelligence.Core.Storage;
-using System.Net.Http.Json;
 using RaceIntelligence.Read.Api.Shared;
 using RaceIntelligence.Read.Api.Tests.Support;
 using Shouldly;

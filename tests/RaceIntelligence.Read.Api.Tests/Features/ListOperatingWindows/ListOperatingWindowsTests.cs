@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using RaceIntelligence.RaceRoom.Telemetry;
 using RaceIntelligence.Read.Api.Tests.Support;

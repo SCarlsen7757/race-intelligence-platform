@@ -1,6 +1,6 @@
 namespace RaceIntelligence.Identity.Api.Shared;
 
-/// <summary>Shared RFC 7807 <see cref="ProblemDetails"/> results for the registry's endpoints.</summary>
+/// <summary>Shared problem results (RFC 9457) for the registry's endpoints.</summary>
 internal static class ProblemResults
 {
     /// <summary>400: a required field was missing or blank.</summary>

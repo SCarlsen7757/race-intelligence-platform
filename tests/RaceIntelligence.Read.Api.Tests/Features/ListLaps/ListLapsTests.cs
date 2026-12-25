@@ -1,6 +1,5 @@
-using RaceIntelligence.RaceRoom.Telemetry;
 using System.Net;
-using System.Net.Http.Json;
+using RaceIntelligence.RaceRoom.Telemetry;
 using RaceIntelligence.Read.Api.Features.ListLaps;
 using RaceIntelligence.Read.Api.Tests.Support;
 using Shouldly;

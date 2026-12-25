@@ -1,10 +1,8 @@
 using System.Net;
-using System.Net.Http.Json;
 using RaceIntelligence.Collector.Plugins.Ingest.Tests.Support;
-using RaceIntelligence.Collector.TestSupport;
 using RaceIntelligence.Collector.Plugins.Ingest.Upload;
+using RaceIntelligence.Collector.TestSupport;
 using RaceIntelligence.Ingest.Contracts;
-using RaceIntelligence.Ingest.Contracts.Mapping;
 using RaceIntelligence.Ingest.Contracts.Telemetry;
 using Shouldly;
 

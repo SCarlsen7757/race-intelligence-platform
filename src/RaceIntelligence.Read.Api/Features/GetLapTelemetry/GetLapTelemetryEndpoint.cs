@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Mvc;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Read.Api.Shared;
 

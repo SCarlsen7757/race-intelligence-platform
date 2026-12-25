@@ -11,7 +11,7 @@ namespace RaceIntelligence.Persistence.Core.Entities;
 /// </remarks>
 public sealed class Car
 {
-    /// <summary>Primary key. Generated in application code via <see cref="Guid.CreateVersion7"/>, never by the database.</summary>
+    /// <summary>Primary key. Generated in application code via <see cref="Guid.CreateVersion7()"/>, never by the database.</summary>
     public Guid Id { get; set; }
 
     /// <summary>
@@ -38,5 +38,5 @@ public sealed class Car
     public required string SimCarId { get; set; }
 
     /// <summary>Recordings driven in this car.</summary>
-    public ICollection<Recording> Recordings { get; set; } = new List<Recording>();
+    public ICollection<Recording> Recordings { get; set; } = [];
 }

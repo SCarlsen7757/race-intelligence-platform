@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Options;
 using RaceIntelligence.Collector.Plugins.Live;
-using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Live.RaceRoom;
 using RaceIntelligence.RaceRoom.Telemetry;
 
@@ -77,7 +76,7 @@ internal sealed class Player
         await Task.Delay(LastWords, _clock, ct).ConfigureAwait(false);
         foreach (var sender in _senders.Where(sender => sender.Present))
         {
-            Leave(sender, ct);
+            Leave(sender);
         }
 
         await Task.Delay(LastWords, _clock, ct).ConfigureAwait(false);
@@ -96,7 +95,7 @@ internal sealed class Player
         }
 
         var position = _playhead.Position;
-        var joined = Join(position, ct);
+        var joined = Join(position);
         var sessionClock = _session.ClockAt(position);
         foreach (var sender in _senders.Where(sender => sender.Present))
         {
@@ -117,7 +116,7 @@ internal sealed class Player
         }
 
         _wasPaused = paused;
-        Leave(position, now, ct);
+        Leave(position, now);
         return !ended;
     }
 
@@ -126,7 +125,7 @@ internal sealed class Player
     /// begin before anybody's telemetry.
     /// </summary>
     /// <returns>Whether there was any.</returns>
-    private bool Join(DateTimeOffset position, CancellationToken ct)
+    private bool Join(DateTimeOffset position)
     {
         var joining = _senders
             .Where(sender => !sender.Present && sender.DoneAt is null && sender.Recording.First <= position)
@@ -149,7 +148,7 @@ internal sealed class Player
     /// Lets those go who have stopped recording, once what they sent last is on its way. One stays until
     /// somebody else joins, because the timing can go on after everybody's telemetry.
     /// </summary>
-    private void Leave(DateTimeOffset position, DateTimeOffset now, CancellationToken ct)
+    private void Leave(DateTimeOffset position, DateTimeOffset now)
     {
         foreach (var sender in _senders.Where(sender => sender.Present && sender.Recording.Last <= position))
         {
@@ -159,11 +158,11 @@ internal sealed class Player
         var last = _senders.Where(sender => sender.Present).MaxBy(sender => sender.Recording.Last);
         foreach (var sender in _senders.Where(sender => sender.Present && sender != last && sender.DoneAt + LastWords <= now).ToList())
         {
-            Leave(sender, ct);
+            Leave(sender);
         }
     }
 
-    private void Leave(Sender sender, CancellationToken ct)
+    private void Leave(Sender sender)
     {
         sender.Present = false;
         sender.Observer.OnSessionEnded(sender.Recording.Session.RecordingId, _clock.GetUtcNow());

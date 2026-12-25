@@ -17,7 +17,7 @@ namespace RaceIntelligence.Identity.Entities;
 /// </remarks>
 public sealed class Person
 {
-    /// <summary>Primary key. Generated in application code via <see cref="Guid.CreateVersion7"/>, never by the database.</summary>
+    /// <summary>Primary key. Generated in application code via <see cref="Guid.CreateVersion7()"/>, never by the database.</summary>
     public Guid Id { get; set; }
 
     /// <summary>What to call this person in the registry. A label; never an identity.</summary>
@@ -27,11 +27,11 @@ public sealed class Person
     public DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>Every simulator this person is known in. May be empty — see <see cref="PersonSimAlias"/>.</summary>
-    public ICollection<PersonSimAlias> Aliases { get; set; } = new List<PersonSimAlias>();
+    public ICollection<PersonSimAlias> Aliases { get; set; } = [];
 
     /// <summary>The simulators this person may upload from.</summary>
-    public ICollection<UploadPermission> UploadPermissions { get; set; } = new List<UploadPermission>();
+    public ICollection<UploadPermission> UploadPermissions { get; set; } = [];
 
     /// <summary>Every key ever issued to this person, revoked ones included.</summary>
-    public ICollection<CollectorKey> Keys { get; set; } = new List<CollectorKey>();
+    public ICollection<CollectorKey> Keys { get; set; } = [];
 }

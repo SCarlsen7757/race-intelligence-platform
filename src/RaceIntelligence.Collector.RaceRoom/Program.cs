@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using RaceIntelligence.Collector;
 using RaceIntelligence.Collector.Plugins;
 using RaceIntelligence.Collector.Plugins.Ingest;

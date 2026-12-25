@@ -142,7 +142,7 @@ public sealed class ViewerSession(
                 break;
 
             case WatchRoomCommand watch:
-                WatchRoom(viewer, watch.RoomId!);
+                WatchRoom(viewer, watch.RoomId);
                 break;
 
             case FocusDriverCommand { DriverKey: { } driverKey }:

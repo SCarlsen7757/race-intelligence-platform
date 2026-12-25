@@ -1,4 +1,3 @@
-using RaceIntelligence.Collector.Plugins.Live;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Live.Contracts.Publish;
 
@@ -9,14 +8,9 @@ namespace RaceIntelligence.Collector.Plugins.Live.Tests.Support;
 /// both what was sent and the sequence it was sent in.
 /// </summary>
 /// <remarks>
-/// Always reports <see cref="IsEnabled"/> as <see langword="true"/>: a disabled outbox is already
-/// covered by the production <see cref="NullLiveOutbox"/>, and a fake that claimed to be off would
-/// let callers skip the very work under test.
-/// <para>
 /// Every member is guarded by one lock. The collect loop publishes from its own thread while the
 /// test asserts from the test thread, so an unsynchronised <see cref="List{T}"/> here would be a
 /// data race — and the intermittent kind that passes locally and fails in CI.
-/// </para>
 /// </remarks>
 internal sealed class RecordingLiveOutbox : ILiveOutbox
 {

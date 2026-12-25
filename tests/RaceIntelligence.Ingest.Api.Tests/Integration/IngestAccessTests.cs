@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using RaceIntelligence.Ingest.Api.Tests.Support;
 using Shouldly;
 

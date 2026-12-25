@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Options;
-using RaceIntelligence.Collector.Plugins.Ingest;
 using Shouldly;
 
 namespace RaceIntelligence.Collector.Plugins.Ingest.Tests;

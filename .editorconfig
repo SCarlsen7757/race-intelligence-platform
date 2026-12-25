@@ -1,11 +1,9 @@
 # Race Intelligence Platform — shared code style.
 #
-# These rules are IDE/analyzer suggestions only: Directory.Build.props sets
-# EnforceCodeStyleInBuild=false, so nothing here fails the build today. Note that if you ever
-# flip that to true, TreatWarningsAsErrors=true means every `warning` severity below becomes a
-# build error — raise severities deliberately, not by accident.
+# The build checks the rules under "Checked by the build" at the end of the C# part, and the others only guide the
+# editor.
 #
-# Because of that, a rule here is worth nothing unless it describes the code as written. Rules that
+# A rule here is worth nothing unless it describes the code as written. Rules that
 # the whole repo ignores just train people to ignore the file. Every setting below was checked
 # against the existing source; where the codebase is genuinely split, the rule is `silent` rather
 # than picking a side that half the files violate.
@@ -14,7 +12,7 @@ root = true
 
 [*]
 charset = utf-8
-end_of_line = crlf
+# No end_of_line here: git gives each system its own (.gitattributes), and the build checks the formatting on both.
 indent_style = space
 indent_size = 4
 insert_final_newline = true
@@ -31,7 +29,7 @@ indent_size = 2
 # it would reformat them all to four spaces on the first `npm run format` and then
 # disagree with every other TypeScript project anyone has ever opened.
 #
-# LF rather than the CRLF above for the same reason the shell scripts are: these files are read by
+# LF everywhere, for the same reason as the shell scripts: these files are read by
 # Node, and the dashboard is the one part of this repo expected to build on a Linux CI runner and
 # in a container as readily as on Windows.
 [web/**.{ts,tsx,js,mjs,css,html}]
@@ -51,6 +49,11 @@ indent_size = 4
 dotnet_sort_system_directives_first = true
 dotnet_separate_import_directive_groups = false
 csharp_using_directive_placement = outside_namespace:warning
+
+#### Formatting ####
+
+# The four corners of a car may stand on one line.
+csharp_new_line_before_members_in_object_initializers = false
 
 #### Language conventions ####
 
@@ -157,6 +160,71 @@ dotnet_naming_symbols.parameters_and_locals.applicable_kinds = parameter, local
 dotnet_naming_rule.parameters_and_locals_are_camel.symbols = parameters_and_locals
 dotnet_naming_rule.parameters_and_locals_are_camel.style = camel_case
 dotnet_naming_rule.parameters_and_locals_are_camel.severity = suggestion
+
+#### Checked by the build ####
+
+# These are errors, as every warning is. The others above only guide the editor. To add one, first make the code
+# follow it.
+# No `this.`
+dotnet_diagnostic.IDE0003.severity = warning
+# A cast that does nothing
+dotnet_diagnostic.IDE0004.severity = warning
+# A `using` that isn't used
+dotnet_diagnostic.IDE0005.severity = warning
+# Braces
+dotnet_diagnostic.IDE0011.severity = warning
+# Collection expressions
+dotnet_diagnostic.IDE0028.severity = warning
+dotnet_diagnostic.IDE0300.severity = warning
+dotnet_diagnostic.IDE0301.severity = warning
+dotnet_diagnostic.IDE0303.severity = warning
+dotnet_diagnostic.IDE0304.severity = warning
+dotnet_diagnostic.IDE0305.severity = warning
+dotnet_diagnostic.IDE0306.severity = warning
+# Code that never runs
+dotnet_diagnostic.IDE0035.severity = warning
+# Order of modifiers
+dotnet_diagnostic.IDE0036.severity = warning
+# Accessibility is written
+dotnet_diagnostic.IDE0040.severity = warning
+# Fields that never change are readonly
+dotnet_diagnostic.IDE0044.severity = warning
+# Private members that nobody uses or reads
+dotnet_diagnostic.IDE0051.severity = warning
+dotnet_diagnostic.IDE0052.severity = warning
+# Formatting
+dotnet_diagnostic.IDE0055.severity = warning
+# A value that nobody reads
+dotnet_diagnostic.IDE0059.severity = warning
+# A parameter that nobody reads
+dotnet_diagnostic.IDE0060.severity = warning
+# `using` outside the namespace
+dotnet_diagnostic.IDE0065.severity = warning
+# File-scoped namespaces
+dotnet_diagnostic.IDE0161.severity = warning
+# The namespace is the project and the folders
+dotnet_diagnostic.IDE0130.severity = warning
+# Pattern matching
+dotnet_diagnostic.IDE0078.severity = warning
+# A lambda that only calls a method
+dotnet_diagnostic.IDE0200.severity = warning
+# Primary constructors
+dotnet_diagnostic.IDE0290.severity = warning
+# A `!` that isn't needed
+dotnet_diagnostic.IDE0370.severity = warning
+# Names
+dotnet_diagnostic.IDE1006.severity = warning
+
+#### Generated ####
+
+[**/Migrations/*.cs]
+generated_code = true
+
+#### Extensions of the framework ####
+
+# In the framework's namespace, so that a `Program.cs` finds them without a `using`.
+[src/RaceIntelligence.ServiceDefaults/*.cs]
+dotnet_diagnostic.IDE0130.severity = none
 
 #### Interop ####
 

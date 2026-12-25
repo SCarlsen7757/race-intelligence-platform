@@ -1,6 +1,3 @@
-using RaceIntelligence.Connectors.RaceRoom;
-using RaceIntelligence.Connectors.RaceRoom.Interop;
-using RaceIntelligence.Connectors.RaceRoom.Tests.Support;
 using RaceIntelligence.Core.Sessions;
 using Shouldly;
 

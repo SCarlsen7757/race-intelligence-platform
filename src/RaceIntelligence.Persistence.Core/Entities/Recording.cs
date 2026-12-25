@@ -94,7 +94,7 @@ public sealed class Recording
     public DateTimeOffset? EndedAt { get; set; }
 
     /// <summary>The laps of the driver.</summary>
-    public ICollection<Lap> Laps { get; set; } = new List<Lap>();
+    public ICollection<Lap> Laps { get; set; } = [];
 
     // No telemetry navigation. The sample is the simulator's own type in the simulator's own
     // assembly, and this one is shared; the foreign key is configured from that side instead.

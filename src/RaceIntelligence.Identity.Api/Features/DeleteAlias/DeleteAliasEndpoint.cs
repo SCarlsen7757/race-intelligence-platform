@@ -1,4 +1,3 @@
-using RaceIntelligence.Identity;
 using RaceIntelligence.Identity.Repositories;
 
 namespace RaceIntelligence.Identity.Api.Features.DeleteAlias;
