@@ -18,12 +18,6 @@ public sealed class IngestOptions
     public const string PluginId = "Ingest";
 
     /// <summary>
-    /// Whether to archive telemetry at all. Default: <see langword="true"/> — permanent storage is
-    /// the platform's primary job, so it is the plugin that stays on unless deliberately turned off.
-    /// </summary>
-    public bool Enabled { get; init; } = true;
-
-    /// <summary>
     /// Base URL of the ingest API. Must end with a trailing slash so relative request paths
     /// (<c>api/v1/recordings</c>, ...) combine correctly with <see cref="HttpClient.BaseAddress"/>.
     /// </summary>

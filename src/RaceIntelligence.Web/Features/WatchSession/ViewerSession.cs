@@ -112,8 +112,10 @@ public sealed class ViewerSession(
             {
                 command = JsonSerializer.Deserialize<LiveViewCommand>(payload.Value.Span, LiveViewJson.Default);
             }
-            catch (JsonException)
+            catch (Exception ex) when (ex is JsonException or NotSupportedException)
             {
+                // The second is what a command without a type gives.
+                //
                 // Unlike a publisher's undecodable frame, this does not end the connection. A
                 // browser's commands are discrete requests rather than a position in a stream, so
                 // one bad command costs that command and nothing else.
@@ -151,8 +153,8 @@ public sealed class ViewerSession(
                 FocusDriver(viewer, focus.DriverKey!);
                 break;
 
-            case UnfocusDriverCommand unfocus:
-                viewer.Unfocus(unfocus.DriverKey);
+            case UnfocusDriverCommand { DriverKey: { } driverKey }:
+                viewer.Unfocus(driverKey);
                 break;
 
             case SubscribeLapHistoryCommand { DriverKey: null }:
@@ -163,8 +165,8 @@ public sealed class ViewerSession(
                 SubscribeLapHistory(viewer, subscribe.DriverKey!);
                 break;
 
-            case UnsubscribeLapHistoryCommand unsubscribe:
-                viewer.UnsubscribeLapHistory(unsubscribe.DriverKey);
+            case UnsubscribeLapHistoryCommand { DriverKey: { } driverKey }:
+                viewer.UnsubscribeLapHistory(driverKey);
                 break;
 
             default:
@@ -267,16 +269,13 @@ public sealed class ViewerSession(
         switch (availability)
         {
             case DriverFocusAvailability.Available:
-                viewer.Focus(driverKey);
-
-                foreach (var frame in room.LatestCarFramesFor(driverKey))
-                {
-                    viewer.Queue.OfferCar(frame);
-                }
-
+                viewer.Focus(driverKey, room.LatestCarFramesFor(driverKey));
                 break;
 
             case DriverFocusAvailability.ObservedOnly:
+                // Remembered all the same. Their collector may be on its way back, after the same hiccup as this
+                // viewer, and nobody asks again when it is.
+                viewer.Focus(driverKey, []);
                 viewer.Queue.OfferError(new LiveErrorMessage(
                     LiveErrorCodes.NoTelemetryForDriver,
                     "That driver is not running a collector, so only timing is available for them."));

@@ -59,7 +59,7 @@ public sealed class LiveWireRoundTripTests
     [Fact]
     public void Goodbye_survives_the_round_trip()
     {
-        var goodbye = new LiveGoodbye(Guid.NewGuid(), "session ended");
+        var goodbye = new LiveGoodbye(Guid.NewGuid());
 
         RoundTrip(goodbye).ShouldBe(goodbye);
     }
@@ -98,7 +98,7 @@ public sealed class LiveWireRoundTripTests
             new LiveSessionFrame(Guid.NewGuid(), "raceroom", "Spa", "GP", null, 3, 1, DateTimeOffset.UnixEpoch, null, "4242"),
             LiveStandingsContractMapper.ToFrame(LiveDtoFactory.FullyPopulatedStandings()),
             new LiveCarFrame(Guid.NewGuid(), DateTimeOffset.UnixEpoch, LiveRate.Fast, "{}"u8.ToArray()),
-            new LiveGoodbye(Guid.NewGuid(), null),
+            new LiveGoodbye(Guid.NewGuid()),
         ];
 
         foreach (var message in messages)

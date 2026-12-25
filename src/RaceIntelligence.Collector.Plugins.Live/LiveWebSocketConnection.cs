@@ -22,7 +22,8 @@ namespace RaceIntelligence.Collector.Plugins.Live;
 /// </para>
 /// <para>
 /// One frame per message, MessagePack-encoded, no fragmentation: live frames are a few kilobytes
-/// at most.
+/// at most. The hub sends nothing back, but one receive is always waiting. That is how its reason for
+/// closing arrives, and .NET answers the hub's pings only while there is one.
 /// </para>
 /// </remarks>
 public sealed class LiveWebSocketConnection : ILiveConnection
@@ -41,6 +42,31 @@ public sealed class LiveWebSocketConnection : ILiveConnection
     {
         _socket = socket;
         _logger = logger;
+        Closed = ReceiveUntilClosedAsync();
+    }
+
+    /// <inheritdoc />
+    public Task<string?> Closed { get; }
+
+    private async Task<string?> ReceiveUntilClosedAsync()
+    {
+        var ignored = new byte[256];
+        try
+        {
+            while (true)
+            {
+                var received = await _socket.ReceiveAsync(ignored.AsMemory(), CancellationToken.None).ConfigureAwait(false);
+                if (received.MessageType == WebSocketMessageType.Close)
+                {
+                    return _socket.CloseStatusDescription;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is WebSocketException or OperationCanceledException or ObjectDisposedException)
+        {
+            _logger.LogDebug(ex, "The live connection broke.");
+            return null;
+        }
     }
 
     /// <inheritdoc />
@@ -68,7 +94,7 @@ public sealed class LiveWebSocketConnection : ILiveConnection
     {
         try
         {
-            if (_socket.State == WebSocketState.Open)
+            if (_socket.State is WebSocketState.Open or WebSocketState.CloseReceived)
             {
                 // A brief, bounded close handshake. A hub that has already gone away will not
                 // answer, and waiting on it would stall collector shutdown for nothing.
@@ -116,13 +142,14 @@ public sealed class LiveWebSocketConnectionFactory(
             // Dangerous only for secrets, and the key is not sent on the socket itself.
             socket.Options.DangerousDeflateOptions = new WebSocketDeflateOptions();
 
+            // A hub that has gone without a word would otherwise look connected until there is something to send.
+            socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(15);
+            socket.Options.KeepAliveTimeout = TimeSpan.FromSeconds(20);
+
             await socket.ConnectAsync(BuildUri(), cancellationToken).ConfigureAwait(false);
 
             var connection = new LiveWebSocketConnection(socket, logger);
 
-            // Announce before returning, so a hub that rejects this client's schema version or key
-            // fails here rather than on the first frame — the caller's retry loop then treats it
-            // like any other connection failure instead of publishing into a void.
             await connection.SendAsync(
                 new LiveHello(
                     LiveSchemaVersion.Current,

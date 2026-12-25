@@ -20,19 +20,6 @@ public interface ITelemetrySource<TSample> : IAsyncDisposable
     where TSample : class, ITelemetrySample
 {
     /// <summary>
-    /// The simulator/API/connector version currently in effect, or <see langword="null"/> before
-    /// the first successful connection — the simulator itself reports its telemetry API version,
-    /// so this is not known until a connection is established.
-    /// </summary>
-    GameVersionIdentity? Version { get; }
-
-    /// <summary>The set of telemetry capabilities this source can currently provide.</summary>
-    SimCapabilities Capabilities { get; }
-
-    /// <summary>The current connection state.</summary>
-    ConnectionState State { get; }
-
-    /// <summary>
     /// Reads every event this source produces, in order, until <paramref name="cancellationToken"/>
     /// is cancelled or the source is disposed.
     /// </summary>

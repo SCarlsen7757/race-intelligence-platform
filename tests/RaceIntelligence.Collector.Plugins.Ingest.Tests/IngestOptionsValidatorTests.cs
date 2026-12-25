@@ -9,7 +9,7 @@ namespace RaceIntelligence.Collector.Plugins.Ingest.Tests;
 /// </summary>
 /// <remarks>
 /// This validator is registered only when the plugin is enabled, which is why it never checks
-/// <see cref="IngestOptions.Enabled"/> itself. A collector that only publishes live never reaches
+/// <c>Collector:Ingest:Enabled</c> itself. A collector that only publishes live never reaches
 /// this code, and so can never be failed by ingest settings it will not use.
 /// </remarks>
 public class IngestOptionsValidatorTests

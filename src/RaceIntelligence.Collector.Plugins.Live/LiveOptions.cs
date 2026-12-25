@@ -17,22 +17,10 @@ public sealed class LiveOptions
     public const string PluginId = "Live";
 
     /// <summary>
-    /// Whether to publish a live view. Default: <see langword="false"/> — it sends this machine's
-    /// session to a server other people can watch, which is not something to start doing because
-    /// someone upgraded.
+    /// Base URL of the hub, with a trailing slash. A real address: the ingest plugin's can be a service-discovery name,
+    /// but a WebSocket goes past the <c>HttpClient</c> that resolves those.
     /// </summary>
-    public bool Enabled { get; init; }
-
-    /// <summary>
-    /// Base URL of the dashboard hub. Same trailing-slash and service-discovery rules as
-    /// the ingest plugin's.
-    /// </summary>
-    /// <remarks>
-    /// An <c>http</c>/<c>https</c> address, not <c>ws</c>/<c>wss</c>: the publishing endpoint is
-    /// reached by an HTTP upgrade, and writing the scheme the way every other URL in the
-    /// configuration is written keeps service discovery working. The scheme is switched to
-    /// <c>ws</c>/<c>wss</c> when the socket is opened.
-    /// </remarks>
+    /// <remarks>An <c>http</c>/<c>https</c> address like every other one. It becomes <c>ws</c>/<c>wss</c> when the socket is opened.</remarks>
     [ServiceUrl]
     public string BaseUrl { get; init; } = "https://localhost:5444/";
 
@@ -117,6 +105,11 @@ public sealed class LiveOptionsValidator(IOptions<CollectorOptions> collectorOpt
         if (string.IsNullOrWhiteSpace(options.BaseUrl))
         {
             failures.Add("'Collector:Live:BaseUrl' is required when 'Collector:Live:Enabled' is true.");
+        }
+        else if (!Uri.TryCreate(options.BaseUrl, UriKind.Absolute, out var url) || url.Scheme is not ("http" or "https"))
+        {
+            failures.Add("'Collector:Live:BaseUrl' must be a real http or https address, such as 'https://live.example.com/'. "
+                + "A service-discovery name does not work for it.");
         }
 
         if (string.IsNullOrWhiteSpace(options.ApiKey))

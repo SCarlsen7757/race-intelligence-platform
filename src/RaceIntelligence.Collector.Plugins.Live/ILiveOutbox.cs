@@ -8,7 +8,7 @@ namespace RaceIntelligence.Collector.Plugins.Live;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The live counterpart of <see cref="Core.Buffering.ITelemetryBuffer"/>, and deliberately a
+/// The live counterpart of the ingest plugin's queue, and deliberately a
 /// separate seam rather than a second consumer of it. The two have opposite policies under
 /// pressure: the archive buffer must never lose a sample, because it feeds permanent storage, while
 /// this one must never block the producer and should always drop the older frame, because a live
@@ -21,13 +21,6 @@ namespace RaceIntelligence.Collector.Plugins.Live;
 /// </remarks>
 public interface ILiveOutbox
 {
-    /// <summary>
-    /// Whether anything is actually publishing. Lets a caller skip work that only exists to feed
-    /// this outbox — the connector, for instance, need not read the simulator's driver array at all
-    /// when nothing will be sent.
-    /// </summary>
-    bool IsEnabled { get; }
-
     /// <summary>Announces the session this collector has started publishing.</summary>
     /// <param name="session">The session that started.</param>
     void PublishSessionStarted(SessionInfo session);
@@ -42,5 +35,5 @@ public interface ILiveOutbox
     void PublishCar(LiveCarFrame frame);
 
     /// <summary>Announces that this collector has stopped publishing a session, so the hub need not wait for a timeout.</summary>
-    void PublishSessionEnded(Guid recordingId, string? reason);
+    void PublishSessionEnded(Guid recordingId);
 }

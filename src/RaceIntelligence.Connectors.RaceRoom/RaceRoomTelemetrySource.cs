@@ -99,15 +99,6 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     }
 
     /// <inheritdoc />
-    public GameVersionIdentity? Version => _version;
-
-    /// <inheritdoc />
-    public SimCapabilities Capabilities => RaceRoomGame.Capabilities;
-
-    /// <inheritdoc />
-    public ConnectionState State => _state;
-
-    /// <inheritdoc />
     public async IAsyncEnumerable<TelemetryEvent<RaceRoomReading>> ReadAllAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -501,7 +492,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
 
         var gameVersion = _version
             ?? throw new InvalidOperationException("A session cannot start before a game version has been established.");
-        var sessionInfo = R3ETelemetryMapper.ToSessionInfo(in raw, _run.RecordingId, ownId, gameVersion, Capabilities, now);
+        var sessionInfo = R3ETelemetryMapper.ToSessionInfo(in raw, _run.RecordingId, ownId, gameVersion, RaceRoomGame.Capabilities, now);
         events.Add(new SessionStarted { OccurredAtUtc = now, Session = sessionInfo });
 
         EmitSample(events, now, in raw);

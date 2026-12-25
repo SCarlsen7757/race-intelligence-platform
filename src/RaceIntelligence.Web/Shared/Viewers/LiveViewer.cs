@@ -58,9 +58,6 @@ public sealed class LiveViewer
     /// </summary>
     public bool WasSentOn => _wasSentOn;
 
-    /// <summary>How many drivers this viewer is currently following at full rate.</summary>
-    public int FocusCount => _focusDriverKeys.Count;
-
     /// <summary>Whether this viewer is following a driver's full-rate channels.</summary>
     public bool IsFocused(string driverKey)
     {
@@ -138,11 +135,26 @@ public sealed class LiveViewer
     /// Re-stating an existing focus is a no-op rather than an error: a dashboard replaying its
     /// subscriptions after a reconnect must not be refused for asking for what it already has.
     /// </remarks>
-    public void Focus(string driverKey)
+    /// <param name="driverKey">Whom to follow.</param>
+    /// <param name="latest">What was last sent of them. Queued before anything newer can be.</param>
+    public void Focus(string driverKey, IReadOnlyList<CarFrameMessage> latest)
     {
         ArgumentNullException.ThrowIfNull(driverKey);
+        ArgumentNullException.ThrowIfNull(latest);
 
-        _focusDriverKeys[driverKey] = 0;
+        lock (_switching)
+        {
+            var isNew = _focusDriverKeys.TryAdd(driverKey, 0);
+            if (!isNew)
+            {
+                return;
+            }
+
+            foreach (var frame in latest)
+            {
+                OfferCar(frame);
+            }
+        }
     }
 
     /// <summary>Removes one driver from that set, dropping any frame already waiting for them.</summary>
@@ -150,18 +162,24 @@ public sealed class LiveViewer
     {
         ArgumentNullException.ThrowIfNull(driverKey);
 
-        _focusDriverKeys.TryRemove(driverKey, out _);
+        lock (_switching)
+        {
+            _focusDriverKeys.TryRemove(driverKey, out _);
 
-        // Delivered after the drop, a frame already in the queue would appear as a stray sample of a
-        // car the viewer has stopped watching. Named, so the other focus keeps every frame it has.
-        Queue.ClearFocus(driverKey);
+            // Delivered after the drop, a frame already in the queue would appear as a stray sample of a
+            // car the viewer has stopped watching. Named, so the other focus keeps every frame it has.
+            Queue.ClearFocus(driverKey);
+        }
     }
 
     /// <summary>Drops every focus subscription.</summary>
     public void UnfocusAll()
     {
-        _focusDriverKeys.Clear();
-        Queue.ClearFocus();
+        lock (_switching)
+        {
+            _focusDriverKeys.Clear();
+            Queue.ClearFocus();
+        }
     }
 
     /// <summary>Adds a driver to the set whose completed laps this viewer receives.</summary>
@@ -177,15 +195,21 @@ public sealed class LiveViewer
     {
         ArgumentNullException.ThrowIfNull(driverKey);
 
-        _lapHistoryDriverKeys.TryRemove(driverKey, out _);
-        Queue.ClearLapHistory(driverKey);
+        lock (_switching)
+        {
+            _lapHistoryDriverKeys.TryRemove(driverKey, out _);
+            Queue.ClearLapHistory(driverKey);
+        }
     }
 
     /// <summary>Drops every lap-history subscription.</summary>
     public void UnsubscribeAllLapHistory()
     {
-        _lapHistoryDriverKeys.Clear();
-        Queue.ClearLapHistory();
+        lock (_switching)
+        {
+            _lapHistoryDriverKeys.Clear();
+            Queue.ClearLapHistory();
+        }
     }
 
     /// <summary>Whether this viewer has asked for a driver's completed laps.</summary>

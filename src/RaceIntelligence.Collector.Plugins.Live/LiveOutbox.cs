@@ -92,9 +92,6 @@ public sealed class LiveOutbox : ILiveOutbox
         _logger = logger;
     }
 
-    /// <inheritdoc />
-    public bool IsEnabled => true;
-
     /// <summary>Data frames superseded before they could be sent — how far behind the socket is running.</summary>
     /// <remarks>
     /// Medium and slow car frames are not counted. They go out about once a second, so losing one
@@ -189,7 +186,7 @@ public sealed class LiveOutbox : ILiveOutbox
     }
 
     /// <inheritdoc />
-    public void PublishSessionEnded(Guid recordingId, string? reason)
+    public void PublishSessionEnded(Guid recordingId)
     {
         // The session is over, so any data frame still waiting describes a session the hub is about
         // to be told has ended. Clearing them keeps the goodbye from being overtaken by a stale
@@ -209,7 +206,7 @@ public sealed class LiveOutbox : ILiveOutbox
             Volatile.Write(ref _sessionAnnouncementPending, 0);
         }
 
-        PublishControl(new LiveGoodbye(recordingId, reason));
+        PublishControl(new LiveGoodbye(recordingId));
     }
 
     /// <summary>

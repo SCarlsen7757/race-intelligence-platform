@@ -96,8 +96,8 @@ public sealed class LiveOutboxTests
         var first = Guid.NewGuid();
         var second = Guid.NewGuid();
 
-        outbox.PublishSessionEnded(first, reason: null);
-        outbox.PublishSessionEnded(second, reason: null);
+        outbox.PublishSessionEnded(first);
+        outbox.PublishSessionEnded(second);
 
         outbox.TryRead().ShouldBeOfType<LiveGoodbye>().RecordingId.ShouldBe(first);
         outbox.TryRead().ShouldBeOfType<LiveGoodbye>().RecordingId.ShouldBe(second);
@@ -122,7 +122,7 @@ public sealed class LiveOutboxTests
         var second = Guid.NewGuid();
 
         outbox.PublishSessionStarted(Session(first));
-        outbox.PublishSessionEnded(first, reason: null);
+        outbox.PublishSessionEnded(first);
         outbox.PublishSessionStarted(Session(second));
 
         outbox.TryRead().ShouldBeOfType<LiveGoodbye>().RecordingId.ShouldBe(first);
@@ -202,7 +202,7 @@ public sealed class LiveOutboxTests
         outbox.PublishStandings(Standings(recordingId, driverCount: 2));
         outbox.PublishCar(Car(LiveRate.Fast));
         outbox.PublishCar(Car(LiveRate.Slow));
-        outbox.PublishSessionEnded(recordingId, "session ended");
+        outbox.PublishSessionEnded(recordingId);
 
         outbox.TryRead().ShouldBeOfType<LiveGoodbye>();
         outbox.TryRead().ShouldBeNull();
@@ -241,7 +241,7 @@ public sealed class LiveOutboxTests
         var recordingId = Guid.NewGuid();
 
         outbox.PublishSessionStarted(Session(recordingId));
-        outbox.PublishSessionEnded(recordingId, reason: null);
+        outbox.PublishSessionEnded(recordingId);
         outbox.TryRead().ShouldBeOfType<LiveGoodbye>();
 
         outbox.RequireSessionAnnouncement();
@@ -255,7 +255,7 @@ public sealed class LiveOutboxTests
         var recordingId = Guid.NewGuid();
 
         outbox.PublishSessionStarted(Session(recordingId));
-        outbox.PublishSessionEnded(recordingId, reason: null);
+        outbox.PublishSessionEnded(recordingId);
 
         outbox.CurrentSession.ShouldBeNull();
     }
@@ -274,7 +274,7 @@ public sealed class LiveOutboxTests
 
         outbox.PublishSessionStarted(Session(previous));
         outbox.PublishSessionStarted(Session(current));
-        outbox.PublishSessionEnded(previous, reason: null);
+        outbox.PublishSessionEnded(previous);
 
         outbox.CurrentSession.ShouldNotBeNull();
         outbox.CurrentSession!.RecordingId.ShouldBe(current);

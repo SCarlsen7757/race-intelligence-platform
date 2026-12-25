@@ -262,9 +262,7 @@ public sealed class PublisherSession(
             case LiveGoodbye goodbye:
                 // The publisher is leaving the session, not the connection: it stays connected and
                 // will announce the next session on the same socket.
-                logger.LogInformation(
-                    "Publisher {ClientId} ended session {RecordingId}. {Reason}",
-                    identity.ClientId, goodbye.RecordingId, goodbye.Reason ?? "No reason given.");
+                logger.LogInformation("Publisher {ClientId} ended session {RecordingId}.", identity.ClientId, goodbye.RecordingId);
                 rooms.LeaveSession(identity, goodbye.RecordingId);
                 break;
 

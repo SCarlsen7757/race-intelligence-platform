@@ -195,8 +195,6 @@ public class SessionClockTests
         var second = LiveDtoFactory.Identity();
         var room = hub.Rooms.Announce(first, LiveDtoFactory.SessionFrame(Mine));
         hub.Rooms.Place(second, LiveDtoFactory.SessionFrame(Yours), room);
-        var viewer = hub.AddViewer(room.RoomId);
-
         TowerSnapshotMessage Report(LivePublisherIdentity from, Guid session, double gameTime, string leader)
         {
             hub.Time.Advance(TimeSpan.FromMilliseconds(50));
@@ -206,7 +204,7 @@ public class SessionClockTests
                 SimulationTime = gameTime,
             });
 
-            return viewer.Queue.TryRead().ShouldBeOfType<TowerSnapshotMessage>();
+            return room.Snapshot(hub.Time.GetUtcNow()).ShouldNotBeNull();
         }
 
         for (var i = 0; i < 5; i++)

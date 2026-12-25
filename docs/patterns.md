@@ -421,9 +421,7 @@ Break the code once and see the test go red before you trust it.
 Where the code doesn't follow this page, and will. Take a line out when it is done.
 
 - Errors that the framework answers itself, and an unknown replay, have no text, and the rate limit answers in plain text.
-- `Ingest:GameKey` and `Collector:Live:BaseUrl` accept values that can't work.
-- The live connection's wait starts over when it is opened, not when it has lasted.
-- The hub sends the timing once for each collector in a race.
+- `Ingest:GameKey` accepts values that can't work.
 - The kinds of live messages aren't closed records, and are handled in switch statements.
 - `UploadTelemetryBatchEndpoint` and two repositories read the clock themselves.
 - The timing of a session is read in two transactions.

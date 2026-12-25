@@ -13,7 +13,9 @@ using RaceIntelligence.RaceRoom.Telemetry;
 CollectorHost.Run<RaceRoomReading>(
     args,
     [
+        // Storing is what the platform is for.
         new PluginCandidate(IngestOptions.PluginId, EnabledByDefault: true, () => new IngestPlugin<RaceRoomReading>()),
+        // It shows this session to other people, which nobody should start doing because they updated.
         new PluginCandidate(LiveOptions.PluginId, EnabledByDefault: false, () => new LivePlugin<RaceRoomReading>
         {
             GameKey = RaceRoomGame.Identity.Key,

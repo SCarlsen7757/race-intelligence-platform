@@ -350,8 +350,6 @@ JsonElement.Parse(frame.Payload.Span).GetProperty("trackPositionFraction").GetDo
         public int SentWithoutSession { get; private set; }
         public List<SessionStandings> Standings { get; } = [];
         public List<LiveCarFrame> Cars { get; } = [];
-        public bool IsEnabled => true;
-
         public void PublishSessionStarted(SessionInfo session) => Session = session;
 
         public void PublishStandings(SessionStandings standings)
@@ -366,6 +364,6 @@ JsonElement.Parse(frame.Payload.Span).GetProperty("trackPositionFraction").GetDo
             Cars.Add(frame);
         }
 
-        public void PublishSessionEnded(Guid recordingId, string? reason) => Session = null;
+        public void PublishSessionEnded(Guid recordingId) => Session = null;
     }
 }
