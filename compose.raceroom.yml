@@ -46,8 +46,6 @@ services:
     restart: unless-stopped
     environment:
       ConnectionStrings__raceintel: Host=postgres;Database=raceroom;Username=raceroom_writer;Password=${RACEROOM_WRITER_PASSWORD}
-      # Sessions from any other game are refused.
-      Ingest__GameKey: raceroom
       Identity__BaseUrl: http://identity:8080
       Identity__ServiceKey: ${IDENTITY_SERVICE_KEY}
     ports:

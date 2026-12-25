@@ -25,6 +25,15 @@ public static class ProblemAnswers
             {
                 context.ProblemDetails.Detail = bad.InnerException is { } reason ? $"{bad.Message} {reason.Message}" : bad.Message;
             }
+
+            // The pages and the collector show the detail.
+            context.ProblemDetails.Detail ??= context.ProblemDetails.Status switch
+            {
+                StatusCodes.Status404NotFound => "There is nothing at this address.",
+                StatusCodes.Status429TooManyRequests => "There were too many requests. Try again in a minute.",
+                >= StatusCodes.Status500InternalServerError => "The service made a mistake. Its log says what it was.",
+                _ => null,
+            };
         });
     }
 
