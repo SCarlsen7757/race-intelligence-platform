@@ -202,6 +202,13 @@ export class RaceRoomStore extends LiveStore {
       }
     }
 
+    // What they had when they were last followed says nothing about when it went up.
+    for (const driverKey of this.lastValues.keys()) {
+      if (!driverKeys.has(driverKey)) {
+        this.lastValues.delete(driverKey);
+      }
+    }
+
     const kept = Object.entries(this.slowFrames).filter(([driverKey]) => driverKeys.has(driverKey));
     const droppedSlow = kept.length !== Object.keys(this.slowFrames).length;
     if (droppedSlow) {

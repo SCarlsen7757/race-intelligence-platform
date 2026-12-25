@@ -1,12 +1,12 @@
 import { useMemo, useRef, type KeyboardEvent, type PointerEvent } from 'react';
-import { formatSigned } from '../format/format';
+import { formatSigned, tone } from '../format/format';
 import type { Loss } from '../lap/losses';
 import type { Part } from './comparison';
 import { useCursor, type Cursor } from './cursor';
 import type { Moments } from './moments';
 import type { LapTrace, TraceRow } from './simLaps';
 import { formatPlace, placeValue, type Track } from './track';
-import { Axis, ChannelRow, DeltaRow, MomentsRow, rowRange, tone } from './TraceRows';
+import { Axis, ChannelRow, DeltaRow, MomentsRow, rowRange } from './TraceRows';
 
 interface TraceStackProps {
   track: Track;
@@ -169,7 +169,7 @@ function PartLabel({ seconds, middle }: { seconds: number; middle: number }) {
 
   return (
     <b
-      className={`traces__part-label ${tone(seconds)}`}
+      className={`traces__part-label ${tone(seconds) ?? ''}`}
       data-side={side}
       style={{ left: `${middle}%` }}
     >
@@ -211,6 +211,16 @@ function Sectors({
   });
 }
 
+interface Drag {
+  /** Another finger does nothing. */
+  readonly pointer: number;
+  /** On screen, because a place can be wider than what is still a click. */
+  readonly pressed: number;
+  /** The end that stays where it is while the other one is dragged. */
+  readonly anchor: number;
+  moved: boolean;
+}
+
 interface MarksProps extends Omit<TraceStackProps, 'cursor'> {
   cursor: number | null;
   onCursor: (cursor: number | null) => void;
@@ -236,8 +246,7 @@ function Marks({
   onEscape,
 }: MarksProps) {
   const surface = useRef<HTMLDivElement>(null);
-  /** The end that stays where it is while the other one is dragged. */
-  const drag = useRef<{ pressed: number; anchor: number; moved: boolean } | null>(null);
+  const drag = useRef<Drag | null>(null);
 
   const positionOf = (event: { clientX: number }) => {
     const box = surface.current!.getBoundingClientRect();
@@ -262,35 +271,45 @@ function Marks({
     }
   };
 
+  const isOther = ({ pointerId }: PointerEvent) =>
+    drag.current !== null && drag.current.pointer !== pointerId;
   const down = (event: PointerEvent) => {
-    if (event.button === 0) {
-      const pressed = positionOf(event);
-      drag.current = { pressed, anchor: opposite(pressed) ?? pressed, moved: false };
+    if (event.button === 0 && drag.current === null) {
+      const position = positionOf(event);
+      drag.current = {
+        pointer: event.pointerId,
+        pressed: event.clientX,
+        anchor: opposite(position) ?? position,
+        moved: false,
+      };
       surface.current!.setPointerCapture(event.pointerId);
     }
   };
   const move = (event: PointerEvent) => {
+    if (isOther(event)) {
+      return;
+    }
+
+    const { current } = drag;
     const position = positionOf(event);
     onCursor(position);
-    if (drag.current === null) {
+    if (current === null) {
       surface.current!.style.cursor = opposite(position) === null ? 'crosshair' : 'ew-resize';
       return;
     }
 
-    const width = surface.current!.clientWidth;
-    const pixels = (Math.abs(position - drag.current.pressed) / (to - from)) * width;
-    if (drag.current.moved || pixels >= DRAG) {
-      drag.current.moved = true;
-      mark(drag.current.anchor, position);
+    current.moved ||= Math.abs(event.clientX - current.pressed) >= DRAG;
+    if (current.moved) {
+      mark(current.anchor, position);
     }
   };
   const up = (event: PointerEvent) => {
     const { current } = drag;
-    drag.current = null;
-    if (current === null) {
+    if (current === null || isOther(event)) {
       return;
     }
 
+    drag.current = null;
     if (current.moved) {
       onPartDone();
       return;
@@ -303,7 +322,11 @@ function Marks({
       onLoss(hit);
     }
   };
-  const cancel = () => {
+  const cancel = (event: PointerEvent) => {
+    if (isOther(event)) {
+      return;
+    }
+
     if (drag.current?.moved === true) {
       onPartDone();
     }

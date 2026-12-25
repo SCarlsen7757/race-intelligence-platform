@@ -17,7 +17,8 @@ internal sealed class CarHistory
         for (var i = 0; i < _laps.Count; i++)
         {
             var (lap, best) = (_laps[i], _bests[i]);
-            _bests[i + 1] = lap.IsValid != false && (best.TimeMs is null || lap.LapTimeMs < best.TimeMs)
+            // A lap without a time is never the best.
+            _bests[i + 1] = lap.IsValid != false && lap.LapTimeMs < (best.TimeMs ?? float.PositiveInfinity)
                 ? (lap.LapTimeMs, lap.SectorTimesMs)
                 : best;
         }

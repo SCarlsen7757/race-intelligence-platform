@@ -190,6 +190,15 @@ describe('what has happened to a car', () => {
     expect(said(store)).toEqual([]);
   });
 
+  it('is not what went up while somebody else was followed', () => {
+    const store = following(ME);
+    store.apply(slow({ incidentPoints: 4 }));
+    store.setFollowedDrivers([OTHER]);
+    store.setFollowedDrivers([ME]);
+    store.apply(slow({ incidentPoints: 6 }));
+    expect(said(store)).toEqual([]);
+  });
+
   it('is kept through an outage, and starts empty in the next room', () => {
     const store = following(ME);
     store.apply(slow({ flagBlue: 0 }));

@@ -161,7 +161,6 @@
 /* A chart fits the room it gets, whatever the size of the window. */
 .pane__chart {
   flex: 1;
-  /* The header of a table stays above it while the rows go by, or they would show there. */
   --pane-space: 10px;
   min-height: 0;
   padding: var(--pane-space) 14px;
@@ -170,6 +169,14 @@
   scrollbar-color: var(--rule) transparent;
   container-type: inline-size;
   zoom: var(--zoom);
+}
+
+/* The header of a table stays while the rows go by, also in the space above it, or they would show there. */
+.pane__chart thead {
+  position: sticky;
+  z-index: 1;
+  top: calc(-1 * var(--pane-space));
+  background: var(--ground);
 }
 
 .pane__missing {

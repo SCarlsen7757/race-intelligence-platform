@@ -1,4 +1,4 @@
-import { formatSigned } from '../format/format';
+import { formatSigned, tone } from '../format/format';
 import type { Loss } from '../lap/losses';
 import type { Part } from './comparison';
 import type { LapMeasure, LapTrace } from './simLaps';
@@ -88,7 +88,13 @@ export function Measures(props: MeasuresProps) {
               {reference !== null && (
                 <>
                   <td>{format(track, measure, other)}</td>
-                  <td className={measure === TIME ? tone(value, other) : undefined}>
+                  <td
+                    className={
+                      measure === TIME && value !== null && other !== null
+                        ? tone(value - other)
+                        : undefined
+                    }
+                  >
                     {value !== null && other !== null && difference(track, measure, value, other)}
                   </td>
                 </>
@@ -103,14 +109,6 @@ export function Measures(props: MeasuresProps) {
 
 const known = (value: number | null): number | null =>
   value === null || Number.isNaN(value) ? null : value;
-
-function tone(value: number | null, other: number | null): string | undefined {
-  return value === null || other === null || value === other
-    ? undefined
-    : value > other
-      ? 'lost'
-      : 'won';
-}
 
 function format(track: Track, measure: LapMeasure, value: number | null): string {
   if (value === null) {

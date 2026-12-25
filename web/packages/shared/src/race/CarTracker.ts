@@ -60,11 +60,14 @@ const LOG_LENGTH = 7200;
 const STANDING = 0.0002;
 const STOP_SECONDS = 1.5;
 
+/** Whether it says something about the pace. The others are from the grid, or through the pit lane. */
+export const isOrdinary = (lap: SeenLap): boolean => !lap.pit && !lap.first;
+
 /** The median of the last ordinary laps. Null until there has been one. */
 export function paceOf(laps: readonly SeenLap[]): number | null {
   return median(
     laps
-      .filter((lap) => !lap.pit && !lap.first)
+      .filter(isOrdinary)
       .slice(-PACE_LAPS)
       .map((lap) => lap.seconds),
   );

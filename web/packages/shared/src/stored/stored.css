@@ -14,13 +14,6 @@
   cursor: inherit;
 }
 
-:is(.stints, .lap-sectors) thead th {
-  position: sticky;
-  z-index: 1;
-  top: calc(-1 * var(--pane-space));
-  background: var(--ground);
-}
-
 .stints tbody tr {
   cursor: pointer;
 }

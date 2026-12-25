@@ -121,6 +121,31 @@ describe('loading laps', () => {
     expect(loader.current().failed).toBe(false);
   });
 
+  it('reads the values of a lap the same, whatever was loaded before', async () => {
+    serve();
+    const alone = load(upTo(20), [2], 'untimed');
+    const after = load(upTo(20), [1, 3], 'untimed');
+    await vi.waitFor(() => expect(loaded(after)).toEqual([1, 3]));
+    after.want([2]);
+
+    await vi.waitFor(() => expect(loaded(after)).toEqual([1, 2, 3]));
+    expect(after.current().traces.get(2)).toEqual(alone.current().traces.get(2));
+  });
+
+  it('does not wait for a lap that nobody looks at any more', async () => {
+    const asked = serve((laps) => (laps.includes(5) ? 503 : undefined));
+    const loader = load(upTo(20), [5], 'untimed');
+    loader.want([9]);
+
+    await vi.waitFor(() => expect(loaded(loader)).toEqual([9]));
+    expect(loader.current().failed).toBe(false);
+
+    loader.want([10]);
+    loader.want([10, 11]);
+    await vi.waitFor(() => expect(loaded(loader)).toEqual([9, 10, 11]));
+    expect(asked).toEqual([[5], [9], [10], [11]]);
+  });
+
   it('can be stopped and started again', async () => {
     serve();
     const loader = load(upTo(3), [2]);

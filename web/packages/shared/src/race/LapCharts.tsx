@@ -4,15 +4,14 @@ import { colours, useCanvas } from '../compare/useCanvas';
 import { formatLapTime } from '../format/format';
 import type { LapRecord } from '../live/contracts';
 import { useLive, useStoreSlice } from '../live/useLive';
-import { drawLapLines, type LapLine, type LapLines } from './drawLapLines';
+import { drawLapLines, type LapLines } from './drawLapLines';
 import { formatPlace } from './formatPlace';
+import { ordinaryLaps } from './ordinaryLaps';
 import type { BookedLap } from './RaceBook';
 import { useRaceSession } from './session';
 
 /** This many cars on each side of the driver. */
 export const EACH_SIDE = 2;
-/** Laps this many times slower than the best are left out. They have a stop or a mistake in them. */
-const SLOWEST = 1.06;
 const LEAST_MS = 1000;
 const FINISHED = 1;
 
@@ -67,16 +66,10 @@ export function LapTimes() {
   );
 }
 
-/** The laps near a driver's own best one, which has to be a lap that counted. */
-function ordinary(laps: readonly LapRecord[]): LapLine['points'] {
-  const timed = laps.flatMap(({ lapNumber: lap, lapTimeMs: value, valid }) =>
+const timed = (laps: readonly LapRecord[]) =>
+  laps.flatMap(({ lapNumber: lap, lapTimeMs: value, valid }) =>
     value == null || value <= 0 ? [] : [{ lap, value, valid: valid !== false }],
   );
-  const counted = timed.filter(({ valid }) => valid);
-  const best = Math.min(...(counted.length > 0 ? counted : timed).map(({ value }) => value));
-
-  return timed.filter(({ value }) => value <= best * SLOWEST && value >= best / SLOWEST);
-}
 
 /** What to draw of these drivers, the chosen one first. Null when nobody has a lap time. */
 export function lapTimes(
@@ -88,7 +81,7 @@ export function lapTimes(
     name: names.get(key) ?? '',
     chosen: i === 0,
     out: false,
-    points: ordinary(histories[key]?.laps ?? []),
+    points: ordinaryLaps(timed(histories[key]?.laps ?? [])),
     stops: [],
   }));
   const shown = lines.flatMap(({ points }) => points);

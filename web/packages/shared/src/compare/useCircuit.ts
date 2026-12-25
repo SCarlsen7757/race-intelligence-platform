@@ -1,8 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { MappedLap, Outline, SimLaps } from './simLaps';
+import type { MappedLap, Outline, SimLaps, TraceReader } from './simLaps';
 import type { Track } from './track';
 import { useLapTraces } from './useLapTraces';
-import { NO_CHANNELS } from './useTraceSet';
+
+/** For when there is nothing to read. */
+const NO_CHANNELS: TraceReader = {
+  channels: [],
+  read: () => ({ time: [], fraction: [], lines: {}, steps: {} }),
+};
 
 export interface Circuit {
   /** Null while it is loading, or when it will not come. */

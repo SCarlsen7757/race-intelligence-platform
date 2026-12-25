@@ -40,6 +40,10 @@ export function insideOf(
     (part === null || (fraction[at]! >= part[0] && fraction[at]! < part[1]));
 }
 
+/** One series of a lap, whether it is drawn as a line or in steps. */
+export const seriesOf = (reading: LapReading, key: string): ArrayLike<number> =>
+  reading.lines[key] ?? reading.steps[key] ?? [];
+
 /** The known values, in order. */
 export const inOrder = (values: ArrayLike<number>): Float64Array =>
   Float64Array.from(values).filter(isKnown).sort();
@@ -48,6 +52,18 @@ export function middleOf(sorted: Float64Array): number {
   const half = sorted.length >> 1;
   return sorted.length % 2 === 1 ? sorted[half]! : (sorted[half - 1]! + sorted[half]!) / 2;
 }
+
+/**
+ * The lowest and the highest of all of these together, without this share of the values at each end.
+ * Each has to be in order and to have a value.
+ */
+export const commonEnds = (
+  series: readonly Float64Array[],
+  rare: number,
+): readonly [low: number, high: number] => [
+  Math.min(...series.map((sorted) => sorted[Math.floor(sorted.length * rare)]!)),
+  Math.max(...series.map((sorted) => sorted[Math.ceil(sorted.length * (1 - rare)) - 1]!)),
+];
 
 /** Bins for all of these together, so that they can be compared. Null when there are no values. */
 export function binsFor(
@@ -59,14 +75,11 @@ export function binsFor(
     return null;
   }
 
-  if (Array.isArray(range)) {
-    return across(range[0] as number, range[1] as number, decimals);
+  if (typeof range === 'object') {
+    return across(range[0], range[1], decimals);
   }
 
-  const low = Math.min(...known.map((sorted) => sorted[Math.floor(sorted.length * RARE)]!));
-  const high = Math.max(
-    ...known.map((sorted) => sorted[Math.ceil(sorted.length * (1 - RARE)) - 1]!),
-  );
+  const [low, high] = commonEnds(known, RARE);
   if (step) {
     return { from: low - 0.5, width: 1, count: high - low + 1 };
   }

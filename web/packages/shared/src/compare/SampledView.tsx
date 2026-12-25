@@ -136,11 +136,11 @@ export function SampledView({
   // Other laps that failed are not needed here.
   const cornersFailed = corners === null && compared.own.failed;
 
-  const problem = compared.otherFailed
-    ? 'The session of the reference could not be loaded.'
-    : (own.problem ??
-      others.problem ??
-      (cornersFailed ? 'The corners could not be loaded.' : null));
+  const problem =
+    compared.otherProblem ??
+    own.problem ??
+    others.problem ??
+    (cornersFailed ? 'The corners could not be loaded.' : null);
   const isLoading =
     problem === null &&
     (own.samples === null ||
@@ -149,7 +149,7 @@ export function SampledView({
   const retry = () => {
     own.retry();
     others.retry();
-    if (cornersFailed) {
+    if (cornersFailed || compared.otherFailed) {
       compared.retry();
     }
   };
@@ -185,7 +185,7 @@ export function SampledView({
       <div className="compare__state" role="status">
         {isLoading && <p>Loading laps…</p>}
         {problem !== null && <p>{problem}</p>}
-        {(own.failed || others.failed || cornersFailed) && (
+        {(own.failed || others.failed || cornersFailed || compared.otherFailed) && (
           <button type="button" className="button" onClick={retry}>
             Try again
           </button>

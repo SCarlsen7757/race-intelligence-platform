@@ -121,6 +121,18 @@ function serve(
   return requests;
 }
 
+/** Answers these requests with an error, until the function it gives is called. */
+function breakDown(isBroken: (url: string) => boolean): () => void {
+  const answer = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation((input, init) =>
+    isBroken(input as string)
+      ? Promise.resolve(new Response('{"detail":"Down."}', { status: 503 }))
+      : answer(input, init),
+  );
+
+  return () => vi.mocked(fetch).mockImplementation(answer);
+}
+
 const SESSION: FakeSession = { type: 2, laps: DRIVEN, finished: 3, sampled: [1, 2, 3, 4] };
 const lapSelect = () => screen.getByLabelText<HTMLSelectElement>('Lap');
 const referenceSelect = () => screen.getByLabelText<HTMLSelectElement>('Reference');
@@ -732,6 +744,51 @@ describe('comparing the laps of a stored session', () => {
     expect(await marked()).toBe('200 to 500 m');
   });
 
+  it('writes the last place in the address, also when the button is let go at once', async () => {
+    serve({ [HERE]: SESSION });
+    const { router } = await renderApp(`/sessions/${HERE}`);
+    await marked();
+
+    // Nothing is drawn in between.
+    await act(async () => {
+      fireEvent.pointerDown(place(), { button: 0, clientX: 100, pointerId: 1 });
+      fireEvent.pointerMove(place(), { clientX: 200, pointerId: 1 });
+      fireEvent.pointerMove(place(), { clientX: 250, pointerId: 1 });
+      fireEvent.pointerUp(place(), { clientX: 250, pointerId: 1 });
+    });
+    expect(router.state.location.search).toMatchObject({ part: '0.10000-0.25000' });
+  });
+
+  it('marks with one finger only', async () => {
+    serve({ [HERE]: SESSION });
+    const { router } = await renderApp(`/sessions/${HERE}`);
+    await marked();
+
+    fireEvent.pointerDown(place(), { button: 0, clientX: 100, pointerId: 1 });
+    fireEvent.pointerMove(place(), { clientX: 250, pointerId: 1 });
+    fireEvent.pointerDown(place(), { button: 0, clientX: 700, pointerId: 2 });
+    fireEvent.pointerMove(place(), { clientX: 800, pointerId: 2 });
+    await act(async () => fireEvent.pointerUp(place(), { clientX: 800, pointerId: 2 }));
+    expect(router.state.location.search).toEqual({});
+    fireEvent.pointerMove(place(), { clientX: 300, pointerId: 1 });
+    await act(async () => fireEvent.pointerUp(place(), { clientX: 300, pointerId: 1 }));
+    expect(router.state.location.search).toMatchObject({ part: '0.10000-0.30000' });
+  });
+
+  it('does not take a click with a small move for a drag, also when zoomed in', async () => {
+    serve({ [HERE]: SESSION });
+    const { router } = await renderApp(`/sessions/${HERE}?part=0.10000-0.18000`);
+    await marked();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Zoom' })));
+
+    // One place is wider here than the move, which goes from one to the next.
+    fireEvent.pointerDown(place(), { button: 0, clientX: 501, pointerId: 1 });
+    fireEvent.pointerMove(place(), { clientX: 504, pointerId: 1 });
+    await act(async () => fireEvent.pointerUp(place(), { clientX: 504, pointerId: 1 }));
+    expect(await marked()).toBe('200 to 360 m');
+    expect(router.state.location.search).toMatchObject({ part: '0.10000-0.18000' });
+  });
+
   it('drags an edge of the marked part, also past the other one', async () => {
     serve({ [HERE]: SESSION });
     await renderApp(`/sessions/${HERE}?part=0.10000-0.20000`);
@@ -921,7 +978,7 @@ describe('comparing the laps of a stored session', () => {
     await waitFor(() => expect(screen.getByText(/^Not recorded:/)).toBeDefined());
     expect(router.state.location.search).toEqual({ traces: 'tyres' });
     const asked = requests.slice(before).map((url) => new URLSearchParams(url.split('?')[1]));
-    expect(asked.map((search) => search.get('lap')).sort()).toEqual(['2', '3']);
+    expect(asked.map((search) => search.get('lap'))).toEqual(['3,2']);
     expect(asked[0]!.get('channels')).toContain('tyrePressureFl');
     expect(asked[0]!.get('channels')).not.toContain('throttle');
     // The recording has none of it, which is said once for the four wheels.
@@ -932,6 +989,32 @@ describe('comparing the laps of a stored session', () => {
     await show('driving');
     expect(router.state.location.search).toEqual({});
     expect(traces()).toEqual(['Time lost', 'Speed', 'Brake', 'Throttle', 'Steering', 'Gear']);
+  });
+
+  it('does not load a lap again that was on screen before', async () => {
+    const requests = serve({ [HERE]: SESSION });
+    const { router } = await renderApp(`/sessions/${HERE}?traces=tyres&lap=3&ref=2`);
+    const loaded = (channel: string) => requests.filter((url) => url.includes(channel)).length;
+    const choose = async (lap: string) => {
+      await act(async () => fireEvent.change(lapSelect(), { target: { value: lap } }));
+      await waitFor(() => expect(lapSelect().value).toBe(lap));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    };
+    await marked();
+
+    await choose('1');
+    expect(loaded('tyrePressureFl')).toBe(2);
+    await choose('3');
+    await choose('1');
+    expect(loaded('tyrePressureFl')).toBe(2);
+
+    await act(() => router.navigate({ to: '.', search: { tab: 'histograms', lap: 3, ref: 2 } }));
+    await screen.findByRole('region', { name: 'Damper speed' });
+    await choose('1');
+    const before = requests.length;
+    await choose('3');
+    expect(screen.queryByText('Loading laps…')).toBeNull();
+    expect(requests).toHaveLength(before);
   });
 
   it('says what was calculated', async () => {
@@ -1141,15 +1224,30 @@ describe('comparing the laps of a stored session', () => {
     serve({ [HERE]: SESSION, [THERE]: { ...SESSION, layoutId: 'elsewhere' } });
     await renderApp(`/sessions/${HERE}?refSession=${THERE}`);
 
-    expect(
-      await screen.findByText('The session of the reference could not be loaded.'),
-    ).toBeDefined();
+    expect(await screen.findByText('The reference is from another layout.')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
 
     await act(async () => fireEvent.change(referenceSelect(), { target: { value: 'own' } }));
     await marked();
     expect(referenceSelect().value).toBe('2');
-    expect(screen.queryByText('The session of the reference could not be loaded.')).toBeNull();
+    expect(screen.queryByText('The reference is from another layout.')).toBeNull();
   });
+
+  it.each(['laps', 'histograms'])(
+    'can try again on the tab %s when the session of the reference could not be loaded',
+    async (tab) => {
+      serve({ [HERE]: SESSION, [THERE]: SESSION });
+      const restore = breakDown((url) => url.includes(THERE));
+      await renderApp(`/sessions/${HERE}?tab=${tab}&refSession=${THERE}`);
+      const problem = 'The session of the reference could not be loaded.';
+      expect(await screen.findByText(problem)).toBeDefined();
+
+      restore();
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Try again' })));
+      await waitFor(() => expect(referenceSelect().value).toBe('2'));
+      expect(screen.queryByText(problem)).toBeNull();
+    },
+  );
 
   it('shows a lap alone when there is nothing to compare it with', async () => {
     serve({ [HERE]: { ...SESSION, laps: DRIVEN.slice(0, 1), finished: 1, sampled: [1] } });
@@ -1194,6 +1292,29 @@ describe('comparing the laps of a stored session', () => {
   });
 });
 
+describe('a stored session that cannot be shown', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('can be tried again when the service was down', async () => {
+    serve({ [HERE]: SESSION });
+    const restore = breakDown(() => true);
+    await renderApp(`/sessions/${HERE}`);
+    expect(await screen.findByText('The session could not be shown.')).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Sessions' })).toBeDefined();
+
+    restore();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Try again' })));
+    await marked();
+  });
+
+  it('is not there', async () => {
+    serve({ [HERE]: SESSION });
+    await renderApp(`/sessions/${THERE}`);
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+});
+
 describe('the guide', () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -1204,6 +1325,9 @@ describe('the guide', () => {
 
     expect(await screen.findByRole('heading', { name: 'Guide' })).toBeDefined();
     expect(router.state.location.hash).toBe('compare');
+    const links = within(screen.getByRole('navigation', { name: 'Sections' })).getAllByRole('link');
+    const sections = [...document.querySelectorAll('.guide > section[id]')].map(({ id }) => id);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(sections.map((id) => `#${id}`));
     for (const term of ['Time lost', 'Brake', 'Gear', 'Braking starts at', 'Timing', 'Stored']) {
       expect(screen.getAllByText(term, { exact: false }).length).toBeGreaterThan(0);
     }

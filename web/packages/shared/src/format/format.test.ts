@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatAge, formatLapTime, formatSector, NOT_REPORTED } from './format';
+import { formatAge, formatLapTime, formatSector, formatValue, NOT_REPORTED, tone } from './format';
 
 describe('formatLapTime', () => {
   it('shows minutes when the lap is over a minute', () => {
@@ -12,6 +12,26 @@ describe('formatLapTime', () => {
 
   it('pads the seconds so times line up in a column', () => {
     expect(formatLapTime(63_000)).toBe('1:03.000');
+  });
+
+  it('never has 60 seconds', () => {
+    expect(formatLapTime(119_999.7)).toBe('2:00.000');
+    expect(formatLapTime(59_999.6)).toBe('1:00.000');
+  });
+});
+
+describe('a value around zero', () => {
+  it('has no sign when it is rounded to nothing', () => {
+    expect([-0.3, -2, 2].map((value) => formatValue(value, 0))).toEqual(['0', '\u22122', '2']);
+  });
+
+  it('is neither lost nor won when no difference is shown', () => {
+    expect([0.0004, -0.0004, 0.001, -0.0005].map(tone)).toEqual([
+      undefined,
+      undefined,
+      'lost',
+      'won',
+    ]);
   });
 });
 

@@ -1,4 +1,4 @@
-import { paceOf, type PitVisit, type SeenLap } from './CarTracker';
+import { isOrdinary, paceOf, type PitVisit, type SeenLap } from './CarTracker';
 import { median } from './median';
 
 /** The time a car lost by stopping once. */
@@ -28,7 +28,7 @@ export function stopLoss(
   others: readonly (readonly SeenLap[])[],
 ): number | null {
   const pace = paceOf(before);
-  if (!stopped || pace === null || before.filter((lap) => !lap.first).length < MIN_LAPS) {
+  if (!stopped || pace === null || before.filter(isOrdinary).length < MIN_LAPS) {
     return null;
   }
 

@@ -225,6 +225,15 @@ describe('the time lost in a stop', () => {
     expect(lossOf({}, { stops: [{ lap: 2, seconds: 12 }] })).toEqual([]);
   });
 
+  it('does not count laps through the pit lane as the pace', () => {
+    // Only one ordinary lap between the two.
+    const stops = [
+      { lap: 2, seconds: 0 },
+      { lap: 5, seconds: 12 },
+    ];
+    expect(lossOf({}, { stops })).toEqual([]);
+  });
+
   it('is not measured when two stops cannot be told apart', () => {
     const stops = [
       { lap: 5, seconds: 12 },
