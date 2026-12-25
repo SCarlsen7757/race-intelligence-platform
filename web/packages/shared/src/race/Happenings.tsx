@@ -29,7 +29,7 @@ export function Happenings() {
 
   const { names } = story;
   return (
-    <table className="happenings">
+    <table className="happenings fits">
       <thead>
         <tr>
           <th scope="col">Lap</th>

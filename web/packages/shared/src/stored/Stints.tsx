@@ -10,7 +10,7 @@ export function Stints() {
   const share = (count: number) => `${(count / laps) * 100}%`;
 
   return (
-    <table className="stints">
+    <table className="stints fits">
       <thead>
         <tr>
           <th scope="col">Driver</th>

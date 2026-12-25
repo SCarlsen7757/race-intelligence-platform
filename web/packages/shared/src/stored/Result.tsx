@@ -12,7 +12,7 @@ export function Result() {
   const best = least(...cars.map(({ bestLapMs }) => bestLapMs));
 
   return (
-    <table className="timing">
+    <table className="timing fits">
       <thead>
         <tr>
           <th scope="col">Pos</th>

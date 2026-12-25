@@ -6,15 +6,17 @@ import { Figure } from './Figure';
 import { formatPitWindow } from './formatPitWindow';
 import { useRaceSession } from './session';
 import { closing, hasServed, levelOn } from './standings';
+import { useFit } from './useFit';
 
 /** The numbers an engineer reads out, always in the same places. */
 export function KeyFigures() {
   const { driver, isRace, lapsToGo } = useRaceSession();
   const { Figures } = useSim().race;
+  const warnings = useFit<HTMLUListElement>();
 
   return (
-    <>
-      <ul className="race__warnings" role="status">
+    <div className="key-figures">
+      <ul ref={warnings} className="race__warnings" role="status">
         <Warnings />
       </ul>
       {driver === undefined ? (
@@ -37,7 +39,7 @@ export function KeyFigures() {
           <Figures driverKey={driver.row.driverKey} lapsToGo={lapsToGo} />
         </dl>
       )}
-    </>
+    </div>
   );
 }
 
@@ -70,7 +72,7 @@ export function Position() {
   ].filter((part) => part !== null);
 
   return (
-    <Figure name="Position" detail={driver && field.join(', ')}>
+    <Figure name="Position" details={driver && [field.join(', ')]}>
       {driver?.row.position ?? NOT_REPORTED}
     </Figure>
   );
@@ -82,12 +84,8 @@ export function LapsLeft() {
   return (
     <Figure
       name="Laps left"
-      detail={
-        lapsToGo === null || end === null
-          ? undefined
-          : 'laps' in end
-            ? `of ${end.laps}`
-            : 'estimate'
+      details={
+        lapsToGo === null || end === null ? [] : ['laps' in end ? `of ${end.laps}` : 'estimate']
       }
     >
       {lapsToGo === null ? NOT_REPORTED : Math.ceil(lapsToGo)}
@@ -124,7 +122,7 @@ export function LastLap() {
   const last = row?.previousLapMs;
 
   return (
-    <Figure name="Last lap" detail={row && againstBest(row)}>
+    <Figure name="Last lap" details={row && [againstBest(row)]}>
       {formatLapTime(last)}
     </Figure>
   );
@@ -151,17 +149,14 @@ export function Gap({ to }: { to: 'ahead' | 'behind' }) {
   return (
     <Figure
       name={name}
-      detail={
-        <>
-          {other.row.displayName}
-          <br />
-          {inPits
-            ? 'in the pits'
-            : changes &&
-              `${Math.abs(closer).toFixed(1)} s a lap ${closer > 0 ? 'closer' : 'further'}`}
-          {level !== null && <span className="figure__more">level on lap {level}</span>}
-        </>
-      }
+      details={[
+        other.row.displayName,
+        inPits
+          ? 'in the pits'
+          : changes &&
+            `${Math.abs(closer).toFixed(1)} s a lap ${closer > 0 ? 'closer' : 'further'}`,
+        level !== null && `level on lap ${level}`,
+      ]}
     >
       {interval == null ? NOT_REPORTED : interval.toFixed(1)}
     </Figure>

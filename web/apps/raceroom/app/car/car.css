@@ -1,4 +1,7 @@
 .car-chart {
+  --wide: 300;
+  --tall: 230;
+
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -59,12 +62,18 @@
   white-space: nowrap;
 }
 
+/* A line of words takes less height than a trend. */
+.car-chart:has(.car-states) {
+  --tall: 170;
+}
+
 /* The names and the numbers are only as wide as they have to be, and the lines get the rest. */
 .car-rows {
   flex: 1;
   grid-template-columns: auto auto minmax(0, 1fr);
-  grid-auto-rows: minmax(24px, 1fr);
+  grid-auto-rows: minmax(18px, 1fr);
   gap: 0 12px;
+  line-height: 1.2;
 }
 
 .car-rows > div {
@@ -89,7 +98,8 @@
 
 .car-states {
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 2px 14px;
+  gap: 1px 12px;
+  line-height: 1.25;
 }
 
 .car-states > div {
@@ -98,6 +108,13 @@
 
 .car-states small {
   margin-left: 8px;
+}
+
+/* How it was before, only where there is room beside how it is. */
+@container (width < 250px) {
+  .car-states small {
+    display: none;
+  }
 }
 
 /* A word more does not have to push the line down. */
@@ -113,6 +130,8 @@
 }
 
 .car-stints {
+  --wide: 560;
+
   width: 100%;
   border-collapse: collapse;
   white-space: nowrap;

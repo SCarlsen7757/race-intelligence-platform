@@ -45,20 +45,14 @@ function Fuel({ driverKey, lapsToGo }: { driverKey: string; lapsToGo: number | n
   }
 
   const laps = left / burnPerLap;
-  const detail = (
-    <>
-      {liters}
-      <br />
-      {formatNumber(burnPerLap, 2)} L a lap
-    </>
-  );
+  const details = [liters, `${formatNumber(burnPerLap, 2)} L a lap`];
 
   return lapsToGo === null ? (
-    <Figure name="Fuel for" detail={detail}>
+    <Figure name="Fuel for" details={details}>
       {formatNumber(laps, 1)} <small>laps</small>
     </Figure>
   ) : (
-    <Figure name="Spare fuel" detail={detail}>
+    <Figure name="Spare fuel" details={details}>
       {formatSigned(laps - lapsToGo, 1)} <small>laps</small>
     </Figure>
   );

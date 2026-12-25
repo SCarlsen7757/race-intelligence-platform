@@ -16,8 +16,26 @@
   display: none;
 }
 
+/* Several of them are smaller than one, so that they leave room for the figures. */
+.key-figures .race__warnings {
+  --normal: max(11px, clamp(12px, 10cqb, 15px) * var(--fit, 1));
+
+  flex: none;
+  gap: 3px 5px;
+  max-height: 42cqb;
+  margin-bottom: clamp(5px, 5cqb, 12px);
+  overflow-y: auto;
+  font-size: var(--normal);
+  font-stretch: 78%;
+  line-height: 1.25;
+}
+
+.layout[data-stacked='true'] .key-figures .race__warnings {
+  max-height: none;
+}
+
 .race__warnings li {
-  padding: 4px 12px;
+  padding: 0.2em 0.7em;
   background: var(--ink);
   color: var(--ground);
   font-weight: 650;
@@ -26,6 +44,10 @@
 /* Timing */
 
 /* Nine columns, and a name should still fit. */
+.timing {
+  --wide: 440;
+}
+
 .timing :is(th, td) {
   padding: 0 6px;
 }
@@ -56,7 +78,7 @@
   align-items: baseline;
 }
 
-.timing__name button {
+.timing__name > :first-child {
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -117,10 +139,21 @@
 
 /* Key numbers */
 
+.key-figures {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* What is left below the warnings, in cells of the same size. */
 .figures {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
-  gap: 12px 18px;
+  flex: 1;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  /* The name, the number and a line below it, which can say that it is an estimate or not valid. */
+  grid-auto-rows: minmax(49px, 1fr);
+  gap: 6px 14px;
+  min-height: 0;
   margin: 0;
 }
 
@@ -149,12 +182,69 @@
 
 .figure dd > small {
   display: block;
-  overflow: hidden;
   color: var(--muted);
   font-size: var(--small);
   font-stretch: 86%;
+}
+
+.figure dd > small > span {
+  display: block;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Every number is as large as its cell has room for, and those beside each other stand on the same line. */
+.figures .figure {
+  --high: clamp(20px, 40cqb, var(--figure));
+  --number: clamp(20px, min(var(--high), 215cqi / max(5, var(--length))), var(--figure));
+  --unit: max(11px, var(--number) * 0.44);
+  --normal: clamp(12px, 14cqb, 15px);
+  --small: clamp(11px, 11.5cqb, 13px);
+
+  max-height: 130px;
+  line-height: 1.2;
+  container-type: size;
+}
+
+.figures dt {
+  font-size: var(--normal);
+  white-space: nowrap;
+}
+
+.figures .figure b {
+  display: flex;
+  gap: 0.2em;
+  align-items: flex-end;
+  height: var(--high);
+  margin: 2px 0;
+  font-size: var(--number);
+}
+
+.figures .figure b small {
+  font-size: var(--unit);
+}
+
+/* The last line says the least. */
+@container (height < 108px) {
+  .figures dd > small > :nth-child(3) {
+    display: none;
+  }
+}
+
+@container (height < 72px) {
+  .figures dd > small > :nth-child(2) {
+    display: none;
+  }
+}
+
+.layout[data-stacked='true'] .figures {
+  grid-auto-rows: auto;
+}
+
+.layout[data-stacked='true'] .figures .figure {
+  max-height: none;
+  container-type: inline-size;
 }
 
 /* The lap in progress */
@@ -214,6 +304,29 @@
 
 /* What happened, and the best sectors */
 
+.happenings {
+  --wide: 380;
+}
+
+.best-sectors {
+  --wide: 510;
+}
+
+/* A long name is cut off, as in the timing. */
+.best-sectors tbody th {
+  width: 100%;
+  min-width: 80px;
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@container (width < 420px) {
+  .best-sectors :is(th, td) {
+    padding: 0 5px;
+  }
+}
+
 .happenings :is(th, td):not(:first-child),
 .best-sectors :is(th, td):first-child {
   text-align: left;
@@ -230,10 +343,6 @@
 
 .best-sectors tbody tr {
   cursor: pointer;
-}
-
-.figure__more {
-  display: block;
 }
 
 /* Pit board */
@@ -284,18 +393,19 @@
 .board--warnings .race__warnings {
   flex: 1;
   align-items: center;
-  gap: 2cqh 14px;
+  gap: 3px calc(14px * var(--fit, 1));
   min-height: 0;
   margin: 0;
 }
 
 /* All of them are to be seen at once, so many of them are smaller than one. */
 .board--warnings li {
-  --warning: max(var(--small), var(--board-warning) * var(--fit, 1));
+  --warning: max(11px, var(--board-warning) * var(--fit, 1));
 
   padding: 0.1em 0.4em;
   font-size: var(--warning);
   font-stretch: 78%;
+  line-height: 1.2;
 }
 
 .race__warnings [data-flag='yellow'] {
@@ -577,6 +687,10 @@
 
 /* Laps driven */
 
+.laps-driven {
+  --wide: 440;
+}
+
 .laps-driven :is(th, td):first-child {
   text-align: left;
 }
@@ -614,43 +728,10 @@
   border-bottom: 2px solid var(--ink);
 }
 
-/* One line of smaller figures instead of two lines, which would not fit in a low pane. */
-@container (width < 660px) {
-  .figures .figure__more {
-    display: none;
-  }
-
-  .figures {
-    --figure: 34px;
-
-    grid-template-columns: none;
-    grid-auto-columns: minmax(0, auto);
-    grid-auto-flow: column;
-    justify-content: space-between;
-  }
-}
-
 @container (width < 480px) {
   .laps-driven .laps-driven__pace {
     width: 60px;
     padding: 0 8px;
-  }
-}
-
-@container (width < 480px) {
-  .figures {
-    /* Never narrower than the number, as two lap times need more than two thirds. */
-    grid-template-columns: repeat(3, 1fr);
-    grid-auto-flow: row;
-    justify-content: normal;
-    gap: 10px;
-  }
-
-  /* These don't make a column wider: the small text is cut off, and the second row has room at its end. */
-  .figures .figure:nth-child(n + 4),
-  .figures .figure dd > small {
-    width: 0;
-    min-width: 100%;
   }
 }
 

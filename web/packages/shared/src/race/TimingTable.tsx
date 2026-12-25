@@ -49,7 +49,7 @@ export function TimingTable() {
   const numbered = standings.some(({ row }) => row.carNumber != null);
 
   return (
-    <table ref={table} className="timing" data-race={isRace}>
+    <table ref={table} className="timing fits" data-race={isRace}>
       <thead>
         <tr>
           <th scope="col">Pos</th>

@@ -18,7 +18,7 @@ export function LapSectors() {
     );
 
   return (
-    <table className="lap-sectors">
+    <table className="lap-sectors fits">
       <thead>
         <tr>
           <th scope="col">Lap</th>

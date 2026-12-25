@@ -167,8 +167,22 @@
   overflow: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--rule) transparent;
-  container-type: inline-size;
+  container-type: size;
   zoom: var(--zoom);
+}
+
+/*
+ * Text gets smaller with the pane, down to a size that can still be read. A chart says at which width, and if
+ * it matters which height, it is as large as everywhere else.
+ */
+.layout:not([data-stacked='true']) .fits {
+  --room: min(100cqi / var(--wide), 100cqb / var(--tall, 1));
+  --title: clamp(12px, 16 * var(--room), 16px);
+  --normal: clamp(12px, 15 * var(--room), 15px);
+  --small: clamp(11px, 13 * var(--room), 13px);
+  --row: clamp(20px, 28 * var(--room), 28px);
+
+  font-size: var(--normal);
 }
 
 /* The header of a table stays while the rows go by, also in the space above it, or they would show there. */
@@ -274,8 +288,10 @@
   min-width: 0;
 }
 
+/* Then the height comes from the chart. */
 .layout[data-stacked='true'] > .pane__chart {
   --pane-space: 0px;
+  container-type: inline-size;
   padding: 0;
 }
 

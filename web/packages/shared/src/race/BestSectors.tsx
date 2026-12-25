@@ -53,7 +53,7 @@ export function SectorTable({
     .sort((a, b) => (a.possible ?? Infinity) - (b.possible ?? Infinity));
 
   return (
-    <table className="best-sectors">
+    <table className="best-sectors fits">
       <thead>
         <tr>
           <th scope="col">Driver</th>
@@ -68,7 +68,9 @@ export function SectorTable({
         {rows.map(({ key, name, isComputer, sectors, possible, bestLapMs }) => (
           <tr key={key} data-selected={key === selected} onClick={() => select(key)}>
             <th scope="row">
-              {name} {isComputer && <ComputerMark />}
+              <div className="timing__name">
+                <span>{name}</span> {isComputer && <ComputerMark />}
+              </div>
             </th>
             {numbers.map((i) => (
               <td key={i} className={isBest(sectors[i], fastest[i]) ? 'best' : undefined}>
