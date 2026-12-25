@@ -411,6 +411,7 @@ Break the code once and see the test go red before you trust it.
 ## Names and comments
 
 - The namespace is the project's name and then the folders, and the build checks it. No project sets `RootNamespace`.
+  Only the extension methods in `ServiceDefaults` are in the framework's namespace, where `Program.cs` finds them.
 - A comment gives the reason, or what would go wrong, in short and plain English. It doesn't repeat the code or
   tell its history. When a name already says it, write nothing.
 - The style is in `.editorconfig` and Prettier, and isn't discussed in a review. The build checks the rules that all

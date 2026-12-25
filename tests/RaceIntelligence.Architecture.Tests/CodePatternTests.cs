@@ -18,27 +18,34 @@ public sealed class CodePatternTests
         var problems = Code()
             .Where(file => !file.Path.Contains($"{Path.DirectorySeparatorChar}Repositories{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .SelectMany(file => file.Root.DescendantNodes().OfType<MemberAccessExpressionSyntax>()
-                .Where(access => access.ToString() is
-                    "DateTime.Now" or "DateTime.UtcNow" or "DateTime.Today" or "DateTimeOffset.Now" or "DateTimeOffset.UtcNow")
+                .Where(access => access.Name.Identifier.Text is "Now" or "UtcNow" or "Today"
+                    && access.Expression.ToString().Split('.')[^1] is "DateTime" or "DateTimeOffset")
                 .Select(access => file.At(access)));
 
         problems.ShouldBeEmpty();
     }
 
     /// <summary>With only a duration, a wait uses the computer's clock, and a test has to sit it out.</summary>
+    /// <remarks>Not for the few limits on closing a connection or stopping, which are about the real time.</remarks>
     [Fact]
     public void Waiting_uses_a_TimeProvider()
     {
         var problems = Code().SelectMany(file => file.Root.DescendantNodes()
             .Where(node => node switch
             {
-                InvocationExpressionSyntax call => call.Expression.ToString() == "Task.Delay" && call.ArgumentList.Arguments.Count < 3,
-                ObjectCreationExpressionSyntax made => made.Type.ToString() == "PeriodicTimer" && made.ArgumentList?.Arguments.Count < 2,
+                InvocationExpressionSyntax call => call.Expression.ToString().EndsWith("Task.Delay", StringComparison.Ordinal)
+                    && !HasClock(call.ArgumentList),
+                ObjectCreationExpressionSyntax made => made.Type.ToString() == "PeriodicTimer" && !HasClock(made.ArgumentList),
                 _ => false,
             })
             .Select(node => file.At(node)));
 
         problems.ShouldBeEmpty();
+
+        // By its name, as this only sees the text.
+        static bool HasClock(ArgumentListSyntax? arguments) => arguments?.Arguments.Any(argument =>
+            argument.ToString().Contains("clock", StringComparison.OrdinalIgnoreCase)
+            || argument.ToString().Contains("timeProvider", StringComparison.OrdinalIgnoreCase)) ?? false;
     }
 
     [Fact]
@@ -52,14 +59,19 @@ public sealed class CodePatternTests
 
         var added = Code()
             .SelectMany(file => file.Root.DescendantNodes().OfType<GenericNameSyntax>()
-                .Where(name => name.Identifier.Text == "AddOptions" && ours.Contains(name.TypeArgumentList.Arguments[0].ToString()))
-                .Select(name => (Place: file.At(name), Statement: name.FirstAncestorOrSelf<StatementSyntax>()!.ToString())))
+                .Where(name => name.Identifier.Text is "AddOptions" or "Configure" && ours.Contains(name.TypeArgumentList.Arguments[0].ToString()))
+                .Select(name => (Place: file.At(name), Checked: CalledAfter(name).Contains("ValidateOnStart"))))
             .ToList();
 
         added.ShouldNotBeEmpty();
-        added.Where(options => !options.Statement.Contains(".ValidateOnStart()", StringComparison.Ordinal))
-            .Select(options => options.Place)
-            .ShouldBeEmpty();
+        added.Where(options => !options.Checked).Select(options => options.Place).ShouldBeEmpty();
+
+        // The methods that are called on the result, one after another.
+        static IEnumerable<string> CalledAfter(SyntaxNode node) =>
+            node.Ancestors()
+                .TakeWhile(parent => parent is MemberAccessExpressionSyntax or InvocationExpressionSyntax)
+                .OfType<MemberAccessExpressionSyntax>()
+                .Select(access => access.Name.Identifier.Text);
     }
 
     private static IEnumerable<CodeFile> Code() =>
