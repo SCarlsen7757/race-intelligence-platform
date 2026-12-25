@@ -257,9 +257,10 @@ export function GuideView() {
           <h3>Export CSV</h3>
           <p>
             Saves both laps with what is on screen as a file for other programs: a line for each
-            sample as it was recorded, all along the lap whatever is marked. The time counts from
-            the first sample of the lap. Numbers have a point and are separated by commas, so in
-            Excel open it with Data, From Text/CSV.
+            sample as it was recorded, all along the lap whatever is marked. Each line says when the
+            session began and who drove the lap. The time counts from the first sample of the lap.
+            Numbers have a point and are separated by commas, so in Excel open it with Data, From
+            Text/CSV.
           </p>
 
           <p>

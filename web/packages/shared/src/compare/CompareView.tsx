@@ -187,7 +187,7 @@ export function CompareView({ data, compared, search, onSearch }: CompareViewPro
         <SetPicker laps={sim.laps} set={set} onSet={(traces) => onSearch({ traces })} />
         <ExportButton
           key={exportKey(compared)}
-          session={session}
+          data={data}
           compared={compared}
           content={contentOfSet(sim.laps, set)}
         />

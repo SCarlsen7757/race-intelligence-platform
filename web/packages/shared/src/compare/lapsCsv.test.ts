@@ -45,13 +45,15 @@ const samples: StoredLapSamples = {
 const lines = (text: string) => text.split('\r\n');
 
 it('has a line for every sample of the lap, and nothing where nothing was recorded', () => {
-  const csv = lapsCsv(createTrack(2000), content, [{ sessionStart: '2026-08-24', samples }]);
+  const csv = lapsCsv(createTrack(2000), content, [
+    { sessionStart: '2026-08-24', driver: 'Bo', samples },
+  ]);
 
   expect(lines(csv)).toEqual([
-    'Session,Lap,Time (s),Place (m),Speed (km/h),"Gear, ""engaged"" (calculated)",Unknown (g)',
-    '2026-08-24,3,0,2,180.36,4,',
-    '2026-08-24,3,0.02,4,,-1,',
-    '2026-08-24,3,0.04,6,1.08,,',
+    'Session,Driver,Lap,Time (s),Place (m),Speed (km/h),"Gear, ""engaged"" (calculated)",Unknown (g)',
+    '2026-08-24,Bo,3,0,2,180.36,4,',
+    '2026-08-24,Bo,3,0.02,4,,-1,',
+    '2026-08-24,Bo,3,0.04,6,1.08,,',
     '',
   ]);
 });
@@ -59,13 +61,17 @@ it('has a line for every sample of the lap, and nothing where nothing was record
 it('keeps samples from places that are not known', () => {
   const place = [null, 0.1, null, 0.3];
   const csv = lapsCsv(createTrack(2000), content, [
-    { sessionStart: '', samples: { ...samples, channels: { ...samples.channels, place } } },
+    {
+      sessionStart: '',
+      driver: '',
+      samples: { ...samples, channels: { ...samples.channels, place } },
+    },
   ]);
 
   expect(
     lines(csv)
       .slice(1, -1)
-      .map((line) => line.split(',').slice(2, 5)),
+      .map((line) => line.split(',').slice(3, 6)),
   ).toEqual([
     ['0', '', '180'],
     ['0.02', '200', '180.36'],
@@ -77,17 +83,31 @@ it('keeps samples from places that are not known', () => {
 it('leaves out a sample from an unknown place on the lap before', () => {
   const place = [null, 0.999, 0.001, 0.002];
   const csv = lapsCsv(createTrack(2000), content, [
-    { sessionStart: '', samples: { ...samples, channels: { ...samples.channels, place } } },
+    {
+      sessionStart: '',
+      driver: '',
+      samples: { ...samples, channels: { ...samples.channels, place } },
+    },
   ]);
 
-  expect(lines(csv).slice(1)).toEqual([',3,0,2,,-1,', ',3,0.02,4,1.08,,', '']);
+  expect(lines(csv).slice(1)).toEqual([',,3,0,2,,-1,', ',,3,0.02,4,1.08,,', '']);
 });
 
 it('says the place in percent when nobody knows how long the track is', () => {
-  const csv = lapsCsv(createTrack(undefined), content, [{ sessionStart: '', samples }]);
+  const csv = lapsCsv(createTrack(undefined), content, [{ sessionStart: '', driver: '', samples }]);
 
   expect(lines(csv)[0]).toContain('Place (%)');
-  expect(lines(csv)[1]).toMatch(/^,3,0,0\.1,/);
+  expect(lines(csv)[1]).toMatch(/^,,3,0,0\.1,/);
+});
+
+it.each([
+  ['Bo, "the fast"', '"Bo, ""the fast"""'],
+  ['=1+1', "'=1+1"],
+  ['@Bo,', `"'@Bo,"`],
+])('writes the name %s so that it is only a name', (driver, cell) => {
+  const csv = lapsCsv(createTrack(2000), content, [{ sessionStart: '', driver, samples }]);
+
+  expect(lines(csv)[1]!.startsWith(`,${cell},3,`)).toBe(true);
 });
 
 it('has every series of the charts once, and says which wheel it is from', () => {
