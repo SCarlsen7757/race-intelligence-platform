@@ -41,21 +41,22 @@ public sealed class IngestPluginRegistrationTests
     [Fact]
     public async Task Uploads_get_longer_than_the_framework_gives_them()
     {
-        var totals = new ConcurrentBag<TimeSpan>();
+        var timeouts = new ConcurrentBag<(TimeSpan Attempt, TimeSpan Total)>();
 
         var builder = Host.CreateApplicationBuilder();
         builder.Configuration.AddInMemoryCollection(Settings);
         builder.AddServiceDefaults();
         new IngestPlugin<FakeSample>().Register(builder);
-        builder.Services.PostConfigureAll<HttpStandardResilienceOptions>(options => totals.Add(options.TotalRequestTimeout.Timeout));
+        builder.Services.PostConfigureAll<HttpStandardResilienceOptions>(options =>
+            timeouts.Add((options.AttemptTimeout.Timeout, options.TotalRequestTimeout.Timeout)));
         builder.Services.AddHttpClient(nameof(IIngestClient)).ConfigurePrimaryHttpMessageHandler(() => new AnsweringHandler());
 
         using var host = builder.Build();
         var client = host.Services.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(IIngestClient));
         using var response = await client.GetAsync("api/v1/recordings", TestContext.Current.CancellationToken);
 
-        totals.ShouldNotBeEmpty("the request went through no resilience handler at all.");
-        totals.ShouldAllBe(total => total == TimeSpan.FromSeconds(120));
+        timeouts.ShouldNotBeEmpty("the request went through no resilience handler at all.");
+        timeouts.Distinct().ShouldBe([(TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(120))]);
     }
 
     private sealed class AnsweringHandler : HttpMessageHandler

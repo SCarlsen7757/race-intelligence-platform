@@ -37,7 +37,7 @@ public sealed class TimingUploadTests
         var observer = new IngestObserver<FakeSample>(buffer, NullLogger<IngestObserver<FakeSample>>.Instance);
         using var service = new TelemetryUploadService<FakeSample>(buffer, client, Options.Create(new IngestOptions()),
             clock, NullLogger<TelemetryUploadService<FakeSample>>.Instance);
-        observer.OnSessionStarted(_session, ct);
+        observer.OnSessionStarted(_session);
         await drive(observer, ct);
         buffer.Complete();
         await service.StartAsync(ct);
@@ -62,7 +62,7 @@ public sealed class TimingUploadTests
             observer.OnSample(FakeSample.Create(_session.RecordingId, 1), ct);
             observer.OnStandings(Standings(2, "Anna", "Carl"), ct);
             observer.OnStandings(Standings(2.1, "Anna"), ct);
-            observer.OnSessionEnded(_session.RecordingId, DateTimeOffset.UtcNow, ct);
+            observer.OnSessionEnded(_session.RecordingId, DateTimeOffset.UtcNow);
             observer.OnStandings(Standings(3, "Anna"), ct);
         });
 
@@ -91,7 +91,7 @@ public sealed class TimingUploadTests
             {
                 observer.OnSample(FakeSample.Create(_session.RecordingId, lap), ct);
                 observer.OnStandings(Standings(lap, "Anna"), ct);
-                observer.OnLapCompleted(new LapInfo { RecordingId = _session.RecordingId, LapNumber = lap }, ct);
+                observer.OnLapCompleted(new LapInfo { RecordingId = _session.RecordingId, LapNumber = lap });
             }
         });
 
@@ -119,10 +119,10 @@ public sealed class TimingUploadTests
             {
                 observer.OnSample(FakeSample.Create(_session.RecordingId, lap), ct);
                 observer.OnStandings(Standings(lap, "Anna"), ct);
-                observer.OnLapCompleted(new LapInfo { RecordingId = _session.RecordingId, LapNumber = lap }, ct);
+                observer.OnLapCompleted(new LapInfo { RecordingId = _session.RecordingId, LapNumber = lap });
             }
 
-            observer.OnSessionEnded(_session.RecordingId, DateTimeOffset.UtcNow, ct);
+            observer.OnSessionEnded(_session.RecordingId, DateTimeOffset.UtcNow);
         });
 
         client.UploadedTiming.Count.ShouldBe(3);

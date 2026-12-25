@@ -41,7 +41,7 @@ public sealed class LiveObserverTests
     {
         var ct = TestContext.Current.CancellationToken;
         var session = SessionInfoFactory.Create();
-        _observer.OnSessionStarted(session, ct);
+        _observer.OnSessionStarted(session);
 
         _observer.OnSample(FakeSample.Create(session.RecordingId, 0), ct);
         PublishedRates.ShouldBe([LiveRate.Fast, LiveRate.Medium, LiveRate.Slow], "a new session shows everything at once");
@@ -65,7 +65,7 @@ public sealed class LiveObserverTests
         var session = SessionInfoFactory.Create();
         var sample = FakeSample.Create(session.RecordingId);
 
-        _observer.OnSessionStarted(session, ct);
+        _observer.OnSessionStarted(session);
         _observer.OnSample(sample, ct);
 
         var frame = _outbox.PublishedCarFrames[0];
@@ -77,7 +77,7 @@ public sealed class LiveObserverTests
     [Fact]
     public async Task A_new_session_resets_the_projection()
     {
-        _observer.OnSessionStarted(SessionInfoFactory.Create(), TestContext.Current.CancellationToken);
+        _observer.OnSessionStarted(SessionInfoFactory.Create());
 
         _projection.Resets.ShouldBe(1);
     }

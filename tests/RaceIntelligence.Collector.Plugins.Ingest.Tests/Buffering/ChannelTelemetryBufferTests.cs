@@ -1,5 +1,6 @@
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging.Abstractions;
+using RaceIntelligence.Collector.Abstractions.Telemetry;
 using RaceIntelligence.Collector.Abstractions.Buffering;
 using RaceIntelligence.Collector.Plugins.Ingest.Buffering;
 using RaceIntelligence.Collector.Plugins.Ingest.Tests.Support;
@@ -111,7 +112,7 @@ public class ChannelTelemetryBufferTests
         }
 
         var start = SessionInfoFactory.Create();
-        observer.OnSessionStarted(start, ct);
+        observer.OnSessionStarted(start);
         for (int i = 0; i < 600; i++)
         {
             observer.OnSample(FakeSample.Create(start.RecordingId, i), ct);
@@ -121,11 +122,10 @@ public class ChannelTelemetryBufferTests
         logger.Entries[0].Message.ShouldContain(start.RecordingId.ToString());
         buffer.Metrics.TotalDropped.ShouldBe(601);
         while (buffer.TryRead(out _)) { }
-        observer.OnSample(FakeSample.Create(start.RecordingId, 600), ct);
+        var next = FakeSample.Create(start.RecordingId, 600);
+        observer.OnSample(next, ct);
         buffer.TryRead(out var registration).ShouldBeTrue();
         registration.Value.ShouldBeSameAs(start);
-        var next = FakeSample.Create(start.RecordingId, 601);
-        observer.OnSample(next, ct);
         buffer.TryRead(out var sample).ShouldBeTrue();
         sample.Value.ShouldBeSameAs(next);
     }
@@ -145,9 +145,9 @@ public class ChannelTelemetryBufferTests
         }
 
         var session = SessionInfoFactory.Create();
-        observer.OnSessionStarted(session, ct);
-        observer.OnLapCompleted(new LapInfo { RecordingId = session.RecordingId, LapNumber = 3 }, ct);
-        observer.OnSessionEnded(session.RecordingId, DateTimeOffset.UtcNow, ct);
+        observer.OnSessionStarted(session);
+        observer.OnLapCompleted(new LapInfo { RecordingId = session.RecordingId, LapNumber = 3 });
+        observer.OnSessionEnded(session.RecordingId, DateTimeOffset.UtcNow);
         logger.Entries.ShouldContain(e => e.Message.Contains("Dropped lap 3"));
         logger.Entries.ShouldContain(e => e.Message.Contains("ended before"));
         queueLog.Entries.ShouldHaveSingleItem().Message.ShouldContain(session.RecordingId.ToString());
@@ -162,7 +162,7 @@ public class ChannelTelemetryBufferTests
         }
 
         var next = SessionInfoFactory.Create();
-        observer.OnSessionStarted(next, ct);
+        observer.OnSessionStarted(next);
         observer.OnSample(FakeSample.Create(next.RecordingId), ct);
         queueLog.Entries.Count.ShouldBe(2);
         queueLog.Entries[1].Message.ShouldContain(next.RecordingId.ToString());
@@ -204,6 +204,29 @@ public class ChannelTelemetryBufferTests
         var metrics = buffer.Metrics;
         metrics.TotalWritten.ShouldBe(2);
         metrics.TotalDropped.ShouldBe(0);
+    }
+
+    /// <summary>The collector may be stopping, with a server that is away. Without its end a recording stays open for good.</summary>
+    [Fact]
+    public async Task Wait_mode_has_room_for_the_end_of_a_session_when_samples_fill_the_queue()
+    {
+        await using var buffer = CreateBuffer(capacity: 2, BoundedChannelFullMode.Wait);
+        var observer = new IngestObserver<FakeSample>(buffer, NullLogger<IngestObserver<FakeSample>>.Instance);
+        var session = SessionInfoFactory.Create();
+        observer.OnSessionStarted(session);
+        observer.OnSample(FakeSample.Create(session.RecordingId, 0), TestContext.Current.CancellationToken);
+        observer.OnSample(FakeSample.Create(session.RecordingId, 1), TestContext.Current.CancellationToken);
+
+        await Task.Run(() => observer.OnSessionEnded(session.RecordingId, DateTimeOffset.UtcNow), TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        var last = default(ArchiveItem<FakeSample>);
+        while (buffer.TryRead(out var item))
+        {
+            last = item;
+        }
+
+        last.Value.ShouldBeOfType<SessionEnded>().RecordingId.ShouldBe(session.RecordingId);
     }
 
     [Fact]
