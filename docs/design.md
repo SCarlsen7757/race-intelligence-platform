@@ -84,15 +84,18 @@ chart.
 - A screen is made of charts from a catalogue, and each race engineer decides where they go. Panes fill the
   window, with one thin line between them and no holes.
 - **Nothing moves by accident.** Without Edit there are no handles and no buttons on the charts.
-- **Every change is saved at once, and can be undone.** Cancel takes back everything
-  since Edit was pressed, except in a tab that another window has changed since. What cannot be saved is said out loud and stays in the
-  window.
+- **Every change is saved at once, and can be undone.** Cancel takes back everything since Edit was
+  pressed, except in a tab that another window has changed since. What cannot be saved is said out loud and stays
+  in the window.
 - **Many lines are one line and a background.** Where every car has a line, only the chosen driver's is white.
   The others are told apart by the name at their end, not by thirty colours.
 - **The pit board is read from across the room.** Its numbers grow with their pane, and a name and its number stay
   where they are whatever is below them.
 - **A chart fits its pane and not the window.** It says the least size it can be read in, and a line cannot be
   moved past that. When the window is too small for all of them, the panes scroll.
+- **Text gets smaller before anything scrolls.** With the class `fits`, a chart's text and rows follow its pane,
+  down to 11 px for small text and 12 px for the rest. Below that, what matters least is left out. Only a list of
+  cars, laps or events scrolls, and only down. On a phone the text keeps its size.
 - Charts along the lap have the same margins, so they line up when one is below the other.
 - Everything the mouse can do in Edit, the keyboard can do.
 - What charts share, such as the chosen driver, belongs to the session and not to a chart, so nothing is lost

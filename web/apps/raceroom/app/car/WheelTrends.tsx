@@ -105,7 +105,7 @@ export function WheelTrends({ chart }: { chart: WheelChart }) {
   }
 
   return (
-    <div className="car-chart">
+    <div className="car-chart fits">
       <h2>
         {chart.name} <small>{chart.unit}</small>
       </h2>

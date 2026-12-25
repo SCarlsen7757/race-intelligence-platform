@@ -70,7 +70,7 @@ export function Fuel() {
   const { expected, drawing } = fuel;
   const left = latest(now, 'fuelLeft');
   return (
-    <div className="car-chart">
+    <div className="car-chart fits">
       <h2>
         Fuel <small>L</small>
       </h2>
@@ -141,7 +141,7 @@ export function Engine() {
   }
 
   return (
-    <div className="car-chart">
+    <div className="car-chart fits">
       <h2>Engine</h2>
       <dl className="car-rows">
         {shown.map(({ channel, name, unit, digits = 0, drawing }) => {
@@ -208,7 +208,7 @@ function States({ name, states }: { name: string; states: readonly State[] }) {
   }
 
   return (
-    <div className="car-chart">
+    <div className="car-chart fits">
       <h2>{name}</h2>
       <dl className="car-states">
         {shown.map(({ channel, name, format, of }) => {

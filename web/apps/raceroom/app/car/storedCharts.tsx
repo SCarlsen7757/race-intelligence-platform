@@ -110,7 +110,7 @@ function LapSteps({ chart }: { chart: OfLap }) {
   const isInvalid = laps.some(({ lapNumber, isValid }) => lapNumber === chosen && !isValid);
 
   return (
-    <div className="car-chart">
+    <div className="car-chart fits">
       <h2>
         {chart.name} {chart.unit !== '' && <small>{chart.unit}</small>}
       </h2>
@@ -136,7 +136,7 @@ function CarStints() {
   }
 
   return (
-    <table className="car-stints">
+    <table className="car-stints fits">
       <thead>
         <tr>
           <th scope="col" rowSpan={2}>
@@ -293,7 +293,7 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     ...CAR,
     id: 'engine',
     name: 'Engine',
-    least: { width: 220, height: 190 },
+    least: { width: 220, height: 170 },
     about: 'Temperatures, pressures and energy over the laps. Only what was recorded.',
     Component: Engine,
   },
@@ -301,7 +301,7 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     ...CAR,
     id: 'condition',
     name: 'Condition',
-    least: { width: 200, height: 100 },
+    least: { width: 190, height: 100 },
     about:
       'How much was left of the engine, the gearbox, the aerodynamics and the suspension, and the incident points.',
     Component: Condition,
@@ -310,7 +310,7 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     ...CAR,
     id: 'settings',
     name: 'Settings',
-    least: { width: 200, height: 150 },
+    least: { width: 190, height: 130 },
     about: 'Driver aids, brake balance and engine settings, with what was changed last and when.',
     Component: Settings,
   },

@@ -322,7 +322,7 @@ describe('the layout of the live screen', () => {
 
     // The tab that comes with the dashboard has an order of its own there.
     await click('Race', 'link');
-    expect(screen.getByRole('table').className).toBe('timing');
+    expect(screen.getByRole('table').className).toMatch(/^timing /);
     await click('Driver');
     expect(screen.getByRole('listbox', { name: /After a stop|The field/ })).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();

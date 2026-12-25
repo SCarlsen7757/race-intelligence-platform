@@ -28,7 +28,7 @@ export function LapsDriven() {
   );
 
   return (
-    <div className="laps-driven">
+    <div className="laps-driven fits">
       <table>
         <thead>
           <tr>

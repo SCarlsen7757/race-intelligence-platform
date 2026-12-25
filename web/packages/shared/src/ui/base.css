@@ -79,8 +79,8 @@ body {
   border-top: 1px solid var(--grid);
 }
 
-/* What a drawing writes in, by `canvasFont`. */
-:where(canvas) {
+/* What a drawing writes in, by `canvasFont`, and what is said in passing. */
+:where(canvas, small) {
   font-size: var(--small);
 }
 

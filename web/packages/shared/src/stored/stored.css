@@ -1,5 +1,9 @@
 /* Stints */
 
+.stints {
+  --wide: 420;
+}
+
 .stints :is(th, td):not(:last-child) {
   text-align: left;
 }
@@ -65,6 +69,10 @@
 }
 
 /* Laps and sectors */
+
+.lap-sectors {
+  --wide: 460;
+}
 
 .lap-sectors :is(th, td):first-child,
 .lap-sectors .lap-sectors__note {

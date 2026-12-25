@@ -362,7 +362,9 @@ Every change gives a new tree. Only what differs from the ready-made tabs is sav
 - **Example:** `web/packages/shared/src/layout/pane.ts`
 
 ### One look, held by tests
-Colours and text sizes have names in `tokens.css`, and stylesheets and canvases use the names.
+Colours and text sizes have names in `tokens.css`, and stylesheets and canvases use the names. A chart whose text
+follows its pane has the class `fits` and says at which width it is full size (`--wide`), so that the names mean the
+size that fits.
 - **More:** [design.md](design.md)
 - **Checked by:** `web/look.test.ts`, `tokens.test.ts`
 

@@ -139,7 +139,7 @@ const CHARTS: readonly Chart<RaceSession>[] = [
     ...CAR,
     id: 'engine',
     name: 'Engine',
-    least: { width: 220, height: 190 },
+    least: { width: 220, height: 170 },
     about: 'Temperatures, pressures and energy over the laps. Only what the car reports.',
     Terms: () => (
       <Terms>
@@ -155,7 +155,7 @@ const CHARTS: readonly Chart<RaceSession>[] = [
     ...CAR,
     id: 'condition',
     name: 'Condition',
-    least: { width: 200, height: 150 },
+    least: { width: 190, height: 110 },
     about:
       'How much is left of the engine, the gearbox, the aerodynamics and the suspension, and the incident points.',
     Component: Condition,
@@ -164,7 +164,7 @@ const CHARTS: readonly Chart<RaceSession>[] = [
     ...CAR,
     id: 'settings',
     name: 'Settings',
-    least: { width: 200, height: 190 },
+    least: { width: 190, height: 130 },
     about: 'Driver aids, brake balance and engine settings, with what was changed last and when.',
     Component: Settings,
   },

@@ -12,18 +12,25 @@ const lengthOf = (children: ReactNode) =>
 export function Figure({
   name,
   children,
-  detail,
+  details = [],
 }: {
   name: string;
   children: ReactNode;
-  detail?: ReactNode;
+  /** One line each, the most important first. Where there is little room, the last ones go. */
+  details?: readonly ReactNode[] | undefined;
 }) {
   return (
     <div className="figure" style={{ '--length': lengthOf(children) } as CSSProperties}>
       <dt>{name}</dt>
       <dd>
         <b>{children}</b>
-        <small>{detail}</small>
+        <small>
+          {details
+            .filter((line) => line !== null && line !== false && line !== '')
+            .map((line, i) => (
+              <span key={i}>{line}</span>
+            ))}
+        </small>
       </dd>
     </div>
   );
