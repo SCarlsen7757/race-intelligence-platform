@@ -260,7 +260,7 @@ place:
 Driver / Sim Driver Id / Is computer
 Driver Name / First seen / Last seen
 
-Track / Layout / Length
+Track / Layout
 
 Car / Class / Manufacturer
 ```
@@ -287,7 +287,7 @@ an id ([0002](decisions/0002-cross-sim-translator.md), built).
 
 Everybody in a race is stored this way, not only who sends data
 ([0006](decisions/0006-everybody-has-an-id.md)). RaceRoom's id is in the database and in the live view. The read API
-gives out an id of its own.
+gives it of drivers who send data, and of everybody else an id of its own.
 
 Every car in a session has a driver. A computer driver is one too, marked with `is_computer`. The game gives it no id,
 so the connector makes one from its name and the number of its livery. A car that is neither is left out.
@@ -297,7 +297,7 @@ so the connector makes one from its name and the number of its livery. A car tha
 ### Sessions and recordings
 
 ```
-Session     track, type, first or second of its type, start, fuel usage rate, tyre wear rate
+Session     track, its length, type, first or second of its type, start, fuel usage rate, tyre wear rate
 Recording   the session, its car there, game version, uploader, start, end
 ```
 
@@ -308,6 +308,9 @@ session. The collector gives out the id of the recording, and only its uploader 
 Everybody who drives together ends up in one session. The ingest API finds out by itself, from when each car
 crossed the line (`SessionJoin`), and so also learns how far the clocks of the drivers' computers are apart. How
 that works and what it can't do is in [0005](decisions/0005-sessions-and-recordings.md).
+
+The **length** of the track is what the game said when the session was recorded, because an update of the game can
+change it. Sessions from before 25 December 2026 have the length that was stored first for their layout.
 
 **Fuel usage rate** and **tyre wear rate** are session rules, configured
 independently — a session can run 3x tyre wear with fuel consumption switched off
