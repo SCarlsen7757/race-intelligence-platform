@@ -163,7 +163,7 @@ public sealed class SessionJoinTests
 
         SessionJoin.ClockDifference(anna, namesake).ShouldBeNull();
         SessionJoin.FindSame(anna[0], [namesake[0]]).ShouldBeNull();
-        SessionJoin.Evidence(anna[0], [namesake[0]]).ShouldBe(0);
+        SessionJoin.Evidence(anna[0], [namesake[0]]).ShouldBe((false, 0));
     }
 
     [Fact]
@@ -211,6 +211,33 @@ public sealed class SessionJoinTests
 
         SessionJoin.FindSame(known, [Car("Anna", 0, laps: 0), known]).ShouldBe(known);
     }
+
+    /// <summary>One collector has not seen a lap of Anna yet, and a namesake crosses the line right behind her.</summary>
+    [Fact]
+    public void An_id_says_more_than_a_lap_that_ends_at_the_same_moment()
+    {
+        var anna = Known(Car("Anna", 0, laps: 1));
+        var withoutLaps = anna with { Laps = [] };
+        var namesake = Car("Anna", 0.5, laps: 1);
+
+        TimedCar[] incoming = [namesake, withoutLaps];
+        incoming.OrderByDescending(car => SessionJoin.Evidence(car, [anna])).First().ShouldBe(withoutLaps);
+        SessionJoin.FindSame(anna, [namesake, withoutLaps]).ShouldBe(withoutLaps);
+    }
+
+    /// <summary>The game can have the id a moment after the driver.</summary>
+    [Fact]
+    public void Somebody_who_has_begun_again_is_the_new_car_also_when_only_the_old_one_has_the_id()
+    {
+        var before = Known(Car("Anna", 0, laps: 1));
+        before = before with { Entry = before.Entry with { StartedAgain = true } };
+        var again = Car("Anna", 90, laps: 0);
+        again = again with { Entry = again.Entry with { EntryNumber = 1 } };
+
+        SessionJoin.FindSame(Known(Car("Anna", 93, laps: 0)), [before, again]).ShouldBe(again);
+    }
+
+    private static TimedCar Known(TimedCar car) => car with { Entry = car.Entry with { DriverId = AnnasId } };
 
     /// <summary>The first recording began in the second lap after that, so nothing is the same in the one before it.</summary>
     [Fact]
