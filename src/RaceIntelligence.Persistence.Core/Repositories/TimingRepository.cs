@@ -76,7 +76,7 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
             .ToDictionaryAsync(entry => entry.RecordedNumber, entry => entry.EntryNumber, ct)
             .ConfigureAwait(false);
         var stored = await StoredEntriesAsync(recording.SessionId, ct).ConfigureAwait(false);
-        entries = await WithDriversAsync(entries, numbers, stored, ct).ConfigureAwait(false);
+        entries = await WithDriversAsync(recording, entries, numbers, stored, ct).ConfigureAwait(false);
         var unknown = entries.Where(entry => !numbers.ContainsKey(entry.EntryNumber)).ToList();
         if (unknown.Count > 0)
         {
@@ -107,7 +107,7 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
 
     /// <summary>Says who drives each car, where that is not stored yet, and notes the names that are new.</summary>
     private async Task<IReadOnlyList<SessionEntry>> WithDriversAsync(
-        IReadOnlyList<SessionEntry> entries, Dictionary<int, int> numbers, Dictionary<int, SessionEntry> stored, CancellationToken ct)
+        Recording recording, IReadOnlyList<SessionEntry> entries, Dictionary<int, int> numbers, Dictionary<int, SessionEntry> stored, CancellationToken ct)
     {
         var drivers = await _drivers.PutAsync(
             [
@@ -115,7 +115,7 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
                     .Where(entry => !string.IsNullOrWhiteSpace(entry.SimDriverId)
                         && !(numbers.TryGetValue(entry.EntryNumber, out var number) && stored[number].DriverId is not null
                             && stored[number].DisplayName == entry.DisplayName))
-                    .Select(entry => new SeenDriver(entry.SimDriverId!, entry.DisplayName, entry.LastSeenAtUtc ?? DateTimeOffset.UtcNow)),
+                    .Select(entry => new SeenDriver(entry.SimDriverId!, entry.DisplayName, entry.LastSeenAtUtc ?? recording.StartedAt)),
             ],
             ct).ConfigureAwait(false);
         return [.. entries.Select(entry => entry with
@@ -404,6 +404,12 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
     public async Task<IReadOnlyList<TimedCar>> ListCarsAsync(Guid sessionId, CancellationToken ct = default)
     {
         var cars = await CarsAsync(sessionId, ct).ConfigureAwait(false);
+        if (cars.Any(car => car.RecordingIds.Count > 0 && car.Entry.DriverId is null))
+        {
+            var offline = await _drivers.FindOfflineAsync([sessionId], ct).ConfigureAwait(false);
+            cars = [.. cars.Select(car => offline.TryGetValue((sessionId, car.Entry.EntryNumber), out var driverId) ? car with { Entry = car.Entry with { DriverId = driverId } } : car)];
+        }
+
         var names = await _drivers.NamesOfAsync([.. cars.Select(car => car.Entry.DriverId).OfType<Guid>().Distinct()], ct).ConfigureAwait(false);
         return
         [

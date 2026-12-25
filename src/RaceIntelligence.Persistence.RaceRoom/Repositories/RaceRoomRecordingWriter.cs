@@ -35,7 +35,8 @@ public sealed class RaceRoomRecordingWriter(RaceRoomDbContext db) : IRecordingWr
         }
 
         return await _sessions.CreateAsync(
-            session,
+            // Everybody who can open the session can read this, so only what is known here is stored. An account id is not.
+            session with { Details = details is null ? null : RaceRoomDetails.ToJson(details) },
             schemaVersion,
             uploader,
             row =>

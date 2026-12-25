@@ -95,18 +95,54 @@ public sealed class DriverResolutionTests(PostgresFixture fixture)
         (await ReadAsync(guest)).ShouldSatisfyAllConditions(read => read.RecorderId.ShouldBeNull(), read => read.Recorder.ShouldBe("Eve"));
     }
 
-    [Fact]
-    public async Task Offline_it_is_nobody_when_two_who_use_one_key_have_the_name()
+    /// <summary>In whichever order they are uploaded.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task Offline_it_is_nobody_when_two_who_use_one_key_have_the_name(int offlineIs)
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
-        var (one, uploader) = (SampleFactory.Unique("one"), Guid.CreateVersion7());
-        await RecordAsync(Noon, "Dan", one, uploader);
-        await RecordAsync(Noon, "Dan", SampleFactory.Unique("two"), uploader);
+        var uploader = Guid.CreateVersion7();
+        List<string?> ids = [SampleFactory.Unique("one"), SampleFactory.Unique("two")];
+        ids.Insert(offlineIs, null);
+        List<Guid> recordings = [];
+        foreach (var id in ids)
+        {
+            recordings.Add(await RecordAsync(Noon, "Dan", id, uploader));
+        }
 
-        var offline = await RecordAsync(Noon, "Dan", simDriverId: null, uploader);
-        (await ReadAsync(offline)).RecorderId.ShouldBeNull();
-        await RecordAsync(Noon, "Dan", one, uploader);
-        (await ReadAsync(offline)).RecorderId.ShouldBeNull();
+        (await ReadAsync(recordings[offlineIs])).RecorderId.ShouldBeNull();
+    }
+
+    /// <summary>The name has to be one that this uploader has recorded.</summary>
+    [Fact]
+    public async Task Offline_it_is_not_somebody_who_only_had_the_name_elsewhere()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        var (anna, uploader) = (SampleFactory.Unique("anna"), Guid.CreateVersion7());
+        await RecordAsync(Noon, "Anna", anna, uploader);
+        await RecordAsync(Noon.AddDays(1), "Beth", anna, Guid.CreateVersion7());
+
+        (await ReadAsync(await RecordAsync(Noon.AddDays(2), "Beth", simDriverId: null, uploader))).RecorderId.ShouldBeNull();
+        (await ReadAsync(await RecordAsync(Noon.AddDays(2), "Anna ", simDriverId: null, uploader))).Recorder.ShouldBe("Beth", "she is called that now");
+    }
+
+    /// <summary>What the game says goes before what the name suggests, also when it says it later.</summary>
+    [Fact]
+    public async Task An_id_that_only_the_timing_has_is_that_of_the_recording()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        var (one, two, uploader) = (SampleFactory.Unique("one"), SampleFactory.Unique("two"), Guid.CreateVersion7());
+        var known = await RecordAsync(Noon, "Dan", one, uploader);
+        var recording = await RecordAsync(Noon.AddDays(1), "Dan", simDriverId: null, uploader);
+        (await ReadAsync(recording)).RecorderId.ShouldBe((await ReadAsync(known)).RecorderId.ShouldNotBeNull());
+
+        await TimeAsync(recording, Noon.AddDays(1), ("Dan", two));
+
+        var read = await ReadAsync(recording);
+        read.RecorderId.ShouldNotBeNull().ShouldNotBe((await ReadAsync(known)).RecorderId!.Value);
+        read.Ids.ShouldBe([read.RecorderId]);
     }
 
     [Fact]

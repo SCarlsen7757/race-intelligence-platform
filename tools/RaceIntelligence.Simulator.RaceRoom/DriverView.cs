@@ -152,8 +152,7 @@ internal sealed class DriverView
 
     private DriverStanding Standing(IReadOnlyList<RaceCar> order, RaceCar car, int place) => new()
     {
-        // The game doesn't have an account of everybody.
-        SimDriverId = car != _me && car.Slot % 10 == 9 ? null : AccountOf(car, _options.Server),
+        SimDriverId = AccountOf(car, _options.Server),
         SlotId = car.Slot,
         DisplayName = car.Name,
         CarNumber = car.Slot + 1,
@@ -195,5 +194,6 @@ internal sealed class DriverView
     }
 
     // Not a number, so it can never be somebody's real account.
-    private static string AccountOf(RaceCar car, int server) => server == 1 ? $"simulated-{car.Slot + 1}" : $"simulated-{server}-{car.Slot + 1}";
+    // The game doesn't have one of everybody.
+    private static string? AccountOf(RaceCar car, int server) => car.Slot % 10 == 9 ? null : server == 1 ? $"simulated-{car.Slot + 1}" : $"simulated-{server}-{car.Slot + 1}";
 }

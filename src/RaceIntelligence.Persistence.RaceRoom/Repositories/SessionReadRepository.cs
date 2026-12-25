@@ -70,7 +70,16 @@ public sealed class SessionReadRepository(RaceRoomDbContext db) : ISessionReader
                 entry => new { SessionId = EF.Property<Guid>(entry, TimingRepository.SessionId), entry.EntryNumber },
                 RecordingReadRepository.ToStored(db))
             .ToListAsync(ct).ConfigureAwait(false);
-        var names = await new DriverRepository(db).NamesOfAsync(
+        var drivers = new DriverRepository(db);
+        var offline = await drivers.FindOfflineAsync(
+            [.. recordings.Where(recording => recording.DriverId is null).Select(recording => recording.SessionId).Distinct()], ct).ConfigureAwait(false);
+        recordings =
+        [
+            .. recordings.Select(recording => offline.TryGetValue((recording.SessionId, recording.EntryNumber), out var driverId)
+                ? recording with { DriverId = driverId }
+                : recording),
+        ];
+        var names = await drivers.NamesOfAsync(
             [.. recordings.Select(recording => recording.DriverId).OfType<Guid>().Distinct()], ct).ConfigureAwait(false);
         var recordingsOf = recordings
             .Select(recording => recording.DriverId is { } driverId && names.TryGetValue(driverId, out var name)

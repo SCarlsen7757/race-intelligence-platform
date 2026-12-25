@@ -31,7 +31,7 @@ public sealed record SessionResponse(
 /// <param name="EntryNumber">Which car in the timing of the session is the driver's.</param>
 /// <param name="StartedAtUtc">When it began, by the clock of the driver's computer.</param>
 /// <param name="EndedAtUtc">When it ended, or <see langword="null"/> if it never recorded an end.</param>
-/// <param name="DriverId">The same in every session, whatever the driver is called. Null if the simulator gave no id. It is ours, and not that of the simulator.</param>
+/// <param name="DriverId">The same in every session, whatever the driver is called. Null if it is not known who it is. It is ours, and not that of the simulator.</param>
 /// <param name="DriverName">The driver's newest name.</param>
 /// <param name="CarName">Car name, if the car resolved.</param>
 /// <param name="Details">What this simulator reports about a session that others may not, as the collector sent it.</param>
