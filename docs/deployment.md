@@ -323,7 +323,7 @@ Worth knowing before a race rather than during one.
 | **Identity service down** | Collectors the server has seen since it started carry on. Others wait and keep their data, as when the ingest API is down. |
 | **Key revoked** | Uploading and the live view stop within a minute. What the collector still had queued for that session is dropped. |
 | **Live hub down** | Reconnects with 1s to 30s backoff, logging "Archiving is unaffected." |
-| **Buffer full** | Keeps polling. At 20,000 queued items it drops incoming samples and slow channel updates, counts failed writes and logs warnings. It reserves 64 more slots for session and lap events. |
+| **Buffer full** | Keeps polling. At 20,000 queued items it no longer stores new samples and the timing of the other cars, counts what is lost and logs warnings. The live view goes on. It reserves 64 more slots for session and lap events. |
 | **The collector itself crashes** | It prints a stack trace and exits. There is no supervision and no auto-restart, deliberately: a wedged process retrying during a race is worse than a stopped one you debug afterwards. |
 
 **It cannot steal focus from the game.** It is a console worker with no UI framework of any kind — no

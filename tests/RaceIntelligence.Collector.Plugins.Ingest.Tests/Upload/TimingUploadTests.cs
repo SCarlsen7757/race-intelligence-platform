@@ -24,8 +24,7 @@ public sealed class TimingUploadTests
         Drivers = [.. names.Select(name => new DriverStanding { DisplayName = name, SimDriverId = name })],
     };
 
-    private async Task RunAsync(
-        RecordingIngestClient client, Func<IngestObserver<FakeSample>, CancellationToken, Task> drive)
+    private async Task RunAsync(RecordingIngestClient client, Action<IngestObserver<FakeSample>> drive)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(20));
@@ -37,7 +36,7 @@ public sealed class TimingUploadTests
         using var service = new TelemetryUploadService<FakeSample>(buffer, client, Options.Create(new IngestOptions()),
             clock, NullLogger<TelemetryUploadService<FakeSample>>.Instance);
         observer.OnSessionStarted(_session);
-        await drive(observer, ct);
+        drive(observer);
         buffer.Complete();
         await service.StartAsync(ct);
         while (!service.ExecuteTask!.IsCompleted)
@@ -55,7 +54,7 @@ public sealed class TimingUploadTests
     {
         var client = new RecordingIngestClient(_log);
 
-        await RunAsync(client, async (observer, ct) =>
+        await RunAsync(client, observer =>
         {
             observer.OnStandings(Standings(1, "Anna", "Bo"));
             observer.OnSample(FakeSample.Create(_session.RecordingId, 1));
@@ -84,7 +83,7 @@ public sealed class TimingUploadTests
             FailTimingWith = new HttpRequestException("Refused", null, status),
         };
 
-        await RunAsync(client, async (observer, ct) =>
+        await RunAsync(client, observer =>
         {
             for (var lap = 1; lap <= 6; lap++)
             {
@@ -112,7 +111,7 @@ public sealed class TimingUploadTests
             FailTimingTimes = 2,
         };
 
-        await RunAsync(client, async (observer, ct) =>
+        await RunAsync(client, observer =>
         {
             for (var lap = 1; lap <= laps; lap++)
             {
@@ -133,14 +132,12 @@ public sealed class TimingUploadTests
     {
         var client = new RecordingIngestClient(_log);
 
-        await RunAsync(client, (observer, ct) =>
+        await RunAsync(client, observer =>
         {
             for (var i = 0; i < 130; i++)
             {
                 observer.OnStandings(Standings(i, "Anna"));
             }
-
-            return Task.CompletedTask;
         });
 
         client.UploadedTiming.Select(batch => batch.Snapshots.Count).ShouldAllBe(count => count <= 60);
