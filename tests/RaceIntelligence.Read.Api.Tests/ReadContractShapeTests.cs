@@ -62,7 +62,7 @@ public sealed class ReadContractShapeTests
     public void The_dashboards_channels_are_the_manifests()
     {
         DashboardTypes.In("apps/raceroom/app/telemetry/channels.gen.ts").FieldsOf("RaceRoomSample")
-            .ShouldBe(RaceRoomChannels.All.Select(channel => channel.Name));
+            .ShouldBe(RaceRoomChannels.All.Select(channel => channel.Name + "?"), "a car may not report a channel");
     }
 
     /// <summary>

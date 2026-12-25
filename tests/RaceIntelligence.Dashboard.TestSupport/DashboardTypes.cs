@@ -29,7 +29,7 @@ public sealed partial class DashboardTypes
         return new(File.ReadAllText(Path.Combine(folder.FullName, "web", pathInWeb)).ReplaceLineEndings("\n"));
     }
 
-    /// <summary>The names of the fields of an interface.</summary>
+    /// <summary>The names of the fields of an interface, with a <c>?</c> after one that may be left out.</summary>
     public IReadOnlyList<string> FieldsOf(string name) => [.. Field.Matches(BodyOf(name)).Select(match => match.Groups[1].Value)];
 
     /// <summary>What an interface has as its <c>type</c>, by which messages are told apart.</summary>
@@ -39,12 +39,14 @@ public sealed partial class DashboardTypes
     public IReadOnlyList<string> ValuesOf(string name) =>
         [.. Value.Matches(Between($"export type {name} =", ";")).Select(match => match.Groups[1].Value)];
 
-    /// <summary>The names that a C# type has in JSON, of all its properties.</summary>
+    /// <summary>
+    /// The names that a C# type has in JSON, with a <c>?</c> after one that can be null, as those are left out.
+    /// </summary>
     public static IReadOnlyList<string> FieldsInJson(Type type, JsonSerializerOptions options)
     {
         options = new(options);
         options.MakeReadOnly(populateMissingResolver: true);
-        return [.. options.GetTypeInfo(type).Properties.Select(property => property.Name)];
+        return [.. options.GetTypeInfo(type).Properties.Select(property => property.Name + (property.IsGetNullable ? "?" : ""))];
     }
 
     private string BodyOf(string name) => Between($"export interface {name} {{", "\n}");
@@ -57,7 +59,7 @@ public sealed partial class DashboardTypes
             : Text[(from + start.Length)..Text.IndexOf(end, from, StringComparison.Ordinal)];
     }
 
-    [GeneratedRegex(@"^\s{2}(?:readonly )?(\w+)\??:", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^\s{2}(?:readonly )?(\w+\??):", RegexOptions.Multiline)]
     private static partial Regex Field { get; }
 
     [GeneratedRegex(@"^\s{2}type: '(\w+)';", RegexOptions.Multiline)]
