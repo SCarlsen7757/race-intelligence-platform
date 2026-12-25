@@ -131,6 +131,114 @@ public sealed class SessionJoinTests
         SessionJoin.ClockDifference(few, few).ShouldBeNull();
     }
 
+    private static readonly Guid AnnasId = Guid.CreateVersion7();
+    private static readonly Guid BosId = Guid.CreateVersion7();
+
+    /// <summary>The same cars, with the ids of some drivers, and other names or cars for some.</summary>
+    private static List<TimedCar> With(IEnumerable<TimedCar> cars, params (string Name, Guid? Id, string NowNamed, string Car)[] drivers) =>
+    [
+        .. cars.Select(car => drivers.SingleOrDefault(driver => driver.Name == car.Entry.DisplayName) is { Name: not null } driver
+            ? car with { Entry = car.Entry with { DriverId = driver.Id, DisplayName = driver.NowNamed, SimCarId = driver.Car } }
+            : car),
+    ];
+
+    /// <summary>One of the two only knows the new name.</summary>
+    [Fact]
+    public void Somebody_with_another_name_is_the_same_by_their_id()
+    {
+        var anna = With(SeenBy("Anna", 2), ("Anna", AnnasId, "Annika", "car"), ("Bo", BosId, "Bo", "car"));
+        var bo = With(SeenBy("Bo"), ("Anna", AnnasId, "Anna", "car"), ("Bo", BosId, "Bob", "car"));
+
+        Seconds(SessionJoin.ClockDifference(anna, bo)).ShouldBe(2);
+        SessionJoin.FindSame(bo[0], With(SeenBy("Anna"), ("Anna", AnnasId, "Annika", "car"))).ShouldNotBeNull().Entry.DisplayName.ShouldBe("Annika");
+        SessionJoin.ClockDifference(With(anna, ("Annika", null, "Annika", "car")), bo).ShouldBeNull("without the id it is only another name");
+    }
+
+    /// <summary>Of a session that was recorded by namesakes of both, everything else is the same.</summary>
+    [Fact]
+    public void Somebody_with_another_id_is_somebody_else_whatever_their_name_is()
+    {
+        var anna = With(SeenBy("Anna"), ("Anna", AnnasId, "Anna", "car"));
+        var namesake = With(SeenBy("Bo"), ("Anna", Guid.CreateVersion7(), "Anna", "car"));
+
+        SessionJoin.ClockDifference(anna, namesake).ShouldBeNull();
+        SessionJoin.FindSame(anna[0], [namesake[0]]).ShouldBeNull();
+        SessionJoin.Evidence(anna[0], [namesake[0]]).ShouldBe((false, 0));
+    }
+
+    [Fact]
+    public void One_driver_in_two_cars_is_two_cars()
+    {
+        var first = With(SeenBy("Anna"), ("Anna", AnnasId, "Anna", "car"));
+        var second = With(SeenBy("Bo"), ("Anna", AnnasId, "Anna", "another car"));
+
+        SessionJoin.FindSame(first[0], [second[0]]).ShouldBeNull();
+        SessionJoin.ClockDifference(first, second).ShouldBeNull();
+    }
+
+    /// <summary>If the game only tells who you are yourself, the others are found by their names.</summary>
+    [Fact]
+    public void Each_can_know_only_their_own_id() =>
+        Seconds(SessionJoin.ClockDifference(
+            With(SeenBy("Anna", 2), ("Anna", AnnasId, "Anna", "car")),
+            With(SeenBy("Bo"), ("Bo", BosId, "Bo", "car")))).ShouldBe(2);
+
+    /// <summary>The two with one name prove something when both sides know which of them is which, and nothing when one doesn't.</summary>
+    [Fact]
+    public void Two_with_one_name_are_told_apart_by_their_ids()
+    {
+        TimedCar[] Seen(bool byAnna, Guid? firstId, Guid? secondId)
+        {
+            var first = Car("Twin", 11, laps: 1);
+            var second = Car("Twin", 11.4, laps: 1);
+            return
+            [
+                Car("Anna", 0, laps: 1, records: byAnna), Car("Bo", 3, laps: 0, records: !byAnna),
+                first with { Entry = first.Entry with { DriverId = firstId } }, second with { Entry = second.Entry with { DriverId = secondId } },
+            ];
+        }
+
+        SessionJoin.ClockDifference(Seen(true, AnnasId, BosId), Seen(false, AnnasId, BosId)).ShouldNotBeNull();
+        SessionJoin.ClockDifference(Seen(true, AnnasId, BosId), Seen(false, null, null)).ShouldBeNull();
+        SessionJoin.ClockDifference(Seen(true, AnnasId, null), Seen(false, AnnasId, null)).ShouldBeNull("the one without an id could be either");
+    }
+
+    [Fact]
+    public void Of_two_who_can_be_the_same_it_is_the_one_with_the_id()
+    {
+        var known = Car("Anna", 0, laps: 0);
+        known = known with { Entry = known.Entry with { EntryNumber = 5, DriverId = AnnasId } };
+
+        SessionJoin.FindSame(known, [Car("Anna", 0, laps: 0), known]).ShouldBe(known);
+    }
+
+    /// <summary>One collector has not seen a lap of Anna yet, and a namesake crosses the line right behind her.</summary>
+    [Fact]
+    public void An_id_says_more_than_a_lap_that_ends_at_the_same_moment()
+    {
+        var anna = Known(Car("Anna", 0, laps: 1));
+        var withoutLaps = anna with { Laps = [] };
+        var namesake = Car("Anna", 0.5, laps: 1);
+
+        TimedCar[] incoming = [namesake, withoutLaps];
+        incoming.OrderByDescending(car => SessionJoin.Evidence(car, [anna])).First().ShouldBe(withoutLaps);
+        SessionJoin.FindSame(anna, [namesake, withoutLaps]).ShouldBe(withoutLaps);
+    }
+
+    /// <summary>The game can have the id a moment after the driver.</summary>
+    [Fact]
+    public void Somebody_who_has_begun_again_is_the_new_car_also_when_only_the_old_one_has_the_id()
+    {
+        var before = Known(Car("Anna", 0, laps: 1));
+        before = before with { Entry = before.Entry with { StartedAgain = true } };
+        var again = Car("Anna", 90, laps: 0);
+        again = again with { Entry = again.Entry with { EntryNumber = 1 } };
+
+        SessionJoin.FindSame(Known(Car("Anna", 93, laps: 0)), [before, again]).ShouldBe(again);
+    }
+
+    private static TimedCar Known(TimedCar car) => car with { Entry = car.Entry with { DriverId = AnnasId } };
+
     /// <summary>The first recording began in the second lap after that, so nothing is the same in the one before it.</summary>
     [Fact]
     public void The_one_with_laps_that_agree_chooses_first()

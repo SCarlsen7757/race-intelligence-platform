@@ -33,20 +33,12 @@ public static class SessionJoin
             return null;
         }
 
-        var others = Crossings(other);
         var shared = 0;
         // Of a session that was started again, each lap is at least a whole lap later.
         var most = MostClockDifference;
         List<double> differences = [];
-        foreach (var laps in Crossings(one))
+        foreach (var (lap, same) in SharedLaps(one, other))
         {
-            // Two cars that look the same prove nothing, because it is not known which of them is which.
-            if (laps.Count() != 1 || others[laps.Key].Count() != 1)
-            {
-                continue;
-            }
-
-            var (lap, same) = (laps.Single(), others[laps.Key].Single());
             shared++;
             most = Math.Min(most, Math.Min(lap.LapTimeMs ?? float.MaxValue, same.LapTimeMs ?? float.MaxValue) / 2000);
             differences.Add((lap.CrossedAtUtc - same.CrossedAtUtc)!.Value.TotalSeconds);
@@ -73,30 +65,64 @@ public static class SessionJoin
             : null;
     }
 
-    private static ILookup<((string, int?, string?) Car, int LapNumber), TimedLap> Crossings(IReadOnlyList<TimedCar> cars) => cars
-        .SelectMany(car => car.Laps.Where(lap => lap.CrossedAtUtc is not null), (car, lap) => (Car: KeyOf(car.Entry), Lap: lap))
-        .ToLookup(lap => (lap.Car, lap.Lap.LapNumber), lap => lap.Lap);
+    /// <summary>
+    /// The laps that both have of a car. Not when another car with that lap could be meant as well, because it is not known
+    /// then which of them is which.
+    /// </summary>
+    private static IEnumerable<(TimedLap Lap, TimedLap Same)> SharedLaps(IReadOnlyList<TimedCar> one, IReadOnlyList<TimedCar> other)
+    {
+        // The cars first. There are far fewer of them than laps.
+        var theirs = other.Select(car => (car.Entry, Laps: Crossings(car))).ToList();
+        var pairs = one
+            .Select(car => (car.Entry, Laps: Crossings(car)))
+            .SelectMany(_ => theirs, (mine, their) => (Mine: mine, Theirs: their))
+            .Where(pair => CanBeSame(pair.Mine.Entry, pair.Theirs.Entry))
+            .ToList();
+        var ofMine = pairs.ToLookup(pair => pair.Mine.Laps, pair => pair.Theirs.Laps);
+        var ofTheirs = pairs.ToLookup(pair => pair.Theirs.Laps, pair => pair.Mine.Laps);
+        foreach (var (mine, their) in pairs)
+        {
+            foreach (var (number, lap) in mine.Laps)
+            {
+                if (their.Laps.TryGetValue(number, out var same)
+                    && ofMine[mine.Laps].Count(laps => laps.ContainsKey(number)) == 1
+                    && ofTheirs[their.Laps].Count(laps => laps.ContainsKey(number)) == 1)
+                {
+                    yield return (lap, same);
+                }
+            }
+        }
+
+        static Dictionary<int, TimedLap> Crossings(TimedCar car) =>
+            car.Laps.Where(lap => lap.CrossedAtUtc is not null).ToDictionary(lap => lap.LapNumber);
+    }
 
     /// <summary>Which car of a session this is, or null when it is none of them.</summary>
     /// <param name="car">In the clock of the session, as the others are.</param>
     /// <param name="cars">Those that it can still be.</param>
     public static TimedCar? FindSame(TimedCar car, IEnumerable<TimedCar> cars) => cars
-        .Where(other => KeyOf(other.Entry) == KeyOf(car.Entry))
-        .Select(other => (Car: other, Agree: Agreeing(car, other)))
-        .Where(match => match.Agree is not null)
-        .OrderByDescending(match => match.Agree)
+        .Select(other => (Car: other, Fit: Fit(car, other)))
+        .Where(match => match.Fit is not null)
+        .OrderByDescending(match => match.Fit)
         // Of a driver who has begun again, whoever came later only saw the second one.
         .ThenBy(match => match.Car.Entry.StartedAgain != car.Entry.StartedAgain)
         .ThenBy(match => match.Car.Entry.EntryNumber)
         .FirstOrDefault().Car;
 
     /// <summary>
-    /// How many laps say that it is one of these cars. Whoever has the most chooses first, or somebody of whom little is
+    /// How sure it is that it is one of these cars. Whoever is the most sure chooses first, or somebody of whom little is
     /// known could take their place.
     /// </summary>
-    public static int Evidence(TimedCar car, IEnumerable<TimedCar> cars) => cars
-        .Where(other => KeyOf(other.Entry) == KeyOf(car.Entry))
-        .Max(other => Agreeing(car, other)) ?? 0;
+    public static (bool SameDriver, int Laps) Evidence(TimedCar car, IEnumerable<TimedCar> cars) => cars.Max(other => Fit(car, other)) ?? default;
+
+    /// <summary>
+    /// How well two cars fit, or null when they can't be the same. An id says more than laps, as a namesake can cross the line
+    /// just behind. But without laps, the id does not say whether it is the car from before the driver began again.
+    /// </summary>
+    private static (bool SameDriver, int Laps)? Fit(TimedCar one, TimedCar other) =>
+        CanBeSame(one.Entry, other.Entry) && Agreeing(one, other) is { } laps
+            ? (one.Entry.DriverId is { } driver && driver == other.Entry.DriverId && (laps > 0 || one.Entry.StartedAgain == other.Entry.StartedAgain), laps)
+            : null;
 
     /// <summary>What two collectors know of the same car, in the same clock.</summary>
     public static SessionEntry Merge(SessionEntry stored, SessionEntry other)
@@ -130,12 +156,13 @@ public static class SessionJoin
     /// <summary>Nobody can be in two sessions at once, so two drivers who see each other are in the same one, or were.</summary>
     private static bool SeeEachOther(IReadOnlyList<TimedCar> one, IReadOnlyList<TimedCar> other)
     {
-        var (seenByOne, seenByOther) = (Keys(one), Keys(other));
-        var (mine, theirs) = (Keys(one.Where(car => car.RecordingIds.Count > 0)), Keys(other.Where(car => car.RecordingIds.Count > 0)));
-        return mine.Any(me => seenByOther.Contains(me) && theirs.Any(them => them != me && seenByOne.Contains(them)));
+        var (seenByOne, seenByOther) = (Seen(one), Seen(other));
+        var (mine, theirs) = (Seen(one.Where(car => car.RecordingIds.Count > 0)), Seen(other.Where(car => car.RecordingIds.Count > 0)));
+        return mine.Any(me => seenByOther.Exists(car => CanBeSame(me, car))
+            && theirs.Exists(them => !CanBeSame(them, me) && seenByOne.Exists(car => CanBeSame(them, car))));
 
-        static HashSet<(string, int?, string?)> Keys(IEnumerable<TimedCar> cars) =>
-            [.. cars.Where(car => car.Entry.LastSeenAtUtc is not null).Select(car => KeyOf(car.Entry))];
+        static List<SessionEntry> Seen(IEnumerable<TimedCar> cars) =>
+            [.. cars.Select(car => car.Entry).Where(entry => entry.LastSeenAtUtc is not null)];
     }
 
     /// <summary>How many laps ended at the same moment. Null when it can't be the same car.</summary>
@@ -163,6 +190,12 @@ public static class SessionJoin
         return last.CompletedLaps + behind < before.CompletedLaps ? null : 0;
     }
 
-    private static (string Name, int? CarNumber, string? Car) KeyOf(SessionEntry entry) =>
-        (entry.DisplayName.Trim(), entry.CarNumber, entry.SimCarId);
+    /// <summary>
+    /// Whether two collectors can mean the same car. An id says more than a name, as two people can have the same name and one
+    /// can change it. Each collector may know other ids, so without both of them the names have to do.
+    /// </summary>
+    private static bool CanBeSame(SessionEntry one, SessionEntry other) => one.SimCarId == other.SimCarId
+        && (one.DriverId is { } driver && other.DriverId is { } otherDriver
+            ? driver == otherDriver
+            : one.CarNumber == other.CarNumber && one.DisplayName.Trim() == other.DisplayName.Trim());
 }
