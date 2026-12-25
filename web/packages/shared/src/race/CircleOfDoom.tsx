@@ -1,7 +1,8 @@
-import { useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { ClassShape, classColour } from './ClassMark';
 import {
   labelAt,
+  nearest,
   PIT_LABELS,
   pointAt,
   spreadLabels,
@@ -97,22 +98,15 @@ function StopLoss({ typed, type, measured }: PlannedStop) {
 
 const placeOf = (car: RaceCar) => pointAt(car.share!, car.inPit ? PITS : TRACK);
 
-/** The one that was pressed. Marks lie over each other, and the one on top is not always the nearest. */
-function carAt(event: MouseEvent<SVGElement>, cars: readonly RaceCar[]): RaceCar | null {
+/** Where on the drawing somebody pressed. */
+function pointOf(event: MouseEvent<SVGElement>): Point | null {
   const matrix = event.currentTarget.ownerSVGElement?.getScreenCTM?.();
   if (matrix == null) {
     return null;
   }
 
   const { x, y } = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
-  const far = (car: RaceCar) => {
-    const [u, v] = placeOf(car);
-    return Math.hypot(x - u, y - v);
-  };
-  return cars.reduce<RaceCar | null>(
-    (near, car) => (near === null || far(car) < far(near) ? car : near),
-    null,
-  );
+  return [x, y];
 }
 
 const NEXT: Readonly<Record<string, 1 | -1>> = {
@@ -170,6 +164,20 @@ function Circle() {
     placed.find((car) => car.row.driverKey === focused) ??
     placed.find((car) => car === driver) ??
     placed[0];
+  const drawing = useRef<SVGSVGElement>(null);
+  const gone = focused !== null && !placed.some((car) => car.row.driverKey === focused);
+  useEffect(() => {
+    // The car that had the keyboard has left, and the page would start from the top again.
+    if (gone && document.activeElement === document.body) {
+      drawing.current?.querySelector<SVGGElement>('[data-car][tabindex="0"]')?.focus();
+    }
+  }, [gone]);
+
+  // Marks lie over each other, and the one on top is not always the one that was meant.
+  const pick = (car: RaceCar) => (event: MouseEvent<SVGElement>) => {
+    const at = pointOf(event);
+    select((at === null ? car : placed[nearest(at, placed.map(placeOf))]!).row.driverKey);
+  };
   const press = (car: RaceCar) => (event: KeyboardEvent<SVGGElement>) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
@@ -211,10 +219,11 @@ function Circle() {
 
   return (
     <svg
+      ref={drawing}
       className="doom__circle"
       data-small={small}
       viewBox="-236 -218 472 436"
-      role="listbox"
+      role={placed.length === 0 ? 'img' : 'listbox'}
       aria-label={[
         rejoin === null ? 'The field round the lap' : `After a stop: position ${rejoin.position}`,
         ...texts.map(({ text }) => text),
@@ -271,11 +280,7 @@ function Circle() {
         const isDriver = car === driver;
         const [x, y] = placeOf(car);
         return (
-          <g
-            key={car.row.driverKey}
-            className="doom__mark"
-            onClick={(event) => select((carAt(event, placed) ?? car).row.driverKey)}
-          >
+          <g key={car.row.driverKey} className="doom__mark" onClick={pick(car)}>
             <circle className="doom__reach" cx={x} cy={y} r={REACH} />
             {isDriver && <circle className="doom__halo" cx={x} cy={y} r={15} />}
             <ClassShape index={classOf(car)} x={x} y={y} size={isDriver ? 9 : 6} />

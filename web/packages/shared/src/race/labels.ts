@@ -44,6 +44,12 @@ export function labelAt(share: number, ring: LabelRing): Point {
   return [x * radius, y * radius];
 }
 
+/** The place nearest to a point. Of those equally near it is the last one, which is drawn on top. */
+export function nearest(at: Point, places: readonly Point[]): number {
+  const far = places.map(([x, y]) => Math.hypot(at[0] - x, at[1] - y));
+  return far.lastIndexOf(Math.min(...far));
+}
+
 /** How far apart two labels have to be at a place, as a share of the circle. */
 function needed(share: number, ring: LabelRing): number {
   const [x, y] = pointAt(share, 1);

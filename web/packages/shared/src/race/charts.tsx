@@ -439,8 +439,8 @@ function CircleTerms() {
         choose that driver, or go round them with the arrow keys and press Enter.
       </Term>
       <Term name="Filled, or only a border">
-        A driver with a filled label sends telemetry. White is the chosen one. The colour is the
-        class.
+        A driver with a filled label sends telemetry. The colour is the class. The chosen one is
+        always white.
       </Term>
       <Term name="Inside the circle">Cars in the pits. Bold sends telemetry.</Term>
       <Term name="Dashed label, white mark">

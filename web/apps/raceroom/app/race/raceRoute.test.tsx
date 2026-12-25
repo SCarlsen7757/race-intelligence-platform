@@ -305,6 +305,23 @@ describe('the Race screen', () => {
     expect(document.activeElement).toBe(seen[3]);
   });
 
+  it('has a circle that keeps the keyboard when the car that has it leaves', async () => {
+    await open();
+    await race(250);
+    const car = (name: string) => screen.queryByRole('option', { name: new RegExp(`^${name},`) });
+    act(() => car('Dan Drum')!.focus());
+    await race(250.1, (row) =>
+      row.driverKey === 'Dan Drum' ? { ...row, trackPositionFraction: null } : row,
+    );
+    expect(car('Dan Drum')).toBeNull();
+    expect(document.activeElement).toBe(car('Ada Ash'));
+
+    // Nobody to choose is only a picture.
+    await race(250.2, (row) => ({ ...row, trackPositionFraction: null }));
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(screen.getByRole('img', { name: 'The field round the lap' })).toBeDefined();
+  });
+
   it('shows the lap in progress against the best, once there is a best', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     await open();
