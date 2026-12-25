@@ -617,7 +617,7 @@
   }
 }
 
-@container (width < 420px) {
+@container (width < 480px) {
   .figures {
     /* Never narrower than the number, as two lap times need more than two thirds. */
     grid-template-columns: repeat(3, 1fr);
@@ -632,7 +632,9 @@
     width: 0;
     min-width: 100%;
   }
+}
 
+@container (width < 420px) {
   .timing :is(th, td) {
     padding: 0 5px;
   }
