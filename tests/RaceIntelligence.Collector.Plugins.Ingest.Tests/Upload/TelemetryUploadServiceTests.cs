@@ -1,5 +1,4 @@
 using System.Net;
-using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -18,7 +17,7 @@ namespace RaceIntelligence.Collector.Plugins.Ingest.Tests.Upload;
 public class TelemetryUploadServiceTests
 {
     private static ChannelTelemetryBuffer<FakeSample> CreateBuffer() =>
-        new(capacity: 1_000, BoundedChannelFullMode.Wait, NullLogger<ChannelTelemetryBuffer<FakeSample>>.Instance);
+        new(capacity: 1_000, NullLogger<ChannelTelemetryBuffer<FakeSample>>.Instance);
 
     [Fact]
     public async Task A_batch_under_size_flushes_once_MaxBatchAge_elapses_on_the_fake_clock()
@@ -305,10 +304,10 @@ public class TelemetryUploadServiceTests
         var observer = new IngestObserver<FakeSample>(buffer, NullLogger<IngestObserver<FakeSample>>.Instance);
         var id = Guid.NewGuid();
         observer.OnSessionStarted(SessionInfoFactory.Create(id));
-        observer.OnSample(FakeSample.Create(id, 1), ct);
-        observer.OnSample(FakeSample.Create(id, 2), ct);
+        observer.OnSample(FakeSample.Create(id, 1));
+        observer.OnSample(FakeSample.Create(id, 2));
         observer.OnLapCompleted(new LapInfo { RecordingId = id, LapNumber = 1 });
-        observer.OnSample(FakeSample.Create(id, 3), ct);
+        observer.OnSample(FakeSample.Create(id, 3));
         observer.OnSessionEnded(id, clock.GetUtcNow());
         buffer.Complete();
 
@@ -358,8 +357,8 @@ public class TelemetryUploadServiceTests
         using var service = new TelemetryUploadService<FakeSample>(buffer, client,
             Options.Create(new IngestOptions { MaxBatchSize = 1 }), clock, logger);
         var id = Guid.NewGuid();
-        buffer.TryWrite(FakeSample.Create(id, 1), ct);
-        buffer.TryWrite(FakeSample.Create(id, 2), ct);
+        buffer.TryWrite(FakeSample.Create(id, 1));
+        buffer.TryWrite(FakeSample.Create(id, 2));
         buffer.Complete();
         await service.StartAsync(ct);
         await AdvanceUntilAsync(clock, TimeSpan.FromSeconds(30), () => service.ExecuteTask!.IsCompleted, ct);
@@ -396,7 +395,7 @@ public class TelemetryUploadServiceTests
         {
             var id = session.RecordingId;
             observer.OnSessionStarted(session);
-            observer.OnSample(FakeSample.Create(id), ct);
+            observer.OnSample(FakeSample.Create(id));
             if (session != healthy)
             {
                 observer.OnLapCompleted(new LapInfo { RecordingId = id, LapNumber = 1 });
@@ -426,8 +425,8 @@ public class TelemetryUploadServiceTests
         using var service = new TelemetryUploadService<FakeSample>(buffer, client, Options.Create(new IngestOptions()),
             new FakeTimeProvider(), logger);
         var id = Guid.NewGuid();
-        buffer.TryWrite(new LapInfo { RecordingId = id, LapNumber = 1 }, ct);
-        buffer.TryWrite(FakeSample.Create(id, 2), ct);
+        buffer.TryWrite(new LapInfo { RecordingId = id, LapNumber = 1 });
+        buffer.TryWrite(FakeSample.Create(id, 2));
         await service.StartAsync(ct);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(5));
@@ -462,7 +461,7 @@ public class TelemetryUploadServiceTests
         var id = Guid.NewGuid();
         for (int i = 0; i < 500; i++)
         {
-            buffer.TryWrite(FakeSample.Create(id, i), ct);
+            buffer.TryWrite(FakeSample.Create(id, i));
         }
 
         await service.StartAsync(ct);
@@ -500,7 +499,7 @@ public class TelemetryUploadServiceTests
         var session = SessionInfoFactory.Create();
         var id = session.RecordingId;
         observer.OnSessionStarted(session);
-        observer.OnSample(FakeSample.Create(id, 1), ct);
+        observer.OnSample(FakeSample.Create(id, 1));
         observer.OnLapCompleted(new LapInfo { RecordingId = id, LapNumber = 1 });
         observer.OnSessionEnded(id, clock.GetUtcNow());
         buffer.Complete();
@@ -532,8 +531,8 @@ public class TelemetryUploadServiceTests
             TimeProvider.System, NullLogger<TelemetryUploadService<FakeSample>>.Instance);
         foreach (var session in new[] { bad, good })
         {
-            buffer.TryWrite(session, ct);
-            buffer.TryWrite(FakeSample.Create(session.RecordingId, 0), ct);
+            buffer.TryWrite(session);
+            buffer.TryWrite(FakeSample.Create(session.RecordingId, 0));
         }
 
         await service.StartAsync(ct);
@@ -571,7 +570,7 @@ public class TelemetryUploadServiceTests
         await entered.Task.WaitAsync(ct);
         foreach (var session in new[] { first, second })
         {
-            observer.OnSample(FakeSample.Create(session.RecordingId, 1), ct);
+            observer.OnSample(FakeSample.Create(session.RecordingId, 1));
             observer.OnSessionEnded(session.RecordingId, DateTimeOffset.UtcNow);
             if (session == first)
             {

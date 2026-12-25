@@ -1,5 +1,4 @@
 using System.Net;
-using System.Threading.Channels;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -25,20 +24,19 @@ public sealed class TimingUploadTests
         Drivers = [.. names.Select(name => new DriverStanding { DisplayName = name, SimDriverId = name })],
     };
 
-    private async Task RunAsync(
-        RecordingIngestClient client, Func<IngestObserver<FakeSample>, CancellationToken, Task> drive)
+    private async Task RunAsync(RecordingIngestClient client, Action<IngestObserver<FakeSample>> drive)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(20));
         var ct = timeout.Token;
         var clock = new FakeTimeProvider();
         await using var buffer = new ChannelTelemetryBuffer<FakeSample>(
-            1_000, BoundedChannelFullMode.DropWrite, NullLogger<ChannelTelemetryBuffer<FakeSample>>.Instance);
+            1_000, NullLogger<ChannelTelemetryBuffer<FakeSample>>.Instance);
         var observer = new IngestObserver<FakeSample>(buffer, NullLogger<IngestObserver<FakeSample>>.Instance);
         using var service = new TelemetryUploadService<FakeSample>(buffer, client, Options.Create(new IngestOptions()),
             clock, NullLogger<TelemetryUploadService<FakeSample>>.Instance);
         observer.OnSessionStarted(_session);
-        await drive(observer, ct);
+        drive(observer);
         buffer.Complete();
         await service.StartAsync(ct);
         while (!service.ExecuteTask!.IsCompleted)
@@ -56,14 +54,14 @@ public sealed class TimingUploadTests
     {
         var client = new RecordingIngestClient(_log);
 
-        await RunAsync(client, async (observer, ct) =>
+        await RunAsync(client, observer =>
         {
-            observer.OnStandings(Standings(1, "Anna", "Bo"), ct);
-            observer.OnSample(FakeSample.Create(_session.RecordingId, 1), ct);
-            observer.OnStandings(Standings(2, "Anna", "Carl"), ct);
-            observer.OnStandings(Standings(2.1, "Anna"), ct);
+            observer.OnStandings(Standings(1, "Anna", "Bo"));
+            observer.OnSample(FakeSample.Create(_session.RecordingId, 1));
+            observer.OnStandings(Standings(2, "Anna", "Carl"));
+            observer.OnStandings(Standings(2.1, "Anna"));
             observer.OnSessionEnded(_session.RecordingId, DateTimeOffset.UtcNow);
-            observer.OnStandings(Standings(3, "Anna"), ct);
+            observer.OnStandings(Standings(3, "Anna"));
         });
 
         var id = _session.RecordingId;
@@ -85,12 +83,12 @@ public sealed class TimingUploadTests
             FailTimingWith = new HttpRequestException("Refused", null, status),
         };
 
-        await RunAsync(client, async (observer, ct) =>
+        await RunAsync(client, observer =>
         {
             for (var lap = 1; lap <= 6; lap++)
             {
-                observer.OnSample(FakeSample.Create(_session.RecordingId, lap), ct);
-                observer.OnStandings(Standings(lap, "Anna"), ct);
+                observer.OnSample(FakeSample.Create(_session.RecordingId, lap));
+                observer.OnStandings(Standings(lap, "Anna"));
                 observer.OnLapCompleted(new LapInfo { RecordingId = _session.RecordingId, LapNumber = lap });
             }
         });
@@ -113,12 +111,12 @@ public sealed class TimingUploadTests
             FailTimingTimes = 2,
         };
 
-        await RunAsync(client, async (observer, ct) =>
+        await RunAsync(client, observer =>
         {
             for (var lap = 1; lap <= laps; lap++)
             {
-                observer.OnSample(FakeSample.Create(_session.RecordingId, lap), ct);
-                observer.OnStandings(Standings(lap, "Anna"), ct);
+                observer.OnSample(FakeSample.Create(_session.RecordingId, lap));
+                observer.OnStandings(Standings(lap, "Anna"));
                 observer.OnLapCompleted(new LapInfo { RecordingId = _session.RecordingId, LapNumber = lap });
             }
 
@@ -134,14 +132,12 @@ public sealed class TimingUploadTests
     {
         var client = new RecordingIngestClient(_log);
 
-        await RunAsync(client, (observer, ct) =>
+        await RunAsync(client, observer =>
         {
             for (var i = 0; i < 130; i++)
             {
-                observer.OnStandings(Standings(i, "Anna"), ct);
+                observer.OnStandings(Standings(i, "Anna"));
             }
-
-            return Task.CompletedTask;
         });
 
         client.UploadedTiming.Select(batch => batch.Snapshots.Count).ShouldAllBe(count => count <= 60);

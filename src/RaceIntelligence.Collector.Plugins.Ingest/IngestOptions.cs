@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using System.Threading.Channels;
 using Microsoft.Extensions.Options;
 using RaceIntelligence.Collector.Abstractions;
 
@@ -37,18 +36,11 @@ public sealed class IngestOptions
     public string ApiKey { get; init; } = string.Empty;
 
     /// <summary>
-    /// Maximum number of queued items before sample backpressure or dropping applies.
-    /// DropWrite reserves extra space for session and lap events.
+    /// Maximum number of queued items. When it is reached, new samples are dropped and counted, and the game is
+    /// still read. Session and lap events have extra space.
     /// </summary>
     [Range(1, int.MaxValue)]
     public int BufferCapacity { get; init; } = 20_000;
-
-    /// <summary>
-    /// How the buffer behaves once <see cref="BufferCapacity"/> is reached. See
-    /// <see cref="Buffering.ChannelTelemetryBuffer{TSample}"/> for the <see cref="BoundedChannelFullMode.Wait"/>
-    /// vs. <see cref="BoundedChannelFullMode.DropWrite"/> trade-off. Default: <see cref="BoundedChannelFullMode.DropWrite"/>.
-    /// </summary>
-    public BoundedChannelFullMode BufferFullMode { get; init; } = BoundedChannelFullMode.DropWrite;
 
     /// <summary>
     /// Maximum number of samples in a single upload batch, regardless of age.

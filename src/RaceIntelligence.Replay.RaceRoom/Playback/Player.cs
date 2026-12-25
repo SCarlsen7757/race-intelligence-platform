@@ -101,7 +101,7 @@ internal sealed class Player
         {
             if (sender.Recording.TakeReading(sessionClock) is { } reading)
             {
-                sender.Observer.OnSample(reading, ct);
+                sender.Observer.OnSample(reading);
             }
         }
 
@@ -112,7 +112,7 @@ internal sealed class Player
         if (now >= _nextStandings || ended || joined || _wasPaused != paused)
         {
             _nextStandings = now + (paused ? PausedInterval : _standingsInterval);
-            SendStandings(position, ct);
+            SendStandings(position);
         }
 
         _wasPaused = paused;
@@ -169,7 +169,7 @@ internal sealed class Player
     }
 
     /// <summary>Everybody sends the same, so that the timing goes on when one of them leaves.</summary>
-    private void SendStandings(DateTimeOffset position, CancellationToken ct)
+    private void SendStandings(DateTimeOffset position)
     {
         var present = _senders.Where(sender => sender.Present).ToList();
         var driving = present.Where(sender => sender.DoneAt is null).Select(sender => sender.Recording);
@@ -186,7 +186,7 @@ internal sealed class Player
         foreach (var sender in present)
         {
             sender.Observer.OnStandings(
-                standings with { RecordingId = sender.Recording.Session.RecordingId, SimulationTime = seconds }, ct);
+                standings with { RecordingId = sender.Recording.Session.RecordingId, SimulationTime = seconds });
         }
     }
 }

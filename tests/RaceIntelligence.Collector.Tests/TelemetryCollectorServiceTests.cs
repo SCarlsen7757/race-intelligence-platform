@@ -129,29 +129,6 @@ public class TelemetryCollectorServiceTests
     }
 
     [Fact]
-    public async Task Shutdown_completes_promptly_when_an_observer_is_parked_applying_backpressure()
-    {
-        // An archive that is set to wait for room parks the loop's thread when the server is away. Stopping
-        // must release it, or it would take the host's whole ShutdownTimeout.
-        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cts.CancelAfter(Timeout);
-
-        var session = SessionInfoFactory.Create();
-        var source = new ScriptedTelemetrySource(
-        [
-            new TelemetrySampleReceived<FakeSample> { Sample = FakeSample.Create(session.RecordingId, 0), OccurredAtUtc = DateTimeOffset.UtcNow },
-        ]);
-
-        var blocking = new RecordingObserver("blocking") { BlockInOnSample = true };
-        var service = CreateService(source, blocking);
-
-        await service.StartAsync(cts.Token);
-        await WaitForAsync(() => blocking.Calls.Contains("sample:0"), cts.Token);
-
-        await service.StopAsync(cts.Token).WaitAsync(TimeSpan.FromSeconds(10), cts.Token);
-    }
-
-    [Fact]
     public async Task Connection_state_changes_are_logged_rather_than_dispatched()
     {
         // Connection state is the collector's own business. Forwarding it would make every plugin

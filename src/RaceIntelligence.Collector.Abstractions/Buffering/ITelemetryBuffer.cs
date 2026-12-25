@@ -29,7 +29,7 @@ public sealed record SessionTiming(
 /// <remarks>
 /// <para>
 /// <b>Known gap:</b> the shipping implementation is in-memory only. Buffered samples are lost on
-/// a process crash. DropWrite discards new samples during an outage longer than
+/// a process crash. New samples are dropped during an outage longer than
 /// the buffer can absorb. Short outages are covered; longer ones are not.
 /// </para>
 /// <para>
@@ -42,21 +42,11 @@ public interface ITelemetryBuffer<TSample> : IAsyncDisposable
     where TSample : class, ITelemetrySample
 {
     /// <summary>
-    /// Attempts to enqueue an item. Returns <see langword="false"/> if the item was dropped, in
+    /// Enqueues an item, and never waits for room. Returns <see langword="false"/> if the item was dropped, in
     /// which case <see cref="BufferMetrics.TotalDropped"/> is incremented.
     /// </summary>
     /// <param name="item">The archive item to enqueue.</param>
-    /// <param name="cancellationToken">Unparks an implementation that is applying backpressure.</param>
-    /// <remarks>
-    /// Whether this blocks is the implementation's choice, and both answers are legitimate: an
-    /// implementation that drops on a full buffer returns immediately, while one that applies real
-    /// backpressure has no other way to do so from a synchronous method and will block the calling
-    /// thread until space frees, the buffer completes, or <paramref name="cancellationToken"/> is
-    /// cancelled. Callers on a loop that must stay responsive to shutdown are therefore expected to
-    /// pass their stopping token — without it, a blocking implementation cannot be unparked by
-    /// anything other than <see cref="Complete"/>.
-    /// </remarks>
-    bool TryWrite(ArchiveItem<TSample> item, CancellationToken cancellationToken = default);
+    bool TryWrite(ArchiveItem<TSample> item);
 
     /// <summary>
     /// Waits until an item is available to read, the buffer completes, or

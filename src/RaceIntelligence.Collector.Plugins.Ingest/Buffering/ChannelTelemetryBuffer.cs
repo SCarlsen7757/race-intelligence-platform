@@ -17,32 +17,29 @@ public sealed class ChannelTelemetryBuffer<TSample> : ITelemetryBuffer<TSample>
     /// <summary>Has no limit of its own. <see cref="TakePlace"/> keeps it.</summary>
     private readonly Channel<ArchiveItem<TSample>> _channel;
     private readonly ILogger<ChannelTelemetryBuffer<TSample>> _logger;
-    private readonly BoundedChannelFullMode _fullMode;
 
     private readonly SemaphoreSlim _samplePlaces;
     private readonly SemaphoreSlim _boundaryPlaces = new(BoundaryPlaces);
-    private readonly CancellationTokenSource _completed = new();
     private long _totalWritten;
     private long _totalRead;
     private long _totalDropped;
     private Guid? _blockedRegistration;
 
-    public ChannelTelemetryBuffer(int capacity, BoundedChannelFullMode fullMode, ILogger<ChannelTelemetryBuffer<TSample>> logger)
+    public ChannelTelemetryBuffer(int capacity, ILogger<ChannelTelemetryBuffer<TSample>> logger)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
         ArgumentNullException.ThrowIfNull(logger);
 
         _samplePlaces = new SemaphoreSlim(capacity);
-        _fullMode = fullMode;
         _logger = logger;
         _channel = Channel.CreateUnbounded<ArchiveItem<TSample>>(new UnboundedChannelOptions { SingleWriter = true });
     }
 
-    public bool TryWrite(ArchiveItem<TSample> item, CancellationToken cancellationToken = default)
+    public bool TryWrite(ArchiveItem<TSample> item)
     {
         ArgumentNullException.ThrowIfNull(item.Value);
 
-        if (TakePlace(item, cancellationToken) && _channel.Writer.TryWrite(item))
+        if (TakePlace(item) && _channel.Writer.TryWrite(item))
         {
             if (item is SessionInfo)
             {
@@ -85,31 +82,7 @@ public sealed class ChannelTelemetryBuffer<TSample> : ITelemetryBuffer<TSample>
         _ => _samplePlaces,
     };
 
-    /// <summary>Only a sample waits, and only in <see cref="BoundedChannelFullMode.Wait"/>.</summary>
-    private bool TakePlace(ArchiveItem<TSample> item, CancellationToken cancellationToken)
-    {
-        var places = PlacesFor(item);
-        if (places is null || places.Wait(0, CancellationToken.None))
-        {
-            return true;
-        }
-
-        if (places != _samplePlaces || _fullMode != BoundedChannelFullMode.Wait)
-        {
-            return false;
-        }
-
-        using var released = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _completed.Token);
-        try
-        {
-            places.Wait(released.Token);
-            return true;
-        }
-        catch (OperationCanceledException)
-        {
-            return false;
-        }
-    }
+    private bool TakePlace(ArchiveItem<TSample> item) => PlacesFor(item)?.Wait(0) ?? true;
 
     public ValueTask<bool> WaitToReadAsync(CancellationToken cancellationToken = default) =>
         _channel.Reader.WaitToReadAsync(cancellationToken);
@@ -127,11 +100,7 @@ public sealed class ChannelTelemetryBuffer<TSample> : ITelemetryBuffer<TSample>
         return true;
     }
 
-    public void Complete()
-    {
-        _channel.Writer.TryComplete();
-        _completed.Cancel();
-    }
+    public void Complete() => _channel.Writer.TryComplete();
 
     public BufferMetrics Metrics => new(
         Interlocked.Read(ref _totalWritten),

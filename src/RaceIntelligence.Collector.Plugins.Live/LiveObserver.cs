@@ -76,7 +76,7 @@ public sealed class LiveObserver<TSample>(
     /// Decimated here rather than at the far end, because the far end is across a network: a
     /// consumer thinning the stream after it arrives has already paid for every byte it discards.
     /// </remarks>
-    public void OnSample(TSample sample, CancellationToken cancellationToken)
+    public void OnSample(TSample sample)
     {
         Publish(sample, LiveRate.Fast);
 
@@ -98,7 +98,7 @@ public sealed class LiveObserver<TSample>(
     }
 
     /// <inheritdoc />
-    public void OnStandings(SessionStandings standings, CancellationToken cancellationToken)
+    public void OnStandings(SessionStandings standings)
     {
         ArgumentNullException.ThrowIfNull(standings);
 

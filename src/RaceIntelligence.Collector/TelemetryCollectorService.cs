@@ -57,7 +57,7 @@ public sealed class TelemetryCollectorService<TSample>(
             {
                 try
                 {
-                    HandleEvent(telemetryEvent, stoppingToken);
+                    HandleEvent(telemetryEvent);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -85,7 +85,7 @@ public sealed class TelemetryCollectorService<TSample>(
         HandleSessionEnded(new SessionEnded { RecordingId = recordingId, OccurredAtUtc = _lastSeenAtUtc });
     }
 
-    private void HandleEvent(TelemetryEvent<TSample> telemetryEvent, CancellationToken cancellationToken)
+    private void HandleEvent(TelemetryEvent<TSample> telemetryEvent)
     {
         switch (telemetryEvent)
         {
@@ -93,10 +93,10 @@ public sealed class TelemetryCollectorService<TSample>(
                 HandleSessionStarted(started);
                 break;
             case TelemetrySampleReceived<TSample> received:
-                HandleSample(received, cancellationToken);
+                HandleSample(received);
                 break;
             case StandingsUpdated updated:
-                Notify(_standingsObservers, observer => observer.OnStandings(updated.Standings, cancellationToken), nameof(IStandingsObserver.OnStandings));
+                Notify(_standingsObservers, observer => observer.OnStandings(updated.Standings), nameof(IStandingsObserver.OnStandings));
                 break;
             case LapCompleted completed:
                 Notify(_sessionObservers, observer => observer.OnLapCompleted(completed.Lap), nameof(ISessionObserver.OnLapCompleted));
@@ -136,7 +136,7 @@ public sealed class TelemetryCollectorService<TSample>(
         Notify(_sessionObservers, observer => observer.OnSessionEnded(ended.RecordingId, ended.OccurredAtUtc), nameof(ISessionObserver.OnSessionEnded));
     }
 
-    private void HandleSample(TelemetrySampleReceived<TSample> received, CancellationToken cancellationToken)
+    private void HandleSample(TelemetrySampleReceived<TSample> received)
     {
         var sample = received.Sample;
         _lastSeenAtUtc = received.OccurredAtUtc;
@@ -148,7 +148,7 @@ public sealed class TelemetryCollectorService<TSample>(
                 sample.RecordingId, currentRecordingId);
         }
 
-        Notify(_sampleObservers, observer => observer.OnSample(sample, cancellationToken), nameof(ISampleObserver<>.OnSample));
+        Notify(_sampleObservers, observer => observer.OnSample(sample), nameof(ISampleObserver<>.OnSample));
     }
 
     private void Notify<TObserver>(TObserver[] observers, Action<TObserver> call, string operation)

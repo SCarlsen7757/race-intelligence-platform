@@ -36,7 +36,7 @@ public sealed class IngestPlugin<TSample> : ITelemetryPlugin
         {
             var options = sp.GetRequiredService<IOptions<IngestOptions>>().Value;
             var logger = sp.GetRequiredService<ILogger<ChannelTelemetryBuffer<TSample>>>();
-            return new ChannelTelemetryBuffer<TSample>(options.BufferCapacity, options.BufferFullMode, logger);
+            return new ChannelTelemetryBuffer<TSample>(options.BufferCapacity, logger);
         });
 
         // BaseUrl may be a concrete address (standalone deployment) or a service-discovery name such
