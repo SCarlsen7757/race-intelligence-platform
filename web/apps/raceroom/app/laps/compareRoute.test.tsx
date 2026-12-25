@@ -23,6 +23,7 @@ interface FakeSession {
   sampled: readonly number[];
   layoutId?: string;
   driverId?: string;
+  simDriverId?: string;
   driverName?: string;
   startedAtUtc?: string;
   /** What its samples have besides the usual. */
@@ -38,6 +39,7 @@ const summary = (
     laps,
     layoutId = 'layout',
     driverId = 'ayrton',
+    simDriverId = '4242',
     driverName = 'Ayrton',
     startedAtUtc = '2026-08-24T18:15:00Z',
   }: FakeSession,
@@ -55,6 +57,7 @@ const summary = (
       entryNumber: 0,
       startedAtUtc: '2026-08-24T18:16:30Z',
       driverId,
+      simDriverId,
       driverName,
       driverMismatch: false,
       lapCount: laps.length,
@@ -610,7 +613,7 @@ describe('exporting laps', () => {
       [HERE]: SESSION,
       [THERE]: {
         ...SESSION,
-        driverId: 'driver-2',
+        simDriverId: '5151',
         driverName: 'Nelson',
         startedAtUtc: '2026-08-23T18:15:00Z',
       },
@@ -634,13 +637,13 @@ describe('exporting laps', () => {
       'Gear',
     ]);
     // When the session began, and not this driver's recording of it.
-    expect(lines[1]!.slice(0, 5)).toEqual(['2026-08-24T18:15:00Z', 'Ayrton', 'ayrton', '3', '0']);
+    expect(lines[1]!.slice(0, 5)).toEqual(['2026-08-24T18:15:00Z', 'Ayrton', '4242', '3', '0']);
     expect(lines[1]!.slice(6)).toEqual(['180', '0', '100', '0', '4']);
     // The clock of the samples, and not the slower one of the positions.
     expect(lines.slice(1, 4).map((line) => line[4])).toEqual(['0', '0.02', '0.04']);
     expect([...new Set(lines.slice(1, -1).map((line) => line.slice(0, 4).join(' ')))]).toEqual([
-      '2026-08-24T18:15:00Z Ayrton ayrton 3',
-      '2026-08-23T18:15:00Z Nelson driver-2 2',
+      '2026-08-24T18:15:00Z Ayrton 4242 3',
+      '2026-08-23T18:15:00Z Nelson 5151 2',
     ]);
     // 50 samples a second.
     expect(lines.filter((line) => line[3] === '2')).toHaveLength(2000);

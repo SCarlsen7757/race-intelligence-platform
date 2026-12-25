@@ -36,6 +36,8 @@ export interface StoredRecording {
   readonly endedAtUtc?: string;
   /** The same in every session, whatever the driver is called. */
   readonly driverId: string;
+  /** The simulator's id of the driver, such as that of a RaceRoom account. */
+  readonly simDriverId: string;
   /** The driver's newest name. */
   readonly driverName: string;
   readonly carName?: string;

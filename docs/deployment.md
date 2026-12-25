@@ -94,8 +94,9 @@ For each driver:
 3. If you like, link their RaceRoom account. Sessions driven with another account are then marked.
 
 Their sessions also store the name, RaceRoom id, car and timing of everyone else in the race, also of people who don't
-use this. The id is how somebody is recognised after they change their name. It is in the database and in the live view,
-but not on the pages of stored sessions. Tell the people you race with, if they would want to know.
+use this. The id is how somebody is recognised after they change their name. It is in the database and in the live view.
+On stored sessions only the id of the drivers who send data is given, and it is in the laps they export. Tell the
+people you race with, if they would want to know.
 
 If you forget the password, this prints a new one:
 

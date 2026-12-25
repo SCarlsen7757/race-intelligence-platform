@@ -72,7 +72,11 @@ public sealed class SessionReadRepository(RaceRoomDbContext db) : ISessionReader
             .ToListAsync(ct).ConfigureAwait(false);
         var drivers = await new DriverRepository(db).DescribeAsync([.. recordings.Select(recording => recording.DriverId).Distinct()], ct).ConfigureAwait(false);
         var recordingsOf = recordings
-            .Select(recording => recording with { DriverName = drivers[recording.DriverId].Name })
+            .Select(recording =>
+            {
+                var driver = drivers[recording.DriverId];
+                return recording with { SimDriverId = driver.SimDriverId, DriverName = driver.Name };
+            })
             .ToLookup(recording => recording.SessionId);
 
         return [.. sessions.Select(session => session with { Recordings = [.. recordingsOf[session.SessionId]] })];

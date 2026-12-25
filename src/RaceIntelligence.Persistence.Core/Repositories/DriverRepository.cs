@@ -12,9 +12,10 @@ public sealed record SeenDriver(string SimDriverId, string Name, DateTimeOffset 
 /// <summary>What a driver we know was called, and when.</summary>
 public sealed record SeenName(Guid DriverId, string Name, DateTimeOffset At);
 
+/// <param name="SimDriverId">See <see cref="Driver.SimDriverId"/>.</param>
 /// <param name="Name">The newest.</param>
 /// <param name="IsComputer">See <see cref="Driver.IsComputer"/>.</param>
-public sealed record KnownDriver(string Name, bool IsComputer);
+public sealed record KnownDriver(string SimDriverId, string Name, bool IsComputer);
 
 /// <summary>Knows drivers by the simulator's id, and notes the names that they have had.</summary>
 /// <remarks>
@@ -67,11 +68,12 @@ public sealed class DriverRepository(TelemetryDbContext db)
         ? []
         : (await db.Drivers.AsNoTracking()
             .Where(driver => driverIds.Contains(driver.Id))
-            .Select(driver => new { driver.Id, driver.IsComputer, Names = db.DriverNames.Where(name => name.DriverId == driver.Id).ToList() })
+            .Select(driver => new { driver.Id, driver.SimDriverId, driver.IsComputer, Names = db.DriverNames.Where(name => name.DriverId == driver.Id).ToList() })
             .ToListAsync(ct).ConfigureAwait(false))
             .ToDictionary(
                 driver => driver.Id,
                 driver => new KnownDriver(
+                    driver.SimDriverId,
                     driver.Names.OrderByDescending(name => name.LastSeenAt).ThenByDescending(name => name.FirstSeenAt).ThenBy(name => name.Name, StringComparer.Ordinal).FirstOrDefault()?.Name ?? Unnamed,
                     driver.IsComputer));
 

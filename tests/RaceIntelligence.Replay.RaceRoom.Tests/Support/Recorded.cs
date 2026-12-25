@@ -86,6 +86,7 @@ internal static class Recorded
         ClockAhead = TimeSpan.FromSeconds(clockAhead),
         StartedAtUtc = Start,
         DriverId = DriverOf(entry),
+        SimDriverId = $"account-{entry}",
         DriverName = $"Driver {entry}",
         LapCount = 0,
         HasTelemetry = false,

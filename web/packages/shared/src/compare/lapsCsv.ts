@@ -16,8 +16,8 @@ export interface CsvLap {
   /** Laps with the same number are told apart by the session and the driver. */
   readonly sessionStart: string;
   readonly driver: string;
-  /** Names change, and two drivers can have the same one. */
-  readonly driverId: string;
+  /** The simulator's, because names change and two drivers can have the same one. */
+  readonly simDriverId: string;
   readonly samples: StoredLapSamples;
 }
 
@@ -70,10 +70,10 @@ const DIGITS = 7;
 const written = (value: number | undefined): string =>
   value === undefined || !Number.isFinite(value) ? '' : String(Number(value.toPrecision(DIGITS)));
 
-/** Somebody chose the name. A spreadsheet would run one that begins like a formula. */
-const nameOnly = (name: string) => (/^[=+\-@\t\r]/.test(name) ? `'${name}` : name);
-
 const quoted = (text: string) => (/[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text);
+
+/** What somebody else chose, such as a name. A spreadsheet would run one that begins like a formula. */
+const textOnly = (text: string) => quoted(/^[=+\-@\t\r]/.test(text) ? `'${text}` : text);
 
 /** One line for every sample as it was recorded, one lap after the other. */
 export function lapsCsv(
@@ -108,7 +108,7 @@ export function lapsCsv(
     }),
   ];
 
-  const lines = read.flatMap(({ sessionStart, driver, driverId, samples, found, reading }) => {
+  const lines = read.flatMap(({ sessionStart, driver, simDriverId, samples, found, reading }) => {
     const { fraction, time: positionTime, recorded: { time = positionTime } = {} } = reading;
     const isInside = insideOf({ fraction }, null);
     const every = Array.from({ length: samples.sampleCount }, (_, at) => at);
@@ -124,13 +124,14 @@ export function lapsCsv(
     }
     const inLap = every.slice(first, last + 1);
     const start = time[inLap[0] ?? 0] ?? Number.NaN;
-    const name = quoted(nameOnly(driver));
+    const name = textOnly(driver);
+    const id = textOnly(simDriverId);
 
     return inLap.map((at) =>
       [
         sessionStart,
         name,
-        driverId,
+        id,
         samples.lapNumber,
         written(time[at]! - start),
         written(placeValue(track, fraction[at]! * track.end)),

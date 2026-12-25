@@ -30,6 +30,9 @@ public sealed record StoredRecording
     /// <summary>Ours, and the same in every session.</summary>
     public required Guid DriverId { get; init; }
 
+    /// <summary>The simulator's id of the driver, such as that of a RaceRoom account.</summary>
+    public required string SimDriverId { get; init; }
+
     /// <summary>The driver's newest name, which can be from a later session.</summary>
     public required string DriverName { get; init; }
 

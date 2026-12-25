@@ -22,6 +22,7 @@ const recording = (recordingId: string, entryNumber: number, driverName: string)
     recordingId,
     entryNumber,
     driverId: `id of ${driverName}`,
+    simDriverId: `account of ${driverName}`,
     driverName,
     startedAtUtc: '2026-08-24T18:15:00Z',
     carName: `Car of ${driverName}`,
