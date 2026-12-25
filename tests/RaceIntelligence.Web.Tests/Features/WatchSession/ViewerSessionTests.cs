@@ -1,4 +1,5 @@
 using System.Net.WebSockets;
+using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
 using RaceIntelligence.Web.Shared;
 using RaceIntelligence.Web.Shared.Rooms;
@@ -13,23 +14,48 @@ namespace RaceIntelligence.Web.Tests.Features.WatchSession;
 /// </summary>
 public sealed class ViewerSessionTests
 {
-    /// <summary>
-    /// Runs a viewer session against a scripted socket, ending it once the expected traffic has
-    /// arrived.
-    /// </summary>
-    private static async Task<IReadOnlyList<LiveViewMessage>> RunAsync(
+    /// <summary>Runs a viewer session against a scripted socket until this kind of message has come.</summary>
+    private static Task<List<LiveViewMessage>> RunUntilAsync<TMessage>(LiveHubFixture hub, FakeLiveSocket socket) =>
+        RunUntilAsync(hub, socket, messages => messages.OfType<TMessage>().Any());
+
+    private static async Task<List<LiveViewMessage>> RunUntilAsync(
         LiveHubFixture hub,
         FakeLiveSocket socket,
-        int expectedMessages)
+        Func<IReadOnlyList<LiveViewMessage>, bool> isEnough)
     {
         var running = hub.CreateViewerSession().RunAsync(socket, TestContext.Current.CancellationToken);
+        var messages = await socket.CollectUntilAllAsync(isEnough);
+        return await EndAsync(socket, running, messages);
+    }
 
-        await socket.WaitForSendsAsync(expectedMessages);
+    /// <summary>
+    /// Starts a viewer that watches the room and has given its commands, and returns when the hub has carried them
+    /// all out: they are handled in order, and the lap history that is asked for last is answered at once.
+    /// </summary>
+    private static async Task<(FakeLiveSocket Socket, Task Running, List<LiveViewMessage> Messages)> StartAsync(
+        LiveHubFixture hub, LiveRoom room, params LiveViewCommand[] commands)
+    {
+        var socket = new FakeLiveSocket();
+        socket.PushCommand(new WatchRoomCommand(room.RoomId));
+        foreach (var command in commands)
+        {
+            socket.PushCommand(command);
+        }
+
+        socket.PushCommand(new SubscribeLapHistoryCommand("2"));
+        var running = hub.CreateViewerSession().RunAsync(socket, TestContext.Current.CancellationToken);
+        return (socket, running, await socket.CollectUntilAsync(message => message is LapHistoryMessage));
+    }
+
+    private static async Task<List<LiveViewMessage>> EndAsync(FakeLiveSocket socket, Task running, List<LiveViewMessage> messages)
+    {
         socket.PushClose();
         await running;
-
-        return socket.DrainViewMessages();
+        return [.. messages, .. socket.DrainViewMessages()];
     }
+
+    private static bool HasFramesOf(IEnumerable<LiveViewMessage> messages, params IEnumerable<string> drivers) =>
+        drivers.All(driver => messages.OfType<CarFrameMessage>().Any(frame => frame.DriverKey == driver));
 
     /// <summary>
     /// Sent before any command: the room list is the dashboard's landing view, and a viewer that had
@@ -41,7 +67,7 @@ public sealed class ViewerSessionTests
         var hub = new LiveHubFixture();
         hub.AnnounceRoom(LiveDtoFactory.Identity(), track: "Spa");
 
-        var messages = await RunAsync(hub, new FakeLiveSocket(), expectedMessages: 1);
+        var messages = await RunUntilAsync<RoomListMessage>(hub, new FakeLiveSocket());
 
         messages[0].ShouldBeOfType<RoomListMessage>()
             .Rooms.ShouldHaveSingleItem().TrackName.ShouldBe("Spa");
@@ -63,8 +89,7 @@ public sealed class ViewerSessionTests
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand(room.RoomId));
 
-        // Room list, session state, tower.
-        var messages = await RunAsync(hub, socket, expectedMessages: 3);
+        var messages = await RunUntilAsync<TowerSnapshotMessage>(hub, socket);
 
         messages.OfType<TowerSnapshotMessage>().ShouldHaveSingleItem().Drivers.Count.ShouldBe(6);
     }
@@ -89,7 +114,7 @@ public sealed class ViewerSessionTests
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand(room.RoomId));
 
-        var messages = await RunAsync(hub, socket, expectedMessages: 3);
+        var messages = await RunUntilAsync<TowerSnapshotMessage>(hub, socket);
 
         var state = messages.OfType<SessionStateMessage>().ShouldHaveSingleItem();
         state.RoomId.ShouldBe(room.RoomId);
@@ -108,7 +133,7 @@ public sealed class ViewerSessionTests
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand("no-such-room"));
 
-        var messages = await RunAsync(hub, socket, expectedMessages: 2);
+        var messages = await RunUntilAsync<LiveErrorMessage>(hub, socket);
 
         messages.OfType<LiveErrorMessage>().ShouldHaveSingleItem().Code.ShouldBe(LiveErrorCodes.UnknownRoom);
     }
@@ -121,23 +146,11 @@ public sealed class ViewerSessionTests
         var room = hub.AnnounceRoom(identity, localSimDriverId: "2");
         hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(driverCount: 3));
 
-        var socket = new FakeLiveSocket();
-        socket.PushCommand(new WatchRoomCommand(room.RoomId));
-        socket.PushCommand(new FocusDriverCommand("2"));
-
-        var running = hub.CreateViewerSession().RunAsync(socket, TestContext.Current.CancellationToken);
-
-        // Room list, then the tower answering the watch. Once both have arrived the focus command
-        // has necessarily been processed too, since commands are handled in order.
-        await socket.WaitForSendsAsync(2);
+        var (socket, running, _) = await StartAsync(hub, room, new FocusDriverCommand("2"));
         hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame());
 
-        await socket.WaitForSendsAsync(3);
-        socket.PushClose();
-        await running;
-
-        socket.DrainViewMessages().OfType<CarFrameMessage>()
-            .ShouldHaveSingleItem().DriverKey.ShouldBe("2");
+        var messages = await EndAsync(socket, running, await socket.CollectUntilAsync(message => message is CarFrameMessage));
+        messages.OfType<CarFrameMessage>().ShouldHaveSingleItem().DriverKey.ShouldBe("2");
     }
 
     /// <summary>
@@ -157,7 +170,7 @@ public sealed class ViewerSessionTests
         socket.PushCommand(new WatchRoomCommand(room.RoomId));
         socket.PushCommand(new FocusDriverCommand("3"));
 
-        var messages = await RunAsync(hub, socket, expectedMessages: 3);
+        var messages = await RunUntilAsync<LiveErrorMessage>(hub, socket);
 
         messages.OfType<LiveErrorMessage>().ShouldHaveSingleItem()
             .Code.ShouldBe(LiveErrorCodes.NoTelemetryForDriver);
@@ -178,22 +191,12 @@ public sealed class ViewerSessionTests
             LiveDtoFactory.RecordingId, LiveDtoFactory.Driver(simDriverId: "2") with { CompletedLaps = 1 }));
         hub.Rooms.RemovePublisher(identity);
 
-        var socket = new FakeLiveSocket();
-        socket.PushCommand(new WatchRoomCommand(room.RoomId));
-        socket.PushCommand(new FocusDriverCommand("2"));
-        var running = hub.CreateViewerSession().RunAsync(socket, TestContext.Current.CancellationToken);
-
-        // The rooms, the state of the session, and that there is no telemetry of the driver.
-        await socket.WaitForSendsAsync(3);
+        var (socket, running, messages) = await StartAsync(hub, room, new FocusDriverCommand("2"));
         hub.AnnounceRoom(identity, localSimDriverId: "2");
         hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame());
 
-        // The rooms again, and the telemetry.
-        await socket.WaitForSendsAsync(5);
-        socket.PushClose();
-        await running;
-
-        var messages = socket.DrainViewMessages();
+        messages = await EndAsync(
+            socket, running, [.. messages, .. await socket.CollectUntilAsync(message => message is CarFrameMessage)]);
         messages.OfType<LiveErrorMessage>().ShouldHaveSingleItem().Code.ShouldBe(LiveErrorCodes.NoTelemetryForDriver);
         messages.OfType<CarFrameMessage>().ShouldHaveSingleItem().DriverKey.ShouldBe("2");
     }
@@ -210,7 +213,7 @@ public sealed class ViewerSessionTests
         socket.PushCommand(new WatchRoomCommand(room.RoomId));
         socket.PushCommand(new FocusDriverCommand("nobody"));
 
-        var messages = await RunAsync(hub, socket, expectedMessages: 3);
+        var messages = await RunUntilAsync<LiveErrorMessage>(hub, socket);
 
         messages.OfType<LiveErrorMessage>().ShouldHaveSingleItem().Code.ShouldBe(LiveErrorCodes.UnknownDriver);
     }
@@ -238,26 +241,12 @@ public sealed class ViewerSessionTests
         hub.AnnounceRoom(second, localSimDriverId: "2");
         hub.Rooms.ApplyStandings(second, LiveDtoFactory.StandingsFrame(driverCount: 3));
 
-        var socket = new FakeLiveSocket();
-        socket.PushCommand(new WatchRoomCommand(room.RoomId));
-        socket.PushCommand(new FocusDriverCommand("1"));
-        socket.PushCommand(new FocusDriverCommand("2"));
-
-        var running = hub.CreateViewerSession().RunAsync(socket, TestContext.Current.CancellationToken);
-
-        // Room list, then the tower answering the watch. Commands are handled in order, so both
-        // focus commands have necessarily been processed by the time those two have arrived.
-        await socket.WaitForSendsAsync(2);
-
+        var (socket, running, _) = await StartAsync(hub, room, new FocusDriverCommand("1"), new FocusDriverCommand("2"));
         hub.Rooms.ApplyCar(first, LiveDtoFactory.CarFrame());
         hub.Rooms.ApplyCar(second, LiveDtoFactory.CarFrame());
 
-        await socket.WaitForSendsAsync(4);
-        socket.PushClose();
-        await running;
-
-        socket.DrainViewMessages().OfType<CarFrameMessage>().Select(frame => frame.DriverKey)
-            .ShouldBe(["1", "2"], ignoreOrder: true);
+        var messages = await EndAsync(socket, running, await socket.CollectUntilAllAsync(sent => HasFramesOf(sent, "1", "2")));
+        messages.OfType<CarFrameMessage>().Select(frame => frame.DriverKey).ShouldBe(["1", "2"], ignoreOrder: true);
     }
 
     /// <summary>
@@ -282,32 +271,18 @@ public sealed class ViewerSessionTests
             hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(driverCount: DriverCount));
         }
 
-        var socket = new FakeLiveSocket();
-        socket.PushCommand(new WatchRoomCommand(room!.RoomId));
-        for (int i = 1; i <= DriverCount; i++)
-        {
-            socket.PushCommand(new FocusDriverCommand($"{i}"));
-        }
-
-        var running = hub.CreateViewerSession().RunAsync(socket, TestContext.Current.CancellationToken);
-
-        // Room list, then the tower answering the watch. Commands are handled in order, so every
-        // focus command has necessarily been processed by the time those two have arrived.
-        await socket.WaitForSendsAsync(2);
+        var everybody = Enumerable.Range(1, DriverCount).Select(i => $"{i}").ToArray();
+        var (socket, running, messages) = await StartAsync(hub, room!, [.. everybody.Select(driver => new FocusDriverCommand(driver))]);
 
         for (int i = 1; i <= DriverCount; i++)
         {
             hub.Rooms.ApplyCar(identities[i - 1], LiveDtoFactory.CarFrame());
         }
 
-        await socket.WaitForSendsAsync(2 + DriverCount);
-        socket.PushClose();
-        await running;
-
-        var messages = socket.DrainViewMessages();
+        messages = await EndAsync(
+            socket, running, [.. messages, .. await socket.CollectUntilAllAsync(sent => HasFramesOf(sent, everybody))]);
         messages.OfType<LiveErrorMessage>().ShouldBeEmpty();
-        messages.OfType<CarFrameMessage>().Select(frame => frame.DriverKey)
-            .ShouldBe(Enumerable.Range(1, DriverCount).Select(i => $"{i}"), ignoreOrder: true);
+        messages.OfType<CarFrameMessage>().Select(frame => frame.DriverKey).ShouldBe(everybody, ignoreOrder: true);
     }
 
     /// <summary>
@@ -328,26 +303,15 @@ public sealed class ViewerSessionTests
         hub.AnnounceRoom(second, localSimDriverId: "2");
         hub.Rooms.ApplyStandings(second, LiveDtoFactory.StandingsFrame(driverCount: 3));
 
-        var socket = new FakeLiveSocket();
-        socket.PushCommand(new WatchRoomCommand(room.RoomId));
-        socket.PushCommand(new FocusDriverCommand("1"));
-        socket.PushCommand(new FocusDriverCommand("2"));
-        socket.PushCommand(new UnfocusDriverCommand("1"));
+        var (socket, running, _) = await StartAsync(
+            hub, room, new FocusDriverCommand("1"), new FocusDriverCommand("2"), new UnfocusDriverCommand("1"));
 
-        var running = hub.CreateViewerSession().RunAsync(socket, TestContext.Current.CancellationToken);
-        await socket.WaitForSendsAsync(2);
+        // Slow frames go last, so when the second driver's has come, the first one's would have as well.
+        hub.Rooms.ApplyCar(first, LiveDtoFactory.CarFrame(LiveRate.Fast));
+        hub.Rooms.ApplyCar(second, LiveDtoFactory.CarFrame(LiveRate.Slow));
 
-        hub.Rooms.ApplyCar(first, LiveDtoFactory.CarFrame());
-        hub.Rooms.ApplyCar(second, LiveDtoFactory.CarFrame());
-
-        await socket.WaitForSendsAsync(3);
-        socket.PushClose();
-        await running;
-
-        var frames = socket.DrainViewMessages().OfType<CarFrameMessage>().ToList();
-
-        frames.ShouldNotBeEmpty();
-        frames.ShouldAllBe(frame => frame.DriverKey == "2");
+        var messages = await EndAsync(socket, running, await socket.CollectUntilAllAsync(sent => HasFramesOf(sent, "2")));
+        messages.OfType<CarFrameMessage>().ShouldAllBe(frame => frame.DriverKey == "2");
     }
 
     /// <summary>
@@ -366,7 +330,7 @@ public sealed class ViewerSessionTests
         socket.PushCommand(new WatchRoomCommand(room.RoomId));
         socket.PushCommand(new SubscribeLapHistoryCommand("2"));
 
-        var messages = await RunAsync(hub, socket, expectedMessages: 3);
+        var messages = await RunUntilAsync<LapHistoryMessage>(hub, socket);
 
         messages.OfType<LapHistoryMessage>().ShouldHaveSingleItem().DriverKey.ShouldBe("2");
     }
@@ -391,7 +355,7 @@ public sealed class ViewerSessionTests
         // "3" is in the field but nobody publishes their machine, so focusing them is refused.
         socket.PushCommand(new SubscribeLapHistoryCommand("3"));
 
-        var messages = await RunAsync(hub, socket, expectedMessages: 3);
+        var messages = await RunUntilAsync<LapHistoryMessage>(hub, socket);
 
         messages.OfType<LiveErrorMessage>().ShouldBeEmpty();
         messages.OfType<LapHistoryMessage>().ShouldHaveSingleItem().DriverKey.ShouldBe("3");
@@ -413,7 +377,8 @@ public sealed class ViewerSessionTests
         // which is why a later command is still answered.
         socket.PushCommand(new SubscribeLapHistoryCommand("2"));
 
-        var messages = await RunAsync(hub, socket, expectedMessages: 4);
+        var messages = await RunUntilAsync(
+            hub, socket, sent => sent.OfType<LiveErrorMessage>().Any() && sent.OfType<LapHistoryMessage>().Any());
 
         messages.OfType<LiveErrorMessage>().ShouldHaveSingleItem().Code.ShouldBe(LiveErrorCodes.UnknownDriver);
         messages.OfType<LapHistoryMessage>().ShouldHaveSingleItem().DriverKey.ShouldBe("2");
@@ -426,7 +391,7 @@ public sealed class ViewerSessionTests
         var socket = new FakeLiveSocket();
         socket.PushCommand(new SubscribeLapHistoryCommand("2"));
 
-        var messages = await RunAsync(hub, socket, expectedMessages: 2);
+        var messages = await RunUntilAsync<LiveErrorMessage>(hub, socket);
 
         messages.OfType<LiveErrorMessage>().ShouldHaveSingleItem().Code.ShouldBe(LiveErrorCodes.NotWatchingRoom);
     }
@@ -438,7 +403,7 @@ public sealed class ViewerSessionTests
         var socket = new FakeLiveSocket();
         socket.PushCommand(new FocusDriverCommand("2"));
 
-        var messages = await RunAsync(hub, socket, expectedMessages: 2);
+        var messages = await RunUntilAsync<LiveErrorMessage>(hub, socket);
 
         messages.OfType<LiveErrorMessage>().ShouldHaveSingleItem().Code.ShouldBe(LiveErrorCodes.NotWatchingRoom);
     }
@@ -509,7 +474,7 @@ public sealed class ViewerSessionTests
         var socket = new FakeLiveSocket();
         socket.PushText(command);
 
-        var messages = await RunAsync(hub, socket, expectedMessages: 2);
+        var messages = await RunUntilAsync<LiveErrorMessage>(hub, socket);
 
         messages.OfType<LiveErrorMessage>().ShouldHaveSingleItem().Code.ShouldBe(LiveErrorCodes.MalformedCommand);
         socket.ClosedWith.ShouldBeNull();
@@ -548,29 +513,26 @@ public sealed class ViewerSessionTests
         socket.PushCommand(new WatchRoomCommand(room.RoomId));
 
         var running = hub.CreateViewerSession().RunAsync(socket, TestContext.Current.CancellationToken);
-        await socket.WaitForSendsAsync(1);
+        await socket.CollectUntilAsync(message => message is SessionStateMessage);
 
         socket.BlockSends();
 
         // A thousand snapshots into a viewer that is not reading. Each of these returns immediately
-        // or the test would never finish.
+        // or the test would never finish. Only the last one has 21 cars.
         for (int i = 0; i < 1_000; i++)
         {
             hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(driverCount: 20));
         }
 
-        // Released and given time to drain everything it holds *before* the socket closes. Closing
-        // straight away would end the send pump early and make this pass on a queue that had
-        // buffered all thousand — the count would be low because the pump was cut off, not because
-        // the frames were conflated.
-        socket.ReleaseSends();
-        await Task.Delay(200, TestContext.Current.CancellationToken);
+        hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(driverCount: 21));
 
+        // Everything that was kept is sent before the last one, so the number until then tells how much that was.
+        socket.ReleaseSends();
+        var messages = await socket.CollectUntilAsync(message => message is TowerSnapshotMessage { Drivers.Count: 21 });
         socket.PushClose();
         await running;
 
-        // Nowhere near a thousand: the queue holds one tower snapshot, so the backlog collapsed
-        // into the newest rather than accumulating.
-        socket.DrainViewMessages().OfType<TowerSnapshotMessage>().Count().ShouldBeLessThan(10);
+        // The one that was being sent, and the newest.
+        messages.OfType<TowerSnapshotMessage>().Count().ShouldBeLessThan(10);
     }
 }

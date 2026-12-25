@@ -45,6 +45,7 @@
     <Project Path="tests/RaceIntelligence.Collector.Plugins.Live.Tests/RaceIntelligence.Collector.Plugins.Live.Tests.csproj" />
     <Project Path="tests/RaceIntelligence.Collector.TestSupport/RaceIntelligence.Collector.TestSupport.csproj" />
     <Project Path="tests/RaceIntelligence.Containers.TestSupport/RaceIntelligence.Containers.TestSupport.csproj" />
+    <Project Path="tests/RaceIntelligence.Dashboard.TestSupport/RaceIntelligence.Dashboard.TestSupport.csproj" />
     <Project Path="tests/RaceIntelligence.Live.RaceRoom.Tests/RaceIntelligence.Live.RaceRoom.Tests.csproj" />
     <Project Path="tests/RaceIntelligence.Collector.Tests/RaceIntelligence.Collector.Tests.csproj" />
     <Project Path="tests/RaceIntelligence.Connectors.RaceRoom.Tests/RaceIntelligence.Connectors.RaceRoom.Tests.csproj" />

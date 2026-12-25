@@ -12,7 +12,6 @@ public sealed class TelemetryReadRepositoryTests(PostgresFixture fixture)
     [Fact]
     public async Task A_lap_has_a_list_for_each_channel_that_was_reported()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         await using var db = fixture.CreateContext();
         var id = await SampleFactory.CreateRecordingAsync(db);
         // Two samples on the lap out of the pits, which is lap 0, and three on the next.
@@ -37,7 +36,6 @@ public sealed class TelemetryReadRepositoryTests(PostgresFixture fixture)
     [Fact]
     public async Task Missing_and_oversized_laps_are_reported_instead_of_read()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         await using var db = fixture.CreateContext();
         var id = await SampleFactory.CreateRecordingAsync(db);
         await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(id, SampleFactory.TelemetryBatch(id, 3));
@@ -49,7 +47,6 @@ public sealed class TelemetryReadRepositoryTests(PostgresFixture fixture)
     [Fact]
     public async Task A_trend_has_a_sample_and_the_highest_values_of_every_step()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         await using var db = fixture.CreateContext();
         var id = await SampleFactory.CreateRecordingAsync(db);
         // 60 samples on lap 1 and 40 on lap 2. The brake is warmest between two of the samples that are read.
@@ -77,7 +74,6 @@ public sealed class TelemetryReadRepositoryTests(PostgresFixture fixture)
     [Fact]
     public async Task A_trend_is_empty_without_telemetry()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         await using var db = fixture.CreateContext();
         var id = await SampleFactory.CreateRecordingAsync(db);
 

@@ -11,7 +11,6 @@ public sealed class GetAccountTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task A_new_portal_asks_for_its_first_admin()
     {
-        fixture.SkipIfUnavailable();
         await using var app = await fixture.StartAppAsync();
 
         (await app.CreateBrowser().GetFromJsonAsync<AccountPayload>("/api/v1/account"))

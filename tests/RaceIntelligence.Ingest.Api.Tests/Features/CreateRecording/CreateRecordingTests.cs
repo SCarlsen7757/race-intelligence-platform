@@ -16,7 +16,6 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
     [InlineData(false)]
     public async Task Missing_game_version_is_a_client_error(bool omit)
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire unavailable");
         var request = System.Text.Json.JsonSerializer.SerializeToNode(DtoFactory.RecordingCreateRequest())!.AsObject();
         if (omit)
         {
@@ -34,11 +33,6 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
     [Fact]
     public async Task Creating_the_same_session_twice_is_idempotent()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         var request = DtoFactory.RecordingCreateRequest();
 
         var first = await fixture.PostAsync("/api/v1/recordings", request);
@@ -60,11 +54,6 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
     [Fact]
     public async Task A_session_from_another_simulator_is_refused()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         var elsewhere = DtoFactory.RecordingCreateRequest() with
         {
             GameVersion = DtoFactory.UniqueGameVersion() with { GameKey = "assetto-corsa-competizione" },
@@ -85,11 +74,6 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
     [Fact]
     public async Task The_simulator_check_ignores_case()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         var shouted = DtoFactory.RecordingCreateRequest() with
         {
             GameVersion = DtoFactory.UniqueGameVersion() with { GameKey = DtoFactory.GameKey.ToUpperInvariant() },
@@ -103,7 +87,6 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
     [InlineData(" ")]
     public async Task A_recording_of_nobody_is_refused(string? driver)
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire unavailable");
         var request = System.Text.Json.JsonSerializer.SerializeToNode(DtoFactory.RecordingCreateRequest())!.AsObject();
         request["SimDriverId"] = driver;
 
@@ -115,11 +98,6 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
     [Fact]
     public async Task Unsupported_schema_version_is_rejected_with_400()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         var request = DtoFactory.RecordingCreateRequest(schemaVersion: SchemaVersion.Current + 1);
 
         var response = await fixture.PostAsync("/api/v1/recordings", request);
@@ -130,11 +108,6 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
     [Fact]
     public async Task A_driver_with_a_new_name_is_still_one_driver_and_has_both_names()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         // Same game, same sim driver id, different reported name: one person who renamed themselves.
         var gameVersion = DtoFactory.UniqueGameVersion();
         var simDriverId = UniqueSimDriverId();
@@ -187,11 +160,6 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
     [Fact]
     public async Task The_same_sim_driver_id_across_two_sessions_is_one_driver()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         var simDriverId = UniqueSimDriverId();
         var first = DtoFactory.RecordingCreateRequest() with { SimDriverId = simDriverId, PlayerName = "First Session" };
         var second = DtoFactory.RecordingCreateRequest() with { SimDriverId = simDriverId, PlayerName = "Second Session" };
@@ -213,11 +181,6 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
     [InlineData(-1, -1)]
     public async Task Session_wear_and_fuel_rates_are_persisted_exactly_as_posted(int tyreWearRate, int fuelUsageRate)
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         var request = DtoFactory.RecordingCreateRequest() with
         {
             Details = RaceRoomDetails.ToJson(new RaceRoomSessionDetails { TyreWearRate = tyreWearRate, FuelUsageRate = fuelUsageRate }),
@@ -239,11 +202,6 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
     [Fact]
     public async Task A_cars_sim_id_and_display_name_are_stored_in_their_own_columns()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         // The two must differ: posting the same string as both is what hid sim_car_id being fed the
         // display name for every row ever written.
         var simCarId = $"sim-car-{Guid.NewGuid():N}";
@@ -260,11 +218,6 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
     [Fact]
     public async Task Renaming_a_car_updates_the_one_car_row_rather_than_forking_a_second()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         var gameVersion = DtoFactory.UniqueGameVersion();
         var simCarId = $"sim-car-{Guid.NewGuid():N}";
 
@@ -303,11 +256,6 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
     [Fact]
     public async Task A_session_create_that_fails_at_the_last_step_leaves_no_reference_rows_behind()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         // PostgreSQL text cannot hold U+0000, so a car name containing one fails at the car insert —
         // by which point the game, its version, the driver, the track and the layout have each
         // already been written. Without one transaction around them, those rows would be left
@@ -343,11 +291,6 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
     [Fact]
     public async Task Details_the_simulator_cannot_read_are_a_400_and_store_nothing()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         var gameVersion = DtoFactory.UniqueGameVersion();
         var request = DtoFactory.RecordingCreateRequest() with { GameVersion = gameVersion, Details = JsonElement.Parse("""{"tyreWearRate":"three"}""") };
 
@@ -368,11 +311,6 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
     [InlineData("SessionType")]
     public async Task A_raw_sim_code_too_large_for_smallint_is_a_400_not_a_silently_wrapped_value(string field)
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         // int.MaxValue narrows to -1 unchecked, which is indistinguishable from RaceRoom's
         // "not available" sentinel — the request has to be refused, not quietly recorded as -1.
         var gameVersion = DtoFactory.UniqueGameVersion();
@@ -397,11 +335,6 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
     [Fact]
     public async Task A_raw_sim_code_at_the_smallint_boundary_is_stored_verbatim()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         // The boundary itself is legal: the range check must reject only what genuinely cannot be
         // represented, not clamp the sim's raw codes to something narrower than the column allows.
         var request = DtoFactory.RecordingCreateRequest() with

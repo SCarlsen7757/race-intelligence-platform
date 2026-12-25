@@ -13,7 +13,6 @@ public sealed class RecordLapTests(AspireAppFixture fixture)
     [Fact]
     public async Task Concurrent_lap_submissions_preserve_the_analysis_score()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire unavailable");
         var session = DtoFactory.RecordingCreateRequest();
         (await fixture.PostAsync("/api/v1/recordings", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
         var path = $"/api/v1/recordings/{session.RecordingId}/laps";
@@ -42,11 +41,6 @@ public sealed class RecordLapTests(AspireAppFixture fixture)
     [Fact]
     public async Task Recording_a_lap_for_an_unknown_session_returns_404()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         var lap = new LapCompletedRequest(SchemaVersion.Current, 1, TimeSpan.FromMinutes(1.5), true, Details: null);
 
         var response = await fixture.PostAsync($"/api/v1/recordings/{Guid.CreateVersion7()}/laps", lap);
@@ -57,11 +51,6 @@ public sealed class RecordLapTests(AspireAppFixture fixture)
     [Fact]
     public async Task Recording_the_same_lap_number_twice_upserts_rather_than_duplicates()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         var session = DtoFactory.RecordingCreateRequest();
         (await fixture.PostAsync("/api/v1/recordings", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
@@ -72,12 +61,16 @@ public sealed class RecordLapTests(AspireAppFixture fixture)
         var updatedLap = lap with { LapTime = TimeSpan.FromMinutes(1.4) };
         var secondLap = await fixture.PostAsync($"/api/v1/recordings/{session.RecordingId}/laps", updatedLap);
         secondLap.StatusCode.ShouldBe(HttpStatusCode.OK, "re-submitting the same lap number must upsert, not error");
+
+        await using var db = await fixture.OpenDatabaseAsync();
+        (await IngestTestRequests.ScalarAsync(
+            db, "SELECT count(*) || ' ' || max(lap_time) FROM laps WHERE recording_id = @id", ("id", session.RecordingId)))
+            .ShouldBe("1 00:01:24");
     }
 
     [Fact]
     public async Task Details_the_simulator_cannot_read_are_a_400()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable.");
         var session = DtoFactory.RecordingCreateRequest();
         (await fixture.PostAsync("/api/v1/recordings", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
         var lap = new LapCompletedRequest(SchemaVersion.Current, 1, null, true, JsonElement.Parse("""{"fuelUsed":"lots"}"""));

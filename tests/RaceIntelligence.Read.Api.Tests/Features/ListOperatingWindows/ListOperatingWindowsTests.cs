@@ -13,7 +13,6 @@ public sealed class ListOperatingWindowsTests(ReadAppFixture fixture)
     [Fact]
     public async Task Every_wheel_and_compound_has_its_own_range()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync();
         await seed.TelemetryAsync(id, lapNumber: 1, count: 1, windows:
@@ -30,8 +29,6 @@ public sealed class ListOperatingWindowsTests(ReadAppFixture fixture)
     [Fact]
     public async Task An_unknown_session_is_not_found()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var response = await fixture.ReadClient.GetAsync($"/api/v1/recordings/{Guid.NewGuid()}/operating-windows");
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);

@@ -14,7 +14,6 @@ public sealed class KnownKeyTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task A_key_that_was_chosen_beforehand_opens_the_server_and_is_added_once()
     {
-        fixture.SkipIfUnavailable();
         var app = fixture.App();
         var key = app.ChosenKey;
 

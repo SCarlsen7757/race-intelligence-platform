@@ -11,11 +11,6 @@ public sealed class IngestAccessTests(AspireAppFixture fixture)
     [Fact]
     public async Task Missing_api_key_is_rejected_with_401()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         using var message = new HttpRequestMessage(HttpMethod.Post, "/api/v1/recordings")
         {
             Content = JsonContent.Create(DtoFactory.RecordingCreateRequest()),
@@ -29,11 +24,6 @@ public sealed class IngestAccessTests(AspireAppFixture fixture)
     [Fact]
     public async Task Wrong_api_key_is_rejected_with_401()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         using var message = new HttpRequestMessage(HttpMethod.Post, "/api/v1/recordings")
         {
             Content = JsonContent.Create(DtoFactory.RecordingCreateRequest()),
@@ -48,11 +38,6 @@ public sealed class IngestAccessTests(AspireAppFixture fixture)
     [Fact]
     public async Task Health_endpoint_is_reachable_without_an_api_key()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         using var response = await fixture.ApiClient.GetAsync("/alive", TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);

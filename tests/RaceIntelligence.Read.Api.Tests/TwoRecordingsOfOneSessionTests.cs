@@ -21,7 +21,6 @@ public sealed class TwoRecordingsOfOneSessionTests(ReadAppFixture fixture)
     [Fact]
     public async Task Each_driver_has_their_own_telemetry_and_both_have_the_same_timing()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
         var ct = TestContext.Current.CancellationToken;
         var seed = new Seed(fixture);
         var start = DateTimeOffset.UtcNow.AddMinutes(-20);

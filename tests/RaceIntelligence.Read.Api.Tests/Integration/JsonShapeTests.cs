@@ -25,8 +25,6 @@ public sealed class JsonShapeTests(ReadAppFixture fixture)
     [Fact]
     public async Task an_untimed_lap_omits_its_time_rather_than_sending_null()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync();
 
@@ -45,8 +43,6 @@ public sealed class JsonShapeTests(ReadAppFixture fixture)
     [Fact]
     public async Task a_timed_lap_still_carries_its_time()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync();
         await seed.LapAsync(id, 1, lapTime: TimeSpan.FromSeconds(92.5));
@@ -60,18 +56,13 @@ public sealed class JsonShapeTests(ReadAppFixture fixture)
     }
 
     [Fact]
-    public async Task a_session_omits_the_names_that_never_resolved()
+    public async Task a_recording_that_never_ended_has_no_end()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var id = await new Seed(fixture).SessionAsync();
 
         using var document = JsonDocument.Parse(
             await fixture.ReadClient.GetStringAsync($"/api/v1/sessions/{id}"));
 
-        // endedAtUtc is the honest case here: the seeded recording was never ended, and "not ended" has
-        // to stay distinguishable from "ended at some default".
         document.RootElement.GetProperty("recordings")[0].TryGetProperty("endedAtUtc", out _).ShouldBeFalse();
-        document.RootElement.TryGetProperty("trackName", out _).ShouldBeTrue();
     }
 }

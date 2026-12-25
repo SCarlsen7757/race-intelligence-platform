@@ -121,7 +121,6 @@ public sealed class TimingRepositoryTests(PostgresFixture fixture)
     [Fact]
     public async Task What_is_stored_is_read_back_and_one_that_is_sent_twice_is_stored_once()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
         await using var db = fixture.CreateContext();
         var recording = await SampleFactory.CreateRecordingAsync(db);
@@ -150,7 +149,6 @@ public sealed class TimingRepositoryTests(PostgresFixture fixture)
     [Fact]
     public async Task Laps_and_pit_visits_belong_to_their_car()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
         await using var db = fixture.CreateContext();
         var recording = await SampleFactory.CreateRecordingAsync(db);
@@ -173,7 +171,6 @@ public sealed class TimingRepositoryTests(PostgresFixture fixture)
     [InlineData(false)]
     public async Task A_drivers_own_collector_decides_about_their_laps(bool timingFirst)
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
         await using var db = fixture.CreateContext();
         var recording = await SampleFactory.CreateRecordingAsync(db);
@@ -208,7 +205,6 @@ public sealed class TimingRepositoryTests(PostgresFixture fixture)
     [Fact]
     public async Task The_timing_and_the_drivers_own_collector_can_write_the_same_lap_at_the_same_time()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         await using var db = fixture.CreateContext();
         var recording = await SampleFactory.CreateRecordingAsync(db);
         var laps = Enumerable.Range(1, 40).ToList();

@@ -20,11 +20,6 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
     [Fact]
     public async Task First_batch_is_accepted_then_the_same_batch_replayed_reports_duplicates()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         var session = DtoFactory.RecordingCreateRequest();
         (await PostJsonAsync("/api/v1/recordings", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
@@ -50,11 +45,6 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
     [Fact]
     public async Task Batch_for_an_unknown_session_returns_404()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         var recordingId = Guid.CreateVersion7();
         var samples = DtoFactory.TelemetryBatch(recordingId, count: 5);
         var batch = new TelemetryBatchRequest<RaceRoomReading>(SchemaVersion.Current, recordingId, samples);
@@ -67,11 +57,6 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
     [Fact]
     public async Task Batch_with_unsupported_schema_version_returns_400()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         var session = DtoFactory.RecordingCreateRequest();
         (await PostJsonAsync("/api/v1/recordings", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
@@ -86,11 +71,6 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
     [Fact]
     public async Task Batch_without_an_api_key_is_rejected_with_401()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         var recordingId = Guid.CreateVersion7();
         var samples = DtoFactory.TelemetryBatch(recordingId, count: 1);
         var batch = new TelemetryBatchRequest<RaceRoomReading>(SchemaVersion.Current, recordingId, samples);
@@ -109,8 +89,6 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
     [Fact]
     public async Task A_nil_batch_returns_400()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable.");
-
         var session = DtoFactory.RecordingCreateRequest();
         (await PostJsonAsync("/api/v1/recordings", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
@@ -122,11 +100,6 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
     [Fact]
     public async Task Batch_whose_samples_member_arrived_as_nil_returns_400()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         var session = DtoFactory.RecordingCreateRequest();
         (await PostJsonAsync("/api/v1/recordings", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
@@ -149,11 +122,6 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
     [Fact]
     public async Task Batch_with_a_nil_sample_returns_400_naming_the_index()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         var session = DtoFactory.RecordingCreateRequest();
         (await PostJsonAsync("/api/v1/recordings", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
@@ -174,11 +142,6 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
     [Fact]
     public async Task Repeated_operating_windows_are_accepted_rather_than_conflicting()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         var session = DtoFactory.RecordingCreateRequest();
         (await PostJsonAsync("/api/v1/recordings", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
@@ -215,11 +178,6 @@ public sealed class TelemetryBatchEndpointTests(AspireAppFixture fixture)
     [Fact]
     public async Task Batch_body_past_the_size_cap_is_rejected_without_being_decoded()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         var session = DtoFactory.RecordingCreateRequest();
         (await PostJsonAsync("/api/v1/recordings", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
 

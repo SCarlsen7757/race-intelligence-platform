@@ -17,8 +17,6 @@ public sealed class CorsTests(ReadAppFixture fixture)
     [Fact]
     public async Task the_dashboard_origin_is_allowed_to_read()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         using var message = new HttpRequestMessage(HttpMethod.Get, "/api/v1/sessions?limit=1");
         message.Headers.Add("Origin", fixture.DashboardOrigin);
 
@@ -32,8 +30,6 @@ public sealed class CorsTests(ReadAppFixture fixture)
     [Fact]
     public async Task another_origin_gets_no_allow_header()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         using var message = new HttpRequestMessage(HttpMethod.Get, "/api/v1/sessions?limit=1");
         message.Headers.Add("Origin", "https://not-the-dashboard.example");
 
@@ -47,8 +43,6 @@ public sealed class CorsTests(ReadAppFixture fixture)
     [Fact]
     public async Task reading_needs_no_api_key()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         // No X-Api-Key on any read call in this assembly. This names that as intended rather than an
         // omission: to be useful the key would have to ship in a browser bundle, where it is not a
         // secret and only reads as one.

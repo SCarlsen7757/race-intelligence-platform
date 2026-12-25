@@ -14,7 +14,6 @@ public sealed class CreateFirstAdminTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task The_code_from_the_log_creates_an_admin_and_signs_them_in()
     {
-        fixture.SkipIfUnavailable();
         await using var app = await fixture.StartAppAsync();
 
         var browser = await app.CreateFirstAdminAsync();
@@ -29,7 +28,6 @@ public sealed class CreateFirstAdminTests(IdentityPostgresFixture fixture)
     [InlineData("0000000000000000")]
     public async Task Any_other_code_is_refused(string? code)
     {
-        fixture.SkipIfUnavailable();
         await using var app = await fixture.StartAppAsync();
 
         using var response = await app.CreateBrowser().PostAsJsonAsync("/api/v1/setup", Setup(app, code));
@@ -40,7 +38,6 @@ public sealed class CreateFirstAdminTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task A_weak_password_is_refused_and_the_code_still_works()
     {
-        fixture.SkipIfUnavailable();
         await using var app = await fixture.StartAppAsync();
 
         using var response = await app.CreateBrowser().PostAsJsonAsync("/api/v1/setup", Setup(app, app.SetupCode, "short"));
@@ -52,7 +49,6 @@ public sealed class CreateFirstAdminTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task The_code_works_once_even_for_two_requests_at_the_same_time()
     {
-        fixture.SkipIfUnavailable();
         await using var app = await fixture.StartAppAsync();
         var code = app.SetupCode;
 

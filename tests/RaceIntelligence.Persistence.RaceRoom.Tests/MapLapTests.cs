@@ -14,7 +14,6 @@ public sealed class MapLapTests(PostgresFixture fixture)
     [Fact]
     public async Task It_is_the_fastest_valid_lap_of_the_session_itself()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         await using var db = fixture.CreateContext();
         var layout = await LayoutAsync(db);
         await DriveAsync(db, layout, true, (1, 80, true));
@@ -26,7 +25,6 @@ public sealed class MapLapTests(PostgresFixture fixture)
     [Fact]
     public async Task Another_session_on_the_layout_can_have_it()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         await using var db = fixture.CreateContext();
         var layout = await LayoutAsync(db);
         var old = await DriveAsync(db, layout, false, (1, 90, true));
@@ -43,7 +41,6 @@ public sealed class MapLapTests(PostgresFixture fixture)
     [Fact]
     public async Task A_lap_that_was_only_recorded_in_part_is_not_used()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         await using var db = fixture.CreateContext();
         var layout = await LayoutAsync(db);
         var id = await DriveAsync(db, layout, true, (2, 90, true));
@@ -55,7 +52,6 @@ public sealed class MapLapTests(PostgresFixture fixture)
     [Fact]
     public async Task A_few_samples_from_the_lap_beside_it_do_not_make_a_lap_whole()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         await using var db = fixture.CreateContext();
         var id = await DriveAsync(db, null, true, from: 0.06f, (1, 80, true));
         await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(id,
@@ -67,7 +63,6 @@ public sealed class MapLapTests(PostgresFixture fixture)
     [Fact]
     public async Task A_lap_that_is_too_long_to_be_read_is_not_used()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         await using var db = fixture.CreateContext();
         var id = await DriveAsync(db, null, true, (1, 90, true));
 
@@ -78,7 +73,6 @@ public sealed class MapLapTests(PostgresFixture fixture)
     [Fact]
     public async Task A_session_without_a_known_layout_only_has_its_own_laps()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         await using var db = fixture.CreateContext();
         await DriveAsync(db, null, true, (1, 90, true));
         var old = await DriveAsync(db, null, false, (1, 90, true));

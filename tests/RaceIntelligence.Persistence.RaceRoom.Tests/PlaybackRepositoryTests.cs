@@ -17,7 +17,6 @@ public sealed class PlaybackRepositoryTests(PostgresFixture fixture)
     [Fact]
     public async Task Every_sample_is_read_once_and_as_it_was_recorded()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         await using var db = fixture.CreateContext();
         var id = await SampleFactory.CreateRecordingAsync(db);
         var batch = SampleFactory.TelemetryBatch(id, 6, anchor: Start);
@@ -39,7 +38,6 @@ public sealed class PlaybackRepositoryTests(PostgresFixture fixture)
     [Fact]
     public async Task A_recording_lasts_from_its_first_to_its_last_sample_and_the_timing_goes_by_the_session()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
         await using var db = fixture.CreateContext();
         var id = await SampleFactory.CreateRecordingAsync(db);

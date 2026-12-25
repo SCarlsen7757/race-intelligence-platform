@@ -452,12 +452,15 @@ public sealed class SameSessionTests
         socket.PushCommand(new FocusDriverCommand("anna"));
         socket.PushCommand(new SubscribeLapHistoryCommand("anna"));
 
+        // Then it goes there. When that is answered, so is all of the above.
+        socket.PushCommand(new WatchRoomCommand(first.RoomId));
+
         var running = _hub.CreateViewerSession().RunAsync(socket, TestContext.Current.CancellationToken);
-        await socket.WaitForSendsAsync(2);
+        var messages = await socket.CollectUntilAsync(message => message is TowerSnapshotMessage);
         socket.PushClose();
         await running;
 
-        var messages = socket.DrainViewMessages();
+        messages.AddRange(socket.DrainViewMessages());
         messages.OfType<RoomMovedMessage>().ShouldHaveSingleItem().ShouldBe(new RoomMovedMessage(second.RoomId, first.RoomId));
         messages.OfType<LiveErrorMessage>().ShouldBeEmpty();
     }

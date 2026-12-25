@@ -304,9 +304,9 @@ The schema dumps, `routeTree.gen.ts` and `channels.gen.ts` are committed, so a f
 review shows the change. Never edit them.
 
 ### A contract that is written twice is compared
-The TypeScript types of the API and the hub are written by hand, and a C# test compares the names with the C#
-types directly.
-- **Example:** `tests/RaceIntelligence.Read.Api.Tests/ReadContractShapeTests.cs`
+The TypeScript types of the API and the hub are written by hand, and a C# test compares the names of all their fields
+with the C# types. `DashboardTypes` reads the TypeScript.
+- **Example:** `tests/RaceIntelligence.Web.Tests/Integration/LiveViewContractShapeTests.cs`
 
 ---
 
@@ -423,5 +423,3 @@ Where the code doesn't follow this page, and will. Take a line out when it is do
 - The kinds of live messages aren't closed records, and are handled in switch statements.
 - The timing of a session is read in two transactions.
 - `GapChart`, `Marking` and `TraceRows` draw inside the component.
-- Some tests of the hub wait for a number of messages.
-- `ReadContractShapeTests` and `LiveViewContractShapeTests` compare with a list of their own, and only a part.

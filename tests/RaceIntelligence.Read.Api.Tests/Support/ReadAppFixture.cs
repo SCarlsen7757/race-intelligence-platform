@@ -25,8 +25,8 @@ namespace RaceIntelligence.Read.Api.Tests.Support;
 /// row.
 /// </para>
 /// <para>
-/// Without Docker, <see cref="InitializeAsync"/> records that in <see cref="SkipReason"/> instead of
-/// throwing. Any other failure fails the tests.
+/// Without Docker, everything here skips the test that uses it, so a test needs no guard of its own. Any other
+/// failure fails the tests.
 /// </para>
 /// </remarks>
 public sealed class ReadAppFixture : IAsyncLifetime
@@ -42,26 +42,46 @@ public sealed class ReadAppFixture : IAsyncLifetime
     public const string PostgresPassword = "test-fixture-postgres-password";
 
     private DistributedApplication? _app;
+    private string? _skipReason;
 
-    /// <summary><see langword="true"/> once the AppHost graph started successfully.</summary>
-    public bool IsAvailable { get; private set; }
+    /// <summary>An <see cref="HttpClient"/> pointed at the read API.</summary>
+    public HttpClient ReadClient
+    {
+        get
+        {
+            SkipIfUnavailable();
+            return field;
+        }
+        private set;
+    } = null!;
 
-    /// <summary>Human-readable reason <see cref="IsAvailable"/> is <see langword="false"/>, if it is.</summary>
-    public string? SkipReason { get; private set; }
-
-    /// <summary>An <see cref="HttpClient"/> pointed at the read API. Only valid when <see cref="IsAvailable"/>.</summary>
-    public HttpClient ReadClient { get; private set; } = null!;
-
-    /// <summary>An <see cref="HttpClient"/> pointed at the ingest API, for seeding. Only valid when <see cref="IsAvailable"/>.</summary>
-    public HttpClient IngestClient { get; private set; } = null!;
+    /// <summary>An <see cref="HttpClient"/> pointed at the ingest API, for seeding.</summary>
+    public HttpClient IngestClient
+    {
+        get
+        {
+            SkipIfUnavailable();
+            return field;
+        }
+        private set;
+    } = null!;
 
     /// <summary>The origin the read API is configured to allow, which is the dashboard's.</summary>
     /// <remarks>Resolved from the running graph rather than hard-coded, because Aspire allocates the port.</remarks>
-    public string DashboardOrigin { get; private set; } = null!;
+    public string DashboardOrigin
+    {
+        get
+        {
+            SkipIfUnavailable();
+            return field;
+        }
+        private set;
+    } = null!;
 
     /// <summary>Changes the database directly, for what no API can do yet.</summary>
     internal async Task ExecuteAsync(string sql, params object[] values)
     {
+        SkipIfUnavailable();
         await using var connection = new NpgsqlConnection(await _app!.GetConnectionStringAsync("raceintel"));
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
@@ -109,13 +129,10 @@ public sealed class ReadAppFixture : IAsyncLifetime
             ReadClient = _app.CreateHttpClient("read-api", "http");
             IngestClient = _app.CreateHttpClient("ingest-api", "http");
             DashboardOrigin = _app.GetEndpoint("dashboard", "http").GetLeftPart(UriPartial.Authority);
-
-            IsAvailable = true;
         }
         catch (Exception ex) when (ContainerRuntime.IsMissing())
         {
-            IsAvailable = false;
-            SkipReason = $"Docker is not running: {ex.Message}";
+            _skipReason = $"Docker is not running: {ex.Message}";
         }
     }
 
@@ -127,6 +144,8 @@ public sealed class ReadAppFixture : IAsyncLifetime
             await _app.DisposeAsync().ConfigureAwait(false);
         }
     }
+
+    private void SkipIfUnavailable() => Assert.SkipUnless(_skipReason is null, _skipReason ?? "");
 }
 
 /// <summary>xunit collection wiring a single shared <see cref="ReadAppFixture"/> across this assembly.</summary>

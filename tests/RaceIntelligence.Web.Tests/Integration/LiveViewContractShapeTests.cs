@@ -1,4 +1,7 @@
+using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using RaceIntelligence.Dashboard.TestSupport;
 using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
 using RaceIntelligence.Web.Shared;
@@ -8,59 +11,84 @@ using Shouldly;
 
 namespace RaceIntelligence.Web.Tests.Integration;
 
-/// <summary>
-/// Pins the JSON the dashboard parses, field by field.
-/// </summary>
-/// <remarks>
-/// <para>
-/// The dashboard's TypeScript types in <c>ClientApp/src/live/contracts.ts</c> are hand-written, and
-/// nothing in either toolchain connects them to these records. A rename on this side would compile,
-/// pass every other test, and reach a race engineer as a column that had quietly gone blank —
-/// JavaScript reads a missing property as <c>undefined</c> rather than failing.
-/// </para>
-/// <para>
-/// So this is the seam that fails instead. Each name below appears verbatim in that file; changing
-/// one here without changing it there breaks this test, which is the cheapest possible way to
-/// discover it.
-/// </para>
-/// </remarks>
+/// <summary>What the hub sends has the names that the web pages read, and the other way round.</summary>
 public sealed class LiveViewContractShapeTests
 {
+    private static readonly DashboardTypes Pages = DashboardTypes.In("packages/shared/src/live/contracts.ts");
+
+    /// <summary>Every message and command with all that is inside them, so that a new one can't be forgotten.</summary>
+    private static HashSet<Type> OnTheWire()
+    {
+        HashSet<Type> found = [];
+        Add(typeof(LiveViewMessage));
+        Add(typeof(LiveViewCommand));
+        return found;
+
+        void Add(Type type)
+        {
+            foreach (var inside in type.GetGenericArguments())
+            {
+                Add(inside);
+            }
+
+            if (type.Assembly != typeof(LiveViewMessage).Assembly || !found.Add(type) || type.IsEnum)
+            {
+                return;
+            }
+
+            foreach (var other in type.GetCustomAttributes<JsonDerivedTypeAttribute>().Select(kind => kind.DerivedType)
+                .Concat(type.GetProperties().Select(property => property.PropertyType)))
+            {
+                Add(other);
+            }
+        }
+    }
+
+    [Fact]
+    public void Every_type_has_the_fields_that_the_pages_declare()
+    {
+        var types = OnTheWire().Where(type => !type.IsEnum && !type.IsAbstract).ToList();
+        types.Count.ShouldBeGreaterThan(15);
+
+        foreach (var type in types)
+        {
+            var kind = type.BaseType!.GetCustomAttributes<JsonDerivedTypeAttribute>().FirstOrDefault(kind => kind.DerivedType == type);
+            var fields = DashboardTypes.FieldsInJson(type, LiveViewJson.Default);
+            if (type.IsAssignableTo(typeof(LiveViewCommand)))
+            {
+                // The page writes these, and says null where the hub leaves a field out.
+                fields = [.. fields.Select(field => field.TrimEnd('?'))];
+            }
+
+            Pages.FieldsOf(type.Name).ShouldBe(kind is null ? fields : fields.Append("type"), ignoreOrder: true, type.Name);
+            Pages.KindOf(type.Name).ShouldBe(kind?.TypeDiscriminator as string ?? "", type.Name);
+        }
+    }
+
+    [Fact]
+    public void Every_choice_has_the_values_that_the_pages_declare()
+    {
+        var types = OnTheWire().Where(type => type.IsEnum).ToList();
+        types.Count.ShouldBeGreaterThan(3);
+
+        foreach (var type in types)
+        {
+            var name = type.Name.EndsWith("View", StringComparison.Ordinal) ? type.Name[..^"View".Length] : type.Name;
+            Enum.GetValuesAsUnderlyingType(type).Cast<object>()
+                .Select(value => JsonSerializer.SerializeToElement(Enum.ToObject(type, value), type, LiveViewJson.Default).GetString()!)
+                .ShouldBe(Pages.ValuesOf(name), ignoreOrder: true, name);
+        }
+
+        var codes = typeof(LiveErrorCodes).GetFields();
+        codes.Select(code => JsonNamingPolicy.CamelCase.ConvertName(code.Name)).ShouldBe(codes.Select(code => (string)code.GetValue(null)!));
+        codes.Select(code => (string)code.GetValue(null)!).ShouldBe(Pages.ValuesOf("LiveErrorCode"), ignoreOrder: true);
+    }
+
     private static JsonElement Serialize(LiveViewMessage message) =>
         JsonSerializer.SerializeToElement(message, LiveViewJson.Default);
 
     private static IEnumerable<string> PropertyNames(JsonElement element) =>
         element.EnumerateObject().Select(property => property.Name);
-
-    [Fact]
-    public void The_room_list_carries_the_names_the_dashboard_reads()
-    {
-        var message = new RoomListMessage([
-            new LiveRoomSummary(
-                "room-1", "raceroom", "Spa", "Grand Prix", 3, 20,
-                [
-                    new LivePublisherSummary(
-                        Guid.Empty, "Gaming PC", "Mark", "4242",
-                        DateTimeOffset.UnixEpoch, ["TyreWear"]),
-                ],
-                DateTimeOffset.UnixEpoch,
-                IsReplay: true),
-        ]);
-
-        var json = Serialize(message);
-        json.GetProperty("type").GetString().ShouldBe("roomList");
-
-        PropertyNames(json.GetProperty("rooms")[0]).ShouldBe(
-            [
-                "roomId", "gameKey", "trackName", "layoutName", "sessionType",
-                "driverCount", "publishers", "lastUpdatedAtUtc", "isReplay",
-            ],
-            ignoreOrder: true);
-
-        PropertyNames(json.GetProperty("rooms")[0].GetProperty("publishers")[0]).ShouldBe(
-            ["clientId", "clientName", "driverName", "simDriverId", "connectedAtUtc", "capabilities"],
-            ignoreOrder: true);
-    }
 
     /// <summary>
     /// Capabilities cross as names rather than a bitmask. A <see cref="ulong"/> above 2^53 cannot
@@ -89,66 +117,11 @@ public sealed class LiveViewContractShapeTests
             .ShouldBe(["TyreWear", "OpponentStandings"]);
     }
 
-    [Fact]
-    public void A_tower_row_carries_the_names_the_dashboard_reads()
-    {
-        var message = new TowerSnapshotMessage(
-            "room-1",
-            DateTimeOffset.UnixEpoch,
-            0,
-            LiveTowerProjector.Project(
-                LiveDtoFactory.Standings(LiveDtoFactory.Standing(
-                    simDriverId: "1", position: 1, bestLap: TimeSpan.FromSeconds(102))),
-                new HashSet<string>(),
-                static _ => null));
-
-        var json = Serialize(message);
-        json.GetProperty("type").GetString().ShouldBe("towerSnapshot");
-
-        var row = json.GetProperty("drivers")[0];
-
-        // Only the always-present names. Nulls are omitted by design, so an optional field is
-        // absent here and must be optional in TypeScript too.
-        PropertyNames(row).ShouldContain("driverKey");
-        PropertyNames(row).ShouldContain("displayName");
-        PropertyNames(row).ShouldContain("tier");
-        PropertyNames(row).ShouldContain("bestLapMs");
-        PropertyNames(row).ShouldContain("currentSectorMs");
-        PropertyNames(row).ShouldContain("pitStopStatus");
-        PropertyNames(row).ShouldContain("finishStatus");
-    }
-
-    [Fact]
-    public void The_session_state_carries_the_names_the_dashboard_reads()
-    {
-        var json = Serialize(new SessionStateMessage(
-            "room-1",
-            7004f,
-            new PitWindowState(PitWindowStatusView.Open, 12, 20, PitWindowUnitView.Laps),
-            new RaceLengthState(30, 3600, RaceLengthUnitView.Laps)));
-
-        json.GetProperty("type").GetString().ShouldBe("sessionState");
-
-        PropertyNames(json).ShouldBe(
-            ["type", "roomId", "layoutLengthMeters", "pitWindow", "raceLength"], ignoreOrder: true);
-        PropertyNames(json.GetProperty("pitWindow")).ShouldBe(
-            ["status", "start", "end", "unit"], ignoreOrder: true);
-        PropertyNames(json.GetProperty("raceLength")).ShouldBe(
-            ["laps", "durationSeconds", "unit"], ignoreOrder: true);
-    }
-
     /// <summary>
     /// The unit crosses as a name for the reason the pit window's does, and it carries more weight
     /// here: it is the only thing saying which of the two figures ends the race, and a browser that
     /// read the lap count of a timed session would count down to a flag that is not there.
     /// </summary>
-    [Fact]
-    public void A_room_that_moved_says_where_to()
-    {
-        Serialize(new RoomMovedMessage("room-1", "room-2")).GetRawText()
-            .ShouldBe("""{"type":"roomMoved","roomId":"room-1","movedTo":"room-2"}""");
-    }
-
     [Fact]
     public void The_race_length_unit_crosses_as_a_name_and_keeps_both_figures()
     {
@@ -205,20 +178,23 @@ public sealed class LiveViewContractShapeTests
     [Fact]
     public void Durations_cross_as_numeric_milliseconds()
     {
-        var message = new TowerSnapshotMessage(
-            "room-1",
-            DateTimeOffset.UnixEpoch,
-            0,
-            LiveTowerProjector.Project(
-                LiveDtoFactory.Standings(LiveDtoFactory.Standing(
-                    simDriverId: "1", position: 1, bestLap: TimeSpan.FromSeconds(102.5))),
-                new HashSet<string>(),
-                static _ => null));
+        var driver = LiveDtoFactory.Standing(simDriverId: "1", position: 1, bestLap: TimeSpan.FromSeconds(102.5)) with
+        {
+            GapToCarAhead = TimeSpan.FromSeconds(1.25),
+        };
+        var row = Serialize(new TowerSnapshotMessage(
+                "room-1",
+                DateTimeOffset.UnixEpoch,
+                0,
+                LiveTowerProjector.Project(LiveDtoFactory.Standings(driver), new HashSet<string>(), static _ => null)))
+            .GetProperty("drivers")[0];
 
-        var bestLap = Serialize(message).GetProperty("drivers")[0].GetProperty("bestLapMs");
+        // As numbers, which this refuses for a text.
+        row.GetProperty("bestLapMs").GetDouble().ShouldBe(102_500);
+        row.GetProperty("gapToCarAheadMs").GetDouble().ShouldBe(1_250);
 
-        bestLap.ValueKind.ShouldBe(JsonValueKind.Number);
-        bestLap.GetDouble().ShouldBe(102_500);
+        Serialize(new LapHistoryMessage("room-1", "1", [new LapRecord(7, 91_125, [30_500], Valid: true)], Truncated: false))
+            .GetProperty("laps")[0].GetProperty("lapTimeMs").GetDouble().ShouldBe(91_125);
     }
 
     /// <summary>
@@ -243,6 +219,20 @@ public sealed class LiveViewContractShapeTests
         names.ShouldNotContain("bestLapMs");
         names.ShouldNotContain("gapToCarAheadMs");
         names.ShouldNotContain("completedLaps");
+    }
+
+    /// <summary>A real zero is not left out like an unknown value.</summary>
+    [Fact]
+    public void A_driver_without_a_finished_lap_has_zero_laps()
+    {
+        var driver = LiveDtoFactory.Standing(simDriverId: "1", position: 1) with { CompletedLaps = 0 };
+
+        Serialize(new TowerSnapshotMessage(
+                "room-1",
+                DateTimeOffset.UnixEpoch,
+                0,
+                LiveTowerProjector.Project(LiveDtoFactory.Standings(driver), new HashSet<string>(), static _ => null)))
+            .GetProperty("drivers")[0].GetProperty("completedLaps").GetInt32().ShouldBe(0);
     }
 
     [Fact]
@@ -277,31 +267,6 @@ public sealed class LiveViewContractShapeTests
         json.GetProperty("payload").GetRawText().ShouldBe("""{"heel":null,"sails":[1,2]}""");
     }
 
-    [Fact]
-    public void A_lap_history_carries_the_names_the_dashboard_reads()
-    {
-        var message = new LapHistoryMessage(
-            "room-1",
-            "1",
-            [new LapRecord(7, 104_500, [30_000, 70_000, 104_500], Valid: false)],
-            Truncated: true);
-
-        var json = Serialize(message);
-        json.GetProperty("type").GetString().ShouldBe("lapHistory");
-
-        PropertyNames(json).ShouldBe(
-            ["type", "roomId", "driverKey", "laps", "truncated"],
-            ignoreOrder: true);
-
-        PropertyNames(json.GetProperty("laps")[0]).ShouldBe(
-            ["lapNumber", "lapTimeMs", "sectorMs", "valid"],
-            ignoreOrder: true);
-
-        // Milliseconds as a JSON number, never a TimeSpan string — the same rule as everywhere else
-        // on this wire.
-        json.GetProperty("laps")[0].GetProperty("lapTimeMs").GetDouble().ShouldBe(104_500);
-    }
-
     /// <summary>
     /// A lap whose time the hub never saw must not arrive as <c>0</c>. Nulls are dropped from this
     /// wire, so the property is simply absent and the dashboard reads it as unknown — where a zero
@@ -318,17 +283,6 @@ public sealed class LiveViewContractShapeTests
         names.ShouldContain("lapNumber");
         names.ShouldNotContain("lapTimeMs");
         names.ShouldNotContain("valid");
-    }
-
-    [Fact]
-    public void An_error_carries_a_code_the_dashboard_can_branch_on()
-    {
-        var json = Serialize(new LiveErrorMessage(
-            LiveErrorCodes.NoTelemetryForDriver, "no telemetry"));
-
-        json.GetProperty("type").GetString().ShouldBe("error");
-        json.GetProperty("code").GetString().ShouldBe("noTelemetryForDriver");
-        json.GetProperty("message").GetString().ShouldBe("no telemetry");
     }
 
     /// <summary>

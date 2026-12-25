@@ -36,9 +36,6 @@ public sealed class FakeLiveSocket : ILiveSocket
     /// <summary>The description sent with the close.</summary>
     public string? CloseDescription { get; private set; }
 
-    /// <summary>How many messages the hub has sent.</summary>
-    public int SentCount => _outbound.Reader.Count;
-
     /// <summary>Queues a MessagePack publisher message for the hub to receive.</summary>
     public void Push(LivePublisherMessage message) =>
         Push(MessagePackSerializer.Serialize(message, LiveMessagePackOptions.Default));
@@ -65,17 +62,6 @@ public sealed class FakeLiveSocket : ILiveSocket
     /// <summary>Lets a blocked send complete.</summary>
     public void ReleaseSends() => _sendGate.TrySetResult();
 
-    /// <summary>Waits for the hub to have sent at least <paramref name="count"/> messages.</summary>
-    public async Task WaitForSendsAsync(int count)
-    {
-        for (int i = 0; i < 400 && _outbound.Reader.Count < count; i++)
-        {
-            await Task.Delay(5, TestContext.Current.CancellationToken);
-        }
-
-        _outbound.Reader.Count.ShouldBeGreaterThanOrEqualTo(count, "the hub did not send what was expected.");
-    }
-
     /// <summary>Reads the next sent message, decoded as a view message.</summary>
     public async Task<LiveViewMessage> ReadViewMessageAsync()
     {
@@ -94,22 +80,21 @@ public sealed class FakeLiveSocket : ILiveSocket
     /// offered in quick succession legitimately arrive as one, and a test that expected three
     /// messages would fail intermittently for the very reason the queue exists.
     /// </remarks>
-    public async Task<List<LiveViewMessage>> CollectUntilAsync(Func<LiveViewMessage, bool> predicate)
+    public Task<List<LiveViewMessage>> CollectUntilAsync(Func<LiveViewMessage, bool> predicate) =>
+        CollectUntilAllAsync(messages => messages.Any(predicate));
+
+    /// <summary>As <see cref="CollectUntilAsync"/>, for more than one message.</summary>
+    public async Task<List<LiveViewMessage>> CollectUntilAllAsync(Func<IReadOnlyList<LiveViewMessage>, bool> isEnough)
     {
         var collected = new List<LiveViewMessage>();
 
-        for (int i = 0; i < 400; i++)
+        for (int i = 0; i < 400 && !isEnough(collected); i++)
         {
-            collected.AddRange(DrainViewMessages());
-            if (collected.Any(predicate))
-            {
-                return collected;
-            }
-
             await Task.Delay(5, TestContext.Current.CancellationToken);
+            collected.AddRange(DrainViewMessages());
         }
 
-        collected.Any(predicate).ShouldBeTrue("the hub never sent the message the test was waiting for.");
+        isEnough(collected).ShouldBeTrue("the hub never sent what the test was waiting for.");
         return collected;
     }
 

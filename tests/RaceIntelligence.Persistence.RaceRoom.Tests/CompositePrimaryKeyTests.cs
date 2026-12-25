@@ -13,11 +13,6 @@ public sealed class CompositePrimaryKeyTests(PostgresFixture fixture)
     [Fact]
     public async Task A_second_lap_of_a_car_with_the_same_number_is_rejected()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
-
         await using var db = fixture.CreateContext();
         var session = await SampleFactory.SessionOfAsync(db, await SampleFactory.CreateRecordingAsync(db));
 
@@ -32,11 +27,6 @@ public sealed class CompositePrimaryKeyTests(PostgresFixture fixture)
     [Fact]
     public async Task Duplicate_session_timestamp_sequence_number_is_rejected_when_inserted_directly()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
-
         await using var db = fixture.CreateContext();
         var recordingId = await SampleFactory.CreateRecordingAsync(db);
         var sample = SampleFactory.TelemetrySample(recordingId, sequenceNumber: 7);

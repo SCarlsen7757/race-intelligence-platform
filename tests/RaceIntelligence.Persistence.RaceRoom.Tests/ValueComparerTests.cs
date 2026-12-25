@@ -14,11 +14,6 @@ public sealed class ValueComparerTests(PostgresFixture fixture)
     [Fact]
     public async Task The_same_json_again_is_not_a_change()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
-
         await using var db = fixture.CreateContext();
         var recordingId = await SampleFactory.CreateRecordingAsync(db);
         (await Ef.SingleAsync(db.Recordings, r => r.Id == recordingId)).Details = SampleFactory.NonTrivialDetails();

@@ -1,110 +1,43 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
+using RaceIntelligence.Dashboard.TestSupport;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
 using RaceIntelligence.RaceRoom.Telemetry;
-using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Read.Api.Features.GetLapTelemetry;
 using RaceIntelligence.Read.Api.Features.GetTiming;
 using RaceIntelligence.Read.Api.Features.ListLaps;
+using RaceIntelligence.Read.Api.Features.ListSessions;
+using RaceIntelligence.Read.Api.Shared;
 using Shouldly;
 
 namespace RaceIntelligence.Read.Api.Tests;
 
-/// <summary>
-/// Pins the JSON the dashboard parses off the read API, field by field.
-/// </summary>
-/// <remarks>
-/// <para>
-/// <b>The live wire has had this since it was written and the read wire has had nothing.</b>
-/// <c>LiveViewContractShapeTests</c> exists because the dashboard's TypeScript is hand-written and
-/// nothing in either toolchain connects it to the C# records: a rename compiles, passes every other
-/// test, and reaches a race engineer as a column that has quietly gone blank, because JavaScript
-/// reads a missing property as <c>undefined</c> rather than failing. The read contracts added in
-/// #69 and #106 had exactly the same exposure and no such seam. This is it (#109).
-/// </para>
-/// <para>
-/// Needs no database and no host: these are the response records and the file on disk. Both are
-/// facts about the source tree, which is what makes this suite's other, heavier tests worth
-/// leaving alone.
-/// </para>
-/// </remarks>
+/// <summary>What the read API sends has the names that the web pages read. Needs no database.</summary>
 public sealed class ReadContractShapeTests
 {
-    /// <summary>One file of the RaceRoom app's telemetry folder.</summary>
-    private static string TypeScript(string fileName) => WebFile("apps", "raceroom", "app", "telemetry", fileName);
+    private static readonly DashboardTypes Shared = DashboardTypes.In("packages/shared/src/history/contracts.ts");
+    private static readonly DashboardTypes RaceRoom = DashboardTypes.In("apps/raceroom/app/telemetry/contracts.ts");
 
-    private static string WebFile(params string[] pathInWeb)
-    {
-        // Up from tests/<suite>/bin/<config>/<tfm> to the repository root. Brittle-looking and
-        // deliberately not made clever: the alternative is copying the file into the build output,
-        // which would let the test pass against a stale copy of the thing it is checking.
-        var path = Path.GetFullPath(Path.Combine(
-            [AppContext.BaseDirectory, "..", "..", "..", "..", "..", "web", .. pathInWeb]));
+    [Theory]
+    [InlineData(typeof(SessionPageResponse), "StoredSessionPage")]
+    [InlineData(typeof(SessionResponse), "StoredSession")]
+    [InlineData(typeof(RecordingResponse), "StoredRecording")]
+    [InlineData(typeof(LapResponse), "StoredLap")]
+    [InlineData(typeof(TelemetryResponse), "StoredTelemetry")]
+    [InlineData(typeof(LapSamples), "StoredLapSamples")]
+    [InlineData(typeof(RecordingTrend), "StoredTrend")]
+    [InlineData(typeof(CarTiming), "CarTiming")]
+    [InlineData(typeof(LapTiming), "LapTiming")]
+    [InlineData(typeof(PitVisitTiming), "PitVisit")]
+    public void The_pages_declare_the_fields_that_are_sent(Type sent, string declared) =>
+        DashboardTypes.FieldsInJson(sent, JsonSerializerOptions.Web).ShouldBe(Shared.FieldsOf(declared), ignoreOrder: true);
 
-        File.Exists(path).ShouldBeTrue($"the dashboard should have {path}");
-        return File.ReadAllText(path);
-    }
-
-    private static IEnumerable<string> PropertyNames(JsonElement element) =>
-        element.EnumerateObject().Select(property => property.Name);
-
-    private static JsonElement Serialize<T>(T value) =>
-        JsonSerializer.SerializeToElement(value, new JsonSerializerOptions(JsonSerializerDefaults.Web));
-
-    [Fact]
-    public void A_lap_and_its_page_carry_the_names_the_dashboard_reads()
-    {
-        PropertyNames(Serialize(new LapResponse(7, 104_500, IsValid: true, Details: JsonElement.Parse("{}")))).ShouldBe(
-            ["lapNumber", "lapTimeMs", "isValid", "details"],
-            ignoreOrder: true);
-
-        var lap = new LapSamples(3, 0, new Dictionary<string, IReadOnlyList<object?>>());
-        PropertyNames(Serialize(lap)).ShouldBe(["lapNumber", "sampleCount", "channels"], ignoreOrder: true);
-
-        PropertyNames(Serialize(new TelemetryResponse(Guid.Empty, [lap])))
-            .ShouldBe(["recordingId", "laps"], ignoreOrder: true);
-    }
-
-    /// <summary>The timing has the same names in both languages.</summary>
-    [Fact]
-    public void The_dashboard_declares_the_timing_that_is_sent()
-    {
-        var contracts = WebFile("packages", "shared", "src", "history", "contracts.ts");
-
-        var lap = new LapTiming(1, null, null, null, [], null);
-        var visit = new PitVisitTiming(1, 2, 25, Stopped: true);
-        var car = new CarTiming(1, [], Guid.Empty, "", IsComputer: true, null, null, null, null, null, null, null, DriverFinishStatus.None, [lap], [visit]);
-
-        PropertyNames(Serialize(car)).ShouldBe(Declared(contracts, nameof(CarTiming)), ignoreOrder: true);
-        PropertyNames(Serialize(lap)).ShouldBe(Declared(contracts, nameof(LapTiming)), ignoreOrder: true);
-        PropertyNames(Serialize(visit)).ShouldBe(Declared(contracts, nameof(PitVisit)), ignoreOrder: true);
-    }
-
-    /// <summary>What the Car tab and the track map read, from the shared half and from RaceRoom's own.</summary>
-    [Fact]
-    public void The_dashboard_declares_the_trend_the_working_ranges_and_the_map_lap_that_are_sent()
-    {
-        var trend = new RecordingTrend([1], new Dictionary<string, IReadOnlyList<object?>>());
-        PropertyNames(Serialize(trend)).ShouldBe(
-            Declared(WebFile("packages", "shared", "src", "history", "contracts.ts"), "StoredTrend"), ignoreOrder: true);
-
-        var window = new OperatingWindow(0, 1, 2, 3, 4, 5, 6, 7);
-        PropertyNames(Serialize(window)).ShouldBe(
-            Declared(TypeScript("contracts.ts"), "OperatingWindowRow"), ignoreOrder: true);
-
-        PropertyNames(Serialize(new DrivenLap(Guid.Empty, 1))).ShouldBe(
-            Declared(TypeScript("contracts.ts"), "DrivenLap"), ignoreOrder: true);
-    }
-
-    private static IEnumerable<string> Declared(string contracts, string name)
-    {
-        var body = contracts[contracts.IndexOf($"export interface {name} {{", StringComparison.Ordinal)..];
-        body = body[..body.IndexOf("\n}", StringComparison.Ordinal)];
-        return Regex.Matches(body, @"^\s{2}(?:readonly )?(\w+)\??:", RegexOptions.Multiline)
-            .Select(match => match.Groups[1].Value);
-    }
+    [Theory]
+    [InlineData(typeof(OperatingWindow), "OperatingWindowRow")]
+    [InlineData(typeof(DrivenLap), "DrivenLap")]
+    public void The_pages_of_RaceRoom_declare_the_fields_that_are_sent(Type sent, string declared) =>
+        DashboardTypes.FieldsInJson(sent, JsonSerializerOptions.Web).ShouldBe(RaceRoom.FieldsOf(declared), ignoreOrder: true);
 
     /// <summary>One list per channel, and a missing value is a null in its place, never left out.</summary>
     [Fact]
@@ -128,16 +61,8 @@ public sealed class ReadContractShapeTests
     [Fact]
     public void The_dashboards_channels_are_the_manifests()
     {
-        var source = TypeScript("channels.gen.ts");
-
-        var body = source[source.IndexOf("export interface RaceRoomSample {", StringComparison.Ordinal)..];
-        body = body[..body.IndexOf("\n}", StringComparison.Ordinal)];
-
-        var declared = Regex.Matches(body, @"^\s{2}(\w+)\?:", RegexOptions.Multiline)
-            .Select(match => match.Groups[1].Value)
-            .ToList();
-
-        declared.ShouldBe([.. RaceRoomChannels.All.Select(channel => channel.Name)]);
+        DashboardTypes.In("apps/raceroom/app/telemetry/channels.gen.ts").FieldsOf("RaceRoomSample")
+            .ShouldBe(RaceRoomChannels.All.Select(channel => channel.Name + "?"), "a car may not report a channel");
     }
 
     /// <summary>
@@ -158,6 +83,6 @@ public sealed class ReadContractShapeTests
 
         grip.ShouldBe(["tyre_grip_fl", "tyre_grip_fr", "tyre_grip_rl", "tyre_grip_rr"]);
 
-        TypeScript("contracts.ts").ShouldContain("export const WHEELS = ['FL', 'FR', 'RL', 'RR'] as const;");
+        RaceRoom.Text.ShouldContain("export const WHEELS = ['FL', 'FR', 'RL', 'RR'] as const;");
     }
 }
