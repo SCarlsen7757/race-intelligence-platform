@@ -83,7 +83,8 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
             // Of the only one who records, a new number is always a new car.
             var shared = await db.Recordings.AnyAsync(other => other.SessionId == recording.SessionId && other.Id != recording.Id, ct).ConfigureAwait(false);
             var cars = shared ? await CarsAsync(recording.SessionId, ct).ConfigureAwait(false) : [];
-            foreach (var entry in unknown)
+            // Whoever has an id first, or a namesake without one could take their place.
+            foreach (var entry in shared ? unknown.OrderByDescending(entry => entry.DriverId is not null) : unknown.AsEnumerable())
             {
                 var car = new TimedCar(entry, [], [.. laps.Where(lap => lap.EntryNumber == entry.EntryNumber)], []);
                 var number = SessionJoin.FindSame(car, cars.Where(other => !numbers.ContainsValue(other.Entry.EntryNumber)))?.Entry.EntryNumber
@@ -337,7 +338,10 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
         var lapsOf = laps.ToLookup(lap => lap.EntryNumber);
         var others = (await Of<SessionEntry>(from).ToListAsync(ct).ConfigureAwait(false)).Select(entry => new TimedCar(
             Earlier(entry, ahead), [], [.. lapsOf[entry.EntryNumber].Select(ToTimedLap).Select(lap => lap with { CrossedAtUtc = lap.CrossedAtUtc - ahead })], []));
-        foreach (var car in others.ToList().OrderByDescending(car => SessionJoin.Evidence(car, cars)).ThenBy(car => car.Entry.EntryNumber).ToList())
+        foreach (var car in others.ToList().OrderByDescending(car => SessionJoin.Evidence(car, cars))
+            // Or a namesake without an id could take their place.
+            .ThenByDescending(car => car.Entry.DriverId is not null)
+            .ThenBy(car => car.Entry.EntryNumber).ToList())
         {
             var own = lapsOf[car.Entry.EntryNumber].ToList();
             // A lap can only have the telemetry of one recording, so two that have one cannot become the same.
