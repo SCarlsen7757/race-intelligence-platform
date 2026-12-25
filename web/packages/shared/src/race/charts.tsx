@@ -430,15 +430,19 @@ function CircleTerms() {
         Nobody has been seen for a whole lap yet, so the circle is by metres instead.
       </Term>
       <Term name="Yellow S2">
-        Sector 2 is under yellow, and so is that part of the circle. It flashes green for three
+        Sector 2 is under yellow, and so is that part of the circle. Both are green for three
         seconds when it clears.
       </Term>
       <Term name="Labels">
         The driver, and how many seconds that car is behind yours on the track. A car just in front
-        is therefore almost a lap behind. With an L, it is that many laps down. Filled labels are
-        cars in your class.
+        is therefore almost a lap behind. With an L, it is that many laps down. Click on one to
+        choose that driver, or go round them with the arrow keys and press Enter.
       </Term>
-      <Term name="Inside the circle">Cars in the pits.</Term>
+      <Term name="Filled, or only a border">
+        A driver with a filled label sends telemetry. White is the chosen one. The colour is the
+        class.
+      </Term>
+      <Term name="Inside the circle">Cars in the pits. Bold sends telemetry.</Term>
       <Term name="Dashed label, white mark">
         Where the driver comes out after stopping now, and one second to each side.
       </Term>
