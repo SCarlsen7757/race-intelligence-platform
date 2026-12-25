@@ -198,7 +198,8 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     Terms: () => (
       <Terms>
         <Term name="Gap in the line">
-          A lap that was more than 6 % off the best valid one, such as one with a stop.
+          A lap that was more than 6 % slower than the best valid one, such as one with a stop, or
+          about as much faster. If none is valid, the fastest one is the best.
         </Term>
       </Terms>
     ),

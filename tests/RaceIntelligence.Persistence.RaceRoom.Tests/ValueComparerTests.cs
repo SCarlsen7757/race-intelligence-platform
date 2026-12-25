@@ -1,20 +1,18 @@
-﻿using RaceIntelligence.Persistence.RaceRoom.Tests.Support;
+﻿using System.Text.Json;
+using RaceIntelligence.Persistence.RaceRoom.Tests.Support;
 using Shouldly;
 
 namespace RaceIntelligence.Persistence.RaceRoom.Tests;
 
 /// <summary>
-/// Regression coverage for the explicit <c>ValueComparer&lt;JsonElement&gt;</c> documented on
-/// <see cref="RaceIntelligence.Persistence.Core.Converters.JsonElementConverter"/>: without it, every
-/// jsonb-backed property looks permanently modified because each materialization produces a new
-/// <see cref="System.Text.Json.JsonElement"/> instance — which would mean a spurious UPDATE for every
-/// session ever loaded.
+/// For the comparer of <see cref="RaceIntelligence.Persistence.Core.Converters.JsonElementConverter"/>: a
+/// <see cref="JsonElement"/> has no equality of its own.
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class ValueComparerTests(PostgresFixture fixture)
 {
     [Fact]
-    public async Task Loading_an_entity_with_jsonb_columns_and_touching_nothing_reports_no_changes()
+    public async Task The_same_json_again_is_not_a_change()
     {
         if (!fixture.IsAvailable)
         {
@@ -27,15 +25,13 @@ public sealed class ValueComparerTests(PostgresFixture fixture)
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
 
-        // Only the recording carries jsonb.
-        _ = await Ef.SingleAsync(db.Recordings, r => r.Id == recordingId);
+        var recording = await Ef.SingleAsync(db.Recordings, r => r.Id == recordingId);
+        recording.Details = JsonElement.Parse(recording.Details.ShouldNotBeNull().GetRawText());
 
-        db.ChangeTracker.HasChanges().ShouldBeFalse(
-            "loading an entity and touching nothing must not be seen as a change; " +
-            "if this fails, the JsonElement ValueComparer regressed.");
+        db.ChangeTracker.HasChanges().ShouldBeFalse();
 
-        // DetectChanges should also produce zero modified entries, not just HasChanges() == false.
-        db.ChangeTracker.DetectChanges();
-        db.ChangeTracker.Entries().ShouldAllBe(e => e.State == Microsoft.EntityFrameworkCore.EntityState.Unchanged);
+        recording.Details = JsonElement.Parse("""{"other":1}""");
+
+        db.ChangeTracker.HasChanges().ShouldBeTrue();
     }
 }

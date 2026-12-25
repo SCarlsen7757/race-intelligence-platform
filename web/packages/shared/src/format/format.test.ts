@@ -26,7 +26,7 @@ describe('a value around zero', () => {
   });
 
   it('is neither lost nor won when no difference is shown', () => {
-    expect([0.0004, -0.0004, 0.001, -0.001].map(tone)).toEqual([
+    expect([0.0004, -0.0004, 0.001, -0.0005].map(tone)).toEqual([
       undefined,
       undefined,
       'lost',
