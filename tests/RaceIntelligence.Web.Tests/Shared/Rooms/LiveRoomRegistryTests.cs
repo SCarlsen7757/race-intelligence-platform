@@ -1,8 +1,10 @@
 using System.Text;
+using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
 using RaceIntelligence.Web.Shared;
 using RaceIntelligence.Web.Shared.Rooms;
+using RaceIntelligence.Web.Shared.Viewers;
 using RaceIntelligence.Web.Tests.Support;
 using Shouldly;
 
@@ -206,6 +208,22 @@ public sealed class LiveRoomRegistryTests
         hub.Rooms.Count.ShouldBe(0);
     }
 
+    /// <summary>Its driver was in a menu, where a collector sends nothing, and then the network was gone for a moment.</summary>
+    [Fact]
+    public void A_collector_that_was_quiet_gets_as_long_to_come_back_as_any_other()
+    {
+        var hub = new LiveHubFixture(roomExpiry: TimeSpan.FromSeconds(30));
+        var identity = LiveDtoFactory.Identity();
+        hub.AnnounceRoom(identity);
+        hub.Time.Advance(TimeSpan.FromMinutes(5));
+
+        hub.Rooms.RemovePublisher(identity);
+
+        hub.Rooms.RemoveExpiredRooms().ShouldBe(0);
+        hub.Time.Advance(TimeSpan.FromSeconds(31));
+        hub.Rooms.RemoveExpiredRooms().ShouldBe(1);
+    }
+
     /// <summary>
     /// A publisher connected but between sessions — sitting in a menu — is still a reason to keep
     /// the room. Expiring it under a live client would drop every viewer watching.
@@ -318,11 +336,72 @@ public sealed class LiveRoomRegistryTests
         hub.Time.Advance(TimeSpan.FromSeconds(1));
         hub.Rooms.ApplyStandings(partial, LiveDtoFactory.StandingsFrame(driverCount: 10));
 
-        var viewer = hub.AddViewer(room.RoomId);
-        hub.Time.Advance(TimeSpan.FromSeconds(1));
-        hub.Rooms.ApplyStandings(partial, LiveDtoFactory.StandingsFrame(driverCount: 10));
+        room.Snapshot(hub.Time.GetUtcNow()).ShouldNotBeNull().Drivers.Count.ShouldBe(20);
+    }
 
+    /// <summary>With five collectors in a race, viewers would otherwise get the same tower fifty times a second.</summary>
+    [Fact]
+    public void Viewers_get_a_tower_only_when_the_collector_it_comes_from_sends_one()
+    {
+        var hub = new LiveHubFixture();
+        var shown = LiveDtoFactory.Identity();
+        var other = LiveDtoFactory.Identity();
+        var room = hub.AnnounceRoom(shown);
+        hub.AnnounceRoom(other, sharedWith: room);
+        hub.Rooms.ApplyStandings(shown, LiveDtoFactory.StandingsFrame(driverCount: 20));
+        var viewer = hub.AddViewer(room.RoomId);
+
+        hub.Rooms.ApplyStandings(other, LiveDtoFactory.StandingsFrame(driverCount: 10));
+        viewer.Queue.TryRead().ShouldBeNull();
+
+        hub.Rooms.ApplyStandings(shown, LiveDtoFactory.StandingsFrame(driverCount: 20));
         viewer.Queue.TryRead().ShouldBeOfType<TowerSnapshotMessage>().Drivers.Count.ShouldBe(20);
+    }
+
+    /// <summary>Read before that, the last frame could be older than one that the viewer was not offered yet.</summary>
+    [Fact]
+    public void A_viewer_already_gets_new_frames_when_the_last_one_is_read()
+    {
+        var viewer = new LiveViewer();
+        bool? wasFocused = null;
+
+        viewer.Focus("77", () =>
+        {
+            wasFocused = viewer.IsFocused("77");
+            return [];
+        });
+
+        wasFocused.ShouldBe(true);
+    }
+
+    /// <summary>A lost connection is not the end of the race. The pit window and the length of it must not go blank.</summary>
+    [Fact]
+    public void Viewers_keep_what_they_have_while_the_only_collector_is_away()
+    {
+        var hub = new LiveHubFixture();
+        var identity = LiveDtoFactory.Identity();
+        var room = hub.AnnounceRoom(identity);
+        hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame() with
+        {
+            PitWindow = new LivePitWindowDto((int)PitWindowStatus.Open, 10, 20, (int)PitWindowUnit.Laps),
+            RaceLength = new LiveRaceLengthDto(30, null, (int)RaceLengthUnit.Laps),
+        });
+        var before = room.SessionState();
+        before.PitWindow.ShouldNotBeNull();
+        before.RaceLength.ShouldNotBeNull();
+        var viewer = hub.AddViewer(room.RoomId);
+
+        hub.Rooms.RemovePublisher(identity);
+        room.SessionState().ShouldBe(before, "somebody who opens the page now must see the same");
+        hub.AnnounceRoom(identity).ShouldBe(room);
+
+        var sent = new List<LiveViewMessage>();
+        while (viewer.Queue.TryRead() is { } message)
+        {
+            sent.Add(message);
+        }
+
+        sent.ShouldHaveSingleItem().ShouldBeOfType<RoomListMessage>();
     }
 
     /// <summary>

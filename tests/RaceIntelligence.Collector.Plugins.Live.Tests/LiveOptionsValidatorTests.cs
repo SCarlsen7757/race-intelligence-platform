@@ -10,7 +10,7 @@ namespace RaceIntelligence.Collector.Plugins.Live.Tests;
 /// rate to judge.
 /// </summary>
 /// <remarks>
-/// Registered only when the plugin is enabled, so it never checks <see cref="LiveOptions.Enabled"/>
+/// Registered only when the plugin is enabled, so it never checks <c>Collector:Live:Enabled</c>
 /// itself: an archive-only collector is not held to a publishing rate it never uses.
 /// </remarks>
 public class LiveOptionsValidatorTests
@@ -61,6 +61,19 @@ public class LiveOptionsValidatorTests
     public void A_missing_base_url_is_rejected()
     {
         var result = Validate(Configured(baseUrl: string.Empty));
+
+        result.Failed.ShouldBeTrue();
+        result.FailureMessage.ShouldContain("Collector:Live:BaseUrl");
+    }
+
+    /// <summary>The ingest plugin's address can be one, and this one looks the same.</summary>
+    [Theory]
+    [InlineData("https+http://hub/")]
+    [InlineData("wss://live.example.com/")]
+    [InlineData("live.example.com")]
+    public void An_address_that_a_socket_cannot_be_opened_to_is_rejected(string baseUrl)
+    {
+        var result = Validate(Configured(baseUrl: baseUrl));
 
         result.Failed.ShouldBeTrue();
         result.FailureMessage.ShouldContain("Collector:Live:BaseUrl");

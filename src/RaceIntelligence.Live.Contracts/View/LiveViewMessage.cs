@@ -463,4 +463,7 @@ public sealed record RoomMovedMessage(string RoomId, string MovedTo) : LiveViewM
 /// <summary>Reports a problem with a viewer's request — an unknown room, or a malformed subscription.</summary>
 /// <param name="Code">A short stable code the browser can branch on, e.g. <c>unknownRoom</c>.</param>
 /// <param name="Message">A human-readable explanation.</param>
-public sealed record LiveErrorMessage(string Code, string Message) : LiveViewMessage;
+/// <param name="DriverKey">Whose telemetry is missing. The error is over when some of it comes.</param>
+/// <param name="RoomId">Which room is gone. The viewer may have asked for another one since.</param>
+public sealed record LiveErrorMessage(string Code, string Message, string? DriverKey = null, string? RoomId = null)
+    : LiveViewMessage;

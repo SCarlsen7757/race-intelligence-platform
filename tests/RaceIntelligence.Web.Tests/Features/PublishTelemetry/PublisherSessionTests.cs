@@ -392,7 +392,7 @@ public sealed class PublisherSessionTests
 
         socket.Push(LiveDtoFactory.Hello(clientId));
         socket.Push(LiveDtoFactory.SessionFrame(recordingId, sessionType: 2));
-        socket.Push(new LiveGoodbye(recordingId, "session ended"));
+        socket.Push(new LiveGoodbye(recordingId));
         socket.Push(LiveDtoFactory.SessionFrame(Guid.NewGuid(), sessionType: 3));
         socket.PushClose();
 

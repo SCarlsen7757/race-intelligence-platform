@@ -10,7 +10,7 @@ namespace RaceIntelligence.Collector.Plugins.Live;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The live counterpart of <see cref="Upload.TelemetryUploadService"/>, and independent of it by
+/// The live counterpart of the ingest plugin's <c>TelemetryUploadService</c>, and independent of it by
 /// design. A hub outage must not stall archiving, and a full archive buffer must not stall the live
 /// view — they share only the collect loop that feeds them both, and that loop blocks on neither.
 /// </para>
@@ -29,6 +29,12 @@ public sealed class LivePublishService(
     TimeProvider timeProvider,
     ILogger<LivePublishService> logger) : BackgroundService
 {
+    /// <summary>
+    /// How long a connection must hold before the wait starts over. The hub accepts a collector before it reads
+    /// who it is, and closing takes it up to 2 seconds, so a connection that was opened may be one it refuses.
+    /// </summary>
+    private static readonly TimeSpan HoldsAfter = TimeSpan.FromSeconds(5);
+
     private readonly LiveOptions _live = options.Value;
 
     /// <inheritdoc />
@@ -41,13 +47,19 @@ public sealed class LivePublishService(
             try
             {
                 await using var connection = await connectionFactory.ConnectAsync(stoppingToken).ConfigureAwait(false);
-
-                // Only reset the backoff once a connection has been established, not on each
-                // attempt: a hub that accepts a socket and immediately drops it would otherwise be
-                // hammered at the minimum delay forever.
-                backoff = _live.ReconnectDelay;
-
-                await PumpAsync(connection, stoppingToken).ConfigureAwait(false);
+                var connectedAt = timeProvider.GetTimestamp();
+                try
+                {
+                    await PumpAsync(connection, stoppingToken).ConfigureAwait(false);
+                }
+                finally
+                {
+                    // Before it is disposed, which can take a while of its own.
+                    if (timeProvider.GetElapsedTime(connectedAt) >= HoldsAfter)
+                    {
+                        backoff = _live.ReconnectDelay;
+                    }
+                }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -56,8 +68,9 @@ public sealed class LivePublishService(
             catch (Exception ex)
             {
                 logger.LogWarning(
-                    ex,
-                    "The live publishing connection failed; reconnecting in {Backoff}. Archiving is unaffected.",
+                    ex is LiveConnectionClosedException ? null : ex,
+                    "{Failure} Reconnecting in {Backoff}. Archiving is unaffected.",
+                    ex is LiveConnectionClosedException ? ex.Message : "The live publishing connection failed.",
                     backoff);
             }
 
@@ -116,7 +129,25 @@ public sealed class LivePublishService(
         // session was announced before this loop existed.
         outbox.RequireSessionAnnouncement();
 
-        while (!cancellationToken.IsCancellationRequested)
+        using var ended = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var sending = SendAsync(connection, ended.Token);
+        await Task.WhenAny(sending, connection.Closed).ConfigureAwait(false);
+        await ended.CancelAsync().ConfigureAwait(false);
+        await sending.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+
+        cancellationToken.ThrowIfCancellationRequested();
+        if (connection.Closed.IsCompleted)
+        {
+            // Says more than the send that failed because of it.
+            throw new LiveConnectionClosedException(await connection.Closed.ConfigureAwait(false));
+        }
+
+        await sending.ConfigureAwait(false);
+    }
+
+    private async Task SendAsync(ILiveConnection connection, CancellationToken cancellationToken)
+    {
+        while (true)
         {
             var message = await outbox.ReadAsync(cancellationToken).ConfigureAwait(false);
             await connection.SendAsync(message, cancellationToken).ConfigureAwait(false);

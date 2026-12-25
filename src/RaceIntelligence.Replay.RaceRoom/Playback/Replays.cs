@@ -197,7 +197,6 @@ internal sealed partial class Replays(
     {
         var live = Options.Create(new LiveOptions
         {
-            Enabled = true,
             BaseUrl = _options.HubUrl,
             ApiKey = _options.Key!,
             ClientId = Guid.NewGuid(),

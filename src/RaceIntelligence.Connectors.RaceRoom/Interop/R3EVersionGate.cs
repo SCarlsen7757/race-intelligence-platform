@@ -92,28 +92,28 @@ internal static class R3EVersionGate
     /// does not self-describe.
     /// </summary>
     /// <param name="view">The shared-memory view to validate.</param>
-    /// <param name="major">The <c>version_major</c> value read, or 0 if <paramref name="view"/> was too small to contain it.</param>
-    /// <param name="minor">The <c>version_minor</c> value read, or 0 if <paramref name="view"/> was too small to contain it.</param>
+    /// <param name="layout">
+    /// The header that was checked. The game can write another one at any moment, so this is what later frames are
+    /// compared with. What was not read is 0.
+    /// </param>
     /// <param name="failureReason">A human-readable explanation when this method returns <see langword="false"/>; otherwise <see langword="null"/>.</param>
     /// <returns><see langword="true"/> if the view is safe to read as <see cref="R3ESharedRaw"/>.</returns>
-    public static bool TryValidate(ISharedMemoryView view, out int major, out int minor, out string? failureReason)
+    public static bool TryValidate(ISharedMemoryView view, out R3ELayout layout, out string? failureReason)
     {
         ArgumentNullException.ThrowIfNull(view);
 
         if (view.Length < VersionHeaderSize)
         {
-            major = 0;
-            minor = 0;
+            layout = default;
             failureReason = $"shared memory view is only {view.Length} byte(s), too small to contain a version header ({VersionHeaderSize} bytes).";
             return false;
         }
 
-        major = view.Read<int>(VersionMajorOffset);
-        minor = view.Read<int>(VersionMinorOffset);
+        layout = new R3ELayout(view.Read<int>(VersionMajorOffset), view.Read<int>(VersionMinorOffset), 0, 0);
 
-        if (major != RequiredMajor)
+        if (layout.Major != RequiredMajor)
         {
-            failureReason = $"unsupported RaceRoom shared-memory major version {major} (this connector's struct layout matches major {RequiredMajor} only).";
+            failureReason = $"unsupported RaceRoom shared-memory major version {layout.Major} (this connector's struct layout matches major {RequiredMajor} only).";
             return false;
         }
 
@@ -124,19 +124,22 @@ internal static class R3EVersionGate
             return false;
         }
 
-        return TryValidateLayout(view, minor, out failureReason);
+        // Guaranteed readable: a view of that size is far larger than this 16-byte header.
+        layout = layout with
+        {
+            DriversOffset = view.Read<int>(AllDriversOffsetOffset),
+            DriverSize = view.Read<int>(DriverDataSizeOffset),
+        };
+        return TryValidateLayout(layout, out failureReason);
     }
 
     /// <summary>
     /// Compares the block's self-reported layout against this connector's compiled structs, or —
     /// for a block that reports neither — falls back to the <see cref="MinimumMinor"/> floor.
     /// </summary>
-    private static bool TryValidateLayout(ISharedMemoryView view, int minor, out string? failureReason)
+    private static bool TryValidateLayout(R3ELayout layout, out string? failureReason)
     {
-        // Guaranteed readable: the caller already established the view is at least sizeof(R3ESharedRaw),
-        // which is far larger than this 16-byte header.
-        int reportedAllDriversOffset = view.Read<int>(AllDriversOffsetOffset);
-        int reportedDriverDataSize = view.Read<int>(DriverDataSizeOffset);
+        var (_, minor, reportedAllDriversOffset, reportedDriverDataSize) = layout;
 
         if (reportedAllDriversOffset <= 0 || reportedDriverDataSize <= 0)
         {
@@ -177,4 +180,11 @@ internal static class R3EVersionGate
         failureReason = null;
         return true;
     }
+}
+
+/// <summary>What a block says about its own layout.</summary>
+internal readonly record struct R3ELayout(int Major, int Minor, int DriversOffset, int DriverSize)
+{
+    public static R3ELayout Of(in R3ESharedRaw raw) =>
+        new(raw.VersionMajor, raw.VersionMinor, raw.AllDriversOffset, raw.DriverDataSize);
 }

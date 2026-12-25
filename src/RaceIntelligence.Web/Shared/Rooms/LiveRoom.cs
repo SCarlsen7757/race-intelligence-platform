@@ -56,6 +56,10 @@ public sealed class LiveRoom
     private bool _outdated;
 
     private DateTimeOffset _lastUpdatedAtUtc;
+    private DateTimeOffset _publisherLeftAtUtc;
+
+    /// <summary>What the last tower was made from. Only something else is worth another one.</summary>
+    private SessionStandings? _shown;
 
     /// <summary>When the newest standings came, also when the collector that sent them has left.</summary>
     private DateTimeOffset _newestStandingsAtUtc;
@@ -123,6 +127,21 @@ public sealed class LiveRoom
             lock (_gate)
             {
                 return _lastUpdatedAtUtc;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Since when nothing has come in and nobody was connected. Not the last update alone: a collector sends nothing
+    /// while its driver is in a menu, and when it then loses its connection it needs time to come back.
+    /// </summary>
+    public DateTimeOffset AbandonedSinceUtc
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _publisherLeftAtUtc > _lastUpdatedAtUtc ? _publisherLeftAtUtc : _lastUpdatedAtUtc;
             }
         }
     }
@@ -206,7 +225,8 @@ public sealed class LiveRoom
             _newestStandingsAtUtc = nowUtc;
             _lastUpdatedAtUtc = nowUtc;
 
-            return ObserveAndProjectLocked(nowUtc);
+            // Each collector sends the timing ten times a second, and viewers get that of one of them.
+            return ObserveAndProjectLocked(nowUtc, onlyNew: true);
         }
     }
 
@@ -290,7 +310,13 @@ public sealed class LiveRoom
     {
         lock (_gate)
         {
-            return _publishers.Remove(clientId) ? ObserveAndProjectLocked(nowUtc) : LiveRoomUpdate.None;
+            if (!_publishers.Remove(clientId))
+            {
+                return LiveRoomUpdate.None;
+            }
+
+            _publisherLeftAtUtc = nowUtc;
+            return ObserveAndProjectLocked(nowUtc);
         }
     }
 
@@ -376,10 +402,7 @@ public sealed class LiveRoom
                 return DriverFocusAvailability.Available;
             }
 
-            bool known = SelectSnapshotLocked() is { } standings
-                && standings.Drivers.Any(driver => driver.SimDriverId == driverKey);
-
-            return known ? DriverFocusAvailability.ObservedOnly : DriverFocusAvailability.UnknownDriver;
+            return KnowsLocked(driverKey) ? DriverFocusAvailability.ObservedOnly : DriverFocusAvailability.UnknownDriver;
         }
     }
 
@@ -475,13 +498,7 @@ public sealed class LiveRoom
 
         lock (_gate)
         {
-            // Either source is enough. The accumulator remembers a driver who has since dropped out
-            // of the snapshot, and the snapshot names a driver who has not completed a lap yet.
-            bool known = _lapHistory.Knows(driverKey)
-                || (SelectSnapshotLocked() is { } standings
-                    && standings.Drivers.Any(driver => driver.SimDriverId == driverKey));
-
-            if (!known)
+            if (!KnowsLocked(driverKey))
             {
                 return null;
             }
@@ -490,6 +507,15 @@ public sealed class LiveRoom
             return new LapHistoryMessage(RoomId, driverKey, laps, truncated);
         }
     }
+
+    /// <summary>
+    /// Whether a driver is or was in the session. The laps remember one who is no longer in the timing, also when
+    /// nobody sends any, and the timing names one who has not completed a lap yet.
+    /// </summary>
+    private bool KnowsLocked(string driverKey) =>
+        _lapHistory.Knows(driverKey)
+        || (SelectSnapshotLocked() is { } standings
+            && standings.Drivers.Any(driver => driver.SimDriverId == driverKey));
 
     /// <summary>
     /// Feeds the lap accumulator from the selected snapshot, then projects the tower.
@@ -501,7 +527,7 @@ public sealed class LiveRoom
     /// number. Everything is built here, under the lock, and returned for the caller to broadcast
     /// outside it.
     /// </remarks>
-    private LiveRoomUpdate ObserveAndProjectLocked(DateTimeOffset nowUtc, IReadOnlyList<string>? gainedLaps = null)
+    private LiveRoomUpdate ObserveAndProjectLocked(DateTimeOffset nowUtc, IReadOnlyList<string>? gainedLaps = null, bool onlyNew = false)
     {
         var source = SelectSourceLocked();
         var standings = source?.Standings;
@@ -517,11 +543,18 @@ public sealed class LiveRoom
             return new LiveRoomUpdate(null, [], sessionState);
         }
 
+        if (onlyNew && ReferenceEquals(standings, _shown))
+        {
+            // It came from another collector than the one that viewers get the timing from.
+            return new LiveRoomUpdate(null, [], sessionState);
+        }
+
+        _shown = standings;
         _sourceId = source!.Identity.ClientId;
         _outdated = source.StandingsReceivedAtUtc < _shownAtUtc;
         _shownAtUtc = _outdated ? _shownAtUtc : source.StandingsReceivedAtUtc;
         _clock.Advance(standings, source.StandingsReceivedAtUtc);
-        var changedDrivers = _lapHistory.Observe(standings);
+        var changedDrivers = _lapHistory.Observe(standings, source.StandingsReceivedAtUtc);
         if (gainedLaps is { Count: > 0 })
         {
             changedDrivers = [.. gainedLaps.Union(changedDrivers)];
@@ -589,11 +622,20 @@ public sealed class LiveRoom
         return current;
     }
 
-    private SessionStateMessage BuildSessionStateLocked(LivePublisherState? source) => new(
-        RoomId,
-        _layoutLengthMeters,
-        PitWindowLocked(source),
-        source?.Standings?.RaceLength is { Exists: true } length ? ToRaceLengthState(length) : null);
+    private SessionStateMessage BuildSessionStateLocked(LivePublisherState? source)
+    {
+        // While the only collector is away, and until it has sent its first timing again, it is still the same race.
+        if (source is null && _sessionState is { } last)
+        {
+            return last with { LayoutLengthMeters = _layoutLengthMeters };
+        }
+
+        return new SessionStateMessage(
+            RoomId,
+            _layoutLengthMeters,
+            PitWindowLocked(source),
+            source?.Standings?.RaceLength is { Exists: true } length ? ToRaceLengthState(length) : null);
+    }
 
     /// <summary>
     /// The window, and whether it is open from a publisher that can tell. The simulator says it about its own
@@ -729,7 +771,7 @@ public sealed class LiveRoom
 /// handed back for the registry to fan out afterwards, so a viewer's queue is never touched while a
 /// publisher's frame is being applied.
 /// </remarks>
-/// <param name="Tower">The tower as it now stands, or <see langword="null"/> when no standings have arrived.</param>
+/// <param name="Tower">The tower as it now stands, or <see langword="null"/> when there is nothing new in it.</param>
 /// <param name="LapHistories">
 /// A full history for each driver whose lap count moved. Usually empty: standings arrive ten times a
 /// second and a lap finishes about once a minute.

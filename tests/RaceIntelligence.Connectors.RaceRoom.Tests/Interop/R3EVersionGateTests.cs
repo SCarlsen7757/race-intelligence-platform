@@ -27,11 +27,11 @@ public class R3EVersionGateTests
         byte[] bytes = raw.ToBytes();
 
         using var view = new FakeSharedMemoryView(bytes);
-        bool result = R3EVersionGate.TryValidate(view, out int actualMajor, out int actualMinor, out string? failureReason);
+        bool result = R3EVersionGate.TryValidate(view, out var layout, out string? failureReason);
 
         result.ShouldBe(expectedValid);
-        actualMajor.ShouldBe(major);
-        actualMinor.ShouldBe(minor);
+        layout.Major.ShouldBe(major);
+        layout.Minor.ShouldBe(minor);
         if (expectedValid)
         {
             failureReason.ShouldBeNull();
@@ -53,7 +53,7 @@ public class R3EVersionGateTests
             .Build();
 
         using var view = new FakeSharedMemoryView(raw.ToBytes());
-        bool result = R3EVersionGate.TryValidate(view, out _, out _, out string? failureReason);
+        bool result = R3EVersionGate.TryValidate(view, out _, out string? failureReason);
 
         result.ShouldBeFalse();
         failureReason.ShouldNotBeNull();
@@ -72,7 +72,7 @@ public class R3EVersionGateTests
             .Build();
 
         using var view = new FakeSharedMemoryView(raw.ToBytes());
-        bool result = R3EVersionGate.TryValidate(view, out _, out _, out string? failureReason);
+        bool result = R3EVersionGate.TryValidate(view, out _, out string? failureReason);
 
         result.ShouldBeFalse();
         failureReason.ShouldNotBeNull();
@@ -91,7 +91,7 @@ public class R3EVersionGateTests
             .Build();
 
         using var view = new FakeSharedMemoryView(raw.ToBytes());
-        bool result = R3EVersionGate.TryValidate(view, out _, out _, out string? failureReason);
+        bool result = R3EVersionGate.TryValidate(view, out _, out string? failureReason);
 
         result.ShouldBe(expectedValid);
         if (expectedValid)
@@ -125,11 +125,11 @@ public class R3EVersionGateTests
         byte[] truncated = fullBytes[..^1];
 
         using var view = new FakeSharedMemoryView(truncated);
-        bool result = R3EVersionGate.TryValidate(view, out int actualMajor, out int actualMinor, out string? failureReason);
+        bool result = R3EVersionGate.TryValidate(view, out var layout, out string? failureReason);
 
         result.ShouldBeFalse();
-        actualMajor.ShouldBe(3);
-        actualMinor.ShouldBe(5);
+        layout.Major.ShouldBe(3);
+        layout.Minor.ShouldBe(5);
         failureReason.ShouldNotBeNull();
         failureReason.ShouldContain(Unsafe.SizeOf<R3ESharedRaw>().ToString());
     }
@@ -140,11 +140,11 @@ public class R3EVersionGateTests
         byte[] tooSmall = new byte[] { 1, 2, 3 }; // fewer than the 8 bytes needed for major+minor.
 
         using var view = new FakeSharedMemoryView(tooSmall);
-        bool result = R3EVersionGate.TryValidate(view, out int actualMajor, out int actualMinor, out string? failureReason);
+        bool result = R3EVersionGate.TryValidate(view, out var layout, out string? failureReason);
 
         result.ShouldBeFalse();
-        actualMajor.ShouldBe(0);
-        actualMinor.ShouldBe(0);
+        layout.Major.ShouldBe(0);
+        layout.Minor.ShouldBe(0);
         failureReason.ShouldNotBeNull();
     }
 }

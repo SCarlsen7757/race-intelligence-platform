@@ -163,6 +163,41 @@ public sealed class ViewerSessionTests
             .Code.ShouldBe(LiveErrorCodes.NoTelemetryForDriver);
     }
 
+    /// <summary>
+    /// After an interruption the browser and the collector both come back, in any order, and the browser asks only once.
+    /// </summary>
+    [Fact]
+    public async Task A_driver_that_was_followed_before_their_collector_is_back_is_streamed_when_it_is()
+    {
+        var hub = new LiveHubFixture();
+        var identity = LiveDtoFactory.Identity();
+        var room = hub.AnnounceRoom(identity, localSimDriverId: "2");
+        hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrameOf(
+            LiveDtoFactory.RecordingId, LiveDtoFactory.Driver(simDriverId: "2") with { CompletedLaps = 0 }));
+        hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrameOf(
+            LiveDtoFactory.RecordingId, LiveDtoFactory.Driver(simDriverId: "2") with { CompletedLaps = 1 }));
+        hub.Rooms.RemovePublisher(identity);
+
+        var socket = new FakeLiveSocket();
+        socket.PushCommand(new WatchRoomCommand(room.RoomId));
+        socket.PushCommand(new FocusDriverCommand("2"));
+        var running = hub.CreateViewerSession().RunAsync(socket, TestContext.Current.CancellationToken);
+
+        // The rooms, the state of the session, and that there is no telemetry of the driver.
+        await socket.WaitForSendsAsync(3);
+        hub.AnnounceRoom(identity, localSimDriverId: "2");
+        hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame());
+
+        // The rooms again, and the telemetry.
+        await socket.WaitForSendsAsync(5);
+        socket.PushClose();
+        await running;
+
+        var messages = socket.DrainViewMessages();
+        messages.OfType<LiveErrorMessage>().ShouldHaveSingleItem().Code.ShouldBe(LiveErrorCodes.NoTelemetryForDriver);
+        messages.OfType<CarFrameMessage>().ShouldHaveSingleItem().DriverKey.ShouldBe("2");
+    }
+
     [Fact]
     public async Task Focusing_a_driver_who_is_not_in_the_session_is_answered_with_an_error()
     {
@@ -462,12 +497,17 @@ public sealed class ViewerSessionTests
     /// commands are discrete requests rather than a position in a stream, so one bad command costs
     /// that command and nothing else.
     /// </summary>
-    [Fact]
-    public async Task A_malformed_command_is_answered_without_dropping_the_connection()
+    [Theory]
+    [InlineData("{ not json")]
+    [InlineData("{}")]
+    [InlineData("{\"type\":\"noSuchCommand\"}")]
+    [InlineData("{\"type\":\"unfocusDriver\"}")]
+    [InlineData("{\"type\":\"unsubscribeLapHistory\"}")]
+    public async Task A_malformed_command_is_answered_without_dropping_the_connection(string command)
     {
         var hub = new LiveHubFixture();
         var socket = new FakeLiveSocket();
-        socket.PushText("{ not json");
+        socket.PushText(command);
 
         var messages = await RunAsync(hub, socket, expectedMessages: 2);
 

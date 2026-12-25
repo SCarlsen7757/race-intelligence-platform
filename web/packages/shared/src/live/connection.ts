@@ -38,6 +38,13 @@ export class LiveConnection {
   // other — the wire command is only sent on the true 0→1 and 1→0 edges.
   private readonly lapHistoryDriverKeys = new Map<string, number>();
 
+  /**
+   * Whether the hub has closed the watched room. Everything the page has of it is kept then, and nothing
+   * more is asked for: the hub can't send any of it again. A replay can come back in the same room, and is
+   * then on the list again.
+   */
+  private roomIsGone = false;
+
   constructor(private readonly store: LiveStore) {}
 
   connect(): void {
@@ -65,6 +72,8 @@ export class LiveConnection {
     }
 
     this.watchedRoomId = roomId;
+    this.roomIsGone = false;
+    this.clearRoomError();
 
     // Mirrors what the hub does on its side: a driver key is only meaningful within a room, so a
     // focus cannot survive a room switch. Clearing it here as well keeps the reconnect replay
@@ -97,6 +106,11 @@ export class LiveConnection {
 
     this.focusedDriverKeys = next;
 
+    // Nobody sends what is dropped now a second time.
+    if (this.roomIsGone) {
+      return;
+    }
+
     // Before the commands, so a frame already in flight for a dropped driver is refused rather than
     // landing in rings the panel has stopped reading.
     this.store.setFollowedDrivers(next);
@@ -119,7 +133,7 @@ export class LiveConnection {
     const count = this.lapHistoryDriverKeys.get(driverKey) ?? 0;
     this.lapHistoryDriverKeys.set(driverKey, count + 1);
 
-    if (count === 0) {
+    if (count === 0 && !this.roomIsGone) {
       this.send({ type: 'subscribeLapHistory', driverKey });
     }
   }
@@ -149,8 +163,10 @@ export class LiveConnection {
     }
 
     this.lapHistoryDriverKeys.delete(driverKey);
-    this.send({ type: 'unsubscribeLapHistory', driverKey });
-    this.store.dropLapHistory(driverKey);
+    if (!this.roomIsGone) {
+      this.send({ type: 'unsubscribeLapHistory', driverKey });
+      this.store.dropLapHistory(driverKey);
+    }
   }
 
   private open(): void {
@@ -164,22 +180,8 @@ export class LiveConnection {
       // Re-state the subscription. The hub holds no memory of a viewer across connections — it
       // deliberately keeps no per-viewer identity — so a reconnect that said nothing would receive
       // only the room list and leave a tower frozen on screen looking live.
-      if (this.watchedRoomId !== null) {
-        this.send({ type: 'watchRoom', roomId: this.watchedRoomId });
-
-        // Re-stated rather than restored: the drop leaves the followed set intact, so this is a
-        // no-op in the ordinary case and only matters when the set changed while the socket was
-        // down. Stated unconditionally because the replay has to be idempotent — the alternative
-        // is tracking whether it drifted, for an assignment that costs nothing.
-        this.store.setFollowedDrivers(this.focusedDriverKeys);
-
-        for (const driverKey of this.focusedDriverKeys) {
-          this.send({ type: 'focusDriver', driverKey });
-        }
-
-        for (const driverKey of this.lapHistoryDriverKeys.keys()) {
-          this.send({ type: 'subscribeLapHistory', driverKey });
-        }
+      if (!this.roomIsGone) {
+        this.stateSubscriptions();
       }
     };
 
@@ -193,7 +195,9 @@ export class LiveConnection {
         return;
       }
 
-      this.store.apply(message);
+      if (this.concernsThisRoom(message)) {
+        this.store.apply(message);
+      }
     };
 
     socket.onclose = () => {
@@ -210,6 +214,63 @@ export class LiveConnection {
     // A failed connection fires error then close; the reconnect is scheduled from close alone so
     // it is not scheduled twice.
     socket.onerror = () => socket.close();
+  }
+
+  /** Asks for the room, the cars and the laps that are wanted, from a hub that knows of none of them. */
+  private stateSubscriptions(): void {
+    if (this.watchedRoomId === null) {
+      return;
+    }
+
+    this.send({ type: 'watchRoom', roomId: this.watchedRoomId });
+
+    // Stated unconditionally because the replay has to be idempotent: the set may have changed while
+    // the socket was down.
+    this.store.setFollowedDrivers(this.focusedDriverKeys);
+
+    for (const driverKey of this.focusedDriverKeys) {
+      this.send({ type: 'focusDriver', driverKey });
+    }
+
+    for (const driverKey of this.lapHistoryDriverKeys.keys()) {
+      this.send({ type: 'subscribeLapHistory', driverKey });
+    }
+  }
+
+  /** Notices when the watched room goes, and drops the errors that say nothing about it. */
+  private concernsThisRoom(message: LiveViewMessage): boolean {
+    if (message.type === 'error') {
+      if (message.code === 'unknownRoom' || message.code === 'roomClosed') {
+        // Still on its way when another room was chosen.
+        if (message.roomId !== this.watchedRoomId) {
+          return false;
+        }
+
+        this.roomIsGone = true;
+      }
+
+      // The answer to what was asked together with a room that turned out to be gone.
+      return !(this.roomIsGone && message.code === 'notWatchingRoom');
+    }
+
+    if (
+      this.roomIsGone &&
+      message.type === 'roomList' &&
+      message.rooms.some((room) => room.roomId === this.watchedRoomId)
+    ) {
+      this.roomIsGone = false;
+      this.clearRoomError();
+      this.stateSubscriptions();
+    }
+
+    return true;
+  }
+
+  /** The error about a room that has gone is over when another one is watched, or when it is back. */
+  private clearRoomError(): void {
+    if (this.store.getLastError()?.roomId !== undefined) {
+      this.store.clearError();
+    }
   }
 
   private scheduleReconnect(): void {

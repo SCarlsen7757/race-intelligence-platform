@@ -154,6 +154,26 @@ public sealed class LiveEndpointsEndToEndTests
         failure.Message.ShouldContain("503");
     }
 
+    /// <summary>
+    /// The hub reads the hello after it has accepted the socket, so the reason for a refusal comes in the closing frame.
+    /// </summary>
+    [Fact]
+    public async Task A_collector_hears_why_the_hub_does_not_want_it()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var server = await LiveHubServer.StartAsync();
+        var factory = new LiveWebSocketConnectionFactory(
+            Options.Create(new LiveOptions { BaseUrl = server.BaseAddress.ToString(), ApiKey = FakeCollectorKeys.Key }),
+            NullLogger<LiveWebSocketConnectionFactory>.Instance)
+        {
+            GameKey = "a-game-that-this-driver-may-not-publish",
+        };
+
+        await using var connection = await factory.ConnectAsync(ct);
+
+        (await connection.Closed.WaitAsync(TimeSpan.FromSeconds(10), ct)).ShouldBe("This driver may not publish this simulator.");
+    }
+
     /// <summary>The hub may be on a home connection, and the timing is nearly the same every time.</summary>
     [Fact]
     public async Task Both_sockets_are_compressed_for_who_offers_it()

@@ -73,7 +73,7 @@ public sealed class LiveObserver<TSample>(
     /// </remarks>
     public void OnSessionEnded(Guid recordingId, DateTimeOffset occurredAtUtc)
     {
-        outbox.PublishSessionEnded(recordingId, reason: null);
+        outbox.PublishSessionEnded(recordingId);
     }
 
     /// <inheritdoc />

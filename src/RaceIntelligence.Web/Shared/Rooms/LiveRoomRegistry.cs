@@ -370,7 +370,7 @@ public sealed class LiveRoomRegistry(
     /// </summary>
     /// <returns>How many rooms were removed.</returns>
     /// <remarks>
-    /// Expiry is measured from the last frame rather than from the last publisher leaving, which is
+    /// Expiry is measured from the last frame, or from the last publisher leaving when that was later, which is
     /// what gives a reconnecting collector a window to rejoin the room it was already in. Viewers
     /// watching keep their subscription across that reconnect and never see the session flicker
     /// out of the list.
@@ -388,7 +388,7 @@ public sealed class LiveRoomRegistry(
 
             foreach (var (roomId, room) in _rooms)
             {
-                if (now - room.LastUpdatedAtUtc < _options.RoomExpiry || room.HasPublishers)
+                if (now - room.AbandonedSinceUtc < _options.RoomExpiry || room.HasPublishers)
                 {
                     continue;
                 }

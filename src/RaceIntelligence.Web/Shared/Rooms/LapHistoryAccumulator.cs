@@ -44,6 +44,12 @@ internal sealed class LapHistoryAccumulator
     /// </remarks>
     public const int MaxLapsPerDriver = 512;
 
+    /// <summary>
+    /// How long a driver must be at no laps before their old ones are forgotten. A collector that is a moment behind
+    /// the one before it can still have a driver at zero who has just completed the first lap.
+    /// </summary>
+    internal static readonly TimeSpan BeganAgainAfter = TimeSpan.FromSeconds(3);
+
     private readonly Dictionary<string, DriverLapHistory> _drivers = [with(StringComparer.Ordinal)];
 
     /// <summary>
@@ -54,7 +60,9 @@ internal sealed class LapHistoryAccumulator
     /// rather than to snapshots received: standings arrive at 10 Hz and a lap finishes about once a
     /// minute, so all but a handful of calls return nothing at all.
     /// </remarks>
-    public IReadOnlyList<string> Observe(SessionStandings standings)
+    /// <param name="standings">The snapshot.</param>
+    /// <param name="receivedAtUtc">When it came.</param>
+    public IReadOnlyList<string> Observe(SessionStandings standings, DateTimeOffset receivedAtUtc)
     {
         ArgumentNullException.ThrowIfNull(standings);
 
@@ -70,7 +78,7 @@ internal sealed class LapHistoryAccumulator
                 _drivers[key] = history;
             }
 
-            if (history.Observe(driver))
+            if (history.Observe(driver, receivedAtUtc))
             {
                 (changed ??= []).Add(key);
             }
@@ -157,9 +165,15 @@ internal sealed class LapHistoryAccumulator
         /// </remarks>
         private bool? _lapInProgressValid;
 
+        /// <summary>Since when every snapshot says that this driver has no laps, while there are some here.</summary>
+        private DateTimeOffset? _atZeroSinceUtc;
+
+        /// <summary>When the newest snapshot with completed laps came. An older one can still be shown after it.</summary>
+        private DateTimeOffset _hadLapsAtUtc;
+
         public int TimedLaps => _laps.Count(lap => lap.LapTimeMs is not null);
 
-        public bool Observe(DriverStanding driver)
+        public bool Observe(DriverStanding driver, DateTimeOffset receivedAtUtc)
         {
             // Without a lap count there is no edge to trigger on. Ignored entirely rather than
             // treated as zero: a simulator that does not report lap counts must produce no history,
@@ -167,6 +181,12 @@ internal sealed class LapHistoryAccumulator
             if (driver.CompletedLaps is not { } completed)
             {
                 return false;
+            }
+
+            if (completed > 0)
+            {
+                _hadLapsAtUtc = Later(receivedAtUtc, _hadLapsAtUtc);
+                _atZeroSinceUtc = null;
             }
 
             // First sighting seeds the counter and records nothing. The snapshot's PreviousLapTime
@@ -185,8 +205,15 @@ internal sealed class LapHistoryAccumulator
             // The driver has begun again from zero. Those laps have the numbers of the ones before.
             if (completed == 0 && _highestRecorded > 0)
             {
+                _atZeroSinceUtc ??= Later(receivedAtUtc, _hadLapsAtUtc);
+                if (receivedAtUtc - _atZeroSinceUtc < BeganAgainAfter)
+                {
+                    return false;
+                }
+
                 _laps.Clear();
                 _truncated = false;
+                _atZeroSinceUtc = null;
                 _highestRecorded = 0;
                 _lapInProgressValid = driver.CurrentLapValid;
                 return true;
@@ -247,6 +274,8 @@ internal sealed class LapHistoryAccumulator
             }
 
             _highestRecorded = highest;
+            _hadLapsAtUtc = Later(other._hadLapsAtUtc, _hadLapsAtUtc);
+            _atZeroSinceUtc = null;
             _seeded |= other._seeded;
 
             if (!gained)
@@ -264,6 +293,8 @@ internal sealed class LapHistoryAccumulator
 
             return true;
         }
+
+        private static DateTimeOffset Later(DateTimeOffset one, DateTimeOffset other) => one > other ? one : other;
 
         /// <summary>One lap that two have seen, with what only one of them knows.</summary>
         private static LapRecord Combine(LapRecord ours, LapRecord theirs) => ours with

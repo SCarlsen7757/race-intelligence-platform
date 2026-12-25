@@ -64,13 +64,66 @@ public sealed class LapHistoryTests
     [Fact]
     public void A_driver_who_begins_again_begins_a_new_history()
     {
-        var (_, room, _) = RoomWith(
-            [Car(completedLaps: 0)], [Car(completedLaps: 1)], [Car(completedLaps: 2)], [Car(completedLaps: 0)],
-            [Car(completedLaps: 1, previousLapTime: TimeSpan.FromSeconds(90))]);
+        var (hub, room, identity) = RoomWith(
+            [Car(completedLaps: 0)], [Car(completedLaps: 1)], [Car(completedLaps: 2)], [Car(completedLaps: 0)]);
+        hub.Time.Advance(LapHistoryAccumulator.BeganAgainAfter);
+        Apply(Car(completedLaps: 0));
+        Apply(Car(completedLaps: 1, previousLapTime: TimeSpan.FromSeconds(90)));
 
         var lap = room.LapHistoryFor("77").ShouldNotBeNull().Laps.ShouldHaveSingleItem();
         lap.LapNumber.ShouldBe(1);
         lap.LapTimeMs.ShouldBe(90_000);
+
+        void Apply(LiveDriverDto car) =>
+            hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrameOf(LiveDtoFactory.RecordingId, car));
+    }
+
+    /// <summary>One that comes late, after nothing has come for a while or when the hub has only just begun to count.</summary>
+    [Fact]
+    public void A_single_zero_does_not_erase_the_laps()
+    {
+        var (hub, room, identity) = RoomWith([Car(completedLaps: 4)], [Car(completedLaps: 5)]);
+        hub.Time.Advance(TimeSpan.FromMinutes(1));
+
+        Apply(0);
+        room.LapHistoryFor("77").ShouldNotBeNull().Laps.Select(lap => lap.LapNumber).ShouldBe([5]);
+
+        // And it doesn't count towards the next one.
+        Apply(5);
+        hub.Time.Advance(LapHistoryAccumulator.BeganAgainAfter);
+        Apply(0);
+        room.LapHistoryFor("77").ShouldNotBeNull().Laps.Select(lap => lap.LapNumber).ShouldBe([5]);
+
+        void Apply(int completedLaps) => hub.Rooms.ApplyStandings(
+            identity, LiveDtoFactory.StandingsFrameOf(LiveDtoFactory.RecordingId, Car(completedLaps)));
+    }
+
+    /// <summary>The one that is left has not seen the end of the first lap yet.</summary>
+    [Fact]
+    public void The_first_lap_stays_when_the_collector_that_saw_it_leaves()
+    {
+        var hub = new LiveHubFixture();
+        var first = LiveDtoFactory.Identity(clientName: "First");
+        var behind = LiveDtoFactory.Identity(clientName: "Behind");
+        var room = hub.AnnounceRoom(first, localSimDriverId: "77");
+        hub.AnnounceRoom(behind, localSimDriverId: "88", sharedWith: room);
+        var other = LiveDtoFactory.Driver(simDriverId: "99", position: 2, completedLaps: 0);
+        void Apply(LivePublisherIdentity from, params LiveDriverDto[] cars) =>
+            hub.Rooms.ApplyStandings(from, LiveDtoFactory.StandingsFrameOf(LiveDtoFactory.RecordingId, cars));
+
+        Apply(first, Car(0), other);
+        Apply(behind, Car(0));
+        hub.Time.Advance(TimeSpan.FromMinutes(1));
+        Apply(first, Car(1), other);
+        hub.Rooms.RemovePublisher(first);
+        FirstLap().ShouldBe(1);
+        hub.Time.Advance(TimeSpan.FromSeconds(1));
+        Apply(behind, Car(0));
+        FirstLap().ShouldBe(1);
+        Apply(behind, Car(1));
+        FirstLap().ShouldBe(1);
+
+        int? FirstLap() => room.LapHistoryFor("77").ShouldNotBeNull().Laps.SingleOrDefault()?.LapNumber;
     }
 
     [Fact]

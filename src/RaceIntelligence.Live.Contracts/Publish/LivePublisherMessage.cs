@@ -225,8 +225,6 @@ public sealed record LiveCarFrame(
 
 /// <summary>Sent when a client stops publishing a session cleanly, so the hub need not wait for a timeout.</summary>
 /// <param name="RecordingId">The session being closed.</param>
-/// <param name="Reason">A short human-readable explanation, shown in the dashboard's client list.</param>
 [MessagePackObject]
 public sealed record LiveGoodbye(
-    [property: Key(0)] Guid RecordingId,
-    [property: Key(1)] string? Reason) : LivePublisherMessage;
+    [property: Key(0)] Guid RecordingId) : LivePublisherMessage;

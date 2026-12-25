@@ -43,7 +43,7 @@ internal static class PublishTelemetryEndpoint
 
         async Task RunAsync(PublisherPass pass)
         {
-            using var webSocket = await context.WebSockets.AcceptWebSocketAsync(LiveCompression.Accept).ConfigureAwait(false);
+            using var webSocket = await context.WebSockets.AcceptWebSocketAsync(LiveCompression.AcceptCollector).ConfigureAwait(false);
             await using var socket = new WebSocketLiveSocket(webSocket, options.Value.MaxPublisherMessageBytes);
             await session.RunAsync(socket, pass, context.RequestAborted).ConfigureAwait(false);
         }

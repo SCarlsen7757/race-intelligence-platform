@@ -372,14 +372,14 @@ current. One interface spanning both would force one path into the other's failu
 | `Ingest:MaxBatchSize` | `500` | Flush trigger by size |
 | `Ingest:MaxBatchAge` | `00:00:02` | Flush trigger by age |
 | `Live:Enabled` | `false` | Publish to the dashboard hub |
-| `Live:BaseUrl` | `https://localhost:5444/` | `http`/`https`, not `ws` — the scheme is switched when the socket opens |
+| `Live:BaseUrl` | `https://localhost:5444/` | A real `http`/`https` address. Not `ws`, as the scheme is switched when the socket opens, and not a service-discovery name |
 | `Live:ApiKey` | *(empty)* | Required when enabled. The same key. Viewing the dashboard is open; publishing is not |
 | `Live:ClientId` | *(generated)* | Set once per machine so a restart isn't a new client |
 | `Live:ClientName` | *(machine name)* | Label shown in the dashboard's client list |
 | `Live:StandingsInterval` | `00:00:00.100` | 10 Hz timing tower. Must not be shorter than `PollInterval` |
 | `Live:MediumInterval` | `00:00:01` | Values read over a stint, for RaceRoom the tyres. Must not be shorter than `PollInterval` |
 | `Live:SlowInterval` | `00:00:01` | Everything else about the car, such as damage. Must not be shorter than `PollInterval` |
-| `Live:ReconnectDelay` | `00:00:01` | First backoff after the socket drops |
+| `Live:ReconnectDelay` | `00:00:01` | First backoff after the socket drops. It doubles until a connection has held for 5 seconds, as the hub refuses a collector only after it has accepted the socket |
 | `Live:MaxReconnectDelay` | `00:00:30` | Backoff ceiling |
 
 Override any of them with `Collector__<Block>__<Name>` as an environment variable (e.g.
@@ -436,7 +436,7 @@ The hub (`RaceIntelligence.Web`) binds its own settings from the `Live` section.
 | Setting | Default | Notes |
 |---|---|---|
 | `AllowedOrigins` | *(empty)* | **Required, and must list at least one origin.** The browser origins allowed to read the room list and open a viewing socket. Startup fails without it |
-| `RoomExpiry` | `00:00:30` | How long a session survives with no frames before the hub forgets it |
+| `RoomExpiry` | `00:00:30` | How long a session survives without any collector before the hub forgets it |
 | `RoomSweepInterval` | `00:00:05` | How often expired rooms are swept |
 | `MaxPublisherMessageBytes` | `524288` | Largest frame accepted from a collector |
 | `KeyCheckInterval` | `00:00:20` | How often the key of an open publishing connection is checked again |
@@ -478,9 +478,16 @@ from — and a fabricated timing tower looks exactly like a real one.
 Anything that is neither an API route nor a socket is a plain 404. **The hub serves no UI** — see
 below.
 
-`RoomExpiry` is measured from the **last frame**, not from the last publisher disconnecting. That
+`RoomExpiry` is measured from the **last frame**, or from when the last collector left if that was later. That
 gap is what lets a collector whose socket drops mid-race rejoin the room it was already in, keeping
-its room id, its accumulated lap history and every viewer's subscription intact across the reconnect.
+its room id, its accumulated lap history and every viewer's subscription intact across the reconnect. Viewers
+keep the timing and the state of the session that they have until it is back.
+
+A collector that loses its power or its network says nothing. The hub sends a ping after 15 seconds without a word
+from it, and takes it out of the room when no answer has come 20 seconds later.
+
+With several collectors in a race, viewers get the timing of one of them. The timing that the others send makes no
+new tower.
 
 ### What a viewer can say, and what it is sent
 
@@ -489,7 +496,7 @@ Commands are JSON with a `type` discriminator, sent on `/live/view`:
 | Command | Payload | Effect |
 |---|---|---|
 | `watchRoom` | `roomId` or `null` | Subscribe to a room's tower. `null` leaves it |
-| `focusDriver` | `driverKey` or `null` | Also follow this driver's full-rate channels. `null` drops them all |
+| `focusDriver` | `driverKey` or `null` | Also follow this driver's full-rate channels, also when their collector comes later. `null` drops them all |
 | `unfocusDriver` | `driverKey` | Stop following one driver |
 | `subscribeLapHistory` | `driverKey` or `null` | Add a driver to the lap-history set. `null` drops them all |
 | `unsubscribeLapHistory` | `driverKey` | Remove one driver from that set |

@@ -18,7 +18,19 @@ public interface ILiveConnection : IAsyncDisposable
     /// reconnect.
     /// </summary>
     ValueTask SendAsync(LivePublisherMessage message, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Completes when the hub ends the connection, with the reason if it gave one, and fails when the connection
+    /// broke. The hub reads
+    /// <see cref="LiveHello"/> only after it has accepted the socket, so this is also how it refuses a collector.
+    /// </summary>
+    Task<string?> Closed { get; }
 }
+
+/// <summary>The hub ended the connection.</summary>
+/// <param name="reason">What it said, if anything.</param>
+public sealed class LiveConnectionClosedException(string? reason)
+    : Exception(string.IsNullOrWhiteSpace(reason) ? "The hub closed the live connection without a reason." : $"The hub closed the live connection: {reason}");
 
 /// <summary>Opens connections to the live hub.</summary>
 /// <remarks>
@@ -28,13 +40,8 @@ public interface ILiveConnection : IAsyncDisposable
 public interface ILiveConnectionFactory
 {
     /// <summary>
-    /// Opens a connection and completes the handshake, so a returned connection is one the hub has
-    /// accepted.
+    /// Opens a connection and sends <see cref="LiveHello"/>. A wrong key fails here. A refusal of what the hello
+    /// says comes through <see cref="ILiveConnection.Closed"/>.
     /// </summary>
-    /// <remarks>
-    /// The handshake — sending <see cref="LiveHello"/> — happens here rather than in the caller so
-    /// that a hub which rejects this client's schema version or key fails the connect, not the
-    /// first frame. The caller's retry loop then treats it like any other connection failure.
-    /// </remarks>
     Task<ILiveConnection> ConnectAsync(CancellationToken cancellationToken);
 }

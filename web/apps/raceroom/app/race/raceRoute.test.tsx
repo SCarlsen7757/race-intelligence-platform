@@ -417,6 +417,12 @@ describe('the Race screen', () => {
     expect(screen.getByText('No new timing')).toBeDefined();
     expect(dimmed()).toBe('true');
 
+    await deliver({
+      type: 'error',
+      code: 'roomClosed',
+      message: 'The session has finished.',
+      roomId: 'room',
+    });
     await deliver({ type: 'roomList', rooms: [] });
     expect(screen.getByText('Session closed')).toBeDefined();
     expect(screen.getByRole('heading', { name: 'Spa, Grand Prix' })).toBeDefined();

@@ -15,4 +15,15 @@ namespace RaceIntelligence.Web.Shared.Transport;
 internal static class LiveCompression
 {
     internal static WebSocketAcceptContext Accept => new() { DangerousEnableCompression = true };
+
+    /// <summary>
+    /// For a collector, which must also answer pings. A computer that lost its power or its network says no goodbye,
+    /// and its driver would stay in the room until TCP gives up, which can take many minutes.
+    /// </summary>
+    internal static WebSocketAcceptContext AcceptCollector => new()
+    {
+        DangerousEnableCompression = true,
+        KeepAliveInterval = TimeSpan.FromSeconds(15),
+        KeepAliveTimeout = TimeSpan.FromSeconds(20),
+    };
 }

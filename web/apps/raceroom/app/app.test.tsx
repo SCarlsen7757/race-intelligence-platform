@@ -254,6 +254,7 @@ describe('the dashboard', () => {
         type: 'error',
         code: 'noTelemetryForDriver',
         message: 'That driver is not running a collector, so only timing is available for them.',
+        driverKey: '2',
       });
     });
 

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -19,7 +20,6 @@ public sealed class LivePublishServiceTests
 {
     private static IOptions<LiveOptions> Options() => Microsoft.Extensions.Options.Options.Create(new LiveOptions
     {
-        Enabled = true,
         ApiKey = "test",
         ReconnectDelay = TimeSpan.FromSeconds(1),
         MaxReconnectDelay = TimeSpan.FromSeconds(8),
@@ -133,30 +133,134 @@ public sealed class LivePublishServiceTests
     /// returning, rather than after a delay that has grown past the length of the race.
     /// </summary>
     [Fact]
-    public async Task The_reconnect_backoff_does_not_grow_without_limit()
+    public async Task The_wait_between_attempts_doubles_up_to_the_ceiling()
     {
-        var outbox = CreateOutbox();
-        var factory = new StubConnectionFactory(() => throw new IOException("down."));
-        var time = new FakeTimeProvider();
-        var service = CreateService(outbox, factory, time);
+        var waits = await WaitsAsync(() => throw new IOException("down."), lasts: TimeSpan.Zero);
+
+        waits.ShouldBe([1, 2, 4, 8, 8]);
+    }
+
+    /// <summary>
+    /// The hub accepts the socket before it reads who is there. A collector that is not welcome would otherwise
+    /// come back every second for as long as it runs.
+    /// </summary>
+    [Fact]
+    public async Task The_wait_also_grows_when_the_hub_takes_the_connection_and_then_refuses_it()
+    {
+        var waits = await WaitsAsync(
+            () => RecordingLiveConnection.ClosedBecause("This driver may not publish this simulator."), lasts: TimeSpan.Zero);
+
+        waits.ShouldBe([1, 2, 4, 8, 8]);
+    }
+
+    [Fact]
+    public async Task The_wait_starts_over_after_a_connection_that_held()
+    {
+        var waits = await WaitsAsync(() => new RecordingLiveConnection(), lasts: TimeSpan.FromMinutes(1));
+
+        waits.ShouldBe([1, 1, 1, 1, 1]);
+    }
+
+    [Fact]
+    public async Task What_the_hub_says_when_it_closes_is_in_the_log()
+    {
+        var log = new CapturingLogger<LivePublishService>();
+        var service = new LivePublishService(
+            CreateOutbox(),
+            new StubConnectionFactory(() => RecordingLiveConnection.ClosedBecause("This driver may not publish this simulator.")),
+            Options(), new FakeTimeProvider(), log);
 
         await service.StartAsync(TestContext.Current.CancellationToken);
-
-        // Far more doublings than it takes to reach the 8 second ceiling from 1 second.
-        for (int i = 0; i < 20; i++)
-        {
-            time.Advance(TimeSpan.FromSeconds(8));
-            await Task.Yield();
-        }
-
-        int attemptsAtCeiling = factory.Attempts;
-        time.Advance(TimeSpan.FromSeconds(8));
-        await AdvanceUntilAsync(time, () => factory.Attempts > attemptsAtCeiling, step: TimeSpan.FromSeconds(8));
-
+        await WaitUntilAsync(() => log.Entries.Count > 0);
         await service.StopAsync(TestContext.Current.CancellationToken);
 
-        // Still trying, at a bounded rate, rather than having backed off into next week.
-        factory.Attempts.ShouldBeGreaterThan(attemptsAtCeiling);
+        log.Entries[0].Message.ShouldContain("This driver may not publish this simulator.");
+    }
+
+    [Fact]
+    public async Task A_connection_that_broke_is_not_called_closed_by_the_hub()
+    {
+        var log = new CapturingLogger<LivePublishService>();
+        var service = new LivePublishService(
+            CreateOutbox(),
+            new StubConnectionFactory(() =>
+            {
+                var connection = new RecordingLiveConnection();
+                connection.Break(new IOException("no answer to a ping"));
+                return connection;
+            }),
+            Options(), new FakeTimeProvider(), log);
+
+        await service.StartAsync(TestContext.Current.CancellationToken);
+        await WaitUntilAsync(() => log.Entries.Count > 0);
+        await service.StopAsync(TestContext.Current.CancellationToken);
+
+        log.Entries[0].Message.ShouldStartWith("The live publishing connection failed.");
+    }
+
+    /// <summary>Closing can take two seconds of its own.</summary>
+    [Fact]
+    public async Task The_time_it_takes_to_close_does_not_count_as_holding()
+    {
+        FakeTimeProvider? clock = null;
+        var waits = await WaitsAsync(
+            () => RecordingLiveConnection.ClosedBecause("No.", whileClosing: () => clock!.Advance(TimeSpan.FromSeconds(6))),
+            lasts: TimeSpan.Zero, time => clock = time);
+
+        waits.ShouldBe([1, 2, 4, 8, 8]);
+    }
+
+    /// <summary>The first five waits, in seconds, when each connection lasts as long as said.</summary>
+    private static async Task<IReadOnlyList<double>> WaitsAsync(
+        Func<RecordingLiveConnection> connect, TimeSpan lasts, Action<FakeTimeProvider>? withClock = null)
+    {
+        var time = new WaitsTimeProvider();
+        withClock?.Invoke(time);
+        RecordingLiveConnection? open = null;
+        var service = CreateService(CreateOutbox(), new StubConnectionFactory(() => open = connect()), time);
+
+        await service.StartAsync(TestContext.Current.CancellationToken);
+        for (int i = 1; i <= 5; i++)
+        {
+            if (lasts > TimeSpan.Zero)
+            {
+                await WaitUntilAsync(() => open is { IsWatched: true });
+                time.Advance(lasts);
+                var ends = open!;
+                open = null;
+                ends.Close(reason: null);
+            }
+
+            await WaitUntilAsync(() => time.Waits.Count == i);
+            time.Advance(time.Waits[^1]);
+        }
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+        return [.. time.Waits.Take(5).Select(wait => wait.TotalSeconds)];
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (!condition())
+        {
+            await Task.Delay(1, limit.Token);
+        }
+    }
+
+    /// <summary>Remembers how long it was asked to wait.</summary>
+    private sealed class WaitsTimeProvider : FakeTimeProvider
+    {
+        private readonly ConcurrentQueue<TimeSpan> _waits = [];
+
+        public IReadOnlyList<TimeSpan> Waits => [.. _waits];
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = base.CreateTimer(callback, state, dueTime, period);
+            _waits.Enqueue(dueTime);
+            return timer;
+        }
     }
 
     /// <summary>
@@ -166,7 +270,6 @@ public sealed class LivePublishServiceTests
     private static async Task AdvanceUntilAsync(
         FakeTimeProvider time,
         Func<bool> condition,
-        TimeSpan? step = null,
         int maxIterations = 200)
     {
         for (int i = 0; i < maxIterations; i++)
@@ -176,7 +279,7 @@ public sealed class LivePublishServiceTests
                 return;
             }
 
-            time.Advance(step ?? TimeSpan.FromSeconds(1));
+            time.Advance(TimeSpan.FromSeconds(1));
 
             // Let the service's continuation run before checking again — Advance only releases the
             // timer, it does not run the task that was waiting on it.
@@ -205,6 +308,33 @@ public sealed class LivePublishServiceTests
     {
         private readonly List<LivePublisherMessage> _sent = [];
         private readonly Lock _gate = new();
+        private readonly TaskCompletionSource<string?> _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public static RecordingLiveConnection ClosedBecause(string reason, Action? whileClosing = null)
+        {
+            var connection = new RecordingLiveConnection { OnDispose = whileClosing };
+            connection.Close(reason);
+            return connection;
+        }
+
+        public Task<string?> Closed
+        {
+            get
+            {
+                IsWatched = true;
+                return _closed.Task;
+            }
+        }
+
+        /// <summary>Whether the service has got it.</summary>
+        public bool IsWatched { get; private set => Volatile.Write(ref field, value); }
+
+        public void Break(Exception reason) => _closed.TrySetException(reason);
+
+        /// <summary>Runs while it is closing.</summary>
+        public Action? OnDispose { get; init; }
+
+        public void Close(string? reason) => _closed.TrySetResult(reason);
 
         /// <summary>Fail every send after this many have succeeded. Null never fails.</summary>
         public int? FailAfterSends { get; init; }
@@ -245,6 +375,10 @@ public sealed class LivePublishServiceTests
             Sent.Count.ShouldBeGreaterThanOrEqualTo(count, "the publish loop did not send what was expected.");
         }
 
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        public ValueTask DisposeAsync()
+        {
+            OnDispose?.Invoke();
+            return ValueTask.CompletedTask;
+        }
     }
 }
