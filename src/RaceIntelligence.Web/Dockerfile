@@ -1,3 +1,5 @@
+# syntax=docker/dockerfile:1
+#
 # The live hub — the WebSocket publish/view service the dashboard and collector both talk to.
 #
 # Build from the REPOSITORY ROOT, not from this directory:
@@ -10,17 +12,13 @@
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
-# Central package management: a restore without Directory.Packages.props fails claiming every
-# PackageReference is missing a version.
+# Only what a restore reads, so that the packages stay cached when code changes. Without
+# Directory.Packages.props a restore says that every package lacks a version.
 COPY global.json Directory.Build.props Directory.Packages.props ./
-# channels/ is source, not data: the RaceRoom channel manifest is an AdditionalFiles item that
-# a Roslyn generator reads at compile time, so a build without it fails with CS2001 rather than
-# producing a smaller image. It lives outside src/ because it describes a simulator rather than
-# a project — see CLAUDE.md.
-COPY channels/ ./channels/
-COPY src/ ./src/
-
+COPY --parents src/*/*.csproj ./
 RUN dotnet restore src/RaceIntelligence.Web/RaceIntelligence.Web.csproj
+
+COPY src/ ./src/
 RUN dotnet publish src/RaceIntelligence.Web/RaceIntelligence.Web.csproj \
         --configuration Release \
         --no-restore \

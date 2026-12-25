@@ -1,3 +1,5 @@
+# syntax=docker/dockerfile:1
+#
 # The RaceRoom read API: the exposed, read-only half of RaceRoom's storage.
 #
 # Build from the REPOSITORY ROOT, not from this directory:
@@ -11,19 +13,15 @@
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
-# Central package management: a restore without Directory.Packages.props fails claiming every
-# PackageReference is missing a version. These come first and alone so the restore layer survives
-# ordinary code edits.
+# Only what a restore reads, so that the packages stay cached when code changes. Without
+# Directory.Packages.props a restore says that every package lacks a version.
 COPY global.json Directory.Build.props Directory.Packages.props ./
-# channels/ is source, not data: the RaceRoom channel manifest is an AdditionalFiles item that
-# a Roslyn generator reads at compile time, so a build without it fails with CS2001 rather than
-# producing a smaller image. It lives outside src/ because it describes a simulator rather than
-# a project — see CLAUDE.md.
-COPY channels/ ./channels/
-COPY src/ ./src/
-
+COPY --parents src/*/*.csproj ./
 RUN dotnet restore src/RaceIntelligence.Read.RaceRoom/RaceIntelligence.Read.RaceRoom.csproj
 
+# The generator reads the channels at compile time.
+COPY channels/ ./channels/
+COPY src/ ./src/
 RUN dotnet publish src/RaceIntelligence.Read.RaceRoom/RaceIntelligence.Read.RaceRoom.csproj \
         --configuration Release \
         --no-restore \

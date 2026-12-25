@@ -1,3 +1,5 @@
+# syntax=docker/dockerfile:1
+#
 # The RaceRoom ingest API, plus the migration bundle that prepares its database.
 #
 # Build from the REPOSITORY ROOT, not from this directory:
@@ -17,18 +19,10 @@
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS restore
 WORKDIR /src
 
-# The build props, the central package versions and the SDK pin come first and alone. This repo uses
-# central package management, so a restore without Directory.Packages.props fails claiming every
-# PackageReference is missing a version. Copying these before the sources keeps the restore layer
-# cached across ordinary code edits.
+# Only what a restore reads, so that the packages stay cached when code changes. Without
+# Directory.Packages.props a restore says that every package lacks a version.
 COPY global.json Directory.Build.props Directory.Packages.props ./
-# channels/ is source, not data: the RaceRoom channel manifest is an AdditionalFiles item that
-# a Roslyn generator reads at compile time, so a build without it fails with CS2001 rather than
-# producing a smaller image. It lives outside src/ because it describes a simulator rather than
-# a project — see CLAUDE.md.
-COPY channels/ ./channels/
-COPY src/ ./src/
-
+COPY --parents src/*/*.csproj ./
 RUN dotnet restore src/RaceIntelligence.Ingest.RaceRoom/RaceIntelligence.Ingest.RaceRoom.csproj
 
 # ---- The migration bundle -------------------------------------------------------------------
@@ -49,6 +43,10 @@ RUN dotnet tool restore
 # reports as the much less helpful "Unable to retrieve project metadata".
 RUN dotnet restore src/RaceIntelligence.Persistence.RaceRoom/RaceIntelligence.Persistence.RaceRoom.csproj \
         --runtime linux-x64
+
+# The generator reads the channels at compile time.
+COPY channels/ ./channels/
+COPY src/ ./src/
 
 # --self-contained so the runtime image needs no .NET at all.
 #
@@ -83,6 +81,8 @@ ENTRYPOINT ["/app/efbundle"]
 
 # ---- The API --------------------------------------------------------------------------------
 FROM restore AS app-build
+COPY channels/ ./channels/
+COPY src/ ./src/
 RUN dotnet publish src/RaceIntelligence.Ingest.RaceRoom/RaceIntelligence.Ingest.RaceRoom.csproj \
         --configuration Release \
         --no-restore \
