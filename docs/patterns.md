@@ -121,16 +121,18 @@ A type of its own is for one that leaves something out on purpose or says it in 
 - **Checked by:** review
 
 ### "Can't ask" is not "no"
-The identity service's answer about a key is kept for a while. When the service can't be reached, that is
-a third answer, and the caller is told to try again. A short outage must never look like a wrong key.
+The identity service's answer about a key is kept for a while. When the service can't be reached, a key that
+was good stays good. For an unknown key it is a third answer, and the caller is told to try again. A short
+outage must never look like a wrong key.
 - **Example:** `src/RaceIntelligence.Identity.Client/CollectorKeys.cs`
 - **Checked by:** the compiler, as the answers are a union
 
 ### Unknown is null, never zero
 What the game didn't report is null in C#, in the database and in JSON, `NaN` in arrays of numbers in the
-browser, and a dash on a page. Zero is a real value, and a zero that means "unknown" makes averages and
+browser, and a dash on a page. JSON leaves it out. Zero is a real value, and a zero that means "unknown" makes averages and
 charts wrong.
 - **Example:** `src/RaceIntelligence.Core/Sessions/DriverStanding.cs`
+- **Not for:** an enum with a member `Unavailable` of its own, such as the finish status
 - **Checked by:** nullable types and TypeScript's `strict`, and review for the meaning
 
 ### Time comes from a TimeProvider
@@ -169,8 +171,8 @@ everything the lock protects after that. Two sessions can turn out to be one whi
 - **More:** [ADR 0005](decisions/0005-sessions-and-recordings.md)
 
 ### One snapshot for an answer of several queries
-They run in one `RepeatableRead` transaction without tracking, so that the parts fit together while a race
-is being stored.
+A repository method that needs several runs them in one `RepeatableRead` transaction without tracking, so that
+the parts fit together while a race is being stored.
 - **Example:** `src/RaceIntelligence.Persistence.RaceRoom/Repositories/SessionReadRepository.cs`
 
 ### It is clear who saves
@@ -209,7 +211,7 @@ no life cycle to learn beside the host's.
 
 ### Archive: a limited queue, in order, tried again
 Everything to be stored goes into a bounded channel with one reader. When it is full, samples are dropped,
-counted and logged. A few places are kept free for sessions and laps.
+counted and logged. A few places are kept free for sessions and laps. A setting makes it wait for room instead.
 - **Example:** `src/RaceIntelligence.Collector.Plugins.Ingest/Upload/TelemetryUploadService.cs`
 - **Not for:** live data, where an old value is worth nothing
 
@@ -225,21 +227,21 @@ After a failure the wait doubles up to a limit. It starts over only when a conne
 it was opened: a server may accept it and then refuse.
 - **Example:** `src/RaceIntelligence.Collector.Plugins.Live/LivePublishService.cs`
 
-### Stop in the order of registration
+### Services stop in reverse order
 The service that reads the game is registered last, so it stops first, and the services that send have time
 to empty their queues. Never set `ServicesStopConcurrently` in this host.
 - **Example:** `src/RaceIntelligence.Collector/CollectorHost.cs`
 
 ### The game's memory stays in `Interop`
-The structs there have the names and the order of the game's header file, and an unknown version is refused.
-The counter is read before and after copying, and a copy that changed underneath us is thrown away. Outside
+The structs there have the names and the order of the game's header file, and a block with another
+layout is refused. The game's tick counter shows whether it wrote while we copied, and then the copy is thrown away. Outside
 `Interop` we use our own types and names.
 - **Example:** `src/RaceIntelligence.Connectors.RaceRoom/Interop/R3ESharedRaw.cs`
 - **Checked by:** `R3ESharedRawLayoutTests`, on Windows
 
 ### The mapper alone knows about -1
-RaceRoom writes -1 for "not available". `R3ETelemetryMapper` turns it into null, and nothing behind it knows
-about -1. Fields where -1 is a real value are passed on, and the mapper says so.
+RaceRoom writes -1 for "not available". `R3ETelemetryMapper` turns it into null, or into `Unavailable` for an
+enum. A code of RaceRoom's own that is stored as it is keeps its -1, and the mapper says so.
 - **Example:** `src/RaceIntelligence.Connectors.RaceRoom/R3ETelemetryMapper.cs`
 
 ### One small class per question that needs memory
@@ -253,9 +255,10 @@ answers is a function.
 ## Live hub
 
 ### Change under the lock, send after it
-Every change goes through `LiveRoomRegistry.Update`. The room changes under its lock and says what to send,
+Every change that viewers must see in order goes through `LiveRoomRegistry.Update`. The room changes under its lock and says what to send,
 and sending happens when the lock is free, in the order of the changes. No viewer can hold up a collector.
 - **Example:** `src/RaceIntelligence.Web/Shared/Rooms/LiveRoomRegistry.cs`
+- **Not for:** the frames of a car. There are too many of them, and each stands alone.
 
 ### Locks are taken in one order
 Registry `_placing`, room `_sending`, then room `_gate` or viewer `_switching`. Never take an earlier one
@@ -263,13 +266,13 @@ while holding a later one.
 - **Not for:** a lock that is used in one class and calls nothing else while it is held
 
 ### The view of one collector, as a whole
-When several collectors see a session, the room picks one for each view and never mixes fields of two, as that
-would be a moment that never was. What only one car knows comes from that car's collector.
+When several collectors see a session, the room takes the standings of one and never mixes fields of two, as
+that would be a moment that never was. What only one car knows comes from that car's collector.
 - **Example:** `src/RaceIntelligence.Web/Shared/Rooms/LiveRoom.cs`
 
 ### Say it once, and again when it changed
-A viewer gets the whole state when it joins. After that a message goes out only when what it says is
-different.
+A viewer gets the whole state when it joins. After that the state of the session goes out only when
+it is different. The list of rooms is repeated, as it also says how long each has been quiet.
 
 ### Pass on what you don't need to understand
 The hub reads what it needs to place a message. The game's data goes on as the same bytes, so a new channel
@@ -316,8 +319,8 @@ import from an app.
 - **Checked by:** ESLint
 
 ### The address is the state
-Laps, zoom and tab are in the search part of the address, so a link shows the same thing to somebody else and
-the back button works. While something is dragged, a draft is in the component, and the address changes at the
+Laps, the marked part of the lap and the tab are in the search part of the address, so a link shows the same
+thing to somebody else. While something is dragged, a draft is in the component, and the address changes at the
 end.
 - **Example:** `web/packages/shared/src/compare/comparison.ts`
 - **Not for:** the driver followed live, as the next race has others
@@ -417,12 +420,13 @@ Break the code once and see the test go red before you trust it.
 
 Where the code doesn't follow this page, and will. Take a line out when it is done.
 
-- Errors that the framework answers itself have no text, and the rate limit answers in plain text.
+- Errors that the framework answers itself, and an unknown replay, have no text, and the rate limit answers in plain text.
 - `Ingest:GameKey` and `Collector:Live:BaseUrl` accept values that can't work.
 - The live connection's wait starts over when it is opened, not when it has lasted.
 - The hub sends the timing once for each collector in a race.
 - The kinds of live messages aren't closed records, and are handled in switch statements.
-- The connector reads the clock itself.
+- The connector, `UploadTelemetryBatchEndpoint` and two repositories read the clock themselves.
+- The timing of a session is read in two transactions.
 - `GapChart`, `Marking` and `TraceRows` draw inside the component.
 - Some tests of the hub wait for a number of messages.
 - `ReadContractShapeTests` and `LiveViewContractShapeTests` compare with a list of their own, and only a part.
