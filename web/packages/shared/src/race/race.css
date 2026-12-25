@@ -619,10 +619,17 @@
 
 @container (width < 420px) {
   .figures {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    /* Never narrower than the number, as two lap times need more than two thirds. */
+    grid-template-columns: repeat(3, 1fr);
     grid-auto-flow: row;
     justify-content: normal;
     gap: 10px;
+  }
+
+  /* Is cut off, and doesn't make its column wider. */
+  .figures .figure dd > small {
+    width: 0;
+    min-width: 100%;
   }
 
   .timing :is(th, td) {
