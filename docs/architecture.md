@@ -218,7 +218,7 @@ This keeps the system simulator-independent.
 - TimescaleDB is an extension rather than a different database, so the time-series upgrade path
   stays open without a rewrite.
 
-At the current estimated data rate (~20 MB for a 30-minute race), plain PostgreSQL should comfortably handle the workload for a long time.
+Half an hour of one driver's telemetry is about 60 MB with its indexes. Plain PostgreSQL should comfortably handle that for a long time.
 
 The schema should be designed so that adopting TimescaleDB later is an optimization rather than a redesign.
 
@@ -277,10 +277,8 @@ Plain reference tables that sessions point at, so a name is stored once and can 
 place:
 
 ```
-Driver
-Game
-Sim Driver Id
-Display Name
+Driver / Sim Driver Id / Is computer
+Driver Name / First seen / Last seen
 
 Track / Layout / Length
 
@@ -454,31 +452,13 @@ Reasons:
 
 ## Backend feature folders
 
-Each backend use case owns a folder under its project's `Features/`. An HTTP or WebSocket
-feature registers its route and keeps the handler, request parsing, feature-specific responses
-and mapping together. The host calls one registration method for the service.
+Each backend use case owns a folder under its project's `Features/`. How that looks and where shared code
+goes is in [patterns.md](patterns.md#backend).
 
-| Project | Registration | Features |
-| --- | --- | --- |
-| Ingest.Api | MapIngestFeatures | CreateSession, UpdateSession, RecordLap, UploadTelemetryBatch, UploadTimingBatch |
-| Read.Api | MapReadFeatures | ListSessions, GetSession, ListLaps, ListSampledLaps, GetLapTelemetry, GetSessionTrend, GetTiming |
-| Read.RaceRoom | MapRaceRoomReadFeatures | ListOperatingWindows |
-| Identity.Api | MapIdentityFeatures | GetAccount, CreateFirstAdmin, SignIn, SignOut, ListSims, ListPeople, GetPerson, CreatePerson, UpdatePerson, CreateAlias, DeleteAlias, SetUploadPermission, IssueKey, RevokeKey, ResolveKey |
-| Web | MapLiveFeatures | PublishTelemetry, WatchSession, ListRooms |
-| Analysis | Library | EstimateLapTimeTrend |
-
-To add a route, create `Features/<UseCase>/<UseCase>Endpoint.cs` and call its mapping method
-from the service registration. Use the existing route group to inherit its prefix and access
-policy. The live hub applies the publisher key check and viewer policies at their respective
-entry points. Keep code used by multiple features in `Shared/` within that service, including
-the live room registry and common response types. Features do not import sibling features.
-Cross-process contracts stay in the contracts projects. Shared analysis outputs belong in
-`Core.Analysis` so Strategy can consume `LapTimeTrend` without referencing the model.
-
-Endpoints reach session and lap storage through the interfaces in `Core.Storage`: `ISessionReader`,
-`ISessionWriter` and `ILapWriter`. They take and return plain records, so no endpoint sees an EF
-entity or context, and each host registers the implementations. `ISessionWriter` stores a session
-and its driver, car and track in one transaction. RaceRoom's `ILapWriter` upserts collector fields
+The ingest and read endpoints reach storage through the interfaces in `Core.Storage`, such as `ISessionReader`,
+`IRecordingWriter` and `ILapWriter`. They take and return plain records, so no such endpoint sees an
+EF entity or context, and each host registers the implementations. `IRecordingWriter` stores a recording
+and its session, driver, car and track in one transaction. RaceRoom's `ILapWriter` upserts collector fields
 in one statement and preserves any quality score the analysis engine assigned.
 
 Telemetry goes through `ITelemetryWriter<TSample>` and `ITelemetryReader`. Shared code knows only a
@@ -718,9 +698,9 @@ work can start before multi-simulator support is finished, and probably will.
 - Collector plugin host: the collect loop dispatches, plugins deliver *(built)*
 - Per-sim storage: the schema no longer scopes anything by game, each ingest API serves exactly one
   simulator *(built — [0001](decisions/0001-per-sim-storage.md) steps 1–3)*
-- Per-sim **wires**, typed end to end: every RaceRoom channel is a `[Key(n)]` member on the ingest
-  and live wires and a typed column in the database, generated from one manifest. 68% of the
-  telemetry table used to be JSON *(built — [0001 "The wire, reconsidered"](decisions/0001-per-sim-storage.md))*
+- A per-sim **upload**, typed end to end: every RaceRoom channel is a `[Key(n)]` member on the ingest
+  wire and a typed column in the database, generated from one manifest. 68% of the telemetry table
+  used to be JSON. The live wire carries what a game reports as a payload that the hub doesn't read *(built — [0001 "The wire, reconsidered"](decisions/0001-per-sim-storage.md))*
 - The translator layer that restores cross-sim comparison *(designed —
   [0002](decisions/0002-cross-sim-translator.md); its identity registry is built, the translator
   itself is not)*
@@ -742,13 +722,11 @@ work can start before multi-simulator support is finished, and probably will.
   them as a file is not)*
 - Three rate classes on the wire — fast, medium and slow — in one car frame whose payload belongs to
   the simulator, so the hub never needs to know what a car reports *(built)*
-- Merging several collectors in one session into one enriched view
-- Comparing the telemetry of several cars at once: the charts are about the selected driver today.
-  Needs the hub's focus cap raised and, at that point, probably a viewer that asks for only the
-  channels its charts show
-- A historical read API, which is what the second half of the telemetry chart backlog waits on —
-  every scatter, histogram and cross-session view needs stored telemetry rather than a rolling
-  window
+- Several collectors in one session in one view *(built)*
+- Comparing the telemetry of several cars at once: the charts are about the selected driver today. The
+  hub lets a viewer follow several already. What it lacks is a viewer that asks for only the channels
+  its charts show
+- Stored sessions on the dashboard, through a read API *(built)*
 - RaceRoom cut-track warnings and tyre subtype, typed on the wire and in RaceRoom storage
   columns *(built)*
 - RaceRoom-specific channels not yet on the live wire: pit menu state
@@ -787,8 +765,9 @@ strategy engine existing, so it comes after it — not because of a fixed slot i
 ### Ongoing — more simulators
 
 Connectors for Assetto Corsa Competizione, iRacing, Automobilista 2, Le Mans Ultimate, rFactor 2 and
-whatever comes next. A new simulator costs a connector and a storage image; the collector, the wire
-and the live hub are unchanged, so this can happen at any point rather than waiting its turn.
+whatever comes next. What a new simulator costs is in
+[ADR 0004](decisions/0004-shared-code-and-per-game-services.md). The collector and the live hub are
+unchanged, so this can happen at any point rather than waiting its turn.
 
 ---
 
@@ -801,6 +780,10 @@ in silently:
 |---|---|
 | [0001](decisions/0001-per-sim-storage.md) | Storage becomes one database per simulator |
 | [0002](decisions/0002-cross-sim-translator.md) | The translator that restores cross-simulator comparison |
+| [0003](decisions/0003-deployment-topology.md) | Containers, their addresses and one tunnel |
+| [0004](decisions/0004-shared-code-and-per-game-services.md) | What games share, and what each game owns |
+| [0005](decisions/0005-sessions-and-recordings.md) | A session that several drivers record |
+| [0006](decisions/0006-everybody-has-an-id.md) | Everybody in a race is known by their id |
 
 ---
 
@@ -813,7 +796,7 @@ in silently:
 4. **Algorithms are replaceable and versioned** — including the translator.
 5. **Every session records the game version, telemetry API version and connector version that produced it.**
 6. **Machine learning is an enhancement, not a requirement.**
-7. **The collector, the wire and the live hub are simulator-agnostic.** Storage is deliberately not:
-   it is shaped to the simulator it holds, and the translator is what puts the pieces back together.
+7. **The collector and the live hub are simulator-agnostic.** The upload and the storage are deliberately not:
+   they are shaped to the simulator they hold, and the translator is what puts the pieces back together.
 8. **The AI explains decisions instead of making opaque calculations.**
 9. **Design for extensibility without overengineering the first implementation.**

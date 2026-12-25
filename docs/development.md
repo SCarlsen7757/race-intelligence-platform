@@ -79,7 +79,7 @@ dotnet run --project src/RaceIntelligence.Collector.RaceRoom
 Point it at the server by overriding two settings — environment variables are easiest:
 
 ```powershell
-$env:Collector__Ingest__BaseUrl = "https://home-server:5443/"
+$env:Collector__Ingest__BaseUrl = "http://home-server:5443/"
 $env:Collector__Ingest__ApiKey  = "<your key from the admin portal>"
 dotnet run --project src/RaceIntelligence.Collector.RaceRoom
 ```
@@ -87,10 +87,13 @@ dotnet run --project src/RaceIntelligence.Collector.RaceRoom
 `Ingest:BaseUrl` **must end in a trailing slash** or the relative request paths won't combine
 correctly with `HttpClient.BaseAddress`.
 
+Those are the ports that Compose publishes on the network at home. From somewhere else it is the `https` address of the
+tunnel, see [deployment.md](deployment.md).
+
 To also publish a live view for a race engineer to watch, add the hub and pass `--live`:
 
 ```powershell
-$env:Collector__Live__BaseUrl = "https://home-server:5444/"
+$env:Collector__Live__BaseUrl = "http://home-server:5044/"
 $env:Collector__Live__ApiKey  = "<the same key>"
 dotnet run --project src/RaceIntelligence.Collector.RaceRoom -- --live
 ```
@@ -166,7 +169,7 @@ retirement, a lost connection and a finish, with a value in every telemetry chan
 the number that it prints drives it again. It needs neither Windows nor the game.
 
 ```powershell
-$env:Collector__Live__BaseUrl = "https://home-server:5444/"
+$env:Collector__Live__BaseUrl = "http://home-server:5044/"
 $env:Collector__Live__ApiKey  = "<your key from the admin portal>"
 dotnet run --project tools/RaceIntelligence.Simulator.RaceRoom -- --minutes 15 --cars "Hypercar=8,LMGT3=20" --drive LMGT3
 ```
@@ -486,12 +489,13 @@ Commands are JSON with a `type` discriminator, sent on `/live/view`:
 | Command | Payload | Effect |
 |---|---|---|
 | `watchRoom` | `roomId` or `null` | Subscribe to a room's tower. `null` leaves it |
-| `focusDriver` | `driverKey` or `null` | Follow one driver's full-rate channels. At most one at a time |
+| `focusDriver` | `driverKey` or `null` | Also follow this driver's full-rate channels. `null` drops them all |
+| `unfocusDriver` | `driverKey` | Stop following one driver |
 | `subscribeLapHistory` | `driverKey` or `null` | Add a driver to the lap-history set. `null` drops them all |
 | `unsubscribeLapHistory` | `driverKey` | Remove one driver from that set |
 
-Lap history is a **set**, unlike focus, because several rows can be expanded at once and each costs
-about one message a minute where a focus stream costs sixty a second. It also works for any driver
+Both are **sets** without a limit. A lap history costs about one message a minute, and a followed driver sixty a
+second. Lap history also works for any driver
 in the session, not only one whose own machine is publishing: it is accumulated from the standings
 snapshot, which sees every car. Subscribing is answered immediately with what the hub already holds
 rather than at the driver's next lap.
@@ -500,8 +504,8 @@ The hub keeps no viewer memory across connections, so a reconnecting dashboard r
 `watchRoom`, `focusDriver` and `subscribeLapHistory` commands.
 
 Messages back carry the same discriminator: `roomList`, `sessionState`, `towerSnapshot`,
-`carFrame`, `lapHistory`, `error`. Durations are **milliseconds as JSON numbers**,
-never `TimeSpan` strings, and nulls are omitted — a value the simulator did not report must never
+`carFrame`, `lapHistory`, `roomMoved`, `error`. Durations are **JSON numbers, never
+`TimeSpan` strings**, and the name says the unit: `…Ms` or `…Seconds`. Nulls are omitted — a value the simulator did not report must never
 arrive as `0`.
 
 `sessionState` is what is true of the session rather than of any car in it: the layout's length in
@@ -540,8 +544,9 @@ The frontends live in `web/`, as npm workspaces with one lockfile:
 
 | Folder | Holds |
 |---|---|
-| `web/packages/shared` | Everything that is the same for every game: the hub connection, rooms, timing tower, laps, wall grid and charts |
+| `web/packages/shared` | Everything that is the same for every game: the hub connection, the race, stored sessions, comparing laps, and the tabs and panes |
 | `web/apps/raceroom` | RaceRoom's dashboard: its telemetry store, its charts and its own image |
+| `web/apps/admin` | The admin portal, which the identity service serves |
 
 Shared code never names a game. An app describes its own in a `SimDefinition`, and ESLint refuses an
 import from `packages/shared` into an app. A dashboard lists only its own game's sessions and reads
@@ -563,8 +568,8 @@ That costs two things, and both are settings rather than assumptions:
 - the dashboard has to be told where the hub is — **`HUB_URL`**;
 - the hub has to be told which origin to accept — **`Live:AllowedOrigins`**, above.
 
-The room is in the URL (`/`, `/rooms/$roomId`), so a refresh or a link opens the same session. The
-selected car is not.
+The session is in the URL (`/rooms/$roomId` live, `/sessions/$sessionId` stored), so a refresh or a link opens the same
+one. The driver followed live is not.
 
 ### TypeScript is held at 6, deliberately
 
@@ -576,14 +581,12 @@ against it outright:
 typescript-eslint does not support TS 7.0.
 ```
 
-`tsc`, `vitest` and `vite build` are all perfectly happy on 7 — it is only linting that stops — so
-the failure appears late, in CI, after everything else has gone green. Tracking issue:
+Only linting stops, so the types are checked with 7 all the same: `typescript-compiler` in `web/package.json` is
+TypeScript 7, and `npm run typecheck` runs it. Tracking issue:
 [typescript-eslint#10940](https://github.com/typescript-eslint/typescript-eslint/issues/10940).
 
-Raise it when typescript-eslint ships TS 7 support, and check `npm run lint` and not just
-`npm run typecheck` when you do. The documented alternative — installing TypeScript 6 side by side
-purely to give typescript-eslint an API to read — buys nothing here and costs a second compiler in
-the tree.
+When typescript-eslint supports it, raise `typescript`, remove `typescript-compiler`, and let the typecheck script run
+`tsc --noEmit`. Check `npm run lint` and not just `npm run typecheck`.
 
 ### Working on it
 
@@ -606,7 +609,7 @@ hub's `http` launch profile, and the hub's `appsettings.Development.json` allows
 `http://localhost:3000`, which is the dashboard's default port. Point it elsewhere with `HUB_URL`:
 
 ```powershell
-$env:HUB_URL = "https://home-server:5444"
+$env:HUB_URL = "http://home-server:5044"
 npm run dev
 ```
 
@@ -713,8 +716,8 @@ fresh clone is configured by `dotnet build` rather than by a setup step someone 
 
 `post-commit` and `post-checkout` refresh the graphify knowledge graph in the background (a full
 update takes several seconds and a commit should not wait for it). Output goes to
-`graphify-out/hook.log`. Neither hook can fail a commit — every path exits 0 — and both skip during
-rebase, merge and cherry-pick. Set `GRAPHIFY_SKIP_HOOK=1` to bypass them.
+`graphify-out/hook.log`. Neither hook can fail a commit — every path exits 0 — and `post-commit` skips during
+rebase, merge and cherry-pick. Run `python tools/update-graph.py` after a rebase. Set `GRAPHIFY_SKIP_HOOK=1` to bypass them.
 
 To check or change what git is using:
 

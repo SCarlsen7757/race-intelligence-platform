@@ -7,6 +7,9 @@ owns RaceRoom's tables, migrations, bulk writer and — since #109 — the telem
 `Ingest.RaceRoom` hosts the endpoints against it. Every RaceRoom channel is now a typed column;
 `telemetry_samples.extras` is gone. **See "The wire, reconsidered" below**, which reverses this
 decision's central "the wire does not become per-simulator" and says why.
+**Changed later by:** [0004](0004-shared-code-and-per-game-services.md), which makes `Ingest.Contracts` and
+`Live.Contracts` shared again, with a game's own data as a type parameter or as JSON, and
+[0003](0003-deployment-topology.md), which now publishes the ingest API.
 **Supersedes:** the "one database holds every simulator" assumption in [architecture.md](../architecture.md).
 **Depends on:** [0002 — the cross-simulator translator](0002-cross-sim-translator.md), which is what makes this decision survivable.
 

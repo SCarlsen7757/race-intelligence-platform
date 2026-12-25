@@ -30,7 +30,7 @@ beyond that is in [docs/architecture.md](docs/architecture.md).
 | Analysis | Started — one deterministic model implemented and covered by tests |
 | Strategy / ML / AI race engineer | Interfaces only — no implementation behind them yet |
 
-With Docker running, `dotnet test RaceIntelligence.slnx` should come back fully green. The Aspire
+With Docker running, all [tests](docs/development.md#tests) should come back green. The Aspire
 and PostgreSQL integration suites need a container runtime and skip themselves when one isn't
 available — that's the only reason a test here skips.
 
@@ -89,7 +89,7 @@ against a home server, or each service standalone — plus configuration referen
 
 ```powershell
 dotnet build RaceIntelligence.slnx
-dotnet test  RaceIntelligence.slnx
+dotnet test --solution RaceIntelligence.slnx --max-parallel-test-modules 1
 ```
 
 ---
@@ -136,6 +136,7 @@ compose.raceroom-demo.yml                A server with simulated races, started 
 deploy/                                  Scripts for setting up a server
 channels/                                Each game's telemetry channels, declared once
 tests/                                   One test project per component
+tools/                                   The race simulator, and scripts for a database
 docs/                                    Architecture and development guides
 ```
 
@@ -154,7 +155,7 @@ xUnit v3 · Testcontainers · TanStack Start · React · Vite · Vitest
 It was one connector for a while: the collector posted a canonical model plus a JSON `extras`
 document, and each simulator's storage decided what to do with what arrived. That document turned out
 to be 68% of the telemetry table, holding twenty-nine channels nothing checked at compile time — so
-[ADR 0001](docs/decisions/0001-per-sim-storage.md) was amended and the wires became per-simulator
+[ADR 0001](docs/decisions/0001-per-sim-storage.md) was amended and the upload became per-simulator
 too, typed end to end.
 
 So a simulator now brings a connector, a channel manifest, an ingest contract, a schema and a read
@@ -170,7 +171,10 @@ charts — see [web/README.md](web/README.md).
 ## Documentation
 
 - **[docs/development.md](docs/development.md)** — running it, configuration, tests, migrations
+- **[docs/deployment.md](docs/deployment.md)** — a server of your own, updates and backups
 - **[docs/architecture.md](docs/architecture.md)** — design rationale, data model, roadmap
+- **[docs/patterns.md](docs/patterns.md)** — how the code is written here, and why
+- **[docs/design.md](docs/design.md)** — how the pages look
 - **[web/README.md](web/README.md)** — the
   dashboard's own commands, and where it expects the hub to be
 

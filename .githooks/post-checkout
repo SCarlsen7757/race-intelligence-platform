@@ -23,7 +23,8 @@ SCRIPT="$REPO/tools/update-graph.py"
 PY=""
 PY_FILE="$REPO/graphify-out/.graphify_python"
 if [ -f "$PY_FILE" ]; then
-    CANDIDATE=$(tr -d '\r\n' < "$PY_FILE")
+    # graphify writes a BOM, see post-commit.
+    CANDIDATE=$(sed 's/^\xEF\xBB\xBF//' "$PY_FILE" | tr -d '\r\n')
     [ -n "$CANDIDATE" ] && [ -x "$CANDIDATE" ] && PY="$CANDIDATE"
 fi
 [ -z "$PY" ] && PY=$(command -v python3 2>/dev/null)

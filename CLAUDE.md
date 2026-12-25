@@ -32,6 +32,12 @@ Rules:
 When the first `v1.0.0` tag exists, this section stops applying: from then on, deployed collectors
 have to keep talking to the hub, and both schema versions start stepping with real changelogs.
 
+## Patterns
+
+`docs/patterns.md` describes how the code is written here: where something goes, which pattern to use, a good
+example of each, and when not to use it. Read the part you are about to change. To do something differently, change
+that page in the same pull request.
+
 ## Shared code and game code
 
 **Shared code only contains what shared code itself reads** (ADR 0004).

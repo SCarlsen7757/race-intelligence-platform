@@ -118,9 +118,13 @@ Keep that address off the internet if you can. It is the one place where keys ar
 
 ```bash
 git pull
+docker compose pull --ignore-buildable
 docker compose build --pull
 docker compose up -d
 ```
+
+The first `pull` is for PostgreSQL and `cloudflared`, which are not built here. Without it they stay at the version that
+was downloaded first, without security fixes.
 
 Collectors have to be updated too. Until there is a release, server and collectors must come from the
 same commit.
@@ -224,7 +228,7 @@ that file too.
 
 | | |
 |---|---|
-| Update it after `git pull` | `sh deploy/demo.sh build --pull`, then `sh deploy/demo.sh` |
+| Update it after `git pull` | `sh deploy/demo.sh pull --ignore-buildable`, `sh deploy/demo.sh build --pull`, then `sh deploy/demo.sh` |
 | Stop it | `sh deploy/demo.sh stop` |
 | Follow the simulated drivers | `sh deploy/demo.sh logs --follow raceroom-demo-driver-1 raceroom-demo-driver-2` |
 | Remove it with everything in it | `sh deploy/demo.sh down --volumes` |
