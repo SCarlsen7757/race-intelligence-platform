@@ -1,0 +1,428 @@
+# How we do things here
+
+The patterns this project uses, why, and where to see a good example. Read the part you are about to
+change. If you want to do it differently, change this page in the same pull request, so that there is
+one answer.
+
+What the platform is and why it is built this way is in [architecture.md](architecture.md), the look of
+the pages in [design.md](design.md), and decisions that are hard to turn back in
+[decisions/](decisions/). This page is about the code.
+
+**Checked by** says what finds a mistake. "Review" means that only a person does.
+
+---
+
+## Where does it go?
+
+| It is | Put it in |
+|---|---|
+| A fact that every racing session has (track, lap, position, time) | A shared project, or `web/packages/shared` |
+| Something only one game reports | A project or app with the game in its name |
+| Needed by two endpoints of one service | `Shared/` in that service |
+| Sent from one process to another | A contracts project, or `Core` when the record there has the same shape |
+| An interface that shared endpoints read or write storage through | `Core.Storage` |
+| Settings every service needs (logging, health, telemetry) | `ServiceDefaults` |
+| A rule about the code itself | A test in `RaceIntelligence.Architecture.Tests`, or a lint rule |
+
+In the web:
+
+| It is | Keep it in |
+|---|---|
+| What somebody chose, and may want to share as a link | The address |
+| Live data, or the layout of the screen | A store outside React |
+| Something for one component, for as long as it is open | `useState` |
+| What every chart of a screen needs | The context of that screen |
+| A value that changes with every frame | A plain field of the store, drawn from an animation loop |
+
+---
+
+## Projects
+
+### Shared code holds only what it reads
+Shared projects know sessions, laps, drivers and standings. What one game reports is in projects with
+that game's name, and shared code carries it as a type parameter or as JSON that it doesn't read. A
+change in one game's data then never touches the hub, the storage rules or the shared pages.
+- **Example:** `src/RaceIntelligence.RaceRoom.Telemetry/RaceRoomDetails.cs`
+- **More:** [ADR 0004](decisions/0004-shared-code-and-per-game-services.md)
+- **Checked by:** `FeatureBoundaryTests` for project references, ESLint for imports in the web
+
+### Endpoints in a library, one thin host per game
+`Read.Api` and `Ingest.Api` have the endpoints. A host such as `Read.RaceRoom` chooses the game's types,
+its database and its settings, and starts them. What every host needs comes from `ServiceDefaults` and
+isn't copied into `Program.cs`.
+- **Example:** `src/RaceIntelligence.Read.RaceRoom/Program.cs`
+- **Not for:** a service without a game, such as `Identity.Api`, which is one project
+- **Checked by:** review
+
+### Storage behind interfaces, when two sides need it
+Shared endpoints reach a game's database through the interfaces in `Core.Storage`. They take and return
+plain records, never an EF entity.
+- **Example:** `src/RaceIntelligence.Core/Storage/ITelemetryWriter.cs`
+- **Not for:** storage that one service uses (`PersonRepository`), or a game's own data that its own host
+  reads. An interface with one user on each side is only one more file.
+- **Checked by:** `Consumers_depend_on_contracts_instead_of_implementations`
+
+### Shared storage rules, tables in the game's project
+`Persistence.Core` has entity types, converters and repositories. The game's project maps them to tables
+and owns the migrations. The names of the shared tables and columns are fixed all the same, because some
+SQL in `Persistence.Core` uses them.
+- **Example:** `src/RaceIntelligence.Persistence.RaceRoom/Configurations/SessionConfiguration.cs`
+- **Checked by:** `SchemaOwnershipTests` for the mapping, review for names in SQL
+
+### Decision records
+A decision that is hard to turn back is a numbered file in `docs/decisions`, with the reason and what was
+not chosen. When a later one changes it, the older one says so at the top. For a small choice, a comment
+beside the code is enough.
+
+---
+
+## Backend
+
+### One folder per endpoint
+`Features/<UseCase>/<UseCase>Endpoint.cs` has the route, the handler and the types only it uses. One
+class per service puts the endpoints in groups. Features don't import each other.
+- **Example:** `src/RaceIntelligence.Read.Api/Features/ListSessions/ListSessionsEndpoint.cs`
+- **Not for:** middleware, sign-in and background work
+- **Checked by:** `FeatureBoundaryTests`, which also wants a test folder with the same name
+
+### The way in belongs to the group
+A collector uses a key, an administrator a login, another service a service key. The rule is set on the
+route group, so that a new endpoint in it is protected without anybody thinking of it.
+- **Example:** `src/RaceIntelligence.Identity.Api/IdentityFeatures.cs`
+- **Checked by:** `AccessTests`, which lists the few endpoints that are open on purpose
+
+### A union for several outcomes
+A method that can end in several expected ways, usually three or more, returns a C# union. The caller handles each in a switch
+*expression* without a default arm, and the compiler finds a place that forgets a new one.
+- **Example:** `src/RaceIntelligence.Ingest.Api/Features/CreateRecording/CreateRecordingEndpoint.cs`
+- **Not for:** two outcomes, where a bool or null will do, or a mistake in our own code, which throws
+- **Checked by:** the compiler (CS8509), for switch expressions only
+
+### A refusal says what to do
+Every answer that isn't a success is a problem (RFC 9457) with a title and a text somebody can act on,
+because the collector and the pages show it as it is. The common ones are in each service's
+`ProblemResults`.
+- **Example:** `src/RaceIntelligence.Ingest.Api/Shared/ProblemResults.cs`
+- **Not for:** the WebSockets, which close with a status and a reason
+- **Checked by:** review
+
+### Settings are checked at the start
+A group of settings is an options class that is validated with `ValidateOnStart`. A wrong value stops the
+program with a text that names the setting, and not in the middle of a race.
+- **Example:** `src/RaceIntelligence.Identity.Client/CollectorKeysRegistration.cs`
+- **Not for:** a single value that is read in one place and checked there
+- **Checked by:** review
+
+### A type for the wire, where the wire differs
+When an upload or answer has exactly the shape of a record in `Core`, send that record, as the timing does.
+A type of its own is for one that leaves something out on purpose or says it in another way, as
+`RecordingCreateRequest` does: a client can't set what isn't in it.
+- **Example:** `src/RaceIntelligence.Core/Storage/SessionTiming.cs`
+- **Checked by:** review
+
+### "Can't ask" is not "no"
+The identity service's answer about a key is kept for a while. When the service can't be reached, that is
+a third answer, and the caller is told to try again. A short outage must never look like a wrong key.
+- **Example:** `src/RaceIntelligence.Identity.Client/CollectorKeys.cs`
+- **Checked by:** the compiler, as the answers are a union
+
+### Unknown is null, never zero
+What the game didn't report is null in C#, in the database and in JSON, `NaN` in arrays of numbers in the
+browser, and a dash on a page. Zero is a real value, and a zero that means "unknown" makes averages and
+charts wrong.
+- **Example:** `src/RaceIntelligence.Core/Sessions/DriverStanding.cs`
+- **Checked by:** nullable types and TypeScript's `strict`, and review for the meaning
+
+### Time comes from a TimeProvider
+Code that needs the time or waits gets a `TimeProvider`, so tests can move the clock.
+- **Example:** `src/RaceIntelligence.Collector.Plugins.Live/LiveObserver.cs`
+- **Not for:** tools that run once
+
+---
+
+## Reading and writing data
+
+### EF Core first, SQL where it is clearly better
+Queries are LINQ. SQL text is for bulk data, for columns that are chosen at run time and for upserts.
+Values are always parameters, and names of columns only come from the generated list of channels.
+- **Example:** `src/RaceIntelligence.Persistence.RaceRoom/Repositories/TelemetryReadRepository.cs`
+- **Checked by:** review
+
+### Everything can be sent again
+Sending the same batch twice gives the same rows, because a collector that lost the answer can't know
+whether the first try arrived. Samples go by binary `COPY` into a temporary table, and from there with
+`INSERT ... ON CONFLICT`.
+- **Example:** `src/RaceIntelligence.Persistence.RaceRoom/Bulk/NpgsqlTelemetryWriter.cs`
+- **Checked by:** tests that send a batch twice
+
+### Find or add, and the unique index decides
+Read, else insert, and read again when the insert hits the unique index. Two uploads at the same moment
+can't make two of the same track, car or version.
+- **Example:** `src/RaceIntelligence.Persistence.Core/Repositories/ResolveOrCreate.cs`
+- **Not for:** rows that must agree with each other. Take the session lock.
+
+### Lock first, then read
+Code that writes laps or timing first takes the advisory lock for the track and session type, and reads
+everything the lock protects after that. Two sessions can turn out to be one while both are written.
+- **Example:** `src/RaceIntelligence.Persistence.Core/Repositories/SessionLock.cs`
+- **Not for:** `RecordingWriter`, as a new recording can't be joined yet, and reading
+- **More:** [ADR 0005](decisions/0005-sessions-and-recordings.md)
+
+### One snapshot for an answer of several queries
+They run in one `RepeatableRead` transaction without tracking, so that the parts fit together while a race
+is being stored.
+- **Example:** `src/RaceIntelligence.Persistence.RaceRoom/Repositories/SessionReadRepository.cs`
+
+### It is clear who saves
+A telemetry repository does its whole job and commits. A repository in `Identity` only changes the
+context, and the endpoint saves once, because one action of an administrator touches several of them.
+Don't mix the two in one project.
+- **Example:** `src/RaceIntelligence.Identity/Repositories/PersonRepository.cs`
+
+### What belongs together is decided by a function
+Whether two recordings are one session is a function without a database. Without enough proof the answer
+is no: two sessions can be joined later, but one that was joined by mistake is hard to split.
+- **Example:** `src/RaceIntelligence.Core/Sessions/SessionMatcher.cs`
+- **Checked by:** `JoinedSessionTests`, which tries every order
+
+### Migrations run outside the service
+A container that runs once applies them before the service starts, so the service needs no right to change
+tables. Only in development does the service do it itself. How to add one is in
+[development.md](development.md#adding-a-database-migration).
+- **Checked by:** CI, which makes the schema dumps again and compares
+
+---
+
+## Collector
+
+### One stream of events, given to every observer
+The connector turns shared memory into events: session started, sample, standings, lap, session ended. The
+collector gives them to every observer, in order. An observer returns at once and does the rest in its own
+service, because it runs on the loop that reads the game.
+- **Example:** `src/RaceIntelligence.Collector/TelemetryCollectorService.cs`
+- **More:** [architecture.md](architecture.md#collector-design)
+
+### A plugin is its registrations
+A plugin is one class that adds its options, observer and services. Switched off, it adds nothing. There is
+no life cycle to learn beside the host's.
+- **Example:** `src/RaceIntelligence.Collector.Plugins.Live/LivePlugin.cs`
+
+### Archive: a limited queue, in order, tried again
+Everything to be stored goes into a bounded channel with one reader. When it is full, samples are dropped,
+counted and logged. A few places are kept free for sessions and laps.
+- **Example:** `src/RaceIntelligence.Collector.Plugins.Ingest/Upload/TelemetryUploadService.cs`
+- **Not for:** live data, where an old value is worth nothing
+
+### Live: the newest wins
+There is one place per kind of message, and a new one replaces one that wasn't sent yet. The collector's
+outbox and a viewer's queue in the hub both work this way, so a slow connection gets fewer messages and
+never old ones.
+- **Example:** `src/RaceIntelligence.Collector.Plugins.Live/LiveOutbox.cs`
+- **Not for:** what must all arrive, such as laps. That has a list of its own.
+
+### Try again, and wait longer each time
+After a failure the wait doubles up to a limit. It starts over only when a connection has *lasted*, not when
+it was opened: a server may accept it and then refuse.
+- **Example:** `src/RaceIntelligence.Collector.Plugins.Live/LivePublishService.cs`
+
+### Stop in the order of registration
+The service that reads the game is registered last, so it stops first, and the services that send have time
+to empty their queues. Never set `ServicesStopConcurrently` in this host.
+- **Example:** `src/RaceIntelligence.Collector/CollectorHost.cs`
+
+### The game's memory stays in `Interop`
+The structs there have the names and the order of the game's header file, and an unknown version is refused.
+The counter is read before and after copying, and a copy that changed underneath us is thrown away. Outside
+`Interop` we use our own types and names.
+- **Example:** `src/RaceIntelligence.Connectors.RaceRoom/Interop/R3ESharedRaw.cs`
+- **Checked by:** `R3ESharedRawLayoutTests`, on Windows
+
+### The mapper alone knows about -1
+RaceRoom writes -1 for "not available". `R3ETelemetryMapper` turns it into null, and nothing behind it knows
+about -1. Fields where -1 is a real value are passed on, and the mapper says so.
+- **Example:** `src/RaceIntelligence.Connectors.RaceRoom/R3ETelemetryMapper.cs`
+
+### One small class per question that needs memory
+What must be remembered between frames is in a class that answers one question, such as "was this car in the
+pit lane". It gets values and gives values, so a list of made-up frames can test it. A question that one frame
+answers is a function.
+- **Example:** `src/RaceIntelligence.Connectors.RaceRoom/R3EPitLaneTracker.cs`
+
+---
+
+## Live hub
+
+### Change under the lock, send after it
+Every change goes through `LiveRoomRegistry.Update`. The room changes under its lock and says what to send,
+and sending happens when the lock is free, in the order of the changes. No viewer can hold up a collector.
+- **Example:** `src/RaceIntelligence.Web/Shared/Rooms/LiveRoomRegistry.cs`
+
+### Locks are taken in one order
+Registry `_placing`, room `_sending`, then room `_gate` or viewer `_switching`. Never take an earlier one
+while holding a later one.
+- **Not for:** a lock that is used in one class and calls nothing else while it is held
+
+### The view of one collector, as a whole
+When several collectors see a session, the room picks one for each view and never mixes fields of two, as that
+would be a moment that never was. What only one car knows comes from that car's collector.
+- **Example:** `src/RaceIntelligence.Web/Shared/Rooms/LiveRoom.cs`
+
+### Say it once, and again when it changed
+A viewer gets the whole state when it joins. After that a message goes out only when what it says is
+different.
+
+### Pass on what you don't need to understand
+The hub reads what it needs to place a message. The game's data goes on as the same bytes, so a new channel
+changes nothing in the hub.
+- **Example:** `src/RaceIntelligence.Web/Features/PublishTelemetry/LiveCarPayload.cs`
+
+### One class per connection
+It has the whole conversation from hello to close, with one loop that receives and one that sends, and talks
+to `ILiveSocket`, so tests need no network. An ordinary question with one answer is an HTTP endpoint.
+- **Example:** `src/RaceIntelligence.Web/Features/WatchSession/ViewerSession.cs`
+
+### Which clock?
+What different machines sent is compared by when the hub *received* it, as a gaming PC's clock can be wrong.
+Within one session from one collector it is the game's own session time.
+
+---
+
+## Generated code
+
+### Channels are declared once
+`channels/raceroom-telemetry.channels` is the only list. A source generator makes the message, the entity, its
+mapping, the order for `COPY` and the list for the API, and a script makes the TypeScript. Two lists in a
+different order would store one value in the column of another and report success.
+- **Example:** `src/RaceIntelligence.RaceRoom.Channels.Generator/Emitters.cs`
+- **Checked by:** the generator, `ChannelManifestTests` and CI
+
+### Generated files in git are made again by CI
+The schema dumps, `routeTree.gen.ts` and `channels.gen.ts` are committed, so a fresh clone builds at once and a
+review shows the change. Never edit them.
+
+### A contract that is written twice is compared
+The TypeScript types of the API and the hub are written by hand, and a C# test compares the names with the C#
+types directly.
+- **Example:** `tests/RaceIntelligence.Read.Api.Tests/ReadContractShapeTests.cs`
+
+---
+
+## Web
+
+### The app describes its game, and shared code asks
+Each app has one `SimDefinition` with its charts, channels and calculations. Shared pages get it and never
+import from an app.
+- **Example:** `web/apps/raceroom/app/sim.ts`
+- **Checked by:** ESLint
+
+### The address is the state
+Laps, zoom and tab are in the search part of the address, so a link shows the same thing to somebody else and
+the back button works. While something is dragged, a draft is in the component, and the address changes at the
+end.
+- **Example:** `web/packages/shared/src/compare/comparison.ts`
+- **Not for:** the driver followed live, as the next race has others
+
+### Stores outside React, read in slices
+Live data and layouts are in plain classes that replace objects and never change them. A component reads one
+part with `useSyncExternalStore`, and only those whose part changed are drawn again.
+- **Example:** `web/packages/shared/src/live/useLive.ts`
+
+### Data at 60 frames a second goes round React
+A chart or number that changes with every frame reads the store and draws itself.
+- **Example:** `web/packages/shared/src/race/RecentRows.tsx`
+- **More:** [web/README.md](../web/README.md#the-rates)
+- **Checked by:** `web/apps/raceroom/app/telemetry/store.test.ts`
+
+### The route loads the page
+A file in `app/routes` names the path, checks what is in the address and loads the data. The page is a
+component elsewhere. When loading fails, the page says so, with a way back and a way to try again.
+- **Example:** `web/packages/shared/src/stored/SessionRoute.tsx`
+
+### A chart is plain data, a draw function and `useCanvas`
+A function makes the numbers, another puts them on the canvas, and `useCanvas` takes care of size, sharpness and
+colours. The same scale serves drawing and the pointer.
+- **Example:** `web/packages/shared/src/compare/drawHistogram.ts`
+- **Not for:** few shapes that are pointed at one by one, which are SVG (`CircleOfDoom.tsx`)
+
+### Charts are entries in a list
+An entry has a name, a subject, a size, a component and what the guide says. The layout and the guide are made
+from the list, so a new chart is a new entry. A chart takes no props and reads its screen's context.
+- **Example:** `web/packages/shared/src/race/charts.tsx`
+
+### Calculations are functions, with the test beside them
+Everything that calculates is a function or small class without React.
+- **Example:** `web/packages/shared/src/compare/cornerTimes.ts`
+
+### A layout is a tree that is never changed in place
+Every change gives a new tree. Only what differs from the ready-made tabs is saved.
+- **Example:** `web/packages/shared/src/layout/pane.ts`
+
+### One look, held by tests
+Colours and text sizes have names in `tokens.css`, and stylesheets and canvases use the names.
+- **More:** [design.md](design.md)
+- **Checked by:** `web/look.test.ts`, `tokens.test.ts`
+
+---
+
+## Tests
+
+### The real database
+Storage and the APIs are tested on a real PostgreSQL in a container. A project starts one and shares it, and
+each test uses its own data. Without Docker these tests skip, and on a build server they fail. A rule without a
+database is tested as a function.
+- **Example:** `tests/RaceIntelligence.Persistence.RaceRoom.Tests/Support/PostgresFixture.cs`
+- **More:** [development.md](development.md#tests)
+
+### Names are sentences
+A test is named by what must be true, with underscores in C#. The list of tests then reads as a description.
+- **Example:** `tests/RaceIntelligence.Web.Tests/Shared/Rooms/LiveRoomRegistryTests.cs`
+
+### Fakes are written by hand
+A fake is a small class that keeps what happened in a list. There is no mocking library. Fakes that several
+projects need are in a `TestSupport` project, and shared code is tested with a made-up game. When the real class
+is cheap, use that.
+- **Example:** `tests/RaceIntelligence.Collector.Tests/Support/RecordingObserver.cs`
+
+### Wait for what you expect
+A test that waits says which message or state it waits for, with a limit. Not a fixed delay, and not a number of
+messages. Waits in our own code use a `FakeTimeProvider` that the test moves. To show that nothing comes, send
+something after it that must come.
+- **Example:** `tests/RaceIntelligence.Web.Tests/Support/FakeLiveSocket.cs`
+
+### Every field gets a value of its own
+In a test that copies or sends an object, every field has a different value, and reflection finds one that was
+left out. Two fields that were mixed up only show when their values differ.
+- **Example:** `tests/RaceIntelligence.Collector.Plugins.Ingest.Tests/TimingRecorderTests.cs`
+
+### Web tests open the real page
+A page test starts the app with its router and answers its requests. Live timing comes from a simulated race that
+knows the right answer.
+- **Example:** `web/packages/shared/src/race/RaceTracker.test.ts`
+
+### A test must be able to fail
+Break the code once and see the test go red before you trust it.
+
+---
+
+## Names and comments
+
+- The namespace is the project's name and then the folders. No project sets `RootNamespace`.
+- A comment gives the reason, or what would go wrong, in short and plain English. It doesn't repeat the code or
+  tell its history. When a name already says it, write nothing.
+- The style is in `.editorconfig` and Prettier, and isn't discussed in a review.
+
+---
+
+## Not everywhere yet
+
+Where the code doesn't follow this page, and will. Take a line out when it is done.
+
+- Errors that the framework answers itself have no text, and the rate limit answers in plain text.
+- `Ingest:GameKey` and `Collector:Live:BaseUrl` accept values that can't work.
+- The live connection's wait starts over when it is opened, not when it has lasted.
+- The hub sends the timing once for each collector in a race.
+- The kinds of live messages aren't closed records, and are handled in switch statements.
+- The connector reads the clock itself.
+- `GapChart`, `Marking` and `TraceRows` draw inside the component.
+- Some tests of the hub wait for a number of messages.
+- `ReadContractShapeTests` and `LiveViewContractShapeTests` compare with a list of their own, and only a part.

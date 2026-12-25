@@ -1,8 +1,7 @@
 # Race Intelligence web
 
 The frontends, as npm workspaces with one lockfile: `packages/shared` for what every game's dashboard
-has in common, and one app per game in `apps/`, each with its own image. RaceRoom's is the only one so
-far.
+has in common, and in `apps/` one app per game and the admin portal. RaceRoom is the only game so far.
 
 # The dashboard
 
@@ -22,15 +21,8 @@ cd apps/raceroom
 npm run dev          # http://localhost:3000
 ```
 
-| Command             | Purpose                                                          |
-| ------------------- | ---------------------------------------------------------------- |
-| `npm run dev`       | Vite dev server with hot reload                                  |
-| `npm run build`     | Typecheck, then build the client and server bundles into `dist/` |
-| `npm start`         | Run the built server                                             |
-| `npm run typecheck` | Types only                                                       |
-| `npm run lint`      | ESLint, then a Prettier formatting check                         |
-| `npm run format`    | Rewrite files to Prettier's formatting                           |
-| `npm test`          | Vitest                                                           |
+All commands, and in which folder they work, are in
+[docs/development.md](../docs/development.md#working-on-it).
 
 Use `npm run typecheck` or `npm run build` to run TypeScript 7. Both use the `typescript-compiler`
 alias explicitly because both installed versions provide a `tsc` binary. The `typescript` package
@@ -68,6 +60,7 @@ apps/raceroom/app/
   race/ car/   its own charts for a live session
   laps/        the laps it records and reads, and their channels
   telemetry/   its store, its messages and the generated channel types
+apps/admin/    the admin portal, which the identity service serves
 ```
 
 **`packages/shared` holds only what shared code itself reads**, and never names a game. ESLint refuses
@@ -137,10 +130,10 @@ The ready-made tabs have the same form as those an engineer makes. `TabStore` ke
 
 How a chart draws depends on how fast its data moves:
 
-| The data                       | How it draws                            |
-| ------------------------------ | --------------------------------------- |
-| changes with every frame       | `useCanvas`, from an animation loop     |
-| changes once a second or a lap | plain React, or `TrendCanvas` for lines |
+| The data                       | How it draws                                         |
+| ------------------------------ | ---------------------------------------------------- |
+| changes with every frame       | `useMovingCanvas`, from an animation loop            |
+| changes once a second or a lap | plain React, `TrendCanvas` for lines, or `useCanvas` |
 
 ## The rates
 

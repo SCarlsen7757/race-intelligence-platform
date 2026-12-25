@@ -16,6 +16,11 @@ set -u
 [ "${3:-0}" = "1" ] || exit 0
 [ "${1:-}" = "${2:-}" ] && exit 0
 
+# A rebase checks out one commit after another, and the last commit rebuilds the graph anyway.
+GIT_DIR_PATH=$(git rev-parse --git-dir 2>/dev/null) || exit 0
+[ -d "$GIT_DIR_PATH/rebase-merge" ] && exit 0
+[ -d "$GIT_DIR_PATH/rebase-apply" ] && exit 0
+
 REPO=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 SCRIPT="$REPO/tools/update-graph.py"
 [ -f "$SCRIPT" ] || exit 0
@@ -23,7 +28,8 @@ SCRIPT="$REPO/tools/update-graph.py"
 PY=""
 PY_FILE="$REPO/graphify-out/.graphify_python"
 if [ -f "$PY_FILE" ]; then
-    CANDIDATE=$(tr -d '\r\n' < "$PY_FILE")
+    # graphify writes a BOM, see post-commit.
+    CANDIDATE=$(sed 's/^\xEF\xBB\xBF//' "$PY_FILE" | tr -d '\r\n')
     [ -n "$CANDIDATE" ] && [ -x "$CANDIDATE" ] && PY="$CANDIDATE"
 fi
 [ -z "$PY" ] && PY=$(command -v python3 2>/dev/null)
