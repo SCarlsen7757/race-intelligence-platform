@@ -1,16 +1,26 @@
 import { useMemo } from 'react';
+import type { ChartProps } from '../layout/catalogue';
 import { useSim } from '../sim/sim';
 import { NOT_REPORTED } from '../format/format';
+import { NEEDS_COLLECTOR } from './needsCollector';
 import { placesOf } from './RaceBook';
 import { useRaceSession } from './session';
 
 const NOBODY: readonly never[] = [];
 
+/** Those of the simulator are only known with telemetry. */
+export function useAbsentHappenings(): ReadonlyMap<string, string> {
+  const { telemetry } = useRaceSession();
+  const { happenings } = useSim().race;
+  return new Map(telemetry ? [] : happenings.map(({ id }) => [id, NEEDS_COLLECTOR]));
+}
+
 /** What has happened in the race, newest first. */
-export function Happenings() {
+export function Happenings({ show }: ChartProps) {
   const { race, selected, telemetry } = useRaceSession();
   const { useHappenings } = useSim().race;
   const own = useHappenings(selected);
+  const absent = useAbsentHappenings();
   const { story } = race;
   const list = useMemo(
     () =>
@@ -20,11 +30,17 @@ export function Happenings() {
         ),
         ...placesOf(selected, story.laps.get(selected) ?? NOBODY),
         ...(telemetry ? own : NOBODY),
-      ].sort((a, b) => b.at - a.at),
-    [story, selected, own, telemetry],
+      ]
+        .filter(({ kind }) => show.includes(kind))
+        .sort((a, b) => b.at - a.at),
+    [story, selected, own, telemetry, show],
   );
   if (list.length === 0) {
-    return <p className="race__state">Nothing yet</p>;
+    return (
+      <p className="race__state">
+        {show.every((id) => absent.has(id)) ? absent.get(show[0]!) : 'Nothing yet'}
+      </p>
+    );
   }
 
   const { names } = story;
@@ -32,7 +48,9 @@ export function Happenings() {
     <table className="happenings fits">
       <thead>
         <tr>
-          <th scope="col">Lap</th>
+          <th scope="col" className="happenings__lap">
+            Lap
+          </th>
           <th scope="col">Driver</th>
           <th scope="col">What happened</th>
         </tr>
@@ -40,7 +58,7 @@ export function Happenings() {
       <tbody>
         {list.map(({ at, lap, driverKey, what }) => (
           <tr key={`${at} ${driverKey} ${what}`}>
-            <td>{lap ?? NOT_REPORTED}</td>
+            <td className="happenings__lap">{lap ?? NOT_REPORTED}</td>
             <td>
               {driverKey === null ? (
                 ''
@@ -50,7 +68,7 @@ export function Happenings() {
                 names.get(driverKey)
               )}
             </td>
-            <td>{what}</td>
+            <td className="happenings__what">{what}</td>
           </tr>
         ))}
       </tbody>

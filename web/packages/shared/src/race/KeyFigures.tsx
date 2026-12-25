@@ -1,51 +1,169 @@
+import type { ComponentType } from 'react';
 import { formatLapTime, formatSigned, NOT_REPORTED } from '../format/format';
 import { BEST_TOLERANCE_MS } from '../format/sectors';
 import type { TowerRow } from '../live/contracts';
+import type { ChartProps, Size } from '../layout/catalogue';
+import type { ChartPart } from '../layout/parts';
 import { useSim } from '../sim/sim';
 import { Figure } from './Figure';
 import { formatPitWindow } from './formatPitWindow';
+import { NEEDS_COLLECTOR } from './needsCollector';
 import { useRaceSession } from './session';
+import type { SimRace } from './simRace';
 import { closing, hasServed, levelOn } from './standings';
 import { useFit } from './useFit';
 
+/** One of the key figures. */
+interface KeyFigure extends ChartPart {
+  readonly Component: ComponentType;
+  /** There is no such number outside one. */
+  readonly race?: true;
+}
+
+const WARNINGS: ChartPart = {
+  id: 'warnings',
+  name: 'Warnings',
+  about: 'What is out of the ordinary, above the numbers. Nothing when all is well.',
+  fixed: true,
+};
+
+const FIGURES: readonly KeyFigure[] = [
+  {
+    id: 'position',
+    name: 'Position',
+    about: 'The place in the race, and in the class when there is more than one.',
+    Component: Position,
+  },
+  {
+    id: 'ahead',
+    name: 'Car ahead',
+    about: 'The seconds to it, how much that changed on the last lap, and when it would be gone.',
+    race: true,
+    Component: () => <Gap to="ahead" />,
+  },
+  {
+    id: 'behind',
+    name: 'Car behind',
+    about: 'The same for the car behind.',
+    race: true,
+    Component: () => <Gap to="behind" />,
+  },
+  {
+    id: 'laps-left',
+    name: 'Laps left',
+    about: 'With the lap in progress. An estimate when the race ends on the clock.',
+    race: true,
+    Component: LapsLeft,
+  },
+  { id: 'best-lap', name: 'Best lap', about: 'The best valid one.', Component: BestLap },
+  {
+    id: 'last-lap',
+    name: 'Last lap',
+    about: 'With how far it was from the best one, or that it did not count.',
+    Component: LastLap,
+  },
+];
+
+export const figureParts = ({ figures }: SimRace): readonly ChartPart[] => [
+  WARNINGS,
+  ...FIGURES,
+  ...figures,
+];
+
+/** In a race the laps have a chart of their own. */
+export const usualFigures = (parts: readonly ChartPart[], isRace: boolean): readonly string[] =>
+  parts.map(({ id }) => id).filter((id) => !isRace || (id !== 'best-lap' && id !== 'last-lap'));
+
+/** Two rows of three below the warnings fit in the size that the chart has by itself. */
+export const leastFigures = (show: readonly string[]): Size => {
+  const warnings = show.includes(WARNINGS.id);
+  const count = show.length - (warnings ? 1 : 0);
+  return {
+    width: 28 + 104 * Math.min(3, Math.max(warnings ? 2 : 1, count)),
+    height: 20 + (warnings ? 65 : 0) + 55 * Math.ceil(count / 3),
+  };
+};
+
+export function useAbsentFigures(): ReadonlyMap<string, string> {
+  const { isRace, telemetry } = useRaceSession();
+  const { figures } = useSim().race;
+  return new Map([
+    ...(isRace
+      ? []
+      : FIGURES.filter(({ race }) => race).map(({ id }) => [id, 'Only in a race'] as const)),
+    ...(telemetry ? [] : figures.map(({ id }) => [id, NEEDS_COLLECTOR] as const)),
+  ]);
+}
+
 /** The numbers an engineer reads out, always in the same places. */
-export function KeyFigures() {
-  const { driver, isRace, lapsToGo } = useRaceSession();
-  const { Figures } = useSim().race;
-  const warnings = useFit<HTMLUListElement>();
+export function KeyFigures({ show }: ChartProps) {
+  const { driver, lapsToGo } = useRaceSession();
+  const absent = useAbsentFigures();
+  const { figures } = useSim().race;
+  const chosen = show.filter((id) => id !== WARNINGS.id);
+  const numbers = chosen.flatMap((id) => {
+    if (driver === undefined || absent.has(id)) {
+      return [];
+    }
+
+    const Own = FIGURES.find((figure) => figure.id === id)?.Component;
+    const Sims = figures.find((figure) => figure.id === id)?.Component;
+    return Own !== undefined
+      ? [<Own key={id} />]
+      : Sims !== undefined
+        ? [<Sims key={id} driverKey={driver.row.driverKey} lapsToGo={lapsToGo} />]
+        : [];
+  });
 
   return (
     <div className="key-figures">
-      <ul ref={warnings} className="race__warnings" role="status">
-        <Warnings />
-      </ul>
+      {show.includes(WARNINGS.id) && <WarningStrip />}
       {driver === undefined ? (
         <p className="race__state">Not in the timing</p>
+      ) : numbers.length === 0 ? (
+        chosen.length > 0 && <p className="race__state">{absent.get(chosen[0]!)}</p>
       ) : (
-        <dl className="figures">
-          <Position />
-          {isRace ? (
-            <>
-              <Gap to="ahead" />
-              <Gap to="behind" />
-              <LapsLeft />
-            </>
-          ) : (
-            <>
-              <BestLap />
-              <LastLap />
-            </>
-          )}
-          <Figures driverKey={driver.row.driverKey} lapsToGo={lapsToGo} />
-        </dl>
+        <dl className="figures">{numbers}</dl>
       )}
     </div>
   );
 }
 
+function WarningStrip() {
+  const list = useFit<HTMLUListElement>();
+  return (
+    <ul ref={list} className="race__warnings" role="status">
+      <Warnings />
+    </ul>
+  );
+}
+
+const PIT_WINDOW = 'pit-window';
+const PENALTY = 'penalty';
+
+/** What can be out of the ordinary, the most important first. */
+export const warningParts = ({ warnings }: SimRace): readonly ChartPart[] => [
+  {
+    id: PIT_WINDOW,
+    name: 'Pit window',
+    about: 'When the stop that everybody has to make can be made, and whether it is.',
+    fixed: true,
+  },
+  { id: PENALTY, name: 'Penalty', about: 'The driver has one to serve.', fixed: true },
+  ...warnings,
+];
+
+/** Those of the simulator are only known with telemetry. */
+export function useAbsentWarnings(): ReadonlyMap<string, string> {
+  const { telemetry } = useRaceSession();
+  const { warnings } = useSim().race;
+  return new Map(telemetry ? [] : warnings.map(({ id }) => [id, NEEDS_COLLECTOR]));
+}
+
 /** List items for only what is out of the ordinary, so most of the time there are none. */
-export function Warnings() {
-  const { Warnings: SimWarnings } = useSim().race;
+export function Warnings({ show }: { show?: readonly string[] }) {
+  const { warnings } = useSim().race;
+  const has = (id: string) => show?.includes(id) !== false;
   const { state, driver, telemetry } = useRaceSession();
   const pitWindow = formatPitWindow(
     state?.pitWindow ?? null,
@@ -54,9 +172,13 @@ export function Warnings() {
 
   return (
     <>
-      {pitWindow !== null && <li>{pitWindow}</li>}
-      {(driver?.row.penaltyCount ?? 0) > 0 && <li>Penalty</li>}
-      {telemetry && driver !== undefined && <SimWarnings driverKey={driver.row.driverKey} />}
+      {has(PIT_WINDOW) && pitWindow !== null && <li>{pitWindow}</li>}
+      {has(PENALTY) && (driver?.row.penaltyCount ?? 0) > 0 && <li>Penalty</li>}
+      {telemetry &&
+        driver !== undefined &&
+        warnings
+          .filter(({ id }) => has(id))
+          .map(({ id, Component }) => <Component key={id} driverKey={driver.row.driverKey} />)}
     </>
   );
 }

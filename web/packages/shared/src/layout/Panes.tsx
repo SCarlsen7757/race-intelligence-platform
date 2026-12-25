@@ -11,6 +11,7 @@ import {
 } from 'react';
 import type { ShownCharts } from './catalogue';
 import { ChartList } from './ChartList';
+import { PartsDialog } from './PartsDialog';
 import {
   chartsOf,
   leastSize,
@@ -26,6 +27,7 @@ import {
   type Side,
   type SplitPane,
 } from './pane';
+import { chosenParts } from './parts';
 import { leastOf, type Layout } from './useLayout';
 
 /** A chart dropped nearer to an edge than this goes beside it, and otherwise they change places. */
@@ -254,11 +256,16 @@ function dropAt(event: DragEvent<HTMLElement>): Drop {
 
 function ChartFrame({ pane }: { pane: ChartPane }) {
   const { charts, editing, arrange, draggedRef } = useArranging();
-  const name = charts.get(pane.chart)?.name ?? pane.chart;
+  const chart = charts.get(pane.chart);
+  const name = chart?.name ?? pane.chart;
   const [drop, setDrop] = useState<Drop | null>(null);
+  const frame = useRef<HTMLElement>(null);
+  /** The one whose parts are being chosen. Another window can put another one here, also of the same chart. */
+  const [choosing, setChoosing] = useState<ChartPane | null>(null);
 
   return (
     <section
+      ref={frame}
       className="pane"
       aria-label={name}
       data-drop={drop}
@@ -287,8 +294,29 @@ function ChartFrame({ pane }: { pane: ChartPane }) {
         }
       }}
     >
-      {editing && <Bar pane={pane} name={name} />}
-      <ChartBody chart={pane.chart} charts={charts} still={editing} />
+      {editing && (
+        <Bar
+          pane={pane}
+          name={name}
+          onParts={
+            chart === undefined || chart.parts.length === 0 ? undefined : () => setChoosing(pane)
+          }
+        />
+      )}
+      <ChartBody pane={pane} charts={charts} still={editing} />
+      {editing && chart !== undefined && choosing === pane && (
+        <PartsDialog
+          chart={chart}
+          show={pane.show}
+          beside={frame}
+          onClose={() => setChoosing(null)}
+          onShow={(show, what) => {
+            const changed = { chart: pane.chart, ...(show !== undefined && { show }) };
+            arrange((root) => replace(root, pane, changed), what);
+            setChoosing(changed);
+          }}
+        />
+      )}
     </section>
   );
 }
@@ -298,22 +326,24 @@ const NARROW = 150;
 
 /** One chart in the room it has, or why there is none. */
 export function ChartBody({
-  chart: id,
+  pane: { chart: id, show },
   charts,
   still = false,
 }: {
-  chart: string;
+  pane: ChartPane;
   charts: ShownCharts;
   /** Whether nothing in it can be used just now. */
   still?: boolean;
 }) {
   const chart = charts.get(id);
   const missing = chart === undefined ? 'This version has no such chart' : chart.missing;
+  const chosen = chart === undefined ? null : chosenParts(chart, show);
 
   return (
     <div
       className="pane__chart"
       data-narrow={chart !== undefined && chart.least.width <= NARROW}
+      data-chosen={chosen !== null}
       inert={still}
     >
       {chart === undefined || missing !== null ? (
@@ -321,7 +351,7 @@ export function ChartBody({
           <b>{chart?.name ?? id}</b> {missing}
         </p>
       ) : (
-        <chart.Component />
+        <chart.Component show={chosen ?? chart.usual} />
       )}
     </div>
   );
@@ -358,7 +388,16 @@ function neighbour(grip: HTMLElement, key: string): number | null {
 }
 
 /** What can be done with a chart in Edit. */
-function Bar({ pane, name }: { pane: ChartPane; name: string }) {
+function Bar({
+  pane,
+  name,
+  onParts,
+}: {
+  pane: ChartPane;
+  name: string;
+  /** Absent when there is nothing to choose in it. */
+  onParts: (() => void) | undefined;
+}) {
   const { arrange, choose, draggedRef, focusRef } = useArranging();
   const grip = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -410,6 +449,14 @@ function Bar({ pane, name }: { pane: ChartPane; name: string }) {
       >
         {name}
       </div>
+      {onParts !== undefined && (
+        <Action
+          label="Choose what to show"
+          name={name}
+          icon="M1.5 3.5l1.5 1.5 2.5-3M1.5 11l1.5 1.5 2.5-3M8 4h6.5M8 11.5h6.5"
+          onClick={onParts}
+        />
+      )}
       <Action
         label="Add a chart to the right"
         name={name}

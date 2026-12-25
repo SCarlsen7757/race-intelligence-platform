@@ -42,13 +42,13 @@ export const STANDING_FLAGS = [
  * Yellow and the finish are known from the timing, for everybody. DRS is used on every lap.
  */
 const HAPPENS = [
-  ['flagBlue', 'Blue flag'],
-  ['flagBlack', 'Black flag'],
-  ['flagWhite', 'White flag'],
-  ['flagBlackAndWhite', 'Black and white flag'],
-  ['pushToPassEngaged', 'Push to pass'],
-  ['incidentPoints', 'Incident points'],
-] as const satisfies readonly (readonly [keyof RaceRoomSample, string])[];
+  ['flagBlue', 'flag', 'Blue flag'],
+  ['flagBlack', 'flag', 'Black flag'],
+  ['flagWhite', 'flag', 'White flag'],
+  ['flagBlackAndWhite', 'flag', 'Black and white flag'],
+  ['pushToPassEngaged', 'push-to-pass', 'Push to pass'],
+  ['incidentPoints', 'incident', 'Incident points'],
+] as const satisfies readonly (readonly [keyof RaceRoomSample, kind: string, what: string])[];
 
 /** FL, FR, RL, RR. */
 const wearOf = (sample: RaceRoomSample): readonly (number | null)[] =>
@@ -375,7 +375,7 @@ export class RaceRoomStore extends LiveStore {
     this.lastValues.set(driverKey, last);
 
     const raised: Happening[] = [];
-    for (const [channel, what] of HAPPENS) {
+    for (const [channel, kind, what] of HAPPENS) {
       const value = sample[channel];
       if (value === undefined) {
         continue;
@@ -388,6 +388,7 @@ export class RaceRoomStore extends LiveStore {
           at: this.getRace()?.at ?? 0,
           lap: sample.lapNumber ?? null,
           driverKey,
+          kind,
           what,
         });
       }

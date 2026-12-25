@@ -1,4 +1,5 @@
 import { SECTOR_COUNT, toPerSector } from '../format/sectors';
+import type { ChartPart } from '../layout/parts';
 import type { TowerRow } from '../live/contracts';
 import { formatPlace } from './formatPlace';
 import { least } from './least';
@@ -22,10 +23,25 @@ export interface Happening {
   readonly lap: number | null;
   /** Null when it is about everybody. */
   readonly driverKey: string | null;
+  /** One of {@link HAPPENINGS}, or one of the simulator's own. */
+  readonly kind: string;
   readonly what: string;
   /** So common that it is only of interest for the chosen driver. */
   readonly minor?: boolean;
 }
+
+/** What can happen that the timing knows of. */
+export const HAPPENINGS: readonly ChartPart[] = [
+  { id: 'stop', name: 'Stops', about: 'Everybody in the pit lane, and for how long.' },
+  { id: 'yellow', name: 'Yellow sectors', about: 'When a sector goes yellow, and when it clears.' },
+  { id: 'penalty', name: 'Penalties', about: 'Given to anybody.' },
+  { id: 'finish', name: 'Finishes and retirements', about: 'Who is done, and why.' },
+  {
+    id: 'place',
+    name: 'Changes of place',
+    about: 'Only of the chosen driver, from line to line.',
+  },
+].map((kind) => ({ ...kind, fixed: true }));
 
 /** What has been seen of the race so far. There is a new object whenever something has been added. */
 export interface RaceStory {
@@ -94,6 +110,7 @@ export class RaceBook {
       at,
       lap,
       driverKey: row.driverKey,
+      kind: 'stop',
       what: `${stood ? 'Stop' : 'Drove through the pits'}, ${Math.round(at - from)} s in the pit lane`,
     });
     this.current = this.now();
@@ -140,7 +157,7 @@ export class RaceBook {
 
     const lap = completed === null ? null : completed + 1;
     if (penalties > page.penalties) {
-      this.note({ at, lap, driverKey: row.driverKey, what: 'Penalty' });
+      this.note({ at, lap, driverKey: row.driverKey, kind: 'penalty', what: 'Penalty' });
     }
     page.penalties = penalties;
 
@@ -194,11 +211,12 @@ export class RaceBook {
         at,
         lap: row.completedLaps ?? null,
         driverKey,
+        kind: 'finish',
         what: `Finished ${formatPlace(row.position)}`,
         minor: row.position !== 1,
       });
     } else if (OUT[finishStatus] !== undefined) {
-      this.note({ at, lap, driverKey, what: OUT[finishStatus] });
+      this.note({ at, lap, driverKey, kind: 'finish', what: OUT[finishStatus] });
     }
   }
 
@@ -211,13 +229,13 @@ export class RaceBook {
 
     for (const number of yellow) {
       if (!this.yellow.has(number)) {
-        this.note({ at, lap, driverKey: null, what: `Yellow in sector ${number}` });
+        this.note({ at, lap, driverKey: null, kind: 'yellow', what: `Yellow in sector ${number}` });
       }
     }
     // Green is what was seen to clear. A yellow that is only no longer reported has not.
     for (const { number, flag } of flags) {
       if (flag === 'green' && this.yellow.has(number)) {
-        this.note({ at, lap, driverKey: null, what: `Sector ${number} is clear` });
+        this.note({ at, lap, driverKey: null, kind: 'yellow', what: `Sector ${number} is clear` });
       }
     }
 
@@ -246,6 +264,7 @@ export function placesOf(driverKey: string, laps: readonly BookedLap[]): readonl
             at: now.at,
             lap: now.lap,
             driverKey,
+            kind: 'place',
             what: `${formatPlace(before.position)} to ${formatPlace(now.position)}`,
           },
         ];

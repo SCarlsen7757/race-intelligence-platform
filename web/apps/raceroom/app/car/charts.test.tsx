@@ -12,7 +12,12 @@ import { CAR_CHARTS, CAR_TAB } from './charts';
 const ME = 'me';
 
 /** Shows one chart after driving these samples, one a second. */
-function show(id: string, driven: readonly (RaceRoomSample & { at: number })[], lapsToGo = 10) {
+function show(
+  id: string,
+  driven: readonly (RaceRoomSample & { at: number })[],
+  lapsToGo = 10,
+  chosen?: readonly string[],
+) {
   const store = new RaceRoomStore();
   store.setFollowedDrivers([ME]);
   driven.forEach(({ at, ...sample }, i) =>
@@ -37,12 +42,12 @@ function show(id: string, driven: readonly (RaceRoomSample & { at: number })[], 
       ),
     ),
   );
-  const { Component } = CAR_CHARTS.find((chart) => chart.id === id)!;
+  const { Component, parts = [] } = CAR_CHARTS.find((chart) => chart.id === id)!;
 
   return render(
     <LiveContext value={{ store, connection: {} as LiveConnection }}>
       <RaceSessionContext value={{ selected: ME, lapsToGo } as RaceSession}>
-        <Component />
+        <Component show={chosen ?? parts.map((part) => part.id)} />
       </RaceSessionContext>
     </LiveContext>,
   ).container;
@@ -126,6 +131,17 @@ describe('the charts of the car', () => {
       { at: 1.5, engineTempCelsius: 91.6, turboPressureBar: 0.84 },
     ]);
     expect(textContent).toBe('EngineWater °C92Turbo bar0.8');
+  });
+
+  it('has only the rows that were chosen, in that order', () => {
+    const driven = [{ at: 1.5, engineTempCelsius: 91.6, turboPressureBar: 0.84 }];
+    expect(show('engine', driven, 10, ['turbo', 'battery', 'water']).textContent).toBe(
+      'EngineTurbo bar0.8Water \u00b0C92',
+    );
+    cleanup();
+    expect(show('engine', driven, 10, ['battery']).textContent).toBe(
+      'Engine Not reported by this car',
+    );
   });
 
   it('gives the condition as what is left', () => {

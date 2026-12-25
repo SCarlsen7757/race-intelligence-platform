@@ -86,6 +86,15 @@ describe('panes', () => {
     expect(kept[1]).toBe(a);
     expect(kept[2]).not.toBe(a);
     expect(kept.map(({ chart }) => chart)).toEqual(['c', 'a', 'a', 'd']);
+
+    // The same chart with other parts in it is another one.
+    const chosen: ChartPane = { chart: 'a', show: ['x'] };
+    const both = row([1, a], [1, chosen]);
+    const [first, second] = chartsOf(
+      keepCharts(row([1, { ...chosen }], [1, { chart: 'a' }]), both),
+    );
+    expect(first).toBe(chosen);
+    expect(second).toBe(a);
   });
 
   it('are left alone when they are no longer there', () => {
@@ -103,7 +112,7 @@ describe('panes', () => {
   });
 
   it('need room for all their charts', () => {
-    const of = (chart: string) => ({ width: chart === 'a' ? 300 : 200, height: 100 });
+    const of = ({ chart }: ChartPane) => ({ width: chart === 'a' ? 300 : 200, height: 100 });
     expect(leastSize(root, of)).toEqual({ width: 500, height: 200 });
   });
 
@@ -122,6 +131,13 @@ describe('a pane from outside', () => {
   it('gets its sizes put right, and keeps nothing else', () => {
     expect(text(readPane({ ...row([1, a], [3, b]), more: 1 }))).toBe('(a 25 | b 75)');
     expect(readPane({ chart: 'x', driver: 'Ada' })).toEqual({ chart: 'x' });
+  });
+
+  it('keeps what was chosen to show, when that is what it is', () => {
+    expect(readPane({ chart: 'x', show: ['b', 'a'] })).toEqual({ chart: 'x', show: ['b', 'a'] });
+    for (const show of [[], 'a', ['a', 1], null]) {
+      expect(readPane({ chart: 'x', show })).toEqual({ chart: 'x' });
+    }
   });
 
   it.each([

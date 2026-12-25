@@ -1,8 +1,9 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useCallback, useState, useSyncExternalStore } from 'react';
 import { useSim } from '../sim/sim';
-import type { Size } from './catalogue';
-import { leastSize, type Pane } from './pane';
+import type { Chart, Size } from './catalogue';
+import { leastSize, type ChartPane, type Pane } from './pane';
+import { chosenParts } from './parts';
 import { TabStore, type ReadyTab, type Tab, type TabState } from './TabStore';
 
 /** Narrower than this is a phone, where nothing is beside anything else. */
@@ -107,12 +108,19 @@ const onResize = (listener: () => void) => {
 };
 
 export const leastOf =
-  (charts: ReadonlyMap<string, { readonly least: Size }>) =>
-  (id: string): Size =>
-    charts.get(id)?.least ?? UNKNOWN;
+  (charts: ReadonlyMap<string, Pick<Chart<never>, 'least' | 'leastWith' | 'parts'>>) =>
+  ({ chart: id, show }: ChartPane): Size => {
+    const chart = charts.get(id);
+    if (chart === undefined) {
+      return UNKNOWN;
+    }
+
+    const chosen = chosenParts(chart, show);
+    return (chosen === null ? undefined : chart.leastWith?.(chosen)) ?? chart.least;
+  };
 
 /** Whether the charts of the tab go below each other, because the window is too narrow for panes. */
-export function useStacked({ tab, editing }: Layout, least: (id: string) => Size): boolean {
+export function useStacked({ tab, editing }: Layout, least: (pane: ChartPane) => Size): boolean {
   const width = useSyncExternalStore(onResize, () => window.innerWidth);
   if (width < PHONE) {
     return true;

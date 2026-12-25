@@ -36,7 +36,7 @@ function Fuel({ driverKey, lapsToGo }: { driverKey: string; lapsToGo: number | n
   const left = useFuel(driverKey);
   const { burnPerLap } = modelFrom(useLapSummaries(driverKey));
   if (left === null) {
-    return null;
+    return <Figure name="Spare fuel">{NOT_REPORTED}</Figure>;
   }
 
   const liters = `${formatNumber(left, 1)} L`;
@@ -81,32 +81,53 @@ const BOARD_FUEL: Chart<RaceSession> = {
 
 const STOP_REQUESTED = 1;
 
-function Warnings({ driverKey }: { driverKey: string }) {
-  const sample = useSlowFrame(driverKey)?.message.sample;
-  if (sample === undefined) {
-    return null;
-  }
+const useSample = (driverKey: string) => useSlowFrame(driverKey)?.message.sample;
 
-  return (
-    <>
-      {sample.pitState === STOP_REQUESTED && <li>Stop requested</li>}
-      {STANDING_FLAGS.map(([key, name]) => (sample[key] ?? 0) > 0 && <li key={key}>{name}</li>)}
-      {DAMAGE_PARTS.map(({ key, label }) => {
-        const percent = Math.round((toCondition(sample[key]) ?? 1) * 100);
-        return (
-          percent < 100 && (
-            <li key={key}>
-              {label} {percent} %
-            </li>
-          )
-        );
-      })}
-      {nearIncidentLimit(sample) && (
-        <li>
-          Incidents {sample.incidentPoints} of {sample.maxIncidentPoints}
+const warning = (
+  id: string,
+  name: string,
+  about: string,
+  Component: SimRace['warnings'][number]['Component'],
+) => ({ id, name, about, Component, fixed: true as const });
+
+const WARNINGS: SimRace['warnings'] = [
+  warning('stop-requested', 'Stop requested', 'The driver has asked the crew for a stop.', Stop),
+  warning('flags', 'Flags', 'What this car is shown, such as blue or white.', Flags),
+  warning('damage', 'Damage', 'How much is left of a part that is damaged.', Damage),
+  warning('incidents', 'Incidents', 'From three quarters of the limit.', Incidents),
+];
+
+function Stop({ driverKey }: { driverKey: string }) {
+  return useSample(driverKey)?.pitState === STOP_REQUESTED && <li>Stop requested</li>;
+}
+
+function Flags({ driverKey }: { driverKey: string }) {
+  const sample = useSample(driverKey);
+  return STANDING_FLAGS.map(([key, name]) => (sample?.[key] ?? 0) > 0 && <li key={key}>{name}</li>);
+}
+
+function Damage({ driverKey }: { driverKey: string }) {
+  const sample = useSample(driverKey);
+  return DAMAGE_PARTS.map(({ key, label }) => {
+    const percent = Math.round((toCondition(sample?.[key]) ?? 1) * 100);
+    return (
+      percent < 100 && (
+        <li key={key}>
+          {label} {percent} %
         </li>
-      )}
-    </>
+      )
+    );
+  });
+}
+
+function Incidents({ driverKey }: { driverKey: string }) {
+  const sample = useSample(driverKey) ?? null;
+  return (
+    nearIncidentLimit(sample) && (
+      <li>
+        Incidents {sample!.incidentPoints} of {sample!.maxIncidentPoints}
+      </li>
+    )
   );
 }
 
@@ -116,45 +137,67 @@ function mostWorn(wear: readonly (number | null)[] | null): string {
   return worst < 0 ? NOT_REPORTED : `${WHEELS[wear!.indexOf(worst)]} ${Math.round(worst * 100)} %`;
 }
 
-function LapCells({ driverKey, lapNumber }: { driverKey: string; lapNumber: number }) {
-  const lap = useLapSummaries(driverKey).find((summary) => summary.lapNumber === lapNumber);
+function useLapCells(driverKey: string) {
+  const summaries = useLapSummaries(driverKey);
 
-  return (
-    <>
-      <td>{formatNumber(lap?.fuelUsedLiters, 2)}</td>
-      <td>{formatNumber(lap?.fuelLeftLiters, 1)}</td>
-      <td>{mostWorn(lap?.tyreWear ?? null)}</td>
-    </>
-  );
+  return (column: string, lapNumber: number): string => {
+    const lap = summaries.find((summary) => summary.lapNumber === lapNumber);
+    switch (column) {
+      case 'fuel-used':
+        return formatNumber(lap?.fuelUsedLiters, 2);
+      case 'fuel-left':
+        return formatNumber(lap?.fuelLeftLiters, 1);
+      default:
+        return mostWorn(lap?.tyreWear ?? null);
+    }
+  };
 }
 
 /** What RaceRoom adds to the Race screen. */
 export const RACE_SCREEN: SimRace = {
-  Figures: Fuel,
-  Warnings,
-  lapColumns: [
-    { name: 'Used, L', about: 'Fuel used on the lap.' },
-    { name: 'Left, L', about: 'Fuel in the tank at the end of the lap.' },
+  figures: [
     {
-      name: 'Most worn',
-      about:
-        'The tyre that has lost the most at the end of the lap: front (F) or rear (R), left (L) or right (R).',
-    },
-  ],
-  LapCells,
-  useHappenings,
-  charts: [...CAR_CHARTS, BOARD_FUEL],
-  tabs: [CAR_TAB, BOARD_TAB],
-  about: [
-    {
+      id: 'fuel',
       name: 'Spare fuel',
       about:
         'How many laps the fuel lasts beyond the end of the race, at the average use of the last five laps. Below zero it does not last. Without an end to count to, it is the laps the fuel lasts.',
-    },
-    {
-      name: 'Flags, damage, incidents',
-      about:
-        'Only shown when there is something. Flags are what this car is shown. Damage is how much is left of a part. Incidents appear from three quarters of the limit.',
+      Component: Fuel,
     },
   ],
+  warnings: WARNINGS,
+  lapColumns: [
+    { id: 'fuel-used', name: 'Used, L', about: 'Fuel used on the lap.', width: 62 },
+    {
+      id: 'fuel-left',
+      name: 'Left, L',
+      about: 'Fuel in the tank at the end of the lap.',
+      width: 56,
+    },
+    {
+      id: 'most-worn',
+      name: 'Most worn',
+      about:
+        'The tyre that has lost the most at the end of the lap: front (F) or rear (R), left (L) or right (R).',
+      width: 80,
+    },
+  ],
+  useLapCells,
+  happenings: [
+    { id: 'flag', name: 'Flags', about: 'What the chosen driver is shown.', fixed: true },
+    {
+      id: 'push-to-pass',
+      name: 'Push to pass',
+      about: 'Whenever the chosen driver uses it.',
+      fixed: true,
+    },
+    {
+      id: 'incident',
+      name: 'Incident points',
+      about: 'Whenever the chosen driver gets some.',
+      fixed: true,
+    },
+  ],
+  useHappenings,
+  charts: [...CAR_CHARTS, BOARD_FUEL],
+  tabs: [CAR_TAB, BOARD_TAB],
 };

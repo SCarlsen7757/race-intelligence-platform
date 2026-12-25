@@ -2,8 +2,20 @@ import { Term, Terms } from '@race-intelligence/shared/guide/Terms.tsx';
 import type { Chart } from '@race-intelligence/shared/layout/catalogue.ts';
 import type { ReadyTab } from '@race-intelligence/shared/layout/TabStore.ts';
 import { needsCollector } from '@race-intelligence/shared/race/needsCollector.ts';
-import type { RaceSession } from '@race-intelligence/shared/race/session.ts';
-import { Condition, Engine, Fuel, Settings } from './CarTrends';
+import { useRaceSession, type RaceSession } from '@race-intelligence/shared/race/session.ts';
+import { useCar } from '../telemetry/hooks';
+import {
+  absentIn,
+  Condition,
+  CONDITION,
+  Engine,
+  ENGINE,
+  Fuel,
+  leastEngine,
+  leastStates,
+  Settings,
+  SETTINGS,
+} from './CarTrends';
 import { LiveCar } from './carView';
 import {
   BRAKE_TEMPERATURE,
@@ -18,6 +30,12 @@ import { WheelTrends } from './WheelTrends';
 
 const CAR = { subject: 'Car', missing: needsCollector };
 const WHEELS = { ...CAR, subject: 'Tyres and brakes', least: { width: 230, height: 190 } };
+
+/** What the followed car has never reported. */
+const absentLive = (rows: Parameters<typeof absentIn>[1]) =>
+  function useAbsent() {
+    return absentIn(useCar(useRaceSession().selected), rows);
+  };
 
 /** Without where the car comes from. */
 const CHARTS: readonly Chart<RaceSession>[] = [
@@ -149,6 +167,9 @@ const CHARTS: readonly Chart<RaceSession>[] = [
         </Term>
       </Terms>
     ),
+    parts: ENGINE,
+    leastWith: leastEngine,
+    useAbsent: absentLive(ENGINE),
     Component: Engine,
   },
   {
@@ -158,6 +179,9 @@ const CHARTS: readonly Chart<RaceSession>[] = [
     least: { width: 190, height: 110 },
     about:
       'How much is left of the engine, the gearbox, the aerodynamics and the suspension, and the incident points.',
+    parts: CONDITION,
+    leastWith: leastStates,
+    useAbsent: absentLive(CONDITION),
     Component: Condition,
   },
   {
@@ -166,6 +190,9 @@ const CHARTS: readonly Chart<RaceSession>[] = [
     name: 'Settings',
     least: { width: 190, height: 145 },
     about: 'Driver aids, brake balance and engine settings, with what was changed last and when.',
+    parts: SETTINGS,
+    leastWith: leastStates,
+    useAbsent: absentLive(SETTINGS),
     Component: Settings,
   },
 ];
@@ -173,9 +200,9 @@ const CHARTS: readonly Chart<RaceSession>[] = [
 /** RaceRoom's charts of the car that is followed. */
 export const CAR_CHARTS: readonly Chart<RaceSession>[] = CHARTS.map((chart) => ({
   ...chart,
-  Component: () => (
+  Component: (props) => (
     <LiveCar>
-      <chart.Component />
+      <chart.Component {...props} />
     </LiveCar>
   ),
 }));

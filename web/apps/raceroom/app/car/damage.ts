@@ -5,10 +5,10 @@
  * because they cost lap time and can be driven around.
  */
 export const DAMAGE_PARTS = [
-  { key: 'damageEngine', label: 'Engine' },
-  { key: 'damageTransmission', label: 'Gearbox' },
-  { key: 'damageAerodynamics', label: 'Aero' },
-  { key: 'damageSuspension', label: 'Suspension' },
+  { key: 'damageEngine', id: 'engine', label: 'Engine' },
+  { key: 'damageTransmission', id: 'gearbox', label: 'Gearbox' },
+  { key: 'damageAerodynamics', id: 'aero', label: 'Aero' },
+  { key: 'damageSuspension', id: 'suspension', label: 'Suspension' },
 ] as const;
 
 /**

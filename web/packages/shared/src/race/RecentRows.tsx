@@ -3,6 +3,8 @@ import { drawTrace } from '../compare/drawTrace';
 import type { TraceRow } from '../compare/simLaps';
 import { ChannelNumbers, RowFrame, rowRange } from '../compare/TraceRows';
 import { colours, useMovingCanvas } from '../compare/useCanvas';
+import type { ChartProps } from '../layout/catalogue';
+import { useSim } from '../sim/sim';
 import { RECENT_SECONDS } from './recent';
 import type { RunningLap } from './runningLap';
 import { useRaceSession } from './session';
@@ -11,9 +13,17 @@ const VIEW = [-RECENT_SECONDS, 0] as const;
 const EVERY_SECOND = Array.from({ length: RECENT_SECONDS - 1 }, (_, i) => -i - 1);
 
 /** The last seconds of driving, with now at the right edge and the lap before under it. */
-export function RecentRows({ rows }: { rows: readonly TraceRow[] }) {
+export function RecentRows({ show }: ChartProps) {
+  const { rows } = useSim().laps;
   const { runningLap } = useRaceSession();
-  return runningLap !== null && <Rows rows={rows} runningLap={runningLap} />;
+  return (
+    runningLap !== null && (
+      <Rows
+        rows={show.flatMap((id) => rows.filter(({ key }) => key === id))}
+        runningLap={runningLap}
+      />
+    )
+  );
 }
 
 function Rows({ rows, runningLap }: { rows: readonly TraceRow[]; runningLap: RunningLap }) {

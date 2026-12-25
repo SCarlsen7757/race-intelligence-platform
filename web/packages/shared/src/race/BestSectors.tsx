@@ -1,5 +1,8 @@
+import type { CSSProperties } from 'react';
 import { formatLapTime, formatSector } from '../format/format';
 import { BEST_TOLERANCE_MS, SECTOR_COUNT } from '../format/sectors';
+import type { ChartProps } from '../layout/catalogue';
+import { widthOf, type ChartPart } from '../layout/parts';
 import { ComputerMark } from './ComputerMark';
 import { least } from './least';
 import { useRaceSession } from './session';
@@ -14,8 +17,27 @@ interface Driver {
   readonly bestLapMs: number | null;
 }
 
+const sector = (number: number): ChartPart => ({
+  id: `s${number}`,
+  name: `Sector ${number}`,
+  about: 'From the best lap, and from every valid lap that ended while this page was open.',
+  width: 54,
+});
+
+export const SECTOR_PARTS: readonly ChartPart[] = [
+  { id: 'driver', name: 'Driver', about: 'The name.', always: true, width: 110 },
+  ...Array.from({ length: SECTOR_COUNT }, (_, i) => sector(i + 1)),
+  {
+    id: 'together',
+    name: 'Together',
+    about: 'The lap time if all three had been in the same lap.',
+    width: 78,
+  },
+  { id: 'best', name: 'Best lap', about: 'The best valid one.', width: 72 },
+];
+
 /** Everybody's best sectors, and the lap they make together. */
-export function BestSectors() {
+export function BestSectors({ show }: ChartProps) {
   const { race, standings, selected, select } = useRaceSession();
 
   return (
@@ -29,6 +51,7 @@ export function BestSectors() {
       }))}
       selected={selected}
       select={select}
+      show={show}
     />
   );
 }
@@ -37,7 +60,8 @@ export function SectorTable({
   drivers,
   selected,
   select,
-}: {
+  show,
+}: ChartProps & {
   drivers: readonly Driver[];
   selected: string;
   select: (key: string) => void;
@@ -53,34 +77,56 @@ export function SectorTable({
     .sort((a, b) => (a.possible ?? Infinity) - (b.possible ?? Infinity));
 
   return (
-    <table className="best-sectors fits">
+    <table
+      className="best-sectors fits"
+      style={{ '--chosen-wide': 1.1 * widthOf(SECTOR_PARTS, show) } as CSSProperties}
+    >
       <thead>
         <tr>
-          <th scope="col">Driver</th>
-          {numbers.map((i) => (
-            <th key={i} scope="col">{`S${i + 1}`}</th>
+          {show.map((id) => (
+            <th key={id} scope="col" className={`best-sectors__${id}`}>
+              {id === 'driver'
+                ? 'Driver'
+                : id === 'together'
+                  ? 'Together'
+                  : id === 'best'
+                    ? 'Best lap'
+                    : id.toUpperCase()}
+            </th>
           ))}
-          <th scope="col">Together</th>
-          <th scope="col">Best lap</th>
         </tr>
       </thead>
       <tbody>
         {rows.map(({ key, name, isComputer, sectors, possible, bestLapMs }) => (
           <tr key={key} data-selected={key === selected} onClick={() => select(key)}>
-            <th scope="row">
-              <div className="timing__name">
-                <span>{name}</span> {isComputer && <ComputerMark />}
-              </div>
-            </th>
-            {numbers.map((i) => (
-              <td key={i} className={isBest(sectors[i], fastest[i]) ? 'best' : undefined}>
-                {formatSector(sectors[i])}
-              </td>
-            ))}
-            <td>{formatLapTime(possible)}</td>
-            <td className={isBest(bestLapMs, best) ? 'best' : undefined}>
-              {formatLapTime(bestLapMs)}
-            </td>
+            {show.map((id) => {
+              switch (id) {
+                case 'driver':
+                  return (
+                    <th key={id} scope="row" className="best-sectors__driver">
+                      <div className="timing__name">
+                        <span>{name}</span> {isComputer && <ComputerMark />}
+                      </div>
+                    </th>
+                  );
+                case 'together':
+                  return <td key={id}>{formatLapTime(possible)}</td>;
+                case 'best':
+                  return (
+                    <td key={id} className={isBest(bestLapMs, best) ? 'best' : undefined}>
+                      {formatLapTime(bestLapMs)}
+                    </td>
+                  );
+                default: {
+                  const i = Number(id.slice(1)) - 1;
+                  return (
+                    <td key={id} className={isBest(sectors[i], fastest[i]) ? 'best' : undefined}>
+                      {formatSector(sectors[i])}
+                    </td>
+                  );
+                }
+              }
+            })}
           </tr>
         ))}
       </tbody>

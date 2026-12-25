@@ -56,9 +56,19 @@
   text-align: left;
 }
 
+/* What somebody has chosen to see is never left out, and then the chart gets the room that it takes. */
+.pane__chart[data-chosen='true'] :is(.timing, .laps-driven, .best-sectors) {
+  --wide: var(--chosen-wide);
+}
+
+.pane__chart[data-chosen='true'] .timing .timing__driver {
+  min-width: 0;
+  max-width: 88px;
+}
+
 /* Only where there is room for them besides the names. */
 @container (width < 600px) {
-  .timing .timing__more {
+  .pane__chart:not([data-chosen='true']) .timing .timing__more {
     display: none;
   }
 }
@@ -113,11 +123,11 @@
   color: var(--muted);
 }
 
-.timing [data-near='true'] td:first-child {
+.timing [data-near='true'] > :first-child {
   position: relative;
 }
 
-.timing [data-near='true'] td:first-child::before {
+.timing [data-near='true'] > :first-child::before {
   content: '';
   position: absolute;
   inset: 0 auto 0 0;
@@ -313,7 +323,7 @@
 }
 
 /* A long name is cut off, as in the timing. */
-.best-sectors tbody th {
+.best-sectors tbody .best-sectors__driver {
   width: 100%;
   min-width: 80px;
   max-width: 0;
@@ -327,16 +337,16 @@
   }
 }
 
-.happenings :is(th, td):not(:first-child),
-.best-sectors :is(th, td):first-child {
+.happenings :is(th, td):not(.happenings__lap),
+.best-sectors .best-sectors__driver {
   text-align: left;
 }
 
-.happenings :is(th, td):first-child {
+.happenings .happenings__lap {
   width: 0;
 }
 
-.happenings td:last-child {
+.happenings .happenings__what {
   width: 100%;
   white-space: normal;
 }
@@ -691,7 +701,7 @@
   --wide: 440;
 }
 
-.laps-driven :is(th, td):first-child {
+.laps-driven .laps-driven__lap {
   text-align: left;
 }
 
@@ -702,7 +712,7 @@
   text-align: left;
 }
 
-.laps-driven__pace span {
+.laps-driven__pace span:not(.visually-hidden) {
   position: relative;
   display: block;
   height: var(--row);
@@ -744,13 +754,13 @@
     min-width: 96px;
   }
 
-  .timing .timing__number {
+  .pane__chart:not([data-chosen='true']) .timing .timing__number {
     display: none;
   }
 
   /* No room for both. A race is about the last lap, and everything else about the best. */
-  .timing[data-race='true'] :is(th, td):last-child,
-  .timing[data-race='false'] :is(th, td):nth-last-child(2) {
+  .pane__chart:not([data-chosen='true']) .timing[data-race='true'] .timing__best,
+  .pane__chart:not([data-chosen='true']) .timing[data-race='false'] .timing__last {
     display: none;
   }
 
