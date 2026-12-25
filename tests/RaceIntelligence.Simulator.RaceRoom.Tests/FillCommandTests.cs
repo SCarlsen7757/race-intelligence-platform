@@ -37,9 +37,9 @@ public sealed class FillCommandTests
         }
     }
 
-    /// <summary>What the pages have to cope with: somebody changes their name, and not everybody has an id.</summary>
+    /// <summary>What the pages have to cope with: somebody changes their name, and there are computer drivers.</summary>
     [Fact]
-    public async Task Somebody_has_a_new_name_in_the_second_half_and_some_cars_have_no_id()
+    public async Task Somebody_has_a_new_name_in_the_second_half_and_the_game_drives_some_cars()
     {
         var server = await StoreAsync(Two with { Cars = "LMGT3=12" });
 
@@ -47,8 +47,23 @@ public sealed class FillCommandTests
             .GroupBy(session => session.Driver, session => session.Entries[SessionEntry.Own].DisplayName)
             .Select(driver => driver.Distinct().Count());
         names.ShouldBe([1, 2], ignoreOrder: true);
-        server.Sessions.Values.ShouldAllBe(session => session.Entries.Values.Count(car => car.SimDriverId == null) == 1);
+        server.Sessions.Values.ShouldAllBe(session => session.Entries.Values.Count(car => car.IsComputer) == 1);
+        server.Sessions.Values.ShouldAllBe(session => session.Entries.Values.All(car => car.SimDriverId!.StartsWith("ai:") == car.IsComputer));
         server.Sessions.Values.ShouldAllBe(session => session.Entries[SessionEntry.Own].SimDriverId == session.Driver);
+    }
+
+    /// <summary>What was stored of a race can't be changed afterwards, so one with another player has to be another race.</summary>
+    [Fact]
+    public async Task More_who_send_data_are_added_and_other_computer_drivers_give_other_sessions()
+    {
+        var options = Two with { Cars = "LMP2=12", Drive = "LMP2:4", Drivers = 1 };
+        var one = await StoreAsync(options);
+        // The second is in the car that a computer drove.
+        var two = await StoreAsync(options with { Drivers = 2 });
+        one.Sessions.Keys.Intersect(two.Sessions.Keys).ShouldBeEmpty();
+
+        var fewer = await StoreAsync(Two with { Drivers = 1 });
+        (await StoreAsync(Two)).Sessions.Keys.Intersect(fewer.Sessions.Keys).Count().ShouldBe(fewer.Sessions.Count);
     }
 
     [Fact]

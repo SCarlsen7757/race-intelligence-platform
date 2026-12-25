@@ -29,5 +29,5 @@ CollectorHost.Run<RaceRoomReading>(
             Projection = new RaceRoomLiveProjection(),
         }),
     ],
-    (_, standingsInterval) => new SimulatedRaceSource(options, standingsInterval, TimeProvider.System));
+    (_, standingsInterval, _) => new SimulatedRaceSource(options, standingsInterval, TimeProvider.System));
 return 0;

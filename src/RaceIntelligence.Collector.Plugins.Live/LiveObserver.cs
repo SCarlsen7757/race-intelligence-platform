@@ -8,8 +8,7 @@ using RaceIntelligence.Live.Contracts.Publish;
 namespace RaceIntelligence.Collector.Plugins.Live;
 
 /// <summary>
-/// Feeds the live outbox, and owns the session state the live wire needs but the canonical model
-/// does not carry.
+/// Feeds the live outbox.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -32,13 +31,6 @@ public sealed class LiveObserver<TSample>(
     : ISessionObserver, ISampleObserver<TSample>, IStandingsObserver
     where TSample : class, ITelemetrySample
 {
-    /// <summary>
-    /// The current session's driver identity, carried so live frames for the local car can say whose
-    /// they are. A sample describes a car; only the session knows the driver
-    /// in it.
-    /// </summary>
-    private string? _currentSimDriverId;
-
     /// <summary>When the medium frame last went out.</summary>
     /// <remarks>
     /// Measured by elapsed time, not every Nth sample: a machine under load reports fewer frames a
@@ -58,8 +50,6 @@ public sealed class LiveObserver<TSample>(
     public ValueTask OnSessionStartedAsync(SessionInfo session, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(session);
-
-        _currentSimDriverId = session.SimDriverId;
         _lastMediumAtUtc = DateTimeOffset.MinValue;
         _lastSlowAtUtc = DateTimeOffset.MinValue;
         projection.Reset();
@@ -83,8 +73,6 @@ public sealed class LiveObserver<TSample>(
     public ValueTask OnSessionEndedAsync(Guid recordingId, DateTimeOffset occurredAtUtc, CancellationToken cancellationToken)
     {
         outbox.PublishSessionEnded(recordingId, reason: null);
-
-        _currentSimDriverId = null;
 
         return ValueTask.CompletedTask;
     }
@@ -117,7 +105,7 @@ public sealed class LiveObserver<TSample>(
         if (projection.Project(sample, rate) is { } payload)
         {
             outbox.PublishCar(new LiveCarFrame(
-                sample.RecordingId, _currentSimDriverId, sample.Timestamp, rate, payload));
+                sample.RecordingId, sample.Timestamp, rate, payload));
         }
     }
 

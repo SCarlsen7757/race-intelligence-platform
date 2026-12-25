@@ -55,7 +55,7 @@ public sealed class SimulatedRaceSourceTests
 
         var result = standings[^1].Drivers;
         result.Select(driver => driver.Position).ShouldBe(Enumerable.Range(1, 30).Cast<int?>());
-        result.Single(driver => driver.SimDriverId == standings[^1].LocalSimDriverId).CompletedLaps.ShouldBe(laps.Count);
+        result.Single(driver => driver.SimDriverId == session.SimDriverId).CompletedLaps.ShouldBe(laps.Count);
         result.Count(driver => driver.FinishStatus == DriverFinishStatus.Finished).ShouldBe(29);
         standings.ShouldContain(moment => moment.Drivers.Count == 29);
     }
@@ -63,8 +63,10 @@ public sealed class SimulatedRaceSourceTests
     [Fact]
     public async Task Two_drivers_with_the_same_start_see_the_same_race_almost_alike()
     {
-        var one = Of<StandingsUpdated>(await ReadAsync(new SimulationOptions { Seed = 5, Minutes = 1, Start = Start, Clock = 10 }));
-        var two = Of<StandingsUpdated>(await ReadAsync(new SimulationOptions { Seed = 5, Minutes = 1, Start = Start, Clock = 500, Drive = "LMP2:3" }));
+        var (first, second) = (
+            await ReadAsync(new SimulationOptions { Seed = 5, Minutes = 1, Start = Start, Clock = 10 }),
+            await ReadAsync(new SimulationOptions { Seed = 5, Minutes = 1, Start = Start, Clock = 500, Drive = "LMP2:3" }));
+        var (one, two) = (Of<StandingsUpdated>(first), Of<StandingsUpdated>(second));
 
         // They don't look at the same moments, and each sees the others a little late.
         var exactlyAlike = 0;
@@ -74,7 +76,7 @@ public sealed class SimulatedRaceSourceTests
             two[i].Standings.Drivers.Select(driver => driver.DisplayName).ShouldBe(one[i].Standings.Drivers.Select(driver => driver.DisplayName), ignoreOrder: true);
             foreach (var driver in one[i].Standings.Drivers)
             {
-                var (here, there) = (driver.TrackPositionFraction!.Value, two[i].Standings.Drivers.Single(other => other.SlotId == driver.SlotId).TrackPositionFraction!.Value);
+                var (here, there) = (driver.TrackPositionFraction!.Value, two[i].Standings.Drivers.Single(other => other.DisplayName == driver.DisplayName).TrackPositionFraction!.Value);
                 exactlyAlike += here == there ? 1 : 0;
                 Math.Min(Math.Abs(here - there), 1 - Math.Abs(here - there)).ShouldBeLessThan(0.02f);
             }
@@ -83,7 +85,11 @@ public sealed class SimulatedRaceSourceTests
         // Only those that stand on the grid or beside the track.
         exactlyAlike.ShouldBeInRange(30, 60);
 
-        two[0].Standings.LocalSimDriverId.ShouldNotBe(one[0].Standings.LocalSimDriverId);
+        Of<SessionStarted>(second).Single().Session.SimDriverId.ShouldNotBe(Of<SessionStarted>(first).Single().Session.SimDriverId);
+        // Everybody is known by the same id for both, and the same three are computer drivers.
+        two[0].Standings.Drivers.Select(driver => (driver.SimDriverId, driver.IsComputer))
+            .ShouldBe(one[0].Standings.Drivers.Select(driver => (driver.SimDriverId, driver.IsComputer)), ignoreOrder: true);
+        one[0].Standings.Drivers.Count(driver => driver.IsComputer).ShouldBe(3);
     }
 
     [Fact]
@@ -95,7 +101,7 @@ public sealed class SimulatedRaceSourceTests
             return new DriverView(options, new Race(RacePlan.For(options, RaceRoomSession.Race, 60)), slot: 0, Guid.NewGuid(), Start).Standings().Drivers;
         }).ToList();
 
-        there.SelectMany(drivers => drivers.Select(driver => driver.SimDriverId)).Where(id => id is not null).ShouldBeUnique();
+        there.SelectMany(drivers => drivers.Select(driver => driver.SimDriverId)).ShouldBeUnique();
         there.SelectMany(drivers => drivers.Select(driver => driver.DisplayName)).ShouldBeUnique();
     }
 
@@ -129,7 +135,7 @@ public sealed class SimulatedRaceSourceTests
         (session.CarName, session.CarClassName, session.SimCarClassId).ShouldBe((car.Model.Name, carClass, car.Class.Id));
         var standings = Of<StandingsUpdated>(events)[0].Standings;
         standings.Drivers.Count.ShouldBe(options.Field.Count);
-        standings.Drivers.Single(driver => driver.SimDriverId == standings.LocalSimDriverId).SimCarId.ShouldBe(car.Model.Id);
+        standings.Drivers.Single(driver => driver.SimDriverId == session.SimDriverId).SimCarId.ShouldBe(car.Model.Id);
     }
 
     [Theory]
@@ -141,6 +147,7 @@ public sealed class SimulatedRaceSourceTests
     [InlineData("LMP2=3", "LMP2:4", "LMP2:1 to LMP2:3 (Oreca 07)")]
     [InlineData("LMP2=3", "LMP2:0", "no 'LMP2:0'")]
     [InlineData("LMP2=3", "Ferrari 499P", "no 'Ferrari 499P'")]
+    [InlineData("LMP2=12", "LMP2:10", "the game drives 'LMP2:10'")]
     public void A_field_or_a_car_that_cannot_be_says_what_is_wrong(string cars, string? drive, string message)
     {
         string[] args = ["--cars", cars, .. drive is null ? [] : (string[])["--drive", drive]];
@@ -151,11 +158,13 @@ public sealed class SimulatedRaceSourceTests
     [Fact]
     public async Task A_driver_who_is_missing_for_the_others_still_sees_itself()
     {
-        var own = Of<StandingsUpdated>(await ReadAsync(Demo with { Minutes = 2, Drive = "LMP2" }));
+        var events = await ReadAsync(Demo with { Minutes = 2, Drive = "LMP2" });
+        var me = Of<SessionStarted>(events).Single().Session.SimDriverId;
+        var own = Of<StandingsUpdated>(events);
         var other = Of<StandingsUpdated>(await ReadAsync(Demo with { Minutes = 2, Drive = "LMP2:2" }));
 
         own.ShouldAllBe(updated => updated.Standings.Drivers.Count == 30);
-        own.ShouldAllBe(updated => updated.Standings.Drivers.Any(driver => driver.SimDriverId == updated.Standings.LocalSimDriverId));
+        own.ShouldAllBe(updated => updated.Standings.Drivers.Any(driver => driver.SimDriverId == me));
         other.ShouldContain(updated => updated.Standings.Drivers.Count == 29);
     }
 

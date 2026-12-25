@@ -76,6 +76,7 @@ export function* simulateRace({ cars, yellow, until }: SimulatedRace): Generator
       const row = {
         driverKey: car.key,
         displayName: car.key,
+        isComputer: false,
         simCarClassId: car.classId,
         completedLaps: state.counted,
         trackPositionFraction: placeOf(share),

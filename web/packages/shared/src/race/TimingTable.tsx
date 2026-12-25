@@ -3,6 +3,7 @@ import { formatFinishStatus, formatLapTime, formatSector, NOT_REPORTED } from '.
 import { BEST_TOLERANCE_MS, SECTOR_COUNT, toPerSector } from '../format/sectors';
 import type { TowerRow } from '../live/contracts';
 import { ClassMark } from './ClassMark';
+import { ComputerMark } from './ComputerMark';
 import { fastestSectors } from './RaceBook';
 import { useRaceSession } from './session';
 import { hasServed, type Standing } from './standings';
@@ -101,10 +102,15 @@ export function TimingTable() {
               )}
               {numbered && <td className="timing__number">{row.carNumber}</td>}
               <th scope="row" className="timing__text timing__driver">
-                <button type="button" aria-pressed={row.driverKey === selected}>
-                  {row.tier === 'Self' ? <b>{row.displayName}</b> : row.displayName}
-                  {row.tier === 'Self' && <span className="visually-hidden">, with telemetry</span>}
-                </button>
+                <div className="timing__name">
+                  <button type="button" aria-pressed={row.driverKey === selected}>
+                    {row.tier === 'Self' ? <b>{row.displayName}</b> : row.displayName}
+                    {row.tier === 'Self' && (
+                      <span className="visually-hidden">, with telemetry</span>
+                    )}
+                  </button>
+                  {row.isComputer && <ComputerMark />}
+                </div>
               </th>
               {isRace ? (
                 <Gaps {...standing} />

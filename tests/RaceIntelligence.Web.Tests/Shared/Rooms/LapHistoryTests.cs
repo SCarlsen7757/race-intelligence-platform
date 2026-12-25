@@ -57,7 +57,20 @@ public sealed class LapHistoryTests
     {
         var (_, room, _) = RoomWith([Car(completedLaps: 4)]);
 
-        room.LapHistoryFor("id:77").ShouldNotBeNull().Laps.ShouldBeEmpty();
+        room.LapHistoryFor("77").ShouldNotBeNull().Laps.ShouldBeEmpty();
+    }
+
+    /// <summary>The new laps have the same numbers as the old ones, and would not be recorded until there are more of them.</summary>
+    [Fact]
+    public void A_driver_who_begins_again_begins_a_new_history()
+    {
+        var (_, room, _) = RoomWith(
+            [Car(completedLaps: 0)], [Car(completedLaps: 1)], [Car(completedLaps: 2)], [Car(completedLaps: 0)],
+            [Car(completedLaps: 1, previousLapTime: TimeSpan.FromSeconds(90))]);
+
+        var lap = room.LapHistoryFor("77").ShouldNotBeNull().Laps.ShouldHaveSingleItem();
+        lap.LapNumber.ShouldBe(1);
+        lap.LapTimeMs.ShouldBe(90_000);
     }
 
     [Fact]
@@ -67,7 +80,7 @@ public sealed class LapHistoryTests
             [Car(completedLaps: 4)],
             [Car(completedLaps: 5)]);
 
-        var lap = room.LapHistoryFor("id:77").ShouldNotBeNull().Laps.ShouldHaveSingleItem();
+        var lap = room.LapHistoryFor("77").ShouldNotBeNull().Laps.ShouldHaveSingleItem();
         lap.LapNumber.ShouldBe(5);
         lap.LapTimeMs.ShouldBe(LapTime.TotalMilliseconds);
         lap.SectorMs.Count.ShouldBe(3);
@@ -88,7 +101,7 @@ public sealed class LapHistoryTests
             [Car(completedLaps: 4, currentLapValid: false)],   // the driver puts a wheel off
             [Car(completedLaps: 5, currentLapValid: true)]);   // and the flag resets for the new lap
 
-        room.LapHistoryFor("id:77").ShouldNotBeNull().Laps.ShouldHaveSingleItem().Valid.ShouldBe(false);
+        room.LapHistoryFor("77").ShouldNotBeNull().Laps.ShouldHaveSingleItem().Valid.ShouldBe(false);
     }
 
     [Fact]
@@ -98,7 +111,7 @@ public sealed class LapHistoryTests
             [Car(completedLaps: 4, currentLapValid: true)],
             [Car(completedLaps: 5, currentLapValid: true)]);
 
-        room.LapHistoryFor("id:77").ShouldNotBeNull().Laps.ShouldHaveSingleItem().Valid.ShouldBe(true);
+        room.LapHistoryFor("77").ShouldNotBeNull().Laps.ShouldHaveSingleItem().Valid.ShouldBe(true);
     }
 
     /// <summary>
@@ -115,7 +128,7 @@ public sealed class LapHistoryTests
             [Car(completedLaps: 5)],
             [Car(completedLaps: 5)]);
 
-        room.LapHistoryFor("id:77").ShouldNotBeNull().Laps.ShouldHaveSingleItem();
+        room.LapHistoryFor("77").ShouldNotBeNull().Laps.ShouldHaveSingleItem();
     }
 
     /// <summary>
@@ -130,7 +143,7 @@ public sealed class LapHistoryTests
             [Car(completedLaps: 4)],
             [Car(completedLaps: 7)]);
 
-        var laps = room.LapHistoryFor("id:77").ShouldNotBeNull().Laps;
+        var laps = room.LapHistoryFor("77").ShouldNotBeNull().Laps;
         laps.Select(lap => lap.LapNumber).ShouldBe([5, 6, 7]);
         laps[0].LapTimeMs.ShouldBeNull("nothing describes lap 5, and a guess would be worse than a gap");
         laps[1].LapTimeMs.ShouldBeNull();
@@ -176,7 +189,7 @@ public sealed class LapHistoryTests
         Laggard(3);
         Laggard(4);
 
-        var laps = room.LapHistoryFor("id:77").ShouldNotBeNull().Laps;
+        var laps = room.LapHistoryFor("77").ShouldNotBeNull().Laps;
         laps.Select(lap => lap.LapNumber).ShouldBe([2, 3, 4]);
     }
 
@@ -206,7 +219,7 @@ public sealed class LapHistoryTests
 
         hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrameOf(session, Car(3)));
 
-        rejoined.LapHistoryFor("id:77").ShouldNotBeNull()
+        rejoined.LapHistoryFor("77").ShouldNotBeNull()
             .Laps.Select(lap => lap.LapNumber).ShouldBe([2, 3]);
     }
 
@@ -228,7 +241,7 @@ public sealed class LapHistoryTests
             hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrameOf(session, Car(lap)));
         }
 
-        var history = room.LapHistoryFor("id:77").ShouldNotBeNull();
+        var history = room.LapHistoryFor("77").ShouldNotBeNull();
         history.Laps.Count.ShouldBe(LapHistoryAccumulator.MaxLapsPerDriver);
         history.Truncated.ShouldBeTrue();
 
@@ -242,7 +255,7 @@ public sealed class LapHistoryTests
     {
         var (_, room, _) = RoomWith([Car(0)], [Car(1)], [Car(2)]);
 
-        room.LapHistoryFor("id:77").ShouldNotBeNull().Truncated.ShouldBeFalse();
+        room.LapHistoryFor("77").ShouldNotBeNull().Truncated.ShouldBeFalse();
     }
 
     [Fact]
@@ -250,7 +263,7 @@ public sealed class LapHistoryTests
     {
         var (_, room, _) = RoomWith([Car(1)]);
 
-        room.LapHistoryFor("id:nobody").ShouldBeNull();
+        room.LapHistoryFor("nobody").ShouldBeNull();
     }
 
     /// <summary>
@@ -266,7 +279,7 @@ public sealed class LapHistoryTests
         var session = LiveDtoFactory.RecordingId;
 
         var subscribed = hub.AddViewer(room.RoomId);
-        subscribed.SubscribeLapHistory("id:77");
+        subscribed.SubscribeLapHistory("77");
         var uninterested = hub.AddViewer(room.RoomId);
 
         hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrameOf(session, Car(1)));
@@ -292,8 +305,8 @@ public sealed class LapHistoryTests
         var session = LiveDtoFactory.RecordingId;
 
         var viewer = hub.AddViewer(room.RoomId);
-        viewer.SubscribeLapHistory("id:77");
-        viewer.SubscribeLapHistory("id:88");
+        viewer.SubscribeLapHistory("77");
+        viewer.SubscribeLapHistory("88");
 
         var other = LiveDtoFactory.Driver(simDriverId: "88", position: 2, completedLaps: 0);
         LiveDriverDto Other(int laps) =>

@@ -9,6 +9,7 @@ import { closing, levelOn, standings } from './standings';
 const row = (driverKey: string, more: Partial<TowerRow> = {}): TowerRow => ({
   driverKey,
   displayName: driverKey,
+  isComputer: false,
   currentSectorMs: [],
   previousSectorMs: [],
   bestSectorMs: [],
@@ -109,6 +110,28 @@ describe('the timing table', () => {
 
     expect(table.map(({ interval }) => interval)).toEqual([null, 1.5, 2, null]);
     expect(table.map(({ toLeader }) => toLeader)).toEqual([0, 1.5, 3.5, null]);
+  });
+
+  it('gives no gap to the leader over a car that is not in it', () => {
+    const at = (position: number) =>
+      row(String(position), { position, gapToCarAheadMs: position === 1 ? null : 1500 });
+    const gaps = (...positions: number[]) =>
+      standings(positions.map(at), null).map(({ toLeader, interval }) => [toLeader, interval]);
+
+    expect(gaps(1, 2, 3)).toEqual([
+      [0, null],
+      [1.5, 1.5],
+      [3, 1.5],
+    ]);
+    expect(gaps(1, 3, 4)).toEqual([
+      [0, null],
+      [null, 1.5],
+      [null, 1.5],
+    ]);
+    expect(gaps(2, 3)).toEqual([
+      [null, 1.5],
+      [null, 1.5],
+    ]);
   });
 });
 

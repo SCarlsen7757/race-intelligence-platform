@@ -63,26 +63,14 @@ public sealed record SessionInfo
     public string? PlayerName { get; init; }
 
     /// <summary>
-    /// The sim's own stable identifier for the player, if known — a durable account id rather
+    /// The sim's own stable identifier for the player — a durable account id rather
     /// than a display name, so a session can still be attributed to the right person after they
     /// rename themselves. Only unique within the sim that issued it: two sims can hand out the
     /// same numeric id to different people, so consumers must scope it by
     /// <see cref="GameVersion"/>'s game. See <see cref="SimCarId"/> for the same convention
     /// applied to cars.
     /// </summary>
-    public string? SimDriverId { get; init; }
-
-    /// <summary>
-    /// The simulator's per-session slot for the car this session is collecting, if known.
-    /// </summary>
-    /// <remarks>
-    /// The same fallback join key <see cref="DriverStanding.SlotId"/> is, applied to the local car:
-    /// it says which row of a <see cref="SessionStandings"/> roster this machine is the one driving
-    /// when <see cref="SimDriverId"/> cannot, which is every offline session on a simulator that
-    /// only issues account ids online. Unique within a session and reused across them, so it is a
-    /// fallback rather than an identity — see <see cref="DriverStanding.SlotId"/>.
-    /// </remarks>
-    public int? SimSlotId { get; init; }
+    public required string SimDriverId { get; init; }
 
     public string? CarName { get; init; }
 

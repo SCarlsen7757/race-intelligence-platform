@@ -92,11 +92,11 @@ public sealed class LiveRoomRegistryTests
         var hub = new LiveHubFixture();
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity, localSimDriverId: "4242");
-        var viewer = hub.AddViewer(room.RoomId, focusDriverKey: "id:4242");
+        var viewer = hub.AddViewer(room.RoomId, focusDriverKey: "4242");
 
-        hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame(simDriverId: "4242"));
+        hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame());
 
-        viewer.Queue.TryRead().ShouldBeOfType<CarFrameMessage>().DriverKey.ShouldBe("id:4242");
+        viewer.Queue.TryRead().ShouldBeOfType<CarFrameMessage>().DriverKey.ShouldBe("4242");
     }
 
     /// <summary>The hub does not know what is inside, so what comes out has to be what went in.</summary>
@@ -106,9 +106,9 @@ public sealed class LiveRoomRegistryTests
         var hub = new LiveHubFixture();
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity, localSimDriverId: "4242");
-        var focused = hub.AddViewer(room.RoomId, focusDriverKey: "id:4242");
-        var elsewhere = hub.AddViewer(room.RoomId, focusDriverKey: "id:9999");
-        var frame = LiveDtoFactory.CarFrame(simDriverId: "4242", LiveRate.Slow, """{"sails":{"main":-1},"heel":null}""");
+        var focused = hub.AddViewer(room.RoomId, focusDriverKey: "4242");
+        var elsewhere = hub.AddViewer(room.RoomId, focusDriverKey: "9999");
+        var frame = LiveDtoFactory.CarFrame(LiveRate.Slow, """{"sails":{"main":-1},"heel":null}""");
 
         hub.Rooms.ApplyCar(identity, frame);
 
@@ -133,100 +133,14 @@ public sealed class LiveRoomRegistryTests
 
         foreach (var rate in Enum.GetValues<LiveRate>())
         {
-            hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame("4242", rate, """{"n":1}"""));
-            hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame("4242", rate, """{"n":2}"""));
+            hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame(rate, """{"n":1}"""));
+            hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame(rate, """{"n":2}"""));
         }
 
-        var kept = room.LatestCarFramesFor("id:4242");
+        var kept = room.LatestCarFramesFor("4242");
         kept.Select(frame => frame.Rate).ShouldBe([LiveRate.Medium, LiveRate.Slow], ignoreOrder: true);
         kept.Select(frame => Encoding.UTF8.GetString(frame.Payload.Span)).ShouldBe(["""{"n":2}""", """{"n":2}"""]);
-        room.LatestCarFramesFor("id:9999").ShouldBeEmpty();
-    }
-
-    /// <summary>
-    /// The frame's own id is preferred, but the session announcement answers the same question
-    /// and is available when a frame omits it.
-    /// </summary>
-    [Fact]
-    public void A_local_car_frame_without_an_id_falls_back_to_the_announced_driver()
-    {
-        var hub = new LiveHubFixture();
-        var identity = LiveDtoFactory.Identity();
-        var room = hub.AnnounceRoom(identity, localSimDriverId: "4242");
-        var viewer = hub.AddViewer(room.RoomId, focusDriverKey: "id:4242");
-
-        hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame(simDriverId: null));
-
-        viewer.Queue.TryRead().ShouldBeOfType<CarFrameMessage>().DriverKey.ShouldBe("id:4242");
-    }
-
-    /// <summary>
-    /// With nothing identifying the local car from any source there is no tower row to attach the
-    /// telemetry to, and guessing one would show a race engineer another driver's pedal traces
-    /// under the wrong name.
-    /// </summary>
-    [Fact]
-    public void A_local_car_frame_with_no_identity_anywhere_is_dropped()
-    {
-        var hub = new LiveHubFixture();
-        var identity = LiveDtoFactory.Identity();
-        var room = hub.AnnounceRoom(
-            identity, localSimDriverId: null, localSlotId: null, playerName: null);
-        var viewer = hub.AddViewer(room.RoomId, focusDriverKey: "id:4242");
-
-        hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame(simDriverId: null));
-
-        viewer.Queue.TryRead().ShouldBeNull();
-    }
-
-    /// <summary>
-    /// An offline session, where the simulator issues no account id at all.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// RaceRoom reports a user id only for an authenticated online session and writes 0 or -1
-    /// otherwise, so every offline and single-player race announces no local identity. The tower
-    /// row for that car is keyed on its slot, and the local car has to reach the same key or its
-    /// rich telemetry is dropped for want of a row to attach it to.
-    /// </para>
-    /// <para>
-    /// This is the regression that made a whole tier of the dashboard look broken: the timing tower
-    /// carried on updating — it had its own <c>slot:</c> fallback — while the focused car showed no
-    /// pedal inputs, no tyre data and no damage, none of which is obviously the same fault.
-    /// </para>
-    /// </remarks>
-    [Fact]
-    public void A_local_car_with_no_identity_is_matched_by_slot_to_its_tower_row()
-    {
-        var hub = new LiveHubFixture();
-        var identity = LiveDtoFactory.Identity();
-        var room = hub.AnnounceRoom(identity, localSimDriverId: null, localSlotId: 3);
-        var viewer = hub.AddViewer(room.RoomId, focusDriverKey: "slot:3");
-
-        hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame(simDriverId: null));
-
-        viewer.Queue.TryRead().ShouldBeOfType<CarFrameMessage>().DriverKey.ShouldBe("slot:3");
-    }
-
-    /// <summary>
-    /// And the row is marked <see cref="LiveDataTier.Self"/>, so the dashboard offers the focus
-    /// panel at all rather than refusing with <c>noTelemetryForDriver</c>.
-    /// </summary>
-    [Fact]
-    public void A_driver_identified_only_by_slot_is_still_marked_self_in_the_tower()
-    {
-        var hub = new LiveHubFixture();
-        var identity = LiveDtoFactory.Identity();
-        var room = hub.AnnounceRoom(identity, localSimDriverId: null, localSlotId: 2);
-        var viewer = hub.AddViewer(room.RoomId);
-
-        hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(
-            driverCount: 3, useSlotIdsInsteadOfDriverIds: true));
-
-        var tower = viewer.Queue.TryRead().ShouldBeOfType<TowerSnapshotMessage>();
-        tower.Drivers.Single(row => row.DriverKey == "slot:2").Tier.ShouldBe(LiveDataTier.Self);
-        tower.Drivers.Where(row => row.DriverKey != "slot:2")
-            .ShouldAllBe(row => row.Tier == LiveDataTier.Observed);
+        room.LatestCarFramesFor("9999").ShouldBeEmpty();
     }
 
     [Fact]
@@ -240,8 +154,8 @@ public sealed class LiveRoomRegistryTests
         hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(driverCount: 3));
 
         var tower = viewer.Queue.TryRead().ShouldBeOfType<TowerSnapshotMessage>();
-        tower.Drivers.Single(row => row.DriverKey == "id:2").Tier.ShouldBe(LiveDataTier.Self);
-        tower.Drivers.Where(row => row.DriverKey != "id:2")
+        tower.Drivers.Single(row => row.DriverKey == "2").Tier.ShouldBe(LiveDataTier.Self);
+        tower.Drivers.Where(row => row.DriverKey != "2")
             .ShouldAllBe(row => row.Tier == LiveDataTier.Observed);
     }
 

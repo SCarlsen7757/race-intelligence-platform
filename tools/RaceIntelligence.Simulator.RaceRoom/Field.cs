@@ -5,7 +5,11 @@ namespace RaceIntelligence.Simulator.RaceRoom;
 
 /// <param name="Slot">Counted through all classes.</param>
 /// <param name="Number">Counted from 1 in its class.</param>
-internal sealed record FieldCar(int Slot, CarClass Class, int Number, CarModel Model);
+internal sealed record FieldCar(int Slot, CarClass Class, int Number, CarModel Model)
+{
+    /// <summary>The game drives it, unless somebody is chosen to record there.</summary>
+    public bool IsComputer => Slot % 10 == 9;
+}
 
 /// <summary>Which cars are in the race: class after class, and in a class each type in turn.</summary>
 internal static class Field
@@ -51,12 +55,12 @@ internal static class Field
     }
 
     /// <param name="text"><c>LMP2</c> for the first car of a class, <c>LMP2:3</c> for the third, or the name of a car.
-    /// Null is the car in the middle.</param>
+    /// Null is the car in the middle, or the one before it if the game drives that.</param>
     public static FieldCar? Find(IReadOnlyList<FieldCar> cars, string? text)
     {
         if (text is null)
         {
-            return cars[cars.Count / 2];
+            return cars[cars.Count / 2] is { IsComputer: true } middle ? cars[middle.Slot - 1] : cars[cars.Count / 2];
         }
 
         var (name, number) = text.Split(':', StringSplitOptions.TrimEntries) is [var before, var after] ? (before, after) : (text.Trim(), null);

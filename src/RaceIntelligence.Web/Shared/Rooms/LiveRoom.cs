@@ -216,11 +216,7 @@ public sealed class LiveRoom
     /// <param name="identity">The connection that it came from.</param>
     /// <param name="frame">The frame.</param>
     /// <param name="nowUtc">When it came.</param>
-    /// <param name="message">
-    /// The message to broadcast, or <see langword="null"/> when the simulator reports no identity for
-    /// the car it is driving. There is then no tower row to attach the telemetry to, and guessing one
-    /// would show a race engineer another driver's car.
-    /// </param>
+    /// <param name="message">The message to broadcast, or <see langword="null"/> if the frame is not for this room.</param>
     /// <returns>False if it is not for this room, see <see cref="PublisherOfLocked"/>.</returns>
     public bool ApplyCar(LivePublisherIdentity identity, LiveCarFrame frame, DateTimeOffset nowUtc, out CarFrameMessage? message)
     {
@@ -243,11 +239,7 @@ public sealed class LiveRoom
 
             _lastUpdatedAtUtc = nowUtc;
 
-            if (LocalDriverKeyFor(state, frame.SimDriverId) is { } driverKey)
-            {
-                message = ToMessage(driverKey, frame);
-            }
-
+            message = ToMessage(state.Session!.SimDriverId, frame);
             return true;
         }
     }
@@ -279,8 +271,8 @@ public sealed class LiveRoom
             return
             [
                 .. _publishers.Values
-                    .SelectMany(state => state.LatestCar.Values
-                        .Where(frame => LocalDriverKeyFor(state, frame.SimDriverId) == driverKey))
+                    .Where(state => state.Session?.SimDriverId == driverKey)
+                    .SelectMany(state => state.LatestCar.Values)
                     .DistinctBy(frame => frame.Rate)
                     .Select(frame => ToMessage(driverKey, frame)),
             ];
@@ -354,18 +346,14 @@ public sealed class LiveRoom
     private static SessionView ViewOf(LivePublisherState state, DateTimeOffset nowUtc)
     {
         var standings = state.Standings!;
-        var own = LocalDriverKeyFor(state, standings.LocalSimDriverId);
-        Dictionary<string, double?> cars = [];
-        foreach (var driver in standings.Drivers)
-        {
-            cars[KeyOf(driver)] = driver.TrackPositionFraction;
-        }
+        var own = state.Session?.SimDriverId;
+        var cars = standings.Drivers.ToDictionary(driver => driver.SimDriverId, driver => (double?)driver.TrackPositionFraction);
 
         var age = nowUtc - state.StandingsReceivedAtUtc;
         var isCurrent = age <= CurrentFor;
         return new SessionView
         {
-            Me = standings.Drivers.FirstOrDefault(driver => LiveTowerProjector.DriverKeyFor(driver) == own) is { } me ? KeyOf(me) : null,
+            Me = own is not null && cars.ContainsKey(own) ? own : null,
             Cars = cars,
             Iteration = state.Session?.SessionIteration,
             SecondsRemaining = standings.SecondsRemaining is not { } seconds || !double.IsFinite(seconds) ? null
@@ -374,11 +362,6 @@ public sealed class LiveRoom
                 : Math.Max(0, seconds - age.TotalSeconds),
             IsCurrent = isCurrent,
         };
-
-        // A slot alone could be another driver in another session.
-        static string KeyOf(DriverStanding driver) => string.IsNullOrEmpty(driver.SimDriverId)
-            ? $"{LiveTowerProjector.DriverKeyFor(driver)} {driver.DisplayName}"
-            : LiveTowerProjector.DriverKeyFor(driver);
     }
 
     /// <summary>Whether a driver key exists in this room and has a publisher supplying full-rate telemetry.</summary>
@@ -394,7 +377,7 @@ public sealed class LiveRoom
             }
 
             bool known = SelectSnapshotLocked() is { } standings
-                && standings.Drivers.Any(driver => LiveTowerProjector.DriverKeyFor(driver) == driverKey);
+                && standings.Drivers.Any(driver => driver.SimDriverId == driverKey);
 
             return known ? DriverFocusAvailability.ObservedOnly : DriverFocusAvailability.UnknownDriver;
         }
@@ -410,7 +393,7 @@ public sealed class LiveRoom
                     state.Identity.ClientId,
                     state.Identity.ClientName,
                     state.Session?.PlayerName,
-                    state.Session?.LocalSimDriverId,
+                    state.Session?.SimDriverId,
                     state.Identity.ConnectedAtUtc,
                     LiveCapabilityNames.From(state.Identity.Capabilities)))
                 .OrderBy(publisher => publisher.ConnectedAtUtc)
@@ -496,7 +479,7 @@ public sealed class LiveRoom
             // of the snapshot, and the snapshot names a driver who has not completed a lap yet.
             bool known = _lapHistory.Knows(driverKey)
                 || (SelectSnapshotLocked() is { } standings
-                    && standings.Drivers.Any(driver => LiveTowerProjector.DriverKeyFor(driver) == driverKey));
+                    && standings.Drivers.Any(driver => driver.SimDriverId == driverKey));
 
             if (!known)
             {
@@ -724,39 +707,13 @@ public sealed class LiveRoom
         HashSet<string> keys = [with(StringComparer.Ordinal)];
         foreach (var state in _publishers.Values)
         {
-            if (LocalDriverKeyFor(state, frameSimDriverId: null) is { } key)
+            if (state.Session is { } session)
             {
-                keys.Add(key);
+                keys.Add(session.SimDriverId);
             }
         }
 
         return keys;
-    }
-
-    /// <summary>
-    /// The tower row one publisher's rich telemetry belongs to, or <see langword="null"/> when
-    /// nothing that publisher reports identifies its car.
-    /// </summary>
-    /// <param name="state">The publisher, whose session announcement carries the local identity.</param>
-    /// <param name="frameSimDriverId">
-    /// The identity on the frame being attached, where there is one. Preferred over the announced
-    /// identity because a car frame is captured from the local car on every poll,
-    /// whereas the announcement is the considered answer to "who am I" made once at session start —
-    /// so a frame that names a driver is the more current of the two. Pass <see langword="null"/>
-    /// when asking about the publisher rather than about a particular frame.
-    /// </param>
-    /// <remarks>
-    /// The single place a publisher's local car becomes a driver key, so that the car frames and
-    /// the <see cref="LiveDataTier.Self"/> marking cannot disagree about which row a publisher owns.
-    /// </remarks>
-    private static string? LocalDriverKeyFor(LivePublisherState state, string? frameSimDriverId)
-    {
-        var session = state.Session;
-
-        return LiveTowerProjector.DriverKeyForLocalCar(
-            string.IsNullOrEmpty(frameSimDriverId) ? session?.LocalSimDriverId : frameSimDriverId,
-            session?.LocalSlotId,
-            session?.PlayerName);
     }
 
     private CarFrameMessage ToMessage(string driverKey, LiveCarFrame frame) =>

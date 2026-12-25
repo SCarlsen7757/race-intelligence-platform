@@ -59,7 +59,7 @@ public sealed class LiveObserverTests
     }
 
     [Fact]
-    public async Task A_frame_carries_the_sessions_driver_and_the_samples_own_time()
+    public async Task A_frame_carries_its_session_and_the_samples_own_time()
     {
         var ct = TestContext.Current.CancellationToken;
         var session = SessionInfoFactory.Create();
@@ -70,26 +70,8 @@ public sealed class LiveObserverTests
 
         var frame = _outbox.PublishedCarFrames[0];
         frame.RecordingId.ShouldBe(session.RecordingId);
-        frame.SimDriverId.ShouldBe(session.SimDriverId);
         frame.CapturedAtUtc.ShouldBe(sample.Timestamp);
         Encoding.UTF8.GetString(frame.Payload.Span).ShouldBe("""{"headingDegrees":90.5}""");
-    }
-
-    /// <summary>
-    /// Between sessions there is no driver to name, and using the previous session's would put one
-    /// driver's car on another driver's row.
-    /// </summary>
-    [Fact]
-    public async Task A_frame_after_the_session_ended_names_no_driver()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var session = SessionInfoFactory.Create();
-
-        await _observer.OnSessionStartedAsync(session, ct);
-        await _observer.OnSessionEndedAsync(session.RecordingId, Now, ct);
-        _observer.OnSample(FakeSample.Create(session.RecordingId), ct);
-
-        _outbox.PublishedCarFrames.ShouldAllBe(frame => frame.SimDriverId == null);
     }
 
     [Fact]

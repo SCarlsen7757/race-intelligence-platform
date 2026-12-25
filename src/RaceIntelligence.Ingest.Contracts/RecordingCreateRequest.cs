@@ -30,7 +30,7 @@ namespace RaceIntelligence.Ingest.Contracts;
 /// <param name="SimCarClassId">The sim's own internal identifier for the car's class, if known. See <paramref name="SimCarId"/>.</param>
 /// <param name="SimManufacturerId">The sim's own internal identifier for the car's manufacturer, if known. See <paramref name="SimCarId"/>.</param>
 /// <param name="Details">What this simulator reports about a session that others may not. The endpoint passes it to the simulator's storage without reading it.</param>
-/// <param name="SimDriverId">The sim's own stable identifier for the player, if known — a durable account id rather than a display name, so a session still resolves to the right driver after they rename themselves. Only unique within the sim that issued it, so consumers must scope it by <paramref name="GameVersion"/>'s game. See <paramref name="SimCarId"/> for the same convention applied to cars.</param>
+/// <param name="SimDriverId">The sim's own stable identifier for the player — a durable account id rather than a display name, so a session still resolves to the right driver after they rename themselves. Only unique within the sim that issued it, so consumers must scope it by <paramref name="GameVersion"/>'s game. See <paramref name="SimCarId"/> for the same convention applied to cars.</param>
 public sealed record RecordingCreateRequest(
     int SchemaVersion,
     Guid RecordingId,
@@ -47,7 +47,7 @@ public sealed record RecordingCreateRequest(
     string? CarClassName,
     string? ManufacturerName,
     JsonElement? Details,
+    string SimDriverId,
     string? SimCarId = null,
     string? SimCarClassId = null,
-    string? SimManufacturerId = null,
-    string? SimDriverId = null);
+    string? SimManufacturerId = null);

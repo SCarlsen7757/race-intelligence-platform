@@ -62,7 +62,7 @@ internal sealed class LapHistoryAccumulator
 
         foreach (var driver in standings.Drivers)
         {
-            string key = LiveTowerProjector.DriverKeyFor(driver);
+            string key = driver.SimDriverId;
 
             if (!_drivers.TryGetValue(key, out var history))
             {
@@ -180,6 +180,16 @@ internal sealed class LapHistoryAccumulator
                 _highestRecorded = completed;
                 _lapInProgressValid = driver.CurrentLapValid;
                 return false;
+            }
+
+            // The driver has begun again from zero. Those laps have the numbers of the ones before.
+            if (completed == 0 && _highestRecorded > 0)
+            {
+                _laps.Clear();
+                _truncated = false;
+                _highestRecorded = 0;
+                _lapInProgressValid = driver.CurrentLapValid;
+                return true;
             }
 
             if (completed <= _highestRecorded)

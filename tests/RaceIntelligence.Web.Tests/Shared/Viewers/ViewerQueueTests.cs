@@ -16,14 +16,14 @@ public sealed class ViewerQueueTests
         new("room", DateTimeOffset.UnixEpoch, 0, [.. Enumerable.Range(0, driverCount).Select(Row)]);
 
     private static TowerRow Row(int index) => new(
-        $"id:{index}", $"Driver {index}", null, null, null, index + 1, null, null, null, null,
+        $"{index}", $"Driver {index}", false, null, null, null, index + 1, null, null, null, null,
         null, null, null, null, null, [], [], [], null, null, null, -1, -1, null, -1, null, LiveDataTier.Observed);
 
     /// <summary>A car frame, told apart from others by the number in its payload.</summary>
-    private static CarFrameMessage Car(LiveRate rate, int number = 1, string driverKey = "id:1") => new(
+    private static CarFrameMessage Car(LiveRate rate, int number = 1, string driverKey = "1") => new(
         "room", driverKey, DateTimeOffset.UnixEpoch, rate, new[] { (byte)number });
 
-    private static CarFrameMessage Fast(int number = 1, string driverKey = "id:1") => Car(LiveRate.Fast, number, driverKey);
+    private static CarFrameMessage Fast(int number = 1, string driverKey = "1") => Car(LiveRate.Fast, number, driverKey);
 
     private static LapHistoryMessage History(string driverKey, int laps) => new(
         "room",
@@ -117,7 +117,7 @@ public sealed class ViewerQueueTests
         var queue = new ViewerQueue();
 
         queue.OfferCar(Fast());
-        queue.OfferLapHistory(History("id:1", laps: 1));
+        queue.OfferLapHistory(History("1", laps: 1));
         queue.OfferTower(Tower(driverCount: 1));
 
         queue.TryRead().ShouldBeOfType<TowerSnapshotMessage>();
@@ -134,9 +134,9 @@ public sealed class ViewerQueueTests
     {
         var queue = new ViewerQueue();
 
-        queue.OfferLapHistory(History("id:1", laps: 1));
-        queue.OfferLapHistory(History("id:1", laps: 2));
-        queue.OfferLapHistory(History("id:1", laps: 3));
+        queue.OfferLapHistory(History("1", laps: 1));
+        queue.OfferLapHistory(History("1", laps: 2));
+        queue.OfferLapHistory(History("1", laps: 3));
 
         queue.TryRead().ShouldBeOfType<LapHistoryMessage>().Laps.Count.ShouldBe(3);
         queue.TryRead().ShouldBeNull();
@@ -151,8 +151,8 @@ public sealed class ViewerQueueTests
     {
         var queue = new ViewerQueue();
 
-        queue.OfferLapHistory(History("id:1", laps: 1));
-        queue.OfferLapHistory(History("id:2", laps: 1));
+        queue.OfferLapHistory(History("1", laps: 1));
+        queue.OfferLapHistory(History("2", laps: 1));
 
         var delivered = new[]
         {
@@ -160,7 +160,7 @@ public sealed class ViewerQueueTests
             queue.TryRead().ShouldBeOfType<LapHistoryMessage>().DriverKey,
         };
 
-        delivered.ShouldBe(["id:1", "id:2"], ignoreOrder: true);
+        delivered.ShouldBe(["1", "2"], ignoreOrder: true);
         queue.TryRead().ShouldBeNull();
     }
 
@@ -169,11 +169,11 @@ public sealed class ViewerQueueTests
     {
         var queue = new ViewerQueue();
 
-        queue.OfferLapHistory(History("id:1", laps: 1));
-        queue.OfferLapHistory(History("id:2", laps: 1));
-        queue.ClearLapHistory("id:1");
+        queue.OfferLapHistory(History("1", laps: 1));
+        queue.OfferLapHistory(History("2", laps: 1));
+        queue.ClearLapHistory("1");
 
-        queue.TryRead().ShouldBeOfType<LapHistoryMessage>().DriverKey.ShouldBe("id:2");
+        queue.TryRead().ShouldBeOfType<LapHistoryMessage>().DriverKey.ShouldBe("2");
         queue.TryRead().ShouldBeNull();
     }
 
@@ -232,8 +232,8 @@ public sealed class ViewerQueueTests
     {
         var queue = new ViewerQueue();
 
-        queue.OfferCar(Fast(driverKey: "id:1"));
-        queue.OfferCar(Fast(driverKey: "id:2"));
+        queue.OfferCar(Fast(driverKey: "1"));
+        queue.OfferCar(Fast(driverKey: "2"));
 
         var delivered = new[]
         {
@@ -241,7 +241,7 @@ public sealed class ViewerQueueTests
             queue.TryRead().ShouldBeOfType<CarFrameMessage>().DriverKey,
         };
 
-        delivered.ShouldBe(["id:1", "id:2"], ignoreOrder: true);
+        delivered.ShouldBe(["1", "2"], ignoreOrder: true);
         queue.TryRead().ShouldBeNull();
         queue.DroppedFrames.Fast.ShouldBe(0);
     }
@@ -261,14 +261,14 @@ public sealed class ViewerQueueTests
         // ratio a viewer comparing two cars actually runs at.
         for (int lap = 0; lap < 40; lap++)
         {
-            queue.OfferCar(Fast(driverKey: "id:1"));
-            queue.OfferCar(Fast(driverKey: "id:2"));
+            queue.OfferCar(Fast(driverKey: "1"));
+            queue.OfferCar(Fast(driverKey: "2"));
 
             delivered.Add(queue.TryRead().ShouldBeOfType<CarFrameMessage>().DriverKey);
         }
 
-        delivered.Count(key => key == "id:1").ShouldBeGreaterThan(15);
-        delivered.Count(key => key == "id:2").ShouldBeGreaterThan(15);
+        delivered.Count(key => key == "1").ShouldBeGreaterThan(15);
+        delivered.Count(key => key == "2").ShouldBeGreaterThan(15);
     }
 
     /// <summary>
@@ -280,15 +280,15 @@ public sealed class ViewerQueueTests
     {
         var queue = new ViewerQueue();
 
-        queue.OfferCar(Fast(driverKey: "id:1"));
-        queue.OfferCar(Car(LiveRate.Slow, driverKey: "id:1"));
-        queue.OfferCar(Fast(driverKey: "id:2"));
-        queue.OfferCar(Car(LiveRate.Slow, driverKey: "id:2"));
+        queue.OfferCar(Fast(driverKey: "1"));
+        queue.OfferCar(Car(LiveRate.Slow, driverKey: "1"));
+        queue.OfferCar(Fast(driverKey: "2"));
+        queue.OfferCar(Car(LiveRate.Slow, driverKey: "2"));
 
-        queue.ClearFocus("id:1");
+        queue.ClearFocus("1");
 
-        queue.TryRead().ShouldBeOfType<CarFrameMessage>().DriverKey.ShouldBe("id:2");
-        queue.TryRead().ShouldBeOfType<CarFrameMessage>().DriverKey.ShouldBe("id:2");
+        queue.TryRead().ShouldBeOfType<CarFrameMessage>().DriverKey.ShouldBe("2");
+        queue.TryRead().ShouldBeOfType<CarFrameMessage>().DriverKey.ShouldBe("2");
         queue.TryRead().ShouldBeNull();
     }
 

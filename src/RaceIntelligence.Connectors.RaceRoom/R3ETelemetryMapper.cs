@@ -468,7 +468,8 @@ internal static class R3ETelemetryMapper
         value < 0 ? null : value == EndlessDrsActivations;
 
     /// <summary>Builds the canonical session record for a session that just started.</summary>
-    public static SessionInfo ToSessionInfo(in R3ESharedRaw raw, Guid recordingId, GameVersionIdentity gameVersion, SimCapabilities capabilities, DateTimeOffset startedAtUtc)
+    /// <param name="simDriverId">Who is driving. See <see cref="R3EDriverRoster.OwnIdOf"/>.</param>
+    public static SessionInfo ToSessionInfo(in R3ESharedRaw raw, Guid recordingId, string simDriverId, GameVersionIdentity gameVersion, SimCapabilities capabilities, DateTimeOffset startedAtUtc)
     {
         return new SessionInfo
         {
@@ -489,19 +490,8 @@ internal static class R3ETelemetryMapper
             SessionIteration = NullIfNegative(raw.SessionIteration),
             StartedAtUtc = startedAtUtc,
             PlayerName = NullIfEmpty(DecodeUtf8Name(raw.PlayerName)),
-            // The stable account id behind that display name. VehicleInfo.UserId is the driver
-            // entry for the player's own slot and is preferred; Player.UserId is the fallback for
-            // snapshots where only the player block carries it. Both are tested with > 0, NOT
-            // >= 0: RaceRoom reports 0 or -1 when the session is offline/unauthenticated, and 0 is
-            // not a real account id — passing it through as "0" would silently merge every offline
-            // session of every driver into a single identity. That is why NullIfNegative, which
-            // deliberately lets 0 through for genuine numeric fields, is not used here.
-            SimDriverId = (NullIfNotPositive(raw.VehicleInfo.UserId) ?? NullIfNotPositive(raw.Player.UserId))?.ToString(),
-            // NullIfNegative, not NullIfNotPositive: slot 0 is a real slot — the first car in the
-            // field — whereas user id 0 is RaceRoom's "no account" filler. Only -1 means N/A here.
-            // This is what identifies the local car offline, where the ids above are always null.
-            SimSlotId = NullIfNegative(raw.VehicleInfo.SlotId),
-            // Likewise, RaceRoom's shared memory exposes only numeric car/class/manufacturer ids
+            SimDriverId = simDriverId,
+            // RaceRoom's shared memory exposes only numeric car/class/manufacturer ids
             // (VehicleInfo.ClassId/ModelId/ManufacturerId) — never human-readable names, and there
             // is no in-memory lookup table. These stay null; the raw ids are carried below instead.
             CarName = null,
@@ -595,6 +585,9 @@ internal static class R3ETelemetryMapper
     /// pedal inputs, tyre state, fuel or damage for anyone. Those exist only in the root of the
     /// block, describing the car this machine is running — see <see cref="DriverStanding"/>.
     /// </remarks>
+    /// <param name="driver">The entry.</param>
+    /// <param name="identity">Who drives it, which the entry alone does not always say.</param>
+    /// <param name="convention">See <see cref="ToSessionStandings"/>.</param>
     /// <param name="pitLaneState">
     /// The car's graded pit-lane stage, which this function cannot work out on its own: the driver
     /// array carries a bare in-pit-lane flag, and telling entering from exiting needs the memory
@@ -603,6 +596,7 @@ internal static class R3ETelemetryMapper
     /// </param>
     internal static DriverStanding ToDriverStanding(
         in R3EDriverData driver,
+        R3EDriverIdentity identity,
         R3ESectorTimeConvention convention,
         PitLaneState? pitLaneState = null)
     {
@@ -613,12 +607,8 @@ internal static class R3ETelemetryMapper
 
         return new DriverStanding
         {
-            // Same > 0 test, and the same reason, as SessionInfo.SimDriverId above: RaceRoom
-            // reports 0 or -1 for an offline/unauthenticated slot, and treating "0" as an identity
-            // would merge every such driver into one person when views from several machines are
-            // matched up.
-            SimDriverId = NullIfNotPositive(driver.DriverInfo.UserId)?.ToString(),
-            SlotId = NullIfNegative(driver.DriverInfo.SlotId),
+            SimDriverId = identity.SimDriverId,
+            IsComputer = identity.IsComputer,
             DisplayName = DecodeUtf8Name(driver.DriverInfo.Name),
             CarNumber = NullIfNegative(driver.DriverInfo.CarNumber),
             SimCarId = NullIfNegative(driver.DriverInfo.ModelId)?.ToString(),
@@ -683,6 +673,7 @@ internal static class R3ETelemetryMapper
     /// <see cref="R3ESectorTimeConventionDetector"/>. Applies to every car, since one game publishes
     /// one convention.
     /// </param>
+    /// <param name="roster">Decides who drives each car. A car of which that is not known is left out.</param>
     /// <param name="pitLane">
     /// Carries what earlier frames showed about each car's pit lane visit, which is what separates a
     /// car entering from one leaving. Optional: without it every car in the lane is reported as
@@ -694,9 +685,11 @@ internal static class R3ETelemetryMapper
         Guid recordingId,
         DateTimeOffset capturedAtUtc,
         R3ESectorTimeConvention convention,
+        R3EDriverRoster roster,
         R3EPitLaneTracker? pitLane = null)
     {
-        var standings = new DriverStanding[drivers.Length];
+        var identities = roster.Decide(drivers, in raw, capturedAtUtc);
+        var standings = new List<DriverStanding>(drivers.Length);
         for (int i = 0; i < drivers.Length; i++)
         {
             ref readonly var driver = ref drivers[i];
@@ -711,13 +704,16 @@ internal static class R3ETelemetryMapper
 
                 // The local car needs no inferring — RaceRoom publishes its stage outright, and a
                 // reported "requested stop" is a rung the driver array cannot express at all.
-                if (R3EPitLaneTracker.IsLocalCar(in driver, in raw))
+                if (identities[i] is { IsOwn: true })
                 {
                     pitLaneState = R3EPitLaneTracker.FromLocalPitState(raw.PitState, pitLaneState.Value);
                 }
             }
 
-            standings[i] = ToDriverStanding(in driver, convention, pitLaneState);
+            if (identities[i] is { } identity)
+            {
+                standings.Add(ToDriverStanding(in driver, identity, convention, pitLaneState));
+            }
         }
 
         return new SessionStandings
@@ -725,9 +721,6 @@ internal static class R3ETelemetryMapper
             RecordingId = recordingId,
             CapturedAtUtc = capturedAtUtc,
             SimulationTime = raw.Player.GameSimulationTime,
-            // Derived exactly like SessionInfo.SimDriverId so the local car matches its own row in
-            // Drivers by the same key every other machine will use for it.
-            LocalSimDriverId = (NullIfNotPositive(raw.VehicleInfo.UserId) ?? NullIfNotPositive(raw.Player.UserId))?.ToString(),
             Drivers = standings,
             PitWindow = ToPitWindow(in raw),
             RaceLength = ToRaceLength(in raw),

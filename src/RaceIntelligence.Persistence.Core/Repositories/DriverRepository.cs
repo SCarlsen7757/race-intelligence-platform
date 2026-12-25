@@ -6,7 +6,12 @@ namespace RaceIntelligence.Persistence.Core.Repositories;
 /// <param name="SimDriverId">See <see cref="Driver.SimDriverId"/>.</param>
 /// <param name="Name">What the driver was called.</param>
 /// <param name="At">When.</param>
-public sealed record SeenDriver(string SimDriverId, string Name, DateTimeOffset At);
+/// <param name="IsComputer">See <see cref="Driver.IsComputer"/>.</param>
+public sealed record SeenDriver(string SimDriverId, string Name, DateTimeOffset At, bool IsComputer = false);
+
+/// <param name="Name">The newest. Null if the simulator never gave one.</param>
+/// <param name="IsComputer">See <see cref="Driver.IsComputer"/>.</param>
+public sealed record KnownDriver(string? Name, bool IsComputer);
 
 /// <summary>Knows drivers by the simulator's id, and notes the names that they have had.</summary>
 /// <remarks>
@@ -29,10 +34,12 @@ public sealed class DriverRepository(TelemetryDbContext db)
         if (known.Count < simIds.Length)
         {
             var added = simIds.Where(id => !known.ContainsKey(id)).ToArray();
+            var computers = seen.Where(driver => driver.IsComputer).Select(driver => driver.SimDriverId).ToHashSet();
             await db.Database.ExecuteSqlAsync($"""
-                INSERT INTO drivers (id, sim_driver_id, created_at)
-                SELECT id, sim_driver_id, {DateTimeOffset.UtcNow}
-                FROM unnest({added.Select(_ => Guid.CreateVersion7()).ToArray()}, {added}) WITH ORDINALITY AS added (id, sim_driver_id, place)
+                INSERT INTO drivers (id, sim_driver_id, is_computer, created_at)
+                SELECT id, sim_driver_id, is_computer, {DateTimeOffset.UtcNow}
+                FROM unnest({added.Select(_ => Guid.CreateVersion7()).ToArray()}, {added}, {added.Select(computers.Contains).ToArray()})
+                    WITH ORDINALITY AS added (id, sim_driver_id, is_computer, place)
                 ORDER BY place
                 ON CONFLICT (sim_driver_id) DO NOTHING
                 """, ct).ConfigureAwait(false);
@@ -81,14 +88,18 @@ public sealed class DriverRepository(TelemetryDbContext db)
             .ToDictionary(drivers => drivers.Key, drivers => drivers.Single());
     }
 
-    /// <summary>The newest name of each.</summary>
-    public async Task<IReadOnlyDictionary<Guid, string>> NamesOfAsync(IReadOnlyCollection<Guid> driverIds, CancellationToken ct = default) => driverIds.Count == 0
-        ? new Dictionary<Guid, string>()
-        : (await db.DriverNames.AsNoTracking().Where(name => driverIds.Contains(name.DriverId)).ToListAsync(ct).ConfigureAwait(false))
-            .GroupBy(name => name.DriverId)
+    /// <summary>What is known of each.</summary>
+    public async Task<IReadOnlyDictionary<Guid, KnownDriver>> DescribeAsync(IReadOnlyCollection<Guid> driverIds, CancellationToken ct = default) => driverIds.Count == 0
+        ? new Dictionary<Guid, KnownDriver>()
+        : (await db.Drivers.AsNoTracking()
+            .Where(driver => driverIds.Contains(driver.Id))
+            .Select(driver => new { driver.Id, driver.IsComputer, Names = db.DriverNames.Where(name => name.DriverId == driver.Id).ToList() })
+            .ToListAsync(ct).ConfigureAwait(false))
             .ToDictionary(
-                names => names.Key,
-                names => names.OrderByDescending(name => name.LastSeenAt).ThenByDescending(name => name.FirstSeenAt).ThenBy(name => name.Name, StringComparer.Ordinal).First().Name);
+                driver => driver.Id,
+                driver => new KnownDriver(
+                    driver.Names.OrderByDescending(name => name.LastSeenAt).ThenByDescending(name => name.FirstSeenAt).ThenBy(name => name.Name, StringComparer.Ordinal).FirstOrDefault()?.Name,
+                    driver.IsComputer));
 
     private Task<Dictionary<string, Guid>> FindAsync(string[] simIds, CancellationToken ct) => db.Drivers.AsNoTracking()
         .Where(driver => simIds.Contains(driver.SimDriverId))

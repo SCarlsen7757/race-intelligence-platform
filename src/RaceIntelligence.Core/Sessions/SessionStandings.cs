@@ -23,17 +23,9 @@ public sealed record SessionStandings
     public double? SimulationTime { get; init; }
 
     /// <summary>
-    /// The <see cref="DriverStanding.SimDriverId"/> of the car this connector is collecting
-    /// locally, when it can be identified.
+    /// Every car in the session, in the simulator's own order. The one with the <see cref="SessionInfo.SimDriverId"/> of
+    /// the session is that of the player at this computer.
     /// </summary>
-    /// <remarks>
-    /// Marks which row in <see cref="Drivers"/> the reporting machine has rich telemetry for. When
-    /// snapshots from several machines are merged, this is what says whose view is authoritative
-    /// for a given car.
-    /// </remarks>
-    public string? LocalSimDriverId { get; init; }
-
-    /// <summary>Every car in the session, in the simulator's own order.</summary>
     public required IReadOnlyList<DriverStanding> Drivers { get; init; }
 
     /// <summary>

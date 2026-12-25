@@ -116,7 +116,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
                 SessionIteration = 1,
                 StartedAtUtc = Noon.AddSeconds(view.From + view.Ahead),
                 PlayerName = view.Names.GetValueOrDefault(view.Driver, view.Driver),
-                SimDriverId = view.Ids.GetValueOrDefault(view.Driver),
+                SimDriverId = view.Ids.GetValueOrDefault(view.Driver)!,
             },
             schemaVersion: 1, new RecordingUploader(Guid.CreateVersion7(), DriverMismatch: false), TestContext.Current.CancellationToken);
         created.Value.ShouldBeOfType<RecordingCreated>();
@@ -263,6 +263,55 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
         }
 
         stored[1].ShouldBe(stored[0]);
+    }
+
+    /// <summary>The order of the cars is not the same for everybody, so it must not say who is who.</summary>
+    [Fact]
+    public async Task Computer_drivers_with_one_name_are_told_apart_by_everybody_in_a_race()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = fixture.CreateContext();
+        var track = SampleFactory.Unique("track");
+        var ids = Drivers.ToDictionary(name => name, name => SampleFactory.Unique(name));
+        string[] twins = [SampleFactory.Unique("ai:Twin"), SampleFactory.Unique("ai:Twin")];
+        View[] views =
+        [
+            await StartAsync(db, track, new View("Anna", default) { Ids = ids }),
+            await StartAsync(db, track, new View("Bo", default, Ahead: 4, Phase: 0.2) { Ids = ids }),
+            await StartAsync(db, track, new View("Carl", default, Ahead: -2, Phase: 0.4) { Ids = ids }),
+        ];
+
+        foreach (var (view, index) in views.Select((view, index) => (view, index)))
+        {
+            await SendAsync(view, view.Batches().Select(batch => batch with
+            {
+                Entries =
+                [
+                    .. batch.Entries.Select(entry => entry with { IsComputer = entry.DisplayName == "Computer" }),
+                    .. (index % 2 == 0 ? twins : twins.Reverse()).Select((id, number) => batch.Entries[0] with
+                    {
+                        EntryNumber = 10 + number, DisplayName = "Twin", SimDriverId = id, IsComputer = true, GridPosition = null, CompletedLaps = 0,
+                    }),
+                ],
+            }));
+        }
+
+        var cars = await new TimingRepository(db).ListCarsAsync(views[0].Id, ct);
+        cars.Select(car => (car.Entry.DisplayName, car.Entry.IsComputer, car.RecordingIds.Count)).Order()
+            .ShouldBe([("Anna", false, 1), ("Bo", false, 1), ("Carl", false, 1), ("Computer", true, 0), ("Twin", true, 0), ("Twin", true, 0)]);
+        cars.Select(car => car.Entry.DriverId).ShouldBeUnique();
+        var meant = await db.RecordingEntries.Where(entry => entry.SessionId == views[0].Id)
+            .Join(db.SessionEntries.Where(entry => EF.Property<Guid>(entry, TimingRepository.SessionId) == views[0].Id),
+                recorded => recorded.EntryNumber, entry => entry.EntryNumber, (recorded, entry) => new { recorded.RecordingId, recorded.RecordedNumber, entry.DriverId })
+            .Join(db.Drivers, entry => entry.DriverId, driver => driver.Id, (entry, driver) => new { entry.RecordingId, entry.RecordedNumber, driver.SimDriverId })
+            .ToListAsync(ct);
+        meant.Count.ShouldBe(18);
+        foreach (var (view, index) in views.Select((view, index) => (view, index)))
+        {
+            meant.Where(entry => entry.RecordingId == view.Id && entry.RecordedNumber >= 10).OrderBy(entry => entry.RecordedNumber).Select(entry => entry.SimDriverId)
+                .ShouldBe(index % 2 == 0 ? twins : twins.Reverse());
+        }
     }
 
     /// <summary>The page shows the new name by then, but the race was driven with the old one, and Bo's game gives no id.</summary>

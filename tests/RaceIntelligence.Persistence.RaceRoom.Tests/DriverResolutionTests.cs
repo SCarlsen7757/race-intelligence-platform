@@ -157,6 +157,25 @@ public sealed class DriverResolutionTests(PostgresFixture fixture)
         (await ReadAsync(recording)).Recorder.ShouldBe("Dan");
     }
 
+    [Fact]
+    public async Task A_computer_driver_is_the_same_one_in_every_race()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        var (me, computer) = (SampleFactory.Unique("me"), SampleFactory.Unique("ai:Computer"));
+        List<Guid?> drivers = [];
+        foreach (var at in new[] { Noon, Noon.AddDays(1) })
+        {
+            var recording = await RecordAsync(at, "Me", me);
+            await TimeAsync(recording, at, ("Me", me), ("Computer", computer));
+            drivers.Add((await ReadAsync(recording)).Ids[1]);
+        }
+
+        drivers[0].ShouldNotBeNull().ShouldBe(drivers[1]!.Value);
+        await using var db = fixture.CreateContext();
+        (await db.Drivers.Where(driver => driver.SimDriverId == me || driver.SimDriverId == computer).OrderBy(driver => driver.CreatedAt)
+            .Select(driver => driver.IsComputer).ToListAsync(TestContext.Current.CancellationToken)).ShouldBe([false, true]);
+    }
+
     /// <summary>Two collectors in one lobby begin at the same moment, and see everybody in another order.</summary>
     [Fact]
     public async Task Uploads_at_the_same_time_give_each_driver_once_and_do_not_get_stuck()
@@ -199,7 +218,7 @@ public sealed class DriverResolutionTests(PostgresFixture fixture)
                 SessionType = SessionType.Race,
                 StartedAtUtc = at,
                 PlayerName = name,
-                SimDriverId = simDriverId,
+                SimDriverId = simDriverId!,
             },
             schemaVersion: 1, new RecordingUploader(uploader ?? Guid.CreateVersion7(), DriverMismatch: false), TestContext.Current.CancellationToken);
         created.Value.ShouldBeOfType<RecordingCreated>();
@@ -216,7 +235,7 @@ public sealed class DriverResolutionTests(PostgresFixture fixture)
             new TimingBatch(
                 [.. field.Select((driver, car) => new SessionEntry
                 {
-                    EntryNumber = car, DisplayName = driver.Name, SimDriverId = driver.SimDriverId, FirstSeenAtUtc = at, LastSeenAtUtc = at.AddMinutes(1),
+                    EntryNumber = car, DisplayName = driver.Name, SimDriverId = driver.SimDriverId, IsComputer = driver.Name == "Computer", FirstSeenAtUtc = at, LastSeenAtUtc = at.AddMinutes(1),
                     // Only the server knows this one.
                     DriverId = Guid.CreateVersion7(),
                 })],

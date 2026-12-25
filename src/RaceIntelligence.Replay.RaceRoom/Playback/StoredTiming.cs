@@ -58,7 +58,8 @@ internal static class StoredTiming
             Drivers =
             [
                 .. before.Cars
-                    .Where(car => cars.ContainsKey(car.EntryNumber))
+                    // One that was stored without a driver is left out, as a live race has none.
+                    .Where(car => cars.TryGetValue(car.EntryNumber, out var history) && history.Entry.DriverId is not null)
                     .Select(car => Standing(cars[car.EntryNumber], car, later?.GetValueOrDefault(car.EntryNumber), share, gap)),
             ],
         };
@@ -85,8 +86,8 @@ internal static class StoredTiming
         var entry = car.Entry;
         return new DriverStanding
         {
-            // An entry has one number for the whole session, as a car has one slot in the game.
-            SlotId = entry.EntryNumber,
+            SimDriverId = RecordedSession.IdOf(entry.DriverId!.Value),
+            IsComputer = entry.IsComputer,
             DisplayName = entry.DisplayName,
             CarNumber = entry.CarNumber,
             SimCarId = entry.SimCarId,

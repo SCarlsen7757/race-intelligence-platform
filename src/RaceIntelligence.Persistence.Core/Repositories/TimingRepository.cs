@@ -116,7 +116,7 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
                     .Where(entry => !string.IsNullOrWhiteSpace(entry.SimDriverId)
                         && !(numbers.TryGetValue(entry.EntryNumber, out var number) && stored[number].DriverId is not null
                             && stored[number].DisplayName == entry.DisplayName))
-                    .Select(entry => new SeenDriver(entry.SimDriverId!, entry.DisplayName, entry.LastSeenAtUtc ?? recording.StartedAt)),
+                    .Select(entry => new SeenDriver(entry.SimDriverId!, entry.DisplayName, entry.LastSeenAtUtc ?? recording.StartedAt, entry.IsComputer)),
             ],
             ct).ConfigureAwait(false);
         return [.. entries.Select(entry => entry with
@@ -416,11 +416,11 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
             cars = [.. cars.Select(car => offline.TryGetValue((sessionId, car.Entry.EntryNumber), out var driverId) ? car with { Entry = car.Entry with { DriverId = driverId } } : car)];
         }
 
-        var names = await _drivers.NamesOfAsync([.. cars.Select(car => car.Entry.DriverId).OfType<Guid>().Distinct()], ct).ConfigureAwait(false);
+        var drivers = await _drivers.DescribeAsync([.. cars.Select(car => car.Entry.DriverId).OfType<Guid>().Distinct()], ct).ConfigureAwait(false);
         return
         [
-            .. cars.Select(car => car.Entry.DriverId is { } driverId && names.TryGetValue(driverId, out var name)
-                ? car with { Entry = car.Entry with { DisplayName = name } }
+            .. cars.Select(car => car.Entry.DriverId is { } driverId && drivers.TryGetValue(driverId, out var driver)
+                ? car with { Entry = car.Entry with { DisplayName = driver.Name ?? car.Entry.DisplayName, IsComputer = driver.IsComputer } }
                 : car),
         ];
     }

@@ -8,6 +8,7 @@ import { RaceTracker } from './RaceTracker';
 const row = (driverKey: string, more: Partial<TowerRow> = {}): TowerRow => ({
   driverKey,
   displayName: driverKey,
+  isComputer: false,
   completedLaps: 0,
   position: 1,
   currentSectorMs: [],

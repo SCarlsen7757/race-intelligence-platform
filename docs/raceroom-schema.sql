@@ -532,6 +532,8 @@ DELETE FROM drivers WHERE sim_driver_id IS NULL;
 
 ALTER TABLE drivers ALTER COLUMN sim_driver_id SET NOT NULL;
 
+ALTER TABLE drivers ADD is_computer boolean NOT NULL DEFAULT FALSE;
+
 CREATE INDEX "IX_session_entries_driver_id" ON session_entries (driver_id);
 
 ALTER TABLE session_entries ADD CONSTRAINT "FK_session_entries_drivers_driver_id" FOREIGN KEY (driver_id) REFERENCES drivers (id) ON DELETE RESTRICT;

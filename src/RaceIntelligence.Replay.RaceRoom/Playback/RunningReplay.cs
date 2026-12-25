@@ -2,7 +2,7 @@ namespace RaceIntelligence.Replay.RaceRoom.Playback;
 
 /// <summary>One replay, as those who watch it see it.</summary>
 internal sealed class RunningReplay(
-    Guid sessionId, int recordings, Playhead playhead, DateTimeOffset first, DateTimeOffset last, TimeProvider clock)
+    Guid sessionId, int recordings, IReadOnlyList<ReplayDriver> drivers, Playhead playhead, DateTimeOffset first, DateTimeOffset last, TimeProvider clock)
 {
     private long _lastWatched = clock.GetUtcNow().UtcTicks;
     private volatile ReplayState _outcome;
@@ -35,7 +35,8 @@ internal sealed class RunningReplay(
         IsPlaying && Playhead.Paused ? ReplayState.Paused : _outcome,
         Playhead.Speed,
         Math.Round((Playhead.Position - first).TotalSeconds, 1),
-        Math.Round((last - first).TotalSeconds, 1));
+        Math.Round((last - first).TotalSeconds, 1),
+        drivers);
 }
 
 internal enum ReplayState
@@ -52,5 +53,16 @@ internal enum ReplayState
 /// <param name="Speed">1, 2 or 4 times as fast as it was driven.</param>
 /// <param name="PositionSeconds">Since the beginning of the session.</param>
 /// <param name="DurationSeconds">The whole session.</param>
+/// <param name="Drivers">Which car of the stored session is which driver in the live view.</param>
 internal sealed record ReplayStatus(
-    Guid ReplayId, Guid SessionId, ReplayState State, int Speed, double PositionSeconds, double DurationSeconds);
+    Guid ReplayId,
+    Guid SessionId,
+    ReplayState State,
+    int Speed,
+    double PositionSeconds,
+    double DurationSeconds,
+    IReadOnlyList<ReplayDriver> Drivers);
+
+/// <param name="EntryNumber">The car in the stored session.</param>
+/// <param name="DriverKey">Who that is in the live view.</param>
+internal sealed record ReplayDriver(int EntryNumber, string DriverKey);

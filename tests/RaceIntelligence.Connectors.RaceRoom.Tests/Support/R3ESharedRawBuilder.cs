@@ -30,6 +30,9 @@ internal sealed class R3ESharedRawBuilder
         raw.AllDriversOffset = R3EVersionGate.ExpectedAllDriversOffset;
         raw.DriverDataSize = R3EVersionGate.ExpectedDriverDataSize;
 
+        // Everybody who plays has an account, and without its id no session starts.
+        raw.Player.UserId = 4242;
+
         raw.GameInMenus = 1;
         raw.GamePaused = 0;
         raw.GameInReplay = 0;

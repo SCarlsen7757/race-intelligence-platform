@@ -122,6 +122,7 @@ public sealed class LiveViewJsonTests
     private static TowerRow EmptyRow() => new(
         DriverKey: "kimi",
         DisplayName: "Kimi",
+        IsComputer: false,
         CarNumber: null,
         SimCarId: null,
         SimCarClassId: null,

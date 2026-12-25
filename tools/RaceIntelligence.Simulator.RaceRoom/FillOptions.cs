@@ -33,6 +33,9 @@ internal sealed record FillOptions : SimulationOptions
         }
     }
 
+    /// <summary>Whoever sends their telemetry is a player.</summary>
+    public override IReadOnlySet<int> Computers => base.Computers.Except(Slots).ToHashSet();
+
     /// <summary>One of those who send their telemetry has another name in the first half of them.</summary>
     public override SimulationOptions Number(int number) =>
         base.Number(number) with { EarlierNameOf = number < Weekends / 2 ? Slots[^1] : null };

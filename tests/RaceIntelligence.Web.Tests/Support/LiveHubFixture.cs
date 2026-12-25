@@ -88,7 +88,6 @@ public sealed class LiveHubFixture
         int sessionType = 3,
         int sessionIteration = 1,
         string? localSimDriverId = null,
-        int? localSlotId = null,
         string? playerName = "Mark",
         LiveRoom? sharedWith = null)
     {
@@ -97,8 +96,8 @@ public sealed class LiveHubFixture
             layout: layout,
             sessionType: sessionType,
             sessionIteration: sessionIteration,
-            localSimDriverId: localSimDriverId,
-            localSlotId: localSlotId,
+            // Nobody in the timing, unless it is said who.
+            simDriverId: localSimDriverId ?? $"driver-of-{identity.ClientId:N}",
             playerName: playerName);
         if (sharedWith is null)
         {
@@ -142,8 +141,7 @@ public static class LiveDtoFactory
         string layout = "Grand Prix",
         int sessionType = 3,
         int? sessionIteration = 1,
-        string? localSimDriverId = null,
-        int? localSlotId = null,
+        string simDriverId = "publisher",
         string? playerName = "Mark",
         string gameKey = "raceroom") =>
         new(
@@ -156,34 +154,21 @@ public static class LiveDtoFactory
             sessionIteration,
             DateTimeOffset.Parse("2026-08-16T12:00:00Z", null),
             playerName,
-            localSimDriverId,
-            localSlotId);
+            simDriverId);
 
     /// <summary>A standings frame whose drivers are numbered 1..<paramref name="driverCount"/>.</summary>
-    /// <param name="useSlotIdsInsteadOfDriverIds">
-    /// Builds the roster the way an offline session arrives — every car identified by slot alone,
-    /// because the simulator issues no account ids outside an authenticated online session. The
-    /// rows then key on <c>slot:</c> rather than <c>id:</c>, which is what the local car has to
-    /// match to get a focus stream.
-    /// </param>
     public static LiveStandingsFrame StandingsFrame(
         Guid? recordingId = null,
         int driverCount = 3,
-        string? localSimDriverId = null,
-        DateTimeOffset? capturedAtUtc = null,
-        bool useSlotIdsInsteadOfDriverIds = false) =>
+        DateTimeOffset? capturedAtUtc = null) =>
         new(
             recordingId ?? RecordingId,
             capturedAtUtc ?? DateTimeOffset.Parse("2026-08-16T12:00:00Z", null),
             SimulationTime: 42.0,
-            localSimDriverId,
-            [.. Enumerable.Range(1, driverCount).Select(i => useSlotIdsInsteadOfDriverIds
-                ? Driver(slotId: i, displayName: $"Driver {i}", position: i)
-                : Driver(simDriverId: i.ToString(), position: i))]);
+            [.. Enumerable.Range(1, driverCount).Select(i => Driver(simDriverId: i.ToString(), position: i))]);
 
     public static LiveDriverDto Driver(
-        string? simDriverId = null,
-        int? slotId = null,
+        string simDriverId = "1",
         string displayName = "Driver",
         int? position = null,
         int? completedLaps = null,
@@ -192,7 +177,6 @@ public static class LiveDtoFactory
         bool? currentLapValid = null) => new()
         {
             SimDriverId = simDriverId,
-            SlotId = slotId,
             DisplayName = displayName,
             Position = position,
             CompletedLaps = completedLaps,
@@ -210,7 +194,6 @@ public static class LiveDtoFactory
             recordingId,
             DateTimeOffset.Parse("2026-08-16T12:00:00Z", null),
             SimulationTime: 42.0,
-            LocalSimDriverId: null,
             drivers);
 
     /// <summary>A standings frame whose only interesting content is the session's pit window.</summary>
@@ -229,26 +212,22 @@ public static class LiveDtoFactory
     /// A car frame from a simulator the hub has never heard of, which is how it sees all of them.
     /// </summary>
     public static LiveCarFrame CarFrame(
-        string? simDriverId = null,
         LiveRate rate = LiveRate.Fast,
         string payload = """{"headingDegrees":90.5}""") =>
         new(
             RecordingId,
-            simDriverId,
             DateTimeOffset.Parse("2026-08-16T12:00:00Z", null),
             rate,
             Encoding.UTF8.GetBytes(payload));
 
     /// <summary>A canonical standing, for tests of the projection rather than of the wire.</summary>
     public static DriverStanding Standing(
-        string? simDriverId = null,
-        int? slotId = null,
+        string simDriverId = "1",
         string displayName = "Driver",
         int? position = null,
         TimeSpan? bestLap = null) => new()
         {
             SimDriverId = simDriverId,
-            SlotId = slotId,
             DisplayName = displayName,
             Position = position,
             BestLapTime = bestLap,

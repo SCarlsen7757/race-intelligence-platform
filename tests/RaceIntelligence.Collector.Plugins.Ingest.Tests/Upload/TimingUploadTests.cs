@@ -22,7 +22,7 @@ public sealed class TimingUploadTests
         RecordingId = _session.RecordingId,
         CapturedAtUtc = DateTimeOffset.UnixEpoch.AddSeconds(seconds),
         SimulationTime = seconds,
-        Drivers = [.. names.Select((name, slot) => new DriverStanding { DisplayName = name, SlotId = slot })],
+        Drivers = [.. names.Select(name => new DriverStanding { DisplayName = name, SimDriverId = name })],
     };
 
     private async Task RunAsync(

@@ -168,19 +168,8 @@ public class CollectorRequestMapperTests
     }
 
     [Fact]
-    public void ToSessionCreateRequest_leaves_unknown_driver_identity_null()
-    {
-        var session = SessionInfoFactory.Create() with
-        {
-            SimDriverId = null,
-            PlayerName = null,
-        };
-
-        var request = CollectorRequestMapper.ToRecordingCreateRequest(session);
-
-        request.SimDriverId.ShouldBeNull();
-        request.PlayerName.ShouldBeNull();
-    }
+    public void ToSessionCreateRequest_leaves_an_unknown_name_null() =>
+        CollectorRequestMapper.ToRecordingCreateRequest(SessionInfoFactory.Create() with { PlayerName = null }).PlayerName.ShouldBeNull();
 
     [Fact]
     public void ToSessionCreateRequest_does_not_transpose_the_sim_raw_identifiers()

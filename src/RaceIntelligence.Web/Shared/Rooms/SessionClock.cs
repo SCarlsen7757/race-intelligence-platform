@@ -94,11 +94,11 @@ internal sealed class SessionClock(bool sharedTime = false)
         var places = new Dictionary<string, float?>();
         foreach (var driver in before.Drivers)
         {
-            places[LiveTowerProjector.DriverKeyFor(driver)] = driver.TrackPositionFraction;
+            places[driver.SimDriverId] = driver.TrackPositionFraction;
         }
 
         return after.Drivers.Any(driver =>
-            places.TryGetValue(LiveTowerProjector.DriverKeyFor(driver), out var place)
+            places.TryGetValue(driver.SimDriverId, out var place)
             && place != driver.TrackPositionFraction);
     }
 }

@@ -47,6 +47,11 @@ internal static class UploadTimingBatchEndpoint
             return "an entry or a snapshot";
         }
 
+        if (batch.Entries.FirstOrDefault(entry => string.IsNullOrWhiteSpace(entry.SimDriverId)) is { } nobody)
+        {
+            return $"the driver of entry {nobody.EntryNumber}";
+        }
+
         var known = batch.Entries.Select(entry => (int?)entry.EntryNumber).ToHashSet();
         var named = batch.Snapshots.SelectMany(snapshot => snapshot.Cars).Select(car => car?.EntryNumber)
             .Concat(batch.Laps.Select(lap => lap?.EntryNumber))

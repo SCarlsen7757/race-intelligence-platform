@@ -133,6 +133,12 @@ describe('the timing', () => {
 
   afterEach(cleanup);
 
+  it('marks who is not a player', () => {
+    expect(timing()).not.toContain('AI');
+    timing({ row: { isComputer: true } });
+    expect(screen.getAllByTitle('Driven by the game')).toHaveLength(CARS.length);
+  });
+
   it('strikes a lap through that did not count, and says so', () => {
     timing({ row: { previousLapValid: false } });
     expect(document.querySelectorAll('s')).toHaveLength(rows.length);

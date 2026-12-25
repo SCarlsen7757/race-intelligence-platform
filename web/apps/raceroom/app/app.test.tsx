@@ -43,6 +43,7 @@ const tower: TowerSnapshotMessage = {
     {
       driverKey: 'id:4242',
       displayName: 'Mark Carlsen',
+      isComputer: false,
       position: 1,
       completedLaps: 3,
       previousLapMs: 102_500,
@@ -58,6 +59,7 @@ const tower: TowerSnapshotMessage = {
     {
       driverKey: 'id:9',
       displayName: 'Rival',
+      isComputer: false,
       position: 2,
       completedLaps: 3,
       currentSectorMs: [],

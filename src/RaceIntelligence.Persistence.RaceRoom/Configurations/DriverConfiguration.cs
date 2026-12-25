@@ -13,6 +13,7 @@ public sealed class DriverConfiguration : IEntityTypeConfiguration<Driver>
         builder.HasKey(d => d.Id);
         builder.Property(d => d.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(d => d.SimDriverId).HasColumnName("sim_driver_id");
+        builder.Property(d => d.IsComputer).HasColumnName("is_computer");
         builder.Property(d => d.CreatedAt).HasColumnName("created_at");
 
         builder.HasIndex(d => d.SimDriverId).IsUnique();

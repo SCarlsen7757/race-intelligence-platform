@@ -40,17 +40,20 @@ public sealed class PlayerTests
         return more;
     }
 
+    /// <summary>From their name, as a driver has no number in the session.</summary>
+    private static int NumberOf(DriverStanding car) => car.DisplayName[^1] - '0';
+
     /// <summary>When each car crossed the line, on the game's clock.</summary>
-    private List<(int Slot, int Lap, double At)> Crossings()
+    private List<(int Car, int Lap, double At)> Crossings()
     {
         var crossings = new List<(int, int, double)>();
         foreach (var (before, after) in SentByFirst.Standings.Zip(SentByFirst.Standings.Skip(1)))
         {
             foreach (var car in after.Drivers)
             {
-                if (before.Drivers.Single(other => other.SlotId == car.SlotId).CompletedLaps < car.CompletedLaps)
+                if (before.Drivers.Single(other => other.SimDriverId == car.SimDriverId).CompletedLaps < car.CompletedLaps)
                 {
-                    crossings.Add((car.SlotId!.Value, car.CompletedLaps!.Value, after.SimulationTime!.Value));
+                    crossings.Add((NumberOf(car), car.CompletedLaps!.Value, after.SimulationTime!.Value));
                 }
             }
         }
@@ -72,7 +75,7 @@ public sealed class PlayerTests
 
         var crossings = Crossings();
         // The other car starts on the lap before, two seconds from the line.
-        crossings.Select(crossing => (crossing.Slot, crossing.Lap)).ShouldBe([(2, 1), (1, 2), (2, 2), (1, 3), (2, 3)]);
+        crossings.Select(crossing => (crossing.Car, crossing.Lap)).ShouldBe([(2, 1), (1, 2), (2, 2), (1, 3), (2, 3)]);
         double[] expected = [102, 120, 122, 140, 142];
         foreach (var (crossing, at) in crossings.Zip(expected))
         {
@@ -139,10 +142,9 @@ public sealed class PlayerTests
         await RunAsync(Play(session), 1);
 
         var recording = session.Recordings.ShouldHaveSingleItem();
-        recording.Session.SimSlotId.ShouldBe(SentByFirst.Standings[0].Drivers.Single(car => car.DisplayName == "Driver 1").SlotId);
-        recording.Session.SimDriverId.ShouldBeNull();
-        SentByFirst.Standings[0].Drivers.ShouldAllBe(car => car.SimDriverId == null);
-        SentByFirst.Cars.ShouldAllBe(car => car.SimDriverId == null);
+        recording.Session.SimDriverId.ShouldBe(SentByFirst.Standings[0].Drivers.Single(car => car.DisplayName == "Driver 1").SimDriverId);
+        SentByFirst.Standings[0].Drivers.Select(car => car.SimDriverId)
+            .ShouldBe(new[] { 1, 2 }.Select(number => RecordedSession.IdOf(Recorded.DriverOf(number))), "they are ours, and not the game's");
     }
 
     [Fact]
@@ -160,7 +162,42 @@ public sealed class PlayerTests
             Recorded.Read<TimingSnapshot>([], snapshot => snapshot.CapturedAtUtc));
 
         // The others are 0 and 2.
-        session.Recordings.ShouldHaveSingleItem().Session.SimSlotId.ShouldBe(1);
+        session.Recordings.ShouldHaveSingleItem().Session.SimDriverId.ShouldBe(RecordedSession.IdOf(Recorded.DriverOf(1)));
+    }
+
+    /// <summary>The hub closes the connection of whoever sends somebody twice.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Somebody_who_recorded_twice_at_the_same_time_is_there_once(bool timing)
+    {
+        var session = Recorded.Playing(seconds: 2, timing, (Recorded.Stored(), 0, 2), (Recorded.Stored(id: Guid.CreateVersion7()), 0, 2));
+
+        await RunAsync(Play(session), 1);
+
+        SentByFirst.Standings.ShouldNotBeEmpty();
+        SentByFirst.Standings.ShouldAllBe(standings => standings.Drivers.Select(driver => driver.SimDriverId).Distinct().Count() == standings.Drivers.Count);
+        session.Drivers[0].ShouldBe(new ReplayDriver(1, RecordedSession.IdOf(Recorded.DriverOf(1))));
+        session.Drivers.Select(driver => driver.EntryNumber).ShouldBe(timing ? [1, 2] : [1]);
+    }
+
+    [Fact]
+    public async Task A_car_that_was_stored_without_a_driver_is_left_out_and_a_computer_driver_is_marked()
+    {
+        var (own, computer, nobody) = (Recorded.Driver(1), Recorded.Driver(2), Recorded.Driver(3));
+        computer = computer with { Entry = computer.Entry with { IsComputer = true } };
+        nobody = nobody with { Entry = nobody.Entry with { DriverId = null } };
+        var snapshot = Recorded.Snapshot(0);
+        var session = new RecordedSession(
+            Recorded.Session(Recorded.Stored()),
+            [own, computer, nobody],
+            [Recorded.Telemetry(Recorded.Stored(), 0, 1)],
+            _ => Recorded.Read([Recorded.Sample(0), Recorded.Sample(1)], sample => sample.Timestamp),
+            Recorded.Read([snapshot with { Cars = [.. snapshot.Cars, Recorded.Car(3, Recorded.LapSeconds)] }], one => one.CapturedAtUtc));
+
+        await RunAsync(Play(session), 0.5);
+
+        SentByFirst.Standings[0].Drivers.Select(car => (car.DisplayName, car.IsComputer)).ShouldBe([("Driver 1", false), ("Driver 2", true)]);
     }
 
     [Fact]
@@ -199,20 +236,20 @@ JsonElement.Parse(frame.Payload.Span).GetProperty("trackPositionFraction").GetDo
         for (var i = 0; i < 20; i++)
         {
             await RunAsync(player, 1.0 / speed);
-            foreach (var (sent, slot) in ((Sent, int)[])[(SentByFirst, 1), (_all[Second], 2)])
+            foreach (var (sent, number) in ((Sent, int)[])[(SentByFirst, 1), (_all[Second], 2)])
             {
                 var standings = sent.Standings[^1];
-                standings.Drivers.Select(car => car.SlotId).ShouldBe([1, 2]);
+                standings.Drivers.Select(NumberOf).ShouldBe([1, 2]);
                 var car = sent.Cars.FindLast(frame => frame.Rate is LiveRate.Fast).ShouldNotBeNull();
                 // At most the time between two standings apart.
-                var apart = Math.IEEERemainder(PlaceOf(car) - standings.Drivers.Single(one => one.SlotId == slot).TrackPositionFraction!.Value, 1);
+                var apart = Math.IEEERemainder(PlaceOf(car) - standings.Drivers.Single(one => NumberOf(one) == number).TrackPositionFraction!.Value, 1);
                 Math.Abs(apart).ShouldBeLessThan(0.15 * speed / Recorded.LapSeconds);
                 (car.CapturedAtUtc - _playhead.Position).Duration().TotalSeconds.ShouldBeLessThan(0.05 * speed);
             }
         }
 
-        SentByFirst.Session.ShouldNotBeNull().SimSlotId.ShouldBe(1);
-        _all[Second].Session.ShouldNotBeNull().SimSlotId.ShouldBe(2);
+        SentByFirst.Session.ShouldNotBeNull().SimDriverId.ShouldBe(RecordedSession.IdOf(Recorded.DriverOf(1)));
+        _all[Second].Session.ShouldNotBeNull().SimDriverId.ShouldBe(RecordedSession.IdOf(Recorded.DriverOf(2)));
         _all[Second].Standings.ShouldAllBe(standings => standings.RecordingId == Second);
         _all[Second].Standings.Select(standings => standings.SimulationTime).ShouldBe(SentByFirst.Standings.Select(standings => standings.SimulationTime));
     }
@@ -276,7 +313,7 @@ JsonElement.Parse(frame.Payload.Span).GetProperty("trackPositionFraction").GetDo
         await RunAsync(player, 4);
         Cars().ShouldBe([1, 2]);
 
-        IEnumerable<int?> Cars() => SentByFirst.Standings[^1].Drivers.Select(car => car.SlotId);
+        IEnumerable<int> Cars() => SentByFirst.Standings[^1].Drivers.Select(NumberOf);
     }
 
     [Fact]
@@ -304,7 +341,7 @@ JsonElement.Parse(frame.Payload.Span).GetProperty("trackPositionFraction").GetDo
         foreach (var standings in new[] { SentByFirst, _all[Second] }.Select(sent => sent.Standings[^1]))
         {
             standings.Drivers.Select(car => car.DisplayName).ShouldBe(["Driver 1", "Driver 2"]);
-            standings.Drivers.Select(car => car.SlotId).Distinct().Count().ShouldBe(2);
+            standings.Drivers.Select(car => car.SimDriverId).Distinct().Count().ShouldBe(2);
             standings.SimulationTime.ShouldNotBeNull().ShouldBe(5, 0.2);
         }
     }

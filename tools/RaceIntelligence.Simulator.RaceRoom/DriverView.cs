@@ -13,6 +13,7 @@ internal sealed class DriverView
     private readonly RaceCar _me;
     private readonly CarTelemetry _telemetry;
     private readonly SampleTimes _times;
+    private readonly IReadOnlySet<int> _computers;
     private bool _windowsReported;
     private int _laps;
     private double _sampledAt = -1;
@@ -24,6 +25,7 @@ internal sealed class DriverView
         _me = of.Cars[slot];
         _telemetry = new CarTelemetry(of, _me);
         _times = new SampleTimes(of.Draw, slot);
+        _computers = simulation.Computers;
         Session = Describe(of, _me, recordingId, start, simulation.Server);
     }
 
@@ -101,7 +103,6 @@ internal sealed class DriverView
         StartedAtUtc = start,
         PlayerName = me.Name,
         SimDriverId = AccountOf(me, server),
-        SimSlotId = me.Slot,
         CarName = me.Model.Name,
         CarClassName = me.Class.Name,
         SimCarId = me.Model.Id,
@@ -137,7 +138,6 @@ internal sealed class DriverView
             CapturedAtUtc = Now,
             SimulationTime = _options.Clock + _race.Time,
             SecondsRemaining = _race.SecondsLeft,
-            LocalSimDriverId = Session.SimDriverId,
             RaceLength = new RaceLength { DurationSeconds = _race.Seconds, Unit = RaceLengthUnit.Time },
             PitWindow = _race.PitWindowOf(_me),
             Sectors =
@@ -152,8 +152,9 @@ internal sealed class DriverView
 
     private DriverStanding Standing(IReadOnlyList<RaceCar> order, RaceCar car, int place) => new()
     {
-        SimDriverId = AccountOf(car, _options.Server),
-        SlotId = car.Slot,
+        // A computer driver has no account, so it gets the id that the connector would give it.
+        SimDriverId = IsComputer(car) ? RaceRoomComputerDriver.IdOf(car.Name, liveryId: car.Slot + 1) : AccountOf(car, _options.Server),
+        IsComputer = IsComputer(car),
         DisplayName = car.Name,
         CarNumber = car.Slot + 1,
         SimCarId = car.Model.Id,
@@ -193,7 +194,8 @@ internal sealed class DriverView
         return Math.Max(0, car.Place - delay * car.Speed / _race.Circuit.Length);
     }
 
+    private bool IsComputer(RaceCar car) => car != _me && _computers.Contains(car.Slot);
+
     // Not a number, so it can never be somebody's real account.
-    // The game doesn't have one of everybody.
-    private static string? AccountOf(RaceCar car, int server) => car.Slot % 10 == 9 ? null : server == 1 ? $"simulated-{car.Slot + 1}" : $"simulated-{server}-{car.Slot + 1}";
+    private static string AccountOf(RaceCar car, int server) => server == 1 ? $"simulated-{car.Slot + 1}" : $"simulated-{server}-{car.Slot + 1}";
 }

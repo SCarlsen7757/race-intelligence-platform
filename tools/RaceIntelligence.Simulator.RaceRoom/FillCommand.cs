@@ -134,14 +134,14 @@ internal static class FillCommand
     }
 
     /// <summary>
-    /// The same driver in the same race always gets the same id, so that storing it again adds nothing. It
-    /// begins with the time, as every version 7 does.
+    /// The same driver in the same race always gets the same id, so that storing it again adds nothing. A race with
+    /// other computer drivers is another race. It begins with the time, as every version 7 does.
     /// </summary>
     private static Guid RecordingIdOf(SimulationOptions options, RaceRoomSession kind, int slot, DateTimeOffset start)
     {
         Span<byte> hash = stackalloc byte[SHA256.HashSizeInBytes];
         SHA256.HashData(Encoding.UTF8.GetBytes(FormattableString.Invariant(
-            $"{options.Scenario} {options.Seed} {options.Server} {options.Cars} {options.Minutes} {options.Track} {options.Session} {kind} {options.Clock} {start.UtcTicks} {slot}")), hash);
+            $"{options.Scenario} {options.Seed} {options.Server} {options.Cars} {options.Minutes} {options.Track} {options.Session} {kind} {options.Clock} {start.UtcTicks} {slot} {string.Join(',', options.Computers.Order())}")), hash);
         Span<byte> id = stackalloc byte[16];
         Guid.CreateVersion7(start).TryWriteBytes(id, bigEndian: true, out _);
         hash[6..16].CopyTo(id[6..]);

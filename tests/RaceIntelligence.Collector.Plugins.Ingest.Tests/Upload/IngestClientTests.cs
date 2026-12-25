@@ -32,7 +32,7 @@ public class IngestClientTests
         var request = new RecordingCreateRequest(
             SchemaVersion.Current, Guid.NewGuid(),
             new GameVersionDto("raceroom", "RaceRoom Racing Experience", "1.0", 3, 5, "0.1.0"),
-            0UL, "Track", "Layout", null, 1, null, DateTimeOffset.UtcNow, null, null, null, null, null);
+            0UL, "Track", "Layout", null, 1, null, DateTimeOffset.UtcNow, null, null, null, null, null, "4242");
 
         await client.CreateRecordingAsync(request, TestContext.Current.CancellationToken);
 

@@ -225,6 +225,12 @@ public sealed class PublisherSession(
         }
     }
 
+    private static bool HasEverybodyOnce(IReadOnlyList<LiveDriverDto> drivers)
+    {
+        var known = new HashSet<string>(drivers.Count, StringComparer.Ordinal);
+        return drivers.All(driver => !string.IsNullOrWhiteSpace(driver?.SimDriverId) && known.Add(driver.SimDriverId));
+    }
+
     private void Dispatch(LivePublisherIdentity identity, string gameKey, LivePublisherMessage message)
     {
         switch (message)
@@ -233,9 +239,16 @@ public sealed class PublisherSession(
             case LiveSessionFrame session when !string.Equals(session.GameKey, gameKey, StringComparison.OrdinalIgnoreCase):
                 throw new InvalidDataException($"A '{gameKey}' connection announced a '{session.GameKey}' session.");
 
+            // Everything goes by the drivers' ids, and a connector always gives them.
+            case LiveSessionFrame session when string.IsNullOrWhiteSpace(session.SimDriverId):
+                throw new InvalidDataException("The session does not say who is driving.");
+
             case LiveSessionFrame session:
                 rooms.Announce(identity, session);
                 break;
+
+            case LiveStandingsFrame standings when !HasEverybodyOnce(standings.Drivers):
+                throw new InvalidDataException("The timing has a car without a driver, or a driver twice.");
 
             case LiveStandingsFrame standings:
                 rooms.ApplyStandings(identity, standings);

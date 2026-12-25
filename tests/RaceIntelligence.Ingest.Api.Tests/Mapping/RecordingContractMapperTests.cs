@@ -46,12 +46,10 @@ public sealed class RecordingContractMapperTests
         RecordingContractMapper.ToLapInfo(session.RecordingId, lap with { Details = null }).Details.ShouldBeNull();
     }
 
-    [Theory]
-    [InlineData("sim-driver-4711")]
-    [InlineData(null)] // a sim that reports no driver id must not gain a fabricated one
-    public void ToSessionInfo_carries_the_sim_driver_id(string? simDriverId) =>
-        RecordingContractMapper.ToSessionInfo(DtoFactory.RecordingCreateRequest() with { SimDriverId = simDriverId })
-            .SimDriverId.ShouldBe(simDriverId);
+    [Fact]
+    public void ToSessionInfo_carries_the_sim_driver_id() =>
+        RecordingContractMapper.ToSessionInfo(DtoFactory.RecordingCreateRequest() with { SimDriverId = "sim-driver-4711" })
+            .SimDriverId.ShouldBe("sim-driver-4711");
 
     [Fact]
     public void ToLapInfo_never_accepts_a_quality_score_from_the_wire()

@@ -47,6 +47,13 @@ public sealed record RaceRoomConnectorOptions
     public TimeSpan SessionStartDebounce { get; init; } = TimeSpan.FromSeconds(1);
 
     /// <summary>
+    /// How long a car can be in the session before it counts as one without an id, and so as that of a computer driver.
+    /// Until then it is left out. The game also gets this long for the id of the player themself, before the log says that
+    /// nothing is recorded without it.
+    /// </summary>
+    public TimeSpan DriverIdWait { get; init; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>
     /// How often to re-read the whole field's scoring data — the source of
     /// <see cref="RaceIntelligence.Collector.Abstractions.Telemetry.StandingsUpdated"/>. Default: 10 Hz.
     /// </summary>

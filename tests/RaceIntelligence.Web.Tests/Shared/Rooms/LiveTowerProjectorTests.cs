@@ -30,7 +30,7 @@ public sealed class LiveTowerProjectorTests
 
         var rows = LiveTowerProjector.Project(standings, Self(), NoRecordedLaps);
 
-        rows.Select(row => row.DriverKey).ShouldBe(["id:a", "id:b", "id:c"]);
+        rows.Select(row => row.DriverKey).ShouldBe(["a", "b", "c"]);
     }
 
     /// <summary>
@@ -47,7 +47,7 @@ public sealed class LiveTowerProjectorTests
 
         var rows = LiveTowerProjector.Project(standings, Self(), NoRecordedLaps);
 
-        rows.Select(row => row.DriverKey).ShouldBe(["id:leader", "id:unplaced"]);
+        rows.Select(row => row.DriverKey).ShouldBe(["leader", "unplaced"]);
     }
 
     /// <summary>
@@ -61,89 +61,20 @@ public sealed class LiveTowerProjectorTests
             LiveDtoFactory.Standing(simDriverId: "publishing", position: 1),
             LiveDtoFactory.Standing(simDriverId: "watched", position: 2));
 
-        var rows = LiveTowerProjector.Project(standings, Self("id:publishing"), NoRecordedLaps);
+        var rows = LiveTowerProjector.Project(standings, Self("publishing"), NoRecordedLaps);
 
-        rows.Single(row => row.DriverKey == "id:publishing").Tier.ShouldBe(LiveDataTier.Self);
-        rows.Single(row => row.DriverKey == "id:watched").Tier.ShouldBe(LiveDataTier.Observed);
-    }
-
-    /// <summary>
-    /// The identity ladder is shared with the roster fingerprint so that a viewer's focus
-    /// subscription keeps resolving when two clients describe the same cars.
-    /// </summary>
-    [Theory]
-    [InlineData("4242", null, "Mark", "id:4242")]
-    [InlineData(null, 7, "Mark", "slot:7")]
-    [InlineData(null, null, "Mark", "name:Mark")]
-    public void The_driver_key_follows_the_identity_ladder(
-        string? simDriverId,
-        int? slotId,
-        string displayName,
-        string expected)
-    {
-        var standing = LiveDtoFactory.Standing(simDriverId, slotId, displayName);
-
-        LiveTowerProjector.DriverKeyFor(standing).ShouldBe(expected);
-    }
-
-    /// <summary>
-    /// The prefix is what keeps a driver whose identity is the string "7" from colliding with the
-    /// driver in slot 7 — and the fallbacks exist precisely for sessions where identities are
-    /// missing, which is exactly when such a collision would arise.
-    /// </summary>
-    [Fact]
-    public void A_driver_id_and_a_slot_with_the_same_digits_do_not_collide()
-    {
-        string byId = LiveTowerProjector.DriverKeyFor(LiveDtoFactory.Standing(simDriverId: "7"));
-        string bySlot = LiveTowerProjector.DriverKeyFor(LiveDtoFactory.Standing(slotId: 7));
-
-        byId.ShouldNotBe(bySlot);
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    public void A_publisher_with_nothing_identifying_its_own_car_maps_to_no_driver_key(string? empty) =>
-        LiveTowerProjector.DriverKeyForLocalCar(empty, slotId: null, displayName: empty).ShouldBeNull();
-
-    /// <summary>
-    /// The regression this whole fallback chain exists for.
-    /// </summary>
-    /// <remarks>
-    /// A publisher's local car has to resolve to the key its own tower row was built with, or the
-    /// car frames are dropped for want of a row to attach them to — the dashboard
-    /// then shows a healthy timing tower with no pedals, no tyre data and no damage on it. RaceRoom
-    /// issues account ids only to authenticated online sessions, so every offline race arrives with
-    /// no identity and lands on the <c>slot:</c> fallback, which is the case that used to break.
-    /// </remarks>
-    [Fact]
-    public void A_publisher_with_no_identity_falls_back_to_the_slot_its_tower_row_uses()
-    {
-        string rowKey = LiveTowerProjector.DriverKeyFor(
-            LiveDtoFactory.Standing(simDriverId: null, slotId: 3, displayName: "Mark"));
-
-        LiveTowerProjector
-            .DriverKeyForLocalCar(simDriverId: null, slotId: 3, displayName: "Mark")
-            .ShouldBe(rowKey);
+        rows.Single(row => row.DriverKey == "publishing").Tier.ShouldBe(LiveDataTier.Self);
+        rows.Single(row => row.DriverKey == "watched").Tier.ShouldBe(LiveDataTier.Observed);
     }
 
     [Fact]
-    public void A_publisher_with_neither_identity_nor_slot_falls_back_to_the_name_its_row_uses()
+    public void A_computer_driver_is_marked()
     {
-        string rowKey = LiveTowerProjector.DriverKeyFor(
-            LiveDtoFactory.Standing(simDriverId: null, slotId: null, displayName: "Mark"));
+        var computer = LiveDtoFactory.Standing(simDriverId: "ai:Kim:7") with { IsComputer = true };
 
-        LiveTowerProjector
-            .DriverKeyForLocalCar(simDriverId: null, slotId: null, displayName: "Mark")
-            .ShouldBe(rowKey);
+        LiveTowerProjector.Project(LiveDtoFactory.Standings(LiveDtoFactory.Standing(simDriverId: "4242"), computer), Self(), NoRecordedLaps)
+            .Select(row => (row.DriverKey, row.IsComputer)).ShouldBe([("4242", false), ("ai:Kim:7", true)]);
     }
-
-    /// <summary>An identity still wins outright, so an online session is unaffected by the fallbacks.</summary>
-    [Fact]
-    public void An_identity_is_preferred_over_the_slot_and_the_name() =>
-        LiveTowerProjector
-            .DriverKeyForLocalCar(simDriverId: "4242", slotId: 3, displayName: "Mark")
-            .ShouldBe("id:4242");
 
     [Fact]
     public void Durations_cross_to_the_browser_as_milliseconds() =>

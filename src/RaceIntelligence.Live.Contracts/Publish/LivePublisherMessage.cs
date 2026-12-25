@@ -94,21 +94,9 @@ public sealed record LiveHello(
 /// <param name="SessionIteration">Which session of this type it is (first qualifying, second, ...), or null when unknown.</param>
 /// <param name="StartedAtUtc">When the client observed the session start.</param>
 /// <param name="PlayerName">The local driver's display name.</param>
-/// <param name="LocalSimDriverId">
-/// The local driver's simulator identity, when known. This is the key by which this client's rich
-/// telemetry is attached to the right row of a merged timing tower.
-/// </param>
-/// <param name="LocalSlotId">
-/// The local car's per-session slot, when known — the fallback for attaching this client's rich
-/// telemetry to a tower row when <paramref name="LocalSimDriverId"/> is absent.
-/// <para>
-/// It is absent for a whole class of session rather than rarely: RaceRoom issues account ids only
-/// to authenticated online sessions and reports 0 or -1 offline, so an offline or single-player
-/// race has no local identity at all. Without this the car frames resolve to no
-/// tower row and are dropped, and the driver's own car shows no pedals, no tyre data and no
-/// damage while the timing tower — which falls back to <c>slot:</c> keys of its own — carries on
-/// looking healthy.
-/// </para>
+/// <param name="SimDriverId">
+/// The local driver's simulator identity. It is the key by which this client's rich telemetry is attached to the right
+/// row of the timing tower.
 /// </param>
 [MessagePackObject]
 public sealed record LiveSessionFrame(
@@ -121,8 +109,7 @@ public sealed record LiveSessionFrame(
     [property: Key(6)] int? SessionIteration,
     [property: Key(7)] DateTimeOffset StartedAtUtc,
     [property: Key(8)] string? PlayerName,
-    [property: Key(9)] string? LocalSimDriverId,
-    [property: Key(10)] int? LocalSlotId) : LivePublisherMessage;
+    [property: Key(9)] string SimDriverId) : LivePublisherMessage;
 
 /// <summary>
 /// A snapshot of every car this client can see — the observed, scoring-granularity view.
@@ -134,7 +121,6 @@ public sealed record LiveSessionFrame(
 /// clocks, so the hub orders across publishers by arrival instead.
 /// </param>
 /// <param name="SimulationTime">The simulator's clock at capture, which does order one client's frames reliably.</param>
-/// <param name="LocalSimDriverId">Which row of <paramref name="Drivers"/> this client has rich telemetry for.</param>
 /// <param name="Drivers">Every car in the session, in the simulator's own order.</param>
 /// <param name="PitWindow">
 /// The session's mandatory pit window, or <see langword="null"/> from a connector that does not
@@ -147,12 +133,11 @@ public sealed record LiveStandingsFrame(
     [property: Key(0)] Guid RecordingId,
     [property: Key(1)] DateTimeOffset CapturedAtUtc,
     [property: Key(2)] double? SimulationTime,
-    [property: Key(3)] string? LocalSimDriverId,
-    [property: Key(4)] IReadOnlyList<LiveDriverDto> Drivers,
-    [property: Key(5)] LivePitWindowDto? PitWindow = null,
-    [property: Key(6)] LiveRaceLengthDto? RaceLength = null,
-    [property: Key(7)] IReadOnlyList<LiveTrackSectorDto>? Sectors = null,
-    [property: Key(8)] double? SecondsRemaining = null) : LivePublisherMessage;
+    [property: Key(3)] IReadOnlyList<LiveDriverDto> Drivers,
+    [property: Key(4)] LivePitWindowDto? PitWindow = null,
+    [property: Key(5)] LiveRaceLengthDto? RaceLength = null,
+    [property: Key(6)] IReadOnlyList<LiveTrackSectorDto>? Sectors = null,
+    [property: Key(7)] double? SecondsRemaining = null) : LivePublisherMessage;
 
 /// <summary>One sector of the track, on the wire. See <see cref="RaceIntelligence.Core.Sessions.TrackSector"/>.</summary>
 [MessagePackObject]
@@ -227,18 +212,16 @@ public enum LiveRate
 /// channel is named here because no channel is common to every simulator, not even speed, and a
 /// required field one of them lacks would have to be filled with an invented value.
 /// </remarks>
-/// <param name="RecordingId">The session these values belong to.</param>
-/// <param name="SimDriverId">Whose car it is, or <see langword="null"/> when the simulator does not say.</param>
+/// <param name="RecordingId">The session these values belong to, whose announcement says who is driving.</param>
 /// <param name="CapturedAtUtc">When the simulator was read, on the publishing machine's clock.</param>
 /// <param name="Rate">Which of the car's three streams this is.</param>
 /// <param name="Payload">A UTF-8 JSON object that only the simulator's own collector and frontend understand.</param>
 [MessagePackObject]
 public sealed record LiveCarFrame(
     [property: Key(0)] Guid RecordingId,
-    [property: Key(1)] string? SimDriverId,
-    [property: Key(2)] DateTimeOffset CapturedAtUtc,
-    [property: Key(3)] LiveRate Rate,
-    [property: Key(4)] ReadOnlyMemory<byte> Payload) : LivePublisherMessage;
+    [property: Key(1)] DateTimeOffset CapturedAtUtc,
+    [property: Key(2)] LiveRate Rate,
+    [property: Key(3)] ReadOnlyMemory<byte> Payload) : LivePublisherMessage;
 
 /// <summary>Sent when a client stops publishing a session cleanly, so the hub need not wait for a timeout.</summary>
 /// <param name="RecordingId">The session being closed.</param>

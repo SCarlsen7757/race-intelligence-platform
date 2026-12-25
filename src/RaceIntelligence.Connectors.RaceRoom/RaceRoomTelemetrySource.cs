@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using RaceIntelligence.Connectors.RaceRoom.Interop;
 using RaceIntelligence.Core.Capabilities;
 using RaceIntelligence.Core.Games;
@@ -68,26 +70,29 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
 
     private readonly RaceRoomConnectorOptions _options;
     private readonly Func<ISharedMemoryView> _viewFactory;
+    private readonly ILogger _logger;
     private readonly RunState _run = new();
     private ConnectionState _state = ConnectionState.Disconnected;
     private GameVersionIdentity? _version;
     private bool _disposed;
 
     /// <summary>Creates a source that reads the real RaceRoom shared memory block.</summary>
-    /// <param name="options">Polling/reconnect tuning. Defaults to 60 Hz polling with a 2 second reconnect delay.</param>
-    public RaceRoomTelemetrySource(RaceRoomConnectorOptions? options = null)
-        : this(options ?? new RaceRoomConnectorOptions(), MappedFileSharedMemoryView.Open)
+    /// <param name="options">Polling/reconnect tuning.</param>
+    /// <param name="logger">Gets what the game says about who is in the session.</param>
+    public RaceRoomTelemetrySource(RaceRoomConnectorOptions options, ILogger<RaceRoomTelemetrySource> logger)
+        : this(options, MappedFileSharedMemoryView.Open, logger)
     {
     }
 
     /// <summary>Test seam: supply a fake shared-memory source instead of opening the real one.</summary>
-    internal RaceRoomTelemetrySource(RaceRoomConnectorOptions options, Func<ISharedMemoryView> viewFactory)
+    internal RaceRoomTelemetrySource(RaceRoomConnectorOptions options, Func<ISharedMemoryView> viewFactory, ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(viewFactory);
 
         _options = options;
         _viewFactory = viewFactory;
+        _logger = logger ?? NullLogger.Instance;
     }
 
     /// <inheritdoc />
@@ -422,6 +427,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         {
             _run.PendingKey = key;
             _run.PendingKeySinceUtc = now;
+            _run.ToldThatIdIsMissing = false;
         }
 
         if (now - _run.PendingKeySinceUtc < _options.SessionStartDebounce)
@@ -429,16 +435,29 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
             return;
         }
 
+        // A session of nobody is of no use. The id can come a moment later than the session.
+        if (R3EDriverRoster.OwnIdOf(in raw) is not { } ownId)
+        {
+            if (!_run.ToldThatIdIsMissing && now - _run.PendingKeySinceUtc >= _options.SessionStartDebounce + _options.DriverIdWait)
+            {
+                _run.ToldThatIdIsMissing = true;
+                _logger.LogWarning("Nothing is recorded or shown live, because the game gives no id for you. It starts when the game does.");
+            }
+
+            return;
+        }
+
         _run.ClearPendingStart();
-        StartSession(events, now, in raw);
+        StartSession(events, now, in raw, ownId);
     }
 
     /// <summary>Connected -&gt; InSession: begin tracking a new session and emit its first sample.</summary>
-    private void StartSession(List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now, in R3ESharedRaw raw)
+    private void StartSession(List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now, in R3ESharedRaw raw, string ownId)
     {
         // Begins with the time, so the recording with the lowest id is the first of a session.
         _run.RecordingId = Guid.CreateVersion7(now);
         _run.CurrentKey = SessionKey.Of(in raw);
+        _run.Roster = new R3EDriverRoster(ownId, _options.DriverIdWait);
         _run.LastCompletedLaps = raw.CompletedLaps;
         _run.LastTicks = raw.Player.GameSimulationTicks;
         _run.LastTicksChangedAtUtc = now;
@@ -448,7 +467,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
 
         var gameVersion = _version
             ?? throw new InvalidOperationException("A session cannot start before a game version has been established.");
-        var sessionInfo = R3ETelemetryMapper.ToSessionInfo(in raw, _run.RecordingId, gameVersion, Capabilities, now);
+        var sessionInfo = R3ETelemetryMapper.ToSessionInfo(in raw, _run.RecordingId, ownId, gameVersion, Capabilities, now);
         events.Add(new SessionStarted { OccurredAtUtc = now, Session = sessionInfo });
 
         EmitSample(events, now, in raw);
@@ -543,7 +562,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         }
 
         var view = _run.View;
-        if (view is null || !view.IsValid)
+        if (view is null || !view.IsValid || _run.Roster is not { } roster)
         {
             return;
         }
@@ -555,21 +574,44 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
 
         _run.LastStandingsAtUtc = now;
 
-        if (drivers.Length == 0)
-        {
-            // A session with no field reported yet — nothing to say, and an empty tower would read
-            // as "everyone retired" rather than "not known yet".
-            return;
-        }
-
         // Settled from the local car, whose root block carries both a lap time and that lap's
         // splits, then applied to every car in the field. Checked on each snapshot rather than once
         // because the first frames of a session cannot answer it — nobody has completed a lap yet.
         _run.SectorTimeConvention = R3ESectorTimeConventionDetector.Detect(in raw, _run.SectorTimeConvention);
 
         var standings = R3ETelemetryMapper.ToSessionStandings(
-            drivers, in raw, _run.RecordingId, now, _run.SectorTimeConvention, _run.PitLane);
+            drivers, in raw, _run.RecordingId, now, _run.SectorTimeConvention, roster, _run.PitLane);
+        LogDrivers(roster);
+        if (standings.Drivers.Count == 0)
+        {
+            // Nobody is known yet — nothing to say, and an empty tower would read as "everyone retired".
+            return;
+        }
+
         events.Add(new StandingsUpdated { OccurredAtUtc = now, Standings = standings });
+    }
+
+    /// <summary>Says who the game has in the session, once and again when that changes. It never names anybody.</summary>
+    private void LogDrivers(R3EDriverRoster roster)
+    {
+        if (roster.LatePlayers > _run.LoggedLatePlayers)
+        {
+            _run.LoggedLatePlayers = roster.LatePlayers;
+            _logger.LogWarning(
+                "{LatePlayers} of the computer drivers turned out to be players, whose id came later than {Wait}.",
+                roster.LatePlayers, _options.DriverIdWait);
+        }
+
+        var counts = roster.Counts;
+        if (roster.Waiting > 0 || counts.Cars == 0 || counts == _run.LoggedDrivers)
+        {
+            return;
+        }
+
+        _run.LoggedDrivers = counts;
+        _logger.LogInformation(
+            "The game gives {Cars} cars: {Players} players, {Computers} computer drivers, {LeftOut} left out.",
+            counts.Cars, counts.Players, counts.Computers, counts.LeftOut);
     }
 
     /// <summary>
@@ -740,6 +782,14 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
 
         public DateTimeOffset PendingKeySinceUtc;
 
+        /// <summary>Whether the log says that the session does not start for want of the player's id.</summary>
+        public bool ToldThatIdIsMissing;
+
+        /// <summary>Who is in the session. Null without one.</summary>
+        public R3EDriverRoster? Roster;
+        public R3EDriverCounts LoggedDrivers;
+        public int LoggedLatePlayers;
+
         /// <summary>
         /// When the driver array was last read — the clock behind
         /// <see cref="RaceRoomConnectorOptions.StandingsInterval"/>. Never set means "not yet this
@@ -770,6 +820,9 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         public void ClearSession()
         {
             PitLane.Clear();
+            Roster = null;
+            LoggedDrivers = default;
+            LoggedLatePlayers = 0;
             RecordingId = default;
             CurrentKey = null;
             LastCompletedLaps = 0;
@@ -786,6 +839,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         {
             PendingKey = null;
             PendingKeySinceUtc = default;
+            ToldThatIdIsMissing = false;
         }
     }
 

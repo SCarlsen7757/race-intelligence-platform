@@ -79,11 +79,11 @@ public sealed class SessionReadRepository(RaceRoomDbContext db) : ISessionReader
                 ? recording with { DriverId = driverId }
                 : recording),
         ];
-        var names = await drivers.NamesOfAsync(
+        var known = await drivers.DescribeAsync(
             [.. recordings.Select(recording => recording.DriverId).OfType<Guid>().Distinct()], ct).ConfigureAwait(false);
         var recordingsOf = recordings
-            .Select(recording => recording.DriverId is { } driverId && names.TryGetValue(driverId, out var name)
-                ? recording with { DriverName = name }
+            .Select(recording => recording.DriverId is { } driverId && known.TryGetValue(driverId, out var driver)
+                ? recording with { DriverName = driver.Name }
                 : recording)
             .ToLookup(recording => recording.SessionId);
 

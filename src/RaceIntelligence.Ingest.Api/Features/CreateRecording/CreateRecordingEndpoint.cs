@@ -50,6 +50,11 @@ internal static class CreateRecordingEndpoint
             return ProblemResults.SimulatedNotAccepted();
         }
 
+        if (string.IsNullOrWhiteSpace(request.SimDriverId))
+        {
+            return ProblemResults.DriverMissing();
+        }
+
         var session = RecordingContractMapper.ToSessionInfo(request);
         var driver = context.GetCollector();
         var uploader = new RecordingUploader(

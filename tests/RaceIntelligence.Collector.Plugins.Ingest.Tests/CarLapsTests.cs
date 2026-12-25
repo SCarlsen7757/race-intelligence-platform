@@ -14,6 +14,7 @@ public sealed class CarLapsTests
     private static DriverStanding On(int lap, double seconds = 40, float place = 0.5f) => new()
     {
         DisplayName = "Anna",
+        SimDriverId = "4242",
         Position = 3,
         CompletedLaps = lap - 1,
         CurrentLapTime = TimeSpan.FromSeconds(seconds),

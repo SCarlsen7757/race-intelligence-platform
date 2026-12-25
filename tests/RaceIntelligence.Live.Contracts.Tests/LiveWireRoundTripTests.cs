@@ -51,8 +51,7 @@ public sealed class LiveWireRoundTripTests
             SessionIteration: 2,
             StartedAtUtc: new DateTimeOffset(2026, 8, 16, 12, 0, 0, TimeSpan.Zero),
             PlayerName: "Mark",
-            LocalSimDriverId: "4242",
-            LocalSlotId: 7);
+            SimDriverId: "4242");
 
         RoundTrip(frame).ShouldBe(frame);
     }
@@ -73,7 +72,7 @@ public sealed class LiveWireRoundTripTests
     public void A_car_frames_payload_survives_the_round_trip_as_its_own_copy()
     {
         var frame = new LiveCarFrame(
-            Guid.NewGuid(), "4242", new DateTimeOffset(2026, 8, 16, 12, 0, 0, TimeSpan.Zero), LiveRate.Slow,
+            Guid.NewGuid(), new DateTimeOffset(2026, 8, 16, 12, 0, 0, TimeSpan.Zero), LiveRate.Slow,
             """{"headingDegrees":90.5}"""u8.ToArray());
         byte[] bytes = MessagePackSerializer.Serialize<LivePublisherMessage>(frame, LiveMessagePackOptions.Default);
 
@@ -96,9 +95,9 @@ public sealed class LiveWireRoundTripTests
         LivePublisherMessage[] messages =
         [
             new LiveHello(LiveSchemaVersion.Current, Guid.NewGuid(), "rig", "0.1.0", "raceroom", 0),
-            new LiveSessionFrame(Guid.NewGuid(), "raceroom", "Spa", "GP", null, 3, 1, DateTimeOffset.UnixEpoch, null, null, null),
+            new LiveSessionFrame(Guid.NewGuid(), "raceroom", "Spa", "GP", null, 3, 1, DateTimeOffset.UnixEpoch, null, "4242"),
             LiveStandingsContractMapper.ToFrame(LiveDtoFactory.FullyPopulatedStandings()),
-            new LiveCarFrame(Guid.NewGuid(), "4242", DateTimeOffset.UnixEpoch, LiveRate.Fast, "{}"u8.ToArray()),
+            new LiveCarFrame(Guid.NewGuid(), DateTimeOffset.UnixEpoch, LiveRate.Fast, "{}"u8.ToArray()),
             new LiveGoodbye(Guid.NewGuid(), null),
         ];
 
@@ -122,7 +121,6 @@ public sealed class LiveWireRoundTripTests
         restored.RecordingId.ShouldBe(original.RecordingId);
         restored.CapturedAtUtc.ShouldBe(original.CapturedAtUtc);
         restored.SimulationTime.ShouldBe(original.SimulationTime);
-        restored.LocalSimDriverId.ShouldBe(original.LocalSimDriverId);
         restored.PitWindow.ShouldBe(original.PitWindow);
         restored.RaceLength.ShouldBe(original.RaceLength);
         restored.SecondsRemaining.ShouldNotBeNull().ShouldBe(original.SecondsRemaining!.Value);
@@ -163,13 +161,11 @@ public sealed class LiveWireRoundTripTests
                 Guid.NewGuid(),
                 DateTimeOffset.UnixEpoch,
                 SimulationTime: null,
-                LocalSimDriverId: null,
                 [LiveStandingsContractMapper.ToDto(empty)])));
 
         var driver = restored.Drivers.ShouldHaveSingleItem();
 
-        driver.SimDriverId.ShouldBeNull();
-        driver.SlotId.ShouldBeNull();
+        driver.IsComputer.ShouldBeFalse();
         driver.Position.ShouldBeNull();
         driver.BestLapTime.ShouldBeNull();
         driver.GapToCarAhead.ShouldBeNull();

@@ -9,6 +9,8 @@ export interface ReplayStatus {
   speed: number;
   positionSeconds: number;
   durationSeconds: number;
+  /** Which car of the stored session is which driver here. Those with telemetry come first. */
+  drivers: readonly { entryNumber: number; driverKey: string }[];
 }
 
 async function send(path: string, init?: RequestInit): Promise<ReplayStatus> {
@@ -37,14 +39,13 @@ export const controlReplay = (replayId: string, change: { paused?: boolean; spee
 
 const ROOM = 'replay-';
 
-const CAR = 'slot:';
-
-/** A stored driver in a replay, where the cars have the numbers that they were stored with. */
-export const driverKeyOf = (entryNumber: number) => CAR + String(entryNumber);
+/** A stored driver in a replay. */
+export const driverKeyOf = (replay: ReplayStatus, entryNumber: number) =>
+  replay.drivers.find((driver) => driver.entryNumber === entryNumber)?.driverKey ?? null;
 
 /** The number that the driver was stored with. */
-export const entryNumberOf = (driverKey: string) =>
-  driverKey.startsWith(CAR) ? Number(driverKey.slice(CAR.length)) : undefined;
+export const entryNumberOf = (replay: ReplayStatus, driverKey: string) =>
+  replay.drivers.find((driver) => driver.driverKey === driverKey)?.entryNumber;
 
 /** The live session that shows this replay. */
 export const roomIdOf = (replay: ReplayStatus) => ROOM + replay.replayId.replaceAll('-', '');

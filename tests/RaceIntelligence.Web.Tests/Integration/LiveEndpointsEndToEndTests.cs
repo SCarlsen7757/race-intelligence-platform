@@ -35,7 +35,7 @@ public sealed class LiveEndpointsEndToEndTests
 
         using var publisher = await server.ConnectPublisherAsync();
         await LiveHubServer.SendAsync(publisher, LiveDtoFactory.Hello());
-        await LiveHubServer.SendAsync(publisher, LiveDtoFactory.SessionFrame(track: "Spa", localSimDriverId: "2"));
+        await LiveHubServer.SendAsync(publisher, LiveDtoFactory.SessionFrame(track: "Spa", simDriverId: "2"));
 
         using var viewer = await server.ConnectViewerAsync();
 
@@ -53,7 +53,7 @@ public sealed class LiveEndpointsEndToEndTests
 
         // The driver whose own machine is publishing is the one that can be opened into a telemetry
         // panel, and the tier is how the dashboard knows.
-        tower.Drivers.Single(row => row.DriverKey == "id:2").Tier.ShouldBe(LiveDataTier.Self);
+        tower.Drivers.Single(row => row.DriverKey == "2").Tier.ShouldBe(LiveDataTier.Self);
         tower.Drivers.Count(row => row.Tier == LiveDataTier.Observed).ShouldBe(2);
     }
 
@@ -80,7 +80,7 @@ public sealed class LiveEndpointsEndToEndTests
         var rooms = await LiveHubServer.ReceiveUntilAsync<RoomListMessage>(viewer, message => message.Rooms.Count > 0);
         rooms.Rooms[0].GameKey.ShouldBe("fake");
         await LiveHubServer.SendAsync(viewer, new WatchRoomCommand(rooms.Rooms[0].RoomId));
-        await LiveHubServer.SendAsync(viewer, new FocusDriverCommand($"id:{session.SimDriverId}"));
+        await LiveHubServer.SendAsync(viewer, new FocusDriverCommand($"{session.SimDriverId}"));
 
         // Published over and over, the way a collector does: a frame sent before the hub has handled
         // the focus command is not routed to this viewer.
@@ -103,7 +103,7 @@ public sealed class LiveEndpointsEndToEndTests
         await publishing.CancelAsync();
         await pump.WaitAsync(TimeSpan.FromSeconds(5), ct).ContinueWith(_ => { }, TaskScheduler.Default);
 
-        frame.DriverKey.ShouldBe($"id:{session.SimDriverId}");
+        frame.DriverKey.ShouldBe($"{session.SimDriverId}");
         Encoding.UTF8.GetString(frame.Payload.Span).ShouldBe("""{"headingDegrees":90.5}""");
 
         async Task SendOutboxAsync()

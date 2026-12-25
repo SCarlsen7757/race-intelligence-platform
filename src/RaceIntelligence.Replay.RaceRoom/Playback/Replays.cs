@@ -81,10 +81,11 @@ internal sealed partial class Replays(
 
             var cars = await scope.ServiceProvider.GetRequiredService<ITimingReader>()
                 .ListCarsAsync(session.SessionId, ct).ConfigureAwait(false);
-            var replay = new RunningReplay(session.SessionId, session.Recordings.Count, new Playhead(first, clock), first, last, clock);
+            var played = new RecordedSession(session, cars, recorded, Samples, Timing(session.SessionId));
+            var replay = new RunningReplay(session.SessionId, session.Recordings.Count, played.Drivers, new Playhead(first, clock), first, last, clock);
             _replays[replay.Id] = replay;
             replay.Running = Task.Run(
-                () => RunAsync(replay, new RecordedSession(session, cars, recorded, Samples, Timing(session.SessionId))),
+                () => RunAsync(replay, played),
                 CancellationToken.None);
             return replay;
         }

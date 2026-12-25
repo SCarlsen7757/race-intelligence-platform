@@ -4,6 +4,7 @@ import { useSim, type SimDefinition } from '../sim/sim';
 import { Board, BoardWarnings } from './Board';
 import { CircleOfDoom } from './CircleOfDoom';
 import { ClassMark } from './ClassMark';
+import { ComputerMark } from './ComputerMark';
 import { BestSectors } from './BestSectors';
 import { GapChart } from './GapChart';
 import { BestLap, Gap, KeyFigures, LapsLeft, LastLap, Position } from './KeyFigures';
@@ -251,6 +252,7 @@ function TimingTerms() {
       <Term name={<b>Bold name</b>}>
         The driver runs a collector, so there is telemetry, fuel and more.
       </Term>
+      <Term name={<ComputerMark />}>The game drives the car, and not a player.</Term>
       <Term
         name={
           <>
