@@ -12,7 +12,7 @@ root = true
 
 [*]
 charset = utf-8
-end_of_line = crlf
+# No end_of_line here: git gives each system its own (.gitattributes), and the build checks the formatting on both.
 indent_style = space
 indent_size = 4
 insert_final_newline = true
@@ -29,7 +29,7 @@ indent_size = 2
 # it would reformat them all to four spaces on the first `npm run format` and then
 # disagree with every other TypeScript project anyone has ever opened.
 #
-# LF rather than the CRLF above for the same reason the shell scripts are: these files are read by
+# LF everywhere, for the same reason as the shell scripts: these files are read by
 # Node, and the dashboard is the one part of this repo expected to build on a Linux CI runner and
 # in a container as readily as on Windows.
 [web/**.{ts,tsx,js,mjs,css,html}]
