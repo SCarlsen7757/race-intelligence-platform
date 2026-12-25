@@ -32,7 +32,7 @@ public sealed class LiveOutboxTests
 
     /// <summary>A car frame, told apart from others by the number in its payload.</summary>
     private static LiveCarFrame Car(LiveRate rate, int number = 1) =>
-        new(Guid.Empty, "4242", DateTimeOffset.UnixEpoch, rate, new[] { (byte)number });
+        new(Guid.Empty, DateTimeOffset.UnixEpoch, rate, new[] { (byte)number });
 
     private static int NumberOf(LivePublisherMessage? message) => message.ShouldBeOfType<LiveCarFrame>().Payload.Span[0];
 

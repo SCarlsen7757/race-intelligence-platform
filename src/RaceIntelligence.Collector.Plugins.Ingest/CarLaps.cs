@@ -84,7 +84,8 @@ internal sealed class CarLaps(int number, List<TimedLap> laps, List<PitVisit> vi
         Entry = Entry with
         {
             DisplayName = car.DisplayName,
-            SimDriverId = car.SimDriverId ?? Entry.SimDriverId,
+            SimDriverId = car.SimDriverId,
+            IsComputer = car.IsComputer,
             CarNumber = car.CarNumber,
             SimCarId = car.SimCarId,
             SimCarClassId = car.SimCarClassId,

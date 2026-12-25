@@ -37,9 +37,9 @@ public sealed class FillCommandTests
         }
     }
 
-    /// <summary>What the pages have to cope with: somebody changes their name, and not everybody has an id.</summary>
+    /// <summary>What the pages have to cope with: somebody changes their name, and there are computer drivers.</summary>
     [Fact]
-    public async Task Somebody_has_a_new_name_in_the_second_half_and_some_cars_have_no_id()
+    public async Task Somebody_has_a_new_name_in_the_second_half_and_the_game_drives_some_cars()
     {
         var server = await StoreAsync(Two with { Cars = "LMGT3=12" });
 
@@ -47,7 +47,8 @@ public sealed class FillCommandTests
             .GroupBy(session => session.Driver, session => session.Entries[SessionEntry.Own].DisplayName)
             .Select(driver => driver.Distinct().Count());
         names.ShouldBe([1, 2], ignoreOrder: true);
-        server.Sessions.Values.ShouldAllBe(session => session.Entries.Values.Count(car => car.SimDriverId == null) == 1);
+        server.Sessions.Values.ShouldAllBe(session => session.Entries.Values.Count(car => car.IsComputer) == 1);
+        server.Sessions.Values.ShouldAllBe(session => session.Entries.Values.All(car => car.SimDriverId!.StartsWith("ai:") == car.IsComputer));
         server.Sessions.Values.ShouldAllBe(session => session.Entries[SessionEntry.Own].SimDriverId == session.Driver);
     }
 

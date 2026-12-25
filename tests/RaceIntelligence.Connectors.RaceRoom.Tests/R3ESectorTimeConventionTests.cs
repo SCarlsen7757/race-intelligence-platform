@@ -107,7 +107,7 @@ public sealed class R3ESectorTimeConventionTests
             .WithPreviousLap(sector1: 30.1f, sector2: 30.3f, sector3: 32.3f)
             .Build();
 
-        var standing = R3ETelemetryMapper.ToDriverStanding(in driver, R3ESectorTimeConvention.PerSector);
+        var standing = R3ETelemetryMapper.ToDriverStanding(in driver, new R3EDriverIdentity("4242"), R3ESectorTimeConvention.PerSector);
 
         // DriverStanding documents its splits as cumulative, so the mapper converts rather than
         // passing a second convention downstream.
@@ -131,7 +131,7 @@ public sealed class R3ESectorTimeConventionTests
             .WithPreviousLap(sector1: -1f, sector2: 30.3f, sector3: 32.3f)
             .Build();
 
-        var standing = R3ETelemetryMapper.ToDriverStanding(in driver, R3ESectorTimeConvention.PerSector);
+        var standing = R3ETelemetryMapper.ToDriverStanding(in driver, new R3EDriverIdentity("4242"), R3ESectorTimeConvention.PerSector);
 
         standing.PreviousSectorTimes.ShouldAllBe(t => t == null);
         standing.PreviousLapTime.ShouldBeNull();
@@ -145,7 +145,7 @@ public sealed class R3ESectorTimeConventionTests
             .WithPreviousLap(sector1: 30.1f, sector2: 60.4f, sector3: 92.7f)
             .Build();
 
-        var standing = R3ETelemetryMapper.ToDriverStanding(in driver, R3ESectorTimeConvention.Cumulative);
+        var standing = R3ETelemetryMapper.ToDriverStanding(in driver, new R3EDriverIdentity("4242"), R3ESectorTimeConvention.Cumulative);
 
         standing.PreviousSectorTimes[1]!.Value.TotalSeconds.ShouldBe(60.4, tolerance: 1e-4);
         standing.PreviousLapTime!.Value.TotalSeconds.ShouldBe(92.7, tolerance: 1e-4);

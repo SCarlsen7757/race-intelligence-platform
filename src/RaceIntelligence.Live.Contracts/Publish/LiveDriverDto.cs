@@ -24,13 +24,13 @@ namespace RaceIntelligence.Live.Contracts.Publish;
 [MessagePackObject]
 public sealed record LiveDriverDto
 {
-    /// <summary>The simulator's stable driver identity, when it reports one. The join key across clients.</summary>
+    /// <summary>What the driver is known by, in every client. See <see cref="RaceIntelligence.Core.Sessions.DriverStanding.SimDriverId"/>.</summary>
     [Key(0)]
-    public string? SimDriverId { get; init; }
+    public required string SimDriverId { get; init; }
 
-    /// <summary>The simulator's per-session slot. Fallback join key when there is no driver identity.</summary>
+    /// <summary>Whether the simulator drives the car, and not a player.</summary>
     [Key(1)]
-    public int? SlotId { get; init; }
+    public bool IsComputer { get; init; }
 
     /// <summary>The driver's name as the simulator publishes it.</summary>
     [Key(2)]

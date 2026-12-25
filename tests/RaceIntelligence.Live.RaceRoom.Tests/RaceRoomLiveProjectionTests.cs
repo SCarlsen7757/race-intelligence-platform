@@ -168,7 +168,6 @@ public sealed class RaceRoomLiveProjectionTests
         byte[] bytes = MessagePackSerializer.Serialize<LivePublisherMessage>(
             new LiveCarFrame(
                 Guid.NewGuid(),
-                "4242",
                 DateTimeOffset.UtcNow,
                 LiveRate.Fast,
                 new RaceRoomLiveProjection().Project(new RaceRoomReading(busy), LiveRate.Fast).ShouldNotBeNull()),

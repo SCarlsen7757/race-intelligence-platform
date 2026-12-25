@@ -113,6 +113,9 @@ internal record SimulationOptions : IValidatableObject
     /// <summary>The slot of the car that sends its telemetry.</summary>
     public int Driver => RaceRoom.Field.Find(Field, Drive)?.Slot ?? throw new InvalidOperationException($"There is no '{Drive}' in the race.");
 
+    /// <summary>The slots of the cars that the game drives.</summary>
+    public virtual IReadOnlySet<int> Computers => Field.Where(car => car.IsComputer).Select(car => car.Slot).ToHashSet();
+
     public virtual IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (Session is SessionChoice.Endless && Speed != 1)
@@ -134,6 +137,11 @@ internal record SimulationOptions : IValidatableObject
             var there = cars.GroupBy(car => car.Class).Select(carClass =>
                 $"{carClass.Key.Name}:1 to {carClass.Key.Name}:{carClass.Count()} ({string.Join(", ", carClass.Select(car => car.Model.Name).Distinct())})");
             yield return new ValidationResult($"--drive: there is no '{Drive}' in the race. There are {string.Join("; ", there)}.", [nameof(Drive)]);
+        }
+        else if (Computers.Contains(Driver))
+        {
+            // Everybody else in the race would still see a computer driver there.
+            yield return new ValidationResult($"--drive: the game drives '{Drive}' itself. Choose the car before or after it.", [nameof(Drive)]);
         }
     }
 

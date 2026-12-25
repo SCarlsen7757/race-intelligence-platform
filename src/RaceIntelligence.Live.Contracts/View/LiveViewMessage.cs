@@ -337,6 +337,7 @@ public sealed record TrackSectorState(float? Start, bool? Yellow);
 public sealed record TowerRow(
     string DriverKey,
     string DisplayName,
+    bool IsComputer,
     int? CarNumber,
     string? SimCarId,
     string? SimCarClassId,

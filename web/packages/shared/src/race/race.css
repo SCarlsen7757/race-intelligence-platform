@@ -56,6 +56,28 @@
   text-overflow: ellipsis;
 }
 
+/* What is said of a driver stays there when the name is cut off. */
+.timing__name {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+
+.timing__name button {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.computer-mark {
+  color: var(--muted);
+  font-size: var(--small);
+  text-decoration: none;
+}
+
+.timing [data-selected='true'] .computer-mark {
+  color: inherit;
+}
+
 .timing tbody tr {
   cursor: pointer;
 }

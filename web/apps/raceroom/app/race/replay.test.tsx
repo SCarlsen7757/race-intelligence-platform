@@ -98,6 +98,7 @@ describe('a replay', () => {
     const car = (driverKey: string, displayName: string, tier: TowerRow['tier']): TowerRow => ({
       driverKey,
       displayName,
+      isComputer: false,
       tier,
       completedLaps: 3,
       currentSectorMs: [],

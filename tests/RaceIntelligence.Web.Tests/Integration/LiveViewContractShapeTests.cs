@@ -255,7 +255,7 @@ public sealed class LiveViewContractShapeTests
             0,
             LiveTowerProjector.Project(
                 LiveDtoFactory.Standings(LiveDtoFactory.Standing(simDriverId: "1", position: 1)),
-                new HashSet<string>(["id:1"]),
+                new HashSet<string>(["1"]),
                 static _ => null));
 
         Serialize(message).GetProperty("drivers")[0].GetProperty("tier").GetString().ShouldBe("Self");
@@ -269,7 +269,7 @@ public sealed class LiveViewContractShapeTests
     public void A_car_frame_wraps_the_payload_without_changing_it()
     {
         var json = Serialize(new CarFrameMessage(
-            "room-1", "id:1", DateTimeOffset.UnixEpoch, LiveRate.Medium, """{"heel":null,"sails":[1,2]}"""u8.ToArray()));
+            "room-1", "1", DateTimeOffset.UnixEpoch, LiveRate.Medium, """{"heel":null,"sails":[1,2]}"""u8.ToArray()));
 
         json.GetProperty("type").GetString().ShouldBe("carFrame");
         PropertyNames(json).ShouldBe(
@@ -283,7 +283,7 @@ public sealed class LiveViewContractShapeTests
     {
         var message = new LapHistoryMessage(
             "room-1",
-            "id:1",
+            "1",
             [new LapRecord(7, 104_500, [30_000, 70_000, 104_500], Valid: false)],
             Truncated: true);
 
@@ -312,7 +312,7 @@ public sealed class LiveViewContractShapeTests
     public void A_lap_with_no_recorded_time_omits_it_rather_than_sending_zero()
     {
         var message = new LapHistoryMessage(
-            "room-1", "id:1", [new LapRecord(7, LapTimeMs: null, SectorMs: [], Valid: null)], Truncated: false);
+            "room-1", "1", [new LapRecord(7, LapTimeMs: null, SectorMs: [], Valid: null)], Truncated: false);
 
         var names = PropertyNames(Serialize(message).GetProperty("laps")[0]).ToList();
 
@@ -339,10 +339,10 @@ public sealed class LiveViewContractShapeTests
     /// </summary>
     [Theory]
     [InlineData("""{"type":"watchRoom","roomId":"abc"}""", typeof(WatchRoomCommand))]
-    [InlineData("""{"type":"focusDriver","driverKey":"id:2"}""", typeof(FocusDriverCommand))]
-    [InlineData("""{"type":"unfocusDriver","driverKey":"id:2"}""", typeof(UnfocusDriverCommand))]
-    [InlineData("""{"type":"subscribeLapHistory","driverKey":"id:2"}""", typeof(SubscribeLapHistoryCommand))]
-    [InlineData("""{"type":"unsubscribeLapHistory","driverKey":"id:2"}""", typeof(UnsubscribeLapHistoryCommand))]
+    [InlineData("""{"type":"focusDriver","driverKey":"2"}""", typeof(FocusDriverCommand))]
+    [InlineData("""{"type":"unfocusDriver","driverKey":"2"}""", typeof(UnfocusDriverCommand))]
+    [InlineData("""{"type":"subscribeLapHistory","driverKey":"2"}""", typeof(SubscribeLapHistoryCommand))]
+    [InlineData("""{"type":"unsubscribeLapHistory","driverKey":"2"}""", typeof(UnsubscribeLapHistoryCommand))]
     [InlineData("""{"type":"watchRoom","roomId":null}""", typeof(WatchRoomCommand))]
     public void The_commands_the_dashboard_sends_deserialize(string json, Type expected)
     {

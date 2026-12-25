@@ -362,6 +362,10 @@ partial class _20261225004749_DriverNames
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
 
+                b.Property<bool>("IsComputer")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_computer");
+
                 b.Property<string>("SimDriverId")
                     .IsRequired()
                     .HasColumnType("text")

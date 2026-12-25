@@ -42,6 +42,7 @@ internal static class DtoFactory
         SessionIteration: 1,
         StartedAtUtc: DateTimeOffset.UtcNow,
         PlayerName: "Test Driver",
+        SimDriverId: $"sim-{Guid.NewGuid():N}",
         CarName: "Test GT3 Car",
         CarClassName: "GT3",
         ManufacturerName: "Acme Motors",

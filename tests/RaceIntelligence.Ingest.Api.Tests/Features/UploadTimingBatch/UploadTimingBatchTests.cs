@@ -14,8 +14,8 @@ public sealed class UploadTimingBatchTests(AspireAppFixture fixture)
 {
     private static readonly SessionEntry[] Entries =
     [
-        new() { EntryNumber = 0, DisplayName = "Me" },
-        new() { EntryNumber = 1, DisplayName = "Anna" },
+        new() { EntryNumber = 0, DisplayName = "Me", SimDriverId = "upload-Me" },
+        new() { EntryNumber = 1, DisplayName = "Anna", SimDriverId = "upload-Anna" },
     ];
 
     private static TimingSnapshot Snapshot(int number, params int[] entries) => new()
@@ -83,6 +83,8 @@ public sealed class UploadTimingBatchTests(AspireAppFixture fixture)
             good with { SchemaVersion = SchemaVersion.Current + 1 },
             good with { RecordingId = Guid.NewGuid() },
             good with { Entries = [.. Entries, null!] },
+            good with { Entries = [Entries[0], Entries[1] with { SimDriverId = null }] },
+            good with { Entries = [Entries[0], Entries[1] with { SimDriverId = "" }] },
             good with { Snapshots = [null!] },
             good with { Snapshots = [Snapshot(0) with { Cars = [null!] }] },
             good with { Snapshots = [Snapshot(0, 2)] },

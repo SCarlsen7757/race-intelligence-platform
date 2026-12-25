@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using Microsoft.Extensions.Logging;
 using RaceIntelligence.Connectors.RaceRoom.Interop;
 using RaceIntelligence.Connectors.RaceRoom.Tests.Support;
 using RaceIntelligence.Collector.Abstractions.Telemetry;
@@ -88,9 +90,7 @@ public class RaceRoomTelemetrySourceStandingsTests
         standings.Standings.Drivers.Select(d => d.DisplayName).ShouldBe(["Kimi", "Rival"]);
         standings.Standings.Drivers[0].Position.ShouldBe(1);
 
-        // The local car is identified, which is what marks the row the publishing machine has rich
-        // telemetry for.
-        standings.Standings.LocalSimDriverId.ShouldBe("4242");
+        standings.Standings.Drivers.Select(d => d.SimDriverId).ShouldBe(["4242", "99"]);
         standings.Standings.RecordingId.ShouldNotBe(Guid.Empty);
     }
 
@@ -196,6 +196,50 @@ public class RaceRoomTelemetrySourceStandingsTests
             .BuildBytes());
 
         await AssertNoStandingsBeforeLapCompletesAsync(enumerator);
+    }
+
+    /// <summary>A session is somebody's, so without an id there is none. The log says why, and never whose id it is.</summary>
+    [Fact]
+    public async Task Without_an_id_of_the_player_nothing_starts_and_the_log_says_so_once()
+    {
+        var log = new Logged();
+        var view = new FakeSharedMemoryView(new R3ESharedRawBuilder().InMenus().BuildBytes());
+        await using var source = new RaceRoomTelemetrySource(FastOptions with { DriverIdWait = TimeSpan.FromMilliseconds(20) }, () => view, log);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cts.CancelAfter(TimeSpan.FromSeconds(15));
+        await using var enumerator = source.ReadAllAsync(cts.Token).GetAsyncEnumerator();
+        await NextSkippingSamplesAsync<ConnectionStateChanged>(enumerator);
+
+        var next = enumerator.MoveNextAsync().AsTask();
+        for (var tick = 100; log.Lines.IsEmpty || tick < 200; tick++)
+        {
+            view.SetFrame(new R3ESharedRawBuilder()
+                .InRaceSession("Test Track", "Test Layout").WithTicks(tick).WithDrivers(Field())
+                .Configure((ref R3ESharedRaw raw) => raw.Player.UserId = -1)
+                .BuildBytes());
+            await Task.Delay(1, cts.Token);
+        }
+
+        next.IsCompleted.ShouldBeFalse();
+        log.Lines.ShouldHaveSingleItem().ShouldContain("no id for you");
+
+        view.SetFrame(OnTrackFrame(ticks: 1_000_000));
+        (await next).ShouldBeTrue();
+        (await NextSkippingSamplesAsync<SessionStarted>(enumerator)).Session.SimDriverId.ShouldBe("4242");
+        await NextSkippingSamplesAsync<StandingsUpdated>(enumerator);
+        await NextSkippingSamplesAsync<StandingsUpdated>(enumerator);
+        log.Lines.Count.ShouldBe(2);
+        log.Lines.Last().ShouldBe("The game gives 2 cars: 2 players, 0 computer drivers, 0 left out.");
+        log.Lines.ShouldAllBe(line => !line.Contains("4242"));
+    }
+
+    private sealed class Logged : ILogger
+    {
+        public ConcurrentQueue<string> Lines { get; } = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Lines.Enqueue(formatter(state, exception));
     }
 
     /// <summary>

@@ -99,21 +99,18 @@ public enum DriverFinishStatus
 public sealed record DriverStanding
 {
     /// <summary>
-    /// The simulator's stable identifier for the human or AI driving this car, when it has one.
+    /// The simulator's stable identifier for whoever drives this car. A connector gives a computer driver one of its own
+    /// when the simulator has none, and leaves out a car of which it can't say who drives it.
     /// </summary>
     /// <remarks>
     /// This is the join key across collectors: a driver's own machine reports this id for itself,
-    /// and every other machine in the same session reports the same id for that driver. Prefer it
-    /// over <see cref="SlotId"/> and <see cref="DisplayName"/>, both of which are only unique
-    /// within a single session and a single machine's view of it respectively.
+    /// and every other machine in the same session reports the same id for that driver. No two cars
+    /// in one snapshot have the same.
     /// </remarks>
-    public string? SimDriverId { get; init; }
+    public required string SimDriverId { get; init; }
 
-    /// <summary>
-    /// The simulator's per-session slot for this car. Unique within a session but reused across
-    /// sessions, so it is a fallback join key rather than an identity.
-    /// </summary>
-    public int? SlotId { get; init; }
+    /// <summary>Whether the simulator drives this car, and not a player.</summary>
+    public bool IsComputer { get; init; }
 
     /// <summary>The driver's name as the simulator publishes it.</summary>
     public required string DisplayName { get; init; }

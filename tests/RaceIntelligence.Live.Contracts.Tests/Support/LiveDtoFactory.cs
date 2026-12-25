@@ -16,7 +16,7 @@ internal static class LiveDtoFactory
     public static DriverStanding FullyPopulatedStanding(string simDriverId = "4242") => new()
     {
         SimDriverId = simDriverId,
-        SlotId = 7,
+        IsComputer = true,
         DisplayName = "Kimi Räikkönen",
         CarNumber = 11,
         SimCarId = "300",
@@ -50,6 +50,7 @@ internal static class LiveDtoFactory
     /// </summary>
     public static DriverStanding EmptyStanding() => new()
     {
+        SimDriverId = "1",
         DisplayName = "Unknown",
         CompletedLaps = 0,
         PitStopStatus = PitStopStatus.Unavailable,
@@ -62,7 +63,6 @@ internal static class LiveDtoFactory
         RecordingId = Guid.Parse("11111111-2222-3333-4444-555555555555"),
         CapturedAtUtc = new DateTimeOffset(2026, 8, 16, 12, 34, 56, 789, TimeSpan.Zero),
         SimulationTime = 123.5,
-        LocalSimDriverId = "4242",
         Drivers = [FullyPopulatedStanding(), EmptyStanding()],
         PitWindow = new PitWindow
         {

@@ -98,6 +98,20 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
         (await fixture.PostAsync("/api/v1/recordings", shouted)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(" ")]
+    public async Task A_recording_of_nobody_is_refused(string? driver)
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire unavailable");
+        var request = System.Text.Json.JsonSerializer.SerializeToNode(DtoFactory.RecordingCreateRequest())!.AsObject();
+        request["SimDriverId"] = driver;
+
+        using var response = await fixture.PostAsync("/api/v1/recordings", request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
     [Fact]
     public async Task Unsupported_schema_version_is_rejected_with_400()
     {

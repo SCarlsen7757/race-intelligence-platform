@@ -40,7 +40,7 @@ internal sealed class Seed(ReadAppFixture fixture)
 
             SessionIteration: 1,
             StartedAtUtc: startedAt ?? DateTimeOffset.UtcNow,
-            SimDriverId: simDriverId,
+            SimDriverId: simDriverId ?? $"sim-{id:N}",
             PlayerName: playerName ?? "Test Driver",
             CarName: "Test GT3 Car",
             CarClassName: "GT3",

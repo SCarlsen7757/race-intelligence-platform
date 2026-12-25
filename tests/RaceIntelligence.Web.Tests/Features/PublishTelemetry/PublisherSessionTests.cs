@@ -123,14 +123,27 @@ public sealed class PublisherSessionTests
     public Task An_unknown_rate_closes_the_connection() =>
         ShouldCloseOnAsync(LiveDtoFactory.CarFrame(rate: (LiveRate)7));
 
-    private static async Task ShouldCloseOnAsync(LiveCarFrame frame)
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    public async Task A_session_or_a_car_without_a_driver_closes_the_connection(string driver)
+    {
+        await ShouldCloseOnAsync(LiveDtoFactory.SessionFrame(simDriverId: driver));
+        await ShouldCloseOnAsync(LiveDtoFactory.StandingsFrameOf(LiveDtoFactory.RecordingId, LiveDtoFactory.Driver(), LiveDtoFactory.Driver(driver)));
+    }
+
+    [Fact]
+    public Task A_driver_who_is_in_the_timing_twice_closes_the_connection() =>
+        ShouldCloseOnAsync(LiveDtoFactory.StandingsFrameOf(LiveDtoFactory.RecordingId, LiveDtoFactory.Driver("7"), LiveDtoFactory.Driver("7")));
+
+    private static async Task ShouldCloseOnAsync(LivePublisherMessage message)
     {
         var hub = new LiveHubFixture();
         var socket = new FakeLiveSocket();
 
         socket.Push(LiveDtoFactory.Hello());
         socket.Push(LiveDtoFactory.SessionFrame());
-        socket.Push(frame);
+        socket.Push(message);
 
         await hub.PublishAsync(socket);
 
@@ -437,7 +450,7 @@ public sealed class PublisherSessionTests
         var clientId = Guid.NewGuid();
 
         socket.Push(LiveDtoFactory.Hello(clientId));
-        socket.Push(LiveDtoFactory.SessionFrame(localSimDriverId: "2"));
+        socket.Push(LiveDtoFactory.SessionFrame(simDriverId: "2"));
 
         // Announce first, so the viewer can subscribe to a room that exists before standings arrive.
         var running = hub.PublishAsync(socket);
@@ -451,7 +464,7 @@ public sealed class PublisherSessionTests
         var viewer = hub.AddViewer(hub.Rooms.BuildRoomList().Rooms.Single().RoomId);
 
         socket.Push(LiveDtoFactory.StandingsFrame(driverCount: 3));
-        socket.Push(LiveDtoFactory.CarFrame(simDriverId: "2"));
+        socket.Push(LiveDtoFactory.CarFrame());
 
         TowerSnapshotMessage? tower = null;
         for (int i = 0; i < 200 && tower is null; i++)
@@ -468,6 +481,6 @@ public sealed class PublisherSessionTests
 
         tower.ShouldNotBeNull();
         tower.Drivers.Count.ShouldBe(3);
-        tower.Drivers.Single(row => row.DriverKey == "id:2").Tier.ShouldBe(LiveDataTier.Self);
+        tower.Drivers.Single(row => row.DriverKey == "2").Tier.ShouldBe(LiveDataTier.Self);
     }
 }

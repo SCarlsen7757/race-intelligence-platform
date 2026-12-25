@@ -12,13 +12,12 @@ namespace RaceIntelligence.Collector.Plugins.Ingest.Tests;
 public sealed class TimingRecorderTests
 {
     private static readonly DateTimeOffset Start = new(2026, 12, 24, 12, 0, 0, TimeSpan.Zero);
-    private static readonly SessionInfo Session = SessionInfoFactory.Create() with { SimSlotId = 7 };
+    private static readonly SessionInfo Session = SessionInfoFactory.Create();
 
-    private static DriverStanding Driver(string name, int slot, string? account = null) => new()
+    private static DriverStanding Driver(string name, string? account = null) => new()
     {
         DisplayName = name,
-        SlotId = slot,
-        SimDriverId = account,
+        SimDriverId = account ?? (name == "Me" ? Session.SimDriverId : name),
         SimCarId = "car-1",
     };
 
@@ -81,7 +80,7 @@ public sealed class TimingRecorderTests
         recorder.Add(Standings(100));
         recorder.Finish().ShouldBeNull();
 
-        recorder.Add(Standings(100.1, Driver("Anna", 1) with { FinishStatus = DriverFinishStatus.Finished }));
+        recorder.Add(Standings(100.1, Driver("Anna") with { FinishStatus = DriverFinishStatus.Finished }));
 
         var last = recorder.Finish().ShouldNotBeNull();
         last.Snapshot.SnapshotNumber.ShouldBe(1);
@@ -90,64 +89,45 @@ public sealed class TimingRecorderTests
     }
 
     [Fact]
-    public void Everybody_keeps_their_number_and_a_slot_that_is_given_to_another_gets_a_new_one()
+    public void Everybody_keeps_their_number_and_another_car_gets_a_new_one()
     {
         var recorder = new TimingRecorder(Session);
         int[] Numbers(double at, params DriverStanding[] drivers) =>
             [.. recorder.Add(Standings(at, drivers))!.Snapshot.Cars.Select(car => car.EntryNumber)];
 
-        Numbers(1, Driver("Anna", 1), Driver("Bo", 2)).ShouldBe([1, 2]);
-        Numbers(2, Driver("Bo", 2), Driver("Anna", 1)).ShouldBe([2, 1]);
-        Numbers(3, Driver("Anna", 1), Driver("Carl", 2)).ShouldBe([1, 3]);
-
-        // Online, somebody who comes back is the same driver, whatever slot they get.
-        Numbers(4, Driver("Dina", 4, "account-4")).ShouldBe([4]);
-        Numbers(5, Driver("Dina", 5, "account-4")).ShouldBe([4]);
-        Numbers(6, Driver("Dina", 5, "account-4") with { SimCarId = "car-2" }).ShouldBe([5]);
+        Numbers(1, Driver("Anna"), Driver("Bo")).ShouldBe([1, 2]);
+        Numbers(2, Driver("Bo"), Driver("Anna")).ShouldBe([2, 1]);
+        Numbers(3, Driver("Carl")).ShouldBe([3]);
+        // Somebody who comes back is the same driver, also with a new name.
+        Numbers(4, Driver("Bo the second", "Bo")).ShouldBe([2]);
+        Numbers(5, Driver("Bo") with { SimCarId = "car-2" }).ShouldBe([4]);
+        // A namesake is somebody else.
+        Numbers(6, Driver("Anna", "account-1"), Driver("Anna")).ShouldBe([5, 1]);
     }
 
     [Fact]
-    public void An_id_that_comes_later_or_is_gone_for_a_moment_does_not_make_another_car()
+    public void Somebody_who_begins_again_is_one_new_car()
     {
         var recorder = new TimingRecorder(Session);
-        int[] Numbers(double at, params DriverStanding[] drivers) =>
-            [.. recorder.Add(Standings(at, drivers))!.Snapshot.Cars.Select(car => car.EntryNumber)];
+        SessionTiming At(double at, int laps) => recorder.Add(Standings(at, Driver("Eve") with { CompletedLaps = laps }))!;
 
-        Numbers(1, Driver("Eve", 4)).ShouldBe([1]);
-        Numbers(2, Driver("Eve", 4, "account-4")).ShouldBe([1]);
-        Numbers(3, Driver("Eve", 4)).ShouldBe([1]);
-        Numbers(4, Driver("Eve", 6, "account-4")).ShouldBe([1]);
-        // A namesake gets the slot, with an id and without one.
-        Numbers(5, Driver("Eve", 6, "account-5"), Driver("Eve", 9, "account-4")).ShouldBe([2, 1]);
-        Numbers(6, Driver("Eve", 9), Driver("Eve", 8, "account-4")).ShouldBe([1, 3], "the first is the one with the id");
-    }
-
-    [Fact]
-    public void Somebody_whose_id_is_gone_while_they_begin_again_is_one_new_car()
-    {
-        var recorder = new TimingRecorder(Session);
-        SessionTiming At(double at, int laps, string? account) =>
-            recorder.Add(Standings(at, Driver("Eve", 4, account) with { CompletedLaps = laps }))!;
-
-        At(1, 5, "account-4").Snapshot.Cars.Single().EntryNumber.ShouldBe(1);
-        At(2, 0, null).Entries.Select(entry => (entry.EntryNumber, entry.StartedAgain)).ShouldBe([(1, true), (2, false)]);
-        At(3, 0, "account-4").Snapshot.Cars.Single().EntryNumber.ShouldBe(2);
+        At(1, 5).Snapshot.Cars.Single().EntryNumber.ShouldBe(1);
+        At(2, 0).Entries.Select(entry => (entry.EntryNumber, entry.StartedAgain)).ShouldBe([(1, true), (2, false)]);
+        At(3, 0).Snapshot.Cars.Single().EntryNumber.ShouldBe(2);
     }
 
     [Theory]
-    [InlineData("sim-driver-4711", 1, true)]
-    [InlineData("somebody-else", 7, false)]
-    [InlineData(null, 7, true)]
-    [InlineData(null, 1, false)]
-    public void The_car_the_telemetry_comes_from_has_a_number_that_the_server_knows(string? account, int slot, bool own) =>
-        (new TimingRecorder(Session).Add(Standings(1, Driver("Anna", slot, account)))!
+    [InlineData("sim-driver-4711", true)]
+    [InlineData("somebody-else", false)]
+    public void The_car_the_telemetry_comes_from_has_a_number_that_the_server_knows(string account, bool own) =>
+        (new TimingRecorder(Session).Add(Standings(1, Driver("Anna", account)))!
             .Entries.ShouldHaveSingleItem().EntryNumber == SessionEntry.Own).ShouldBe(own);
 
     [Fact]
     public void A_lap_that_ends_between_two_that_are_stored_comes_with_the_next()
     {
         var recorder = new TimingRecorder(Session);
-        DriverStanding Anna(int laps) => Driver("Anna", 1) with
+        DriverStanding Anna(int laps) => Driver("Anna") with
         {
             CompletedLaps = laps,
             CurrentLapTime = TimeSpan.FromSeconds(0.05),
@@ -186,8 +166,8 @@ public sealed class TimingRecorderTests
     public void A_lap_that_still_waits_for_its_time_when_the_session_ends_is_not_lost()
     {
         var recorder = new TimingRecorder(Session);
-        recorder.Add(Standings(100, Driver("Anna", 1) with { CompletedLaps = 0 }));
-        recorder.Add(Standings(100.5, Driver("Anna", 1) with { CompletedLaps = 1 }, Driver("Bo", 2)))!.Laps.ShouldBeEmpty();
+        recorder.Add(Standings(100, Driver("Anna") with { CompletedLaps = 0 }));
+        recorder.Add(Standings(100.5, Driver("Anna") with { CompletedLaps = 1 }, Driver("Bo")))!.Laps.ShouldBeEmpty();
 
         var last = recorder.Finish()!;
 
@@ -201,8 +181,8 @@ public sealed class TimingRecorderTests
     public void Somebody_who_retires_and_leaves_between_two_that_are_stored_has_retired()
     {
         var recorder = new TimingRecorder(Session);
-        recorder.Add(Standings(100, Driver("Anna", 1)));
-        recorder.Add(Standings(100.1, Driver("Anna", 1) with { FinishStatus = DriverFinishStatus.DidNotFinish })).ShouldBeNull();
+        recorder.Add(Standings(100, Driver("Anna")));
+        recorder.Add(Standings(100.1, Driver("Anna") with { FinishStatus = DriverFinishStatus.DidNotFinish })).ShouldBeNull();
 
         recorder.Add(Standings(100.5))!.Entries.ShouldHaveSingleItem().FinishStatus.ShouldBe(DriverFinishStatus.DidNotFinish);
         recorder.Add(Standings(101))!.Entries.ShouldBeEmpty();
@@ -213,23 +193,20 @@ public sealed class TimingRecorderTests
     {
         var recorder = new TimingRecorder(Session);
         SessionTiming At(double seconds, int position) =>
-            recorder.Add(Standings(seconds, Driver("Anna", 1) with { Position = position }, Driver("Me", 7)))!;
+            recorder.Add(Standings(seconds, Driver("Anna") with { Position = position }, Driver("Me")))!;
 
         TimingRecorder.ToRequest(Session.RecordingId, [At(1, 9), At(2, 8)])
             .Entries.Select(entry => (entry.EntryNumber, entry.Position)).ShouldBe([(0, null), (1, 8)]);
     }
 
     [Fact]
-    public void Everybody_is_sent_with_the_id_that_the_game_gives_them()
+    public void Everybody_is_sent_with_their_id()
     {
         var timing = new TimingRecorder(Session).Add(
-            Standings(1, Driver("Anna", 1, "account-1"), Driver("Computer", 2), Driver("Me", 7, Session.SimDriverId)) with
-            {
-                LocalSimDriverId = Session.SimDriverId,
-            })!;
+            Standings(1, Driver("Anna", "account-1"), Driver("Computer", "ai:Computer:7") with { IsComputer = true }, Driver("Me")))!;
 
-        TimingRecorder.ToRequest(Session.RecordingId, [timing]).Entries.Select(entry => (entry.DisplayName, entry.SimDriverId))
-            .ShouldBe([("Me", Session.SimDriverId), ("Anna", "account-1"), ("Computer", null)]);
+        TimingRecorder.ToRequest(Session.RecordingId, [timing]).Entries.Select(entry => (entry.DisplayName, entry.SimDriverId, entry.IsComputer))
+            .ShouldBe([("Me", Session.SimDriverId, false), ("Anna", "account-1", false), ("Computer", "ai:Computer:7", true)]);
     }
 
     /// <summary>A new field in the standings must be stored, or added to those that are left out.</summary>
@@ -238,7 +215,6 @@ public sealed class TimingRecorderTests
     {
         string[] leftOut =
         [
-            nameof(DriverStanding.SlotId),
             // These are in the laps.
             nameof(DriverStanding.PreviousLapTime), nameof(DriverStanding.PreviousSectorTimes),
             nameof(DriverStanding.BestLapTime), nameof(DriverStanding.BestSectorTimes),
@@ -258,8 +234,9 @@ public sealed class TimingRecorderTests
     {
         var ms = 0;
         TimeSpan Next() => TimeSpan.FromMilliseconds(++ms * 1000.5);
-        var driver = Driver("Anna", 1) with
+        var driver = Driver("Anna") with
         {
+            IsComputer = true,
             CarNumber = 1,
             SimCarClassId = "class-1",
             SimManufacturerId = "maker-1",
@@ -297,6 +274,8 @@ public sealed class TimingRecorderTests
         {
             EntryNumber = 1,
             DisplayName = "Anna",
+            SimDriverId = "Anna",
+            IsComputer = true,
             CarNumber = 1,
             SimCarId = "car-1",
             SimCarClassId = "class-1",
@@ -368,13 +347,13 @@ public sealed class TimingRecorderTests
     }
 
     [Fact]
-    public void Two_cars_that_nothing_tells_apart_do_not_stop_the_others()
+    public void A_driver_who_is_there_twice_does_not_stop_the_others()
     {
         var timing = new TimingRecorder(SessionInfoFactory.Create()).Add(new SessionStandings
         {
             RecordingId = Guid.CreateVersion7(),
             CapturedAtUtc = Start,
-            Drivers = [.. new[] { "Guest", "Guest", "Anna" }.Select(name => new DriverStanding { DisplayName = name })],
+            Drivers = [.. new[] { "Guest", "Guest", "Anna" }.Select(name => Driver(name))],
         })!;
 
         timing.Entries.Select(entry => entry.DisplayName).ShouldBe(["Guest", "Anna"]);

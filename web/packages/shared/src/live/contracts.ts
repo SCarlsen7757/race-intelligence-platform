@@ -49,6 +49,8 @@ export interface LiveRoomSummary {
 export interface TowerRow {
   driverKey: string;
   displayName: string;
+  /** Whether the game drives the car. */
+  isComputer: boolean;
   carNumber?: number | null;
   simCarId?: string | null;
   simCarClassId?: string | null;

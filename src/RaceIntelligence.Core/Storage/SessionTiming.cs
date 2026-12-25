@@ -77,11 +77,16 @@ public sealed record SessionEntry
     public bool StartedAgain { get; init; }
 
     /// <summary>
-    /// The simulator's own id of the driver, which stays the same when the name changes. Null when it has none, as for
-    /// a computer driver. Only a collector sets it: it is stored as <see cref="DriverId"/>, and never read back.
+    /// The simulator's own id of the driver, which stays the same when the name changes. See
+    /// <see cref="DriverStanding.SimDriverId"/>. Only a collector sets it, and always: it is stored as
+    /// <see cref="DriverId"/>, and never read back.
     /// </summary>
     [Key(16)]
     public string? SimDriverId { get; init; }
+
+    /// <summary>Whether the simulator drove it, and not a player.</summary>
+    [Key(17)]
+    public bool IsComputer { get; init; }
 
     /// <summary>Our id of the driver, in every session. Only known of what is stored.</summary>
     [IgnoreMember]

@@ -106,23 +106,6 @@ internal sealed class R3EPitLaneTracker
             ? (PitLaneState)rawPitState
             : inferred;
 
-    /// <summary>
-    /// Whether a driver array entry is the car this machine is driving, by the same identity ladder
-    /// <see cref="R3ETelemetryMapper"/> keys standings on.
-    /// </summary>
-    internal static bool IsLocalCar(in R3EDriverData driver, in R3ESharedRaw raw)
-    {
-        int localUserId = raw.VehicleInfo.UserId > 0 ? raw.VehicleInfo.UserId : raw.Player.UserId;
-        if (localUserId > 0 && driver.DriverInfo.UserId > 0)
-        {
-            return driver.DriverInfo.UserId == localUserId;
-        }
-
-        // Offline, where RaceRoom issues no account id at all — the slot is the only thing left
-        // that distinguishes the local car from the AI sharing the track with it.
-        return raw.VehicleInfo.SlotId >= 0 && driver.DriverInfo.SlotId == raw.VehicleInfo.SlotId;
-    }
-
     private void Forget(int? slotId)
     {
         if (slotId is not null)

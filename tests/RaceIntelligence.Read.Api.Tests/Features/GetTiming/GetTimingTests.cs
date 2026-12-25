@@ -23,10 +23,10 @@ public sealed class GetTimingTests(ReadAppFixture fixture)
         [
             new()
             {
-                EntryNumber = 0, DisplayName = "Me", CarNumber = 7, SimCarClassId = "1703", LastSeenAtUtc = start, Position = 2,
+                EntryNumber = 0, DisplayName = "Me", SimDriverId = "timing-Me", CarNumber = 7, SimCarClassId = "1703", LastSeenAtUtc = start, Position = 2,
                 PositionInClass = 1, GridPosition = 3, CompletedLaps = 1, FinishStatus = DriverFinishStatus.Finished,
             },
-            new() { EntryNumber = 1, DisplayName = "Anna", LastSeenAtUtc = start, CompletedLaps = 1 },
+            new() { EntryNumber = 1, DisplayName = "Anna", SimDriverId = "timing-Anna", LastSeenAtUtc = start, CompletedLaps = 1 },
         ];
         await seed.LapAsync(id, 1, TimeSpan.FromMilliseconds(91_500));
         await seed.TimingAsync(

@@ -25,7 +25,7 @@ public class R3ETelemetryMapperSessionDetailsTests
             ConnectorVersion = "test",
         };
 
-        return R3ETelemetryMapper.ToSessionInfo(in raw, Guid.NewGuid(), gameVersion, SimCapabilities.None, DateTimeOffset.UtcNow).Details.ShouldNotBeNull();
+        return R3ETelemetryMapper.ToSessionInfo(in raw, Guid.NewGuid(), "4242", gameVersion, SimCapabilities.None, DateTimeOffset.UtcNow).Details.ShouldNotBeNull();
     }
 
     [Fact]

@@ -16,14 +16,14 @@ public static class CollectorHost
     /// <param name="args">Command-line arguments. Bare flags such as <c>--live</c> are supported.</param>
     /// <param name="plugins">Every plugin this collector can run. Configuration decides which do.</param>
     /// <param name="createSource">
-    /// Creates the simulator's source from the collector options and the standings interval. The
+    /// Creates the simulator's source from the collector options, the standings interval and the log. The
     /// interval is <see cref="Timeout.InfiniteTimeSpan"/> when no plugin consumes standings, so the
     /// source can skip its most expensive read.
     /// </param>
     public static void Run<TSample>(
         string[] args,
         IReadOnlyList<PluginCandidate> plugins,
-        Func<CollectorOptions, TimeSpan, ITelemetrySource<TSample>> createSource)
+        Func<CollectorOptions, TimeSpan, ILoggerFactory, ITelemetrySource<TSample>> createSource)
         where TSample : class, ITelemetrySample
     {
         var builder = Host.CreateApplicationBuilder(CollectorCommandLine.Expand(args));
@@ -53,7 +53,8 @@ public static class CollectorHost
             sp.GetServices<IStandingsObserver>()
                 .Select(observer => observer.StandingsInterval)
                 .DefaultIfEmpty(Timeout.InfiniteTimeSpan)
-                .Min()));
+                .Min(),
+            sp.GetRequiredService<ILoggerFactory>()));
 
         builder.Services.AddHostedService<TelemetryCollectorService<TSample>>();
 

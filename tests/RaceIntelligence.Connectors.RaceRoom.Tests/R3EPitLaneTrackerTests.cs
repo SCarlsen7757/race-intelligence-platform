@@ -145,38 +145,4 @@ public sealed class R3EPitLaneTrackerTests
         R3EPitLaneTracker.FromLocalPitState(rawPitState, PitLaneState.Entering)
             .ShouldBe(PitLaneState.Entering);
     }
-
-    [Fact]
-    public void The_local_car_is_matched_by_account_id_when_the_session_issues_one()
-    {
-        var raw = new R3ESharedRawBuilder()
-            .InRaceSession("Spa", "Grand Prix")
-            .Configure((ref R3ESharedRaw r) => r.VehicleInfo.UserId = 4242)
-            .Build();
-
-        var mine = new R3EDriverDataBuilder().WithName("Kimi").WithUserId(4242).Build();
-        var theirs = new R3EDriverDataBuilder().WithName("Rival").WithUserId(99).Build();
-
-        R3EPitLaneTracker.IsLocalCar(in mine, in raw).ShouldBeTrue();
-        R3EPitLaneTracker.IsLocalCar(in theirs, in raw).ShouldBeFalse();
-    }
-
-    /// <summary>
-    /// Offline RaceRoom issues no account ids at all, so the slot is the only thing separating the
-    /// local car from the AI beside it.
-    /// </summary>
-    [Fact]
-    public void The_local_car_falls_back_to_the_slot_when_nobody_has_an_account_id()
-    {
-        var raw = new R3ESharedRawBuilder()
-            .InRaceSession("Spa", "Grand Prix")
-            .Configure((ref R3ESharedRaw r) => r.VehicleInfo.SlotId = 3)
-            .Build();
-
-        var mine = new R3EDriverDataBuilder().WithName("Kimi").WithSlotId(3).Build();
-        var theirs = new R3EDriverDataBuilder().WithName("AI").WithSlotId(4).Build();
-
-        R3EPitLaneTracker.IsLocalCar(in mine, in raw).ShouldBeTrue();
-        R3EPitLaneTracker.IsLocalCar(in theirs, in raw).ShouldBeFalse();
-    }
 }

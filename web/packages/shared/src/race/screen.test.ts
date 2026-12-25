@@ -9,6 +9,7 @@ import { closing, levelOn, standings } from './standings';
 const row = (driverKey: string, more: Partial<TowerRow> = {}): TowerRow => ({
   driverKey,
   displayName: driverKey,
+  isComputer: false,
   currentSectorMs: [],
   previousSectorMs: [],
   bestSectorMs: [],

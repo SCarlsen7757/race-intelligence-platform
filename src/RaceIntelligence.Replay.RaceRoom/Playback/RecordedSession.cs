@@ -46,13 +46,16 @@ internal sealed class RecordedSession
                     one,
                     samplesOf(recording),
                     entry?.DisplayName ?? recording.DriverName ?? "Driver",
-                    // Its own in the session, also for somebody who is not in the timing.
-                    recording.EntryNumber);
+                    // A car that was stored without a driver is not in the timing here, so nobody else has this.
+                    IdOf(entry?.DriverId ?? recording.DriverId ?? recording.RecordingId));
             }),
         ];
     }
 
     public IReadOnlyList<Recording> Recordings { get; }
+
+    /// <summary>What a driver is known by in a replay: our own id, as the simulator's is not for everybody who watches.</summary>
+    public static string IdOf(Guid driverId) => driverId.ToString("N");
 
     /// <summary>The next moment that something was recorded. Null at the end.</summary>
     public DateTimeOffset? NextTime => Recordings.Select(recording => recording.NextTime).Append(_timing.NextTime).Min();
@@ -78,10 +81,10 @@ internal sealed class RecordedSession
         if (_timing.Current is { } snapshot && time - snapshot.CapturedAtUtc <= TimingLasts)
         {
             var timed = StoredTiming.At(Recordings[0].Session.RecordingId, _cars, snapshot, _timing.Next, time);
-            var known = timed.Drivers.Select(driver => driver.SlotId).ToHashSet();
+            var known = timed.Drivers.Select(driver => driver.SimDriverId).ToHashSet();
             return timed with
             {
-                Drivers = [.. timed.Drivers, .. own.SelectMany(standings => standings.Drivers).Where(driver => !known.Contains(driver.SlotId))],
+                Drivers = [.. timed.Drivers, .. own.SelectMany(standings => standings.Drivers).Where(driver => !known.Contains(driver.SimDriverId))],
             };
         }
 

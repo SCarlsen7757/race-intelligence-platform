@@ -40,7 +40,7 @@ public class TelemetryCollectorServiceTests
         {
             RecordingId = session.RecordingId,
             CapturedAtUtc = DateTimeOffset.UtcNow,
-            Drivers = [new DriverStanding { DisplayName = "A" }, new DriverStanding { DisplayName = "B" }],
+            Drivers = [new DriverStanding { DisplayName = "A", SimDriverId = "A" }, new DriverStanding { DisplayName = "B", SimDriverId = "B" }],
         };
 
         var source = new ScriptedTelemetrySource(

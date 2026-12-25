@@ -36,10 +36,10 @@ internal static class CollectorRequestMapper
         session.CarClassName,
         session.ManufacturerName,
         session.Details,
+        session.SimDriverId,
         session.SimCarId,
         session.SimCarClassId,
-        session.SimManufacturerId,
-        session.SimDriverId);
+        session.SimManufacturerId);
 
     /// <summary>
     /// Builds the <c>PATCH /api/v1/recordings/{id}</c> request body that records a session's end

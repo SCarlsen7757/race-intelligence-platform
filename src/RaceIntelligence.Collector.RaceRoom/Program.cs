@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using RaceIntelligence.Collector;
 using RaceIntelligence.Collector.Plugins;
 using RaceIntelligence.Collector.Plugins.Ingest;
@@ -20,9 +21,7 @@ CollectorHost.Run<RaceRoomReading>(
             Projection = new RaceRoomLiveProjection(),
         }),
     ],
-    (options, standingsInterval) => new RaceRoomTelemetrySource(new RaceRoomConnectorOptions
-    {
-        PollInterval = options.PollInterval,
-        StandingsInterval = standingsInterval,
-    }));
+    (options, standingsInterval, log) => new RaceRoomTelemetrySource(
+        new RaceRoomConnectorOptions { PollInterval = options.PollInterval, StandingsInterval = standingsInterval },
+        log.CreateLogger<RaceRoomTelemetrySource>()));
 #pragma warning restore CA1416

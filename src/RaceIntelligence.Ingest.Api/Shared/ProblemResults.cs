@@ -18,6 +18,12 @@ internal static class ProblemResults
         title: "Invalid details",
         detail: $"'details' does not have the expected shape: {reason}");
 
+    /// <summary>400: a recording is of somebody, and a driver is known by the simulator's id only.</summary>
+    public static IResult DriverMissing() => Results.Problem(
+        statusCode: StatusCodes.Status400BadRequest,
+        title: "Driver missing",
+        detail: "'simDriverId' is required: the simulator's own id of the driver.");
+
     /// <summary>403: nobody has driven the session, and this server only stores real ones.</summary>
     public static IResult SimulatedNotAccepted() => Results.Problem(
         statusCode: StatusCodes.Status403Forbidden,

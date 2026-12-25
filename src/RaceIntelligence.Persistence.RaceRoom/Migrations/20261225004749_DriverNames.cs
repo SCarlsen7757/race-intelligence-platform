@@ -102,6 +102,14 @@ public partial class _20261225004749_DriverNames : Migration
             oldType: "text",
             oldNullable: true);
 
+        // Until now only players had an id.
+        migrationBuilder.AddColumn<bool>(
+            name: "is_computer",
+            table: "drivers",
+            type: "boolean",
+            nullable: false,
+            defaultValue: false);
+
         migrationBuilder.CreateIndex(
             name: "IX_session_entries_driver_id",
             table: "session_entries",

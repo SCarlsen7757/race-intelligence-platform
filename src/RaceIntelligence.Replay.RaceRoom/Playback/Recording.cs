@@ -33,15 +33,15 @@ internal sealed class Recording
     /// <param name="stored">What this driver recorded of it.</param>
     /// <param name="samples">As they were stored.</param>
     /// <param name="name">What the driver is called in the timing.</param>
-    /// <param name="slot">The driver's car in the timing.</param>
+    /// <param name="driver">What the driver is known by in the replay.</param>
     public Recording(
-        StoredSession session, StoredTelemetry stored, AheadReader<RaceRoomTelemetrySample> samples, string name, int slot)
+        StoredSession session, StoredTelemetry stored, AheadReader<RaceRoomTelemetrySample> samples, string name, string driver)
     {
         var recording = stored.Recording;
         _stored = stored;
         _samples = samples;
         _clockAhead = recording.ClockAhead;
-        _ownCar = new OwnCar(recording.RecordingId, name, slot, stored.Laps);
+        _ownCar = new OwnCar(recording.RecordingId, name, driver, stored.Laps);
         Session = new SessionInfo
         {
             RecordingId = recording.RecordingId,
@@ -59,8 +59,7 @@ internal sealed class Recording
             SessionType = session.SessionType,
             StartedAtUtc = recording.StartedAtUtc,
             PlayerName = name,
-            // The entry says which row the telemetry belongs to. The driver can have two, after beginning again.
-            SimSlotId = slot,
+            SimDriverId = driver,
             Details = recording.Details,
         };
     }

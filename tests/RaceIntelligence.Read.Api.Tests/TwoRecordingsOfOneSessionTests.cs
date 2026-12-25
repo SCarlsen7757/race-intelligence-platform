@@ -34,7 +34,7 @@ public sealed class TwoRecordingsOfOneSessionTests(ReadAppFixture fixture)
             windows: [new(Corner.FrontLeft, Compound: 2, 90f, 70f, 110f, 410f, 200f, 600f)]);
 
         // Sent by the second one, and it belongs to the session that both are in.
-        await seed.TimingAsync(second, [new() { EntryNumber = SessionEntry.Own, DisplayName = "Bo", LastSeenAtUtc = start, CompletedLaps = 4 }], [new TimingSnapshot
+        await seed.TimingAsync(second, [new() { EntryNumber = SessionEntry.Own, DisplayName = "Bo", SimDriverId = "two-recordings-bo", LastSeenAtUtc = start, CompletedLaps = 4 }], [new TimingSnapshot
         {
             SnapshotNumber = 0,
             CapturedAtUtc = start.AddMinutes(3),

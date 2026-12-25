@@ -1,0 +1,144 @@
+using System.Globalization;
+using RaceIntelligence.Connectors.RaceRoom.Interop;
+using RaceIntelligence.RaceRoom.Telemetry;
+
+namespace RaceIntelligence.Connectors.RaceRoom;
+
+/// <summary>Who drives a car.</summary>
+/// <param name="SimDriverId">RaceRoom's id of a player, or ours of a computer driver.</param>
+/// <param name="IsComputer">Whether the game drives it.</param>
+/// <param name="IsOwn">Whether it is the car of this computer's player.</param>
+internal readonly record struct R3EDriverIdentity(string SimDriverId, bool IsComputer = false, bool IsOwn = false);
+
+/// <summary>What the game said about the drivers, for the log.</summary>
+internal readonly record struct R3EDriverCounts(int Cars, int Players, int Computers, int LeftOut);
+
+/// <summary>
+/// Decides who drives each car, for one session. Everything after this can count on a driver with an id.
+/// </summary>
+/// <remarks>
+/// RaceRoom has no field that says whether a computer drives a car. What it has is <c>user_id</c>: the account of a
+/// player, and -1 for anybody else. That is why an id above 0 is a player here, and a car that stays without one is a
+/// computer driver.
+/// </remarks>
+/// <param name="ownId">The id of the player at this computer, which stays the same for the whole session.</param>
+/// <param name="idWait">How long the id of a player can come after the car.</param>
+internal sealed class R3EDriverRoster(string ownId, TimeSpan idWait)
+{
+    /// <summary>Somebody new in a slot has another name, so what was known of the slot does not count for them.</summary>
+    private readonly Dictionary<(int Slot, string Name), Seat> _seats = [];
+
+    /// <summary>Of the last field.</summary>
+    public R3EDriverCounts Counts { get; private set; }
+
+    /// <summary>How many cars of the last field are left out only because their id could still come.</summary>
+    public int Waiting { get; private set; }
+
+    /// <summary>How many cars were taken for a computer driver, until the game gave them an id.</summary>
+    public int LatePlayers { get; private set; }
+
+    /// <summary>
+    /// The id of the player at this computer, or null while the game doesn't give one. The driver entry of the own car
+    /// comes first, as some snapshots only have it there and others only in the player block.
+    /// </summary>
+    public static string? OwnIdOf(in R3ESharedRaw raw) => PlayerIdOf(raw.VehicleInfo.UserId) ?? PlayerIdOf(raw.Player.UserId);
+
+    /// <returns>Who drives each car, in the same order. Null for a car to leave out.</returns>
+    public R3EDriverIdentity?[] Decide(ReadOnlySpan<R3EDriverData> cars, in R3ESharedRaw raw, DateTimeOffset now)
+    {
+        var drivers = new R3EDriverIdentity?[cars.Length];
+        // Nobody else can have the player's id, also when their own car is not in the field.
+        HashSet<string> taken = [ownId];
+        var own = OwnCarIn(cars, in raw);
+        if (own is { } index)
+        {
+            drivers[index] = new R3EDriverIdentity(ownId, IsOwn: true);
+        }
+
+        // What the game says now goes before what it said earlier.
+        for (var i = 0; i < cars.Length; i++)
+        {
+            if (i == own || PlayerIdOf(cars[i].DriverInfo.UserId) is not { } id)
+            {
+                continue;
+            }
+
+            var seat = SeatOf(in cars[i], now);
+            if (seat.IsComputer)
+            {
+                seat.IsComputer = false;
+                LatePlayers++;
+            }
+
+            seat.PlayerId = id;
+            drivers[i] = taken.Add(id) ? new R3EDriverIdentity(id) : null;
+        }
+
+        Waiting = 0;
+        for (var i = 0; i < cars.Length; i++)
+        {
+            if (i == own || PlayerIdOf(cars[i].DriverInfo.UserId) is not null || NameOf(in cars[i]).Length == 0)
+            {
+                continue;
+            }
+
+            var seat = SeatOf(in cars[i], now);
+            if (seat.PlayerId is null && now - seat.Since < idWait)
+            {
+                Waiting++;
+                continue;
+            }
+
+            seat.IsComputer = seat.PlayerId is null;
+            var id = seat.PlayerId ?? RaceRoomComputerDriver.IdOf(NameOf(in cars[i]), cars[i].DriverInfo.LiveryId);
+            drivers[i] = taken.Add(id) ? new R3EDriverIdentity(id, seat.IsComputer) : null;
+        }
+
+        Counts = new R3EDriverCounts(
+            cars.Length,
+            drivers.Count(driver => driver is { IsComputer: false }),
+            drivers.Count(driver => driver is { IsComputer: true }),
+            drivers.Count(driver => driver is null));
+        return drivers;
+    }
+
+    /// <summary>Where the player's own car is: the one with their id, or else the one without an id that has their slot and name.</summary>
+    private int? OwnCarIn(ReadOnlySpan<R3EDriverData> cars, in R3ESharedRaw raw)
+    {
+        var name = R3ETelemetryMapper.DecodeUtf8Name(raw.PlayerName).Trim();
+        int? withId = null, withoutId = null;
+        for (var i = 0; i < cars.Length; i++)
+        {
+            var id = PlayerIdOf(cars[i].DriverInfo.UserId);
+            var inOwnSlot = raw.VehicleInfo.SlotId >= 0 && cars[i].DriverInfo.SlotId == raw.VehicleInfo.SlotId;
+            if (id == ownId && (withId is null || inOwnSlot))
+            {
+                withId = i;
+            }
+            else if (id is null && inOwnSlot && NameOf(in cars[i]) == name)
+            {
+                withoutId = i;
+            }
+        }
+
+        return withId ?? withoutId;
+    }
+
+    private Seat SeatOf(in R3EDriverData car, DateTimeOffset now)
+    {
+        var key = (car.DriverInfo.SlotId, NameOf(in car));
+        return _seats.TryGetValue(key, out var seat) ? seat : _seats[key] = new Seat(now);
+    }
+
+    private static string NameOf(in R3EDriverData car) => R3ETelemetryMapper.DecodeUtf8Name(car.DriverInfo.Name).Trim();
+
+    /// <summary>Above 0, and not 0 as well: that is what the game says of somebody who is not signed in.</summary>
+    private static string? PlayerIdOf(int userId) => userId > 0 ? userId.ToString(CultureInfo.InvariantCulture) : null;
+
+    private sealed class Seat(DateTimeOffset since)
+    {
+        public DateTimeOffset Since { get; } = since;
+        public string? PlayerId { get; set; }
+        public bool IsComputer { get; set; }
+    }
+}

@@ -7,7 +7,7 @@ namespace RaceIntelligence.Replay.RaceRoom.Playback;
 /// The timing of the driver's own car, worked out from its telemetry and lap times. For sessions that were
 /// recorded before the timing of everybody was saved. The rest of the field is not known, so it is not there.
 /// </summary>
-internal sealed class OwnCar(Guid recordingId, string name, int slot, IReadOnlyList<LapInfo> laps)
+internal sealed class OwnCar(Guid recordingId, string name, string driver, IReadOnlyList<LapInfo> laps)
 {
     private readonly Dictionary<int, LapInfo> _laps = laps.ToDictionary(lap => lap.LapNumber);
     private RaceRoomTelemetrySample? _last;
@@ -45,7 +45,7 @@ internal sealed class OwnCar(Guid recordingId, string name, int slot, IReadOnlyL
             [
                 new DriverStanding
                 {
-                    SlotId = slot,
+                    SimDriverId = driver,
                     DisplayName = name,
                     Position = sample.Position,
                     CompletedLaps = sample.LapNumber - 1,

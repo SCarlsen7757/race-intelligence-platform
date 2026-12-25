@@ -14,6 +14,9 @@ internal static class Recorded
 
     public static readonly Guid RecordingId = Guid.Parse("0198b1f0-0000-7000-8000-000000000001");
 
+    /// <summary>Our own id of the driver of an entry.</summary>
+    public static Guid DriverOf(int entry) => Guid.Parse($"0198b1f0-0000-7000-9000-{entry:D12}");
+
     public static readonly DateTimeOffset Start = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
     public static DateTimeOffset At(double seconds) => Start.AddSeconds(seconds);
@@ -61,7 +64,7 @@ internal static class Recorded
 
     /// <summary>With laps that each took a second less than the one before.</summary>
     public static TimedCar Driver(int number, int laps = 3) => new(
-        new SessionEntry { EntryNumber = number, DisplayName = $"Driver {number}", SimDriverId = $"account-{number}", CompletedLaps = laps },
+        new SessionEntry { EntryNumber = number, DisplayName = $"Driver {number}", SimDriverId = $"account-{number}", DriverId = DriverOf(number), CompletedLaps = laps },
         RecordingIds: number == 1 ? [Guid.CreateVersion7()] : [],
         [.. Enumerable.Range(1, laps).Select(lap => Lap(number, lap, LapSeconds + 1 - lap))],
         []);
@@ -82,6 +85,7 @@ internal static class Recorded
         EntryNumber = entry,
         ClockAhead = TimeSpan.FromSeconds(clockAhead),
         StartedAtUtc = Start,
+        DriverId = DriverOf(entry),
         DriverName = $"Driver {entry}",
         LapCount = 0,
         SampleCount = 0,

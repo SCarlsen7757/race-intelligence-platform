@@ -21,7 +21,7 @@ public static class LiveStandingsContractMapper
     public static LiveDriverDto ToDto(DriverStanding standing) => new()
     {
         SimDriverId = standing.SimDriverId,
-        SlotId = standing.SlotId,
+        IsComputer = standing.IsComputer,
         DisplayName = standing.DisplayName,
         CarNumber = standing.CarNumber,
         SimCarId = standing.SimCarId,
@@ -60,7 +60,7 @@ public static class LiveStandingsContractMapper
     public static DriverStanding ToCore(LiveDriverDto dto) => new()
     {
         SimDriverId = dto.SimDriverId,
-        SlotId = dto.SlotId,
+        IsComputer = dto.IsComputer,
         DisplayName = dto.DisplayName,
         CarNumber = dto.CarNumber,
         SimCarId = dto.SimCarId,
@@ -111,7 +111,6 @@ public static class LiveStandingsContractMapper
             standings.RecordingId,
             standings.CapturedAtUtc,
             standings.SimulationTime,
-            standings.LocalSimDriverId,
             drivers,
             standings.PitWindow is { } window ? ToDto(window) : null,
             standings.RaceLength is { } length ? ToDto(length) : null,
@@ -195,7 +194,6 @@ public static class LiveStandingsContractMapper
             RecordingId = frame.RecordingId,
             CapturedAtUtc = frame.CapturedAtUtc,
             SimulationTime = frame.SimulationTime,
-            LocalSimDriverId = frame.LocalSimDriverId,
             Drivers = drivers,
             PitWindow = frame.PitWindow is { } window ? ToCore(window) : null,
             RaceLength = frame.RaceLength is { } length ? ToCore(length) : null,

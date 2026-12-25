@@ -15,6 +15,8 @@ namespace RaceIntelligence.Connectors.RaceRoom.Tests;
 /// </summary>
 public sealed class R3ETelemetryMapperStandingsTests
 {
+    private static R3EDriverRoster Roster() => new("4242", TimeSpan.Zero);
+
     [Fact]
     public void Maps_identity_position_and_lap_progress()
     {
@@ -29,10 +31,9 @@ public sealed class R3ETelemetryMapperStandingsTests
             .WithSpeed(58.5f)
             .Build();
 
-        var standing = R3ETelemetryMapper.ToDriverStanding(in driver, R3ESectorTimeConvention.Cumulative);
+        var standing = R3ETelemetryMapper.ToDriverStanding(in driver, new R3EDriverIdentity("4242"), R3ESectorTimeConvention.Cumulative);
 
         standing.SimDriverId.ShouldBe("4242");
-        standing.SlotId.ShouldBe(7);
         standing.DisplayName.ShouldBe("Kimi");
         standing.CarNumber.ShouldBe(11);
         standing.SimCarId.ShouldBe("300");
@@ -55,7 +56,7 @@ public sealed class R3ETelemetryMapperStandingsTests
             .WithBestLap(sector1: 29.9f, sector2: 59.8f, sector3: 91.2f)
             .Build();
 
-        var standing = R3ETelemetryMapper.ToDriverStanding(in driver, R3ESectorTimeConvention.Cumulative);
+        var standing = R3ETelemetryMapper.ToDriverStanding(in driver, new R3EDriverIdentity("4242"), R3ESectorTimeConvention.Cumulative);
 
         standing.CurrentLapTime.ShouldBe(TimeSpan.FromSeconds(45.0f));
         standing.CurrentSectorTimes.ShouldBe([TimeSpan.FromSeconds(30.5f), null, null]);
@@ -75,10 +76,8 @@ public sealed class R3ETelemetryMapperStandingsTests
         // and has nobody ahead or behind actually reports.
         var driver = new R3EDriverDataBuilder().WithName("Rookie").Build();
 
-        var standing = R3ETelemetryMapper.ToDriverStanding(in driver, R3ESectorTimeConvention.Cumulative);
+        var standing = R3ETelemetryMapper.ToDriverStanding(in driver, new R3EDriverIdentity("4242"), R3ESectorTimeConvention.Cumulative);
 
-        standing.SimDriverId.ShouldBeNull();
-        standing.SlotId.ShouldBeNull();
         standing.CarNumber.ShouldBeNull();
         standing.Position.ShouldBeNull();
         standing.PositionInClass.ShouldBeNull();
@@ -101,21 +100,6 @@ public sealed class R3ETelemetryMapperStandingsTests
         standing.CompletedLaps.ShouldBeNull();
     }
 
-    /// <summary>
-    /// A user id of 0 is RaceRoom's "offline / not signed in", not an account. Passing it through
-    /// would make every unauthenticated driver in a session share one identity — and identity is
-    /// what views from several machines are matched on.
-    /// </summary>
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    public void A_non_positive_user_id_is_not_an_identity(int userId)
-    {
-        var driver = new R3EDriverDataBuilder().WithName("Offline").WithUserId(userId).Build();
-
-        R3ETelemetryMapper.ToDriverStanding(in driver, R3ESectorTimeConvention.Cumulative).SimDriverId.ShouldBeNull();
-    }
-
     [Fact]
     public void Maps_gaps_pit_state_and_finish_status()
     {
@@ -126,7 +110,7 @@ public sealed class R3ETelemetryMapperStandingsTests
             .WithFinishStatus((int)DriverFinishStatus.None)
             .Build();
 
-        var standing = R3ETelemetryMapper.ToDriverStanding(in driver, R3ESectorTimeConvention.Cumulative);
+        var standing = R3ETelemetryMapper.ToDriverStanding(in driver, new R3EDriverIdentity("4242"), R3ESectorTimeConvention.Cumulative);
 
         standing.GapToCarAhead.ShouldBe(TimeSpan.FromSeconds(1.25f));
         standing.GapToCarBehind.ShouldBe(TimeSpan.FromSeconds(0.75f));
@@ -147,7 +131,7 @@ public sealed class R3ETelemetryMapperStandingsTests
             .WithFinishStatus(99)
             .Build();
 
-        var standing = R3ETelemetryMapper.ToDriverStanding(in driver, R3ESectorTimeConvention.Cumulative);
+        var standing = R3ETelemetryMapper.ToDriverStanding(in driver, new R3EDriverIdentity("4242"), R3ESectorTimeConvention.Cumulative);
 
         standing.PitStopStatus.ShouldBe(PitStopStatus.Unavailable);
         standing.FinishStatus.ShouldBe(DriverFinishStatus.Unavailable);
@@ -157,17 +141,17 @@ public sealed class R3ETelemetryMapperStandingsTests
     public void Counts_only_the_penalties_actually_pending()
     {
         var none = new R3EDriverDataBuilder().WithName("Clean").Build();
-        R3ETelemetryMapper.ToDriverStanding(in none, R3ESectorTimeConvention.Cumulative).PenaltyCount.ShouldBe(0);
+        R3ETelemetryMapper.ToDriverStanding(in none, new R3EDriverIdentity("4242"), R3ESectorTimeConvention.Cumulative).PenaltyCount.ShouldBe(0);
 
         var two = new R3EDriverDataBuilder()
             .WithName("Naughty")
             .WithPenalties(driveThrough: 0f, slowDown: 3.5f)
             .Build();
-        R3ETelemetryMapper.ToDriverStanding(in two, R3ESectorTimeConvention.Cumulative).PenaltyCount.ShouldBe(2);
+        R3ETelemetryMapper.ToDriverStanding(in two, new R3EDriverIdentity("4242"), R3ESectorTimeConvention.Cumulative).PenaltyCount.ShouldBe(2);
     }
 
     [Fact]
-    public void Standings_carry_the_local_driver_id_so_the_rich_row_can_be_identified()
+    public void Standings_say_who_drives_every_car()
     {
         var raw = new R3ESharedRawBuilder()
             .InRaceSession("Spa", "Grand Prix")
@@ -184,14 +168,13 @@ public sealed class R3ETelemetryMapperStandingsTests
         var recordingId = Guid.NewGuid();
         var capturedAt = DateTimeOffset.UnixEpoch;
 
-        var standings = R3ETelemetryMapper.ToSessionStandings(drivers, in raw, recordingId, capturedAt, R3ESectorTimeConvention.Cumulative);
+        var standings = R3ETelemetryMapper.ToSessionStandings(drivers, in raw, recordingId, capturedAt, R3ESectorTimeConvention.Cumulative, Roster());
 
         standings.RecordingId.ShouldBe(recordingId);
         standings.CapturedAtUtc.ShouldBe(capturedAt);
         standings.SimulationTime.ShouldBe(123.5);
-        standings.LocalSimDriverId.ShouldBe("4242");
         standings.Drivers.Count.ShouldBe(2);
-        standings.Drivers[0].SimDriverId.ShouldBe(standings.LocalSimDriverId);
+        standings.Drivers[0].SimDriverId.ShouldBe("4242");
         standings.Drivers.Select(d => d.DisplayName).ShouldBe(["Kimi", "Rival"]);
     }
 
@@ -227,7 +210,7 @@ public sealed class R3ETelemetryMapperStandingsTests
 
         var standings = R3ETelemetryMapper.ToSessionStandings(
             drivers, in raw, Guid.NewGuid(), DateTimeOffset.UnixEpoch,
-            R3ESectorTimeConvention.Cumulative, new R3EPitLaneTracker());
+            R3ESectorTimeConvention.Cumulative, Roster(), new R3EPitLaneTracker());
 
         standings.Drivers[0].PitLaneState.ShouldBe(PitLaneState.Requested);
         standings.Drivers[0].InPitLane.ShouldBe(false);
@@ -253,7 +236,7 @@ public sealed class R3ETelemetryMapperStandingsTests
             .Build();
 
         var window = R3ETelemetryMapper
-            .ToSessionStandings([], in raw, Guid.NewGuid(), DateTimeOffset.UnixEpoch, R3ESectorTimeConvention.Cumulative)
+            .ToSessionStandings([], in raw, Guid.NewGuid(), DateTimeOffset.UnixEpoch, R3ESectorTimeConvention.Cumulative, Roster())
             .PitWindow.ShouldNotBeNull();
 
         window.Status.ShouldBe(PitWindowStatus.Open);
@@ -285,7 +268,7 @@ public sealed class R3ETelemetryMapperStandingsTests
             .Build();
 
         var window = R3ETelemetryMapper
-            .ToSessionStandings([], in raw, Guid.NewGuid(), DateTimeOffset.UnixEpoch, R3ESectorTimeConvention.Cumulative)
+            .ToSessionStandings([], in raw, Guid.NewGuid(), DateTimeOffset.UnixEpoch, R3ESectorTimeConvention.Cumulative, Roster())
             .PitWindow.ShouldNotBeNull();
 
         window.Unit.ShouldBe(PitWindowUnit.Minutes);
@@ -311,7 +294,7 @@ public sealed class R3ETelemetryMapperStandingsTests
             .Build();
 
         var window = R3ETelemetryMapper
-            .ToSessionStandings([], in raw, Guid.NewGuid(), DateTimeOffset.UnixEpoch, R3ESectorTimeConvention.Cumulative)
+            .ToSessionStandings([], in raw, Guid.NewGuid(), DateTimeOffset.UnixEpoch, R3ESectorTimeConvention.Cumulative, Roster())
             .PitWindow.ShouldNotBeNull();
 
         window.Status.ShouldBe(PitWindowStatus.Unavailable);
@@ -339,7 +322,7 @@ public sealed class R3ETelemetryMapperStandingsTests
             .Build();
 
         var length = R3ETelemetryMapper
-            .ToSessionStandings([], in raw, Guid.NewGuid(), DateTimeOffset.UnixEpoch, R3ESectorTimeConvention.Cumulative)
+            .ToSessionStandings([], in raw, Guid.NewGuid(), DateTimeOffset.UnixEpoch, R3ESectorTimeConvention.Cumulative, Roster())
             .RaceLength.ShouldNotBeNull();
 
         length.Laps.ShouldBe(30);
@@ -369,7 +352,7 @@ public sealed class R3ETelemetryMapperStandingsTests
             .Build();
 
         var length = R3ETelemetryMapper
-            .ToSessionStandings([], in raw, Guid.NewGuid(), DateTimeOffset.UnixEpoch, R3ESectorTimeConvention.Cumulative)
+            .ToSessionStandings([], in raw, Guid.NewGuid(), DateTimeOffset.UnixEpoch, R3ESectorTimeConvention.Cumulative, Roster())
             .RaceLength.ShouldNotBeNull();
 
         length.Unit.ShouldBe(RaceLengthUnit.Time);
@@ -408,7 +391,7 @@ public sealed class R3ETelemetryMapperStandingsTests
             .Build();
 
         R3ETelemetryMapper
-            .ToSessionStandings([], in raw, Guid.NewGuid(), DateTimeOffset.UnixEpoch, R3ESectorTimeConvention.Cumulative)
+            .ToSessionStandings([], in raw, Guid.NewGuid(), DateTimeOffset.UnixEpoch, R3ESectorTimeConvention.Cumulative, Roster())
             .SecondsRemaining.ShouldBe(expected);
     }
 
@@ -444,7 +427,7 @@ public sealed class R3ETelemetryMapperStandingsTests
             .Build();
 
         var length = R3ETelemetryMapper
-            .ToSessionStandings([], in raw, Guid.NewGuid(), DateTimeOffset.UnixEpoch, R3ESectorTimeConvention.Cumulative)
+            .ToSessionStandings([], in raw, Guid.NewGuid(), DateTimeOffset.UnixEpoch, R3ESectorTimeConvention.Cumulative, Roster())
             .RaceLength.ShouldNotBeNull();
 
         length.Laps.ShouldBeNull();

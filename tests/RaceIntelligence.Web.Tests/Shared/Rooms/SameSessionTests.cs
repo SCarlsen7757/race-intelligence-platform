@@ -32,7 +32,7 @@ public sealed class SameSessionTests
 
         public Driver Announce(int? iteration = 1)
         {
-            hub.Rooms.Announce(Identity, LiveDtoFactory.SessionFrame(Session, localSimDriverId: id, sessionIteration: iteration));
+            hub.Rooms.Announce(Identity, LiveDtoFactory.SessionFrame(Session, simDriverId: id, sessionIteration: iteration));
             return this;
         }
 
@@ -78,7 +78,7 @@ public sealed class SameSessionTests
         bo.Room.ShouldBe(anna.Room);
         _hub.Rooms.Count.ShouldBe(1);
         anna.Room.Snapshot(_hub.Time.GetUtcNow())!.Drivers.Where(row => row.Tier is LiveDataTier.Self)
-            .Select(row => row.DriverKey).ShouldBe(["id:anna", "id:bo"], ignoreOrder: true);
+            .Select(row => row.DriverKey).ShouldBe(["anna", "bo"], ignoreOrder: true);
     }
 
     [Fact]
@@ -214,7 +214,7 @@ public sealed class SameSessionTests
         Wait(2);
         var room = anna.Room;
 
-        _hub.Rooms.Announce(old, LiveDtoFactory.SessionFrame(before, localSimDriverId: "anna"));
+        _hub.Rooms.Announce(old, LiveDtoFactory.SessionFrame(before, simDriverId: "anna"));
         _hub.Rooms.ApplyStandings(old, LiveDtoFactory.StandingsFrameOf(anna.Session, LiveDtoFactory.Driver("anna")));
         _hub.Rooms.RemovePublisher(old);
 
@@ -232,11 +232,11 @@ public sealed class SameSessionTests
         anna.StartAgain(600).See();
         var room = _hub.Rooms.BuildRoomList().Rooms.Single(open => open.Publishers.Count > 0);
 
-        _hub.Rooms.ApplyCar(anna.Identity, LiveDtoFactory.CarFrame(simDriverId: "anna", rate: LiveRate.Slow) with { RecordingId = before });
-        _hub.Rooms.FindByRoomId(room.RoomId)!.LatestCarFramesFor("id:anna").ShouldBeEmpty();
+        _hub.Rooms.ApplyCar(anna.Identity, LiveDtoFactory.CarFrame(rate: LiveRate.Slow) with { RecordingId = before });
+        _hub.Rooms.FindByRoomId(room.RoomId)!.LatestCarFramesFor("anna").ShouldBeEmpty();
 
-        _hub.Rooms.ApplyCar(anna.Identity, LiveDtoFactory.CarFrame(simDriverId: "anna", rate: LiveRate.Slow) with { RecordingId = anna.Session });
-        _hub.Rooms.FindByRoomId(room.RoomId)!.LatestCarFramesFor("id:anna").ShouldHaveSingleItem();
+        _hub.Rooms.ApplyCar(anna.Identity, LiveDtoFactory.CarFrame(rate: LiveRate.Slow) with { RecordingId = anna.Session });
+        _hub.Rooms.FindByRoomId(room.RoomId)!.LatestCarFramesFor("anna").ShouldHaveSingleItem();
     }
 
     [Fact]
@@ -304,7 +304,7 @@ public sealed class SameSessionTests
         }
 
         var (gone, stays) = (anna.Room, bo.Room);
-        var viewer = _hub.AddViewer(gone.RoomId, focusDriverKey: "id:anna");
+        var viewer = _hub.AddViewer(gone.RoomId, focusDriverKey: "anna");
         var staying = _hub.AddViewer(stays.RoomId);
 
         (anna.Others, bo.Others, anna.Laps) = (["bo"], ["anna"], 5);
@@ -345,13 +345,13 @@ public sealed class SameSessionTests
 
         (anna.Others, bo.Others, anna.Laps) = (["bo", "cy"], ["anna", "cy"], 5);
         var viewer = _hub.AddViewer(bo.Room.RoomId);
-        viewer.SubscribeLapHistory("id:cy");
+        viewer.SubscribeLapHistory("cy");
         Wait(1.5);
         bo.See();
         anna.See();
 
         anna.Room.ShouldBe(bo.Room);
-        var laps = anna.Room.LapHistoryFor("id:cy")!.Laps;
+        var laps = anna.Room.LapHistoryFor("cy")!.Laps;
         laps.Select(lap => (lap.LapNumber, lap.LapTimeMs)).ShouldBe([(1, 90_000), (2, 90_000), (3, 90_000), (4, 90_000), (5, 90_000)]);
     }
 
@@ -361,9 +361,9 @@ public sealed class SameSessionTests
         var timed = LapsOfCy(new(1), new(2, Seconds: 90, Sectors: [30, null, 90]));
         var judged = LapsOfCy(new(1, IsValid: false), new(2, Sectors: [null, 60, 90]));
 
-        timed.Add(judged).ShouldBe(["id:cy"]);
+        timed.Add(judged).ShouldBe(["cy"]);
 
-        var lap = timed.SnapshotFor("id:cy").Laps.ShouldHaveSingleItem();
+        var lap = timed.SnapshotFor("cy").Laps.ShouldHaveSingleItem();
         (lap.LapNumber, lap.LapTimeMs, lap.Valid).ShouldBe((2, 90_000, false));
         lap.SectorMs.ShouldBe([30_000, 60_000, 90_000]);
         timed.Add(judged).ShouldBeEmpty();
@@ -380,7 +380,7 @@ public sealed class SameSessionTests
 
             laps.Observe(Standings(new(5, Seconds: 90)));
 
-            laps.SnapshotFor("id:cy").Laps.Select(lap => (lap.LapNumber, lap.LapTimeMs)).ShouldBe([(5, 90_000)]);
+            laps.SnapshotFor("cy").Laps.Select(lap => (lap.LapNumber, lap.LapTimeMs)).ShouldBe([(5, 90_000)]);
         }
     }
 
@@ -430,7 +430,7 @@ public sealed class SameSessionTests
         Wait(5);
         bo.See();
 
-        bo.Room.LapHistoryFor("id:cy")!.Laps.Select(lap => (lap.LapNumber, lap.LapTimeMs))
+        bo.Room.LapHistoryFor("cy")!.Laps.Select(lap => (lap.LapNumber, lap.LapTimeMs))
             .ShouldBe([(1, 90_000), (2, 90_000), (3, null), (4, null), (5, 90_000)]);
     }
 
@@ -442,15 +442,15 @@ public sealed class SameSessionTests
         var first = anna.Room;
         Wait(0.1);
         var bo = new Driver(_hub, "bo", "anna");
-        var second = _hub.Rooms.Announce(bo.Identity, LiveDtoFactory.SessionFrame(bo.Session, localSimDriverId: "bo"));
+        var second = _hub.Rooms.Announce(bo.Identity, LiveDtoFactory.SessionFrame(bo.Session, simDriverId: "bo"));
         anna.See();
         bo.See();
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand(second.RoomId));
 
         // A browser that comes back says all it was watching at once, and can't know yet that the room is gone.
-        socket.PushCommand(new FocusDriverCommand("id:anna"));
-        socket.PushCommand(new SubscribeLapHistoryCommand("id:anna"));
+        socket.PushCommand(new FocusDriverCommand("anna"));
+        socket.PushCommand(new SubscribeLapHistoryCommand("anna"));
 
         var running = _hub.CreateViewerSession().RunAsync(socket, TestContext.Current.CancellationToken);
         await socket.WaitForSendsAsync(2);
@@ -484,7 +484,7 @@ public sealed class SameSessionTests
     {
         var anna = new Driver(_hub, "anna", "bo").Announce().See();
         var replay = LiveDtoFactory.Identity() with { ReplayId = Guid.NewGuid() };
-        var session = LiveDtoFactory.SessionFrame(localSimDriverId: "bo");
+        var session = LiveDtoFactory.SessionFrame(simDriverId: "bo");
         var room = _hub.Rooms.Announce(replay, session);
 
         for (var i = 0; i < 3; i++, Wait(1))
@@ -502,19 +502,19 @@ public sealed class SameSessionTests
     {
         var replay = Guid.NewGuid();
         var (one, two) = (LiveDtoFactory.Identity() with { ReplayId = replay }, LiveDtoFactory.Identity() with { ReplayId = replay });
-        var first = LiveDtoFactory.SessionFrame(localSimDriverId: "anna");
-        var second = LiveDtoFactory.SessionFrame(localSimDriverId: "bo");
+        var first = LiveDtoFactory.SessionFrame(simDriverId: "anna");
+        var second = LiveDtoFactory.SessionFrame(simDriverId: "bo");
         var room = _hub.Rooms.Announce(one, first);
         _hub.Rooms.Announce(two, second).ShouldBe(room);
 
         See(one, first);
         See(two, second);
-        room.GetFocusAvailability("id:anna").ShouldBe(DriverFocusAvailability.Available);
-        room.GetFocusAvailability("id:bo").ShouldBe(DriverFocusAvailability.Available);
+        room.GetFocusAvailability("anna").ShouldBe(DriverFocusAvailability.Available);
+        room.GetFocusAvailability("bo").ShouldBe(DriverFocusAvailability.Available);
 
         _hub.Rooms.LeaveSession(one, first.RecordingId);
         See(two, second);
-        room.GetFocusAvailability("id:anna").ShouldBe(DriverFocusAvailability.ObservedOnly);
+        room.GetFocusAvailability("anna").ShouldBe(DriverFocusAvailability.ObservedOnly);
         room.Snapshot(_hub.Time.GetUtcNow()).ShouldNotBeNull().Drivers.Count.ShouldBe(2);
         _hub.Rooms.Count.ShouldBe(1);
 

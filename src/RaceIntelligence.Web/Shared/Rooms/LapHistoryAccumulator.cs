@@ -62,7 +62,7 @@ internal sealed class LapHistoryAccumulator
 
         foreach (var driver in standings.Drivers)
         {
-            string key = LiveTowerProjector.DriverKeyFor(driver);
+            string key = driver.SimDriverId;
 
             if (!_drivers.TryGetValue(key, out var history))
             {

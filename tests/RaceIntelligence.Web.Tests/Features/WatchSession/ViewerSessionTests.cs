@@ -123,21 +123,21 @@ public sealed class ViewerSessionTests
 
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand(room.RoomId));
-        socket.PushCommand(new FocusDriverCommand("id:2"));
+        socket.PushCommand(new FocusDriverCommand("2"));
 
         var running = hub.CreateViewerSession().RunAsync(socket, TestContext.Current.CancellationToken);
 
         // Room list, then the tower answering the watch. Once both have arrived the focus command
         // has necessarily been processed too, since commands are handled in order.
         await socket.WaitForSendsAsync(2);
-        hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame(simDriverId: "2"));
+        hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame());
 
         await socket.WaitForSendsAsync(3);
         socket.PushClose();
         await running;
 
         socket.DrainViewMessages().OfType<CarFrameMessage>()
-            .ShouldHaveSingleItem().DriverKey.ShouldBe("id:2");
+            .ShouldHaveSingleItem().DriverKey.ShouldBe("2");
     }
 
     /// <summary>
@@ -155,7 +155,7 @@ public sealed class ViewerSessionTests
 
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand(room.RoomId));
-        socket.PushCommand(new FocusDriverCommand("id:3"));
+        socket.PushCommand(new FocusDriverCommand("3"));
 
         var messages = await RunAsync(hub, socket, expectedMessages: 3);
 
@@ -173,7 +173,7 @@ public sealed class ViewerSessionTests
 
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand(room.RoomId));
-        socket.PushCommand(new FocusDriverCommand("id:nobody"));
+        socket.PushCommand(new FocusDriverCommand("nobody"));
 
         var messages = await RunAsync(hub, socket, expectedMessages: 3);
 
@@ -198,15 +198,15 @@ public sealed class ViewerSessionTests
         var room = hub.AnnounceRoom(first, localSimDriverId: "1");
         hub.Rooms.ApplyStandings(first, LiveDtoFactory.StandingsFrame(driverCount: 3));
 
-        // The same session announced by a second machine, so "id:2" is Self-tier as well.
+        // The same session announced by a second machine, so "2" is Self-tier as well.
         var second = LiveDtoFactory.Identity();
         hub.AnnounceRoom(second, localSimDriverId: "2");
         hub.Rooms.ApplyStandings(second, LiveDtoFactory.StandingsFrame(driverCount: 3));
 
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand(room.RoomId));
-        socket.PushCommand(new FocusDriverCommand("id:1"));
-        socket.PushCommand(new FocusDriverCommand("id:2"));
+        socket.PushCommand(new FocusDriverCommand("1"));
+        socket.PushCommand(new FocusDriverCommand("2"));
 
         var running = hub.CreateViewerSession().RunAsync(socket, TestContext.Current.CancellationToken);
 
@@ -214,15 +214,15 @@ public sealed class ViewerSessionTests
         // focus commands have necessarily been processed by the time those two have arrived.
         await socket.WaitForSendsAsync(2);
 
-        hub.Rooms.ApplyCar(first, LiveDtoFactory.CarFrame(simDriverId: "1"));
-        hub.Rooms.ApplyCar(second, LiveDtoFactory.CarFrame(simDriverId: "2"));
+        hub.Rooms.ApplyCar(first, LiveDtoFactory.CarFrame());
+        hub.Rooms.ApplyCar(second, LiveDtoFactory.CarFrame());
 
         await socket.WaitForSendsAsync(4);
         socket.PushClose();
         await running;
 
         socket.DrainViewMessages().OfType<CarFrameMessage>().Select(frame => frame.DriverKey)
-            .ShouldBe(["id:1", "id:2"], ignoreOrder: true);
+            .ShouldBe(["1", "2"], ignoreOrder: true);
     }
 
     /// <summary>
@@ -251,7 +251,7 @@ public sealed class ViewerSessionTests
         socket.PushCommand(new WatchRoomCommand(room!.RoomId));
         for (int i = 1; i <= DriverCount; i++)
         {
-            socket.PushCommand(new FocusDriverCommand($"id:{i}"));
+            socket.PushCommand(new FocusDriverCommand($"{i}"));
         }
 
         var running = hub.CreateViewerSession().RunAsync(socket, TestContext.Current.CancellationToken);
@@ -262,7 +262,7 @@ public sealed class ViewerSessionTests
 
         for (int i = 1; i <= DriverCount; i++)
         {
-            hub.Rooms.ApplyCar(identities[i - 1], LiveDtoFactory.CarFrame(simDriverId: i.ToString()));
+            hub.Rooms.ApplyCar(identities[i - 1], LiveDtoFactory.CarFrame());
         }
 
         await socket.WaitForSendsAsync(2 + DriverCount);
@@ -272,7 +272,7 @@ public sealed class ViewerSessionTests
         var messages = socket.DrainViewMessages();
         messages.OfType<LiveErrorMessage>().ShouldBeEmpty();
         messages.OfType<CarFrameMessage>().Select(frame => frame.DriverKey)
-            .ShouldBe(Enumerable.Range(1, DriverCount).Select(i => $"id:{i}"), ignoreOrder: true);
+            .ShouldBe(Enumerable.Range(1, DriverCount).Select(i => $"{i}"), ignoreOrder: true);
     }
 
     /// <summary>
@@ -295,15 +295,15 @@ public sealed class ViewerSessionTests
 
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand(room.RoomId));
-        socket.PushCommand(new FocusDriverCommand("id:1"));
-        socket.PushCommand(new FocusDriverCommand("id:2"));
-        socket.PushCommand(new UnfocusDriverCommand("id:1"));
+        socket.PushCommand(new FocusDriverCommand("1"));
+        socket.PushCommand(new FocusDriverCommand("2"));
+        socket.PushCommand(new UnfocusDriverCommand("1"));
 
         var running = hub.CreateViewerSession().RunAsync(socket, TestContext.Current.CancellationToken);
         await socket.WaitForSendsAsync(2);
 
-        hub.Rooms.ApplyCar(first, LiveDtoFactory.CarFrame(simDriverId: "1"));
-        hub.Rooms.ApplyCar(second, LiveDtoFactory.CarFrame(simDriverId: "2"));
+        hub.Rooms.ApplyCar(first, LiveDtoFactory.CarFrame());
+        hub.Rooms.ApplyCar(second, LiveDtoFactory.CarFrame());
 
         await socket.WaitForSendsAsync(3);
         socket.PushClose();
@@ -312,7 +312,7 @@ public sealed class ViewerSessionTests
         var frames = socket.DrainViewMessages().OfType<CarFrameMessage>().ToList();
 
         frames.ShouldNotBeEmpty();
-        frames.ShouldAllBe(frame => frame.DriverKey == "id:2");
+        frames.ShouldAllBe(frame => frame.DriverKey == "2");
     }
 
     /// <summary>
@@ -329,11 +329,11 @@ public sealed class ViewerSessionTests
 
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand(room.RoomId));
-        socket.PushCommand(new SubscribeLapHistoryCommand("id:2"));
+        socket.PushCommand(new SubscribeLapHistoryCommand("2"));
 
         var messages = await RunAsync(hub, socket, expectedMessages: 3);
 
-        messages.OfType<LapHistoryMessage>().ShouldHaveSingleItem().DriverKey.ShouldBe("id:2");
+        messages.OfType<LapHistoryMessage>().ShouldHaveSingleItem().DriverKey.ShouldBe("2");
     }
 
     /// <summary>
@@ -353,13 +353,13 @@ public sealed class ViewerSessionTests
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand(room.RoomId));
 
-        // "id:3" is in the field but nobody publishes their machine, so focusing them is refused.
-        socket.PushCommand(new SubscribeLapHistoryCommand("id:3"));
+        // "3" is in the field but nobody publishes their machine, so focusing them is refused.
+        socket.PushCommand(new SubscribeLapHistoryCommand("3"));
 
         var messages = await RunAsync(hub, socket, expectedMessages: 3);
 
         messages.OfType<LiveErrorMessage>().ShouldBeEmpty();
-        messages.OfType<LapHistoryMessage>().ShouldHaveSingleItem().DriverKey.ShouldBe("id:3");
+        messages.OfType<LapHistoryMessage>().ShouldHaveSingleItem().DriverKey.ShouldBe("3");
     }
 
     [Fact]
@@ -372,16 +372,16 @@ public sealed class ViewerSessionTests
 
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand(room.RoomId));
-        socket.PushCommand(new SubscribeLapHistoryCommand("id:nobody"));
+        socket.PushCommand(new SubscribeLapHistoryCommand("nobody"));
 
         // The connection stays open: one bad subscription costs that subscription and nothing else,
         // which is why a later command is still answered.
-        socket.PushCommand(new SubscribeLapHistoryCommand("id:2"));
+        socket.PushCommand(new SubscribeLapHistoryCommand("2"));
 
         var messages = await RunAsync(hub, socket, expectedMessages: 4);
 
         messages.OfType<LiveErrorMessage>().ShouldHaveSingleItem().Code.ShouldBe(LiveErrorCodes.UnknownDriver);
-        messages.OfType<LapHistoryMessage>().ShouldHaveSingleItem().DriverKey.ShouldBe("id:2");
+        messages.OfType<LapHistoryMessage>().ShouldHaveSingleItem().DriverKey.ShouldBe("2");
     }
 
     [Fact]
@@ -389,7 +389,7 @@ public sealed class ViewerSessionTests
     {
         var hub = new LiveHubFixture();
         var socket = new FakeLiveSocket();
-        socket.PushCommand(new SubscribeLapHistoryCommand("id:2"));
+        socket.PushCommand(new SubscribeLapHistoryCommand("2"));
 
         var messages = await RunAsync(hub, socket, expectedMessages: 2);
 
@@ -401,7 +401,7 @@ public sealed class ViewerSessionTests
     {
         var hub = new LiveHubFixture();
         var socket = new FakeLiveSocket();
-        socket.PushCommand(new FocusDriverCommand("id:2"));
+        socket.PushCommand(new FocusDriverCommand("2"));
 
         var messages = await RunAsync(hub, socket, expectedMessages: 2);
 
@@ -434,7 +434,7 @@ public sealed class ViewerSessionTests
 
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand(firstRoom.RoomId));
-        socket.PushCommand(new FocusDriverCommand("id:2"));
+        socket.PushCommand(new FocusDriverCommand("2"));
         socket.PushCommand(new WatchRoomCommand(secondRoom.RoomId));
 
         var running = hub.CreateViewerSession().RunAsync(socket, TestContext.Current.CancellationToken);
@@ -445,7 +445,7 @@ public sealed class ViewerSessionTests
         var collected = await socket.CollectUntilAsync(message =>
             message is TowerSnapshotMessage tower && tower.RoomId == secondRoom.RoomId);
 
-        hub.Rooms.ApplyCar(second, LiveDtoFactory.CarFrame(simDriverId: "2"));
+        hub.Rooms.ApplyCar(second, LiveDtoFactory.CarFrame());
         await Task.Delay(50, TestContext.Current.CancellationToken);
 
         socket.PushClose();
