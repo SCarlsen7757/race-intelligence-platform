@@ -36,8 +36,6 @@ name, number, slot, or a guess. Most mistakes were made there.
 - It has not been seen yet what RaceRoom gives for the others in an online race. If it gives no ids for them, they are
   stored as computer drivers, and recordings of one race are not joined. The collector's log says how many players and
   computer drivers it saw.
-- A database with cars that were stored without an id can't be converted, because it isn't known whether they were
-  players. The migration stops and changes nothing.
 - A computer driver with the same name in another livery is another driver.
 
 ## Alternatives

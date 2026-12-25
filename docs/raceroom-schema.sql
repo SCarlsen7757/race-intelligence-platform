@@ -23,8 +23,8 @@ CREATE TABLE car_classes (
 
 CREATE TABLE drivers (
     id uuid NOT NULL,
-    sim_driver_id text,
-    display_name text NOT NULL,
+    sim_driver_id text NOT NULL,
+    is_computer boolean NOT NULL,
     created_at timestamp with time zone NOT NULL,
     CONSTRAINT "PK_drivers" PRIMARY KEY (id)
 );
@@ -51,6 +51,15 @@ CREATE TABLE tracks (
     CONSTRAINT "PK_tracks" PRIMARY KEY (id)
 );
 
+CREATE TABLE driver_names (
+    driver_id uuid NOT NULL,
+    name text NOT NULL,
+    first_seen_at timestamp with time zone NOT NULL,
+    last_seen_at timestamp with time zone NOT NULL,
+    CONSTRAINT "PK_driver_names" PRIMARY KEY (driver_id, name),
+    CONSTRAINT "FK_driver_names_drivers_driver_id" FOREIGN KEY (driver_id) REFERENCES drivers (id) ON DELETE RESTRICT
+);
+
 CREATE TABLE cars (
     id uuid NOT NULL,
     name text NOT NULL,
@@ -66,7 +75,6 @@ CREATE TABLE track_layouts (
     id uuid NOT NULL,
     track_id uuid NOT NULL,
     name text NOT NULL,
-    length_meters double precision NOT NULL,
     CONSTRAINT "PK_track_layouts" PRIMARY KEY (id),
     CONSTRAINT "FK_track_layouts_tracks_track_id" FOREIGN KEY (track_id) REFERENCES tracks (id) ON DELETE RESTRICT
 );
@@ -74,6 +82,7 @@ CREATE TABLE track_layouts (
 CREATE TABLE sessions (
     id uuid NOT NULL,
     track_layout_id uuid,
+    layout_length_meters double precision,
     session_type smallint NOT NULL,
     iteration integer,
     started_at timestamp with time zone NOT NULL,
@@ -86,7 +95,6 @@ CREATE TABLE sessions (
 CREATE TABLE session_entries (
     entry_number integer NOT NULL,
     session_id uuid NOT NULL,
-    display_name text NOT NULL,
     car_number integer,
     sim_car_id text,
     sim_car_class_id text,
@@ -101,7 +109,9 @@ CREATE TABLE session_entries (
     earlier_best_sector_times_ms real[] NOT NULL,
     first_seen_at_utc timestamp with time zone,
     started_again boolean NOT NULL,
+    driver_id uuid NOT NULL,
     CONSTRAINT "PK_session_entries" PRIMARY KEY (session_id, entry_number),
+    CONSTRAINT "FK_session_entries_drivers_driver_id" FOREIGN KEY (driver_id) REFERENCES drivers (id) ON DELETE RESTRICT,
     CONSTRAINT "FK_session_entries_sessions_session_id" FOREIGN KEY (session_id) REFERENCES sessions (id) ON DELETE RESTRICT
 );
 
@@ -124,8 +134,6 @@ CREATE TABLE recordings (
     clock_ahead interval NOT NULL,
     last_snapshot_number integer,
     game_version_id uuid NOT NULL,
-    driver_id uuid,
-    player_name text,
     uploader_id uuid NOT NULL,
     driver_mismatch boolean NOT NULL,
     car_id uuid,
@@ -139,7 +147,6 @@ CREATE TABLE recordings (
     ended_at timestamp with time zone,
     CONSTRAINT "PK_recordings" PRIMARY KEY (id),
     CONSTRAINT "FK_recordings_cars_car_id" FOREIGN KEY (car_id) REFERENCES cars (id) ON DELETE RESTRICT,
-    CONSTRAINT "FK_recordings_drivers_driver_id" FOREIGN KEY (driver_id) REFERENCES drivers (id) ON DELETE RESTRICT,
     CONSTRAINT "FK_recordings_game_versions_game_version_id" FOREIGN KEY (game_version_id) REFERENCES game_versions (id) ON DELETE RESTRICT,
     CONSTRAINT "FK_recordings_session_entries_session_id_entry_number" FOREIGN KEY (session_id, entry_number) REFERENCES session_entries (session_id, entry_number) ON DELETE RESTRICT,
     CONSTRAINT "FK_recordings_sessions_session_id" FOREIGN KEY (session_id) REFERENCES sessions (id) ON DELETE RESTRICT
@@ -421,8 +428,6 @@ CREATE INDEX "IX_cars_manufacturer_id" ON cars (manufacturer_id);
 
 CREATE UNIQUE INDEX "IX_cars_sim_car_id" ON cars (sim_car_id);
 
-CREATE UNIQUE INDEX "IX_drivers_display_name" ON drivers (display_name) WHERE sim_driver_id IS NULL;
-
 CREATE UNIQUE INDEX "IX_drivers_sim_driver_id" ON drivers (sim_driver_id);
 
 CREATE UNIQUE INDEX "IX_game_versions_game_version_api_version_major_api_version_mi~" ON game_versions (game_version, api_version_major, api_version_minor, connector_version);
@@ -437,11 +442,11 @@ CREATE INDEX "IX_recording_entries_session_id_entry_number" ON recording_entries
 
 CREATE INDEX "IX_recordings_car_id" ON recordings (car_id);
 
-CREATE INDEX "IX_recordings_driver_id" ON recordings (driver_id);
-
 CREATE INDEX "IX_recordings_session_id_entry_number" ON recordings (session_id, entry_number);
 
 CREATE INDEX ix_recordings_game_version ON recordings (game_version_id);
+
+CREATE INDEX "IX_session_entries_driver_id" ON session_entries (driver_id);
 
 CREATE INDEX "IX_sessions_track_layout_id" ON sessions (track_layout_id);
 
@@ -457,19 +462,9 @@ CREATE UNIQUE INDEX "IX_track_layouts_track_id_name" ON track_layouts (track_id,
 
 CREATE UNIQUE INDEX "IX_tracks_name" ON tracks (name);
 
-INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-VALUES ('20260820174838_InitialCreate', '11.0.1');
-
-COMMIT;
-
-START TRANSACTION;
 DO $$
 DECLARE writer record;
 BEGIN
-    IF to_regclass('recordings') IS NULL THEN
-        RAISE EXCEPTION 'This database is from before 24 December 2026. Convert it with tools/split-sessions.sql first.';
-    END IF;
-
     FOR writer IN
         SELECT grantee FROM information_schema.role_table_grants
         WHERE table_schema = current_schema() AND table_name = 'recordings' AND privilege_type = 'INSERT'
@@ -480,99 +475,7 @@ BEGIN
 END $$;
 
 INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-VALUES ('20261224202212_AllowJoining', '11.0.1');
-
-COMMIT;
-
-START TRANSACTION;
-CREATE TABLE driver_names (
-    driver_id uuid NOT NULL,
-    name text NOT NULL,
-    first_seen_at timestamp with time zone NOT NULL,
-    last_seen_at timestamp with time zone NOT NULL,
-    CONSTRAINT "PK_driver_names" PRIMARY KEY (driver_id, name),
-    CONSTRAINT "FK_driver_names_drivers_driver_id" FOREIGN KEY (driver_id) REFERENCES drivers (id) ON DELETE RESTRICT
-);
-
-ALTER TABLE session_entries ADD driver_id uuid;
-
--- Somebody without an id could be tied to a driver with the same name, who uploads with another key. The details
--- say what the game gave, except for simulated drivers. A mismatch is only found when it gave an id.
-UPDATE session_entries entry SET driver_id = driver.id
-FROM recordings recording JOIN drivers driver ON driver.id = recording.driver_id
-WHERE driver.sim_driver_id IS NOT NULL
-  AND (recording.driver_mismatch OR coalesce(recording.details #>> '{vehicle,userId}', driver.sim_driver_id) = driver.sim_driver_id)
-  AND recording.session_id = entry.session_id AND recording.entry_number = entry.entry_number;
-
--- Two recordings of one car were put together by the name, and can be of two drivers.
-DO $$
-DECLARE cars bigint; races bigint;
-BEGIN
-    SELECT count(*), count(DISTINCT entry.session_id) INTO cars, races FROM session_entries entry
-    WHERE entry.driver_id IS NULL OR EXISTS (
-        SELECT FROM recordings recording LEFT JOIN drivers driver ON driver.id = recording.driver_id
-        WHERE recording.session_id = entry.session_id AND recording.entry_number = entry.entry_number
-          AND (driver.id IS DISTINCT FROM entry.driver_id
-            OR NOT (recording.driver_mismatch OR coalesce(recording.details #>> '{vehicle,userId}', driver.sim_driver_id) = driver.sim_driver_id)));
-    IF cars > 0 THEN
-        RAISE EXCEPTION '% cars in % sessions were stored without one driver who has an id. Nothing was changed. Remove those cars or sessions first, or start with an empty database.', cars, races;
-    END IF;
-END $$;
-
--- As now, a clock that is ahead does not decide on the newest name.
-INSERT INTO driver_names (driver_id, name, first_seen_at, last_seen_at)
-SELECT entry.driver_id, btrim(seen.name), least(min(recording.started_at), now()), least(max(recording.started_at), now())
-FROM recordings recording
-JOIN session_entries entry ON entry.session_id = recording.session_id AND entry.entry_number = recording.entry_number
-CROSS JOIN LATERAL (VALUES (recording.player_name), (entry.display_name)) seen (name)
-WHERE entry.driver_id IS NOT NULL AND btrim(seen.name) <> ''
-GROUP BY 1, 2;
-
--- It is of use to nobody there, and everybody who can open the session could read it.
-UPDATE recordings SET details = details #- '{vehicle,userId}' WHERE details #> '{vehicle,userId}' IS NOT NULL;
-
-ALTER TABLE session_entries ALTER COLUMN driver_id SET NOT NULL;
-
-ALTER TABLE session_entries DROP COLUMN display_name;
-
-ALTER TABLE recordings DROP CONSTRAINT "FK_recordings_drivers_driver_id";
-
-DROP INDEX "IX_recordings_driver_id";
-
-DROP INDEX "IX_drivers_display_name";
-
-ALTER TABLE recordings DROP COLUMN driver_id;
-
-ALTER TABLE recordings DROP COLUMN player_name;
-
-ALTER TABLE drivers DROP COLUMN display_name;
-
-DELETE FROM drivers WHERE sim_driver_id IS NULL;
-
-ALTER TABLE drivers ALTER COLUMN sim_driver_id SET NOT NULL;
-
-ALTER TABLE drivers ADD is_computer boolean NOT NULL DEFAULT FALSE;
-
-CREATE INDEX "IX_session_entries_driver_id" ON session_entries (driver_id);
-
-ALTER TABLE session_entries ADD CONSTRAINT "FK_session_entries_drivers_driver_id" FOREIGN KEY (driver_id) REFERENCES drivers (id) ON DELETE RESTRICT;
-
-INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-VALUES ('20261225004749_DriverNames', '11.0.1');
-
-COMMIT;
-
-START TRANSACTION;
-ALTER TABLE sessions ADD layout_length_meters double precision;
-
-UPDATE sessions session SET layout_length_meters = layout.length_meters
-FROM track_layouts layout
-WHERE layout.id = session.track_layout_id AND layout.length_meters > 0;
-
-ALTER TABLE track_layouts DROP COLUMN length_meters;
-
-INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-VALUES ('20261225193739_SessionTrackLength', '11.0.1');
+VALUES ('20261225213922_InitialCreate', '11.0.1');
 
 COMMIT;
 

@@ -693,9 +693,21 @@ those tests fail. On a build server, where `CI` is set, they never skip.
 
 ## Adding a database migration
 
+Until there is a release, each database has one migration, `InitialCreate`, that makes the tables as they are now. A
+change to the tables makes it again, and existing databases are wiped
+([deployment.md](deployment.md#start-over-with-empty-databases)). Say so in the pull request.
+
+Copy the `migrationBuilder.Sql` at the end of `Up` first, because EF doesn't know about it. It gives the ingest API
+the right to delete, and `DatabaseLoginTests` fails without it. Then delete the `Migrations` folder and run:
+
 ```powershell
 dotnet tool restore
-dotnet ef migrations add <Name> --project src/RaceIntelligence.Persistence.RaceRoom
+dotnet ef migrations add InitialCreate --project src/RaceIntelligence.Persistence.RaceRoom
+```
+
+Put the SQL back at the end of `Up`, and then write the tables to `docs`:
+
+```powershell
 dotnet ef migrations script --project src/RaceIntelligence.Persistence.RaceRoom --output docs/raceroom-schema.sql
 ```
 

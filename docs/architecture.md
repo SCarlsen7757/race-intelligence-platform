@@ -310,7 +310,7 @@ crossed the line (`SessionJoin`), and so also learns how far the clocks of the d
 that works and what it can't do is in [0005](decisions/0005-sessions-and-recordings.md).
 
 The **length** of the track is what the game said when the session was recorded, because an update of the game can
-change it. Sessions from before 25 December 2026 have the length that was stored first for their layout.
+change it.
 
 **Fuel usage rate** and **tyre wear rate** are session rules, configured
 independently — a session can run 3x tyre wear with fuel consumption switched off

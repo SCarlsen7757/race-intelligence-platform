@@ -12,8 +12,8 @@ using RaceIntelligence.Persistence.RaceRoom;
 namespace RaceIntelligence.Persistence.RaceRoom.Migrations;
 
 [DbContext(typeof(RaceRoomDbContext))]
-[Migration("20261225004749_DriverNames")]
-partial class _20261225004749_DriverNames
+[Migration("20261225213922_InitialCreate")]
+partial class _20261225213922_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -634,6 +634,10 @@ partial class _20261225004749_DriverNames
                     .HasColumnType("integer")
                     .HasColumnName("iteration");
 
+                b.Property<double?>("LayoutLengthMeters")
+                    .HasColumnType("double precision")
+                    .HasColumnName("layout_length_meters");
+
                 b.Property<short>("SessionType")
                     .HasColumnType("smallint")
                     .HasColumnName("session_type");
@@ -681,10 +685,6 @@ partial class _20261225004749_DriverNames
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
                     .HasColumnName("id");
-
-                b.Property<double>("LengthMeters")
-                    .HasColumnType("double precision")
-                    .HasColumnName("length_meters");
 
                 b.Property<string>("Name")
                     .IsRequired()
