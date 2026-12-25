@@ -17,7 +17,6 @@ public sealed class SignInTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task An_admin_signs_in_and_can_use_the_portal()
     {
-        fixture.SkipIfUnavailable();
         await using var app = await fixture.StartAppAsync();
         await app.CreateFirstAdminAsync();
         var browser = app.CreateBrowser();
@@ -30,7 +29,6 @@ public sealed class SignInTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task The_cookie_cannot_leave_this_site_or_be_read_by_a_script()
     {
-        fixture.SkipIfUnavailable();
         await using var app = await fixture.StartAppAsync();
         await app.CreateFirstAdminAsync();
 
@@ -47,7 +45,6 @@ public sealed class SignInTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task A_wrong_password_and_an_unknown_name_get_the_same_answer()
     {
-        fixture.SkipIfUnavailable();
         await using var app = await fixture.StartAppAsync();
         await app.CreateFirstAdminAsync();
         var browser = app.CreateBrowser();
@@ -66,7 +63,6 @@ public sealed class SignInTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task Five_wrong_passwords_lock_out_the_right_one_too()
     {
-        fixture.SkipIfUnavailable();
         await using var app = await fixture.StartAppAsync();
         await app.CreateFirstAdminAsync();
         var browser = app.CreateBrowser();
@@ -82,7 +78,6 @@ public sealed class SignInTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task Guessing_is_slowed_down()
     {
-        fixture.SkipIfUnavailable();
         await using var app = await fixture.StartAppAsync();
         var browser = app.CreateBrowser();
 

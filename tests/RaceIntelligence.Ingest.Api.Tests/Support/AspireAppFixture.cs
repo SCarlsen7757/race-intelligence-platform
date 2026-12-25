@@ -12,12 +12,8 @@ namespace RaceIntelligence.Ingest.Api.Tests.Support;
 /// <see cref="DistributedApplicationTestingBuilder"/>.
 /// </summary>
 /// <remarks>
-/// Without Docker, <see cref="InitializeAsync"/> records that in <see cref="SkipReason"/> instead of
-/// throwing. Any other failure, or any failure at all on a build server, fails the tests. Tests that
-/// depend on the running app must guard with
-/// <c>Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable")</c> so
-/// the suite reports honest skips rather than failures (or a faked pass) when there is no container
-/// runtime to test against.
+/// Without Docker, everything here skips the test that uses it, so a test needs no guard of its own. Any other
+/// failure, or any failure at all on a build server, fails the tests.
 /// </remarks>
 public sealed class AspireAppFixture : IAsyncLifetime
 {
@@ -28,19 +24,22 @@ public sealed class AspireAppFixture : IAsyncLifetime
     public const string ApiKey = "test-fixture-api-key";
 
     private DistributedApplication? _app;
+    private string? _skipReason;
 
-    /// <summary><see langword="true"/> once the AppHost graph started successfully.</summary>
-    public bool IsAvailable { get; private set; }
-
-    /// <summary>Human-readable reason <see cref="IsAvailable"/> is <see langword="false"/>, if it is.</summary>
-    public string? SkipReason { get; private set; }
-
-    /// <summary>An <see cref="HttpClient"/> pointed at the running ingest API's plaintext HTTP endpoint, resolved via Aspire service discovery. Only valid when <see cref="IsAvailable"/>.</summary>
-    public HttpClient ApiClient { get; private set; } = null!;
+    /// <summary>An <see cref="HttpClient"/> pointed at the running ingest API's plaintext HTTP endpoint, resolved via Aspire service discovery.</summary>
+    public HttpClient ApiClient
+    {
+        get
+        {
+            SkipIfUnavailable();
+            return field;
+        }
+        private set;
+    } = null!;
 
     /// <summary>
     /// The connection string for the named AppHost resource — <c>raceintel</c> being the Postgres
-    /// database the ingest API writes to. Only valid when <see cref="IsAvailable"/>.
+    /// database the ingest API writes to.
     /// </summary>
     /// <remarks>
     /// The ingest API is write-only by design. There is a separate read API now, but it answers
@@ -50,11 +49,11 @@ public sealed class AspireAppFixture : IAsyncLifetime
     /// <see cref="DistributedApplication"/> in the fixture, where the rest of it already lives.
     /// </remarks>
     /// <param name="resourceName">The AppHost resource name, e.g. <c>raceintel</c>.</param>
-    public ValueTask<string?> GetConnectionStringAsync(string resourceName, CancellationToken ct = default) =>
-        _app is null
-            ? throw new InvalidOperationException(
-                $"The Aspire app is not running, so '{resourceName}' has no connection string. Guard the test with IsAvailable.")
-            : _app.GetConnectionStringAsync(resourceName, ct);
+    public ValueTask<string?> GetConnectionStringAsync(string resourceName, CancellationToken ct = default)
+    {
+        SkipIfUnavailable();
+        return _app!.GetConnectionStringAsync(resourceName, ct);
+    }
 
     /// <inheritdoc />
     public async ValueTask InitializeAsync()
@@ -104,12 +103,10 @@ public sealed class AspireAppFixture : IAsyncLifetime
             // middleware, and transport security in production is the reverse proxy's job, not
             // Kestrel's dev certificate.
             ApiClient = _app.CreateHttpClient("ingest-api", "http");
-            IsAvailable = true;
         }
         catch (Exception ex) when (ContainerRuntime.IsMissing())
         {
-            IsAvailable = false;
-            SkipReason = $"Docker is not running: {ex.Message}";
+            _skipReason = $"Docker is not running: {ex.Message}";
         }
     }
 
@@ -121,6 +118,8 @@ public sealed class AspireAppFixture : IAsyncLifetime
             await _app.DisposeAsync().ConfigureAwait(false);
         }
     }
+
+    private void SkipIfUnavailable() => Assert.SkipUnless(_skipReason is null, _skipReason ?? "");
 }
 
 /// <summary>xunit collection wiring a single shared <see cref="AspireAppFixture"/> across all tests in this assembly.</summary>

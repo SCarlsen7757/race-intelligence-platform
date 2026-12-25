@@ -179,7 +179,6 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     [Fact]
     public async Task Whoever_uploads_first_the_same_is_stored()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         await using var db = fixture.CreateContext();
         int[][] orders = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
         List<string> stored = [];
@@ -229,7 +228,6 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     [Fact]
     public async Task Drivers_are_joined_by_their_id_and_have_one_name()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
         await using var db = fixture.CreateContext();
         var ids = Drivers.ToDictionary(name => name, name => SampleFactory.Unique(name));
@@ -265,7 +263,6 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     [Fact]
     public async Task Computer_drivers_with_one_name_are_told_apart_by_everybody_in_a_race()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
         await using var db = fixture.CreateContext();
         var track = SampleFactory.Unique("track");
@@ -316,7 +313,6 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     [InlineData(false)]
     public async Task Somebody_who_began_again_a_moment_ago_is_not_taken_for_who_they_were_before(bool annaFirst)
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         await using var db = fixture.CreateContext();
         var track = SampleFactory.Unique("track");
         var anna = await StartAsync(db, track, new View("Anna", default));
@@ -352,7 +348,6 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     [Fact]
     public async Task Somebody_can_change_their_name_before_another_uploads_the_race()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
         await using var db = fixture.CreateContext();
         var track = SampleFactory.Unique("track");
@@ -373,7 +368,6 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     [Fact]
     public async Task When_the_first_one_stops_the_timing_goes_on_with_another()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
         await using var db = fixture.CreateContext();
         var track = SampleFactory.Unique("track");
@@ -405,7 +399,6 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     [Fact]
     public async Task Two_that_become_one_can_be_what_a_third_was_waiting_for()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         await using var db = fixture.CreateContext();
         var views = await ThreeAsync(db, SampleFactory.Unique("track"));
         views = [views[0], views[1] with { Phase = 0 }, views[2] with { Phase = 0, From = 0 }];
@@ -422,7 +415,6 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     [Fact]
     public async Task Somebody_who_comes_back_is_the_same_driver_with_two_recordings()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
         await using var db = fixture.CreateContext();
         var track = SampleFactory.Unique("track");
@@ -451,7 +443,6 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     [Fact]
     public async Task Every_id_still_finds_the_session_and_what_comes_later_goes_there()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
         await using var db = fixture.CreateContext();
         var views = await ThreeAsync(db, SampleFactory.Unique("track"));
@@ -480,7 +471,6 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     [Fact]
     public async Task The_same_people_on_another_track_are_not_joined()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         await using var db = fixture.CreateContext();
         var ids = Drivers.ToDictionary(name => name, name => SampleFactory.Unique(name));
         View[] views =

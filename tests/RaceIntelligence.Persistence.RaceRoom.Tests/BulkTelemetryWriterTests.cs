@@ -15,7 +15,6 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
     [Fact]
     public async Task Each_operating_window_is_stored_once_within_a_batch_and_across_batches()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres unavailable.");
         await using var db = fixture.CreateContext();
         var id = await SampleFactory.CreateRecordingAsync(db);
         var writer = new NpgsqlTelemetryWriter(fixture.DataSource);
@@ -39,7 +38,6 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
     [Fact]
     public async Task A_batch_with_a_bad_window_or_another_sessions_sample_is_refused_whole()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres unavailable.");
         await using var db = fixture.CreateContext();
         var id = await SampleFactory.CreateRecordingAsync(db);
         var other = await SampleFactory.CreateRecordingAsync(db);
@@ -63,11 +61,6 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
     [Fact]
     public async Task First_write_inserts_every_sample_with_no_duplicates()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
-
         await using var db = fixture.CreateContext();
         var recordingId = await SampleFactory.CreateRecordingAsync(db);
         var samples = SampleFactory.TelemetryBatch(recordingId, count: 50);
@@ -85,11 +78,6 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
     [Fact]
     public async Task Re_writing_the_same_batch_is_idempotent()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
-
         await using var db = fixture.CreateContext();
         var recordingId = await SampleFactory.CreateRecordingAsync(db);
         var samples = SampleFactory.TelemetryBatch(recordingId, count: 30);
@@ -111,11 +99,6 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
     [Fact]
     public async Task Overlapping_batch_only_inserts_the_new_rows()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
-
         await using var db = fixture.CreateContext();
         var recordingId = await SampleFactory.CreateRecordingAsync(db);
         var writer = new NpgsqlTelemetryWriter(fixture.DataSource);
@@ -157,11 +140,6 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
     [Fact]
     public async Task Copy_path_writes_every_column_where_the_ef_path_writes_it()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
-
         await using var db = fixture.CreateContext();
         var copyRecordingId = await SampleFactory.CreateRecordingAsync(db);
         var efRecordingId = await SampleFactory.CreateRecordingAsync(db);
@@ -213,7 +191,6 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
     [Fact]
     public async Task Every_channel_is_read_back_as_it_was_sent()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         await using var db = fixture.CreateContext();
         var recordingId = await SampleFactory.CreateRecordingAsync(db);
         var sample = SampleFactory.TelemetrySample(recordingId, sequenceNumber: 7, timestamp: DateTimeOffset.UnixEpoch.AddDays(20_000));
@@ -259,11 +236,6 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
     [Fact]
     public async Task The_generated_column_list_matches_the_table()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
-
         await using var connection = await fixture.DataSource.OpenConnectionAsync();
         await using var command = connection.CreateCommand();
         command.CommandText =
@@ -291,11 +263,6 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
     [Fact]
     public async Task Rows_in_one_batch_keep_their_own_per_wheel_values()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
-
         await using var db = fixture.CreateContext();
         var recordingId = await SampleFactory.CreateRecordingAsync(db);
         var anchor = DateTimeOffset.UtcNow;
@@ -345,11 +312,6 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
     [Fact]
     public async Task Empty_batch_is_a_no_op()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
-
         var recordingId = Guid.CreateVersion7();
         var writer = new NpgsqlTelemetryWriter(fixture.DataSource);
 

@@ -12,8 +12,6 @@ public sealed class UpdateRecordingTests(AspireAppFixture fixture)
     [Fact]
     public async Task Ending_a_session_leaves_its_details_alone()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable.");
-
         var session = DtoFactory.RecordingCreateRequest() with { Details = JsonElement.Parse("""{"gameMode":3}""") };
         using var created = await fixture.PostAsync("/api/v1/recordings", session);
         created.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -32,11 +30,6 @@ public sealed class UpdateRecordingTests(AspireAppFixture fixture)
     [Fact]
     public async Task Patching_an_unknown_session_returns_404()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
         var update = new RecordingUpdateRequest(SchemaVersion.Current, DateTimeOffset.UtcNow);
 
         using var response = await PatchAsync(Guid.CreateVersion7(), update);

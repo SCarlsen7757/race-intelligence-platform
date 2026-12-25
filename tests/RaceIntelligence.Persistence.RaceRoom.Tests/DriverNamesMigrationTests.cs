@@ -15,7 +15,6 @@ public sealed class DriverNamesMigrationTests(PostgresFixture fixture)
     [Fact]
     public async Task Recorded_sessions_keep_their_drivers_and_names_and_nothing_changes_when_there_is_a_car_without_an_id()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
         var connection = new NpgsqlConnectionStringBuilder(fixture.ConnectionString) { Database = $"before_{Guid.NewGuid():N}" }.ConnectionString;
         await using var db = new RaceRoomDbContext(new DbContextOptionsBuilder<RaceRoomDbContext>().UseNpgsql(connection).Options);

@@ -19,22 +19,12 @@ public sealed class IdentityRegistryTests(IdentityPostgresFixture fixture)
 {
     private static readonly DateTimeOffset Now = new(2026, 8, 20, 12, 0, 0, TimeSpan.Zero);
 
-    private void SkipWithoutPostgres()
-    {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
-    }
-
     /// <summary>A unique suffix per test, so one container can host every case without cross-talk.</summary>
     private static string Unique() => Guid.CreateVersion7().ToString("N")[..12];
 
     [Fact]
     public async Task A_person_can_be_asserted_with_no_aliases_at_all()
     {
-        SkipWithoutPostgres();
-
         await using var db = fixture.CreateContext();
         var people = new PersonRepository(db);
 
@@ -53,8 +43,6 @@ public sealed class IdentityRegistryTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task One_person_holds_identities_in_several_simulators()
     {
-        SkipWithoutPostgres();
-
         await using var db = fixture.CreateContext();
         var people = new PersonRepository(db);
         var suffix = Unique();
@@ -76,8 +64,6 @@ public sealed class IdentityRegistryTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task One_person_may_hold_two_identities_within_the_same_simulator()
     {
-        SkipWithoutPostgres();
-
         await using var db = fixture.CreateContext();
         var people = new PersonRepository(db);
         var sim = $"raceroom-{Unique()}";
@@ -96,8 +82,6 @@ public sealed class IdentityRegistryTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task One_simulator_identity_cannot_belong_to_two_people()
     {
-        SkipWithoutPostgres();
-
         await using var db = fixture.CreateContext();
         var people = new PersonRepository(db);
         var sim = $"raceroom-{Unique()}";
@@ -121,8 +105,6 @@ public sealed class IdentityRegistryTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task The_same_id_in_two_simulators_is_two_separate_claims()
     {
-        SkipWithoutPostgres();
-
         await using var db = fixture.CreateContext();
         var people = new PersonRepository(db);
         var suffix = Unique();
@@ -140,8 +122,6 @@ public sealed class IdentityRegistryTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task Two_people_may_share_a_display_name()
     {
-        SkipWithoutPostgres();
-
         await using var db = fixture.CreateContext();
         var people = new PersonRepository(db);
         var name = $"Ambiguous {Unique()}";
@@ -155,8 +135,6 @@ public sealed class IdentityRegistryTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task An_alias_cannot_exist_without_a_person()
     {
-        SkipWithoutPostgres();
-
         await using var db = fixture.CreateContext();
         var people = new PersonRepository(db);
 
@@ -172,8 +150,6 @@ public sealed class IdentityRegistryTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task Releasing_a_claim_lets_someone_else_take_it()
     {
-        SkipWithoutPostgres();
-
         await using var db = fixture.CreateContext();
         var people = new PersonRepository(db);
         var sim = $"raceroom-{Unique()}";
@@ -195,8 +171,6 @@ public sealed class IdentityRegistryTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task Deleting_a_person_releases_their_claims()
     {
-        SkipWithoutPostgres();
-
         await using var db = fixture.CreateContext();
         var people = new PersonRepository(db);
         var sim = $"raceroom-{Unique()}";
@@ -218,8 +192,6 @@ public sealed class IdentityRegistryTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task Sim_driver_ids_are_compared_as_text_not_as_numbers()
     {
-        SkipWithoutPostgres();
-
         await using var db = fixture.CreateContext();
         var people = new PersonRepository(db);
         var sim = $"raceroom-{Unique()}";

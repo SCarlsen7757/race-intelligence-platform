@@ -16,7 +16,6 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
     [Fact]
     public async Task A_repeated_create_reports_that_the_session_was_already_stored()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
         var session = NewSession();
 
@@ -27,7 +26,6 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
     [Fact]
     public async Task Concurrent_creates_store_one_session_and_none_of_them_fails()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
         var session = NewSession();
 
@@ -43,7 +41,6 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
     [Fact]
     public async Task A_code_that_does_not_fit_is_refused_and_stores_nothing()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
         var session = NewSession() with { Details = RaceRoomDetails.ToJson(new RaceRoomSessionDetails { TyreWearRate = short.MaxValue + 1 }) };
 
@@ -57,7 +54,6 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
     [Fact]
     public async Task An_update_changes_only_the_end_time()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
         // An account id and anything else that is not known here are left out, because everybody can read this.
         var session = NewSession() with { Details = JsonElement.Parse("""{"tyreWearRate":4,"vehicle":{"userId":1234567,"slotId":5}}""") };
@@ -78,7 +74,6 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
     [Fact]
     public async Task A_stored_session_reads_back_with_its_names_and_laps()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
         var session = NewSession();
         await CreateAsync(session, ct);
@@ -117,7 +112,6 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
     [Fact]
     public async Task The_best_lap_is_the_fastest_valid_one()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
         var session = NewSession();
         await CreateAsync(session, ct);
@@ -146,7 +140,6 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
     [Fact]
     public async Task Sessions_on_the_same_layout_share_its_id_and_an_unknown_length_is_absent()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
         var first = NewSession() with { LayoutLengthMeters = -1 };
         var second = NewSession() with { TrackName = first.TrackName, LayoutLengthMeters = -1 };
@@ -164,7 +157,6 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
     [Fact]
     public async Task Someone_elses_recording_id_is_refused_and_their_recording_is_unchanged()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
         var session = NewSession();
         var other = new RecordingUploader(Guid.CreateVersion7(), DriverMismatch: false);
@@ -181,7 +173,6 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
     [Fact]
     public async Task Concurrent_creates_by_different_people_give_the_session_to_one_of_them()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
         var session = NewSession();
 
@@ -195,7 +186,6 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
     [Fact]
     public async Task A_session_driven_with_another_account_is_stored_and_marked()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
         var session = NewSession();
 

@@ -63,7 +63,10 @@ public sealed class AccessTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task Only_the_service_key_opens_the_service_endpoints()
     {
-        foreach (var (path, method, _) in Endpoints().Where(endpoint => !endpoint.Path.StartsWith("/api/", StringComparison.Ordinal)))
+        var endpoints = Endpoints().Where(endpoint => !endpoint.Path.StartsWith("/api/", StringComparison.Ordinal)).ToList();
+        endpoints.ShouldNotBeEmpty();
+
+        foreach (var (path, method, _) in endpoints)
         {
             path.ShouldStartWith("/service/");
             (await SendAsync(fixture.App().CreateService("wrong"), path, method)).ShouldBe(HttpStatusCode.Unauthorized);
@@ -74,7 +77,6 @@ public sealed class AccessTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task A_change_must_come_from_the_portals_own_page()
     {
-        fixture.SkipIfUnavailable();
         await using var app = await fixture.StartAppAsync();
 
         (string Header, string Value, bool Refused)[] cases =

@@ -15,9 +15,8 @@ namespace RaceIntelligence.Identity.Tests.Support;
 /// and a test fixture that put both schemas in one database would be testing an arrangement the
 /// platform does not have.
 /// <para>
-/// Without Docker, <see cref="InitializeAsync"/> records that in <see cref="SkipReason"/> instead of
-/// throwing. Any other failure fails the tests. Guard with
-/// <c>Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres unavailable");</c>.
+/// Without Docker, everything here skips the test that uses it, so a test needs no guard of its own. Any other
+/// failure fails the tests.
 /// </para>
 /// </remarks>
 public sealed class IdentityPostgresFixture : IAsyncLifetime
@@ -25,15 +24,17 @@ public sealed class IdentityPostgresFixture : IAsyncLifetime
     private PostgreSqlContainer? _container;
     private IdentityApp? _app;
     private AdminClient? _admin;
+    private string? _skipReason;
 
-    /// <summary><see langword="true"/> once the container started and migrations applied successfully.</summary>
-    public bool IsAvailable { get; private set; }
-
-    /// <summary>Human-readable reason <see cref="IsAvailable"/> is <see langword="false"/>, if it is.</summary>
-    public string? SkipReason { get; private set; }
-
-    /// <summary>Connection string for the running container. Only valid when <see cref="IsAvailable"/>.</summary>
-    public string ConnectionString { get; private set; } = string.Empty;
+    /// <summary>Connection string for the running container.</summary>
+    public string ConnectionString
+    {
+        get
+        {
+            SkipIfUnavailable();
+            return _container!.GetConnectionString();
+        }
+    }
 
     /// <inheritdoc />
     public async ValueTask InitializeAsync()
@@ -43,20 +44,15 @@ public sealed class IdentityPostgresFixture : IAsyncLifetime
             _container = new PostgreSqlBuilder("postgres:19").Build();
             await _container.StartAsync().ConfigureAwait(false);
 
-            ConnectionString = _container.GetConnectionString();
-
             await using var db = CreateContext();
             await db.Database.MigrateAsync().ConfigureAwait(false);
 
             _app = await StartAppAsync().ConfigureAwait(false);
             _admin = new AdminClient(await _app.CreateFirstAdminAsync().ConfigureAwait(false));
-
-            IsAvailable = true;
         }
         catch (Exception ex) when (ContainerRuntime.IsMissing())
         {
-            IsAvailable = false;
-            SkipReason = $"Docker is not running: {ex.Message}";
+            _skipReason = $"Docker is not running: {ex.Message}";
         }
     }
 
@@ -84,14 +80,14 @@ public sealed class IdentityPostgresFixture : IAsyncLifetime
         return new IdentityDbContext(options);
     }
 
-    /// <summary>A signed-in admin on the app every test shares. Skips the test without Docker.</summary>
+    /// <summary>A signed-in admin on the app every test shares.</summary>
     internal AdminClient Admin()
     {
         SkipIfUnavailable();
         return _admin!;
     }
 
-    /// <summary>The app every test shares. Skips the test without Docker.</summary>
+    /// <summary>The app every test shares.</summary>
     internal IdentityApp App()
     {
         SkipIfUnavailable();
@@ -114,8 +110,7 @@ public sealed class IdentityPostgresFixture : IAsyncLifetime
         return app;
     }
 
-    internal void SkipIfUnavailable() =>
-        Assert.SkipUnless(IsAvailable, SkipReason ?? "Postgres container unavailable.");
+    private void SkipIfUnavailable() => Assert.SkipUnless(_skipReason is null, _skipReason ?? "");
 }
 
 /// <summary>xunit collection wiring a single shared <see cref="IdentityPostgresFixture"/> across this assembly.</summary>

@@ -88,7 +88,7 @@ public sealed class PlayerTests
     }
 
     [Fact]
-    public async Task During_a_pause_the_same_timing_isSentByFirst_about_once_a_second()
+    public async Task During_a_pause_the_same_timing_is_sent_about_once_a_second()
     {
         var player = Play(Recorded.Playing(seconds: 100));
         await RunAsync(player, 5);
@@ -136,7 +136,7 @@ public sealed class PlayerTests
     }
 
     [Fact]
-    public async Task The_telemetry_can_be_matched_to_the_drivers_row_and_no_account_id_isSentByFirst()
+    public async Task The_telemetry_can_be_matched_to_the_drivers_row_and_no_account_id_is_sent()
     {
         var session = Recorded.Playing(seconds: 2);
         await RunAsync(Play(session), 1);

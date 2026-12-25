@@ -11,7 +11,6 @@ public sealed class SignOutTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task Signing_out_ends_the_login()
     {
-        fixture.SkipIfUnavailable();
         await using var app = await fixture.StartAppAsync();
         var browser = await app.CreateFirstAdminAsync();
 

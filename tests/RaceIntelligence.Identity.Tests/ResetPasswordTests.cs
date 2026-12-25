@@ -12,7 +12,6 @@ public sealed class ResetPasswordTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task A_locked_out_admin_gets_in_with_the_printed_password_only()
     {
-        fixture.SkipIfUnavailable();
         await using var app = await fixture.StartAppAsync();
         await app.CreateFirstAdminAsync();
         var browser = app.CreateBrowser();

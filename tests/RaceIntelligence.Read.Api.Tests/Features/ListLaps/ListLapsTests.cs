@@ -13,8 +13,6 @@ public sealed class ListLapsTests(ReadAppFixture fixture)
     [Fact]
     public async Task laps_come_back_in_lap_order_with_their_times_in_milliseconds()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync();
 
@@ -36,8 +34,6 @@ public sealed class ListLapsTests(ReadAppFixture fixture)
     [Fact]
     public async Task laps_for_an_unknown_session_are_a_404_not_an_empty_list()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var response = await fixture.ReadClient.GetAsync($"/api/v1/recordings/{Guid.CreateVersion7()}/laps");
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);

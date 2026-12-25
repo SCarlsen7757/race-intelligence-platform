@@ -14,7 +14,6 @@ public sealed class GetTimingTests(ReadAppFixture fixture)
     [Fact]
     public async Task Everybodys_laps_come_back()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
         var ct = TestContext.Current.CancellationToken;
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync(playerName: "Me");
@@ -75,7 +74,6 @@ public sealed class GetTimingTests(ReadAppFixture fixture)
     [Fact]
     public async Task A_session_without_timing_has_no_cars_and_an_unknown_one_is_not_found()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
         var ct = TestContext.Current.CancellationToken;
 
         var id = await new Seed(fixture).SessionAsync();

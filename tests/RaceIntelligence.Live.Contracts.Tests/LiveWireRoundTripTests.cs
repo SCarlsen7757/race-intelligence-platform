@@ -110,6 +110,19 @@ public sealed class LiveWireRoundTripTests
         }
     }
 
+    /// <summary>A field that the test data leaves out could be lost on the way without any test noticing.</summary>
+    [Fact]
+    public void The_test_data_has_a_value_in_every_field_of_a_car()
+    {
+        var full = LiveDtoFactory.FullyPopulatedStanding();
+        var bare = new DriverStanding { SimDriverId = "", DisplayName = "" };
+
+        typeof(DriverStanding).GetProperties()
+            .Where(field => Equals(field.GetValue(full), field.GetValue(bare)))
+            .Select(field => field.Name)
+            .ShouldBeEmpty();
+    }
+
     [Fact]
     public void A_fully_populated_standings_snapshot_survives_the_round_trip_through_Core()
     {
@@ -205,12 +218,14 @@ public sealed class LiveWireRoundTripTests
     {
         var dto = LiveStandingsContractMapper.ToDto(LiveDtoFactory.FullyPopulatedStanding()) with
         {
+            PitLaneState = 100,
             PitStopStatus = 99,
             FinishStatus = 98,
         };
 
         var restored = LiveStandingsContractMapper.ToCore(dto);
 
+        restored.PitLaneState.ShouldBe(PitLaneState.Unavailable);
         restored.PitStopStatus.ShouldBe(PitStopStatus.Unavailable);
         restored.FinishStatus.ShouldBe(DriverFinishStatus.Unavailable);
     }

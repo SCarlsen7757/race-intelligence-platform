@@ -12,7 +12,6 @@ public sealed class RecordingOwnershipTests(AspireAppFixture fixture)
     [Fact]
     public async Task Another_drivers_key_cannot_touch_a_session()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable.");
         var intruder = await fixture.AddDriverAsync();
         var session = DtoFactory.RecordingCreateRequest();
         using var created = await fixture.PostAsync("/api/v1/recordings", session);
@@ -41,7 +40,6 @@ public sealed class RecordingOwnershipTests(AspireAppFixture fixture)
     [Fact]
     public async Task A_driver_without_permission_for_this_simulator_is_refused()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable.");
         var key = await fixture.AddDriverAsync(mayUpload: false);
 
         using var response = await fixture.PostAsync("/api/v1/recordings", DtoFactory.RecordingCreateRequest(), key);
@@ -54,7 +52,6 @@ public sealed class RecordingOwnershipTests(AspireAppFixture fixture)
     [InlineData("driven-by-a-friend", true)]
     public async Task A_session_is_marked_when_it_was_driven_with_another_account(string reported, bool marked)
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable.");
         // Unique, because an account can be linked to one driver only.
         var account = Guid.NewGuid().ToString("N");
         var key = await fixture.AddDriverAsync(account: account);

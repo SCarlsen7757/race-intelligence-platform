@@ -16,7 +16,6 @@ public sealed class PortalTests(IdentityPostgresFixture fixture) : IDisposable
         await File.WriteAllTextAsync(Path.Combine(_files.FullName, "index.html"), "the portal", TestContext.Current.CancellationToken);
         var assets = _files.CreateSubdirectory("assets");
         await File.WriteAllTextAsync(Path.Combine(assets.FullName, "app-1a2b.js"), "", TestContext.Current.CancellationToken);
-        fixture.SkipIfUnavailable();
         await using var app = await fixture.StartAppAsync(_files.FullName);
         var browser = app.CreateClient();
 

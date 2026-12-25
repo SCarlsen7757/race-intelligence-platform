@@ -12,11 +12,6 @@ public sealed class MigrationsTests(PostgresFixture fixture)
     [Fact]
     public async Task Migrations_apply_cleanly_to_a_real_postgres_container()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
-
         await using var db = fixture.CreateContext();
 
         // The collection fixture already migrated once; MigrateAsync here must be a clean no-op,
@@ -33,11 +28,6 @@ public sealed class MigrationsTests(PostgresFixture fixture)
     [Fact]
     public async Task Telemetry_timestamp_brin_index_exists()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
-
         await using var db = fixture.CreateContext();
         var connection = db.Database.GetDbConnection();
         await connection.OpenAsync();
@@ -53,11 +43,6 @@ public sealed class MigrationsTests(PostgresFixture fixture)
     [Fact]
     public async Task Telemetry_samples_and_laps_have_composite_primary_keys()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
-
         await using var db = fixture.CreateContext();
         var connection = db.Database.GetDbConnection();
         await connection.OpenAsync();
@@ -86,11 +71,6 @@ public sealed class MigrationsTests(PostgresFixture fixture)
     [Fact]
     public async Task Every_manifest_channel_exists_in_the_migrated_table_with_its_declared_type()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
-
         await using var db = fixture.CreateContext();
         var connection = db.Database.GetDbConnection();
         await connection.OpenAsync();

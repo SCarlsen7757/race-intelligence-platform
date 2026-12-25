@@ -313,15 +313,24 @@ public sealed class LiveOutboxTests
         var outbox = CreateOutbox();
         var recordingId = Guid.NewGuid();
 
-        // Far more than the control channel's capacity, with nothing draining it.
+        // Goodbyes wait in a queue, and this is far more than it holds. Of the rest only the newest is kept.
+        var ended = Guid.Empty;
         for (int i = 0; i < 10_000; i++)
         {
+            outbox.PublishSessionEnded(ended = Guid.NewGuid());
             outbox.PublishSessionStarted(Session(recordingId));
             outbox.PublishStandings(Standings(recordingId, driverCount: 2));
             outbox.PublishCar(Car(LiveRate.Fast));
         }
 
-        // Reaching here at all is the assertion; it returned rather than parking the caller.
-        outbox.TryRead().ShouldNotBeNull();
+        // That it got here at all is half of the test.
+        List<LivePublisherMessage> kept = [];
+        while (outbox.TryRead() is { } message)
+        {
+            kept.Add(message);
+        }
+
+        kept.OfType<LiveGoodbye>().Last().RecordingId.ShouldBe(ended);
+        kept.Count.ShouldBeLessThan(100);
     }
 }

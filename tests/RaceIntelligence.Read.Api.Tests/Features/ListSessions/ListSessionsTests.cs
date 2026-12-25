@@ -12,8 +12,6 @@ public sealed class ListSessionsTests(ReadAppFixture fixture)
     [Fact]
     public async Task the_listing_returns_the_newest_session_first()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var seed = new Seed(fixture);
         var anchor = DateTimeOffset.UtcNow;
 
@@ -37,26 +35,24 @@ public sealed class ListSessionsTests(ReadAppFixture fixture)
     [Fact]
     public async Task the_before_cursor_excludes_what_the_previous_page_ended_on()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var seed = new Seed(fixture);
         var anchor = DateTimeOffset.UtcNow;
 
         var first = await seed.SessionAsync(startedAt: anchor.AddHours(-1));
-        await seed.SessionAsync(startedAt: anchor.AddHours(-3));
+        var second = await seed.SessionAsync(startedAt: anchor.AddHours(-3));
 
         var page = await fixture.ReadClient.GetFromJsonAsync<SessionPageResponse>(
             $"/api/v1/sessions?before={Uri.EscapeDataString(anchor.AddHours(-2).ToString("O"))}&limit=200");
 
         page.ShouldNotBeNull();
-        page.Sessions.Select(s => s.SessionId).ShouldNotContain(first);
+        var ids = page.Sessions.Select(s => s.SessionId).ToList();
+        ids.ShouldNotContain(first);
+        ids.ShouldContain(second);
     }
 
     [Fact]
     public async Task sessions_with_the_same_start_time_span_pages_without_gaps_or_repeats()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var seed = new Seed(fixture);
         var started = DateTimeOffset.UnixEpoch.AddDays(10);
         var left = await seed.SessionAsync(started);
@@ -83,8 +79,6 @@ public sealed class ListSessionsTests(ReadAppFixture fixture)
     [Fact]
     public async Task a_layout_leaves_out_sessions_driven_elsewhere()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var here = await new Seed(fixture).SessionAsync();
         var all = await fixture.ReadClient.GetFromJsonAsync<SessionPageResponse>("/api/v1/sessions?limit=200");
         var layout = all.ShouldNotBeNull().Sessions.Single(s => s.SessionId == here).LayoutId.ShouldNotBeNull();
@@ -100,8 +94,6 @@ public sealed class ListSessionsTests(ReadAppFixture fixture)
     [Fact]
     public async Task a_cursor_id_requires_a_timestamp()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         using var response = await fixture.ReadClient.GetAsync($"/api/v1/sessions?beforeId={Guid.CreateVersion7()}");
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
@@ -109,8 +101,6 @@ public sealed class ListSessionsTests(ReadAppFixture fixture)
     [Fact]
     public async Task a_page_with_more_rows_reports_a_cursor_and_a_short_one_does_not()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var seed = new Seed(fixture);
         await seed.SessionAsync();
         await seed.SessionAsync();
@@ -134,8 +124,6 @@ public sealed class ListSessionsTests(ReadAppFixture fixture)
     [InlineData(201)]
     public async Task a_limit_outside_the_accepted_range_is_refused(int limit)
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var response = await fixture.ReadClient.GetAsync($"/api/v1/sessions?limit={limit}");
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);

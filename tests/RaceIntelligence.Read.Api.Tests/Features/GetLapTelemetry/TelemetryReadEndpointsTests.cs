@@ -33,8 +33,6 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
     [Fact]
     public async Task a_lap_comes_back_with_every_sample_in_sequence_order()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync();
         await seed.TelemetryAsync(id, lapNumber: 2, count: 25);
@@ -54,8 +52,6 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
     [Fact]
     public async Task the_values_that_went_in_are_the_values_that_come_back()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync();
         await seed.TelemetryAsync(id, lapNumber: 1, count: 10);
@@ -80,8 +76,6 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
     [Fact]
     public async Task a_lap_carries_no_channels_unless_they_are_asked_for()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync();
         await seed.TelemetryAsync(id, lapNumber: 1, count: 3);
@@ -94,8 +88,6 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
     [Fact]
     public async Task the_channels_asked_for_come_back_under_their_own_names()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync();
         await seed.TelemetryAsync(id, lapNumber: 1, count: 3);
@@ -123,8 +115,6 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
     [Fact]
     public async Task a_group_name_resolves_to_the_channels_in_it_and_no_others()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync();
         await seed.TelemetryAsync(id, lapNumber: 1, count: 2);
@@ -145,8 +135,6 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
     [Fact]
     public async Task an_unknown_channel_is_a_400_naming_it()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync();
 
@@ -160,8 +148,6 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
     [Fact]
     public async Task only_the_requested_lap_comes_back()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync();
         await seed.TelemetryAsync(id, lapNumber: 1, count: 5, startSequence: 0);
@@ -175,8 +161,6 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
     [Fact]
     public async Task omitting_the_lap_is_refused_rather_than_defaulted()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var id = await new Seed(fixture).SessionAsync();
 
         var response = await fixture.ReadClient.GetAsync($"/api/v1/recordings/{id}/telemetry");
@@ -188,8 +172,6 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
     [Fact]
     public async Task a_lap_with_no_samples_is_a_404_rather_than_an_empty_chart()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync();
         await seed.TelemetryAsync(id, lapNumber: 1, count: 3);
@@ -202,8 +184,6 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
     [Fact]
     public async Task telemetry_for_an_unknown_session_is_a_404()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var response = await fixture.ReadClient.GetAsync(
             $"/api/v1/recordings/{Guid.CreateVersion7()}/telemetry?lap=1");
 
@@ -216,8 +196,6 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
     [Fact]
     public async Task several_laps_come_back_keyed_and_in_ascending_order()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync();
         await seed.TelemetryAsync(id, lapNumber: 1, count: 5, startSequence: 0);
@@ -244,8 +222,6 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
     [InlineData("lap=2147483648")]
     public async Task invalid_lap_lists_are_rejected_before_session_lookup(string query)
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         using var response = await fixture.ReadClient.GetAsync($"/api/v1/recordings/{Guid.NewGuid()}/telemetry?{query}");
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await response.Content.ReadAsStringAsync()).ShouldContain("lap");
@@ -254,8 +230,6 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
     [Fact]
     public async Task duplicates_do_not_count_towards_the_lap_limit()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync();
         for (int lap = 1; lap <= 8; lap++)
@@ -271,8 +245,6 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
     [Fact]
     public async Task laps_can_be_comma_separated_and_repeats_collapse()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync();
         await seed.TelemetryAsync(id, lapNumber: 1, count: 3, startSequence: 0);
@@ -288,8 +260,6 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
     [Fact]
     public async Task channels_stay_aligned_with_their_samples_across_laps()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync();
         await seed.TelemetryAsync(id, lapNumber: 1, count: 3, startSequence: 100);
@@ -315,8 +285,6 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
     [Fact]
     public async Task sample_limit_applies_to_each_lap_independently()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync();
         const int count = 24_001;
@@ -333,8 +301,6 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
     [Fact]
     public async Task a_lap_at_the_limit_is_readable_but_one_more_sample_rejects_the_overlay()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync();
         const int limit = TelemetryLimits.MaxSamplesPerLap;
@@ -365,8 +331,6 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
     [Fact]
     public async Task a_404_names_every_lap_that_has_no_samples()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync();
         await seed.TelemetryAsync(id, lapNumber: 1, count: 3);
@@ -388,8 +352,6 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
     [Fact]
     public async Task naming_more_laps_than_the_ceiling_is_refused()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var id = await new Seed(fixture).SessionAsync();
 
         var laps = string.Join(",", Enumerable.Range(1, TelemetryLimits.MaxLapsPerRequest + 1));
@@ -403,8 +365,6 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
     [Fact]
     public async Task a_lap_that_is_not_a_number_is_refused_by_name()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var id = await new Seed(fixture).SessionAsync();
 
         using var response = await fixture.ReadClient.GetAsync(

@@ -32,7 +32,6 @@ public sealed class UploadTimingBatchTests(AspireAppFixture fixture)
 
     private async Task<Guid> SessionAsync()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable.");
         var session = DtoFactory.RecordingCreateRequest();
         (await fixture.PostAsync("/api/v1/recordings", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
         return session.RecordingId;

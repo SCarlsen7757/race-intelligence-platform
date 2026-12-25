@@ -11,8 +11,6 @@ public sealed class ListSampledLapsTests(ReadAppFixture fixture)
     [Fact]
     public async Task the_sampled_lap_list_names_only_laps_that_have_telemetry()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync();
 
@@ -33,8 +31,6 @@ public sealed class ListSampledLapsTests(ReadAppFixture fixture)
     [Fact]
     public async Task sampled_laps_for_an_unknown_session_are_a_404()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         using var response = await fixture.ReadClient.GetAsync(
             $"/api/v1/recordings/{Guid.CreateVersion7()}/telemetry/laps", TestContext.Current.CancellationToken);
 

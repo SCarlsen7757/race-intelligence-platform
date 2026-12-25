@@ -15,6 +15,7 @@
     <!-- The read host under test, the ingest contracts used to seed it through the real write path,
          and the AppHost that starts both. -->
     <ProjectReference Include="..\RaceIntelligence.Containers.TestSupport\RaceIntelligence.Containers.TestSupport.csproj" />
+    <ProjectReference Include="..\RaceIntelligence.Dashboard.TestSupport\RaceIntelligence.Dashboard.TestSupport.csproj" />
     <ProjectReference Include="..\..\src\RaceIntelligence.Read.RaceRoom\RaceIntelligence.Read.RaceRoom.csproj" />
     <ProjectReference Include="..\..\src\RaceIntelligence.Ingest.Contracts\RaceIntelligence.Ingest.Contracts.csproj" />
     <ProjectReference Include="..\..\src\RaceIntelligence.AppHost\RaceIntelligence.AppHost.csproj" />

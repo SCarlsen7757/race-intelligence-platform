@@ -19,7 +19,6 @@ public sealed class DriverResolutionTests(PostgresFixture fixture)
     [Fact]
     public async Task Every_session_shows_the_newest_name_also_when_an_older_one_is_uploaded_last()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var (me, other) = (SampleFactory.Unique("me"), SampleFactory.Unique("other"));
 
         var newest = await RecordAsync(Noon.AddDays(2), "Danny", me);
@@ -45,7 +44,6 @@ public sealed class DriverResolutionTests(PostgresFixture fixture)
     [Fact]
     public async Task A_car_keeps_its_driver_whatever_is_uploaded_later()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var (me, eve, other) = (SampleFactory.Unique("me"), SampleFactory.Unique("eve"), SampleFactory.Unique("other"));
         var recording = await RecordAsync(Noon, "Dan", me);
 
@@ -67,7 +65,6 @@ public sealed class DriverResolutionTests(PostgresFixture fixture)
     [Fact]
     public async Task A_name_that_comes_later_is_noted_for_whoever_has_none()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var recording = await RecordAsync(Noon, name: null, SampleFactory.Unique("me"));
 
         await TimeAsync(recording, Noon, ("", "ignored"), ("", SampleFactory.Unique("other")));
@@ -83,7 +80,6 @@ public sealed class DriverResolutionTests(PostgresFixture fixture)
     [Fact]
     public async Task Somebody_without_a_name_has_none_until_one_is_seen()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var me = SampleFactory.Unique("me");
         var recording = await RecordAsync(Noon, name: null, me);
 
@@ -95,7 +91,6 @@ public sealed class DriverResolutionTests(PostgresFixture fixture)
     [Fact]
     public async Task A_computer_driver_is_the_same_one_in_every_race()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var (me, computer) = (SampleFactory.Unique("me"), SampleFactory.Unique("ai:Computer"));
         List<Guid> drivers = [];
         foreach (var at in new[] { Noon, Noon.AddDays(1) })
@@ -115,7 +110,6 @@ public sealed class DriverResolutionTests(PostgresFixture fixture)
     [Fact]
     public async Task Uploads_at_the_same_time_give_each_driver_once_and_do_not_get_stuck()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var field = Enumerable.Range(0, 30).Select(number => (Name: $"Driver {number}", Id: SampleFactory.Unique("driver"))).ToArray();
         var recordings = await Task.WhenAll(field.Take(8).Select(driver => RecordAsync(Noon, driver.Name, driver.Id)));
 
@@ -131,7 +125,6 @@ public sealed class DriverResolutionTests(PostgresFixture fixture)
     [Fact]
     public async Task A_name_from_the_future_does_not_stay_the_newest()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var me = SampleFactory.Unique("me");
         await RecordAsync(DateTimeOffset.UtcNow.AddYears(1), "Dan", me);
 

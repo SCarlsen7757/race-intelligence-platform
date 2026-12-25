@@ -18,7 +18,7 @@ public sealed class WeekendTests
             if (weekend.Race.Kind is RaceRoomSession.Race)
             {
                 weekend.Race.Order().Select(car => car.Slot).ShouldBe(qualified);
-                return;
+                break;
             }
 
             while (weekend.Advance())

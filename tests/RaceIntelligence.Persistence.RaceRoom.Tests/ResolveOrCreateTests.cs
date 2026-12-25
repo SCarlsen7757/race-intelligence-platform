@@ -12,11 +12,6 @@ public sealed class ResolveOrCreateTests(PostgresFixture fixture)
     [Fact]
     public async Task Resolving_the_same_identity_twice_yields_one_version_row()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
-
         await using var db = fixture.CreateContext();
         var identity = SampleFactory.UniqueGameVersion();
         var repo = new GameVersionRepository(db);
@@ -31,11 +26,6 @@ public sealed class ResolveOrCreateTests(PostgresFixture fixture)
     [Fact]
     public async Task Changing_only_the_connector_version_records_a_second_version_row()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
-
         await using var db = fixture.CreateContext();
         var identity = SampleFactory.UniqueGameVersion(SampleFactory.Unique("connector"));
         var repo = new GameVersionRepository(db);
@@ -54,11 +44,6 @@ public sealed class ResolveOrCreateTests(PostgresFixture fixture)
     [Fact]
     public async Task Track_and_layout_resolution_is_idempotent()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
-
         await using var db = fixture.CreateContext();
         var trackRepo = new TrackRepository(db);
         // Unique because tracks are not scoped by game, so two tests both resolving "Suzuka"
@@ -77,11 +62,6 @@ public sealed class ResolveOrCreateTests(PostgresFixture fixture)
     [Fact]
     public async Task Car_resolution_is_idempotent_and_reuses_manufacturer_and_class()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
-
         await using var db = fixture.CreateContext();
         var carRepo = new CarRepository(db);
         var simCarId = SampleFactory.Unique("sim-car");
@@ -100,11 +80,6 @@ public sealed class ResolveOrCreateTests(PostgresFixture fixture)
     [Fact]
     public async Task Car_identity_is_the_sim_id_and_the_display_name_is_stored_separately()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
-
         await using var db = fixture.CreateContext();
 
         // The id and the name must differ, or a call that passes the name for both looks correct.
@@ -119,11 +94,6 @@ public sealed class ResolveOrCreateTests(PostgresFixture fixture)
     [Fact]
     public async Task Renaming_a_car_updates_the_one_row_rather_than_forking_a_second()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
-
         await using var db = fixture.CreateContext();
         var carRepo = new CarRepository(db);
         var simCarId = SampleFactory.Unique("sim-car");
@@ -141,11 +111,6 @@ public sealed class ResolveOrCreateTests(PostgresFixture fixture)
     [Fact]
     public async Task A_car_with_a_sim_id_but_no_name_falls_back_to_the_id_as_its_label()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
-
         await using var db = fixture.CreateContext();
         var carRepo = new CarRepository(db);
         var simCarId = SampleFactory.Unique("sim-car");
@@ -164,11 +129,6 @@ public sealed class ResolveOrCreateTests(PostgresFixture fixture)
     [Fact]
     public async Task A_car_with_neither_a_sim_id_nor_a_name_resolves_to_nothing()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
-
         await using var db = fixture.CreateContext();
 
         (await new CarRepository(db).ResolveOrCreateCarAsync(null, "  ")).ShouldBeNull();

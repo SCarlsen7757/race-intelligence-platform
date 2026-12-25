@@ -11,11 +11,6 @@ public sealed class JsonRoundTripTests(PostgresFixture fixture)
     [Fact]
     public async Task Session_details_round_trip_through_jsonb()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
-
         await using var db = fixture.CreateContext();
         var recordingId = await SampleFactory.CreateRecordingAsync(db);
 

@@ -14,8 +14,6 @@ public sealed class GetSessionTests(ReadAppFixture fixture)
     [Fact]
     public async Task a_seeded_session_comes_back_with_its_names_resolved()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var id = await new Seed(fixture).SessionAsync(playerName: "Ayrton");
 
         var session = await fixture.ReadClient.GetFromJsonAsync<SessionResponse>($"/api/v1/sessions/{id}");
@@ -36,7 +34,6 @@ public sealed class GetSessionTests(ReadAppFixture fixture)
     [Fact]
     public async Task drivers_are_told_apart_without_giving_away_the_id_of_their_account()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
         var (seed, start) = (new Seed(fixture), DateTimeOffset.UtcNow);
         var account = $"account-{Guid.NewGuid():N}";
         var id = await seed.SessionAsync(playerName: "Anna", simDriverId: account + "-1");
@@ -62,8 +59,6 @@ public sealed class GetSessionTests(ReadAppFixture fixture)
     [Fact]
     public async Task an_unknown_session_is_a_404_rather_than_an_empty_body()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var response = await fixture.ReadClient.GetAsync($"/api/v1/sessions/{Guid.CreateVersion7()}");
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
@@ -72,8 +67,6 @@ public sealed class GetSessionTests(ReadAppFixture fixture)
     [Fact]
     public async Task a_session_reports_its_laps_samples_and_fastest_valid_lap()
     {
-        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
-
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync();
         await seed.LapAsync(id, 1);

@@ -48,10 +48,9 @@ public sealed class ChannelManifestTests
     [Fact]
     public void The_messagepack_keys_are_contiguous_from_zero_and_follow_manifest_order()
     {
-        var keys = SampleProperties()
-            .Select(property => property.GetCustomAttribute<KeyAttribute>()!.IntKey!.Value)
-            .OrderBy(key => key)
-            .ToList();
+        var keys = RaceRoomChannels.All
+            .Select(channel => typeof(RaceRoomTelemetrySample).GetProperty(char.ToUpperInvariant(channel.Name[0]) + channel.Name[1..])!
+                .GetCustomAttribute<KeyAttribute>()!.IntKey!.Value);
 
         keys.ShouldBe(Enumerable.Range(0, RaceRoomChannels.All.Count));
     }
@@ -85,7 +84,7 @@ public sealed class ChannelManifestTests
         var groups = RaceRoomChannels.All
             .Where(channel => suffixes.Any(suffix => channel.Name.EndsWith(suffix, StringComparison.Ordinal)))
             .GroupBy(channel => channel.Name[..^2])
-            .Where(group => group.Count() == 4);
+            .ToList();
 
         groups.ShouldNotBeEmpty();
 
