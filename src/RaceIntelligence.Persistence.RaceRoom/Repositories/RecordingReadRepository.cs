@@ -63,6 +63,6 @@ public sealed class RecordingReadRepository(RaceRoomDbContext db) : IRecordingRe
         DriverMismatch = r.DriverMismatch,
         LapCount = r.Laps.Count,
         BestLapTime = r.Laps.Where(l => l.IsValid == true).Min(l => l.LapTime),
-        SampleCount = db.TelemetrySamples.Count(t => t.RecordingId == r.Id),
+        HasTelemetry = db.TelemetrySamples.Any(t => t.RecordingId == r.Id),
     };
 }

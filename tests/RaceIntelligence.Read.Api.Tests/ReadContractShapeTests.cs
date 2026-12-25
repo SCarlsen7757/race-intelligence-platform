@@ -60,7 +60,7 @@ public sealed class ReadContractShapeTests
             ["lapNumber", "lapTimeMs", "isValid", "details"],
             ignoreOrder: true);
 
-        var lap = new LapSamplesResponse(3, 0, new Dictionary<string, IReadOnlyList<object?>>());
+        var lap = new LapSamples(3, 0, new Dictionary<string, IReadOnlyList<object?>>());
         PropertyNames(Serialize(lap)).ShouldBe(["lapNumber", "sampleCount", "channels"], ignoreOrder: true);
 
         PropertyNames(Serialize(new TelemetryResponse(Guid.Empty, [lap])))
@@ -110,12 +110,9 @@ public sealed class ReadContractShapeTests
     [Fact]
     public void Requested_channels_cross_as_one_list_each()
     {
-        static StoredSample Sample(params (string Name, object Value)[] channels) =>
-            new(0, DateTimeOffset.UnixEpoch, channels.ToDictionary(c => c.Name, c => c.Value));
-
         // The same options as the host, which leaves out properties that are null.
         var json = JsonSerializer.SerializeToElement(
-            TelemetryResponse.From(Guid.Empty, [new LapSamples(1, [Sample(("gear", 4)), Sample(("speed", 50f), ("gear", 5))])]),
+            new TelemetryResponse(Guid.Empty, [new(1, 2, new Dictionary<string, IReadOnlyList<object?>> { ["gear"] = [4, 5], ["speed"] = [null, 50f] })]),
             new JsonSerializerOptions(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull });
 
         json.GetProperty("laps")[0].GetProperty("channels").GetRawText().ShouldBe("""{"gear":[4,5],"speed":[null,50]}""");

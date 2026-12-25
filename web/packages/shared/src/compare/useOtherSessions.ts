@@ -25,7 +25,7 @@ export const comparable = (session: StoredSession): readonly OtherDriver[] =>
     .flatMap((driver) => {
       const bestLapMs = least(
         ...driver.recordings
-          .filter(({ sampleCount }) => sampleCount > 0)
+          .filter(({ hasTelemetry }) => hasTelemetry)
           .map((recording) => recording.bestLapMs),
       );
       const id = driver.recordings[0]!.recordingId;

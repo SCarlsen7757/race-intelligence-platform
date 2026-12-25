@@ -191,7 +191,7 @@ function StoredRow({ session }: { session: StoredSession }) {
       </td>
       <td>
         {sessionTypeName(sim, session.sessionType)}
-        {drivers.every(({ sampleCount }) => sampleCount === 0) && (
+        {!drivers.some(({ hasTelemetry }) => hasTelemetry) && (
           <span className="sessions__note"> No telemetry stored</span>
         )}
       </td>

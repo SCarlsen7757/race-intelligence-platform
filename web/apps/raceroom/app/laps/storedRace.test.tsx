@@ -70,7 +70,7 @@ const serve = (timing: { body: unknown; status?: number }, sessionType = 2, samp
             driverName: 'Ben Blue',
             driverMismatch: false,
             lapCount: 2,
-            sampleCount: sampled.length,
+            hasTelemetry: sampled.length > 0,
           },
         ],
       },

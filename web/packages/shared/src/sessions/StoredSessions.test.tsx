@@ -55,7 +55,7 @@ const recording = (overrides: Overrides<StoredRecording> = {}) =>
     driverMismatch: false,
     lapCount: 12,
     bestLapMs: 91_734,
-    sampleCount: 5000,
+    hasTelemetry: true,
     ...overrides,
   }) as StoredRecording;
 
@@ -170,7 +170,7 @@ describe('StoredSessions', () => {
 
   it('warns when a session stored no telemetry', async () => {
     // Laps were recorded and the upload never caught up, so opening it shows nothing.
-    await renderSessions(session({ sampleCount: 0 }));
+    await renderSessions(session({ hasTelemetry: false }));
 
     expect(await screen.findByText(/No telemetry stored/)).toBeDefined();
   });

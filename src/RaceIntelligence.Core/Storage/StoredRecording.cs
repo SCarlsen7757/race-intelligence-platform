@@ -46,5 +46,6 @@ public sealed record StoredRecording
     /// <summary>The fastest valid lap. <see langword="null"/> if no valid lap has a time.</summary>
     public TimeSpan? BestLapTime { get; init; }
 
-    public required int SampleCount { get; init; }
+    /// <summary>Whether any sample is stored. The timing can have laps without.</summary>
+    public required bool HasTelemetry { get; init; }
 }

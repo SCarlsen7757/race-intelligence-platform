@@ -45,7 +45,7 @@ internal static class GetLapTelemetryEndpoint
         {
             LapsNotSampled missing => LapsNotFound(id, missing.LapNumbers),
             LapTooLarge large => LapTooLargeToRead(large.LapNumber, large.SampleCount, TelemetryLimits.MaxSamplesPerLap),
-            LapsRead read => Results.Ok(TelemetryResponse.From(id, read.Laps)),
+            LapsRead read => Results.Ok(new TelemetryResponse(id, read.Laps)),
         };
     }
 

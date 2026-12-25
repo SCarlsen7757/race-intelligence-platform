@@ -209,6 +209,43 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
         viaCopy.TyreWearRr.ShouldBeNull("an unreported corner is a null column, not a brand-new tyre");
     }
 
+    /// <summary>Each channel has a value of its own here, so that one in the place of another shows.</summary>
+    [Fact]
+    public async Task Every_channel_is_read_back_as_it_was_sent()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        await using var db = fixture.CreateContext();
+        var recordingId = await SampleFactory.CreateRecordingAsync(db);
+        var sample = SampleFactory.TelemetrySample(recordingId, sequenceNumber: 7, timestamp: DateTimeOffset.UnixEpoch.AddDays(20_000));
+        var channels = sample.GetType().GetProperties()
+            .Where(property => property.CanWrite && property.Name is not (nameof(sample.RecordingId) or nameof(sample.Timestamp)))
+            .ToList();
+        int flags = 0;
+        foreach (var (at, channel) in channels.Index())
+        {
+            channel.SetValue(sample, Type.GetTypeCode(Nullable.GetUnderlyingType(channel.PropertyType) ?? channel.PropertyType) switch
+            {
+                TypeCode.Single => at + 0.5f,
+                TypeCode.Double => at + 0.25,
+                TypeCode.Int16 => (short)at,
+                TypeCode.Int32 => at,
+                TypeCode.Int64 => (long)at,
+                TypeCode.Boolean => flags++ switch { 0 => true, 1 => false, 2 => null, _ => throw new NotSupportedException("A fourth flag would be the same as another one.") },
+                _ => throw new NotSupportedException($"{channel.Name} has a new type, {channel.PropertyType}."),
+            });
+        }
+
+        await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(recordingId, [new(sample)]);
+
+        var stored = await Ef.SingleAsync(db.TelemetrySamples, row => row.RecordingId == recordingId);
+        channels.Count.ShouldBeGreaterThan(150);
+        foreach (var channel in channels)
+        {
+            typeof(TelemetrySample).GetProperty(channel.Name).ShouldNotBeNull().GetValue(stored)
+                .ShouldBe(channel.GetValue(sample), channel.Name);
+        }
+    }
+
     /// <summary>
     /// The column list the writer names and the order the table actually has, compared against each
     /// other in the database.

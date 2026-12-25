@@ -46,8 +46,8 @@ export interface StoredRecording {
   readonly lapCount: number;
   /** The fastest valid lap. Absent when no valid lap has a time. */
   readonly bestLapMs?: number;
-  /** Zero means there is nothing to chart, however many laps were recorded. */
-  readonly sampleCount: number;
+  /** Whether there is anything to chart, however many laps were recorded. */
+  readonly hasTelemetry: boolean;
 }
 
 /** A page of sessions, newest first. */

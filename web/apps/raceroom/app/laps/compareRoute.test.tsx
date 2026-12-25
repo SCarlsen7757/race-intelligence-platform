@@ -50,7 +50,7 @@ const summary = (
       driverMismatch: false,
       lapCount: laps.length,
       bestLapMs: Math.min(...laps.map(durationOf)) * 1000,
-      sampleCount: 1,
+      hasTelemetry: true,
     },
   ],
 });

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using RaceIntelligence.Core.Capabilities;
 using RaceIntelligence.Core.Sessions;
@@ -219,8 +220,8 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
         lines.ShouldContain("Bo 2 timed by Anna driven by Bo");
         lines.ShouldContain("  lap 2 at 43.5 in 22000 1000/2000/ valid True", "the sectors are from Bo and Carl, and the clock is Anna's");
         lines.Where(line => line.StartsWith("  pits", StringComparison.Ordinal)).ShouldBe(["  pits 3 at 47.4 for 5.4 stopped True"], "Carl saw the most of it");
-        // All of them are Anna's, who sees the whole race.
-        lines.Where(line => line.StartsWith("at ", StringComparison.Ordinal)).ShouldAllBe(line => line.Contains(".5 seen") || !line.Contains(".5:"));
+        // All of them are Anna's, who sees the whole race. She looks at every half second, and the others in between.
+        lines.Where(line => line.StartsWith("at ", StringComparison.Ordinal)).ShouldAllBe(line => Regex.IsMatch(line, @" seen at \d+(\.5)?:"));
         lines.Count(line => line.StartsWith("at ", StringComparison.Ordinal)).ShouldBe(200);
     }
 

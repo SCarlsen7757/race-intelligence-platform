@@ -86,8 +86,8 @@ public sealed class GetSessionTests(ReadAppFixture fixture)
         var recording = session.ShouldNotBeNull().Recordings.ShouldHaveSingleItem();
         recording.LapCount.ShouldBe(3);
         recording.BestLapMs.ShouldBe(93_500);
-        // The number that decides whether a session is worth opening: laps without samples chart
+        // What decides whether a session is worth opening: laps without samples chart
         // nothing.
-        recording.SampleCount.ShouldBe(5);
+        recording.HasTelemetry.ShouldBeTrue();
     }
 }

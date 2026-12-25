@@ -28,7 +28,7 @@ const recording = (recordingId: string, entryNumber: number, driverName: string)
     driverMismatch: false,
     lapCount: 2,
     bestLapMs: 40_000,
-    sampleCount: 1,
+    hasTelemetry: true,
   }) satisfies StoredRecording;
 
 const SESSION = {
@@ -277,7 +277,7 @@ describe('a session that several drivers recorded', () => {
     session = {
       ...SESSION,
       recordings: SESSION.recordings.map((one) =>
-        one.driverName === 'Anna' ? { ...one, sampleCount: 0 } : one,
+        one.driverName === 'Anna' ? { ...one, hasTelemetry: false } : one,
       ),
     };
     const { router } = await renderApp(`/sessions/${ANNA}?tab=race`);

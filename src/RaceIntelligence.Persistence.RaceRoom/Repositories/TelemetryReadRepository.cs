@@ -54,19 +54,22 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
             }
         }
 
-        var samples = laps.ToDictionary(lap => lap, lap => new List<StoredSample>(counts[lap]));
-        await ReadSamplesAsync(snapshot.GetDbTransaction(), recordingId, laps, channels, samples, ct).ConfigureAwait(false);
+        var samples = await ReadSamplesAsync(snapshot.GetDbTransaction(), recordingId, counts, channels, ct).ConfigureAwait(false);
         await snapshot.CommitAsync(ct).ConfigureAwait(false);
 
-        return new LapsRead([.. laps.Select(lap => new LapSamples(lap, samples[lap]))]);
+        return new LapsRead([.. laps.Select(lap => samples[lap])]);
     }
 
-    private static async Task ReadSamplesAsync(
+    /// <param name="transaction">The one that the samples were counted in, so that there are exactly as many.</param>
+    /// <param name="recordingId">The recording to read.</param>
+    /// <param name="counts">How many samples each lap has.</param>
+    /// <param name="channels">What to read.</param>
+    /// <param name="ct">Cancellation token.</param>
+    private static async Task<Dictionary<int, LapSamples>> ReadSamplesAsync(
         DbTransaction transaction,
         Guid recordingId,
-        int[] laps,
+        Dictionary<int, int> counts,
         IReadOnlyList<string> channels,
-        Dictionary<int, List<StoredSample>> samples,
         CancellationToken ct)
     {
         await using var command = transaction.Connection!.CreateCommand();
@@ -75,30 +78,38 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
         // Column names come from the generated manifest, never from the request. Values are parameters.
         var columns = string.Concat(channels.Select(name => $", {RaceRoomChannels.ByName[name].Column}"));
         command.CommandText = $"""
-            SELECT lap_number, sequence_number, timestamp{columns}
+            SELECT lap_number{columns}
             FROM telemetry_samples
             WHERE recording_id = @recording_id AND lap_number = ANY(@lap_numbers)
             ORDER BY lap_number, sequence_number
             """;
         command.Parameters.Add(Parameter(command, "recording_id", recordingId));
-        command.Parameters.Add(Parameter(command, "lap_numbers", laps));
+        command.Parameters.Add(Parameter(command, "lap_numbers", counts.Keys.ToArray()));
 
-        const int FirstChannel = 3;
+        var values = counts.ToDictionary(lap => lap.Key, _ => new object?[]?[channels.Count]);
+        int at = 0;
+        int? before = null;
         await using var row = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
         while (await row.ReadAsync(ct).ConfigureAwait(false))
         {
-            Dictionary<string, object> values = [with(channels.Count, StringComparer.Ordinal)];
+            int lap = row.GetInt32(0);
+            at = lap == before ? at + 1 : 0;
+            before = lap;
             for (int i = 0; i < channels.Count; i++)
             {
-                if (!row.IsDBNull(FirstChannel + i))
+                if (!row.IsDBNull(i + 1))
                 {
-                    values.Add(channels[i], row.GetValue(FirstChannel + i));
+                    (values[lap][i] ??= new object?[counts[lap]])[at] = row.GetValue(i + 1);
                 }
             }
-
-            samples[row.GetInt32(0)].Add(
-                new StoredSample(row.GetInt64(1), row.GetFieldValue<DateTimeOffset>(2), values));
         }
+
+        return counts.ToDictionary(lap => lap.Key, lap => new LapSamples(
+            lap.Key,
+            lap.Value,
+            channels.Zip(values[lap.Key])
+                .Where(channel => channel.Second is not null)
+                .ToDictionary(channel => channel.First, channel => (IReadOnlyList<object?>)channel.Second!, StringComparer.Ordinal)));
     }
 
     public async Task<RecordingTrend> ReadTrendAsync(

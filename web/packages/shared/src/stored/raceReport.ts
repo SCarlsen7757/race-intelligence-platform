@@ -36,7 +36,7 @@ export function withTelemetry(
   { recordings }: StoredSession,
 ): readonly CarTiming[] {
   const empty = new Set(
-    recordings.filter(({ sampleCount }) => sampleCount === 0).map(({ recordingId }) => recordingId),
+    recordings.filter(({ hasTelemetry }) => !hasTelemetry).map(({ recordingId }) => recordingId),
   );
 
   return cars.map((car) => ({

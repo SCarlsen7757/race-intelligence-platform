@@ -38,7 +38,7 @@ public sealed record SessionResponse(
 /// <param name="DriverMismatch">Driven with a simulator account that is known not to be the uploader's.</param>
 /// <param name="LapCount">How many laps were recorded.</param>
 /// <param name="BestLapMs">The fastest valid lap, if any valid lap has a time.</param>
-/// <param name="SampleCount">How many telemetry samples were recorded. Zero means there is nothing to chart.</param>
+/// <param name="HasTelemetry">Whether there is anything to chart, however many laps there are.</param>
 public sealed record RecordingResponse(
     Guid RecordingId,
     int EntryNumber,
@@ -51,7 +51,7 @@ public sealed record RecordingResponse(
     bool DriverMismatch,
     int LapCount,
     double? BestLapMs,
-    int SampleCount);
+    bool HasTelemetry);
 
 internal static class SessionMapping
 {
@@ -76,6 +76,6 @@ internal static class SessionMapping
                 recording.DriverMismatch,
                 recording.LapCount,
                 recording.BestLapTime?.TotalMilliseconds,
-                recording.SampleCount)),
+                recording.HasTelemetry)),
         ]);
 }

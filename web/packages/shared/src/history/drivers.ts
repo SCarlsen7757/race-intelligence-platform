@@ -19,7 +19,7 @@ export interface StoredDriver {
   readonly lapCount: number;
   /** The fastest valid lap. */
   readonly bestLapMs: number | null;
-  readonly sampleCount: number;
+  readonly hasTelemetry: boolean;
 }
 
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
@@ -46,7 +46,7 @@ export function driversOf({ recordings }: StoredSession): readonly StoredDriver[
       recordings: own,
       lapCount: sum(own.map(({ lapCount }) => lapCount)),
       bestLapMs: least(...own.map(({ bestLapMs }) => bestLapMs)),
-      sampleCount: sum(own.map(({ sampleCount }) => sampleCount)),
+      hasTelemetry: own.some(({ hasTelemetry }) => hasTelemetry),
     };
   });
 }
