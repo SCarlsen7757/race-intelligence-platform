@@ -220,6 +220,7 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
         var channels = sample.GetType().GetProperties()
             .Where(property => property.CanWrite && property.Name is not (nameof(sample.RecordingId) or nameof(sample.Timestamp)))
             .ToList();
+        int flags = 0;
         foreach (var (at, channel) in channels.Index())
         {
             channel.SetValue(sample, Type.GetTypeCode(Nullable.GetUnderlyingType(channel.PropertyType) ?? channel.PropertyType) switch
@@ -229,7 +230,7 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
                 TypeCode.Int16 => (short)at,
                 TypeCode.Int32 => at,
                 TypeCode.Int64 => (long)at,
-                TypeCode.Boolean => true,
+                TypeCode.Boolean => flags++ switch { 0 => true, 1 => false, 2 => null, _ => throw new NotSupportedException("A fourth flag would be the same as another one.") },
                 _ => throw new NotSupportedException($"{channel.Name} has a new type, {channel.PropertyType}."),
             });
         }
