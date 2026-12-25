@@ -138,7 +138,7 @@ charts wrong.
 ### Time comes from a TimeProvider
 Code that needs the time or waits gets a `TimeProvider`, so tests can move the clock.
 - **Example:** `src/RaceIntelligence.Collector.Plugins.Live/LiveObserver.cs`
-- **Not for:** tools that run once, or the time in a column that only says when a row was made
+- **Not for:** tools that run once, and a repository that only notes a time or limits one
 
 ---
 
