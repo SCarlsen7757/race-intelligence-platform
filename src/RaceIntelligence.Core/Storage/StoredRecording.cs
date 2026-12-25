@@ -27,11 +27,11 @@ public sealed record StoredRecording
     /// <summary><see langword="null"/> if the collector never reported an end.</summary>
     public DateTimeOffset? EndedAtUtc { get; init; }
 
-    /// <summary>The driver's current name, which may differ from <see cref="PlayerName"/> after a rename.</summary>
-    public string? DriverName { get; init; }
+    /// <summary>The same in every session. <see langword="null"/> if the simulator gave no id of the driver.</summary>
+    public Guid? DriverId { get; init; }
 
-    /// <summary>The name reported for this session.</summary>
-    public string? PlayerName { get; init; }
+    /// <summary>The driver's newest name, which can be from a later session.</summary>
+    public string? DriverName { get; init; }
 
     public string? CarName { get; init; }
 

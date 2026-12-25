@@ -33,6 +33,10 @@ internal sealed record FillOptions : SimulationOptions
         }
     }
 
+    /// <summary>One of those who send their telemetry has another name in the first half of them.</summary>
+    public override SimulationOptions Number(int number) =>
+        base.Number(number) with { EarlierNameOf = number < Weekends / 2 ? Slots[^1] : null };
+
     public override IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         var failures = base.Validate(validationContext).ToList();

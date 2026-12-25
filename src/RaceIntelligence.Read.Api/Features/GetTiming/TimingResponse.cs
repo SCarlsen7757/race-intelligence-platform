@@ -5,6 +5,8 @@ namespace RaceIntelligence.Read.Api.Features.GetTiming;
 
 /// <summary>How the session went for one driver.</summary>
 /// <param name="RecordingIds">What its driver recorded. Empty for somebody without telemetry.</param>
+/// <param name="DriverId">The same in every session. Null if the simulator gave no id, as for a computer driver.</param>
+/// <param name="DisplayName">The driver's newest name.</param>
 /// <param name="Position">The last that was reported.</param>
 /// <param name="GridPosition">Null when the car was not seen before the end of its first lap.</param>
 /// <param name="CompletedLaps">Also those from before the recording began, which are not in <paramref name="Laps"/>.</param>
@@ -12,6 +14,7 @@ namespace RaceIntelligence.Read.Api.Features.GetTiming;
 public sealed record CarTiming(
     int EntryNumber,
     IReadOnlyList<Guid> RecordingIds,
+    Guid? DriverId,
     string DisplayName,
     int? CarNumber,
     string? SimCarId,
@@ -29,6 +32,7 @@ public sealed record CarTiming(
     internal static CarTiming From(TimedCar car, DateTimeOffset? start) => new(
         car.Entry.EntryNumber,
         car.RecordingIds,
+        car.Entry.DriverId,
         car.Entry.DisplayName,
         car.Entry.CarNumber,
         car.Entry.SimCarId,

@@ -17,13 +17,13 @@ const RECORDED: Record<string, { sampled: number[]; finished: number[]; fuel: nu
   [BO_AGAIN]: { sampled: [2, 3, 4], finished: [2, 3], fuel: 30 },
 };
 
-const recording = (recordingId: string, entryNumber: number, playerName: string) =>
+const recording = (recordingId: string, entryNumber: number, driverName: string) =>
   ({
     recordingId,
     entryNumber,
-    playerName,
+    driverName,
     startedAtUtc: '2026-08-24T18:15:00Z',
-    carName: `Car of ${playerName}`,
+    carName: `Car of ${driverName}`,
     driverMismatch: false,
     lapCount: 2,
     bestLapMs: 40_000,
@@ -274,7 +274,7 @@ describe('a session that several drivers recorded', () => {
     session = {
       ...SESSION,
       recordings: SESSION.recordings.map((one) =>
-        one.playerName === 'Anna' ? { ...one, sampleCount: 0 } : one,
+        one.driverName === 'Anna' ? { ...one, sampleCount: 0 } : one,
       ),
     };
     const { router } = await renderApp(`/sessions/${ANNA}?tab=race`);

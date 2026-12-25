@@ -19,8 +19,8 @@ A simulator does not have to tell which game server a player is on, and RaceRoom
 | | Belongs to |
 |---|---|
 | Track, type, first or second race, fuel and tyre rates | the session |
-| Timing and laps of every car | the session |
-| Driver, car, game version, capabilities, the simulator's own details | the recording |
+| Timing and laps of every car, and who drives it | the session |
+| Car, game version, capabilities, the simulator's own details | the recording |
 | Telemetry, temperature ranges | the recording |
 
 - The collector gives out the id of the **recording**, because it sends telemetry before it knows whether
@@ -59,7 +59,7 @@ A simulator does not have to tell which game server a player is on, and RaceRoom
   connection and comes back into the same race is the same entry, with two recordings.
 - Somebody who only watches is not joined, because nobody sees them in the race. Neither is somebody who leaves before
   three laps are done by all cars together.
-- Wear rates are on the session and the driver on the recording, so no index can cover both. The one that did
+- Wear rates are on the session and the driver on the car in it, so no index can cover both. The one that did
   was not used by any query, and is gone.
 
 ## Alternatives

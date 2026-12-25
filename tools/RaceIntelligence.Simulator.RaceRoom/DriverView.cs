@@ -152,7 +152,8 @@ internal sealed class DriverView
 
     private DriverStanding Standing(IReadOnlyList<RaceCar> order, RaceCar car, int place) => new()
     {
-        SimDriverId = AccountOf(car, _options.Server),
+        // The game doesn't have an account of everybody.
+        SimDriverId = car != _me && car.Slot % 10 == 9 ? null : AccountOf(car, _options.Server),
         SlotId = car.Slot,
         DisplayName = car.Name,
         CarNumber = car.Slot + 1,

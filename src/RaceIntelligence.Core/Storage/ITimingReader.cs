@@ -3,7 +3,7 @@ namespace RaceIntelligence.Core.Storage;
 /// <summary>Reads the timing of every car in a session.</summary>
 public interface ITimingReader
 {
-    /// <summary>Everybody who was in the timing, in the order of their numbers. Empty when it was not saved.</summary>
+    /// <summary>Everybody who was in the timing, with their newest names, in the order of their numbers. Empty when it was not saved.</summary>
     Task<IReadOnlyList<TimedCar>> ListCarsAsync(Guid sessionId, CancellationToken ct);
 
     /// <summary>

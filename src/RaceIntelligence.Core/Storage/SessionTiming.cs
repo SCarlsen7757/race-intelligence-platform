@@ -7,9 +7,6 @@ namespace RaceIntelligence.Core.Storage;
 // Lap times and gaps are in milliseconds.
 
 /// <summary>A driver in a car, for as long as both stay the same, and how the session went for them.</summary>
-/// <remarks>
-/// The simulator's account id is left out on purpose. These people have not asked to be recorded.
-/// </remarks>
 [MessagePackObject]
 public sealed record SessionEntry
 {
@@ -23,6 +20,7 @@ public sealed record SessionEntry
     [Key(0)]
     public required int EntryNumber { get; init; }
 
+    /// <summary>The name in this session. Drivers can change it.</summary>
     [Key(1)]
     public required string DisplayName { get; init; }
 
@@ -77,6 +75,17 @@ public sealed record SessionEntry
     /// </summary>
     [Key(15)]
     public bool StartedAgain { get; init; }
+
+    /// <summary>
+    /// The simulator's own id of the driver, which stays the same when the name changes. Null when it has none, as for
+    /// a computer driver. Only a collector sets it: it is stored as <see cref="DriverId"/>, and never read back.
+    /// </summary>
+    [Key(16)]
+    public string? SimDriverId { get; init; }
+
+    /// <summary>Our id of the driver, in every session. Only known of what is stored.</summary>
+    [IgnoreMember]
+    public Guid? DriverId { get; init; }
 }
 
 /// <summary>One completed lap of any car. What was not seen of it is null.</summary>

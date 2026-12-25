@@ -51,6 +51,9 @@ internal record SimulationOptions : IValidatableObject
     [Range(0, 1_000_000)]
     public double Clock { get; init; } = 60;
 
+    /// <summary>The slot of a driver who still has the name from before they changed it.</summary>
+    public int? EarlierNameOf { get; internal init; }
+
     public Circuit Circuit => Track is null ? Circuit.Usual : Circuit.Find(Track) ?? throw new InvalidOperationException($"There is no track '{Track}'.");
 
     /// <summary>What is driven after each other, and for how many seconds.</summary>
@@ -67,7 +70,7 @@ internal record SimulationOptions : IValidatableObject
     };
 
     /// <summary>One of many weekends: each has its own seed, and the next track unless one is chosen.</summary>
-    public SimulationOptions Number(int number) => this with
+    public virtual SimulationOptions Number(int number) => this with
     {
         // No two seeds have a weekend in common.
         Seed = unchecked(Seed * 1009 + number) & int.MaxValue,

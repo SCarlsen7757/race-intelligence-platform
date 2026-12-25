@@ -64,7 +64,7 @@ public sealed class DatabaseLoginTests : IAsyncLifetime
         written.Inserted.ShouldBe(5);
         (await new RaceRoomRecordingWriter(writer).UpdateAsync(recordingId, new RecordingUpdate(DateTimeOffset.UtcNow), CancellationToken.None))
             .ShouldBeTrue();
-        foreach (var table in new[] { "recordings", "recording_entries", "telemetry_samples", "timing_cars", "drivers", "tracks" })
+        foreach (var table in new[] { "recordings", "recording_entries", "telemetry_samples", "timing_cars", "drivers", "driver_names", "tracks" })
         {
             await ShouldBeRefusedAsync("writer", $"DELETE FROM {table}");
         }
@@ -81,7 +81,7 @@ public sealed class DatabaseLoginTests : IAsyncLifetime
 
         await using var reader = Context("reader");
         (await SampleFactory.ReadRecordingAsync(reader, recordingId)).SampleCount.ShouldBe(5);
-        await ShouldBeRefusedAsync("reader", "UPDATE recordings SET player_name = 'Someone else'");
+        await ShouldBeRefusedAsync("reader", "UPDATE driver_names SET name = 'Someone else'");
         await ShouldBeRefusedAsync("reader", "CREATE TABLE notes (id int)");
         await ShouldBeRefusedAsync("reader", "CREATE TEMPORARY TABLE notes (id int)");
     }

@@ -23,7 +23,7 @@ internal sealed class Seed(ReadAppFixture fixture)
     public const string GameKey = "raceroom";
 
     /// <summary>Creates a session and returns its id.</summary>
-    public async Task<Guid> SessionAsync(DateTimeOffset? startedAt = null, string? playerName = null)
+    public async Task<Guid> SessionAsync(DateTimeOffset? startedAt = null, string? playerName = null, string? simDriverId = null)
     {
         var id = Guid.CreateVersion7();
 
@@ -40,6 +40,7 @@ internal sealed class Seed(ReadAppFixture fixture)
 
             SessionIteration: 1,
             StartedAtUtc: startedAt ?? DateTimeOffset.UtcNow,
+            SimDriverId: simDriverId,
             PlayerName: playerName ?? "Test Driver",
             CarName: "Test GT3 Car",
             CarClassName: "GT3",

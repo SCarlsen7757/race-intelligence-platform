@@ -14,6 +14,8 @@ public sealed class SessionEntryConfiguration : IEntityTypeConfiguration<Session
 
         builder.Property<Guid>(TimingRepository.SessionId).HasColumnName("session_id");
         builder.Property(t => t.EntryNumber).HasColumnName("entry_number");
+        builder.Property(t => t.DriverId).HasColumnName("driver_id");
+        builder.Ignore(t => t.SimDriverId);
         builder.Property(t => t.DisplayName).HasColumnName("display_name");
         builder.Property(t => t.CarNumber).HasColumnName("car_number");
         builder.Property(t => t.SimCarId).HasColumnName("sim_car_id");
@@ -31,6 +33,7 @@ public sealed class SessionEntryConfiguration : IEntityTypeConfiguration<Session
         builder.Property(t => t.StartedAgain).HasColumnName("started_again");
 
         builder.HasKey(TimingRepository.SessionId, nameof(SessionEntry.EntryNumber));
+        builder.HasOne<Driver>().WithMany().HasForeignKey(t => t.DriverId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Session>().WithMany().HasForeignKey(TimingRepository.SessionId).OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -5,6 +5,9 @@ import type { StoredRecording, StoredSession } from './contracts';
 export interface StoredDriver {
   /** Their car in the timing. */
   readonly entryNumber: number;
+  /** See {@link StoredRecording.driverId}. */
+  readonly driverId: string | undefined;
+  /** The driver's newest name. */
   readonly name: string;
   /** Not the same as somebody else's in the session, see {@link withOwnNames}. */
   readonly displayName: string;
@@ -24,9 +27,7 @@ const sum = (values: readonly number[]) => values.reduce((total, value) => total
 /** Everybody who sent data, in the order they began. */
 export function driversOf({ recordings }: StoredSession): readonly StoredDriver[] {
   const drivers = [...Map.groupBy(recordings, ({ entryNumber }) => entryNumber)];
-  // The name used in that session, and not one the driver has changed to since.
-  const nameOf = ({ playerName, driverName }: StoredRecording) =>
-    playerName ?? driverName ?? 'Unknown driver';
+  const nameOf = ({ driverName }: StoredRecording) => driverName ?? 'Unknown driver';
   const names = new Map(
     withOwnNames(
       drivers.map(([entryNumber, own]) => ({ entryNumber, displayName: nameOf(own[0]!) })),
@@ -38,6 +39,7 @@ export function driversOf({ recordings }: StoredSession): readonly StoredDriver[
 
     return {
       entryNumber,
+      driverId: own.find(({ driverId }) => driverId !== undefined)?.driverId,
       name: nameOf(own[0]!),
       displayName: names.get(entryNumber)!,
       carName,
@@ -49,6 +51,15 @@ export function driversOf({ recordings }: StoredSession): readonly StoredDriver[
     };
   });
 }
+
+/** Whether it is the same person in two sessions. Without an id of both there is only the name to go by. */
+export const isSameDriver = (
+  one: Pick<StoredDriver, 'driverId' | 'name'>,
+  other: Pick<StoredDriver, 'driverId' | 'name'>,
+) =>
+  one.driverId === undefined || other.driverId === undefined
+    ? one.name === other.name
+    : one.driverId === other.driverId;
 
 /**
  * Tells those with the same name apart. Somebody who left and had to begin again from the first lap is

@@ -95,7 +95,7 @@ public sealed class SimulatedRaceSourceTests
             return new DriverView(options, new Race(RacePlan.For(options, RaceRoomSession.Race, 60)), slot: 0, Guid.NewGuid(), Start).Standings().Drivers;
         }).ToList();
 
-        there.SelectMany(drivers => drivers.Select(driver => driver.SimDriverId)).ShouldBeUnique();
+        there.SelectMany(drivers => drivers.Select(driver => driver.SimDriverId)).Where(id => id is not null).ShouldBeUnique();
         there.SelectMany(drivers => drivers.Select(driver => driver.DisplayName)).ShouldBeUnique();
     }
 

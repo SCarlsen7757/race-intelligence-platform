@@ -7,8 +7,7 @@ using RaceIntelligence.Ingest.Contracts.Telemetry;
 namespace RaceIntelligence.Collector.Plugins.Ingest;
 
 /// <summary>
-/// Picks which standings of one session to store, and leaves the account ids out of them. The laps are worked
-/// out from all of them.
+/// Picks which standings of one session to store. The laps are worked out from all of them.
 /// </summary>
 internal sealed class TimingRecorder(SessionInfo session)
 {

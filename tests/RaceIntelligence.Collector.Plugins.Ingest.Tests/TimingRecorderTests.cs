@@ -192,21 +192,16 @@ public sealed class TimingRecorderTests
     }
 
     [Fact]
-    public void No_account_id_leaves_this_computer()
+    public void Everybody_is_sent_with_the_id_that_the_game_gives_them()
     {
         var timing = new TimingRecorder(Session).Add(
-            Standings(1, Driver("Anna", 1, "account-1"), Driver("Me", 7, Session.SimDriverId)) with
+            Standings(1, Driver("Anna", 1, "account-1"), Driver("Computer", 2), Driver("Me", 7, Session.SimDriverId)) with
             {
                 LocalSimDriverId = Session.SimDriverId,
             })!;
 
-        var body = MessagePackSerializer.ConvertToJson(MessagePackSerializer.Serialize(
-            TimingRecorder.ToRequest(Session.RecordingId, [timing]),
-            TelemetryMessagePackOptions.Default));
-
-        body.ShouldContain("Anna");
-        body.ShouldNotContain("account-1");
-        body.ShouldNotContain(Session.SimDriverId!);
+        TimingRecorder.ToRequest(Session.RecordingId, [timing]).Entries.Select(entry => (entry.DisplayName, entry.SimDriverId))
+            .ShouldBe([("Me", Session.SimDriverId), ("Anna", "account-1"), ("Computer", null)]);
     }
 
     /// <summary>A new field in the standings must be stored, or added to those that are left out.</summary>
@@ -215,7 +210,7 @@ public sealed class TimingRecorderTests
     {
         string[] leftOut =
         [
-            nameof(DriverStanding.SimDriverId), nameof(DriverStanding.SlotId),
+            nameof(DriverStanding.SlotId),
             // These are in the laps.
             nameof(DriverStanding.PreviousLapTime), nameof(DriverStanding.PreviousSectorTimes),
             nameof(DriverStanding.BestLapTime), nameof(DriverStanding.BestSectorTimes),

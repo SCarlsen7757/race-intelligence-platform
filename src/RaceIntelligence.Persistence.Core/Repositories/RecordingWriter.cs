@@ -58,20 +58,18 @@ public sealed class RecordingWriter(TelemetryDbContext db)
 
         var version = await _versions.ResolveOrCreateAsync(session.GameVersion, ct).ConfigureAwait(false);
 
-        // The driver and car repositories decide for themselves whether there is anything to
-        // resolve, and return null when neither an id nor a name was reported.
-        var driver = await _drivers.ResolveOrCreateAsync(session.SimDriverId, session.PlayerName, ct).ConfigureAwait(false);
+        var driverId = await FindDriverAsync(session, uploader.PersonId, ct).ConfigureAwait(false);
 
         var (_, layout) = await _tracks.ResolveOrCreateAsync(
             session.TrackName, session.LayoutName, session.LayoutLengthMeters ?? 0, ct).ConfigureAwait(false);
 
-        // SimCarId is the identity; CarName is only the label shown for it.
+        // SimCarId is the identity; CarName is only the label shown for it. Null when neither was reported.
         var car = await _cars.ResolveOrCreateCarAsync(
             session.SimCarId, session.CarName, session.ManufacturerName, session.CarClassName, ct).ConfigureAwait(false);
 
         var stored = RecordingMapper.ToSession(session, layout.Id);
         setSimColumns(db.Sessions.Add(stored));
-        var entry = RecordingMapper.ToEntry(session);
+        var entry = RecordingMapper.ToEntry(session, driverId);
         db.Entry(entry).Property(TimingRepository.SessionId).CurrentValue = stored.Id;
         db.SessionEntries.Add(entry);
         db.RecordingEntries.Add(new RecordingEntry
@@ -81,7 +79,7 @@ public sealed class RecordingWriter(TelemetryDbContext db)
             SessionId = stored.Id,
             EntryNumber = entry.EntryNumber,
         });
-        db.Recordings.Add(RecordingMapper.ToRecording(session, stored.Id, version.Id, driver?.Id, car?.Id, schemaVersion, uploader));
+        db.Recordings.Add(RecordingMapper.ToRecording(session, stored.Id, version.Id, car?.Id, schemaVersion, uploader));
         try
         {
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
@@ -100,6 +98,20 @@ public sealed class RecordingWriter(TelemetryDbContext db)
 
             throw;
         }
+    }
+
+    private async Task<Guid?> FindDriverAsync(SessionInfo session, Guid uploaderId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(session.SimDriverId))
+        {
+            return await _drivers.FindByNameAsync(uploaderId, session.PlayerName, session.StartedAtUtc, ct).ConfigureAwait(false);
+        }
+
+        var found = await _drivers.PutAsync([new SeenDriver(session.SimDriverId, session.PlayerName ?? string.Empty, session.StartedAtUtc)], ct)
+            .ConfigureAwait(false);
+        var driverId = found[session.SimDriverId];
+        await _drivers.ClaimAsync(driverId, uploaderId, session.PlayerName, ct).ConfigureAwait(false);
+        return driverId;
     }
 
     /// <inheritdoc cref="IRecordingWriter.FindUploaderAsync"/>

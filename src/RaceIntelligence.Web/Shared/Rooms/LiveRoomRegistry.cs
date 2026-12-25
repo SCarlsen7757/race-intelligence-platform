@@ -57,7 +57,11 @@ public sealed class LiveRoomRegistry(
     private readonly Dictionary<(Guid, Guid), SessionMatch> _logged = [];
 
     /// <summary>One publisher in a room. The identity is that of its connection.</summary>
-    private sealed record Placement(LivePublisherIdentity Identity, Guid RecordingId, LiveRoom Room);
+    private sealed record Placement(LivePublisherIdentity Identity, Guid RecordingId, LiveRoom Room)
+    {
+        /// <summary>Whether it was logged that the game gives the ids of other drivers. Null before anything was.</summary>
+        public bool? OthersHaveIds { get; set; }
+    }
 
     private readonly LiveHubOptions _options = options.Value;
 
@@ -172,6 +176,7 @@ public sealed class LiveRoomRegistry(
             return;
         }
 
+        LogIds(identity, frame);
         if (_rooms.Count > 1 && room.Key.ReplayId is null)
         {
             JoinIfSameSession(room);
@@ -180,6 +185,30 @@ public sealed class LiveRoomRegistry(
                 viewers.BroadcastRoomList(BuildRoomList());
             }
         }
+    }
+
+    /// <summary>
+    /// Says how many cars have an id, at first and when the first of the others gets one. Without ids, drivers can only
+    /// be recognised by their names.
+    /// </summary>
+    private void LogIds(LivePublisherIdentity identity, LiveStandingsFrame frame)
+    {
+        var drivers = frame.Drivers;
+        if (drivers.Count < 2 || !_placements.TryGetValue(identity.ClientId, out var placement) || placement.OthersHaveIds is true)
+        {
+            return;
+        }
+
+        var othersHaveIds = drivers.Any(car => car.SimDriverId is { } id && id != frame.LocalSimDriverId);
+        if (placement.OthersHaveIds == othersHaveIds)
+        {
+            return;
+        }
+
+        placement.OthersHaveIds = othersHaveIds;
+        logger.LogInformation(
+            "{ClientName} sees {Cars} cars, and the game gives the id of {WithId} of the drivers.",
+            identity.ClientName, drivers.Count, drivers.Count(car => car.SimDriverId is not null));
     }
 
     /// <summary>Applies a publisher's car frame and fans it out to viewers focused on that driver.</summary>

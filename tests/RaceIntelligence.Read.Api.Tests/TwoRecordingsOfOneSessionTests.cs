@@ -44,7 +44,7 @@ public sealed class TwoRecordingsOfOneSessionTests(ReadAppFixture fixture)
         var found = (await GetAsync<SessionResponse>($"sessions/{second}")).ShouldNotBeNull();
         (found.SessionId, found.TrackName).ShouldBe((session, "Suzuka"));
         found.StartedAtUtc.ShouldBe(start, TimeSpan.FromMilliseconds(1));
-        found.Recordings.Select(recording => (recording.RecordingId, recording.PlayerName, recording.LapCount, recording.SampleCount, recording.EntryNumber))
+        found.Recordings.Select(recording => (recording.RecordingId, recording.DriverName, recording.LapCount, recording.SampleCount, recording.EntryNumber))
             .ShouldBe([(session, "Anna", 1, 5, 0), (second, "Bo", 1, 400, 1)]);
         var listed = (await GetAsync<SessionPageResponse>("sessions?limit=100")).ShouldNotBeNull().Sessions;
         listed.ShouldNotContain(row => row.SessionId == second);

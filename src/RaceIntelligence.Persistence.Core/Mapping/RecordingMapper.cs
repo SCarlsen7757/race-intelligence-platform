@@ -19,9 +19,12 @@ public static class RecordingMapper
     };
 
     /// <summary>The driver's own car, as far as it is known before there is any timing.</summary>
-    public static SessionEntry ToEntry(CoreSessions.SessionInfo info) => new()
+    /// <param name="info">The session as this collector reported it.</param>
+    /// <param name="driverId">The <c>drivers</c> row, if it is known who drove.</param>
+    public static SessionEntry ToEntry(CoreSessions.SessionInfo info, Guid? driverId) => new()
     {
         EntryNumber = SessionEntry.Own,
+        DriverId = driverId,
         DisplayName = info.PlayerName ?? string.Empty,
         SimCarId = info.SimCarId,
         SimCarClassId = info.SimCarClassId,
@@ -36,7 +39,6 @@ public static class RecordingMapper
     /// <param name="info">The session as this collector reported it.</param>
     /// <param name="sessionId">The session that was recorded.</param>
     /// <param name="gameVersionId">The <c>game_versions</c> row for <see cref="CoreSessions.SessionInfo.GameVersion"/>.</param>
-    /// <param name="driverId">The <c>drivers</c> row, if an id or a name was known.</param>
     /// <param name="carId">The <c>cars</c> row, if the car was known.</param>
     /// <param name="schemaVersion">The canonical telemetry model's schema version its samples conform to.</param>
     /// <param name="uploader">Whose recording it is.</param>
@@ -44,7 +46,6 @@ public static class RecordingMapper
         CoreSessions.SessionInfo info,
         Guid sessionId,
         Guid gameVersionId,
-        Guid? driverId,
         Guid? carId,
         int schemaVersion,
         RecordingUploader uploader) => new()
@@ -53,8 +54,6 @@ public static class RecordingMapper
             SessionId = sessionId,
             EntryNumber = SessionEntry.Own,
             GameVersionId = gameVersionId,
-            DriverId = driverId,
-            PlayerName = info.PlayerName,
             UploaderId = uploader.PersonId,
             DriverMismatch = uploader.DriverMismatch,
             CarId = carId,

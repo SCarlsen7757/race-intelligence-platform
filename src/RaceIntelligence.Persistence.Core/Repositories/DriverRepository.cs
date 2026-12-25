@@ -3,186 +3,126 @@ using RaceIntelligence.Persistence.Core.Entities;
 
 namespace RaceIntelligence.Persistence.Core.Repositories;
 
-/// <summary>Resolve-or-create access to <c>drivers</c>, by the sim's own driver id where there is one.</summary>
+/// <param name="SimDriverId">See <see cref="Driver.SimDriverId"/>.</param>
+/// <param name="Name">What the driver was called.</param>
+/// <param name="At">When.</param>
+public sealed record SeenDriver(string SimDriverId, string Name, DateTimeOffset At);
+
+/// <summary>Knows drivers by the simulator's id, and notes the names that they have had.</summary>
 /// <remarks>
-/// Two resolution paths, both scoped to a game because sim driver ids share a numeric namespace
-/// across sims:
-/// <list type="bullet">
-/// <item>
-/// <description>
-/// <b>Sim id known</b> — the row is looked up by <c>(game_id, sim_driver_id)</c>, which is the
-/// driver's real identity. A driver found this way under a new display name has renamed themselves,
-/// and the stored <see cref="Driver.DisplayName"/> is updated in place rather than forking into a
-/// second row. The name reported for each individual session is kept on
-/// <see cref="Session.PlayerName"/>, so nothing is lost by overwriting it here.
-/// </description>
-/// </item>
-/// <item>
-/// <description>
-/// <b>Sim id unknown</b> — falls back to <c>(game_id, display_name)</c> among the rows that carry no
-/// sim id. Such a driver cannot survive a rename; that is a limit of the source, not of this
-/// schema.
-/// </description>
-/// </item>
-/// </list>
-/// <para>
-/// <b>The two paths must be able to meet, or they reintroduce the very fork this schema exists to
-/// prevent.</b> A driver row can legitimately exist with no sim id: a session from a source that
-/// reported no id at the time creates one. If the sim-id path could only ever see rows that already
-/// carry an id, the first session that driver ran with an id would silently create a <i>second</i>
-/// row and split that person's history. So each path also looks across the boundary before
-/// inserting:
-/// </para>
-/// <list type="bullet">
-/// <item>
-/// <description>
-/// The sim-id path <b>adopts</b> a matching name-only row, stamping the id onto it, rather than
-/// inserting alongside it.
-/// </description>
-/// </item>
-/// <item>
-/// <description>
-/// The name-only path attaches to an existing id-carrying row when the name identifies exactly one,
-/// rather than inserting a name-only twin of a driver already known by id.
-/// </description>
-/// </item>
-/// </list>
-/// <para>
-/// Both crossings are matched on display name, so both inherit the fallback path's existing caveat:
-/// two real people sharing one name within a game can be merged. That is the same trade already
-/// accepted for name-based resolution, and it is strictly better than the guaranteed split it
-/// replaces. Where the name is genuinely ambiguous — more than one driver in the game answering to
-/// it — no guess is made and a separate row is kept instead.
-/// </para>
-/// Both paths are backed by a unique index (the second a partial one, filtered to
-/// <c>sim_driver_id IS NULL</c>), so both insert through <see cref="ResolveOrCreate.InsertRowAsync"/>
-/// and re-select on conflict like every other repository here.
+/// Uploads run at the same time and meet the same drivers. So that they wait for each other instead of getting stuck,
+/// each writes them in the same order, and before the cars of a session.
 /// </remarks>
-/// <param name="db">The context to resolve/create through.</param>
 public sealed class DriverRepository(TelemetryDbContext db)
 {
-    /// <summary>
-    /// Resolves the driver identified by <paramref name="simDriverId"/> within
-    /// <paramref name="gameId"/> — or, when the sim supplies no id, by
-    /// <paramref name="displayName"/> — creating the row if this is the first time it has been seen.
-    /// Returns <see langword="null"/> when neither an id nor a name is available, in which case the
-    /// caller has nothing to attribute the session to and should leave <c>sessions.driver_id</c> null.
-    /// </summary>
-    public async Task<Driver?> ResolveOrCreateAsync(
-        string? simDriverId,
-        string? displayName,
-        CancellationToken ct = default)
+    /// <summary>Adds those that are new, and returns our ids by those of the simulator.</summary>
+    /// <remarks>Call it in a transaction, and once. A second call could break the order.</remarks>
+    public async Task<IReadOnlyDictionary<string, Guid>> PutAsync(IReadOnlyCollection<SeenDriver> seen, CancellationToken ct = default)
     {
-        var hasSimId = !string.IsNullOrWhiteSpace(simDriverId);
-        var hasName = !string.IsNullOrWhiteSpace(displayName);
+        if (seen.Count == 0)
+        {
+            return new Dictionary<string, Guid>();
+        }
 
-        if (!hasSimId && !hasName)
+        var simIds = seen.Select(driver => driver.SimDriverId).Distinct().Order(StringComparer.Ordinal).ToArray();
+        var known = await FindAsync(simIds, ct).ConfigureAwait(false);
+        if (known.Count < simIds.Length)
+        {
+            var added = simIds.Where(id => !known.ContainsKey(id)).ToArray();
+            await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO drivers (id, sim_driver_id, created_at)
+                SELECT id, sim_driver_id, {DateTimeOffset.UtcNow}
+                FROM unnest({added.Select(_ => Guid.CreateVersion7()).ToArray()}, {added}) WITH ORDINALITY AS added (id, sim_driver_id, place)
+                ORDER BY place
+                ON CONFLICT (sim_driver_id) DO NOTHING
+                """, ct).ConfigureAwait(false);
+            // Somebody else can have added some of them just now.
+            known = await FindAsync(simIds, ct).ConfigureAwait(false);
+        }
+
+        await NoteNamesAsync([.. seen.Select(driver => (known[driver.SimDriverId], driver.Name, driver.At))], ct).ConfigureAwait(false);
+        return known;
+    }
+
+    /// <summary>
+    /// Who drove a recording for which the simulator gave no id, which it does not offline. That is whoever has had this
+    /// name in the recordings of the same uploader, as other people can have it too.
+    /// </summary>
+    /// <returns>Null when it is nobody, or when it could be several.</returns>
+    public async Task<Guid?> FindByNameAsync(Guid uploaderId, string? name, DateTimeOffset at, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(name))
         {
             return null;
         }
 
-        return hasSimId
-            ? await ResolveBySimIdAsync(simDriverId!, hasName ? displayName : null, ct).ConfigureAwait(false)
-            : await ResolveByNameAsync(displayName!, ct).ConfigureAwait(false);
-    }
-
-    private async Task<Driver> ResolveBySimIdAsync(string simDriverId, string? displayName, CancellationToken ct)
-    {
-        var existing = await FindBySimIdAsync(simDriverId, ct).ConfigureAwait(false);
-        if (existing is not null)
-        {
-            // The rename case: the sim id is the identity, the name is just the latest label.
-            if (displayName is not null && existing.DisplayName != displayName)
-            {
-                existing.DisplayName = displayName;
-                await db.SaveChangesAsync(ct).ConfigureAwait(false);
-            }
-
-            return existing;
-        }
-
-        // Nothing carries this sim id yet. Before inserting, check whether this person is already
-        // known by name alone — a row created before the sim id was ever recorded. Adopting it
-        // keeps their history in one place; inserting alongside it would fork them permanently.
-        if (displayName is not null)
-        {
-            var nameOnly = await FindByNameAsync(displayName, ct).ConfigureAwait(false);
-            if (nameOnly is not null)
-            {
-                nameOnly.SimDriverId = simDriverId;
-                try
-                {
-                    await db.SaveChangesAsync(ct).ConfigureAwait(false);
-                    return nameOnly;
-                }
-                catch (DbUpdateException ex) when (ex.IsUniqueViolation())
-                {
-                    // A concurrent resolution claimed this sim id first. Its row is the identity;
-                    // abandon the adoption and use it, leaving the name-only row to be adopted (or
-                    // not) by whoever it really belongs to.
-                    await db.Entry(nameOnly).ReloadAsync(ct).ConfigureAwait(false);
-                    return await FindBySimIdAsync(simDriverId, ct).ConfigureAwait(false)
-                        ?? throw new InvalidOperationException(
-                            "Unique-constraint violation on drivers was reported while adopting a name-only row, but the conflicting row could not be re-selected.");
-                }
-            }
-        }
-
-        // display_name is NOT NULL; when the sim gave us an id but no name at all, the id stands in
-        // as the label until a session reports a real one and the rename path above rewrites it.
-        var driver = new Driver
-        {
-            Id = Guid.CreateVersion7(),
-            SimDriverId = simDriverId,
-            DisplayName = displayName ?? simDriverId,
-            CreatedAt = DateTimeOffset.UtcNow,
-        };
-
-        return await db.InsertRowAsync(driver, token => FindBySimIdAsync(simDriverId, token), "drivers", ct).ConfigureAwait(false);
-    }
-
-    private async Task<Driver> ResolveByNameAsync(string displayName, CancellationToken ct)
-    {
-        var existing = await FindByNameAsync(displayName, ct).ConfigureAwait(false);
-        if (existing is not null)
-        {
-            return existing;
-        }
-
-        // No name-only row. This person may still be known by a sim id from sessions where the
-        // source did report one — attach to that row rather than growing a name-only twin beside
-        // it. Two candidates are fetched so ambiguity can be detected: if the name identifies more
-        // than one driver in this game there is nothing to distinguish them by, and guessing would
-        // silently attribute a session to the wrong person. A separate row is the honest answer.
-        var byName = await db.Drivers
-            .Where(d => d.DisplayName == displayName)
-            .OrderBy(d => d.CreatedAt)
+        var trimmed = name.Trim();
+        var found = await OwnEntries(uploaderId)
+            .Where(entry => db.DriverNames.Any(other => other.DriverId == entry.DriverId && other.Name == trimmed))
+            .Select(entry => entry.DriverId!.Value)
+            .Distinct()
             .Take(2)
-            .ToListAsync(ct)
-            .ConfigureAwait(false);
-
-        if (byName.Count == 1)
+            .ToListAsync(ct).ConfigureAwait(false);
+        if (found is not [var driverId])
         {
-            return byName[0];
+            return null;
         }
 
-        var driver = new Driver
-        {
-            Id = Guid.CreateVersion7(),
-            SimDriverId = null,
-            DisplayName = displayName,
-            CreatedAt = DateTimeOffset.UtcNow,
-        };
-
-        return await db.InsertRowAsync(driver, token => FindByNameAsync(displayName, token), "drivers", ct).ConfigureAwait(false);
+        await NoteNamesAsync([(driverId, name, at)], ct).ConfigureAwait(false);
+        return driverId;
     }
 
-    private Task<Driver?> FindBySimIdAsync(string simDriverId, CancellationToken ct) =>
-        db.Drivers.FirstOrDefaultAsync(d => d.SimDriverId == simDriverId, ct);
+    /// <summary>The other way around: the recordings from before the id was known are this driver's too.</summary>
+    public Task ClaimAsync(Guid driverId, Guid uploaderId, string? name, CancellationToken ct = default) =>
+        string.IsNullOrWhiteSpace(name)
+            ? Task.CompletedTask
+            : OwnEntries(uploaderId)
+                .Where(entry => entry.DriverId == null && entry.DisplayName == name)
+                .ExecuteUpdateAsync(set => set.SetProperty(entry => entry.DriverId, driverId), ct);
 
-    // The null literal (rather than a captured null variable) is deliberate: it is what makes EF
-    // emit `sim_driver_id IS NULL`, matching the partial unique index's filter exactly.
-    private Task<Driver?> FindByNameAsync(string displayName, CancellationToken ct) =>
-        db.Drivers.FirstOrDefaultAsync(
-            d => d.SimDriverId == null && d.DisplayName == displayName, ct);
+    /// <summary>The newest name of each.</summary>
+    public async Task<IReadOnlyDictionary<Guid, string>> NamesOfAsync(IReadOnlyCollection<Guid> driverIds, CancellationToken ct = default) =>
+        (await db.DriverNames.AsNoTracking().Where(name => driverIds.Contains(name.DriverId)).ToListAsync(ct).ConfigureAwait(false))
+            .GroupBy(name => name.DriverId)
+            .ToDictionary(
+                names => names.Key,
+                names => names.OrderByDescending(name => name.LastSeenAt).ThenByDescending(name => name.FirstSeenAt).ThenBy(name => name.Name, StringComparer.Ordinal).First().Name);
+
+    /// <summary>The cars that this uploader's telemetry comes from.</summary>
+    private IQueryable<RaceIntelligence.Core.Storage.SessionEntry> OwnEntries(Guid uploaderId) =>
+        db.SessionEntries.Where(entry => db.Recordings.Any(recording => recording.UploaderId == uploaderId
+            && recording.SessionId == EF.Property<Guid>(entry, TimingRepository.SessionId) && recording.EntryNumber == entry.EntryNumber));
+
+    private Task<Dictionary<string, Guid>> FindAsync(string[] simIds, CancellationToken ct) => db.Drivers.AsNoTracking()
+        .Where(driver => simIds.Contains(driver.SimDriverId))
+        .ToDictionaryAsync(driver => driver.SimDriverId, driver => driver.Id, ct);
+
+    private async Task NoteNamesAsync(IReadOnlyCollection<(Guid DriverId, string Name, DateTimeOffset At)> seen, CancellationToken ct)
+    {
+        // A computer whose clock is far ahead would otherwise have the newest name for good.
+        var now = DateTimeOffset.UtcNow;
+        var names = seen
+            .Where(one => !string.IsNullOrWhiteSpace(one.Name))
+            .GroupBy(one => (one.DriverId, Name: one.Name.Trim()), one => one.At < now ? one.At : now)
+            .OrderBy(name => name.Key.DriverId).ThenBy(name => name.Key.Name, StringComparer.Ordinal)
+            .ToList();
+        if (names.Count == 0)
+        {
+            return;
+        }
+
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO driver_names (driver_id, name, first_seen_at, last_seen_at)
+            SELECT driver_id, name, first_seen_at, last_seen_at
+            FROM unnest(
+                {names.Select(name => name.Key.DriverId).ToArray()}, {names.Select(name => name.Key.Name).ToArray()},
+                {names.Select(name => name.Min().ToUniversalTime()).ToArray()}, {names.Select(name => name.Max().ToUniversalTime()).ToArray()})
+                WITH ORDINALITY AS seen (driver_id, name, first_seen_at, last_seen_at, place)
+            ORDER BY place
+            ON CONFLICT (driver_id, name) DO UPDATE SET
+                first_seen_at = least(driver_names.first_seen_at, excluded.first_seen_at),
+                last_seen_at = greatest(driver_names.last_seen_at, excluded.last_seen_at)
+            WHERE excluded.first_seen_at < driver_names.first_seen_at OR excluded.last_seen_at > driver_names.last_seen_at
+            """, ct).ConfigureAwait(false);
+    }
 }

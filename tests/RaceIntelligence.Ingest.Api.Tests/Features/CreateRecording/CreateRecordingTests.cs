@@ -114,7 +114,7 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
     }
 
     [Fact]
-    public async Task Renaming_a_driver_updates_the_one_driver_row_and_leaves_each_sessions_own_name_intact()
+    public async Task A_driver_with_a_new_name_is_still_one_driver_and_has_both_names()
     {
         if (!fixture.IsAvailable)
         {
@@ -146,21 +146,21 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
         (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM drivers WHERE sim_driver_id = @simDriverId", ("simDriverId", simDriverId)))
             .ShouldBe(1, "the sim driver id is the identity, so a rename must not fork a second driver row");
 
-        (await IngestTestRequests.ScalarAsync(db, "SELECT display_name FROM drivers WHERE sim_driver_id = @simDriverId", ("simDriverId", simDriverId)))
-            .ShouldBe("Name After Rename", "display_name is a mutable label tracking the most recently seen name");
-
         (await IngestTestRequests.CountAsync(
             db,
-            "SELECT count(DISTINCT driver_id) FROM recordings WHERE id IN (@first, @second)",
+            """
+            SELECT count(DISTINCT driver.id) FROM session_entries entry JOIN drivers driver ON driver.id = entry.driver_id
+            WHERE entry.session_id IN (@first, @second) AND driver.sim_driver_id = @simDriverId
+            """,
             ("first", before.RecordingId),
-            ("second", after.RecordingId)))
+            ("second", after.RecordingId),
+            ("simDriverId", simDriverId)))
             .ShouldBe(1, "both sessions belong to the same person");
-
-        // The name used at the time is per session, so overwriting display_name loses nothing.
-        (await IngestTestRequests.ScalarAsync(db, "SELECT player_name FROM recordings WHERE id = @id", ("id", before.RecordingId)))
-            .ShouldBe("Name Before Rename");
-        (await IngestTestRequests.ScalarAsync(db, "SELECT player_name FROM recordings WHERE id = @id", ("id", after.RecordingId)))
-            .ShouldBe("Name After Rename");
+        (await IngestTestRequests.CountAsync(
+            db,
+            "SELECT count(*) FROM driver_names JOIN drivers ON id = driver_id WHERE sim_driver_id = @simDriverId AND name IN ('Name Before Rename', 'Name After Rename')",
+            ("simDriverId", simDriverId)))
+            .ShouldBe(2);
     }
 
     /// <summary>
@@ -220,40 +220,6 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
         var storedWear = await IngestTestRequests.ScalarAsync(db, "SELECT tyre_wear_rate FROM sessions WHERE id = @id", ("id", request.RecordingId));
         storedWear.ShouldNotBeOfType<DBNull>();
         Convert.ToInt32(storedWear, CultureInfo.InvariantCulture).ShouldBe(tyreWearRate);
-    }
-
-    [Fact]
-    public async Task Two_sessions_without_a_sim_driver_id_fall_back_to_one_driver_per_name()
-    {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Aspire app unavailable.");
-        }
-
-        // A sim that exposes no driver id at all: identity degrades to (game, display name).
-        var gameVersion = DtoFactory.UniqueGameVersion();
-        var playerName = $"Name Only Driver {Guid.NewGuid():N}";
-
-        var first = DtoFactory.RecordingCreateRequest() with { GameVersion = gameVersion, SimDriverId = null, PlayerName = playerName };
-        var second = DtoFactory.RecordingCreateRequest() with { GameVersion = gameVersion, SimDriverId = null, PlayerName = playerName };
-
-        (await fixture.PostAsync("/api/v1/recordings", first)).StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await fixture.PostAsync("/api/v1/recordings", second)).StatusCode.ShouldBe(HttpStatusCode.OK);
-
-        await using var db = await fixture.OpenDatabaseAsync();
-
-        (await IngestTestRequests.CountAsync(
-            db,
-            "SELECT count(*) FROM drivers WHERE sim_driver_id IS NULL AND display_name = @displayName",
-            ("displayName", playerName)))
-            .ShouldBe(1, "the name-fallback path must still collapse repeat sessions onto one driver");
-
-        (await IngestTestRequests.CountAsync(
-            db,
-            "SELECT count(DISTINCT driver_id) FROM recordings WHERE id IN (@first, @second)",
-            ("first", first.RecordingId),
-            ("second", second.RecordingId)))
-            .ShouldBe(1);
     }
 
     [Fact]
@@ -333,14 +299,13 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
         // already been written. Without one transaction around them, those rows would be left
         // behind.
         var gameVersion = DtoFactory.UniqueGameVersion();
-        var playerName = $"Orphan Check Driver {Guid.NewGuid():N}";
+        var simDriverId = UniqueSimDriverId();
         var trackName = $"Orphan Check Track {Guid.NewGuid():N}";
 
         var doomed = DtoFactory.RecordingCreateRequest() with
         {
             GameVersion = gameVersion,
-            PlayerName = playerName,
-            SimDriverId = null,
+            SimDriverId = simDriverId,
             TrackName = trackName,
             CarName = "Rejected\0Car Name",
             SimCarId = null,
@@ -355,7 +320,7 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
             .ShouldBe(0);
         (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM game_versions WHERE connector_version = @v", ("v", gameVersion.ConnectorVersion)))
             .ShouldBe(0, "the game version resolved on the way to the failed insert must be rolled back with it");
-        (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM drivers WHERE display_name = @name", ("name", playerName)))
+        (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM drivers WHERE sim_driver_id = @id", ("id", simDriverId)))
             .ShouldBe(0, "an orphan driver row is exactly the residue this transaction exists to prevent");
         (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM tracks WHERE name = @name", ("name", trackName)))
             .ShouldBe(0);

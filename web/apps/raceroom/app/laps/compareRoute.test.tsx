@@ -22,13 +22,14 @@ interface FakeSession {
   finished: number;
   sampled: readonly number[];
   layoutId?: string;
+  driverId?: string;
   /** What its samples have besides the usual. */
   channels?: (place: number) => Record<string, number | null>;
   /** The session with a lap to draw the circuit from. Its second lap is the one. */
   mapFrom?: string;
 }
 
-const summary = (id: string, { type, laps, layoutId = 'layout' }: FakeSession) => ({
+const summary = (id: string, { type, laps, layoutId = 'layout', driverId }: FakeSession) => ({
   sessionId: id,
   startedAtUtc: '2026-08-24T18:15:00Z',
   trackName: 'Suzuka',
@@ -41,7 +42,8 @@ const summary = (id: string, { type, laps, layoutId = 'layout' }: FakeSession) =
       recordingId: id,
       entryNumber: 0,
       startedAtUtc: '2026-08-24T18:15:00Z',
-      playerName: 'Ayrton',
+      driverId,
+      driverName: 'Ayrton',
       driverMismatch: false,
       lapCount: laps.length,
       bestLapMs: Math.min(...laps.map(durationOf)) * 1000,
@@ -1120,6 +1122,16 @@ describe('comparing the laps of a stored session', () => {
     await act(async () => fireEvent.change(referenceSelect(), { target: { value: 'own' } }));
     expect(await screen.findByRole('columnheader', { name: 'Lap 2' })).toBeDefined();
     expect(router.state.location.search).toEqual({});
+  });
+
+  it('names somebody else with the same name, who has another id', async () => {
+    serve({
+      [HERE]: { ...SESSION, driverId: 'one' },
+      [THERE]: { ...SESSION, type: 1, driverId: 'two' },
+    });
+    await renderApp(`/sessions/${HERE}?refSession=${THERE}`);
+
+    expect(await screen.findByRole('columnheader', { name: 'Ayrton lap 2' })).toBeDefined();
   });
 
   it('refuses a reference from another layout, and offers the way back', async () => {

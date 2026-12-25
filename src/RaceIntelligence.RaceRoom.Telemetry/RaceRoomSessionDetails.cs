@@ -41,8 +41,6 @@ public sealed record RaceRoomVehicleDetails
 
     public int? ModelId { get; init; }
 
-    public int? UserId { get; init; }
-
     public int? SlotId { get; init; }
 
     public int? TeamId { get; init; }

@@ -82,7 +82,7 @@ internal static class Recorded
         EntryNumber = entry,
         ClockAhead = TimeSpan.FromSeconds(clockAhead),
         StartedAtUtc = Start,
-        PlayerName = $"Driver {entry}",
+        DriverName = $"Driver {entry}",
         LapCount = 0,
         SampleCount = 0,
     };

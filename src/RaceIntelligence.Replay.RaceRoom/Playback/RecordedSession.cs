@@ -45,7 +45,7 @@ internal sealed class RecordedSession
                     session,
                     one,
                     samplesOf(recording),
-                    entry?.DisplayName ?? recording.PlayerName ?? recording.DriverName ?? "Driver",
+                    entry?.DisplayName ?? recording.DriverName ?? "Driver",
                     // Its own in the session, also for somebody who is not in the timing.
                     recording.EntryNumber);
             }),

@@ -484,3 +484,68 @@ VALUES ('20261224202212_AllowJoining', '11.0.1');
 
 COMMIT;
 
+START TRANSACTION;
+CREATE TABLE driver_names (
+    driver_id uuid NOT NULL,
+    name text NOT NULL,
+    first_seen_at timestamp with time zone NOT NULL,
+    last_seen_at timestamp with time zone NOT NULL,
+    CONSTRAINT "PK_driver_names" PRIMARY KEY (driver_id, name),
+    CONSTRAINT "FK_driver_names_drivers_driver_id" FOREIGN KEY (driver_id) REFERENCES drivers (id) ON DELETE RESTRICT
+);
+
+ALTER TABLE session_entries ADD driver_id uuid;
+
+UPDATE session_entries entry SET driver_id = driver.id
+FROM recordings recording JOIN drivers driver ON driver.id = recording.driver_id
+WHERE driver.sim_driver_id IS NOT NULL
+  AND recording.session_id = entry.session_id AND recording.entry_number = entry.entry_number;
+
+-- Driven without an id, by somebody whose id is known from another recording of the same uploader.
+UPDATE session_entries entry SET driver_id = known.driver_id
+FROM recordings recording
+JOIN (
+    SELECT recording.uploader_id, btrim(recording.player_name) AS name, min(driver.id::text)::uuid AS driver_id
+    FROM recordings recording JOIN drivers driver ON driver.id = recording.driver_id
+    WHERE driver.sim_driver_id IS NOT NULL
+    GROUP BY 1, 2
+    HAVING count(DISTINCT driver.id) = 1
+) known ON known.uploader_id = recording.uploader_id AND known.name = btrim(recording.player_name) AND known.name <> ''
+WHERE entry.driver_id IS NULL
+  AND recording.session_id = entry.session_id AND recording.entry_number = entry.entry_number;
+
+INSERT INTO driver_names (driver_id, name, first_seen_at, last_seen_at)
+SELECT entry.driver_id, btrim(recording.player_name), min(recording.started_at), max(recording.started_at)
+FROM recordings recording
+JOIN session_entries entry ON entry.session_id = recording.session_id AND entry.entry_number = recording.entry_number
+WHERE entry.driver_id IS NOT NULL AND btrim(recording.player_name) <> ''
+GROUP BY 1, 2;
+
+-- It is of use to nobody there, and everybody who can open the session could read it.
+UPDATE recordings SET details = details #- '{vehicle,userId}' WHERE details #> '{vehicle,userId}' IS NOT NULL;
+
+ALTER TABLE recordings DROP CONSTRAINT "FK_recordings_drivers_driver_id";
+
+DROP INDEX "IX_recordings_driver_id";
+
+DROP INDEX "IX_drivers_display_name";
+
+ALTER TABLE recordings DROP COLUMN driver_id;
+
+ALTER TABLE recordings DROP COLUMN player_name;
+
+ALTER TABLE drivers DROP COLUMN display_name;
+
+DELETE FROM drivers WHERE sim_driver_id IS NULL;
+
+ALTER TABLE drivers ALTER COLUMN sim_driver_id SET NOT NULL;
+
+CREATE INDEX "IX_session_entries_driver_id" ON session_entries (driver_id);
+
+ALTER TABLE session_entries ADD CONSTRAINT "FK_session_entries_drivers_driver_id" FOREIGN KEY (driver_id) REFERENCES drivers (id) ON DELETE RESTRICT;
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261225004749_DriverNames', '11.0.1');
+
+COMMIT;
+

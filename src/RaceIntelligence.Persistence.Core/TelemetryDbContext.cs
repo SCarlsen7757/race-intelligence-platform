@@ -37,6 +37,8 @@ public abstract class TelemetryDbContext(DbContextOptions options) : DbContext(o
 
     public DbSet<Driver> Drivers => Set<Driver>();
 
+    public DbSet<DriverName> DriverNames => Set<DriverName>();
+
     public DbSet<Track> Tracks => Set<Track>();
 
     public DbSet<TrackLayout> TrackLayouts => Set<TrackLayout>();

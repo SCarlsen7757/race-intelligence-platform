@@ -150,7 +150,7 @@ public sealed class PlayerTests
     {
         var stored = Recorded.Stored();
         var namesake = Recorded.Driver(0);
-        namesake = namesake with { Entry = namesake.Entry with { DisplayName = stored.PlayerName! } };
+        namesake = namesake with { Entry = namesake.Entry with { DisplayName = stored.DriverName! } };
 
         var session = new RecordedSession(
             Recorded.Session(stored),

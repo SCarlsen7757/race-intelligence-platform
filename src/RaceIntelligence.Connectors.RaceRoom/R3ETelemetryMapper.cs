@@ -885,7 +885,6 @@ internal static class R3ETelemetryMapper
             CarNumber = raw.VehicleInfo.CarNumber,
             ClassId = raw.VehicleInfo.ClassId,
             ModelId = raw.VehicleInfo.ModelId,
-            UserId = raw.VehicleInfo.UserId,
             SlotId = raw.VehicleInfo.SlotId,
             TeamId = raw.VehicleInfo.TeamId,
             LiveryId = raw.VehicleInfo.LiveryId,

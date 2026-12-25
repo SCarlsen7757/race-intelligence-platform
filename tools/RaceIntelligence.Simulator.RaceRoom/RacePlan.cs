@@ -69,7 +69,7 @@ internal sealed record RacePlan
             [
                 .. plan.Entries.Select(entry => entry with
                 {
-                    Name = NameOf(entry.Car, options.Server),
+                    Name = NameOf(entry.Car, options.Server, options.EarlierNameOf == entry.Car.Slot),
                     GridPlace = grid?.ToList().IndexOf(entry.Car.Slot) ?? entry.GridPlace,
                     Style = demo ? entry.Style with { Mistakes = 0 } : entry.Style,
                 }),
@@ -188,10 +188,11 @@ internal sealed record RacePlan
         UsualPace(car, cars) + race.Between(-0.009, 0.009, Purpose.Pace, car.Slot);
 
     // Nobody is on two servers. A family name can be, but not with the same first name.
-    private static string NameOf(FieldCar car, int server = 1)
+    private static string NameOf(FieldCar car, int server = 1, bool earlier = false)
     {
         var family = (car.Slot + (server - 1) * 30) % LastNames.Length;
-        return $"{FirstNames[(family + server - 1) % FirstNames.Length]} {LastNames[family]}";
+        var name = $"{FirstNames[(family + server - 1) % FirstNames.Length]} {LastNames[family]}";
+        return earlier ? $"{name} Racing" : name;
     }
 
     /// <summary>The first of a class is its best driver. A large class has as good ones as a small one.</summary>
