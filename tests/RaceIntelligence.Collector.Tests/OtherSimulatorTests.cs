@@ -76,11 +76,11 @@ public sealed class OtherSimulatorTests
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
-        builder.Configuration["Ingest:GameKey"] = SessionInfoFactory.Create().GameVersion.Game.Key;
         builder.Services.AddSingleton<ICollectorKeys, AnyKey>();
         builder.Services.AddSingleton<IRecordingWriter>(store);
         builder.Services.AddSingleton<ILapWriter>(store);
         builder.Services.AddSingleton<ITelemetryWriter<FakeSample>>(store);
+        builder.Services.AddIngestApiOptions(builder.Configuration, SessionInfoFactory.Create().GameVersion.Game.Key);
         var app = builder.Build();
         app.UseCollectorKeys();
         app.MapIngestFeatures<FakeSample>();

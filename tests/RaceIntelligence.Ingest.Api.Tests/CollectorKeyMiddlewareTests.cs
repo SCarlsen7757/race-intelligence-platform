@@ -56,12 +56,12 @@ public sealed class CollectorKeyMiddlewareTests
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
-        builder.Configuration["Ingest:GameKey"] = "raceroom";
         builder.Configuration["Ingest:AllowSimulated"] = allowSimulated ? "true" : null;
         builder.Services.AddSingleton<ICollectorKeys, FakeKeys>();
         builder.Services.AddSingleton<IRecordingWriter, NoSessions>();
         builder.Services.AddSingleton<ILapWriter>(_ => throw new NotSupportedException());
         builder.Services.AddSingleton<ITelemetryWriter<Sample>>(_ => throw new NotSupportedException());
+        builder.Services.AddIngestApiOptions(builder.Configuration, DtoFactory.GameKey);
         var app = builder.Build();
         if (withKeys)
         {

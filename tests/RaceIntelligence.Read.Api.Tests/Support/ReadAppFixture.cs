@@ -88,23 +88,18 @@ public sealed class ReadAppFixture : IAsyncLifetime
             appHost.Configuration["Parameters:postgres-password"] = PostgresPassword;
             appHost.Configuration["Parameters:identity-service-key"] = Guid.NewGuid().ToString("N");
 
-            appHost.Services.ConfigureHttpClientDefaults(http => http.AddStandardResilienceHandler());
-
             _app = await appHost.BuildAsync();
             await _app.StartAsync().WaitAsync(TimeSpan.FromMinutes(3));
 
             var notifications = _app.Services.GetRequiredService<ResourceNotificationService>();
 
-            // Both, and in this order: the ingest API applies the migrations in Development, and the
-            // read host deliberately does not migrate. Waiting only on read-api would race the
-            // schema into existence and fail the first query for a reason unrelated to the test.
             await notifications
-                .WaitForResourceAsync("ingest-api", KnownResourceStates.Running)
+                .WaitForResourceHealthyAsync("ingest-api")
                 .WaitAsync(TimeSpan.FromMinutes(3))
                 .ConfigureAwait(false);
 
             await notifications
-                .WaitForResourceAsync("read-api", KnownResourceStates.Running)
+                .WaitForResourceHealthyAsync("read-api")
                 .WaitAsync(TimeSpan.FromMinutes(3))
                 .ConfigureAwait(false);
 

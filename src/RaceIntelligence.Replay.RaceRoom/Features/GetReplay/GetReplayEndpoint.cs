@@ -11,7 +11,7 @@ internal static class GetReplayEndpoint
     {
         if (replays.Find(id) is not { } replay)
         {
-            return Results.NotFound();
+            return ReplayFeatures.NotFound();
         }
 
         replay.Watched();

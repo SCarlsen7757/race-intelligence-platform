@@ -73,12 +73,10 @@ var ingestApi = builder.AddDotnetProject("ingest-api", "../RaceIntelligence.Inge
     .WithEnvironment("Identity__BaseUrl", identityApi.GetEndpoint("http"))
     .WithEnvironment("Identity__ServiceKey", identityServiceKey)
     .WaitFor(identityApi)
-    // Which simulator this database holds. One per simulator now (ADR 0001), so the ingest API
-    // refuses a session claiming any other — and refuses to start at all without this, because an
-    // ingest API that accepts anything is the silent mixing the split exists to prevent.
-    .WithEnvironment("Ingest__GameKey", "raceroom")
     // Its database is for development, so it may hold races that nobody has driven.
-    .WithEnvironment("Ingest__AllowSimulated", "true");
+    .WithEnvironment("Ingest__AllowSimulated", "true")
+    // It answers when it has made the tables, which the services that wait for it need.
+    .WithHttpHealthCheck("/health", endpointName: "http");
 
 // RaceRoom's read API: the same database as the ingest API above, reached read-only.
 //
@@ -95,7 +93,8 @@ var readApi = builder.AddDotnetProject("read-api", "../RaceIntelligence.Read.Rac
     // After the ingest API, which owns the schema and applies the migrations in development. This
     // host deliberately does not migrate, so starting it against an unprepared database would fail
     // on the first query instead of quietly creating tables it does not own.
-    .WaitFor(ingestApi);
+    .WaitFor(ingestApi)
+    .WithHttpHealthCheck("/health", endpointName: "http");
 
 // The live dashboard hub. It holds no database credentials either — everything it serves is in
 // memory and arrives over the publishing socket — so unlike the ingest API it gets no reference to

@@ -21,4 +21,9 @@ internal static class ReplayFeatures
         group.MapGetReplay();
         group.MapControlReplay();
     }
+
+    internal static IResult NotFound() => Results.Problem(
+        statusCode: StatusCodes.Status404NotFound,
+        title: "Replay not found",
+        detail: "This replay has stopped. Start it again from the stored session.");
 }

@@ -114,6 +114,6 @@ internal sealed class RecordingIngestClient(List<string>? sharedLog = null) : II
         }
 
         UploadedBatches.Add(batch);
-        return new TelemetryBatchResponse(batch.Samples.Count, 0, 0);
+        return new TelemetryBatchResponse(batch.Samples.Count, 0);
     }
 }

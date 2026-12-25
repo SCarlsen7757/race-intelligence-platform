@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Ingest.Api.Auth;
 using RaceIntelligence.Ingest.Api.Shared;
@@ -19,7 +20,7 @@ internal static class CreateRecordingEndpoint
     private static async Task<IResult> CreateRecordingAsync(
         RecordingCreateRequest request,
         IRecordingWriter recordings,
-        IConfiguration configuration,
+        IOptions<IngestApiOptions> options,
         HttpContext context,
         ILogger<RecordingCreateRequest> logger,
         CancellationToken ct)
@@ -33,7 +34,7 @@ internal static class CreateRecordingEndpoint
         // another one is not a row to store — it is a misconfigured collector, and the only useful
         // thing to do with it is say so. Accepting it would put two simulators' cars and drivers in
         // a schema whose unique keys do not scope by game, which silently merges them.
-        var expectedGameKey = configuration["Ingest:GameKey"];
+        var expectedGameKey = options.Value.GameKey;
         var gameVersion = request.GameVersion;
 
         // Case-insensitive because a game key is a lowercase convention rather than a constraint,
@@ -45,7 +46,7 @@ internal static class CreateRecordingEndpoint
             return WrongSimulator(expectedGameKey, gameVersion?.GameKey);
         }
 
-        if (SimulatedSessions.IsSimulated(gameVersion.ConnectorVersion) && !configuration.AllowsSimulated())
+        if (SimulatedSessions.IsSimulated(gameVersion.ConnectorVersion) && !options.Value.AllowSimulated)
         {
             return ProblemResults.SimulatedNotAccepted();
         }
@@ -91,10 +92,8 @@ internal static class CreateRecordingEndpoint
     /// another is a misconfigured collector rather than data. Both keys are named because the useful
     /// question is which end is wrong, and the answer is never obvious from one of them.
     /// </remarks>
-    private static IResult WrongSimulator(string? expected, string? claimed) => Results.Problem(
+    private static IResult WrongSimulator(string expected, string? claimed) => Results.Problem(
         statusCode: StatusCodes.Status400BadRequest,
         title: "Wrong simulator for this ingest API",
-        detail: expected is null or ""
-            ? "This ingest API has no simulator configured, so it cannot accept telemetry. Set 'Ingest:GameKey'."
-            : $"This ingest API stores '{expected}'. The session claims '{claimed ?? "(none)"}'.");
+        detail: $"This ingest API stores '{expected}'. The session claims '{claimed ?? "(none)"}'.");
 }

@@ -15,13 +15,18 @@ internal static class Portal
     {
         app.Use((context, next) =>
         {
-            var headers = context.Response.Headers;
-            headers.ContentSecurityPolicy = ContentSecurityPolicy;
-            headers.XContentTypeOptions = "nosniff";
-            headers["Referrer-Policy"] = "no-referrer";
+            // At the last moment, because an answer to a mistake begins with removing every header.
+            context.Response.OnStarting(() =>
+            {
+                var headers = context.Response.Headers;
+                headers.ContentSecurityPolicy = ContentSecurityPolicy;
+                headers.XContentTypeOptions = "nosniff";
+                headers["Referrer-Policy"] = "no-referrer";
+                return Task.CompletedTask;
+            });
 
             // Answers hold names and, once, a new key. Neither belongs in a browser's cache.
-            headers.CacheControl = "no-store";
+            context.Response.Headers.CacheControl = "no-store";
             return next(context);
         });
 

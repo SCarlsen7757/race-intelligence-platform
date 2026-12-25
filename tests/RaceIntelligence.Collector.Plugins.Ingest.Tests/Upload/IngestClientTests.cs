@@ -84,7 +84,7 @@ public class IngestClientTests
     [Fact]
     public async Task UploadTelemetryBatchAsync_posts_MessagePack_to_the_batch_route_and_parses_the_JSON_response()
     {
-        var expectedResponse = new TelemetryBatchResponse(Accepted: 3, Duplicates: 0, ServerReceivedAtUnixMs: 123);
+        var expectedResponse = new TelemetryBatchResponse(Accepted: 3, Duplicates: 0);
         var handler = new FakeHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = JsonContent.Create(expectedResponse),

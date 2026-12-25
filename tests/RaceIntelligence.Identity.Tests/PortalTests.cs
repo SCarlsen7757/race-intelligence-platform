@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using RaceIntelligence.Identity.Tests.Support;
 using Shouldly;
 
@@ -35,6 +36,12 @@ public sealed class PortalTests(IdentityPostgresFixture fixture) : IDisposable
     {
         using var account = await fixture.App().CreateBrowser().GetAsync("/api/v1/account", TestContext.Current.CancellationToken);
         account.Headers.CacheControl!.NoStore.ShouldBeTrue();
+
+        using var body = new StringContent("{", Encoding.UTF8, "application/json");
+        using var mistake = await fixture.App().CreateBrowser().PostAsync("/api/v1/sign-in", body, TestContext.Current.CancellationToken);
+        mistake.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        mistake.Headers.Contains("Content-Security-Policy").ShouldBeTrue();
+        mistake.Headers.CacheControl!.NoStore.ShouldBeTrue();
 
         using var unknown = await fixture.App().CreateBrowser().GetAsync("/api/v1/nothing", TestContext.Current.CancellationToken);
         unknown.StatusCode.ShouldBe(HttpStatusCode.NotFound);

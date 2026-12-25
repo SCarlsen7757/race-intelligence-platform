@@ -10,8 +10,4 @@
     <ProjectReference Include="..\RaceIntelligence.ServiceDefaults\RaceIntelligence.ServiceDefaults.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <PackageReference Include="Serilog.AspNetCore" />
-  </ItemGroup>
-
 </Project>

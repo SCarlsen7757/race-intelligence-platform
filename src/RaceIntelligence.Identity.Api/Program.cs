@@ -7,17 +7,10 @@ using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Host.UseSerilog((context, services, configuration) => configuration
-    .ReadFrom.Configuration(context.Configuration)
-    .ReadFrom.Services(services)
-    .Enrich.FromLogContext()
-    .WriteTo.Console());
-
-// Service discovery, resilience, health checks (/health, /alive), and OpenTelemetry.
+// Logging, service discovery, resilience, health checks (/health, /alive), and OpenTelemetry.
 builder.AddServiceDefaults();
 
-// RFC 7807 ProblemDetails for unhandled errors and the framework's own 4xx responses.
-builder.Services.AddProblemDetails();
+builder.Services.AddProblemAnswers();
 
 // The registry's own database, and only its own. This service never learns a connection string for
 // any simulator's telemetry store — see IdentityDbContext for why the separation is the point
@@ -53,6 +46,7 @@ if (args is [KnownKey.CommandName, var driver])
 }
 
 app.UseSerilogRequestLogging();
+app.UseProblemAnswers();
 
 app.MapDefaultEndpoints();
 

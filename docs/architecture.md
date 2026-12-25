@@ -237,8 +237,8 @@ Connector Version
 There is no `games` table. **The database is the simulator** — one database per simulator, per
 [0001](decisions/0001-per-sim-storage.md) — so a reference table naming which one would hold exactly
 one row and answer a question nothing in this schema can ask. Which simulator a session claims is
-still on the wire, and the ingest API checks it against the simulator it is configured for
-(`Ingest:GameKey`), refusing anything else rather than storing it.
+still on the wire, and the ingest API of a simulator refuses every other one
+rather than storing it.
 
 This changes nothing about the backend staying simulator-agnostic. It still never asks "is this
 RaceRoom?" — it asks the capability system what the data supports.

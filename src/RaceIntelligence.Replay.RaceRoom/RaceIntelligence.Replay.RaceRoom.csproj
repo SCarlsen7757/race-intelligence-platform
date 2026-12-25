@@ -8,10 +8,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Serilog.AspNetCore" />
-  </ItemGroup>
-
-  <ItemGroup>
     <InternalsVisibleTo Include="RaceIntelligence.Replay.RaceRoom.Tests" />
   </ItemGroup>
 
