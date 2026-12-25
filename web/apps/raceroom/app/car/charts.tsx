@@ -164,7 +164,7 @@ const CHARTS: readonly Chart<RaceSession>[] = [
     ...CAR,
     id: 'settings',
     name: 'Settings',
-    least: { width: 190, height: 130 },
+    least: { width: 190, height: 145 },
     about: 'Driver aids, brake balance and engine settings, with what was changed last and when.',
     Component: Settings,
   },

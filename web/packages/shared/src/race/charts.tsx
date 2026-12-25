@@ -38,7 +38,7 @@ export const RACE_CHARTS: readonly Chart<RaceSession>[] = [
     id: 'figures',
     name: 'Key figures',
     subject: 'Race',
-    least: { width: 340, height: 160 },
+    least: { width: 340, height: 195 },
     about: 'Position, gaps, laps left and fuel, and what is out of the ordinary.',
     Terms: FigureTerms,
     Component: KeyFigures,

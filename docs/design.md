@@ -94,8 +94,9 @@ chart.
 - **A chart fits its pane and not the window.** It says the least size it can be read in, and a line cannot be
   moved past that. When the window is too small for all of them, the panes scroll.
 - **Text gets smaller before anything scrolls.** With the class `fits`, a chart's text and rows follow its pane,
-  down to 11 px for small text and 12 px for the rest. Below that, what matters least is left out. Only a list of
-  cars, laps or events scrolls, and only down. On a phone the text keeps its size.
+  down to 11 px for small text and 12 px for the rest. Below that, what matters least is left out, but never
+  a word such as estimate or not valid. Only a list of cars, laps, events or very many warnings scrolls, and only
+  down. On a phone the text keeps its size.
 - Charts along the lap have the same margins, so they line up when one is below the other.
 - Everything the mouse can do in Edit, the keyboard can do.
 - What charts share, such as the chosen driver, belongs to the session and not to a chart, so nothing is lost

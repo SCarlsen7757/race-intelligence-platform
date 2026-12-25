@@ -301,7 +301,7 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     ...CAR,
     id: 'condition',
     name: 'Condition',
-    least: { width: 190, height: 100 },
+    least: { width: 190, height: 110 },
     about:
       'How much was left of the engine, the gearbox, the aerodynamics and the suspension, and the incident points.',
     Component: Condition,
@@ -310,7 +310,7 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     ...CAR,
     id: 'settings',
     name: 'Settings',
-    least: { width: 190, height: 130 },
+    least: { width: 190, height: 145 },
     about: 'Driver aids, brake balance and engine settings, with what was changed last and when.',
     Component: Settings,
   },

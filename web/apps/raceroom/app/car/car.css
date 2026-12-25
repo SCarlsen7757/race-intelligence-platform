@@ -110,6 +110,13 @@
   margin-left: 8px;
 }
 
+/* How it was before, only where there is room beside how it is. */
+@container (width < 250px) {
+  .car-states small {
+    display: none;
+  }
+}
+
 /* A word more does not have to push the line down. */
 @container (width < 400px) {
   .wheels section p {
