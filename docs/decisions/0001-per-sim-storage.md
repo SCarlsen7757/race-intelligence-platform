@@ -184,7 +184,7 @@ documents a feature that does not exist.
 Today's database is RaceRoom-only in practice, which makes the first step cheap:
 
 1. ~~Treat the existing database as the RaceRoom instance.~~ **Done.** Which simulator that is comes
-   from `Ingest:GameKey`; a session claiming another one is refused with a 400 naming both keys,
+   from the ingest host, which is one per simulator; a session claiming another one is refused with a 400 naming both keys,
    rather than stored.
 2. ~~Drop `games`, drop the `game_id` columns and re-point the unique indexes.~~ **Done.**
 3. ~~Promote RaceRoom's `extras` channels into typed columns.~~ **Done.** Push-to-pass, tyre subtype,

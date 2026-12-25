@@ -16,11 +16,11 @@ namespace RaceIntelligence.Identity.Tests;
 public sealed class ServiceDefaultsTests
 {
     [Theory]
-    [InlineData("GET", "/nothing", HttpStatusCode.NotFound, null)]
-    [InlineData("GET", "/fails", HttpStatusCode.InternalServerError, null)]
+    [InlineData("GET", "/nothing", HttpStatusCode.NotFound, "nothing at this address")]
+    [InlineData("GET", "/fails", HttpStatusCode.InternalServerError, "Its log says")]
     [InlineData("POST", "/laps", HttpStatusCode.BadRequest, "$.number")]
     public async Task An_error_that_no_endpoint_answers_is_a_problem_as_well(
-        string method, string path, HttpStatusCode status, string? reason)
+        string method, string path, HttpStatusCode status, string reason)
     {
         await using var service = await StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(service.App.Urls.Single()) };
@@ -35,12 +35,8 @@ public sealed class ServiceDefaultsTests
         answer.StatusCode.ShouldBe(status);
         var problem = await answer.Content.ReadFromJsonAsync<ProblemDetails>(TestContext.Current.CancellationToken);
         problem.ShouldNotBeNull().Title.ShouldNotBeNullOrEmpty();
-        if (reason is not null)
-        {
-            problem.Detail.ShouldNotBeNull().ShouldContain(reason);
-        }
-
-        (problem.Detail ?? "").ShouldNotContain("secret", customMessage: "what went wrong inside is only for the log");
+        problem.Detail.ShouldNotBeNull().ShouldContain(reason);
+        problem.Detail.ShouldNotContain("secret", customMessage: "what went wrong inside is only for the log");
         service.Lines.Any(line => line.Level >= LogLevel.Error).ShouldBe(status is HttpStatusCode.InternalServerError);
     }
 

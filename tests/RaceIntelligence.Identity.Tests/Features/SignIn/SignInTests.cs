@@ -96,7 +96,7 @@ public sealed class SignInTests(IdentityPostgresFixture fixture)
         answers[^1].ShouldBe(HttpStatusCode.TooManyRequests);
 
         using var unknown = await browser.GetAsync("/api/v1/nothing", TestContext.Current.CancellationToken);
-        unknown.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+        unknown.Content.Headers.ContentType.ShouldNotBeNull().MediaType.ShouldBe("application/problem+json");
     }
 
     private sealed record Problem(string? Detail);
