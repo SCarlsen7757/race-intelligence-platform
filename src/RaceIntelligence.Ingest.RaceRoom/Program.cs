@@ -25,7 +25,7 @@ builder.Services.AddProblemAnswers();
 var connectionString = builder.Configuration.GetConnectionString("raceintel")
     ?? throw new InvalidOperationException("Connection string 'raceintel' is not configured.");
 
-builder.Services.AddIngestApiOptions(builder.Configuration);
+builder.Services.AddIngestApiOptions(builder.Configuration, RaceRoomGame.Identity.Key);
 
 builder.Services.AddDbContext<RaceRoomDbContext>(options => options.UseNpgsql(connectionString));
 

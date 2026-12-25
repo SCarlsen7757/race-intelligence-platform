@@ -11,11 +11,14 @@ namespace RaceIntelligence.Ingest.Api;
 
 public static class IngestFeatures
 {
-    public static IServiceCollection AddIngestApiOptions(this IServiceCollection services, IConfiguration configuration)
+    /// <param name="services">The services of the host.</param>
+    /// <param name="configuration">Has the <c>Ingest</c> section.</param>
+    /// <param name="gameKey">The simulator that this host is for.</param>
+    public static IServiceCollection AddIngestApiOptions(this IServiceCollection services, IConfiguration configuration, string gameKey)
     {
         services.AddOptions<IngestApiOptions>()
             .Bind(configuration.GetSection(IngestApiOptions.SectionName))
-            .ValidateDataAnnotations()
+            .Configure(options => options.GameKey = gameKey)
             .ValidateOnStart();
         return services;
     }
