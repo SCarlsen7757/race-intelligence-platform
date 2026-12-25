@@ -50,8 +50,8 @@ public sealed class ResolveOrCreateTests(PostgresFixture fixture)
         // would legitimately share one row — which is correct behaviour and useless for counting.
         var trackName = SampleFactory.Unique("Suzuka");
 
-        var (track1, layout1) = await trackRepo.ResolveOrCreateAsync(trackName, "Grand Prix", 5807);
-        var (track2, layout2) = await trackRepo.ResolveOrCreateAsync(trackName, "Grand Prix", 5807);
+        var (track1, layout1) = await trackRepo.ResolveOrCreateAsync(trackName, "Grand Prix");
+        var (track2, layout2) = await trackRepo.ResolveOrCreateAsync(trackName, "Grand Prix");
 
         track1.Id.ShouldBe(track2.Id);
         layout1.Id.ShouldBe(layout2.Id);

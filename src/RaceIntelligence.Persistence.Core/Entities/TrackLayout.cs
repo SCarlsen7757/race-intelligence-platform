@@ -14,9 +14,6 @@ public sealed class TrackLayout
     /// <summary>Layout name, unique within its track.</summary>
     public required string Name { get; set; }
 
-    /// <summary>Length of this layout, in meters.</summary>
-    public double LengthMeters { get; set; }
-
     /// <summary>Sessions run on this layout.</summary>
     public ICollection<Session> Sessions { get; set; } = [];
 }

@@ -51,10 +51,7 @@ public sealed class SessionReadRepository(RaceRoomDbContext db) : ISessionReader
                 TrackName = session.TrackLayout == null ? null : session.TrackLayout.Track!.Name,
                 LayoutName = session.TrackLayout == null ? null : session.TrackLayout.Name,
                 LayoutId = session.TrackLayoutId,
-                // RaceRoom reports a length it does not know as zero or less.
-                LayoutLengthMeters = session.TrackLayout == null || session.TrackLayout.LengthMeters <= 0
-                    ? null
-                    : session.TrackLayout.LengthMeters,
+                LayoutLengthMeters = session.LayoutLengthMeters,
                 SessionType = session.SessionType,
                 Recordings = Array.Empty<StoredRecording>(),
             })

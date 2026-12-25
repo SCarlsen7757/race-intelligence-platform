@@ -10,7 +10,7 @@ namespace RaceIntelligence.Read.Api.Shared;
 /// <param name="TrackName">Track name, if the layout resolved.</param>
 /// <param name="LayoutName">Layout name, if the layout resolved.</param>
 /// <param name="LayoutId">Shared by every session on the same layout, whose laps can be compared.</param>
-/// <param name="LayoutLengthMeters">The layout's length, if the simulator reported one.</param>
+/// <param name="LayoutLengthMeters">The layout's length when it was driven, if the simulator reported one.</param>
 /// <param name="SessionType">
 /// The <b>simulator's own raw code, untranslated</b>. Normalising it belongs to the sim-aware translator (ADR 0002)
 /// and not to a read endpoint.

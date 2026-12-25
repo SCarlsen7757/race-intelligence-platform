@@ -104,7 +104,6 @@ public sealed class MapLapTests(PostgresFixture fixture)
             Id = Guid.CreateVersion7(),
             Track = new Track { Id = Guid.CreateVersion7(), Name = SampleFactory.Unique("track") },
             Name = "Grand Prix",
-            LengthMeters = 5807,
         };
         db.TrackLayouts.Add(layout);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);

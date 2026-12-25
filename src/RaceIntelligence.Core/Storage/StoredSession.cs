@@ -17,7 +17,7 @@ public sealed record StoredSession
     /// <summary>Sessions with the same id were driven on the same layout, so their laps can be compared.</summary>
     public Guid? LayoutId { get; init; }
 
-    /// <summary><see langword="null"/> if the simulator did not report a length.</summary>
+    /// <summary>When it was driven. <see langword="null"/> if the simulator did not report a length.</summary>
     public double? LayoutLengthMeters { get; init; }
 
     /// <summary>The simulator's raw code. See <see cref="SessionInfo.SessionType"/>.</summary>

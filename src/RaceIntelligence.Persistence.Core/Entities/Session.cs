@@ -17,6 +17,12 @@ public sealed class Session
     public TrackLayout? TrackLayout { get; set; }
 
     /// <summary>
+    /// The length of the layout when it was driven, in meters, if the simulator reported one. It is not on the layout,
+    /// because an update of the simulator can change it. Sessions from when it was have the first length of their layout.
+    /// </summary>
+    public double? LayoutLengthMeters { get; set; }
+
+    /// <summary>
     /// The type of session. Collectors that perform no analysis (the norm) store the sim's raw
     /// session-type value here unmapped, reinterpreted through this enum's underlying type rather
     /// than translated to its named values — the correct mapping depends on which sim produced it.
