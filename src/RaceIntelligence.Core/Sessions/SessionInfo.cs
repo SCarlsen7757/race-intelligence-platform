@@ -11,7 +11,10 @@ namespace RaceIntelligence.Core.Sessions;
 /// </summary>
 public sealed record SessionInfo
 {
-    /// <summary>Unique identifier for this session. Referenced by every sample and lap it produced.</summary>
+    /// <summary>
+    /// The recording: this session as one computer saw it. Every sample and lap has it. The session itself gets an
+    /// id of its own when it is stored, because several people can record it.
+    /// </summary>
     public required Guid RecordingId { get; init; }
 
     /// <summary>

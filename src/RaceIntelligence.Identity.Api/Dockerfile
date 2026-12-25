@@ -1,3 +1,5 @@
+# syntax=docker/dockerfile:1
+#
 # The identity service with the admin portal it serves, plus the migration bundle for its database.
 #
 # Build from the REPOSITORY ROOT, not from this directory:
@@ -19,8 +21,10 @@ RUN npm run build --workspace apps/admin
 
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS restore
 WORKDIR /src
+# Only what a restore reads, so that the packages stay cached when code changes. Without
+# Directory.Packages.props a restore says that every package lacks a version.
 COPY global.json Directory.Build.props Directory.Packages.props ./
-COPY src/ ./src/
+COPY --parents src/*/*.csproj ./
 RUN dotnet restore src/RaceIntelligence.Identity.Api/RaceIntelligence.Identity.Api.csproj
 
 FROM restore AS bundle-build
@@ -28,6 +32,7 @@ COPY .config/dotnet-tools.json ./.config/
 RUN dotnet tool restore
 # A self-contained bundle needs the assets of one concrete runtime.
 RUN dotnet restore src/RaceIntelligence.Identity/RaceIntelligence.Identity.csproj --runtime linux-x64
+COPY src/ ./src/
 RUN dotnet ef migrations bundle \
         --project src/RaceIntelligence.Identity/RaceIntelligence.Identity.csproj \
         --context IdentityDbContext \
@@ -48,6 +53,7 @@ COPY --from=bundle-build /app/efbundle ./efbundle
 ENTRYPOINT ["/app/efbundle"]
 
 FROM restore AS app-build
+COPY src/ ./src/
 RUN dotnet publish src/RaceIntelligence.Identity.Api/RaceIntelligence.Identity.Api.csproj \
         --configuration Release \
         --no-restore \

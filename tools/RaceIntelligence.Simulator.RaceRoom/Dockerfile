@@ -1,3 +1,5 @@
+# syntax=docker/dockerfile:1
+#
 # The simulated races of the demo server (compose.raceroom-demo.yml).
 #
 # Build from the REPOSITORY ROOT, not from this directory:
@@ -5,13 +7,17 @@
 
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
+# Only what a restore reads, so that the packages stay cached when code changes. Without
+# Directory.Packages.props a restore says that every package lacks a version.
 COPY global.json Directory.Build.props Directory.Packages.props ./
-# The channel generator reads these at compile time.
+COPY --parents src/*/*.csproj tools/RaceIntelligence.Simulator.RaceRoom/*.csproj ./
+RUN dotnet restore tools/RaceIntelligence.Simulator.RaceRoom/RaceIntelligence.Simulator.RaceRoom.csproj
+
+# The generator reads the channels at compile time.
 COPY channels/ ./channels/
 COPY src/ ./src/
 COPY tools/RaceIntelligence.Simulator.RaceRoom/ ./tools/RaceIntelligence.Simulator.RaceRoom/
 
-RUN dotnet restore tools/RaceIntelligence.Simulator.RaceRoom/RaceIntelligence.Simulator.RaceRoom.csproj
 RUN dotnet publish tools/RaceIntelligence.Simulator.RaceRoom/RaceIntelligence.Simulator.RaceRoom.csproj \
         --configuration Release \
         --no-restore \

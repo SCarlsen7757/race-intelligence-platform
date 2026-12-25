@@ -10,7 +10,7 @@ namespace RaceIntelligence.Core.Sessions;
 /// </remarks>
 public sealed record SessionStandings
 {
-    /// <summary>The session these standings belong to.</summary>
+    /// <summary>The recording that these standings belong to.</summary>
     public required Guid RecordingId { get; init; }
 
     /// <summary>UTC time the snapshot was taken, as observed by the connector.</summary>

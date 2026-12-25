@@ -7,7 +7,7 @@ namespace RaceIntelligence.Core.Sessions;
 /// </summary>
 public sealed record LapInfo
 {
-    /// <summary>The session this lap belongs to.</summary>
+    /// <summary>The recording that this lap belongs to.</summary>
     public required Guid RecordingId { get; init; }
 
     /// <summary>The lap number within the session.</summary>
