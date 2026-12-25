@@ -345,8 +345,7 @@ which encoding is canonical; normalizing belongs to a later pass that knows whic
 sim produced the value. When querying, note that `-1` sorts below `0`: use
 `> 0` to mean "the rate was on", not `>= 0`.
 
-**The driver** follows from the car in the session. The car keeps the name it had then, because that is what two
-recordings of one session have in common when an id is missing.
+**The driver** follows from the car in the session, and the name from the driver.
 
 ---
 

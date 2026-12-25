@@ -177,15 +177,19 @@ public sealed class SessionJoinTests
         twice.OrderByDescending(car => SessionJoin.Evidence(car, [known])).First().ShouldBe(twice[1]);
     }
 
-    /// <summary>Whoever came after that has only seen the second one, and no lap has been driven since.</summary>
+    /// <summary>Whoever came after that has only seen the second one, and no lap has been driven since. The first one is marked.</summary>
     [Fact]
-    public void Without_laps_the_one_that_began_again_chooses_first()
+    public void Without_laps_the_one_from_after_beginning_again_chooses_first()
     {
-        static TimedCar Again(TimedCar car) => car with { Entry = car.Entry with { StartedAgain = true } };
-        var known = Again(Car("Anna", 700, laps: 0));
-        TimedCar[] twice = [Car("Anna", 0, laps: 0), Again(Car("Anna", 700, laps: 0))];
+        var known = Car("Anna", 100.3, laps: 0);
+        var before = Car("Anna", 0, laps: 1);
+        TimedCar[] twice =
+        [
+            before with { Laps = [], Entry = before.Entry with { StartedAgain = true, LastSeenAtUtc = known.Entry.LastSeenAtUtc?.AddSeconds(-1) } },
+            Car("Anna", 100, laps: 0),
+        ];
 
-        SessionJoin.FindSame(twice[0], [known]).ShouldBe(known, "nothing says that it is not");
+        SessionJoin.FindSame(twice[0], [known]).ShouldBe(known, "it could be a lap that was counted a moment later");
         twice.OrderByDescending(car => SessionJoin.Evidence(car, [known])).First().ShouldBe(twice[1]);
         SessionJoin.FindSame(known, twice).ShouldBe(twice[1]);
     }

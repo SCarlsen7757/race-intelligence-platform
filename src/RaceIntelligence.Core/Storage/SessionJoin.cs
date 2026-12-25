@@ -71,30 +71,12 @@ public static class SessionJoin
     /// </summary>
     private static IEnumerable<(TimedLap Lap, TimedLap Same)> SharedLaps(IReadOnlyList<TimedCar> one, IReadOnlyList<TimedCar> other)
     {
-        // The cars first. There are far fewer of them than laps.
-        var theirs = other.Select(car => (car.Entry, Laps: Crossings(car))).ToList();
-        var pairs = one
-            .Select(car => (car.Entry, Laps: Crossings(car)))
-            .SelectMany(_ => theirs, (mine, their) => (Mine: mine, Theirs: their))
-            .Where(pair => CanBeSame(pair.Mine.Entry, pair.Theirs.Entry))
-            .ToList();
-        var ofMine = pairs.ToLookup(pair => pair.Mine.Laps, pair => pair.Theirs.Laps);
-        var ofTheirs = pairs.ToLookup(pair => pair.Theirs.Laps, pair => pair.Mine.Laps);
-        foreach (var (mine, their) in pairs)
-        {
-            foreach (var (number, lap) in mine.Laps)
-            {
-                if (their.Laps.TryGetValue(number, out var same)
-                    && ofMine[mine.Laps].Count(laps => laps.ContainsKey(number)) == 1
-                    && ofTheirs[their.Laps].Count(laps => laps.ContainsKey(number)) == 1)
-                {
-                    yield return (lap, same);
-                }
-            }
-        }
+        return Crossings(one).Join(Crossings(other), lap => lap.Key, lap => lap.Key, (mine, theirs) => (mine.Single(), theirs.Single()));
 
-        static Dictionary<int, TimedLap> Crossings(TimedCar car) =>
-            car.Laps.Where(lap => lap.CrossedAtUtc is not null).ToDictionary(lap => lap.LapNumber);
+        static IEnumerable<IGrouping<(Guid, string?, int), TimedLap>> Crossings(IEnumerable<TimedCar> cars) => cars
+            .SelectMany(car => car.Laps.Where(lap => lap.CrossedAtUtc is not null), (car, lap) => (car.Entry, Lap: lap))
+            .GroupBy(crossing => (crossing.Entry.DriverId, crossing.Entry.SimCarId, crossing.Lap.LapNumber), crossing => crossing.Lap)
+            .Where(laps => laps.Count() == 1);
     }
 
     /// <summary>Which car of a session this is, or null when it is none of them.</summary>

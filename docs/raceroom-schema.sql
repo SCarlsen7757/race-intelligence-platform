@@ -504,6 +504,21 @@ WHERE driver.sim_driver_id IS NOT NULL
   AND (recording.driver_mismatch OR coalesce(recording.details #>> '{vehicle,userId}', driver.sim_driver_id) = driver.sim_driver_id)
   AND recording.session_id = entry.session_id AND recording.entry_number = entry.entry_number;
 
+-- Two recordings of one car were put together by the name, and can be of two drivers.
+DO $$
+DECLARE cars bigint; races bigint;
+BEGIN
+    SELECT count(*), count(DISTINCT entry.session_id) INTO cars, races FROM session_entries entry
+    WHERE entry.driver_id IS NULL OR EXISTS (
+        SELECT FROM recordings recording LEFT JOIN drivers driver ON driver.id = recording.driver_id
+        WHERE recording.session_id = entry.session_id AND recording.entry_number = entry.entry_number
+          AND (driver.id IS DISTINCT FROM entry.driver_id
+            OR NOT (recording.driver_mismatch OR coalesce(recording.details #>> '{vehicle,userId}', driver.sim_driver_id) = driver.sim_driver_id)));
+    IF cars > 0 THEN
+        RAISE EXCEPTION '% cars in % sessions were stored without one driver who has an id. Nothing was changed. Remove those cars or sessions first, or start with an empty database.', cars, races;
+    END IF;
+END $$;
+
 -- As now, a clock that is ahead does not decide on the newest name.
 INSERT INTO driver_names (driver_id, name, first_seen_at, last_seen_at)
 SELECT entry.driver_id, btrim(seen.name), least(min(recording.started_at), now()), least(max(recording.started_at), now())
@@ -515,15 +530,6 @@ GROUP BY 1, 2;
 
 -- It is of use to nobody there, and everybody who can open the session could read it.
 UPDATE recordings SET details = details #- '{vehicle,userId}' WHERE details #> '{vehicle,userId}' IS NOT NULL;
-
-DO $$
-DECLARE cars bigint; races bigint;
-BEGIN
-    SELECT count(*), count(DISTINCT session_id) INTO cars, races FROM session_entries WHERE driver_id IS NULL;
-    IF cars > 0 THEN
-        RAISE EXCEPTION '% cars in % sessions have no driver with an id. Nothing was changed. Remove those cars or sessions first, or start with an empty database.', cars, races;
-    END IF;
-END $$;
 
 ALTER TABLE session_entries ALTER COLUMN driver_id SET NOT NULL;
 

@@ -83,9 +83,11 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
             // Of the only one who records, a new number is always a new car.
             var shared = await db.Recordings.AnyAsync(other => other.SessionId == recording.SessionId && other.Id != recording.Id, ct).ConfigureAwait(false);
             var cars = shared ? await CarsAsync(recording.SessionId, ct).ConfigureAwait(false) : [];
-            foreach (var entry in unknown)
+            foreach (var car in unknown
+                .Select(entry => new TimedCar(entry, [], [.. laps.Where(lap => lap.EntryNumber == entry.EntryNumber)], []))
+                .OrderByDescending(car => SessionJoin.Evidence(car, cars)).ToList())
             {
-                var car = new TimedCar(entry, [], [.. laps.Where(lap => lap.EntryNumber == entry.EntryNumber)], []);
+                var entry = car.Entry;
                 var number = SessionJoin.FindSame(car, cars.Where(other => !numbers.ContainsValue(other.Entry.EntryNumber)))?.Entry.EntryNumber
                     ?? stored.Keys.DefaultIfEmpty(-1).Max() + 1;
                 numbers[entry.EntryNumber] = number;

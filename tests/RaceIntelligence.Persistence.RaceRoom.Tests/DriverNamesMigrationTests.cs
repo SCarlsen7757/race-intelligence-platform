@@ -46,16 +46,23 @@ public sealed class DriverNamesMigrationTests(PostgresFixture fixture)
             UNION ALL SELECT id, 2, 'Danny', -1, '{{}}'::real[], false, '2026-12-01'::timestamptz FROM old;
             INSERT INTO recordings (id, session_id, entry_number, clock_ahead, game_version_id, driver_id, player_name, uploader_id, driver_mismatch, capabilities, schema_version, details, started_at)
             SELECT id, id, 1, '0', '00000000-0000-0000-0000-0000000000ff', driver, player, uploader, false, 0, 1, details, '2026-12-01'::timestamptz + day * interval '1 day' FROM old;
+            -- Taken for the same car by the name: one of another driver, and one of somebody unknown.
+            INSERT INTO recordings (id, session_id, entry_number, clock_ahead, game_version_id, driver_id, player_name, uploader_id, driver_mismatch, capabilities, schema_version, details, started_at)
+            SELECT added.id, session_id, entry_number, clock_ahead, game_version_id, added.driver, player_name, uploader_id, driver_mismatch, capabilities, schema_version, details, started_at
+            FROM recordings JOIN (VALUES
+                ('00000000-0000-0000-0000-000000000005'::uuid, '00000000-0000-0000-0000-000000000008'::uuid, '00000000-0000-0000-0000-00000000000a'::uuid),
+                ('00000000-0000-0000-0000-000000000002'::uuid, '00000000-0000-0000-0000-000000000009'::uuid, '00000000-0000-0000-0000-00000000000b'::uuid)
+            ) added (of, id, driver) ON added.of = recordings.id;
             """, ct);
 
-        // Those that were offline, and the others in every session.
-        (await Should.ThrowAsync<PostgresException>(() => db.Database.MigrateAsync(ct))).MessageText.ShouldStartWith("10 cars in 7 sessions have no driver");
+        // Those that were offline, the others in every session, and the two that were taken for one.
+        (await Should.ThrowAsync<PostgresException>(() => db.Database.MigrateAsync(ct))).MessageText.ShouldStartWith("12 cars in 7 sessions were stored without one driver");
         (await db.Database.GetPendingMigrationsAsync(ct)).ShouldHaveSingleItem();
         (await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM session_entries WHERE display_name = 'Danny'").SingleAsync(ct)).ShouldBe(9);
 
         await db.Database.ExecuteSqlRawAsync(
             """
-            DELETE FROM recordings WHERE right(id::text, 1) IN ('3', '4', '6');
+            DELETE FROM recordings WHERE right(id::text, 1) IN ('3', '4', '6', '8', '9');
             DELETE FROM session_entries WHERE entry_number = 2 OR right(session_id::text, 1) IN ('3', '4', '6');
             DELETE FROM sessions WHERE right(id::text, 1) IN ('3', '4', '6');
             """, ct);

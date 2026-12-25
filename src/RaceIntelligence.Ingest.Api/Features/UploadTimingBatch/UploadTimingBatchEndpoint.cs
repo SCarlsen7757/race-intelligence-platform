@@ -53,6 +53,11 @@ internal static class UploadTimingBatchEndpoint
         }
 
         var known = batch.Entries.Select(entry => (int?)entry.EntryNumber).ToHashSet();
+        if (known.Count < batch.Entries.Count)
+        {
+            return "a number of its own for every entry";
+        }
+
         var named = batch.Snapshots.SelectMany(snapshot => snapshot.Cars).Select(car => car?.EntryNumber)
             .Concat(batch.Laps.Select(lap => lap?.EntryNumber))
             .Concat(batch.PitVisits.Select(visit => visit?.EntryNumber));

@@ -150,8 +150,14 @@ Sessions that are already stored stay apart, also when two of them were the same
 compare.
 
 A database from after that converts by itself when the new version starts. Make a backup first with the `pg_dump` line above.
-`raceroom-migrate` stops and changes nothing when there are cars whose driver has no RaceRoom id, and says how many. It
-can't know whether a player or the computer drove them, so those have to be removed first.
+
+Until 25 December 2026 cars could be stored without the id of their driver. `raceroom-migrate` then stops, changes nothing
+and says how many there are, because it can't know whether a player or the computer drove them. This lists their
+sessions. If you don't need them, start over with empty databases as below.
+
+```bash
+docker compose exec -T postgres psql -U postgres -d raceroom -c "SELECT s.started_at, count(*) AS cars FROM sessions s JOIN session_entries e ON e.session_id = s.id WHERE NOT EXISTS (SELECT FROM recordings r JOIN drivers d ON d.id = r.driver_id WHERE r.session_id = e.session_id AND r.entry_number = e.entry_number AND d.sim_driver_id IS NOT NULL) GROUP BY s.id ORDER BY 1"
+```
 
 ### Turn on replays
 

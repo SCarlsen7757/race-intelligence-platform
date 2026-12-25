@@ -184,6 +184,17 @@ describe('a stored race', () => {
     expect(screen.queryByRole('link', { name: 'Race' })).toBeNull();
   });
 
+  it('marks who is not a player where there is no result', async () => {
+    serve({ body: [FIELD[1], { ...FIELD[0], isComputer: true }] }, 0);
+    await renderApp(`/sessions/${ID}?tab=pace`);
+
+    await screen.findByRole('region', { name: 'Best sectors' });
+    expect(rowsOf('Best sectors').map(([driver]) => driver?.trim())).toEqual([
+      'Ada Ash AI',
+      'Ben Blue',
+    ]);
+  });
+
   it('can try again when the timing could not be loaded', async () => {
     serve({ status: 500, body: {} });
     await renderApp(`/sessions/${ID}?tab=race`);

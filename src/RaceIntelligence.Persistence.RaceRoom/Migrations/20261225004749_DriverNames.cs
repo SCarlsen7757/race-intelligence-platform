@@ -10,8 +10,8 @@ namespace RaceIntelligence.Persistence.RaceRoom.Migrations;
 /// a change to the first, because there are recorded sessions by now that are worth keeping.
 /// </summary>
 /// <remarks>
-/// It stops and changes nothing when there are cars whose driver has no id. They were stored without one before, and it
-/// can't be known afterwards whether a player or the computer drove them.
+/// It stops and changes nothing when there are cars that were stored without the id of a driver, because it can't be known
+/// afterwards whether a player or the computer drove them. So it does when two recordings of one car name two drivers.
 /// </remarks>
 public partial class _20261225004749_DriverNames : Migration
 {
@@ -54,6 +54,21 @@ public partial class _20261225004749_DriverNames : Migration
               AND (recording.driver_mismatch OR coalesce(recording.details #>> '{vehicle,userId}', driver.sim_driver_id) = driver.sim_driver_id)
               AND recording.session_id = entry.session_id AND recording.entry_number = entry.entry_number;
 
+            -- Two recordings of one car were put together by the name, and can be of two drivers.
+            DO $$
+            DECLARE cars bigint; races bigint;
+            BEGIN
+                SELECT count(*), count(DISTINCT entry.session_id) INTO cars, races FROM session_entries entry
+                WHERE entry.driver_id IS NULL OR EXISTS (
+                    SELECT FROM recordings recording LEFT JOIN drivers driver ON driver.id = recording.driver_id
+                    WHERE recording.session_id = entry.session_id AND recording.entry_number = entry.entry_number
+                      AND (driver.id IS DISTINCT FROM entry.driver_id
+                        OR NOT (recording.driver_mismatch OR coalesce(recording.details #>> '{vehicle,userId}', driver.sim_driver_id) = driver.sim_driver_id)));
+                IF cars > 0 THEN
+                    RAISE EXCEPTION '% cars in % sessions were stored without one driver who has an id. Nothing was changed. Remove those cars or sessions first, or start with an empty database.', cars, races;
+                END IF;
+            END $$;
+
             -- As now, a clock that is ahead does not decide on the newest name.
             INSERT INTO driver_names (driver_id, name, first_seen_at, last_seen_at)
             SELECT entry.driver_id, btrim(seen.name), least(min(recording.started_at), now()), least(max(recording.started_at), now())
@@ -65,15 +80,6 @@ public partial class _20261225004749_DriverNames : Migration
 
             -- It is of use to nobody there, and everybody who can open the session could read it.
             UPDATE recordings SET details = details #- '{vehicle,userId}' WHERE details #> '{vehicle,userId}' IS NOT NULL;
-
-            DO $$
-            DECLARE cars bigint; races bigint;
-            BEGIN
-                SELECT count(*), count(DISTINCT session_id) INTO cars, races FROM session_entries WHERE driver_id IS NULL;
-                IF cars > 0 THEN
-                    RAISE EXCEPTION '% cars in % sessions have no driver with an id. Nothing was changed. Remove those cars or sessions first, or start with an empty database.', cars, races;
-                END IF;
-            END $$;
             """);
 
         migrationBuilder.AlterColumn<Guid>(

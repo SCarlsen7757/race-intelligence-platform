@@ -309,6 +309,44 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
         }
     }
 
+    /// <summary>The recordings are one session already. Bo saw Eve begin again after one lap, and Anna only what came after.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Somebody_who_began_again_a_moment_ago_is_not_taken_for_who_they_were_before(bool annaFirst)
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        await using var db = fixture.CreateContext();
+        var track = SampleFactory.Unique("track");
+        var anna = await StartAsync(db, track, new View("Anna", default));
+        var bo = await StartAsync(db, track, new View("Bo", default, Phase: 0.2));
+        await SendAsync(anna, anna.Batches()[..^1]);
+        await SendAsync(bo, bo.Batches()[..^1]);
+        TimingBatch With(View view, params SessionEntry[] eves)
+        {
+            var batch = view.Batches()[^1];
+            return batch with
+            {
+                Entries = [.. batch.Entries, .. eves.Select(eve => eve with
+                {
+                    DisplayName = "Eve", SimDriverId = $"Eve on {track}", SimCarId = "car", FirstSeenAtUtc = batch.Entries[0].LastSeenAtUtc, LastSeenAtUtc = batch.Entries[0].LastSeenAtUtc,
+                })],
+            };
+        }
+
+        var annas = With(anna, new SessionEntry { EntryNumber = 10, CompletedLaps = 0 });
+        var bos = With(bo, new SessionEntry { EntryNumber = 11, CompletedLaps = 1, StartedAgain = true }, new SessionEntry { EntryNumber = 12, CompletedLaps = 0 });
+        foreach (var (view, batch) in annaFirst ? [(anna, annas), (bo, bos)] : new[] { (bo, bos), (anna, annas) })
+        {
+            await SendAsync(view, batch);
+        }
+
+        var meant = await db.RecordingEntries.Where(entry => entry.SessionId == anna.Id && entry.RecordedNumber >= 10)
+            .ToDictionaryAsync(entry => entry.RecordedNumber, entry => entry.EntryNumber, TestContext.Current.CancellationToken);
+        meant[10].ShouldBe(meant[12]);
+        meant[11].ShouldNotBe(meant[12]);
+    }
+
     /// <summary>The page shows the new name by then, but the race was driven with the old one.</summary>
     [Fact]
     public async Task Somebody_can_change_their_name_before_another_uploads_the_race()
@@ -443,10 +481,11 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         await using var db = fixture.CreateContext();
+        var ids = Drivers.ToDictionary(name => name, name => SampleFactory.Unique(name));
         View[] views =
         [
-            await StartAsync(db, SampleFactory.Unique("track"), new View("Anna", default)),
-            await StartAsync(db, SampleFactory.Unique("track"), new View("Bo", default)),
+            await StartAsync(db, SampleFactory.Unique("track"), new View("Anna", default) { Ids = ids }),
+            await StartAsync(db, SampleFactory.Unique("track"), new View("Bo", default) { Ids = ids }),
         ];
         foreach (var view in views)
         {
