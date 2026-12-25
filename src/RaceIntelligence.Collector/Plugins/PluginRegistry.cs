@@ -81,7 +81,7 @@ public static class PluginRegistry
 /// </summary>
 /// <remarks>
 /// The factory is deferred so a disabled plugin is never constructed — a plugin's constructor may
-/// reasonably demand things (a connector's game key, its capability set) that a collector running
+/// reasonably demand things (a connector's game key) that a collector running
 /// without it should not have to produce.
 /// </remarks>
 /// <param name="Id">Matches <see cref="ITelemetryPlugin.Id"/> and the configuration block name.</param>

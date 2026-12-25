@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using RaceIntelligence.Collector.Abstractions.Telemetry;
 using RaceIntelligence.Collector.TestSupport;
-using RaceIntelligence.Core.Capabilities;
 using RaceIntelligence.Core.Games;
 
 namespace RaceIntelligence.Collector.Tests.Support;
@@ -14,8 +13,6 @@ namespace RaceIntelligence.Collector.Tests.Support;
 internal sealed class ScriptedTelemetrySource(IReadOnlyList<TelemetryEvent<FakeSample>> events) : ITelemetrySource<FakeSample>
 {
     public GameVersionIdentity? Version => null;
-
-    public SimCapabilities Capabilities => SimCapabilities.None;
 
     public ConnectionState State => ConnectionState.InSession;
 

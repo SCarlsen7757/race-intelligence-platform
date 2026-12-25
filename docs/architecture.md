@@ -178,34 +178,15 @@ get a column.
 
 ## Capability System
 
-Each connector should expose capabilities.
+Each connector says what its simulator can report, such as tyre wear, brake temperatures or damage. That is
+stored with every recording (`SimCapabilities`).
 
-Example:
+It is meant for analysis: an algorithm names what it needs (`RequiredCapabilities`), and never asks which
+simulator it was. That way it works for a new simulator without a change. Nothing checks it yet, because the
+only algorithm there is needs nothing but lap times.
 
-```text
-Supports Tyre Wear
-Supports Brake Temperatures
-Supports Fuel Flow
-Supports ERS
-Supports Damage
-Supports Track Rubber
-```
-
-The strategy engine checks capabilities before using an algorithm.
-
-Instead of:
-
-```
-if simulator == RaceRoom
-```
-
-Use:
-
-```
-if SupportsTyreWear
-```
-
-This keeps the system simulator-independent.
+The live view doesn't have it. Each simulator has its own dashboard, which knows its own panels
+([0004](decisions/0004-shared-code-and-per-game-services.md)).
 
 ---
 
@@ -240,8 +221,7 @@ one row and answer a question nothing in this schema can ask. Which simulator a 
 still on the wire, and the ingest API of a simulator refuses every other one
 rather than storing it.
 
-This changes nothing about the backend staying simulator-agnostic. It still never asks "is this
-RaceRoom?" — it asks the capability system what the data supports.
+This changes nothing about shared code staying simulator-agnostic. It still never asks "is this RaceRoom?".
 
 Simulators change. A game update can silently alter units, add fields, or change
 the meaning of an existing value.

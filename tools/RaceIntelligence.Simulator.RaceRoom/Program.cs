@@ -25,7 +25,6 @@ CollectorHost.Run<RaceRoomReading>(
         new PluginCandidate(LiveOptions.PluginId, EnabledByDefault: true, () => new LivePlugin<RaceRoomReading>
         {
             GameKey = RaceRoomGame.Identity.Key,
-            Capabilities = (ulong)RaceRoomGame.Capabilities,
             Projection = new RaceRoomLiveProjection(),
         }),
     ],

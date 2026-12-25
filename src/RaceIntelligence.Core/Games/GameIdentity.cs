@@ -4,7 +4,7 @@ namespace RaceIntelligence.Core.Games;
 /// Identifies a racing simulator as reference data — a stable key plus a human-readable name.
 /// </summary>
 /// <remarks>
-/// Display and query data only. Behaviour is gated on
+/// Display and query data only. What analysis can use is said by
 /// <see cref="RaceIntelligence.Core.Capabilities.SimCapabilities"/>, never on <see cref="Key"/>.
 /// </remarks>
 /// <param name="Key">Stable, lowercase, machine-readable identifier (e.g. <c>"raceroom"</c>). Never changes once assigned.</param>

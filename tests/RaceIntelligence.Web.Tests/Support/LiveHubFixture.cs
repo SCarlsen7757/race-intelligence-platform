@@ -133,7 +133,6 @@ public static class LiveDtoFactory
             "Gaming PC",
             "1.0.0",
             gameKey,
-            Capabilities: 0,
             replayId);
 
     public static LiveSessionFrame SessionFrame(

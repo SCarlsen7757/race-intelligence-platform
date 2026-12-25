@@ -33,7 +33,7 @@ public sealed class LiveWireRoundTripTests
             ClientName: "Mark's rig",
             ClientVersion: "0.1.0",
             GameKey: "raceroom",
-            Capabilities: 0b1010_1010_1010_1010UL);
+            ReplayId: Guid.Parse("11111111-2222-3333-4444-555555555555"));
 
         RoundTrip(hello).ShouldBe(hello);
     }
@@ -94,7 +94,7 @@ public sealed class LiveWireRoundTripTests
     {
         LivePublisherMessage[] messages =
         [
-            new LiveHello(LiveSchemaVersion.Current, Guid.NewGuid(), "rig", "0.1.0", "raceroom", 0),
+            new LiveHello(LiveSchemaVersion.Current, Guid.NewGuid(), "rig", "0.1.0", "raceroom"),
             new LiveSessionFrame(Guid.NewGuid(), "raceroom", "Spa", "GP", null, 3, 1, DateTimeOffset.UnixEpoch, null, "4242"),
             LiveStandingsContractMapper.ToFrame(LiveDtoFactory.FullyPopulatedStandings()),
             new LiveCarFrame(Guid.NewGuid(), DateTimeOffset.UnixEpoch, LiveRate.Fast, "{}"u8.ToArray()),

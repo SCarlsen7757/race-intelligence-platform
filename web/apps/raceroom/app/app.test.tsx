@@ -26,7 +26,6 @@ const roomList: LiveViewMessage & { type: 'roomList' } = {
           driverName: 'Mark',
           simDriverId: '4242',
           connectedAtUtc: new Date().toISOString(),
-          capabilities: ['TyreWear', 'TyrePressure', 'TyreTemperature', 'BrakeTemperature'],
         },
       ],
       lastUpdatedAtUtc: new Date().toISOString(),

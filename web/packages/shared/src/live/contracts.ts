@@ -27,8 +27,6 @@ export interface LivePublisherSummary {
   driverName?: string | null;
   simDriverId?: string | null;
   connectedAtUtc: string;
-  /** `SimCapabilities` flag names. Panels are chosen from these, never from the game key. */
-  capabilities: string[];
 }
 
 /** One live session in the room list. */

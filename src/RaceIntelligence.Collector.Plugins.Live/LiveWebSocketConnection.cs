@@ -149,7 +149,6 @@ public sealed class LiveWebSocketConnectionFactory(
                     _live.ClientName ?? Environment.MachineName,
                     ClientVersion,
                     GameKey,
-                    Capabilities,
                     ReplayId),
                 cancellationToken).ConfigureAwait(false);
 
@@ -197,9 +196,6 @@ public sealed class LiveWebSocketConnectionFactory(
     /// it settable to something that disagrees with the connector actually registered.
     /// </summary>
     public string GameKey { get; init; } = string.Empty;
-
-    /// <summary>The connector's declared <see cref="Core.Capabilities.SimCapabilities"/>, as a bitmask.</summary>
-    public ulong Capabilities { get; init; }
 
     /// <summary>Which replay of a stored session is published. Null for a collector.</summary>
     public Guid? ReplayId { get; init; }

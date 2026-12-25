@@ -1,5 +1,4 @@
 using RaceIntelligence.Core.Sessions;
-using RaceIntelligence.Live.Contracts;
 using RaceIntelligence.Live.Contracts.Mapping;
 using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
@@ -412,8 +411,7 @@ public sealed class LiveRoom
                     state.Identity.ClientName,
                     state.Session?.PlayerName,
                     state.Session?.SimDriverId,
-                    state.Identity.ConnectedAtUtc,
-                    LiveCapabilityNames.From(state.Identity.Capabilities)))
+                    state.Identity.ConnectedAtUtc))
                 .OrderBy(publisher => publisher.ConnectedAtUtc)
                 .ToArray();
 
@@ -804,18 +802,12 @@ public enum DriverFocusAvailability
 /// <param name="ClientName">The human-readable label shown in the dashboard's client list.</param>
 /// <param name="ClientVersion">The collector's version, for diagnosing a mixed-version fleet.</param>
 /// <param name="ConnectedAtUtc">Server time the connection was established.</param>
-/// <param name="Capabilities">
-/// The connector's <see cref="RaceIntelligence.Core.Capabilities.SimCapabilities"/> bitmask, as
-/// declared in the hello. Carried through to the dashboard so panels are chosen by what the
-/// simulator can actually report rather than by which simulator it is.
-/// </param>
 /// <param name="ReplayId">Which replay it sends, or null for a session being driven now.</param>
 public sealed record LivePublisherIdentity(
     Guid ClientId,
     string ClientName,
     string ClientVersion,
     DateTimeOffset ConnectedAtUtc,
-    ulong Capabilities = 0,
     Guid? ReplayId = null);
 
 /// <summary>What a room holds for one publisher. Guarded by the owning room's lock.</summary>

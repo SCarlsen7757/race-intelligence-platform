@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using RaceIntelligence.Collector.Abstractions.Telemetry;
-using RaceIntelligence.Core.Capabilities;
 using RaceIntelligence.Core.Games;
 using RaceIntelligence.RaceRoom.Telemetry;
 
@@ -14,8 +13,6 @@ internal sealed class SimulatedRaceSource(SimulationOptions given, TimeSpan stan
     private const double LongestLastLap = 900;
 
     public GameVersionIdentity? Version => DriverView.Version;
-
-    public SimCapabilities Capabilities => RaceRoomGame.Capabilities;
 
     public ConnectionState State { get; private set; } = ConnectionState.Connected;
 

@@ -22,13 +22,9 @@ public sealed class LivePlugin<TSample> : ITelemetryPlugin
     where TSample : class, ITelemetrySample
 {
     /// <summary>
-    /// The simulator this collector is reading, sent in the hub handshake so the dashboard can pick
-    /// sim-specific panels.
+    /// The simulator this collector is reading, sent in the hub handshake. Each simulator has its own dashboard.
     /// </summary>
     public required string GameKey { get; init; }
-
-    /// <summary>The connector's declared <c>SimCapabilities</c>, sent in the same handshake.</summary>
-    public required ulong Capabilities { get; init; }
 
     /// <summary>What this simulator shows live, and how often each part of it is sent.</summary>
     public required ILiveProjection<TSample> Projection { get; init; }
@@ -53,13 +49,11 @@ public sealed class LivePlugin<TSample> : ITelemetryPlugin
         builder.Services.AddSingleton<ILiveOutbox>(sp => sp.GetRequiredService<LiveOutbox>());
 
         string gameKey = GameKey;
-        ulong capabilities = Capabilities;
         builder.Services.AddSingleton<ILiveConnectionFactory>(sp => new LiveWebSocketConnectionFactory(
             sp.GetRequiredService<IOptions<LiveOptions>>(),
             sp.GetRequiredService<ILogger<LiveWebSocketConnectionFactory>>())
         {
             GameKey = gameKey,
-            Capabilities = capabilities,
         });
 
         builder.Services.AddSingleton(Projection);

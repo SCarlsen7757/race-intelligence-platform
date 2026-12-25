@@ -91,33 +91,6 @@ public sealed class LiveViewContractShapeTests
         element.EnumerateObject().Select(property => property.Name);
 
     /// <summary>
-    /// Capabilities cross as names rather than a bitmask. A <see cref="ulong"/> above 2^53 cannot
-    /// be represented exactly by a JavaScript number, and the enum is deliberately sized for 64
-    /// flags — so a mask would eventually arrive subtly wrong rather than obviously broken.
-    /// </summary>
-    [Fact]
-    public void Capabilities_cross_as_names_rather_than_a_bitmask()
-    {
-        var message = new RoomListMessage([
-            new LiveRoomSummary(
-                "room-1", "raceroom", "Spa", "Grand Prix", 3, 20,
-                [
-                    new LivePublisherSummary(
-                        Guid.Empty, "Gaming PC", "Mark", "4242", DateTimeOffset.UnixEpoch,
-                        ["TyreWear", "OpponentStandings"]),
-                ],
-                DateTimeOffset.UnixEpoch),
-        ]);
-
-        var capabilities = Serialize(message)
-            .GetProperty("rooms")[0].GetProperty("publishers")[0].GetProperty("capabilities");
-
-        capabilities.ValueKind.ShouldBe(JsonValueKind.Array);
-        capabilities.EnumerateArray().Select(value => value.GetString())
-            .ShouldBe(["TyreWear", "OpponentStandings"]);
-    }
-
-    /// <summary>
     /// The unit crosses as a name for the reason the pit window's does, and it carries more weight
     /// here: it is the only thing saying which of the two figures ends the race, and a browser that
     /// read the lap count of a timed session would count down to a flag that is not there.

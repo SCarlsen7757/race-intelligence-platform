@@ -24,8 +24,8 @@ public sealed record SessionInfo
     public required GameVersionIdentity GameVersion { get; init; }
 
     /// <summary>
-    /// The capabilities available from this session's source. Check this — never
-    /// <see cref="GameVersion"/> — before reading an optional field.
+    /// What this session's source can report, stored with the recording. Meant for analysis, which would check
+    /// this and never <see cref="GameVersion"/>.
     /// </summary>
     public required SimCapabilities Capabilities { get; init; }
 

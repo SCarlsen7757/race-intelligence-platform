@@ -205,7 +205,6 @@ internal sealed partial class Replays(
         var connections = new LiveWebSocketConnectionFactory(live, loggers.CreateLogger<LiveWebSocketConnectionFactory>())
         {
             GameKey = RaceRoomGame.Identity.Key,
-            Capabilities = (ulong)RaceRoomGame.Capabilities,
             ReplayId = replayId,
         };
         return new LivePublishService(outbox, connections, live, clock, loggers.CreateLogger<LivePublishService>());
