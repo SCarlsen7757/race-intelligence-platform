@@ -17,9 +17,8 @@ internal sealed class TimingRecorder(SessionInfo session)
     private const double MinSeconds = 0.45;
 
     /// <summary>In the entries of the driver whose computer this is, whatever the game calls them.</summary>
-    private static readonly object OwnCar = new();
-
-    private readonly Dictionary<object, int> _numbers = new() { [OwnCar] = SessionEntry.Own };
+    private readonly Dictionary<(string Account, string? Car), int> _byAccount = [];
+    private readonly Dictionary<(int? Slot, string Name, string? Car), int> _bySlot = [];
     private readonly Dictionary<int, CarLaps> _cars = [];
     private readonly List<TimedLap> _laps = [];
     private readonly List<PitVisit> _visits = [];
@@ -115,7 +114,8 @@ internal sealed class TimingRecorder(SessionInfo session)
         _time.MoveTo(standings.CapturedAtUtc, Finite(standings.SimulationTime));
         var cars = new List<TimingCar>(standings.Drivers.Count);
         var here = new HashSet<int>(standings.Drivers.Count);
-        foreach (var driver in standings.Drivers)
+        // Whoever has an id first. They can have left a slot that a namesake without one has now.
+        foreach (var driver in standings.Drivers.OrderBy(driver => driver.SimDriverId is null))
         {
             var number = NumberOf(driver, standings.LocalSimDriverId ?? session.SimDriverId);
             if (!here.Add(number))
@@ -160,41 +160,59 @@ internal sealed class TimingRecorder(SessionInfo session)
         var own = driver.SimDriverId is not null && localDriverId is not null
             ? driver.SimDriverId == localDriverId
             : driver.SlotId is not null && driver.SlotId == session.SimSlotId;
+        if (own)
+        {
+            return SessionEntry.Own;
+        }
 
         // A slot is given to somebody else when its driver leaves. An account id is not, but only
         // exists online, and the game can have it later than the driver.
-        object inSlot = (driver.SlotId, driver.DisplayName, driver.SimCarId);
-        object[] keys = own ? [OwnCar] : driver.SimDriverId is { } id ? [(id, driver.SimCarId), inSlot] : [inSlot];
-        foreach (var key in keys)
+        var inSlot = (driver.SlotId, driver.DisplayName, driver.SimCarId);
+        var byId = driver.SimDriverId is { } id && _byAccount.TryGetValue((id, driver.SimCarId), out var known) ? known : (int?)null;
+        var bySlot = _bySlot.TryGetValue(inSlot, out var there) && !IsSomebodyElse(there) ? there : (int?)null;
+        if ((byId ?? bySlot) is not { } number)
         {
-            if (!_numbers.TryGetValue(key, out var number) || (!own && IsSomebodyElse(number)))
-            {
-                continue;
-            }
+            return Remember(_nextNumber++, driver.SimDriverId);
+        }
 
-            if (own || driver.CompletedLaps != 0 || !_cars.TryGetValue(number, out var car) || !(car.Entry.CompletedLaps > 0))
+        var account = driver.SimDriverId ?? _cars.GetValueOrDefault(number)?.Entry.SimDriverId;
+        return Remember(Again(number) ?? number, account);
+
+        bool IsSomebodyElse(int other) => driver.SimDriverId is { } mine
+            && _cars.GetValueOrDefault(other)?.Entry.SimDriverId is { } theirs && theirs != mine;
+
+        // Another number, for whoever begins again from zero.
+        int? Again(int before)
+        {
+            if (driver.CompletedLaps != 0 || !_cars.TryGetValue(before, out var car) || !(car.Entry.CompletedLaps > 0))
             {
-                return Known(number);
+                return null;
             }
 
             car.Replace();
-            _seen.Add(number);
-            break;
+            _seen.Add(before);
+            return _nextNumber++;
         }
 
-        return Known(_nextNumber++);
-
-        bool IsSomebodyElse(int number) => driver.SimDriverId is { } id
-            && _cars.TryGetValue(number, out var car) && car.Entry.SimDriverId is { } known && known != id;
-
-        int Known(int number)
+        int Remember(int current, string? account)
         {
-            foreach (var key in keys)
+            if (account is not null)
             {
-                _numbers[key] = number;
+                _byAccount[(account, driver.SimCarId)] = current;
             }
 
-            return number;
+            // The slot that they had before can be another's now.
+            if (!_bySlot.TryGetValue(inSlot, out var last) || last != current)
+            {
+                foreach (var (slot, _) in _bySlot.Where(slot => slot.Value == current).ToList())
+                {
+                    _bySlot.Remove(slot);
+                }
+
+                _bySlot[inSlot] = current;
+            }
+
+            return current;
         }
     }
 

@@ -117,9 +117,21 @@ public sealed class TimingRecorderTests
         Numbers(2, Driver("Eve", 4, "account-4")).ShouldBe([1]);
         Numbers(3, Driver("Eve", 4)).ShouldBe([1]);
         Numbers(4, Driver("Eve", 6, "account-4")).ShouldBe([1]);
-        // A namesake gets the slot.
-        Numbers(5, Driver("Eve", 6, "account-5"), Driver("Eve", 7, "account-4")).ShouldBe([2, 1]);
-        recorder.Finish();
+        // A namesake gets the slot, with an id and without one.
+        Numbers(5, Driver("Eve", 6, "account-5"), Driver("Eve", 9, "account-4")).ShouldBe([2, 1]);
+        Numbers(6, Driver("Eve", 9), Driver("Eve", 8, "account-4")).ShouldBe([1, 3], "the first is the one with the id");
+    }
+
+    [Fact]
+    public void Somebody_whose_id_is_gone_while_they_begin_again_is_one_new_car()
+    {
+        var recorder = new TimingRecorder(Session);
+        SessionTiming At(double at, int laps, string? account) =>
+            recorder.Add(Standings(at, Driver("Eve", 4, account) with { CompletedLaps = laps }))!;
+
+        At(1, 5, "account-4").Snapshot.Cars.Single().EntryNumber.ShouldBe(1);
+        At(2, 0, null).Entries.Select(entry => (entry.EntryNumber, entry.StartedAgain)).ShouldBe([(1, true), (2, false)]);
+        At(3, 0, "account-4").Snapshot.Cars.Single().EntryNumber.ShouldBe(2);
     }
 
     [Theory]

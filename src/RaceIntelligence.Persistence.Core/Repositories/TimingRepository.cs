@@ -403,6 +403,8 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
 
     public async Task<IReadOnlyList<TimedCar>> ListCarsAsync(Guid sessionId, CancellationToken ct = default)
     {
+        // One moment for all of it. A driver can become known in between.
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct).ConfigureAwait(false);
         var cars = await CarsAsync(sessionId, ct).ConfigureAwait(false);
         if (cars.Any(car => car.RecordingIds.Count > 0 && car.Entry.DriverId is null))
         {
