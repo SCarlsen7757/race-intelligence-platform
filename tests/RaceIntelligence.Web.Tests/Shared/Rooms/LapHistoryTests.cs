@@ -78,6 +78,26 @@ public sealed class LapHistoryTests
             hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrameOf(LiveDtoFactory.RecordingId, car));
     }
 
+    /// <summary>One that comes late, after nothing has come for a while or when the hub has only just begun to count.</summary>
+    [Fact]
+    public void A_single_zero_does_not_erase_the_laps()
+    {
+        var (hub, room, identity) = RoomWith([Car(completedLaps: 4)], [Car(completedLaps: 5)]);
+        hub.Time.Advance(TimeSpan.FromMinutes(1));
+
+        Apply(0);
+        room.LapHistoryFor("77").ShouldNotBeNull().Laps.Select(lap => lap.LapNumber).ShouldBe([5]);
+
+        // And it doesn't count towards the next one.
+        Apply(5);
+        hub.Time.Advance(LapHistoryAccumulator.BeganAgainAfter);
+        Apply(0);
+        room.LapHistoryFor("77").ShouldNotBeNull().Laps.Select(lap => lap.LapNumber).ShouldBe([5]);
+
+        void Apply(int completedLaps) => hub.Rooms.ApplyStandings(
+            identity, LiveDtoFactory.StandingsFrameOf(LiveDtoFactory.RecordingId, Car(completedLaps)));
+    }
+
     /// <summary>The one that is left has not seen the end of the first lap yet.</summary>
     [Fact]
     public void The_first_lap_stays_when_the_collector_that_saw_it_leaves()

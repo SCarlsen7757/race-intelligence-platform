@@ -130,11 +130,107 @@ describe('LiveConnection', () => {
     socket().close();
     vi.advanceTimersByTime(1000);
     socket().onopen?.();
-    socket().deliver({ type: 'error', code: 'unknownRoom', message: 'No such room.' });
+    socket().deliver({
+      type: 'error',
+      code: 'unknownRoom',
+      message: 'No such room.',
+      roomId: 'room-1',
+    });
 
     expect(store.getRace()?.at).toBe(10);
 
     connection.dispose();
+  });
+
+  describe('a session that is over', () => {
+    const closed = (roomId: string): LiveViewMessage => ({
+      type: 'error',
+      code: 'roomClosed',
+      message: 'The session has finished.',
+      roomId,
+    });
+    const lapsOf = (driverKey: string): LiveViewMessage => ({
+      type: 'lapHistory',
+      roomId: 'room-1',
+      driverKey,
+      laps: [],
+      truncated: false,
+    });
+
+    it('keeps the laps of every driver, and asks the hub for nothing more', () => {
+      const { store, connection } = watching();
+      const follows = vi.spyOn(store, 'setFollowedDrivers');
+      connection.subscribeLapHistory('id:2');
+      socket().deliver(lapsOf('id:2'));
+      socket().deliver(closed('room-1'));
+      const asked = socket().sent.length;
+
+      connection.focusDrivers(['id:3']);
+      connection.unsubscribeLapHistory('id:2');
+      connection.subscribeLapHistory('id:3');
+
+      expect(store.getLapHistories()).toHaveProperty('id:2');
+      expect(follows).not.toHaveBeenCalled();
+      expect(socket().sent).toHaveLength(asked);
+
+      connection.dispose();
+    });
+
+    it('asks for the drivers of the next session', () => {
+      const { connection } = watching();
+      socket().deliver(closed('room-1'));
+
+      connection.watchRoom('room-2');
+      connection.focusDrivers(['id:3']);
+
+      expect(socket().sent.at(-1)).toEqual({ type: 'focusDriver', driverKey: 'id:3' });
+
+      connection.dispose();
+    });
+
+    it('says nothing about a session that somebody has left', () => {
+      const { store, connection } = watching();
+      connection.watchRoom('room-2');
+
+      socket().deliver(closed('room-1'));
+      connection.focusDrivers(['id:3']);
+
+      expect(store.getLastError()).toBeNull();
+      expect(socket().sent.at(-1)).toEqual({ type: 'focusDriver', driverKey: 'id:3' });
+
+      connection.dispose();
+    });
+
+    it('stays the reason, when the hub also refuses what was asked together with it', () => {
+      const { store, connection } = watching();
+      socket().deliver(closed('room-1'));
+      socket().deliver({ type: 'error', code: 'notWatchingRoom', message: 'Pick a session.' });
+
+      expect(store.getLastError()?.code).toBe('roomClosed');
+
+      connection.dispose();
+    });
+
+    /** A replay keeps its room, also when the hub was away for longer than it keeps one. */
+    it('asks for the chosen drivers when the session is back after all', () => {
+      const { connection } = watching();
+      socket().deliver(closed('room-1'));
+      connection.focusDrivers(['id:3']);
+      connection.subscribeLapHistory('id:3');
+
+      socket().close();
+      vi.advanceTimersByTime(1000);
+      socket().onopen?.();
+      expect(socket().sent).toEqual([{ type: 'watchRoom', roomId: 'room-1' }]);
+      socket().deliver(timing(20));
+
+      expect(socket().sent.slice(1)).toEqual([
+        { type: 'focusDriver', driverKey: 'id:3' },
+        { type: 'subscribeLapHistory', driverKey: 'id:3' },
+      ]);
+
+      connection.dispose();
+    });
   });
 
   /** Two charts can want the same driver's laps, and neither may end what the other still needs. */

@@ -165,7 +165,10 @@ internal sealed class LapHistoryAccumulator
         /// </remarks>
         private bool? _lapInProgressValid;
 
-        /// <summary>When a snapshot that says this driver has completed laps last came.</summary>
+        /// <summary>Since when every snapshot says that this driver has no laps, while there are some here.</summary>
+        private DateTimeOffset? _atZeroSinceUtc;
+
+        /// <summary>When the newest snapshot with completed laps came. An older one can still be shown after it.</summary>
         private DateTimeOffset _hadLapsAtUtc;
 
         public int TimedLaps => _laps.Count(lap => lap.LapTimeMs is not null);
@@ -178,6 +181,12 @@ internal sealed class LapHistoryAccumulator
             if (driver.CompletedLaps is not { } completed)
             {
                 return false;
+            }
+
+            if (completed > 0)
+            {
+                _hadLapsAtUtc = Later(receivedAtUtc, _hadLapsAtUtc);
+                _atZeroSinceUtc = null;
             }
 
             // First sighting seeds the counter and records nothing. The snapshot's PreviousLapTime
@@ -196,19 +205,20 @@ internal sealed class LapHistoryAccumulator
             // The driver has begun again from zero. Those laps have the numbers of the ones before.
             if (completed == 0 && _highestRecorded > 0)
             {
-                if (receivedAtUtc - _hadLapsAtUtc < BeganAgainAfter)
+                _atZeroSinceUtc ??= Later(receivedAtUtc, _hadLapsAtUtc);
+                if (receivedAtUtc - _atZeroSinceUtc < BeganAgainAfter)
                 {
                     return false;
                 }
 
                 _laps.Clear();
                 _truncated = false;
+                _atZeroSinceUtc = null;
                 _highestRecorded = 0;
                 _lapInProgressValid = driver.CurrentLapValid;
                 return true;
             }
 
-            _hadLapsAtUtc = receivedAtUtc > _hadLapsAtUtc ? receivedAtUtc : _hadLapsAtUtc;
             if (completed <= _highestRecorded)
             {
                 _lapInProgressValid = driver.CurrentLapValid;
@@ -264,7 +274,8 @@ internal sealed class LapHistoryAccumulator
             }
 
             _highestRecorded = highest;
-            _hadLapsAtUtc = other._hadLapsAtUtc > _hadLapsAtUtc ? other._hadLapsAtUtc : _hadLapsAtUtc;
+            _hadLapsAtUtc = Later(other._hadLapsAtUtc, _hadLapsAtUtc);
+            _atZeroSinceUtc = null;
             _seeded |= other._seeded;
 
             if (!gained)
@@ -282,6 +293,8 @@ internal sealed class LapHistoryAccumulator
 
             return true;
         }
+
+        private static DateTimeOffset Later(DateTimeOffset one, DateTimeOffset other) => one > other ? one : other;
 
         /// <summary>One lap that two have seen, with what only one of them knows.</summary>
         private static LapRecord Combine(LapRecord ours, LapRecord theirs) => ours with

@@ -100,7 +100,8 @@ public sealed class LiveViewer
     public void EndRoom(string roomId) => LeaveRoom(roomId, () =>
     {
         WatchRoom(null);
-        Queue.OfferError(new LiveErrorMessage(LiveErrorCodes.RoomClosed, "The session you were watching has finished."));
+        Queue.OfferError(new LiveErrorMessage(
+            LiveErrorCodes.RoomClosed, "The session you were watching has finished.", RoomId: roomId));
     });
 
     /// <summary>Stops watching a room that has become part of another one, and says which.</summary>
