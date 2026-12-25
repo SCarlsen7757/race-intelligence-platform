@@ -47,7 +47,7 @@ public sealed class RecordingReadRepository(RaceRoomDbContext db) : IRecordingRe
         ];
     }
 
-    internal static Expression<Func<Recording, StoredRecording>> ToStored(RaceRoomDbContext db) => r => new StoredRecording
+    internal static Expression<Func<Recording, SessionEntry, StoredRecording>> ToStored(RaceRoomDbContext db) => (r, entry) => new StoredRecording
     {
         RecordingId = r.Id,
         SessionId = r.SessionId,
@@ -55,8 +55,8 @@ public sealed class RecordingReadRepository(RaceRoomDbContext db) : IRecordingRe
         ClockAhead = r.ClockAhead,
         StartedAtUtc = r.StartedAt,
         EndedAtUtc = r.EndedAt,
-        DriverName = r.Driver == null ? null : r.Driver.DisplayName,
-        PlayerName = r.PlayerName,
+        DriverId = entry.DriverId,
+        DriverName = entry.DisplayName == "" ? null : entry.DisplayName,
         CarName = r.Car == null ? null : r.Car.Name,
         Details = r.Details,
         DriverMismatch = r.DriverMismatch,

@@ -1,183 +1,235 @@
 using Microsoft.EntityFrameworkCore;
+using RaceIntelligence.Core.Capabilities;
+using RaceIntelligence.Core.Sessions;
+using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Persistence.Core.Repositories;
+using RaceIntelligence.Persistence.RaceRoom.Repositories;
 using RaceIntelligence.Persistence.RaceRoom.Tests.Support;
 using Shouldly;
 
 namespace RaceIntelligence.Persistence.RaceRoom.Tests;
 
-/// <summary>
-/// Verifies <see cref="DriverRepository"/> keeps one person on one row.
-/// </summary>
-/// <remarks>
-/// One database holds one simulator's sessions from several people, and telling their driving apart
-/// is the entire point of the analysis layer — so a driver silently splitting into two rows does not surface as an
-/// error, it surfaces as a model trained on half of someone's laps. Every test here is about a way
-/// that split can happen: a rename, a session recorded before the sim id was ever captured, or a
-/// session from a source that reported no id at all.
-/// </remarks>
+/// <summary>Who drove, by the simulator's id, and what they are called now.</summary>
 [Collection(PostgresCollection.Name)]
 public sealed class DriverResolutionTests(PostgresFixture fixture)
 {
+    private static readonly DateTimeOffset Noon = new(2026, 8, 20, 12, 0, 0, TimeSpan.Zero);
+
+    /// <summary>The same whether it was recorded with timing or not.</summary>
     [Fact]
-    public async Task Resolving_the_same_sim_driver_id_twice_yields_one_row()
+    public async Task Every_session_shows_the_newest_name_also_when_an_older_one_is_uploaded_last()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        var (me, other) = (SampleFactory.Unique("me"), SampleFactory.Unique("other"));
+
+        var newest = await RecordAsync(Noon.AddDays(2), "Danny", me);
+        await TimeAsync(newest, Noon.AddDays(2), ("Danny", me), ("Eve", other));
+        var oldest = await RecordAsync(Noon, "Dan", me);
+        await TimeAsync(oldest, Noon, ("Dan", me), ("Evelyn", other));
+
+        var (first, second) = (await ReadAsync(newest), await ReadAsync(oldest));
+        first.Names.ShouldBe(["Danny", "Eve"]);
+        second.Names.ShouldBe(["Danny", "Eve"]);
+        first.Recorder.ShouldBe("Danny");
+        second.Recorder.ShouldBe("Danny");
+        second.Ids.ShouldBe(first.Ids);
+        first.Ids.Distinct().Count().ShouldBe(2);
 
         await using var db = fixture.CreateContext();
-        var repo = new DriverRepository(db);
-        var simDriverId = UniqueSimDriverId();
-
-        var first = await repo.ResolveOrCreateAsync(simDriverId, "Mark");
-        var second = await repo.ResolveOrCreateAsync(simDriverId, "Mark");
-
-        first!.Id.ShouldBe(second!.Id);
-        (await db.Drivers.CountAsync(d => d.SimDriverId == simDriverId)).ShouldBe(1);
+        (await db.DriverNames.Where(name => name.DriverId == first.Ids[0]).OrderBy(name => name.Name)
+                .Select(name => new { name.Name, name.LastSeenAt }).ToListAsync(TestContext.Current.CancellationToken))
+            .ShouldBe([new { Name = "Dan", LastSeenAt = Noon }, new { Name = "Danny", LastSeenAt = Noon.AddDays(2) }]);
+        // What was seen then is kept, because two recordings of one session have that in common.
+        (await db.SessionEntries.Where(entry => entry.DriverId == first.Ids[1]).Select(entry => entry.DisplayName).Order()
+            .ToListAsync(TestContext.Current.CancellationToken)).ShouldBe(["Eve", "Evelyn"]);
     }
 
     [Fact]
-    public async Task A_renamed_driver_keeps_one_row_and_takes_the_new_name()
+    public async Task Cars_without_an_id_have_a_name_and_nothing_else_even_that_of_somebody_who_is_known()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        var me = SampleFactory.Unique("me");
+        var recording = await RecordAsync(Noon, "Dan", me);
 
-        await using var db = fixture.CreateContext();
-        var repo = new DriverRepository(db);
-        var simDriverId = UniqueSimDriverId();
+        await TimeAsync(recording, Noon, ("Dan", me), ("Dan", null), ("Computer", null));
 
-        var before = await repo.ResolveOrCreateAsync(simDriverId, "Old Name");
-        var after = await repo.ResolveOrCreateAsync(simDriverId, "New Name");
+        var read = await ReadAsync(recording);
+        read.Names.ShouldBe(["Dan", "Dan", "Computer"]);
+        read.Ids[0].ShouldNotBeNull();
+        read.Ids.Skip(1).ShouldBe([null, null]);
+    }
 
-        after!.Id.ShouldBe(before!.Id, "the sim driver id is the identity; the name is only a label");
-        after.DisplayName.ShouldBe("New Name");
-        (await db.Drivers.CountAsync(d => d.SimDriverId == simDriverId)).ShouldBe(1);
+    /// <summary>A driver can join a session before the game has their id.</summary>
+    [Fact]
+    public async Task An_id_that_becomes_known_later_is_added_and_one_that_is_missing_later_is_kept()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        var (me, other) = (SampleFactory.Unique("me"), SampleFactory.Unique("other"));
+        var recording = await RecordAsync(Noon, "Dan", me);
+
+        await TimeAsync(recording, Noon, ("Dan", me), ("Eve", null));
+        await TimeAsync(recording, Noon.AddMinutes(1), ("Dan", null), ("Eve", other));
+        await TimeAsync(recording, Noon.AddMinutes(2), ("Dan", null), ("Eve", null));
+
+        (await ReadAsync(recording)).Ids.ShouldAllBe(id => id != null);
     }
 
     [Fact]
-    public async Task A_driver_first_seen_without_a_sim_id_is_adopted_rather_than_forked()
+    public async Task Driving_offline_is_still_the_same_driver_before_and_after_the_id_is_known()
     {
-        if (!fixture.IsAvailable)
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        var (me, uploader) = (SampleFactory.Unique("me"), Guid.CreateVersion7());
+
+        var before = await RecordAsync(Noon, "Dan", simDriverId: null, uploader);
+        (await ReadAsync(before)).RecorderId.ShouldBeNull();
+        var online = await RecordAsync(Noon.AddDays(1), "Dan", me, uploader);
+        var after = await RecordAsync(Noon.AddDays(2), "Dan", simDriverId: null, uploader);
+        // The same name by somebody else, and another name by the same uploader.
+        var stranger = await RecordAsync(Noon.AddDays(2), "Dan", simDriverId: null, Guid.CreateVersion7());
+        var guest = await RecordAsync(Noon.AddDays(2), "Eve", simDriverId: null, uploader);
+
+        var id = (await ReadAsync(online)).RecorderId.ShouldNotBeNull();
+        (await ReadAsync(before)).RecorderId.ShouldBe(id);
+        (await ReadAsync(after)).RecorderId.ShouldBe(id);
+        (await ReadAsync(stranger)).ShouldSatisfyAllConditions(read => read.RecorderId.ShouldBeNull(), read => read.Recorder.ShouldBe("Dan"));
+        (await ReadAsync(guest)).ShouldSatisfyAllConditions(read => read.RecorderId.ShouldBeNull(), read => read.Recorder.ShouldBe("Eve"));
+    }
+
+    /// <summary>In whichever order they are uploaded.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task Offline_it_is_nobody_when_two_who_use_one_key_have_the_name(int offlineIs)
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        var uploader = Guid.CreateVersion7();
+        List<string?> ids = [SampleFactory.Unique("one"), SampleFactory.Unique("two")];
+        ids.Insert(offlineIs, null);
+        List<Guid> recordings = [];
+        foreach (var id in ids)
         {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
+            recordings.Add(await RecordAsync(Noon, "Dan", id, uploader));
         }
 
-        // This is the state every driver row is left in by the migration that introduced
-        // sim_driver_id — and the state an offline session produces, since RaceRoom reports no
-        // usable account id then. If the sim-id path could not see these rows, the person's first
-        // online session would start a second row and split their history permanently.
-        await using var db = fixture.CreateContext();
-        var repo = new DriverRepository(db);
-        var simDriverId = UniqueSimDriverId();
-        var name = UniqueName();
+        (await ReadAsync(recordings[offlineIs])).RecorderId.ShouldBeNull();
+    }
 
-        var nameOnly = await repo.ResolveOrCreateAsync(simDriverId: null, name);
-        nameOnly!.SimDriverId.ShouldBeNull();
+    /// <summary>The name has to be one that this uploader has recorded.</summary>
+    [Fact]
+    public async Task Offline_it_is_not_somebody_who_only_had_the_name_elsewhere()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        var (anna, uploader) = (SampleFactory.Unique("anna"), Guid.CreateVersion7());
+        await RecordAsync(Noon, "Anna", anna, uploader);
+        await RecordAsync(Noon.AddDays(1), "Beth", anna, Guid.CreateVersion7());
 
-        var withId = await repo.ResolveOrCreateAsync(simDriverId, name);
+        (await ReadAsync(await RecordAsync(Noon.AddDays(2), "Beth", simDriverId: null, uploader))).RecorderId.ShouldBeNull();
+        (await ReadAsync(await RecordAsync(Noon.AddDays(2), "Anna ", simDriverId: null, uploader))).Recorder.ShouldBe("Beth", "she is called that now");
+    }
 
-        withId!.Id.ShouldBe(nameOnly.Id, "the existing name-only row must be adopted, not duplicated");
-        withId.SimDriverId.ShouldBe(simDriverId);
-        (await db.Drivers.CountAsync(d => d.SimDriverId == simDriverId)).ShouldBe(1);
+    /// <summary>What the game says goes before what the name suggests, also when it says it later.</summary>
+    [Fact]
+    public async Task An_id_that_only_the_timing_has_is_that_of_the_recording()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        var (one, two, uploader) = (SampleFactory.Unique("one"), SampleFactory.Unique("two"), Guid.CreateVersion7());
+        var known = await RecordAsync(Noon, "Dan", one, uploader);
+        var recording = await RecordAsync(Noon.AddDays(1), "Dan", simDriverId: null, uploader);
+        (await ReadAsync(recording)).RecorderId.ShouldBe((await ReadAsync(known)).RecorderId.ShouldNotBeNull());
+
+        await TimeAsync(recording, Noon.AddDays(1), ("Dan", two));
+
+        var read = await ReadAsync(recording);
+        read.RecorderId.ShouldNotBeNull().ShouldNotBe((await ReadAsync(known)).RecorderId!.Value);
+        read.Ids.ShouldBe([read.RecorderId]);
     }
 
     [Fact]
-    public async Task A_session_reporting_no_sim_id_attaches_to_the_driver_already_known_by_id()
+    public async Task Somebody_without_a_name_has_none_until_one_is_seen()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        var me = SampleFactory.Unique("me");
+        var recording = await RecordAsync(Noon, name: null, me);
 
-        // The reverse crossing: an online session established the id, then an offline one reports
-        // only the name. Growing a name-only twin beside the real row splits the same person again.
-        await using var db = fixture.CreateContext();
-        var repo = new DriverRepository(db);
-        var name = UniqueName();
-
-        var simDriverId = UniqueSimDriverId();
-
-        var withId = await repo.ResolveOrCreateAsync(simDriverId, name);
-        var nameOnly = await repo.ResolveOrCreateAsync(simDriverId: null, name);
-
-        nameOnly!.Id.ShouldBe(withId!.Id);
-        (await db.Drivers.CountAsync(d => d.SimDriverId == simDriverId)).ShouldBe(1);
+        (await ReadAsync(recording)).ShouldSatisfyAllConditions(read => read.RecorderId.ShouldNotBeNull(), read => read.Recorder.ShouldBeNull());
+        await RecordAsync(Noon.AddDays(1), "Dan", me);
+        (await ReadAsync(recording)).Recorder.ShouldBe("Dan");
     }
 
+    /// <summary>Two collectors in one lobby begin at the same moment, and see everybody in another order.</summary>
     [Fact]
-    public async Task An_ambiguous_name_is_not_guessed_at()
+    public async Task Uploads_at_the_same_time_give_each_driver_once_and_do_not_get_stuck()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        var field = Enumerable.Range(0, 30).Select(number => (Name: $"Driver {number}", Id: (string?)SampleFactory.Unique("driver"))).ToArray();
+        var recordings = await Task.WhenAll(field.Take(8).Select(driver => RecordAsync(Noon, driver.Name, SampleFactory.Unique("recorder"))));
 
-        // Two real people sharing a display name, each with their own sim id. A nameless session
-        // could belong to either, so attaching it to one of them would silently misattribute laps.
-        // Keeping it separate is the honest outcome.
+        await Task.WhenAll(recordings.Select((recording, number) =>
+            TimeAsync(recording, Noon, [(field[number].Name, null), .. field.OrderBy(driver => HashCode.Combine(driver.Id, number))])));
+
         await using var db = fixture.CreateContext();
-        var repo = new DriverRepository(db);
-        var name = UniqueName();
-
-        var one = await repo.ResolveOrCreateAsync(UniqueSimDriverId(), name);
-        var two = await repo.ResolveOrCreateAsync(UniqueSimDriverId(), name);
-        one!.Id.ShouldNotBe(two!.Id, "different sim driver ids are different people");
-
-        var ambiguous = await repo.ResolveOrCreateAsync(simDriverId: null, name);
-
-        ambiguous!.Id.ShouldNotBe(one.Id);
-        ambiguous.Id.ShouldNotBe(two.Id);
-        ambiguous.SimDriverId.ShouldBeNull();
-        (await db.Drivers.CountAsync(d => d.DisplayName == name)).ShouldBe(3);
+        var ids = field.Select(driver => driver.Id!).ToList();
+        (await db.Drivers.CountAsync(driver => ids.Contains(driver.SimDriverId), TestContext.Current.CancellationToken)).ShouldBe(30);
     }
 
+    /// <summary>A computer whose clock is a year ahead would otherwise decide on the name for a year.</summary>
     [Fact]
-    public async Task The_same_sim_driver_id_is_one_driver_because_the_database_is_one_simulator()
+    public async Task A_name_from_the_future_does_not_stay_the_newest()
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
+        var me = SampleFactory.Unique("me");
+        await RecordAsync(DateTimeOffset.UtcNow.AddYears(1), "Dan", me);
 
-        // Sim driver ids share a numeric namespace across simulators, but this database holds one
-        // simulator (ADR 0001), so there is no other one here to collide with.
-        //
-        // Recognising one human across simulators is a different question with a different answer,
-        // and deliberately not this row's job: it belongs to the identity registry in ADR 0002,
-        // which is asserted by a person rather than derived from an id.
-        await using var db = fixture.CreateContext();
-        var repo = new DriverRepository(db);
-        var simDriverId = UniqueSimDriverId();
-
-        var first = await repo.ResolveOrCreateAsync(simDriverId, "Mark");
-        var second = await repo.ResolveOrCreateAsync(simDriverId, "Mark");
-
-        second!.Id.ShouldBe(first!.Id);
-        (await db.Drivers.CountAsync(d => d.SimDriverId == simDriverId)).ShouldBe(1);
+        (await ReadAsync(await RecordAsync(DateTimeOffset.UtcNow.AddYears(1), "Danny", me))).Recorder.ShouldBe("Danny");
     }
 
-    [Fact]
-    public async Task Resolving_with_neither_an_id_nor_a_name_yields_null()
+    private async Task<Guid> RecordAsync(DateTimeOffset at, string? name, string? simDriverId, Guid? uploader = null)
     {
-        if (!fixture.IsAvailable)
-        {
-            Assert.Skip(fixture.SkipReason ?? "Postgres container unavailable.");
-        }
-
         await using var db = fixture.CreateContext();
-        var repo = new DriverRepository(db);
-
-        (await repo.ResolveOrCreateAsync(simDriverId: null, displayName: null)).ShouldBeNull();
-        (await repo.ResolveOrCreateAsync(simDriverId: "   ", displayName: "  ")).ShouldBeNull(
-            "whitespace is not an identity any more than null is");
-
-        (await db.Drivers.CountAsync(d => d.DisplayName == "  ")).ShouldBe(0);
+        var id = Guid.CreateVersion7();
+        var created = await new RaceRoomRecordingWriter(db).CreateAsync(
+            new SessionInfo
+            {
+                RecordingId = id,
+                GameVersion = SampleFactory.UniqueGameVersion(),
+                Capabilities = SimCapabilities.None,
+                TrackName = SampleFactory.Unique("track"),
+                LayoutName = "Grand Prix",
+                SessionType = SessionType.Race,
+                StartedAtUtc = at,
+                PlayerName = name,
+                SimDriverId = simDriverId,
+            },
+            schemaVersion: 1, new RecordingUploader(uploader ?? Guid.CreateVersion7(), DriverMismatch: false), TestContext.Current.CancellationToken);
+        created.Value.ShouldBeOfType<RecordingCreated>();
+        return id;
     }
 
-    private static string UniqueSimDriverId() => $"sim-{Guid.NewGuid():N}";
+    /// <summary>The own car first. A second time it is a minute later, and the same cars.</summary>
+    private async Task TimeAsync(Guid recording, DateTimeOffset at, params (string Name, string? SimDriverId)[] field)
+    {
+        await using var db = fixture.CreateContext();
+        var number = (await db.Recordings.SingleAsync(one => one.Id == recording)).LastSnapshotNumber + 1 ?? 0;
+        await new TimingRepository(db).WriteAsync(
+            recording,
+            new TimingBatch(
+                [.. field.Select((driver, car) => new SessionEntry
+                {
+                    EntryNumber = car, DisplayName = driver.Name, SimDriverId = driver.SimDriverId, FirstSeenAtUtc = at, LastSeenAtUtc = at.AddMinutes(1),
+                    // Only the server knows this one.
+                    DriverId = Guid.CreateVersion7(),
+                })],
+                [new TimingSnapshot { SnapshotNumber = number, CapturedAtUtc = at.AddMinutes(1), Cars = [] }],
+                [], []),
+            TestContext.Current.CancellationToken);
+    }
 
-    private static string UniqueName() => $"Driver {Guid.NewGuid():N}";
+    private async Task<(List<string> Names, List<Guid?> Ids, string? Recorder, Guid? RecorderId)> ReadAsync(Guid recording)
+    {
+        await using var db = fixture.CreateContext();
+        var stored = await SampleFactory.ReadRecordingAsync(db, recording);
+        var cars = await new TimingRepository(db).ListCarsAsync(stored.SessionId, TestContext.Current.CancellationToken);
+        return ([.. cars.Select(car => car.Entry.DisplayName)], [.. cars.Select(car => car.Entry.DriverId)], stored.DriverName, stored.DriverId);
+    }
 }

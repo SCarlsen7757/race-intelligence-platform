@@ -103,7 +103,8 @@ public static class SessionJoin
     {
         if (stored.LastSeenAtUtc is null || other.LastSeenAtUtc is null)
         {
-            return stored.LastSeenAtUtc is null ? other with { EntryNumber = stored.EntryNumber } : stored;
+            var (seen, unseen) = stored.LastSeenAtUtc is null ? (other, stored) : (stored, other);
+            return seen with { EntryNumber = stored.EntryNumber, DriverId = seen.DriverId ?? unseen.DriverId };
         }
 
         var (before, last) = other.LastSeenAtUtc < stored.LastSeenAtUtc ? (other, stored) : (stored, other);
@@ -111,6 +112,7 @@ public static class SessionJoin
         return last with
         {
             EntryNumber = stored.EntryNumber,
+            DriverId = last.DriverId ?? before.DriverId,
             Position = last.Position ?? before.Position,
             PositionInClass = last.PositionInClass ?? before.PositionInClass,
             GridPosition = first.GridPosition ?? second.GridPosition,

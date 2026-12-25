@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StoredRecording, StoredSession } from './contracts';
-import { driversOf, withOwnNames } from './drivers';
+import { driversOf, isSameDriver, withOwnNames } from './drivers';
 
 const recording = (recordingId: string, more: Partial<StoredRecording>) =>
   ({
@@ -18,7 +18,7 @@ describe('the drivers of a session', () => {
       recordings: [
         recording('a', {
           entryNumber: 3,
-          playerName: 'Bo',
+          driverName: 'Bo',
           lapCount: 8,
           bestLapMs: 91,
           sampleCount: 5,
@@ -26,7 +26,7 @@ describe('the drivers of a session', () => {
         recording('b', { entryNumber: 0, driverName: 'Anna', lapCount: 20 }),
         recording('c', {
           entryNumber: 3,
-          playerName: 'Bo',
+          driverName: 'Bo',
           lapCount: 12,
           bestLapMs: 90,
           sampleCount: 7,
@@ -63,8 +63,8 @@ describe('the drivers of a session', () => {
     const named = (entryNumber: number, displayName: string) => ({ entryNumber, displayName });
 
     const recordings = [
-      recording('a', { entryNumber: 9, playerName: 'Bo' }),
-      recording('b', { entryNumber: 1, playerName: 'Bo' }),
+      recording('a', { entryNumber: 9, driverName: 'Bo' }),
+      recording('b', { entryNumber: 1, driverName: 'Bo' }),
     ];
     expect(
       driversOf({ recordings } as object as StoredSession).map((one) => one.displayName),
@@ -74,5 +74,19 @@ describe('the drivers of a session', () => {
       named(4, 'Anna'),
       named(9, 'Bo (2)'),
     ]);
+  });
+
+  it.each([
+    ['one id', { driverId: '1', name: 'Bo' }, { driverId: '1', name: 'Bob' }, true],
+    ['one name and two ids', { driverId: '1', name: 'Bo' }, { driverId: '2', name: 'Bo' }, false],
+    [
+      'one name and one id',
+      { driverId: '1', name: 'Bo' },
+      { driverId: undefined, name: 'Bo' },
+      true,
+    ],
+    ['two names', { driverId: undefined, name: 'Bo' }, { driverId: undefined, name: 'Al' }, false],
+  ])('are the same person in two sessions or not, with %s', (_, one, other, same) => {
+    expect(isSameDriver(one, other)).toBe(same);
   });
 });

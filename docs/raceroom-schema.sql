@@ -484,3 +484,60 @@ VALUES ('20261224202212_AllowJoining', '11.0.1');
 
 COMMIT;
 
+START TRANSACTION;
+CREATE TABLE driver_names (
+    driver_id uuid NOT NULL,
+    name text NOT NULL,
+    first_seen_at timestamp with time zone NOT NULL,
+    last_seen_at timestamp with time zone NOT NULL,
+    CONSTRAINT "PK_driver_names" PRIMARY KEY (driver_id, name),
+    CONSTRAINT "FK_driver_names_drivers_driver_id" FOREIGN KEY (driver_id) REFERENCES drivers (id) ON DELETE RESTRICT
+);
+
+ALTER TABLE session_entries ADD driver_id uuid;
+
+-- Somebody without an id could be tied to a driver with the same name, who uploads with another key. The details
+-- say what the game gave, except for simulated drivers. A mismatch is only found when it gave an id.
+UPDATE session_entries entry SET driver_id = driver.id
+FROM recordings recording JOIN drivers driver ON driver.id = recording.driver_id
+WHERE driver.sim_driver_id IS NOT NULL
+  AND (recording.driver_mismatch OR coalesce(recording.details #>> '{vehicle,userId}', driver.sim_driver_id) = driver.sim_driver_id)
+  AND recording.session_id = entry.session_id AND recording.entry_number = entry.entry_number;
+
+-- As now, a clock that is ahead does not decide on the newest name.
+INSERT INTO driver_names (driver_id, name, first_seen_at, last_seen_at)
+SELECT entry.driver_id, btrim(seen.name), least(min(recording.started_at), now()), least(max(recording.started_at), now())
+FROM recordings recording
+JOIN session_entries entry ON entry.session_id = recording.session_id AND entry.entry_number = recording.entry_number
+CROSS JOIN LATERAL (VALUES (recording.player_name), (entry.display_name)) seen (name)
+WHERE entry.driver_id IS NOT NULL AND btrim(seen.name) <> ''
+GROUP BY 1, 2;
+
+-- It is of use to nobody there, and everybody who can open the session could read it.
+UPDATE recordings SET details = details #- '{vehicle,userId}' WHERE details #> '{vehicle,userId}' IS NOT NULL;
+
+ALTER TABLE recordings DROP CONSTRAINT "FK_recordings_drivers_driver_id";
+
+DROP INDEX "IX_recordings_driver_id";
+
+DROP INDEX "IX_drivers_display_name";
+
+ALTER TABLE recordings DROP COLUMN driver_id;
+
+ALTER TABLE recordings DROP COLUMN player_name;
+
+ALTER TABLE drivers DROP COLUMN display_name;
+
+DELETE FROM drivers WHERE sim_driver_id IS NULL;
+
+ALTER TABLE drivers ALTER COLUMN sim_driver_id SET NOT NULL;
+
+CREATE INDEX "IX_session_entries_driver_id" ON session_entries (driver_id);
+
+ALTER TABLE session_entries ADD CONSTRAINT "FK_session_entries_drivers_driver_id" FOREIGN KEY (driver_id) REFERENCES drivers (id) ON DELETE RESTRICT;
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261225004749_DriverNames', '11.0.1');
+
+COMMIT;
+

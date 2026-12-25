@@ -106,6 +106,34 @@ public sealed class TimingRecorderTests
         Numbers(6, Driver("Dina", 5, "account-4") with { SimCarId = "car-2" }).ShouldBe([5]);
     }
 
+    [Fact]
+    public void An_id_that_comes_later_or_is_gone_for_a_moment_does_not_make_another_car()
+    {
+        var recorder = new TimingRecorder(Session);
+        int[] Numbers(double at, params DriverStanding[] drivers) =>
+            [.. recorder.Add(Standings(at, drivers))!.Snapshot.Cars.Select(car => car.EntryNumber)];
+
+        Numbers(1, Driver("Eve", 4)).ShouldBe([1]);
+        Numbers(2, Driver("Eve", 4, "account-4")).ShouldBe([1]);
+        Numbers(3, Driver("Eve", 4)).ShouldBe([1]);
+        Numbers(4, Driver("Eve", 6, "account-4")).ShouldBe([1]);
+        // A namesake gets the slot, with an id and without one.
+        Numbers(5, Driver("Eve", 6, "account-5"), Driver("Eve", 9, "account-4")).ShouldBe([2, 1]);
+        Numbers(6, Driver("Eve", 9), Driver("Eve", 8, "account-4")).ShouldBe([1, 3], "the first is the one with the id");
+    }
+
+    [Fact]
+    public void Somebody_whose_id_is_gone_while_they_begin_again_is_one_new_car()
+    {
+        var recorder = new TimingRecorder(Session);
+        SessionTiming At(double at, int laps, string? account) =>
+            recorder.Add(Standings(at, Driver("Eve", 4, account) with { CompletedLaps = laps }))!;
+
+        At(1, 5, "account-4").Snapshot.Cars.Single().EntryNumber.ShouldBe(1);
+        At(2, 0, null).Entries.Select(entry => (entry.EntryNumber, entry.StartedAgain)).ShouldBe([(1, true), (2, false)]);
+        At(3, 0, "account-4").Snapshot.Cars.Single().EntryNumber.ShouldBe(2);
+    }
+
     [Theory]
     [InlineData("sim-driver-4711", 1, true)]
     [InlineData("somebody-else", 7, false)]
@@ -192,21 +220,16 @@ public sealed class TimingRecorderTests
     }
 
     [Fact]
-    public void No_account_id_leaves_this_computer()
+    public void Everybody_is_sent_with_the_id_that_the_game_gives_them()
     {
         var timing = new TimingRecorder(Session).Add(
-            Standings(1, Driver("Anna", 1, "account-1"), Driver("Me", 7, Session.SimDriverId)) with
+            Standings(1, Driver("Anna", 1, "account-1"), Driver("Computer", 2), Driver("Me", 7, Session.SimDriverId)) with
             {
                 LocalSimDriverId = Session.SimDriverId,
             })!;
 
-        var body = MessagePackSerializer.ConvertToJson(MessagePackSerializer.Serialize(
-            TimingRecorder.ToRequest(Session.RecordingId, [timing]),
-            TelemetryMessagePackOptions.Default));
-
-        body.ShouldContain("Anna");
-        body.ShouldNotContain("account-1");
-        body.ShouldNotContain(Session.SimDriverId!);
+        TimingRecorder.ToRequest(Session.RecordingId, [timing]).Entries.Select(entry => (entry.DisplayName, entry.SimDriverId))
+            .ShouldBe([("Me", Session.SimDriverId), ("Anna", "account-1"), ("Computer", null)]);
     }
 
     /// <summary>A new field in the standings must be stored, or added to those that are left out.</summary>
@@ -215,7 +238,7 @@ public sealed class TimingRecorderTests
     {
         string[] leftOut =
         [
-            nameof(DriverStanding.SimDriverId), nameof(DriverStanding.SlotId),
+            nameof(DriverStanding.SlotId),
             // These are in the laps.
             nameof(DriverStanding.PreviousLapTime), nameof(DriverStanding.PreviousSectorTimes),
             nameof(DriverStanding.BestLapTime), nameof(DriverStanding.BestSectorTimes),

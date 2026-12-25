@@ -61,7 +61,7 @@ internal static class Recorded
 
     /// <summary>With laps that each took a second less than the one before.</summary>
     public static TimedCar Driver(int number, int laps = 3) => new(
-        new SessionEntry { EntryNumber = number, DisplayName = $"Driver {number}", CompletedLaps = laps },
+        new SessionEntry { EntryNumber = number, DisplayName = $"Driver {number}", SimDriverId = $"account-{number}", CompletedLaps = laps },
         RecordingIds: number == 1 ? [Guid.CreateVersion7()] : [],
         [.. Enumerable.Range(1, laps).Select(lap => Lap(number, lap, LapSeconds + 1 - lap))],
         []);
@@ -82,7 +82,7 @@ internal static class Recorded
         EntryNumber = entry,
         ClockAhead = TimeSpan.FromSeconds(clockAhead),
         StartedAtUtc = Start,
-        PlayerName = $"Driver {entry}",
+        DriverName = $"Driver {entry}",
         LapCount = 0,
         SampleCount = 0,
     };

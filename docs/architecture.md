@@ -296,9 +296,9 @@ So identity is the **sim's own stable driver id**, not the display name:
 
 - The **sim driver id** — a durable account id issued by the simulator. RaceRoom
   exposes one over shared memory; a rename does not change it.
-- The **display name** — a mutable label, tracking the most recently seen name.
-  The name used during a given session is kept on the recording itself, so
-  renaming loses nothing.
+- The **names** — each driver has a row in `driver_names` for every name they have had,
+  with when it was first and last seen. Every session shows the newest, also those from before
+  the change. That is the one from the latest session, not from the latest upload.
 
 A sim driver id used to be scoped by game, because ids are only unique within the simulator that
 issued them and a RaceRoom user id would otherwise collide with a future iRacing customer id. That
@@ -307,8 +307,13 @@ scope is gone: the database is one simulator now, so there is nothing in it to c
 simulators — moved to the identity registry, which is asserted by a person rather than derived from
 an id ([0002](decisions/0002-cross-sim-translator.md), built).
 
-Sims that expose no driver id fall back to name matching — worse, but the only option available for
-that source.
+Everybody in a race is stored this way, not only who sends data
+([0006](decisions/0006-everybody-has-an-id.md)). RaceRoom's id is in the database and in the live view. The read API
+gives out an id of its own.
+
+Not every car has an id: computer drivers and offline sessions don't. Those are known by their name in the
+session. When a recording without an id is read, it is shown as that of the only driver whom the same uploader has
+recorded with that name. That is a guess, so it isn't stored.
 
 ---
 
@@ -316,7 +321,7 @@ that source.
 
 ```
 Session     track, type, first or second of its type, start, fuel usage rate, tyre wear rate
-Recording   the session, the driver, player name, car, game version, uploader, start, end
+Recording   the session, its car there, game version, uploader, start, end
 ```
 
 A **session** is what everybody on the game server has in common. A **recording** is what one driver's
@@ -341,8 +346,8 @@ which encoding is canonical; normalizing belongs to a later pass that knows whic
 sim produced the value. When querying, note that `-1` sorts below `0`: use
 `> 0` to mean "the rate was on", not `>= 0`.
 
-**Player name** is the display name reported for this recording specifically. Since
-`Driver` tracks the latest name, this is what keeps the historical one.
+**The driver** follows from the car in the session. The car keeps the name it had then, because that is what two
+recordings of one session have in common when an id is missing.
 
 ---
 
@@ -380,8 +385,8 @@ shows, so a stored race can be shown again. An hour with 30 cars is 216,000 rows
 what only changes once a lap: the last and the best lap are found among the laps. When several drivers record,
 each moment is still stored once.
 
-The other drivers have not asked to be recorded, so the collector never sends their account ids. An
-entry has a number instead, which means nothing outside its session. A recording says which entry its driver is, and
+An entry has a number that means nothing outside its session, and the driver if their id is known. The driver can't be
+the key: computer drivers have none, and somebody who begins again from zero is there twice. A recording says which entry its driver is, and
 `recording_entries` which one is meant by each number that its collector uses.
 
 `GET /api/v1/sessions` lists the sessions, newest first, each with everybody who recorded it.

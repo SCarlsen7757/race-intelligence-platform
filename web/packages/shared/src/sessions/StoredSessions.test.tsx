@@ -50,7 +50,7 @@ const recording = (overrides: Overrides<StoredRecording> = {}) =>
     entryNumber: 0,
     startedAtUtc: '2026-08-24T12:00:00Z',
     carName: 'Test GT3 Car',
-    playerName: 'Ayrton',
+    driverName: 'Ayrton',
     driverMismatch: false,
     lapCount: 12,
     bestLapMs: 91_734,
@@ -91,7 +91,7 @@ describe('StoredSessions', () => {
   });
 
   it('has one row for everybody who was in it, with who was the fastest', async () => {
-    const bo = { playerName: 'Bo', entryNumber: 4, carName: 'Test GT4 Car' };
+    const bo = { driverName: 'Bo', entryNumber: 4, carName: 'Test GT4 Car' };
     await renderSessions(
       session(
         {},
@@ -188,15 +188,10 @@ describe('StoredSessions', () => {
     );
   });
 
-  it('shows the name used in the session, and the current one when it has none', async () => {
-    await renderSessions(
-      session({ recordingId: 'a', playerName: 'Ayrton', driverName: 'Renamed later' }),
-      session({ recordingId: 'b', playerName: undefined, driverName: 'Known driver' }),
-    );
+  it('says so when the name of a driver is not known', async () => {
+    await renderSessions(session({ driverName: undefined }));
 
-    expect(await screen.findByText('Ayrton')).toBeDefined();
-    expect(screen.queryByText('Renamed later')).toBeNull();
-    expect(screen.getByText('Known driver')).toBeDefined();
+    expect(await screen.findByText('Unknown driver')).toBeDefined();
   });
 
   it('survives a session whose track never resolved', async () => {
@@ -209,13 +204,13 @@ describe('StoredSessions', () => {
     await renderRoutes({
       '/api/v1/sessions': {
         body: {
-          sessions: [session({ recordingId: 'a', playerName: 'First' })],
+          sessions: [session({ recordingId: 'a', driverName: 'First' })],
           nextBefore: '2026-08-24T12:00:00Z',
           nextBeforeId: 'a',
         },
       },
       '/api/v1/sessions?before=2026-08-24T12%3A00%3A00Z&beforeId=a': {
-        body: { sessions: [session({ recordingId: 'b', playerName: 'Second' })] },
+        body: { sessions: [session({ recordingId: 'b', driverName: 'Second' })] },
       },
     });
 

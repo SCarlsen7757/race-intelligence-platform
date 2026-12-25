@@ -194,5 +194,6 @@ internal sealed class DriverView
     }
 
     // Not a number, so it can never be somebody's real account.
-    private static string AccountOf(RaceCar car, int server) => server == 1 ? $"simulated-{car.Slot + 1}" : $"simulated-{server}-{car.Slot + 1}";
+    // The game doesn't have one of everybody.
+    private static string? AccountOf(RaceCar car, int server) => car.Slot % 10 == 9 ? null : server == 1 ? $"simulated-{car.Slot + 1}" : $"simulated-{server}-{car.Slot + 1}";
 }

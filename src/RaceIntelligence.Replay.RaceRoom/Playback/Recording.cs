@@ -59,7 +59,7 @@ internal sealed class Recording
             SessionType = session.SessionType,
             StartedAtUtc = recording.StartedAtUtc,
             PlayerName = name,
-            // Account ids are not stored, so the entry says which row the telemetry belongs to.
+            // The entry says which row the telemetry belongs to. The driver can have two, after beginning again.
             SimSlotId = slot,
             Details = recording.Details,
         };

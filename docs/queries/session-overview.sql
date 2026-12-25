@@ -5,12 +5,10 @@ SELECT
     r.session_id,
     r.started_at,
     r.ended_at,
-    d.display_name                                      AS driver,
-    -- The sim's own stable driver id, scoped by game. This, not display_name, is what ties a
-    -- person's sessions together after they rename themselves.
+    coalesce(newest.name, e.display_name)               AS driver,
+    -- The sim's own id. This, and not a name, is what a person's sessions have in common.
     d.sim_driver_id,
-    -- The name reported for this recording specifically; d.display_name tracks the latest one.
-    r.player_name,
+    e.display_name                                      AS name_in_the_session,
     -- Session rules, as the sim's raw rate code: -1 = N/A, 0 = off, 1-4 = 1x-4x for RaceRoom.
     -- Independent of each other. Note -1 sorts below 0 — use "> 0" to mean "the rate was on".
     s.fuel_usage_rate,
@@ -33,7 +31,11 @@ SELECT
     sample_counts.latest_sample
 FROM recordings r
 JOIN sessions s ON s.id = r.session_id
-LEFT JOIN drivers d ON d.id = r.driver_id
+JOIN session_entries e ON e.session_id = r.session_id AND e.entry_number = r.entry_number
+LEFT JOIN drivers d ON d.id = e.driver_id
+LEFT JOIN LATERAL (
+    SELECT n.name FROM driver_names n WHERE n.driver_id = d.id ORDER BY n.last_seen_at DESC, n.first_seen_at DESC, n.name COLLATE "C" LIMIT 1
+) newest ON true
 LEFT JOIN track_layouts tl ON tl.id = s.track_layout_id
 LEFT JOIN tracks t ON t.id = tl.track_id
 LEFT JOIN cars c ON c.id = r.car_id

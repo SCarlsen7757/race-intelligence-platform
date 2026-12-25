@@ -190,7 +190,7 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
     const chosen = Number(key);
     const recorder = driversOf(session).find(({ entryNumber }) => entryNumber === chosen);
     if (recorder !== undefined) {
-      rememberDriver(recorder.name);
+      rememberDriver(recorder);
     }
     onSearch({ ...NO_LAPS, driver: chosen });
   };

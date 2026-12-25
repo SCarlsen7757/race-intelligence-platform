@@ -37,6 +37,20 @@ public sealed class FillCommandTests
         }
     }
 
+    /// <summary>What the pages have to cope with: somebody changes their name, and not everybody has an id.</summary>
+    [Fact]
+    public async Task Somebody_has_a_new_name_in_the_second_half_and_some_cars_have_no_id()
+    {
+        var server = await StoreAsync(Two with { Cars = "LMGT3=12" });
+
+        var names = server.Sessions.Values.OrderBy(session => session.Start)
+            .GroupBy(session => session.Driver, session => session.Entries[SessionEntry.Own].DisplayName)
+            .Select(driver => driver.Distinct().Count());
+        names.ShouldBe([1, 2], ignoreOrder: true);
+        server.Sessions.Values.ShouldAllBe(session => session.Entries.Values.Count(car => car.SimDriverId == null) == 1);
+        server.Sessions.Values.ShouldAllBe(session => session.Entries[SessionEntry.Own].SimDriverId == session.Driver);
+    }
+
     [Fact]
     public async Task Every_session_is_whole()
     {

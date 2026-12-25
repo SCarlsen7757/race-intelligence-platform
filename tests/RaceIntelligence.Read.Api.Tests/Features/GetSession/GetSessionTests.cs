@@ -1,4 +1,6 @@
 using System.Net;
+using System.Text.Json;
+using RaceIntelligence.Core.Storage;
 using System.Net.Http.Json;
 using RaceIntelligence.Read.Api.Shared;
 using RaceIntelligence.Read.Api.Tests.Support;
@@ -27,7 +29,34 @@ public sealed class GetSessionTests(ReadAppFixture fixture)
         var recording = session.Recordings.ShouldHaveSingleItem();
         recording.RecordingId.ShouldBe(id);
         recording.CarName.ShouldBe("Test GT3 Car");
-        recording.PlayerName.ShouldBe("Ayrton");
+        recording.DriverName.ShouldBe("Ayrton");
+    }
+
+    /// <summary>Everybody who can open the dashboard can read this.</summary>
+    [Fact]
+    public async Task drivers_are_told_apart_without_giving_away_the_id_of_their_account()
+    {
+        Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Aspire app unavailable");
+        var (seed, start) = (new Seed(fixture), DateTimeOffset.UtcNow);
+        var account = $"account-{Guid.NewGuid():N}";
+        var id = await seed.SessionAsync(playerName: "Anna", simDriverId: account + "-1");
+        await seed.TimingAsync(
+            id,
+            [
+                new() { EntryNumber = SessionEntry.Own, DisplayName = "Anna", SimDriverId = account + "-1", LastSeenAtUtc = start },
+                new() { EntryNumber = 1, DisplayName = "Bo", SimDriverId = account + "-2", LastSeenAtUtc = start },
+            ],
+            [new TimingSnapshot { SnapshotNumber = 0, CapturedAtUtc = start, Cars = [] }],
+            []);
+
+        var session = await fixture.ReadClient.GetStringAsync($"/api/v1/sessions/{id}");
+        var list = await fixture.ReadClient.GetStringAsync("/api/v1/sessions?limit=100");
+        var timing = await fixture.ReadClient.GetStringAsync($"/api/v1/sessions/{id}/timing");
+
+        (session + list + timing).ShouldNotContain(account);
+        var drivers = JsonElement.Parse(timing).EnumerateArray().Select(car => car.GetProperty("driverId").GetGuid()).ToList();
+        drivers.Distinct().Count().ShouldBe(2);
+        JsonElement.Parse(session).GetProperty("recordings")[0].GetProperty("driverId").GetGuid().ShouldBe(drivers[0]);
     }
 
     [Fact]

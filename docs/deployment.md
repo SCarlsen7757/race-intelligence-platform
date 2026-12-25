@@ -93,8 +93,9 @@ For each driver:
 2. Create a key and send it to them. It is shown once.
 3. If you like, link their RaceRoom account. Sessions driven with another account are then marked.
 
-Their sessions also store the name, car and timing of everyone else in the race, but not those people's
-RaceRoom accounts.
+Their sessions also store the name, RaceRoom id, car and timing of everyone else in the race, also of people who don't
+use this. The id is how somebody is recognised after they change their name. It is in the database and in the live view,
+but not on the pages of stored sessions. Tell the people you race with, if they would want to know.
 
 If you forget the password, this prints a new one:
 
@@ -147,6 +148,8 @@ error the old version can be started again. It takes seconds, because the teleme
 
 Sessions that are already stored stay apart, also when two of them were the same race. There is nothing in them to
 compare.
+
+A database from after that converts by itself when the new version starts. Make a backup first with the `pg_dump` line above.
 
 ### Turn on replays
 

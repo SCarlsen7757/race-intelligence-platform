@@ -31,8 +31,8 @@ public sealed record SessionResponse(
 /// <param name="EntryNumber">Which car in the timing of the session is the driver's.</param>
 /// <param name="StartedAtUtc">When it began, by the clock of the driver's computer.</param>
 /// <param name="EndedAtUtc">When it ended, or <see langword="null"/> if it never recorded an end.</param>
-/// <param name="DriverName">The driver's current display name, if the recording has a driver.</param>
-/// <param name="PlayerName">The name reported for this session specifically — what to show when the driver has since renamed themselves.</param>
+/// <param name="DriverId">The same in every session, whatever the driver is called. Null if it is not known who it is. It is ours, and not that of the simulator.</param>
+/// <param name="DriverName">The driver's newest name.</param>
 /// <param name="CarName">Car name, if the car resolved.</param>
 /// <param name="Details">What this simulator reports about a session that others may not, as the collector sent it.</param>
 /// <param name="DriverMismatch">Driven with a simulator account that is known not to be the uploader's.</param>
@@ -44,8 +44,8 @@ public sealed record RecordingResponse(
     int EntryNumber,
     DateTimeOffset StartedAtUtc,
     DateTimeOffset? EndedAtUtc,
+    Guid? DriverId,
     string? DriverName,
-    string? PlayerName,
     string? CarName,
     JsonElement? Details,
     bool DriverMismatch,
@@ -69,8 +69,8 @@ internal static class SessionMapping
                 recording.EntryNumber,
                 recording.StartedAtUtc,
                 recording.EndedAtUtc,
+                recording.DriverId,
                 recording.DriverName,
-                recording.PlayerName,
                 recording.CarName,
                 recording.Details,
                 recording.DriverMismatch,

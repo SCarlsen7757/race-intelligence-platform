@@ -16,7 +16,7 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224202212_AllowJoining";
+    public override string LastMigrationId => "20261225004749_DriverNames";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -85,6 +85,10 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("display_name");
 
+                b.Property<Guid?>("DriverId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("driver_id");
+
                 b.Property<float?>("EarlierBestLapTimeMs")
                     .HasColumnType("real")
                     .HasColumnName("earlier_best_lap_time_ms");
@@ -135,6 +139,8 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("started_again");
 
                 b.HasKey("SessionId", "EntryNumber");
+
+                b.HasIndex("DriverId");
 
                 b.ToTable("session_entries");
             });
@@ -358,25 +364,40 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
 
-                b.Property<string>("DisplayName")
-                    .IsRequired()
-                    .HasColumnType("text")
-                    .HasColumnName("display_name");
-
                 b.Property<string>("SimDriverId")
+                    .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("sim_driver_id");
 
                 b.HasKey("Id");
 
-                b.HasIndex("DisplayName")
-                    .IsUnique()
-                    .HasFilter("sim_driver_id IS NULL");
-
                 b.HasIndex("SimDriverId")
                     .IsUnique();
 
                 b.ToTable("drivers");
+            });
+
+        modelBuilder.Entity("RaceIntelligence.Persistence.Core.Entities.DriverName", b =>
+            {
+                b.Property<Guid>("DriverId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("driver_id");
+
+                b.Property<string>("Name")
+                    .HasColumnType("text")
+                    .HasColumnName("name");
+
+                b.Property<DateTimeOffset>("FirstSeenAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("first_seen_at");
+
+                b.Property<DateTimeOffset>("LastSeenAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_seen_at");
+
+                b.HasKey("DriverId", "Name");
+
+                b.ToTable("driver_names");
             });
 
         modelBuilder.Entity("RaceIntelligence.Persistence.Core.Entities.GameVersion", b =>
@@ -517,10 +538,6 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("jsonb")
                     .HasColumnName("details");
 
-                b.Property<Guid?>("DriverId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("driver_id");
-
                 b.Property<bool>("DriverMismatch")
                     .HasColumnType("boolean")
                     .HasColumnName("driver_mismatch");
@@ -540,10 +557,6 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                 b.Property<int?>("LastSnapshotNumber")
                     .HasColumnType("integer")
                     .HasColumnName("last_snapshot_number");
-
-                b.Property<string>("PlayerName")
-                    .HasColumnType("text")
-                    .HasColumnName("player_name");
 
                 b.Property<int>("SchemaVersion")
                     .HasColumnType("integer")
@@ -576,8 +589,6 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("CarId");
-
-                b.HasIndex("DriverId");
 
                 b.HasIndex("GameVersionId")
                     .HasDatabaseName("ix_recordings_game_version");
@@ -1477,6 +1488,11 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("RaceIntelligence.Core.Storage.SessionEntry", b =>
             {
+                b.HasOne("RaceIntelligence.Persistence.Core.Entities.Driver", null)
+                    .WithMany()
+                    .HasForeignKey("DriverId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 b.HasOne("RaceIntelligence.Persistence.Core.Entities.Session", null)
                     .WithMany()
                     .HasForeignKey("SessionId")
@@ -1525,6 +1541,15 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Manufacturer");
             });
 
+        modelBuilder.Entity("RaceIntelligence.Persistence.Core.Entities.DriverName", b =>
+            {
+                b.HasOne("RaceIntelligence.Persistence.Core.Entities.Driver", null)
+                    .WithMany()
+                    .HasForeignKey("DriverId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("RaceIntelligence.Persistence.Core.Entities.Lap", b =>
             {
                 b.HasOne("RaceIntelligence.Persistence.Core.Entities.Recording", "Recording")
@@ -1548,11 +1573,6 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("CarId")
                     .OnDelete(DeleteBehavior.Restrict);
 
-                b.HasOne("RaceIntelligence.Persistence.Core.Entities.Driver", "Driver")
-                    .WithMany("Recordings")
-                    .HasForeignKey("DriverId")
-                    .OnDelete(DeleteBehavior.Restrict);
-
                 b.HasOne("RaceIntelligence.Persistence.Core.Entities.GameVersion", "GameVersion")
                     .WithMany("Recordings")
                     .HasForeignKey("GameVersionId")
@@ -1572,8 +1592,6 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Car");
-
-                b.Navigation("Driver");
 
                 b.Navigation("GameVersion");
 
@@ -1647,11 +1665,6 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("RaceIntelligence.Persistence.Core.Entities.CarClass", b =>
             {
                 b.Navigation("Cars");
-            });
-
-        modelBuilder.Entity("RaceIntelligence.Persistence.Core.Entities.Driver", b =>
-            {
-                b.Navigation("Recordings");
             });
 
         modelBuilder.Entity("RaceIntelligence.Persistence.Core.Entities.GameVersion", b =>

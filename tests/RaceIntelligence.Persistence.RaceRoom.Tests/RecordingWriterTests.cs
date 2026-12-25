@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using RaceIntelligence.Core.Capabilities;
 using RaceIntelligence.Core.Sessions;
@@ -58,7 +59,8 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
     {
         Assert.SkipUnless(fixture.IsAvailable, fixture.SkipReason ?? "Postgres container unavailable.");
         var ct = TestContext.Current.CancellationToken;
-        var session = NewSession() with { Details = SampleFactory.NonTrivialDetails() };
+        // An account id and anything else that is not known here are left out, because everybody can read this.
+        var session = NewSession() with { Details = JsonElement.Parse("""{"tyreWearRate":4,"vehicle":{"userId":1234567,"slotId":5}}""") };
         await CreateAsync(session, ct);
         var endedAt = session.StartedAtUtc.AddMinutes(20);
 
@@ -69,7 +71,8 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
         await using var check = fixture.CreateContext();
         var stored = await Ef.SingleAsync(check.Recordings, r => r.Id == session.RecordingId, ct);
         stored.EndedAt.ShouldBe(endedAt);
-        stored.Details.ShouldNotBeNull().GetProperty("pushToPass").GetProperty("usesRemaining").GetInt32().ShouldBe(5);
+        stored.Details.ShouldNotBeNull().GetProperty("vehicle").GetProperty("slotId").GetInt32().ShouldBe(5);
+        stored.Details.Value.GetRawText().ShouldNotContain("1234567");
     }
 
     [Fact]
@@ -95,8 +98,8 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
             SessionId = session.RecordingId,
             EntryNumber = 0,
             StartedAtUtc = session.StartedAtUtc,
+            DriverId = found.DriverId.ShouldNotBeNull(),
             DriverName = session.PlayerName,
-            PlayerName = session.PlayerName,
             CarName = session.CarName,
             // JsonElement compares by identity, so its content is checked below.
             Details = found.Details,

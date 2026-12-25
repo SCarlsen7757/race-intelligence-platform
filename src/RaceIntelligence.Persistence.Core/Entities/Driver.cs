@@ -1,45 +1,37 @@
 namespace RaceIntelligence.Persistence.Core.Entities;
 
-/// <summary>A driver a session can be attributed to.</summary>
+/// <summary>Somebody who was in a session, whether they recorded it or not.</summary>
 /// <remarks>
-/// Identity is <see cref="SimDriverId"/> whenever the simulator supplies one — the same "sim's own
-/// id" convention <see cref="Car"/> uses. There is no game in it, because each simulator has a
-/// database of its own. Recognising one human across simulators is a different question with a
-/// different answer — the identity registry, ADR 0002 — and deliberately not this row.
-/// <see cref="DisplayName"/> is <i>not</i> an identity; it is a mutable label tracking the
-/// most recently observed name for this driver, rewritten when the person renames themselves. The
-/// name actually reported at the time of a given session is preserved on
-/// <see cref="Session.PlayerName"/> instead.
+/// Known by the simulator's own id, because a name can change and two people can have the same one. A car of which the
+/// simulator gives no id has no driver, only a name (<see cref="RaceIntelligence.Core.Storage.SessionEntry"/>).
 /// <para>
-/// Sims that expose no driver id at all fall back to name-based resolution: rows with a null
-/// <see cref="SimDriverId"/> are unique on <see cref="DisplayName"/>. Such a driver cannot survive
-/// a rename — there is nothing stable
-/// to tie the old and new names together — and two real people sharing one name in that sim would
-/// collapse into a single row. See <c>Repositories/DriverRepository.cs</c> for both paths.
+/// Each simulator has a database of its own, so the same person in another one is another row there. Who they are
+/// across simulators is said by a person, in the identity registry (ADR 0002).
 /// </para>
 /// </remarks>
 public sealed class Driver
 {
-    /// <summary>Primary key. Generated in application code via <see cref="Guid.CreateVersion7"/>, never by the database.</summary>
+    /// <summary>Our own id, which is the one that leaves the database.</summary>
     public Guid Id { get; set; }
 
-    /// <summary>
-    /// The simulator's own stable identifier for this driver (e.g. a RaceRoom account id), if the
-    /// sim exposes one. Unique within its game. <see langword="null"/> for sims that report only a
-    /// name, in which case <see cref="DisplayName"/> carries identity within the game instead.
-    /// </summary>
-    public string? SimDriverId { get; set; }
+    /// <summary>The simulator's id, such as that of a RaceRoom account.</summary>
+    public required string SimDriverId { get; set; }
 
-    /// <summary>
-    /// The driver's most recently observed display/player name. A mutable label, not an identity —
-    /// it is updated in place when a driver resolved by <see cref="SimDriverId"/> is seen under a
-    /// new name.
-    /// </summary>
-    public required string DisplayName { get; set; }
-
-    /// <summary>UTC time this driver row was first created.</summary>
     public DateTimeOffset CreatedAt { get; set; }
+}
 
-    /// <summary>Recordings attributed to this driver.</summary>
-    public ICollection<Recording> Recordings { get; set; } = new List<Recording>();
+/// <summary>A name that a driver has had. The one that was seen last is the one to show.</summary>
+public sealed class DriverName
+{
+    public Guid DriverId { get; set; }
+
+    public required string Name { get; set; }
+
+    /// <summary>
+    /// When the driver came into the first session with this name. Sessions can be uploaded much later and in another order.
+    /// </summary>
+    public DateTimeOffset FirstSeenAt { get; set; }
+
+    /// <summary>The same for the last session.</summary>
+    public DateTimeOffset LastSeenAt { get; set; }
 }

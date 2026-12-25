@@ -64,7 +64,7 @@ const serve = (timing: { body: unknown; status?: number }, sessionType = 2, samp
             recordingId: ID,
             entryNumber: 2,
             startedAtUtc: '2026-08-24T18:15:00Z',
-            playerName: 'Ben Blue',
+            driverName: 'Ben Blue',
             driverMismatch: false,
             lapCount: 2,
             sampleCount: sampled.length,

@@ -10,7 +10,7 @@ namespace RaceIntelligence.Persistence.Core.Entities;
 /// </summary>
 /// <remarks>
 /// The persisted form of what is the collector's own in <see cref="RaceIntelligence.Core.Sessions.SessionInfo"/>.
-/// Every reference (driver, car, game version) is a foreign key rather than a name, resolved once via
+/// Every reference (car, game version) is a foreign key rather than a name, resolved once via
 /// the <c>Repositories/</c> resolve-or-create helpers when the recording is first persisted.
 /// </remarks>
 public sealed class Recording
@@ -26,7 +26,7 @@ public sealed class Recording
 
     public Session? Session { get; set; }
 
-    /// <summary>The car that its telemetry comes from, as <see cref="RaceIntelligence.Core.Storage.SessionEntry.EntryNumber"/>.</summary>
+    /// <summary>The car that its telemetry comes from, which also says who drove, as <see cref="RaceIntelligence.Core.Storage.SessionEntry.EntryNumber"/>.</summary>
     public int EntryNumber { get; set; }
 
     /// <summary>
@@ -42,19 +42,6 @@ public sealed class Recording
     public Guid GameVersionId { get; set; }
 
     public GameVersion? GameVersion { get; set; }
-
-    /// <summary>The driver, if known.</summary>
-    public Guid? DriverId { get; set; }
-
-    public Driver? Driver { get; set; }
-
-    /// <summary>
-    /// The player/driver name as reported for <i>this</i> recording, if known. Kept alongside
-    /// <see cref="DriverId"/> because <see cref="Entities.Driver.DisplayName"/> tracks the driver's
-    /// latest name and is rewritten on rename — this is what preserves the name actually in use at
-    /// the time the session ran.
-    /// </summary>
-    public string? PlayerName { get; set; }
 
     /// <summary>
     /// The person whose collector key made this recording, and the only one who may add to it.

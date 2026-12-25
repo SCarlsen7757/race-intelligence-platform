@@ -220,28 +220,20 @@ public class R3ETelemetryMapperSessionIdentityTests
         Details(session).FuelUsageRate.ShouldBe(fuelUsageRate);
     }
 
+    /// <summary>Everybody who can open the session can read the details.</summary>
     [Fact]
-    public void Details_Vehicle_CarriesUserIdAndSlotId()
+    public void Details_CarryTheSlotButNotTheAccount()
     {
         var session = MapSessionInfo(b => b.Configure((ref R3ESharedRaw raw) =>
         {
             raw.VehicleInfo.UserId = 1234567;
+            raw.Player.UserId = 1234567;
             raw.VehicleInfo.SlotId = 17;
         }));
 
-        var vehicle = Details(session).Vehicle.ShouldNotBeNull();
-        vehicle.UserId.ShouldBe(1234567);
-        vehicle.SlotId.ShouldBe(17);
-    }
-
-    [Fact]
-    public void Details_Vehicle_CarriesRawNonPositiveUserId_EvenWhenSimDriverIdIsNull()
-    {
-        // The typed field is a projection; the raw block is permanent and keeps the -1 verbatim.
-        var session = MapSessionInfoWithUserIds(vehicleUserId: -1, playerUserId: -1);
-
-        session.SimDriverId.ShouldBeNull();
-        Details(session).Vehicle.ShouldNotBeNull().UserId.ShouldBe(-1);
+        Details(session).Vehicle.ShouldNotBeNull().SlotId.ShouldBe(17);
+        session.SimDriverId.ShouldBe("1234567");
+        session.Details.ShouldNotBeNull().GetRawText().ShouldNotContain("1234567");
     }
 
     private static RaceRoomSessionDetails Details(SessionInfo session) =>

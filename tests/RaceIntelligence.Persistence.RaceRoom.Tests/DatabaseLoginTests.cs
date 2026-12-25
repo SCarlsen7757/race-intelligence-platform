@@ -4,6 +4,7 @@ using Npgsql;
 using RaceIntelligence.Containers.TestSupport;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Persistence.RaceRoom.Bulk;
+using RaceIntelligence.Persistence.Core.Repositories;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
 using RaceIntelligence.Persistence.RaceRoom.Tests.Support;
 using Shouldly;
@@ -58,13 +59,18 @@ public sealed class DatabaseLoginTests : IAsyncLifetime
         // Everything an ingest API does, telemetry through a temporary table included.
         await using var writer = Context("writer");
         var recordingId = await SampleFactory.CreateRecordingAsync(writer);
+        for (var twice = 0; twice < 2; twice++)
+        {
+            (await new DriverRepository(writer).PutAsync([new SeenDriver("1", "Dan", DateTimeOffset.UtcNow)])).Count.ShouldBe(1);
+        }
+
         await using var source = NpgsqlDataSource.Create(ConnectionString("writer"));
         var telemetry = new NpgsqlTelemetryWriter(source);
         var written = await telemetry.WriteAsync(recordingId, SampleFactory.TelemetryBatch(recordingId, 5), CancellationToken.None);
         written.Inserted.ShouldBe(5);
         (await new RaceRoomRecordingWriter(writer).UpdateAsync(recordingId, new RecordingUpdate(DateTimeOffset.UtcNow), CancellationToken.None))
             .ShouldBeTrue();
-        foreach (var table in new[] { "recordings", "recording_entries", "telemetry_samples", "timing_cars", "drivers", "tracks" })
+        foreach (var table in new[] { "recordings", "recording_entries", "telemetry_samples", "timing_cars", "drivers", "driver_names", "tracks" })
         {
             await ShouldBeRefusedAsync("writer", $"DELETE FROM {table}");
         }
@@ -81,7 +87,7 @@ public sealed class DatabaseLoginTests : IAsyncLifetime
 
         await using var reader = Context("reader");
         (await SampleFactory.ReadRecordingAsync(reader, recordingId)).SampleCount.ShouldBe(5);
-        await ShouldBeRefusedAsync("reader", "UPDATE recordings SET player_name = 'Someone else'");
+        await ShouldBeRefusedAsync("reader", "UPDATE driver_names SET name = 'Someone else'");
         await ShouldBeRefusedAsync("reader", "CREATE TABLE notes (id int)");
         await ShouldBeRefusedAsync("reader", "CREATE TEMPORARY TABLE notes (id int)");
     }

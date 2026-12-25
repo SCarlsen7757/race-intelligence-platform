@@ -20,6 +20,8 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
     /// <summary>Two visits of one car that begin closer together than this are the same, seen by two.</summary>
     private static readonly TimeSpan SameVisit = TimeSpan.FromSeconds(5);
 
+    private readonly DriverRepository _drivers = new(db);
+
     /// <inheritdoc />
     /// <remarks>Everything is stored, or nothing is.</remarks>
     public async Task<int> WriteAsync(Guid recordingId, TimingBatch batch, CancellationToken ct = default)
@@ -74,12 +76,13 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
             .ToDictionaryAsync(entry => entry.RecordedNumber, entry => entry.EntryNumber, ct)
             .ConfigureAwait(false);
         var stored = await StoredEntriesAsync(recording.SessionId, ct).ConfigureAwait(false);
+        entries = await WithDriversAsync(recording, entries, numbers, stored, ct).ConfigureAwait(false);
         var unknown = entries.Where(entry => !numbers.ContainsKey(entry.EntryNumber)).ToList();
         if (unknown.Count > 0)
         {
             // Of the only one who records, a new number is always a new car.
             var shared = await db.Recordings.AnyAsync(other => other.SessionId == recording.SessionId && other.Id != recording.Id, ct).ConfigureAwait(false);
-            var cars = shared ? await ListCarsAsync(recording.SessionId, ct).ConfigureAwait(false) : [];
+            var cars = shared ? await CarsAsync(recording.SessionId, ct).ConfigureAwait(false) : [];
             foreach (var entry in unknown)
             {
                 var car = new TimedCar(entry, [], [.. laps.Where(lap => lap.EntryNumber == entry.EntryNumber)], []);
@@ -100,6 +103,25 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
         }
 
         return numbers;
+    }
+
+    /// <summary>Says who drives each car, where that is not stored yet, and notes the names that are new.</summary>
+    private async Task<IReadOnlyList<SessionEntry>> WithDriversAsync(
+        Recording recording, IReadOnlyList<SessionEntry> entries, Dictionary<int, int> numbers, Dictionary<int, SessionEntry> stored, CancellationToken ct)
+    {
+        var drivers = await _drivers.PutAsync(
+            [
+                .. entries
+                    .Where(entry => !string.IsNullOrWhiteSpace(entry.SimDriverId)
+                        && !(numbers.TryGetValue(entry.EntryNumber, out var number) && stored[number].DriverId is not null
+                            && stored[number].DisplayName == entry.DisplayName))
+                    .Select(entry => new SeenDriver(entry.SimDriverId!, entry.DisplayName, entry.LastSeenAtUtc ?? recording.StartedAt)),
+            ],
+            ct).ConfigureAwait(false);
+        return [.. entries.Select(entry => entry with
+        {
+            DriverId = entry.SimDriverId is { } id && drivers.TryGetValue(id, out var driverId) ? driverId : null,
+        })];
     }
 
     private Task<Dictionary<int, SessionEntry>> StoredEntriesAsync(Guid sessionId, CancellationToken ct) =>
@@ -279,10 +301,10 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
             return false;
         }
 
-        var cars = await ListCarsAsync(sessionId, ct).ConfigureAwait(false);
+        var cars = await CarsAsync(sessionId, ct).ConfigureAwait(false);
         foreach (var other in candidates)
         {
-            var others = await ListCarsAsync(other, ct).ConfigureAwait(false);
+            var others = await CarsAsync(other, ct).ConfigureAwait(false);
             if (SessionJoin.ClockDifference(others, cars) is not { } ahead)
             {
                 continue;
@@ -305,7 +327,7 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
     private async Task JoinAsync(Guid into, Guid from, TimeSpan ahead, CancellationToken ct)
     {
         db.ChangeTracker.Clear();
-        var cars = (await ListCarsAsync(into, ct).ConfigureAwait(false)).ToList();
+        var cars = (await CarsAsync(into, ct).ConfigureAwait(false)).ToList();
         var stored = await StoredEntriesAsync(into, ct).ConfigureAwait(false);
         var laps = await db.Laps.AsTracking().Where(lap => lap.SessionId == from).ToListAsync(ct).ConfigureAwait(false);
         var recorded = (await db.Laps.Where(lap => lap.SessionId == into && lap.RecordingId != null)
@@ -380,6 +402,27 @@ public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITi
     }
 
     public async Task<IReadOnlyList<TimedCar>> ListCarsAsync(Guid sessionId, CancellationToken ct = default)
+    {
+        // One moment for all of it. A driver can become known in between.
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct).ConfigureAwait(false);
+        var cars = await CarsAsync(sessionId, ct).ConfigureAwait(false);
+        if (cars.Any(car => car.RecordingIds.Count > 0 && car.Entry.DriverId is null))
+        {
+            var offline = await _drivers.FindOfflineAsync([sessionId], ct).ConfigureAwait(false);
+            cars = [.. cars.Select(car => offline.TryGetValue((sessionId, car.Entry.EntryNumber), out var driverId) ? car with { Entry = car.Entry with { DriverId = driverId } } : car)];
+        }
+
+        var names = await _drivers.NamesOfAsync([.. cars.Select(car => car.Entry.DriverId).OfType<Guid>().Distinct()], ct).ConfigureAwait(false);
+        return
+        [
+            .. cars.Select(car => car.Entry.DriverId is { } driverId && names.TryGetValue(driverId, out var name)
+                ? car with { Entry = car.Entry with { DisplayName = name } }
+                : car),
+        ];
+    }
+
+    /// <summary>With the names that everybody had then. Two recordings of one session have the same, whatever came later.</summary>
+    private async Task<IReadOnlyList<TimedCar>> CarsAsync(Guid sessionId, CancellationToken ct)
     {
         var entries = await Of<SessionEntry>(sessionId)
             .Where(entry => entry.LastSeenAtUtc != null)
