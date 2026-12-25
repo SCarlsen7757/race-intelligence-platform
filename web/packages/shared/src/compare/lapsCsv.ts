@@ -13,9 +13,11 @@ export interface CsvContent {
 }
 
 export interface CsvLap {
-  /** These two tell laps with the same number apart. */
+  /** Laps with the same number are told apart by the session and the driver. */
   readonly sessionStart: string;
   readonly driver: string;
+  /** Names change, and two drivers can have the same one. */
+  readonly driverId: string;
   readonly samples: StoredLapSamples;
 }
 
@@ -79,7 +81,7 @@ export function lapsCsv(
   { columns, readers }: CsvContent,
   laps: readonly CsvLap[],
 ): string {
-  const read = laps.map(({ sessionStart, driver, samples }) => {
+  const read = laps.map(({ samples, ...of }) => {
     const readings = readers.map((reader) => reader.read(samples.channels, samples.sampleCount));
     const found = columns.map(({ key }) => {
       const reading = readings.find(({ lines, steps }) => key in lines || key in steps);
@@ -89,12 +91,13 @@ export function lapsCsv(
       };
     });
 
-    return { sessionStart, driver, samples, found, reading: readings[0]! };
+    return { ...of, samples, found, reading: readings[0]! };
   });
 
   const head = [
     'Session',
     'Driver',
+    'Driver ID',
     'Lap',
     'Time (s)',
     `Place (${placeUnit(track)})`,
@@ -105,7 +108,7 @@ export function lapsCsv(
     }),
   ];
 
-  const lines = read.flatMap(({ sessionStart, driver, samples, found, reading }) => {
+  const lines = read.flatMap(({ sessionStart, driver, driverId, samples, found, reading }) => {
     const { fraction, time: positionTime, recorded: { time = positionTime } = {} } = reading;
     const isInside = insideOf({ fraction }, null);
     const every = Array.from({ length: samples.sampleCount }, (_, at) => at);
@@ -127,6 +130,7 @@ export function lapsCsv(
       [
         sessionStart,
         name,
+        driverId,
         samples.lapNumber,
         written(time[at]! - start),
         written(placeValue(track, fraction[at]! * track.end)),

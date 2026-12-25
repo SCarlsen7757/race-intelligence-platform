@@ -49,6 +49,7 @@ export function ExportButton({
           return found.map((samples) => ({
             sessionStart: of.session.startedAtUtc,
             driver: of.driver?.displayName ?? '',
+            driverId: of.driver?.driverId ?? '',
             samples,
           }));
         }),

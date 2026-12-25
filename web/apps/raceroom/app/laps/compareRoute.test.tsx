@@ -608,7 +608,12 @@ describe('exporting laps', () => {
     const files = catchFiles();
     serve({
       [HERE]: SESSION,
-      [THERE]: { ...SESSION, driverName: 'Nelson', startedAtUtc: '2026-08-23T18:15:00Z' },
+      [THERE]: {
+        ...SESSION,
+        driverId: 'nelson',
+        driverName: 'Nelson',
+        startedAtUtc: '2026-08-23T18:15:00Z',
+      },
     });
     await renderApp(`/sessions/${HERE}?lap=3&ref=2&refSession=${THERE}`);
     await marked();
@@ -618,6 +623,7 @@ describe('exporting laps', () => {
     const lines = await read(files['suzuka-grand-prix-lap-3-lap-2.csv']!);
     expect(lines[0]!.slice(1)).toEqual([
       'Driver',
+      'Driver ID',
       'Lap',
       'Time (s)',
       'Place (m)',
@@ -628,16 +634,16 @@ describe('exporting laps', () => {
       'Gear',
     ]);
     // When the session began, and not this driver's recording of it.
-    expect(lines[1]!.slice(0, 4)).toEqual(['2026-08-24T18:15:00Z', 'Ayrton', '3', '0']);
-    expect(lines[1]!.slice(5)).toEqual(['180', '0', '100', '0', '4']);
+    expect(lines[1]!.slice(0, 5)).toEqual(['2026-08-24T18:15:00Z', 'Ayrton', 'ayrton', '3', '0']);
+    expect(lines[1]!.slice(6)).toEqual(['180', '0', '100', '0', '4']);
     // The clock of the samples, and not the slower one of the positions.
-    expect(lines.slice(1, 4).map((line) => line[3])).toEqual(['0', '0.02', '0.04']);
-    expect([...new Set(lines.slice(1, -1).map((line) => line.slice(0, 3).join(' ')))]).toEqual([
-      '2026-08-24T18:15:00Z Ayrton 3',
-      '2026-08-23T18:15:00Z Nelson 2',
+    expect(lines.slice(1, 4).map((line) => line[4])).toEqual(['0', '0.02', '0.04']);
+    expect([...new Set(lines.slice(1, -1).map((line) => line.slice(0, 4).join(' ')))]).toEqual([
+      '2026-08-24T18:15:00Z Ayrton ayrton 3',
+      '2026-08-23T18:15:00Z Nelson nelson 2',
     ]);
     // 50 samples a second.
-    expect(lines.filter((line) => line[2] === '2')).toHaveLength(2000);
+    expect(lines.filter((line) => line[3] === '2')).toHaveLength(2000);
   });
 
   it('has the charts of the tab, and nothing about what is limited or marked', async () => {
@@ -650,7 +656,7 @@ describe('exporting laps', () => {
     const [head, ...lines] = await read(Object.values(files)[0]!);
     expect(head).toContain('Engine speed (rpm)');
     expect(head).toContain('Damper FL (mm/s)');
-    expect(lines.filter((line) => line[2] === '1')).toHaveLength(2050);
+    expect(lines.filter((line) => line[3] === '1')).toHaveLength(2050);
     expect(lines[0]![head!.indexOf('Engine speed (rpm)')]).toBe('6000');
   });
 
