@@ -138,7 +138,7 @@ public sealed class LiveViewer
     /// </remarks>
     /// <param name="driverKey">Whom to follow.</param>
     /// <param name="latest">Reads what was last sent of them. Called when newer frames can already be offered, so that none is missed.</param>
-    public void Focus(string driverKey, Func<IReadOnlyList<CarFrameMessage>> latest)
+    public void Focus(string driverKey, Func<CarFrameMessage?> latest)
     {
         ArgumentNullException.ThrowIfNull(driverKey);
         ArgumentNullException.ThrowIfNull(latest);
@@ -151,7 +151,7 @@ public sealed class LiveViewer
                 return;
             }
 
-            foreach (var frame in latest())
+            if (latest() is { } frame)
             {
                 OfferCar(frame);
             }
@@ -174,7 +174,7 @@ public sealed class LiveViewer
     }
 
     /// <summary>Drops every focus subscription.</summary>
-    public void UnfocusAll()
+    private void UnfocusAll()
     {
         lock (_switching)
         {
@@ -204,7 +204,7 @@ public sealed class LiveViewer
     }
 
     /// <summary>Drops every lap-history subscription.</summary>
-    public void UnsubscribeAllLapHistory()
+    private void UnsubscribeAllLapHistory()
     {
         lock (_switching)
         {

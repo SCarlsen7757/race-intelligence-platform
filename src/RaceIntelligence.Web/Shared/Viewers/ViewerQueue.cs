@@ -78,12 +78,9 @@ public sealed class ViewerQueue
     private readonly ConcurrentDictionary<string, CarFrameMessage> _fast = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// The newest medium frame per driver. Its own slot, so a fast frame never replaces one that
+    /// The newest slow frame per driver. Its own slot, so a fast frame never replaces one that
     /// will not be repeated for a second.
     /// </summary>
-    private readonly ConcurrentDictionary<string, CarFrameMessage> _medium = new(StringComparer.Ordinal);
-
-    /// <summary>The newest slow frame per driver, for the same reason.</summary>
     private readonly ConcurrentDictionary<string, CarFrameMessage> _slow = new(StringComparer.Ordinal);
 
     private RoomListMessage? _latestRoomList;
@@ -173,10 +170,6 @@ public sealed class ViewerQueue
 
                 break;
 
-            case LiveRate.Medium:
-                _medium[message.DriverKey] = message;
-                break;
-
             default:
                 _slow[message.DriverKey] = message;
                 break;
@@ -245,7 +238,6 @@ public sealed class ViewerQueue
         ArgumentNullException.ThrowIfNull(driverKey);
 
         _fast.TryRemove(driverKey, out _);
-        _medium.TryRemove(driverKey, out _);
         _slow.TryRemove(driverKey, out _);
     }
 
@@ -253,7 +245,6 @@ public sealed class ViewerQueue
     public void ClearFocus()
     {
         _fast.Clear();
-        _medium.Clear();
         _slow.Clear();
     }
 
@@ -264,7 +255,7 @@ public sealed class ViewerQueue
     /// importance: a skipped fast frame is replaced within milliseconds and a lap history not until
     /// the next lap, so preferring the fastest stream would let a slow viewer starve all the others.
     /// <para>
-    /// Medium and slow frames break that rule and go last, as they do in the collector's outbox. The
+    /// Slow frames break that rule and go last, as they do in the collector's outbox. The
     /// fast stream is worth having for its continuity, and a value sent once a second is still good a
     /// moment later.
     /// </para>
@@ -321,7 +312,7 @@ public sealed class ViewerQueue
             }
         }
 
-        return TakeNextFast() ?? TakeAny(_medium) ?? TakeAny(_slow);
+        return TakeNextFast() ?? TakeAny(_slow);
     }
 
     /// <summary>

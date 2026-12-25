@@ -31,16 +31,13 @@ public sealed class LiveObserver<TSample>(
     : ISessionObserver, ISampleObserver<TSample>, IStandingsObserver
     where TSample : class, ITelemetrySample
 {
-    /// <summary>When the medium frame last went out.</summary>
+    /// <summary>When the slow frame last went out.</summary>
     /// <remarks>
     /// Measured by elapsed time, not every Nth sample: a machine under load reports fewer frames a
     /// second, so a fixed count would silently stretch the interval whenever the game got busy.
     /// Starts at <see cref="DateTimeOffset.MinValue"/> so the first sample of a session publishes
     /// immediately.
     /// </remarks>
-    private DateTimeOffset _lastMediumAtUtc = DateTimeOffset.MinValue;
-
-    /// <summary>When the slow frame last went out. Measured the same way as <see cref="_lastMediumAtUtc"/>.</summary>
     private DateTimeOffset _lastSlowAtUtc = DateTimeOffset.MinValue;
 
     /// <inheritdoc />
@@ -50,7 +47,6 @@ public sealed class LiveObserver<TSample>(
     public void OnSessionStarted(SessionInfo session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        _lastMediumAtUtc = DateTimeOffset.MinValue;
         _lastSlowAtUtc = DateTimeOffset.MinValue;
         projection.Reset();
 
@@ -86,12 +82,6 @@ public sealed class LiveObserver<TSample>(
         Publish(sample, LiveRate.Fast);
 
         var now = timeProvider.GetUtcNow();
-        if (now - _lastMediumAtUtc >= options.Value.MediumInterval)
-        {
-            _lastMediumAtUtc = now;
-            Publish(sample, LiveRate.Medium);
-        }
-
         if (now - _lastSlowAtUtc >= options.Value.SlowInterval)
         {
             _lastSlowAtUtc = now;

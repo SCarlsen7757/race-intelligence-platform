@@ -79,9 +79,9 @@ happens.
                                                    +----------------------+
 ```
 
-The collector publishes the car at three rates, and the simulator decides what goes in each. The tower
+The collector publishes the car at two rates, and the simulator decides what goes in each. The tower
 runs at a tenth of the fastest rate because positions and gaps do not change between two 60 Hz frames.
-Slow values, such as damage and flags for RaceRoom, move on the scale of a race. In both the collector's outbox and each viewer's queue, the slow
+Slow values, such as tyres, damage and flags for RaceRoom, move on the scale of a race. In both the collector's outbox and each viewer's queue, the slow
 frame sits at the *bottom* of the priority ladder: a once-a-second message must never interrupt the
 traces a race engineer is reading.
 
@@ -720,7 +720,7 @@ work can start before multi-simulator support is finished, and probably will.
   per-lap rows *(built)*
 - Tabs of charts that the engineer arranges, out of a catalogue of ready-made ones *(built; sharing
   them as a file is not)*
-- Three rate classes on the wire — fast, medium and slow — in one car frame whose payload belongs to
+- Two rate classes on the wire, fast and slow, in one car frame whose payload belongs to
   the simulator, so the hub never needs to know what a car reports *(built)*
 - Several collectors in one session in one view *(built)*
 - Comparing the telemetry of several cars at once: the charts are about the selected driver today. The

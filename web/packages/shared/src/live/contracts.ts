@@ -52,24 +52,13 @@ export interface TowerRow {
   /** Whether the game drives the car. */
   isComputer: boolean;
   carNumber?: number | null;
-  simCarId?: string | null;
   simCarClassId?: string | null;
   position?: number | null;
   positionInClass?: number | null;
   completedLaps?: number | null;
   trackPositionFraction?: number | null;
-  sector?: number | null;
-  currentLapMs?: number | null;
   previousLapMs?: number | null;
   bestLapMs?: number | null;
-  /**
-   * Whether the lap **in progress** is still valid — the one timed by `currentLapMs`.
-   *
-   * It says nothing about `previousLapMs`. Reading it against the completed lap strikes a clean lap
-   * through the moment the driver goes off on the next one, and leaves the lap that was actually
-   * binned looking legitimate.
-   */
-  currentLapValid?: boolean | null;
   /**
    * Whether the most recently **completed** lap was valid — the one timed by `previousLapMs`.
    *
@@ -82,17 +71,7 @@ export interface TowerRow {
   previousSectorMs: (number | null)[];
   bestSectorMs: (number | null)[];
   gapToCarAheadMs?: number | null;
-  gapToCarBehindMs?: number | null;
   inPitLane?: boolean | null;
-  /**
-   * `PitLaneState`: -1 unavailable, 0 on track, 1 stop requested, 2 entering, 3 stopped in the box,
-   * 4 exiting, 5 in the pit lane at an unknown stage.
-   *
-   * 5 is a weaker claim than 2, not a synonym: the simulator reports the graded ladder only for the
-   * car being driven locally, and a publisher that could not work out which rung a rival is on says
-   * so rather than picking one.
-   */
-  pitLaneState: number;
   /** `PitStopStatus`: -1 unavailable, 0 two tyres unserved, 1 four unserved, 2 served. */
   pitStopStatus: number;
   pitStopCount?: number | null;
@@ -212,7 +191,7 @@ export interface RaceLengthState {
 }
 
 /** How often a car frame of this kind is sent. */
-export type LiveRate = 'Fast' | 'Medium' | 'Slow';
+export type LiveRate = 'Fast' | 'Slow';
 
 /**
  * One followed driver's telemetry, exactly as their simulator's collector wrote it.
@@ -306,15 +285,14 @@ export interface WatchRoomCommand {
 }
 
 /**
- * Adds a driver to the set whose full-rate channels this viewer receives, or drops **all** of them
- * with `driverKey: null`.
+ * Adds a driver to the set whose full-rate channels this viewer receives.
  *
  * Additive and uncapped, following the same pattern `subscribeLapHistory` does — a race engineer
  * comparing several cars at once needs all of them on screen, not just two.
  */
 export interface FocusDriverCommand {
   type: 'focusDriver';
-  driverKey: string | null;
+  driverKey: string;
 }
 
 /** Drops one driver's full-rate stream, leaving every other focus untouched. */
@@ -324,16 +302,12 @@ export interface UnfocusDriverCommand {
 }
 
 /**
- * Asks for one driver's lap history, or drops **all** of them with `driverKey: null`.
- *
- * Several drivers can be subscribed at once — the hub conflates per driver — because a race
- * engineer comparing stints has more than one row open. That is also why `null` means "drop them
- * all" rather than "drop the one": with a set rather than a single slot, dropping one has to name
- * it, which is what `unsubscribeLapHistory` is for.
+ * Asks for one driver's lap history. Several can be subscribed at once, because a race engineer
+ * comparing stints has more than one row open.
  */
 export interface SubscribeLapHistoryCommand {
   type: 'subscribeLapHistory';
-  driverKey: string | null;
+  driverKey: string;
 }
 
 /** Drops one driver's lap history, leaving every other subscription untouched. */

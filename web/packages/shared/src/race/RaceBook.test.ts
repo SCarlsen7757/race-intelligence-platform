@@ -14,7 +14,6 @@ const row = (driverKey: string, more: Partial<TowerRow> = {}): TowerRow => ({
   currentSectorMs: [],
   previousSectorMs: [],
   bestSectorMs: [],
-  pitLaneState: 0,
   pitStopStatus: -1,
   finishStatus: 0,
   tier: 'Observed',

@@ -94,7 +94,7 @@ public sealed class LiveOutbox : ILiveOutbox
 
     /// <summary>Data frames superseded before they could be sent — how far behind the socket is running.</summary>
     /// <remarks>
-    /// Medium and slow car frames are not counted. They go out about once a second, so losing one
+    /// Slow car frames are not counted. They go out about once a second, so losing one
     /// says nothing the other two counters have not already said.
     /// </remarks>
     public (long Standings, long Fast) DroppedFrames =>
@@ -219,7 +219,7 @@ public sealed class LiveOutbox : ILiveOutbox
     /// far less often: a backed-up socket that preferred the fast frames would starve the timing
     /// tower, while a skipped fast frame is replaced within milliseconds.
     /// <para>
-    /// Medium and slow frames go last for a different reason. The fast stream is worth having for its
+    /// Slow frames go last for a different reason. The fast stream is worth having for its
     /// continuity, and a value sent once a second is still good a moment later.
     /// </para>
     /// </remarks>

@@ -198,7 +198,7 @@ public enum RaceLengthUnitView
 /// <remarks>
 /// <see cref="Status"/> and <see cref="Unit"/> cross this boundary as <b>strings</b> where the
 /// publishing wire carries ints, following <see cref="LiveDataTier"/> rather than
-/// <c>TowerRow.PitLaneState</c>. Two reasons: this message is low-rate, so the extra bytes buy
+/// <see cref="TowerRow.PitStopStatus"/>. Two reasons: this message is low-rate, so the extra bytes buy
 /// nothing back, and a browser matching on <c>"open"</c> cannot drift out of step with the server the
 /// way a hand-maintained table of integer codes silently does.
 /// </remarks>
@@ -285,21 +285,13 @@ public sealed record TrackSectorState(float? Start, bool? Yellow);
 /// </param>
 /// <param name="DisplayName">The driver's name.</param>
 /// <param name="CarNumber">Car number, when reported.</param>
-/// <param name="SimCarId">Simulator-specific car model id.</param>
 /// <param name="SimCarClassId">Simulator-specific car class id.</param>
 /// <param name="Position">Overall position, 1-based.</param>
 /// <param name="PositionInClass">Position within class, 1-based.</param>
 /// <param name="CompletedLaps">Laps fully completed, or null when unreported.</param>
 /// <param name="TrackPositionFraction">Progress around the current lap, 0..1.</param>
-/// <param name="Sector">Current sector, 1-based.</param>
-/// <param name="CurrentLapMs">Elapsed time on the lap in progress, in milliseconds.</param>
 /// <param name="PreviousLapMs">Most recently completed lap, in milliseconds.</param>
 /// <param name="BestLapMs">Best lap this session, in milliseconds.</param>
-/// <param name="CurrentLapValid">
-/// Whether the lap <b>in progress</b> is still valid — the lap the car is on right now, whose time
-/// is <paramref name="CurrentLapMs"/>. It says nothing about <paramref name="PreviousLapMs"/>; that
-/// is what <paramref name="PreviousLapValid"/> is for.
-/// </param>
 /// <param name="PreviousLapValid">
 /// Whether the most recently <b>completed</b> lap was valid — the one timed by
 /// <paramref name="PreviousLapMs"/>.
@@ -319,13 +311,7 @@ public sealed record TrackSectorState(float? Start, bool? Yellow);
 /// <param name="PreviousSectorMs">Cumulative splits for the most recently completed lap.</param>
 /// <param name="BestSectorMs">Cumulative splits for the best lap.</param>
 /// <param name="GapToCarAheadMs">Gap to the car ahead on track, in milliseconds.</param>
-/// <param name="GapToCarBehindMs">Gap to the car behind on track, in milliseconds.</param>
 /// <param name="InPitLane">Whether the car is in the pit lane.</param>
-/// <param name="PitLaneState">
-/// Where the car is in the act of pitting, as <see cref="RaceIntelligence.Core.Sessions.PitLaneState"/>.
-/// Graded for a car whose own machine is publishing; for everyone else it is what the publisher was
-/// able to infer, down to a bare "in the pit lane".
-/// </param>
 /// <param name="PitStopStatus">Pit stop progress, as <see cref="RaceIntelligence.Core.Sessions.PitStopStatus"/>.</param>
 /// <param name="PitStopCount">Pit stops completed.</param>
 /// <param name="FinishStatus">How the car's session ended, as <see cref="RaceIntelligence.Core.Sessions.DriverFinishStatus"/>.</param>
@@ -339,25 +325,19 @@ public sealed record TowerRow(
     string DisplayName,
     bool IsComputer,
     int? CarNumber,
-    string? SimCarId,
     string? SimCarClassId,
     int? Position,
     int? PositionInClass,
     int? CompletedLaps,
     float? TrackPositionFraction,
-    int? Sector,
-    double? CurrentLapMs,
     double? PreviousLapMs,
     double? BestLapMs,
-    bool? CurrentLapValid,
     bool? PreviousLapValid,
     IReadOnlyList<double?> CurrentSectorMs,
     IReadOnlyList<double?> PreviousSectorMs,
     IReadOnlyList<double?> BestSectorMs,
     double? GapToCarAheadMs,
-    double? GapToCarBehindMs,
     bool? InPitLane,
-    int PitLaneState,
     int PitStopStatus,
     int? PitStopCount,
     int FinishStatus,
@@ -370,7 +350,7 @@ public sealed record TowerRow(
 /// <param name="RoomId">The room the driver is in.</param>
 /// <param name="DriverKey">Matches a <see cref="TowerRow.DriverKey"/>.</param>
 /// <param name="CapturedAtUtc">When the simulator was read, on the publishing machine's clock.</param>
-/// <param name="Rate">Which of the car's three streams this is.</param>
+/// <param name="Rate">Which of the car's two streams this is.</param>
 /// <param name="Payload">
 /// The simulator's own JSON object. Written into the message as it stands, so it must have been
 /// checked before it got here; see <c>LiveCarPayload</c> in the hub.

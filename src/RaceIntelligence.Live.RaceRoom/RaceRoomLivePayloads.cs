@@ -23,11 +23,8 @@ namespace RaceIntelligence.Live.RaceRoom;
 /// Per corner, in wheel order. Here rather than among the slower values because it rises and falls
 /// within one braking event, and is read against the pedal that caused it.
 /// </param>
-/// <param name="AbsSetting">The setting on the dial.</param>
 /// <param name="AbsActive">Whether ABS is intervening.</param>
-/// <param name="TractionControlSetting">The setting on the dial.</param>
 /// <param name="TractionControlActive">Whether traction control is intervening.</param>
-/// <param name="BrakeBias">Share of braking on the rear axle, 0..1.</param>
 public sealed record RaceRoomFastPayload(
     double SimulationTime,
     int LapNumber,
@@ -42,31 +39,10 @@ public sealed record RaceRoomFastPayload(
     float EngineRpm,
     float FuelLeftLiters,
     IReadOnlyList<float?> BrakePressureKiloNewtons,
-    int? AbsSetting,
     bool? AbsActive,
-    int? TractionControlSetting,
-    bool? TractionControlActive,
-    float? BrakeBias);
+    bool? TractionControlActive);
 
-/// <summary>The tyres, which are read over a stint. Every list is in wheel order: FL, FR, RL, RR.</summary>
-/// <param name="TyrePressureKpa">Per corner.</param>
-/// <param name="TyreWear">Per corner, 0..1.</param>
-/// <param name="TyreTemperatureCelsius">Per corner, across the tread.</param>
-public sealed record RaceRoomMediumPayload(
-    IReadOnlyList<float?> TyrePressureKpa,
-    IReadOnlyList<float?> TyreWear,
-    IReadOnlyList<TreadTemperatures> TyreTemperatureCelsius);
-
-/// <summary>
-/// One tyre's temperatures. Three readings, because inner against outer is what shows a camber or
-/// pressure that is wrong.
-/// </summary>
-/// <param name="Inner">Inner shoulder.</param>
-/// <param name="Middle">Middle of the tread.</param>
-/// <param name="Outer">Outer shoulder.</param>
-public sealed record TreadTemperatures(float? Inner, float? Middle, float? Outer);
-
-/// <summary>Everything else, whole: damage, flags, penalties, engine health.</summary>
+/// <summary>The whole sample: tyres, damage, flags, penalties, engine health.</summary>
 /// <remarks>
 /// The whole sample rather than a chosen few channels. Once a second it costs little, and a channel
 /// left off by mistake would only show up as a panel that never fills.

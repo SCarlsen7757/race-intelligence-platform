@@ -122,27 +122,25 @@ public sealed class LiveRoomRegistryTests
     }
 
     /// <summary>
-    /// Medium and slow frames arrive about once a second, so a viewer focusing a driver between two
-    /// of them would otherwise look at empty panels, which read as "no damage" rather than "not
+    /// Slow frames arrive about once a second, so a viewer focusing a driver between two of them
+    /// would otherwise look at empty panels, which read as "no damage" rather than "not
     /// known yet".
     /// </summary>
     [Fact]
-    public void The_last_medium_and_slow_frames_are_kept_for_a_viewer_that_focuses_later()
+    public void The_last_slow_frame_is_kept_for_a_viewer_that_focuses_later()
     {
         var hub = new LiveHubFixture();
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity, localSimDriverId: "4242");
 
-        foreach (var rate in Enum.GetValues<LiveRate>())
-        {
-            hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame(rate, """{"n":1}"""));
-            hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame(rate, """{"n":2}"""));
-        }
+        hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame(LiveRate.Slow, """{"n":1}"""));
+        hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame(LiveRate.Slow, """{"n":2}"""));
+        hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame(LiveRate.Fast, """{"n":3}"""));
 
-        var kept = room.LatestCarFramesFor("4242");
-        kept.Select(frame => frame.Rate).ShouldBe([LiveRate.Medium, LiveRate.Slow], ignoreOrder: true);
-        kept.Select(frame => Encoding.UTF8.GetString(frame.Payload.Span)).ShouldBe(["""{"n":2}""", """{"n":2}"""]);
-        room.LatestCarFramesFor("9999").ShouldBeEmpty();
+        var kept = room.LatestSlowFrameFor("4242").ShouldNotBeNull();
+        kept.Rate.ShouldBe(LiveRate.Slow);
+        Encoding.UTF8.GetString(kept.Payload.Span).ShouldBe("""{"n":2}""");
+        room.LatestSlowFrameFor("9999").ShouldBeNull();
     }
 
     [Fact]
@@ -368,7 +366,7 @@ public sealed class LiveRoomRegistryTests
         viewer.Focus("77", () =>
         {
             wasFocused = viewer.IsFocused("77");
-            return [];
+            return null;
         });
 
         wasFocused.ShouldBe(true);

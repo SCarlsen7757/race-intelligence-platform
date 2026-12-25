@@ -85,7 +85,6 @@ export function* simulateRace({ cars, yellow, until }: SimulatedRace): Generator
         previousSectorMs: [],
         bestSectorMs: [],
         bestLapMs: state.best,
-        pitLaneState: 0,
         pitStopStatus: -1,
         finishStatus: 0,
         tier: 'Observed' as const,

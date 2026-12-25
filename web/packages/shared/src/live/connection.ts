@@ -145,11 +145,6 @@ export class LiveConnection {
    *
    * Sent rather than merely forgotten locally: a collapsed row that kept receiving history would
    * have the hub building and queueing a snapshot per lap for something nobody is looking at.
-   *
-   * Names the driver rather than clearing and re-stating the rest. Subscriptions are a set, so
-   * `subscribeLapHistory: null` drops all of them — emulating a single unsubscribe that way leaves
-   * a window in which the other rows are unsubscribed, and a lap completed inside that window is
-   * simply missed.
    */
   unsubscribeLapHistory(driverKey: string): void {
     const count = this.lapHistoryDriverKeys.get(driverKey);

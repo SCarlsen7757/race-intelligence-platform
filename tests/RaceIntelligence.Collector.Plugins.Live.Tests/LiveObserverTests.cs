@@ -29,7 +29,6 @@ public sealed class LiveObserverTests
         {
             BaseUrl = "https://home-server:5444/",
             ApiKey = "key",
-            MediumInterval = TimeSpan.FromSeconds(1),
             SlowInterval = TimeSpan.FromSeconds(2),
         }),
         _clock);
@@ -44,18 +43,18 @@ public sealed class LiveObserverTests
         _observer.OnSessionStarted(session);
 
         _observer.OnSample(FakeSample.Create(session.RecordingId, 0), ct);
-        PublishedRates.ShouldBe([LiveRate.Fast, LiveRate.Medium, LiveRate.Slow], "a new session shows everything at once");
+        PublishedRates.ShouldBe([LiveRate.Fast, LiveRate.Slow], "a new session shows everything at once");
 
         _observer.OnSample(FakeSample.Create(session.RecordingId, 1), ct);
-        PublishedRates.Skip(3).ShouldBe([LiveRate.Fast]);
+        PublishedRates.Skip(2).ShouldBe([LiveRate.Fast]);
 
         _clock.Advance(TimeSpan.FromSeconds(1));
         _observer.OnSample(FakeSample.Create(session.RecordingId, 2), ct);
-        PublishedRates.Skip(4).ShouldBe([LiveRate.Fast, LiveRate.Medium]);
+        PublishedRates.Skip(3).ShouldBe([LiveRate.Fast]);
 
         _clock.Advance(TimeSpan.FromSeconds(1));
         _observer.OnSample(FakeSample.Create(session.RecordingId, 3), ct);
-        PublishedRates.Skip(6).ShouldBe([LiveRate.Fast, LiveRate.Medium, LiveRate.Slow]);
+        PublishedRates.Skip(4).ShouldBe([LiveRate.Fast, LiveRate.Slow]);
     }
 
     [Fact]

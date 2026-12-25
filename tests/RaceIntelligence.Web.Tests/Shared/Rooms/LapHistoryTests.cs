@@ -402,7 +402,6 @@ public sealed class LapHistoryTests
         var row = room.Snapshot(hub.Time.GetUtcNow()).ShouldNotBeNull().Drivers.ShouldHaveSingleItem();
 
         row.PreviousLapValid.ShouldBe(true);
-        row.CurrentLapValid.ShouldBe(false);
     }
 
     [Fact]

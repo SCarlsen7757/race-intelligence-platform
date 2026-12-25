@@ -1,10 +1,9 @@
 import type { CarFrameMessage, LiveRate } from '@race-intelligence/shared/live/contracts.ts';
-import type { FocusFrame, SlowFrame, StintFrame } from '../telemetry/contracts';
+import type { FocusFrame, SlowFrame } from '../telemetry/contracts';
 
 /** What the RaceRoom collector sends at each rate. */
 interface Frames {
   Fast: FocusFrame;
-  Medium: StintFrame;
   Slow: SlowFrame;
 }
 

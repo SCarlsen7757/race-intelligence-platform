@@ -5,7 +5,7 @@ import type {
 import { LiveStore } from '@race-intelligence/shared/live/store.ts';
 import type { Happening } from '@race-intelligence/shared/race/RaceBook.ts';
 import type { RaceRoomSample } from './channels.gen';
-import type { FocusFrame, SlowFrame, StintFrame } from './contracts';
+import type { FocusFrame, SlowFrame } from './contracts';
 import { CarHistory } from '../car/CarHistory';
 import { LapRecorder } from '../laps/LapRecorder';
 
@@ -50,6 +50,12 @@ const HAPPENS = [
   ['incidentPoints', 'Incident points'],
 ] as const satisfies readonly (readonly [keyof RaceRoomSample, string])[];
 
+/** FL, FR, RL, RR. */
+const wearOf = (sample: RaceRoomSample): readonly (number | null)[] =>
+  [sample.tyreWearFl, sample.tyreWearFr, sample.tyreWearRl, sample.tyreWearRr].map(
+    (wear) => wear ?? null,
+  );
+
 /** One slow frame, as a panel reads it. */
 export interface SlowSnapshot {
   /** The message as it arrived, still carrying its capture time. */
@@ -59,7 +65,6 @@ export interface SlowSnapshot {
 /** The newest there is of one followed driver. Plain fields: none of this goes through React. */
 interface DriverFocus {
   frame: FocusFrame | null;
-  stint: StintFrame | null;
   /** The lap being driven, or null before the first frame names one. */
   lapNumber: number | null;
   /**
@@ -74,7 +79,7 @@ interface DriverFocus {
 /**
  * RaceRoom's telemetry for the followed cars, on top of what every dashboard shows.
  *
- * Frames come at three rates: pedals and speed 60 times a second, and tyres and the rest about once.
+ * Frames come at two rates: pedals and speed 60 times a second, and everything about once.
  */
 export class RaceRoomStore extends LiveStore {
   private readonly focus = new Map<string, DriverFocus>();
@@ -152,7 +157,6 @@ export class RaceRoomStore extends LiveStore {
   override interruptFocus(): void {
     for (const entry of this.focus.values()) {
       entry.frame = null;
-      entry.stint = null;
       // If the lap ends before the next frame, nobody saw with how much.
       entry.lapNumber = null;
     }
@@ -198,7 +202,13 @@ export class RaceRoomStore extends LiveStore {
       if (!driverKeys.has(driverKey)) {
         this.focus.delete(driverKey);
         this.recorders.get(driverKey)?.stop();
-        this.cars.get(driverKey)?.interrupt();
+      }
+    }
+
+    // Its slow frames can come before the first fast one.
+    for (const [driverKey, car] of this.cars) {
+      if (!driverKeys.has(driverKey)) {
+        car.interrupt();
       }
     }
 
@@ -235,10 +245,6 @@ export class RaceRoomStore extends LiveStore {
     switch (rate) {
       case 'Fast':
         this.applyFocus(frame as FocusFrame);
-        break;
-
-      case 'Medium':
-        this.applyStint(frame as StintFrame);
         break;
 
       case 'Slow':
@@ -292,7 +298,6 @@ export class RaceRoomStore extends LiveStore {
     if (entry === undefined) {
       entry = {
         frame: null,
-        stint: null,
         lapNumber: null,
         lastFuelLeftLiters: Number.NaN,
       };
@@ -312,18 +317,15 @@ export class RaceRoomStore extends LiveStore {
     this.carFor(frame.driverKey).brake(frame);
   }
 
-  /** The first one can come before the first fast frame, so the driver may not be there yet. */
-  private applyStint(message: StintFrame): void {
-    this.ensureFocus(message.driverKey).stint = message;
-  }
-
   /** Writes down fuel and tyres when the lap counter moves. */
   private closeLap(entry: DriverFocus, { driverKey, lapNumber, fuelLeftLiters }: FocusFrame): void {
     if (entry.lapNumber !== null && entry.lapNumber !== lapNumber) {
-      if (entry.stint !== null) {
+      const sample = this.slowFrames[driverKey]?.message.sample;
+      // One that comes late, or not at all, has the tyres of another lap.
+      if (sample?.lapNumber === entry.lapNumber) {
         const byLap =
           this.tyreWearByLap.get(driverKey) ?? new Map<number, readonly (number | null)[]>();
-        this.tyreWearByLap.set(driverKey, byLap.set(entry.lapNumber, entry.stint.tyreWear));
+        this.tyreWearByLap.set(driverKey, byLap.set(entry.lapNumber, wearOf(sample)));
       }
 
       if (Number.isFinite(entry.lastFuelLeftLiters)) {

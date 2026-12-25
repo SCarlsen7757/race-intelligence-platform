@@ -30,7 +30,6 @@ public sealed class RaceRoomLiveProjection : ILiveProjection<RaceRoomReading>
         return rate switch
         {
             LiveRate.Fast => JsonSerializer.SerializeToUtf8Bytes(Fast(sample.Sample), Json),
-            LiveRate.Medium => JsonSerializer.SerializeToUtf8Bytes(Medium(sample.Sample), Json),
             LiveRate.Slow => JsonSerializer.SerializeToUtf8Bytes(
                 new RaceRoomSlowPayload(sample.Sample, _operatingWindows, sample.Clock), Json),
             _ => throw new ArgumentOutOfRangeException(nameof(rate), rate, null),
@@ -51,19 +50,6 @@ public sealed class RaceRoomLiveProjection : ILiveProjection<RaceRoomReading>
         sample.EngineRpm,
         sample.FuelLeft,
         [sample.BrakePressureFl, sample.BrakePressureFr, sample.BrakePressureRl, sample.BrakePressureRr],
-        sample.AbsSetting,
         sample.AbsActive,
-        sample.TractionControlSetting,
-        sample.TractionControlActive,
-        sample.BrakeBias);
-
-    private static RaceRoomMediumPayload Medium(RaceRoomTelemetrySample sample) => new(
-        [sample.TyrePressureFl, sample.TyrePressureFr, sample.TyrePressureRl, sample.TyrePressureRr],
-        [sample.TyreWearFl, sample.TyreWearFr, sample.TyreWearRl, sample.TyreWearRr],
-        [
-            new(sample.TyreTempFlInner, sample.TyreTempFlMiddle, sample.TyreTempFlOuter),
-            new(sample.TyreTempFrInner, sample.TyreTempFrMiddle, sample.TyreTempFrOuter),
-            new(sample.TyreTempRlInner, sample.TyreTempRlMiddle, sample.TyreTempRlOuter),
-            new(sample.TyreTempRrInner, sample.TyreTempRrMiddle, sample.TyreTempRrOuter),
-        ]);
+        sample.TractionControlActive);
 }

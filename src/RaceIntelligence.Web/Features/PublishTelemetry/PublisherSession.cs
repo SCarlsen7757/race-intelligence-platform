@@ -272,21 +272,12 @@ public sealed class PublisherSession(
                 // nothing worth dropping a live race's telemetry over.
                 logger.LogDebug("Publisher {ClientId} sent a duplicate hello; ignoring.", identity.ClientId);
                 break;
-
-            default:
-                // A message type added to the union by a newer client. Skipping it is the correct
-                // reading of a versioned wire format: the hub already accepted the schema version,
-                // and refusing everything it does not recognise would break forward compatibility
-                // the union was designed to allow.
-                logger.LogDebug(
-                    "Publisher {ClientId} sent an unhandled {MessageType}; ignoring.",
-                    identity.ClientId, message.GetType().Name);
-                break;
         }
     }
 
     private static LivePublisherMessage Deserialize(ReadOnlyMemory<byte> payload) =>
-        MessagePackSerializer.Deserialize<LivePublisherMessage>(payload.Span, LiveMessagePackOptions.Default);
+        MessagePackSerializer.Deserialize<LivePublisherMessage>(payload.Span, LiveMessagePackOptions.Default)
+        ?? throw new InvalidDataException("The message is empty.");
 
     private static async Task CloseQuietlyAsync(ILiveSocket socket, WebSocketCloseStatus status, string description)
     {

@@ -71,7 +71,6 @@ public sealed class LiveOutboxTests
 
     [Theory]
     [InlineData(LiveRate.Fast)]
-    [InlineData(LiveRate.Medium)]
     [InlineData(LiveRate.Slow)]
     public void Only_the_newest_car_frame_at_each_rate_survives(LiveRate rate)
     {
@@ -169,11 +168,10 @@ public sealed class LiveOutboxTests
     /// behind it.
     /// </summary>
     [Fact]
-    public void Slower_frames_wait_behind_the_fast_stream_without_being_lost()
+    public void A_slow_frame_waits_behind_the_fast_stream_without_being_lost()
     {
         var outbox = CreateOutbox();
         outbox.PublishCar(Car(LiveRate.Slow, number: 100));
-        outbox.PublishCar(Car(LiveRate.Medium, number: 50));
 
         for (int number = 1; number <= 5; number++)
         {
@@ -181,7 +179,6 @@ public sealed class LiveOutboxTests
             NumberOf(outbox.TryRead()).ShouldBe(number);
         }
 
-        NumberOf(outbox.TryRead()).ShouldBe(50);
         NumberOf(outbox.TryRead()).ShouldBe(100);
         outbox.DroppedFrames.Fast.ShouldBe(0);
     }

@@ -19,16 +19,10 @@ public sealed class RaceRoomLiveProjectionTests
         BrakePressureFr = 3.2f,
         BrakePressureRl = 1.4f,
         BrakePressureRr = null,
-        AbsSetting = 3,
         AbsActive = true,
-        TractionControlSetting = 4,
         TractionControlActive = false,
-        BrakeBias = 0.43f,
+        TyreWearFl = 0.25f,
         TyreWearRr = null,
-        TyreTempFlInner = 84f,
-        TyreTempFlMiddle = 85f,
-        TyreTempFlOuter = 86f,
-        TyreTempRrMiddle = 83f,
         DamageEngine = 0.5f,
         DamageTransmission = null,
     };
@@ -51,8 +45,7 @@ public sealed class RaceRoomLiveProjectionTests
             [
                 "simulationTime", "lapNumber", "sector", "trackPositionFraction", "speedMetersPerSecond",
                 "throttle", "brake", "clutch", "steering", "gear", "engineRpm", "fuelLeftLiters",
-                "brakePressureKiloNewtons", "absSetting", "absActive", "tractionControlSetting",
-                "tractionControlActive", "brakeBias",
+                "brakePressureKiloNewtons", "absActive", "tractionControlActive",
             ],
             ignoreOrder: true);
 
@@ -72,29 +65,15 @@ public sealed class RaceRoomLiveProjectionTests
         Names(Project(LiveRate.Fast, Sample with { Clutch = null })).ShouldNotContain("clutch");
 
     [Fact]
-    public void The_medium_payload_carries_the_tyres()
-    {
-        var payload = Project(LiveRate.Medium);
-
-        Names(payload).ShouldBe(["tyrePressureKpa", "tyreWear", "tyreTemperatureCelsius"], ignoreOrder: true);
-        payload.GetProperty("tyrePressureKpa").GetArrayLength().ShouldBe(4);
-        payload.GetProperty("tyreWear")[3].ValueKind.ShouldBe(JsonValueKind.Null);
-
-        var temperatures = payload.GetProperty("tyreTemperatureCelsius");
-        temperatures[0].GetProperty("inner").GetSingle().ShouldBe(84f);
-        temperatures[0].GetProperty("middle").GetSingle().ShouldBe(85f);
-        temperatures[0].GetProperty("outer").GetSingle().ShouldBe(86f);
-        Names(temperatures[3]).ShouldBe(["middle"]);
-    }
-
-    [Fact]
     public void The_slow_payload_carries_the_whole_sample_and_its_windows()
     {
         var payload = Project(LiveRate.Slow);
 
         Names(payload).ShouldBe(["sample", "operatingWindows"], ignoreOrder: true);
         payload.GetProperty("sample").GetProperty("damageEngine").GetSingle().ShouldBe(0.5f);
+        payload.GetProperty("sample").GetProperty("tyreWearFl").GetSingle().ShouldBe(0.25f);
         Names(payload.GetProperty("sample")).ShouldNotContain("damageTransmission");
+        Names(payload.GetProperty("sample")).ShouldNotContain("tyreWearRr");
 
         var windows = payload.GetProperty("operatingWindows");
         windows.GetArrayLength().ShouldBe(4);
@@ -162,7 +141,6 @@ public sealed class RaceRoomLiveProjectionTests
             BrakePressureFr = 3.2918273f,
             BrakePressureRl = 1.4182736f,
             BrakePressureRr = 1.5827364f,
-            BrakeBias = 0.43827361f,
         };
 
         byte[] bytes = MessagePackSerializer.Serialize<LivePublisherMessage>(

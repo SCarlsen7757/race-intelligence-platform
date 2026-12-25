@@ -51,9 +51,11 @@ public sealed class LiveHubFixture
     public Task PublishAsync(ILiveSocket socket, CollectorOwner? owner = null) =>
         PublishAsync(socket, new CollectorPass(FakeCollectorKeys.Key, owner ?? FakeCollectorKeys.Owner));
 
+    /// <summary>Until the hub or the collector closes the connection. A hub that forgets to must not hang the tests.</summary>
     public Task PublishAsync(ILiveSocket socket, PublisherPass pass) =>
         new PublisherSession(Rooms, Keys, Options, Time, NullLogger<PublisherSession>.Instance)
-            .RunAsync(socket, pass, TestContext.Current.CancellationToken);
+            .RunAsync(socket, pass, TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
     public ViewerSession CreateViewerSession() =>
         new(Rooms, Viewers, Time, NullLogger<ViewerSession>.Instance);
@@ -71,7 +73,7 @@ public sealed class LiveHubFixture
 
         if (focusDriverKey is not null)
         {
-            viewer.Focus(focusDriverKey, () => []);
+            viewer.Focus(focusDriverKey, () => null);
         }
 
         return viewer;

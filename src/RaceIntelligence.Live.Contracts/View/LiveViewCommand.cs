@@ -37,14 +37,11 @@ public sealed record WatchRoomCommand(string? RoomId) : LiveViewCommand;
 /// full rate as the room has.
 /// </remarks>
 /// <param name="DriverKey">
-/// The driver to follow, matching <see cref="TowerRow.DriverKey"/>, or <see langword="null"/> to
-/// drop <b>every</b> focus at once — the same meaning null carries on
-/// <see cref="SubscribeLapHistoryCommand"/>, and for the same reason: with a set rather than a
-/// single slot, dropping one has to name it, which is what <see cref="UnfocusDriverCommand"/> is
-/// for. A driver whose tier is <see cref="LiveDataTier.Observed"/> has no full-rate data to send,
-/// and the hub answers with a <see cref="LiveErrorMessage"/> rather than silence.
+/// The driver to follow, matching <see cref="TowerRow.DriverKey"/>. A driver whose tier is
+/// <see cref="LiveDataTier.Observed"/> has no full-rate data to send, and the hub answers with a
+/// <see cref="LiveErrorMessage"/> rather than silence.
 /// </param>
-public sealed record FocusDriverCommand(string? DriverKey) : LiveViewCommand;
+public sealed record FocusDriverCommand(string DriverKey) : LiveViewCommand;
 
 /// <summary>
 /// Removes one driver from the focus set, leaving every other focus untouched.
@@ -79,20 +76,17 @@ public sealed record UnfocusDriverCommand(string DriverKey) : LiveViewCommand;
 /// </para>
 /// </remarks>
 /// <param name="DriverKey">
-/// The driver to follow, matching <see cref="TowerRow.DriverKey"/>, or <see langword="null"/> to
-/// drop every lap-history subscription at once. A key the hub cannot find in the room is answered
+/// The driver to follow, matching <see cref="TowerRow.DriverKey"/>. A key the hub cannot find in the room is answered
 /// with a <see cref="LiveErrorMessage"/> carrying <c>unknownDriver</c>, and the connection stays
 /// open.
 /// </param>
-public sealed record SubscribeLapHistoryCommand(string? DriverKey) : LiveViewCommand;
+public sealed record SubscribeLapHistoryCommand(string DriverKey) : LiveViewCommand;
 
 /// <summary>
 /// Removes one driver from the lap-history set — a collapsed row.
 /// </summary>
 /// <remarks>
-/// A command of its own rather than a null <see cref="SubscribeLapHistoryCommand.DriverKey"/>,
-/// because the subscription is a set: null there already has to mean "drop all", and a dashboard
-/// collapsing one of five expanded rows needs to say which one. Unsubscribing from a driver that was
+/// A dashboard collapsing one of five expanded rows needs to say which one. Unsubscribing from a driver that was
 /// never subscribed is a no-op rather than an error — the browser and the hub can disagree about
 /// what is open after a reconnect, and that disagreement is not worth an error message.
 /// </remarks>
