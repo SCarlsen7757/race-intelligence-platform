@@ -202,7 +202,13 @@ export class RaceRoomStore extends LiveStore {
       if (!driverKeys.has(driverKey)) {
         this.focus.delete(driverKey);
         this.recorders.get(driverKey)?.stop();
-        this.cars.get(driverKey)?.interrupt();
+      }
+    }
+
+    // Its slow frames can come before the first fast one.
+    for (const [driverKey, car] of this.cars) {
+      if (!driverKeys.has(driverKey)) {
+        car.interrupt();
       }
     }
 
@@ -315,7 +321,8 @@ export class RaceRoomStore extends LiveStore {
   private closeLap(entry: DriverFocus, { driverKey, lapNumber, fuelLeftLiters }: FocusFrame): void {
     if (entry.lapNumber !== null && entry.lapNumber !== lapNumber) {
       const sample = this.slowFrames[driverKey]?.message.sample;
-      if (sample !== undefined) {
+      // One that comes late, or not at all, has the tyres of another lap.
+      if (sample?.lapNumber === entry.lapNumber) {
         const byLap =
           this.tyreWearByLap.get(driverKey) ?? new Map<number, readonly (number | null)[]>();
         this.tyreWearByLap.set(driverKey, byLap.set(entry.lapNumber, wearOf(sample)));

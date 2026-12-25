@@ -133,11 +133,9 @@ public sealed class LiveRoomRegistryTests
         var identity = LiveDtoFactory.Identity();
         var room = hub.AnnounceRoom(identity, localSimDriverId: "4242");
 
-        foreach (var rate in Enum.GetValues<LiveRate>())
-        {
-            hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame(rate, """{"n":1}"""));
-            hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame(rate, """{"n":2}"""));
-        }
+        hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame(LiveRate.Slow, """{"n":1}"""));
+        hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame(LiveRate.Slow, """{"n":2}"""));
+        hub.Rooms.ApplyCar(identity, LiveDtoFactory.CarFrame(LiveRate.Fast, """{"n":3}"""));
 
         var kept = room.LatestSlowFrameFor("4242").ShouldNotBeNull();
         kept.Rate.ShouldBe(LiveRate.Slow);

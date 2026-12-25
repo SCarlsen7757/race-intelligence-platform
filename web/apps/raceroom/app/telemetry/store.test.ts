@@ -20,7 +20,8 @@ function following(...driverKeys: string[]): RaceRoomStore {
 const fast = (values: Partial<FocusFrame> = {}) => carFrame('Fast', fastFrame(values));
 const slow = (sample: RaceRoomSample, driverKey = ME) => slowFrame(driverKey, sample);
 
-const tyres = (worn: number) => slow({ tyreWearFl: worn, tyreWearFr: worn, tyreWearRl: worn });
+const tyres = (lapNumber: number, worn: number) =>
+  slow({ lapNumber, tyreWearFl: worn, tyreWearFr: worn + 0.01, tyreWearRl: worn + 0.02 });
 
 const laps = (...lapTimesMs: number[]): LapHistoryMessage => ({
   type: 'lapHistory',
@@ -103,8 +104,8 @@ describe('what a lap cost', () => {
   function driven() {
     const store = following(ME);
     [40, 37.5, 35].forEach((fuelLeftLiters, i) => {
-      store.apply(tyres((i + 1) / 10));
       store.apply(fast({ lapNumber: i + 1, fuelLeftLiters }));
+      store.apply(tyres(i + 1, (i + 1) / 4));
     });
     store.apply(laps(90_000, 90_500));
     return store;
@@ -130,22 +131,33 @@ describe('what a lap cost', () => {
   });
 
   it('has the tyres as they were when it ended', () => {
-    // The tyres of lap 2 came before its first fast frame.
     expect(
       driven()
         .getLapSummaries()
         [ME]?.map(({ tyreWear }) => tyreWear),
     ).toEqual([
-      [0.2, 0.2, 0.2, null],
-      [0.3, 0.3, 0.3, null],
+      [0.25, 0.26, 0.27, null],
+      [0.5, 0.51, 0.52, null],
     ]);
+  });
+
+  it.each([
+    ['earlier', 2],
+    ['later', 4],
+  ])('is not said to have the tyres of a lap that was %s', (_, lapNumber) => {
+    const store = driven();
+    store.apply(tyres(lapNumber, 0.9));
+    store.apply(fast({ lapNumber: 4 }));
+    store.apply(laps(90_000, 90_500, 91_000));
+
+    expect(store.getLapSummaries()[ME]?.[2]?.tyreWear).toBeNull();
   });
 
   it('is unknown when the lap ended during an outage', () => {
     const store = driven();
     store.interruptFocus();
     // The tyres are sent again at once, and they are those of lap 4.
-    store.apply(tyres(0.01));
+    store.apply(tyres(4, 0.01));
     store.apply(fast({ lapNumber: 4, fuelLeftLiters: 32.5 }));
     store.apply(laps(90_000, 90_500, 91_000));
 
@@ -153,6 +165,25 @@ describe('what a lap cost', () => {
       fuelLeftLiters: null,
       tyreWear: null,
     });
+  });
+});
+
+describe('how a car has been', () => {
+  /** A viewer gets the last slow frame at once, and can be gone before the first fast one. */
+  it('has a hole while nobody followed it, also when only a slow frame came', () => {
+    const store = following(ME);
+    const at = (place: number, fuelLeft: number) =>
+      slowFrame(
+        ME,
+        { lapNumber: 1, trackPositionFraction: place, fuelLeft },
+        { capturedAtUtc: `2026-08-16T12:00:0${place * 10}Z` },
+      );
+    store.apply(at(0.2, 40));
+    store.setFollowedDrivers([OTHER]);
+    store.setFollowedDrivers([ME]);
+    store.apply(at(0.6, 39));
+
+    expect(store.carFor(ME).samples.channels.fuelLeft).toEqual([40, NaN, 39]);
   });
 });
 

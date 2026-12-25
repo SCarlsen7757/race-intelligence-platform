@@ -492,9 +492,9 @@ Commands are JSON with a `type` discriminator, sent on `/live/view`:
 | Command | Payload | Effect |
 |---|---|---|
 | `watchRoom` | `roomId` or `null` | Subscribe to a room's tower. `null` leaves it |
-| `focusDriver` | `driverKey` or `null` | Also follow this driver's full-rate channels, also when their collector comes later. `null` drops them all |
+| `focusDriver` | `driverKey` | Also follow this driver's full-rate channels, also when their collector comes later |
 | `unfocusDriver` | `driverKey` | Stop following one driver |
-| `subscribeLapHistory` | `driverKey` or `null` | Add a driver to the lap-history set. `null` drops them all |
+| `subscribeLapHistory` | `driverKey` | Add a driver to the lap-history set |
 | `unsubscribeLapHistory` | `driverKey` | Remove one driver from that set |
 
 Both are **sets** without a limit. A lap history costs about one message a minute, and a followed driver sixty a
