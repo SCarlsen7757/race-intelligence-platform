@@ -30,7 +30,6 @@
 .new-key label {
   color: var(--muted);
   font-size: var(--small);
-  line-height: 1.5;
 }
 
 .field [aria-invalid='true'] {
@@ -39,11 +38,12 @@
 
 .field__box {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-8);
 }
 
 .field__box input {
-  flex: 1;
+  flex: 1 1 8rem;
   min-width: 0;
 }
 
@@ -219,11 +219,6 @@
 
 .inline-form .field {
   flex: 1 1 10rem;
-}
-
-/* Beside the box, below the line with its label. What is wrong with the box comes below both. */
-.inline-form > button {
-  margin-top: calc(1.5 * var(--small) + var(--space-4));
 }
 
 .inline-form > .error {

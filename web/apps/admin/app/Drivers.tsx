@@ -80,8 +80,9 @@ export function Drivers() {
             })
           }
         >
-          <Field label="New driver" name="displayName" autoComplete="off" />
-          <Submit busy={adding.busy}>Add driver</Submit>
+          <Field label="New driver" name="displayName" autoComplete="off">
+            <Submit busy={adding.busy}>Add driver</Submit>
+          </Field>
           <ErrorText>{adding.error}</ErrorText>
         </Form>
       </section>

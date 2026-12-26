@@ -68,11 +68,12 @@ function DriverName({ driver, onChanged, chosen }: Props) {
         defaultValue={driver.displayName}
         autoComplete="off"
         autoFocus
-      />
-      <Submit busy={busy}>Save name</Submit>
-      <button type="button" className="link-button" onClick={() => setEditing(false)}>
-        Cancel
-      </button>
+      >
+        <Submit busy={busy}>Save name</Submit>
+        <button type="button" className="link-button" onClick={() => setEditing(false)}>
+          Cancel
+        </button>
+      </Field>
       <ErrorText>{error}</ErrorText>
     </Form>
   );
@@ -149,8 +150,9 @@ function Keys({ driver, onChanged }: Props) {
           })
         }
       >
-        <Field label="Computer" name="label" autoComplete="off" />
-        <Submit busy={busy}>Create key</Submit>
+        <Field label="Computer" name="label" autoComplete="off">
+          <Submit busy={busy}>Create key</Submit>
+        </Field>
         <ErrorText>{error}</ErrorText>
       </Form>
     </Section>
@@ -319,8 +321,9 @@ function Accounts({ driver, sims, onChanged }: Props) {
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
-          />
-          <Submit busy={busy}>Link account</Submit>
+          >
+            <Submit busy={busy}>Link account</Submit>
+          </Field>
         </Form>
       )}
       <ErrorText>{error}</ErrorText>
