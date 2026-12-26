@@ -143,6 +143,41 @@ docker compose up -d
 Anyone who can open the dashboard can start a replay, pause it and change its speed. Two can play at the
 same time.
 
+### Classes that count as one
+
+RaceRoom has a class of its own for each DTM season, though since 2021 they are GT3 cars like those in GTR 3. The RaceRoom
+dashboard counts such classes as one: they have the same colour and shape, and places in one class. Each car keeps the logo of its
+own class. From the start that goes for all 15 classes with GT3 cars, and you need no file for it.
+
+To choose for yourself, put a `dashboard.json` in `settings/raceroom` on the server. This one has the GT3 cars of today
+and the touring cars:
+
+```json
+{
+  "carClasses": {
+    "GT3": ["GTR 3", "DTM 2024", "DTM 2025", "DTM 2026"],
+    "Touring cars": ["WTCR 2018", "WTCR 2019"]
+  }
+}
+```
+
+You choose the name before the list. The names in it are RaceRoom's, which you see when you point at a logo. To begin with
+the list that comes with the dashboard, copy it out:
+
+```bash
+docker compose cp raceroom-dashboard:/web/apps/raceroom/dashboard.json settings/raceroom/
+```
+
+- **Load the page again to see a change.** Nothing has to be built or restarted. Stored sessions follow too, because the
+  database keeps RaceRoom's own class.
+- **Your file replaces the whole list.** With `"carClasses": {}` no classes count as one. Delete the file to have the usual
+  list back.
+- **An update never changes your file,** so a new DTM season is something you add yourself. Git leaves the folder alone.
+- **A mistake doesn't stop the pages.** If the file cannot be read, what was there before still counts. A name that
+  RaceRoom doesn't have is left out, and so is one that is in another class already. This says which:
+  `docker compose logs raceroom-dashboard`.
+- The [demo server](#a-demo-server) uses the same file, when it is started from the same folder.
+
 ### Start over with empty databases
 
 There is no release yet, so a change to the tables is made in the one migration that there is, and an existing

@@ -8,16 +8,16 @@ public sealed class RaceRoomIdsTests
 {
     private static readonly JsonElement List = JsonElement.Parse(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "r3e-data.json")));
 
-    public static TheoryData<string> Cars => [.. CarClass.All.SelectMany(one => one.Models).Select(model => model.Name)];
+    public static TheoryData<int> Cars => [.. CarClass.All.SelectMany(one => one.Models).Select(model => model.Id)];
 
     public static TheoryData<string> Tracks => [.. Circuit.All.Select(circuit => circuit.Name)];
 
     [Theory]
     [MemberData(nameof(Cars))]
-    public void A_car_is_in_that_class_and_has_those_liveries(string name)
+    public void A_car_is_in_that_class_and_has_those_liveries(int id)
     {
-        var carClass = CarClass.All.Single(one => one.Models.Any(model => model.Name == name));
-        var model = carClass.Models.Single(one => one.Name == name);
+        var carClass = CarClass.All.Single(one => one.Models.Any(model => model.Id == id));
+        var model = carClass.Models.Single(one => one.Id == id);
 
         var car = Find("cars", model.Id);
         (Name(car), car.GetProperty("Class").GetInt32()).ShouldBe((model.Name, carClass.Id));

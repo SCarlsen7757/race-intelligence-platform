@@ -111,9 +111,9 @@ internal sealed record RacePlan
     public static RacePlan Random(double seconds, IReadOnlyList<FieldCar> cars, int seed, Circuit? circuit = null)
     {
         var draw = new Draw(seed);
-        // Class after class, and in a class about as fast as they are. Nobody qualifies perfectly.
-        var grid = cars.GroupBy(car => car.Class)
-            .SelectMany(carClass => carClass.OrderByDescending(car => PaceOf(car, cars, draw) + draw.Between(-0.004, 0.004, Purpose.GridPlace, car.Slot)))
+        // The faster classes first, and among equals about as fast as they are. Nobody qualifies perfectly.
+        var grid = cars.GroupBy(car => car.Class.Level)
+            .SelectMany(equals => equals.OrderByDescending(car => PaceOf(car, cars, draw) + draw.Between(-0.004, 0.004, Purpose.GridPlace, car.Slot)))
             .ToList();
         return new RacePlan
         {

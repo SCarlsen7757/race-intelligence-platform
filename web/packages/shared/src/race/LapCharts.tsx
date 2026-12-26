@@ -4,6 +4,8 @@ import { colours, useCanvas } from '../compare/useCanvas';
 import { formatLapTime } from '../format/format';
 import type { LapRecord } from '../live/contracts';
 import { useLive, useStoreSlice } from '../live/useLive';
+import { useSimBase } from '../sim/sim';
+import { classKey } from './classes';
 import { drawLapLines, type LapLines } from './drawLapLines';
 import { formatPlace } from './formatPlace';
 import { lapLinesInWords } from './lapLinesInWords';
@@ -39,8 +41,10 @@ export function LapCanvas({ name, drawing }: { name: string; drawing: LapLines }
 export function LapTimes() {
   const { store, connection } = useLive();
   const { standings, driver, selected, names } = useRaceSession();
+  const { carClassGroup } = useSimBase();
+  const own = classKey(carClassGroup, driver?.row.simCarClassId);
   // Those that the driver races against, as far as the simulator tells.
-  const rivals = standings.filter(({ row }) => row.simCarClassId === driver?.row.simCarClassId);
+  const rivals = standings.filter(({ row }) => classKey(carClassGroup, row.simCarClassId) === own);
   const at = rivals.findIndex((standing) => standing === driver);
   const shown = [
     selected,

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from
 import type { ChartProps } from '../layout/catalogue';
 import type { ChartPart } from '../layout/parts';
 import { useSimBase } from '../sim/sim';
+import { classLabel } from './classes';
 import { ClassShape, classColour } from './ClassMark';
 import {
   labelAt,
@@ -172,7 +173,7 @@ export function CircleDrawing({
   stale,
   seconds,
 }: CircleDrawingProps) {
-  const { carClassName } = useSimBase();
+  const sim = useSimBase();
   const { cars, byTime } = race;
   const { rejoin, lossSeconds } = stop;
   // Old timing cannot say that the track is clear.
@@ -211,7 +212,7 @@ export function CircleDrawing({
   const near = [rejoin?.ahead?.car, rejoin?.behind?.car];
   const classOf = (car: RaceCar) => classes.get(car.row.simCarClassId ?? '');
   const classNameOf = (car: RaceCar) =>
-    classOf(car) === undefined ? undefined : carClassName(car.row.simCarClassId ?? '');
+    classOf(car) === undefined ? undefined : classLabel(sim, car.row.simCarClassId);
   const pace = driver?.pace ?? null;
   const texts = flagTexts(flags);
 

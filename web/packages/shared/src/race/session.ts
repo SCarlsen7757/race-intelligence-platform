@@ -21,6 +21,8 @@ export interface RaceSession extends Field {
   /** Whether what is on screen is no longer true, because nothing new comes. */
   readonly stale: boolean;
   readonly standings: readonly Standing[];
+  /** By driver. Somebody is not in it when it is not known. */
+  readonly placesInClass: ReadonlyMap<string, number>;
 
   /** The key of the chosen driver, also after the car has left the timing. */
   readonly selected: string;

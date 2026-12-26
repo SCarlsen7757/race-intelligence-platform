@@ -8,10 +8,12 @@ import { LiveContext } from '../live/useLive';
 import { SimBaseContext, SimContext } from '../sim/sim';
 import { simulateRace } from '../testing/simulatedRace';
 import { driveTestLaps, TEST_LAPS } from '../testing/testLaps';
+import type { SimDefinition } from '../sim/sim';
 import { testSim } from '../testing/testSim';
 import { chosenParts } from '../layout/parts';
 import { liveCharts } from './charts';
-import { carClasses, shortNames } from './names';
+import { carClasses } from './classes';
+import { shortNames } from './names';
 import { RaceSessionProvider } from './RaceSessionProvider';
 import { RaceTracker, type RaceState } from './RaceTracker';
 import { useRaceSession, type RaceSession } from './session';
@@ -62,7 +64,7 @@ function Alone({ chart, chosen }: { chart: Chart<RaceSession>; chosen?: readonly
   );
 }
 
-const field = { names: shortNames(rows), classes: carClasses(rows) };
+const field = { names: shortNames(rows), classes: carClasses(rows, () => undefined) };
 
 function show(
   chart: Chart<RaceSession>,
@@ -75,6 +77,8 @@ function show(
     row = {},
     chosen,
     laps = [],
+    classIds,
+    sim = testSim(),
   }: {
     isRace?: boolean;
     telemetry?: boolean;
@@ -84,15 +88,23 @@ function show(
     row?: Partial<TowerRow>;
     chosen?: readonly string[];
     laps?: readonly LapRecord[];
+    /** Of each car, in the order of the race. */
+    classIds?: readonly string[];
+    sim?: SimDefinition;
   } = {},
 ) {
+  const cars = rows.map((it, i) => ({
+    ...it,
+    ...row,
+    ...(classIds !== undefined && { simCarClassId: classIds[i]!, positionInClass: 1 }),
+  }));
   const { container } = render(
-    <SimBaseContext value={testSim()}>
-      <SimContext value={testSim()}>
+    <SimBaseContext value={sim}>
+      <SimContext value={sim}>
         <LiveContext value={{ store: storeOf(selected, laps), connection }}>
           <RaceSessionProvider
-            rows={rows.map((it) => ({ ...it, ...row }))}
-            field={field}
+            rows={cars}
+            field={{ names: shortNames(cars), classes: carClasses(cars, sim.carClassGroup) }}
             race={{ ...race, flags }}
             state={null}
             end={isRace ? { laps: 10 } : null}
@@ -204,6 +216,27 @@ describe('the timing', () => {
     const chosen = ['best', 'driver', 'sectors', 'interval'];
     expect(heads({ chosen })).toBe('Best Driver S1 S2 S3 Interval');
     expect(heads({ chosen, isRace: false })).toBe('Best Driver S1 S2 S3');
+  });
+
+  it('counts the places of classes that are one', () => {
+    const place = (id: string, sim: SimDefinition) => {
+      const chart = RACE_CHARTS.find((it) => it.id === id)!;
+      const text = show(chart, { classIds: ['20', '9', '30'], selected: 'Cleo Cole', sim });
+      const classes = [...document.querySelectorAll('.timing__class')].map((it) => it.textContent);
+      cleanup();
+      return id === 'timing'
+        ? classes.map((it) => it.replace(/\D+/g, ''))
+        : /\d+ in class/.exec(text)?.[0];
+    };
+    const together = testSim({
+      carClassGroup: (id) => (id === '9' ? undefined : { id: '20', name: 'GT', size: 2 }),
+    });
+
+    // As the game says.
+    expect(place('timing', testSim())).toEqual(['1', '1', '1']);
+    expect(place('timing', together)).toEqual(['1', '1', '2']);
+    expect(place('figures', testSim())).toBe('1 in class');
+    expect(place('figures', together)).toBe('2 in class');
   });
 
   it('marks who is not a player', () => {

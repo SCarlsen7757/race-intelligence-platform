@@ -1,3 +1,5 @@
+import type { SimBase } from '../sim/sim';
+import { classKey } from './classes';
 import { isOrdinary, paceOf, type PitVisit, type SeenLap } from './CarTracker';
 import { median } from './median';
 
@@ -61,8 +63,10 @@ export interface UsualLoss {
 export function usualLoss(
   stops: readonly MeasuredStop[],
   classId: string | null,
+  groupOf: SimBase['carClassGroup'],
 ): UsualLoss | null {
-  const same = stops.filter((stop) => stop.classId === classId);
+  const own = classKey(groupOf, classId);
+  const same = stops.filter((stop) => classKey(groupOf, stop.classId) === own);
   const used = same.length > 0 ? same : stops;
   const seconds = median(used.map((stop) => stop.seconds));
 

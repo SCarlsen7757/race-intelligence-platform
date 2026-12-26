@@ -12,7 +12,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   plugins: [viteReact()],
 
-  define: { __REPLAYS__: 'false' },
+  define: { __REPLAYS__: 'false', __CAR_CLASSES__: '[]' },
 
   test: {
     environment: 'jsdom',

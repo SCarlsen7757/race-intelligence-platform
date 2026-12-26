@@ -2,7 +2,7 @@
  * The server of the built dashboard. `dist/server/server.js` only exports a function that answers requests, so
  * something has to listen, and to serve the files that the pages ask for.
  *
- * It reads PORT, HOST and REPLAY_URL when it starts. It knows no address of its own: the page talks to the one it
+ * It reads PORT, HOST and REPLAY_URL when it starts, and the settings of whoever runs it for every page. It knows no address of its own: the page talks to the one it
  * came from, where the gateway passes everything else on.
  */
 import { randomBytes } from 'node:crypto';
@@ -15,6 +15,7 @@ import handler from './dist/server/server.js';
 import { files } from './files.mjs';
 import { contentPolicy, secure } from './headers.mjs';
 import { replayProxy } from './replayProxy.mjs';
+import { configScript, settingsReader } from './settings.ts';
 
 // Next to this file, wherever the process is started from.
 const clientDir = fileURLToPath(new URL('./dist/client', import.meta.url));
@@ -27,8 +28,16 @@ const hostname = process.env.HOST ?? '0.0.0.0';
 // Optional. Without it nobody can play a stored session, and the dashboard does not offer it.
 const replayUrl = process.env.REPLAY_URL?.trim() || null;
 
+// `compose.raceroom.yml` puts the folder there. It is the folder and not the file, because an editor can save by putting
+// a new file in the place of the old one, and the container would keep the old one.
+const settings = settingsReader(
+  '/settings/dashboard.json',
+  fileURLToPath(new URL('./dashboard.json', import.meta.url)),
+  console.log,
+);
+
 // In the page and not in a file of its own, so that it is known before anything is drawn.
-const config = `window.__RIP_CONFIG__=${JSON.stringify({ replays: replayUrl !== null })}`;
+const config = () => configScript({ replays: replayUrl !== null, ...settings() });
 
 /**
  * Answers with a page, and puts the config into it on its way out.
@@ -52,7 +61,7 @@ async function page(request) {
   const html = await response.text();
 
   return new Response(
-    html.replace('<head>', () => `<head><script nonce="${nonce}">${config}</script>`),
+    html.replace('<head>', () => `<head><script nonce="${nonce}">${config()}</script>`),
     { status: response.status, headers },
   );
 }
@@ -72,3 +81,5 @@ const server = serve({
 await server.ready();
 console.log(`dashboard listening on http://${hostname}:${port}${BASE}`);
 console.log(`  replays: ${replayUrl ?? 'off'}`);
+// So that the log says at once what is wrong with them.
+settings();

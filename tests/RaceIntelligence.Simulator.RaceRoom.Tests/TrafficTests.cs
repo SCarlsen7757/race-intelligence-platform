@@ -6,7 +6,7 @@ namespace RaceIntelligence.Simulator.RaceRoom.Tests;
 public sealed class TrafficTests
 {
     [Theory]
-    [InlineData("Hypercar=8,DPi=8,GTR3=14", "Knutstorp", "Race", 1)]
+    [InlineData("Hypercar=8,DPi=6,GTR3=7,DTM24=3,DTM25=3,DTM26=3", "Knutstorp", "Race", 1)]
     [InlineData("Hypercar=20,DPi=20,GTR3=20", "Brands Hatch", "Race", 2)]
     [InlineData("GTR3=30", "Monza", "Race", 3)]
     [InlineData("Hypercar=20,DPi=20,GTR3=20", "Knutstorp", "Qualify", 1000)]

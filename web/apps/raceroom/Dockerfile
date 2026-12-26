@@ -4,7 +4,7 @@
 #   docker build -f web/apps/raceroom/Dockerfile .
 #
 # The image is the same everywhere. REPLAY_URL, which it reads when it starts, is where the replay service is.
-# Without it there are no replays.
+# Without it there are no replays. Settings of your own go in /settings/dashboard.json, in place of the ones in the image.
 
 FROM node:26-slim AS manifests
 WORKDIR /web
@@ -34,7 +34,10 @@ WORKDIR /web/apps/raceroom
 COPY --from=build /web/apps/raceroom/dist ./dist
 # The entry that actually listens. dist/server/server.js only exports a fetch handler, so running it
 # directly exits 0 immediately.
-COPY web/apps/raceroom/*.mjs web/apps/raceroom/base.ts ./
+COPY web/apps/raceroom/*.mjs web/apps/raceroom/base.ts web/apps/raceroom/settings.ts ./
+# The usual settings, and the names that they are written with.
+COPY web/apps/raceroom/dashboard.json ./
+COPY web/apps/raceroom/app/names.gen.ts ./app/
 
 ENV PORT=3000
 EXPOSE 3000

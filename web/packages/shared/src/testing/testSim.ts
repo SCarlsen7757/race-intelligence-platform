@@ -11,6 +11,7 @@ export function testSim(overrides: Partial<SimDefinition> = {}): SimDefinition {
     sessionTypeNames: ['Practice', 'Race'],
     raceSessionType: 1,
     carClassName: () => undefined,
+    carClassGroup: () => undefined,
     pictures: {
       carClass: () => null,
       layout: () => null,

@@ -1,4 +1,5 @@
 import { useSimBase } from '../sim/sim';
+import { classLabel } from './classes';
 import { forget, useLoaded } from '../ui/useLoaded';
 
 /** Classes beyond these look the same as each other, which is better than a class that looks like another. */
@@ -91,7 +92,7 @@ function RingedLogo({ src, index }: { src: string; index: number }) {
  * on it, and by a screen reader.
  */
 export function ClassMark({ index, id = null }: { index: number; id?: string | null | undefined }) {
-  const name = useSimBase().carClassName(id ?? '');
+  const name = classLabel(useSimBase(), id);
   const logo = useLogo(id);
 
   return (
@@ -111,34 +112,52 @@ export function ClassMark({ index, id = null }: { index: number; id?: string | n
   );
 }
 
-/** What the shapes and the logos of a session mean, for the line with the tabs. */
+/** What the shapes and the logos of a session mean, for the line with the tabs. Classes that count as one are one of them. */
 export function ClassList({ classes }: { classes: ReadonlyMap<string, number> }) {
-  const { carClassName } = useSimBase();
+  const { carClassName, carClassGroup } = useSimBase();
   if (classes.size === 0) {
     return null;
   }
 
   return (
     <ul className="class-list" aria-label="Classes">
-      {[...classes].map(([id, index]) => (
-        <li key={id}>
-          <svg className="class-list__mark" viewBox={BOX} aria-hidden="true">
-            <ClassShape index={index} size={SHAPE} />
-          </svg>
-          <ListedLogo id={id} index={index} />
-          {carClassName(id) ?? `Class ${id}`}
-        </li>
-      ))}
+      {[...Map.groupBy(classes.keys(), (id) => classes.get(id)!)].map(([index, ids]) => {
+        const name = carClassGroup(ids[0]!)?.name ?? carClassName(ids[0]!) ?? `Class ${ids[0]!}`;
+        return (
+          <li key={index}>
+            <svg className="class-list__mark" viewBox={BOX} aria-hidden="true">
+              <ClassShape index={index} size={SHAPE} />
+            </svg>
+            {ids.map((id) => (
+              <ListedLogo key={id} id={id} index={index} beside={name} />
+            ))}
+            {name}
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
-/** Empty until the logo is there, because the shape is beside it already. */
-function ListedLogo({ id, index }: { id: string; index: number }) {
+/**
+ * Empty until the logo is there, because the shape is beside it already. It says its own name when that is not the one
+ * beside it: some logos differ only in a small year.
+ */
+function ListedLogo({ id, index, beside }: { id: string; index: number; beside: string }) {
   const logo = useLogo(id);
+  const name = useSimBase().carClassName(id);
+  const says =
+    name === undefined || name === beside
+      ? { 'aria-hidden': true }
+      : { role: 'img', 'aria-label': name, title: name };
+
   return (
-    <svg className="class-list__mark" viewBox={BOX} aria-hidden="true">
-      {logo !== null && <RingedLogo src={logo} index={index} />}
-    </svg>
+    <span className="class-list__mark" {...says}>
+      {logo !== null && (
+        <svg viewBox={BOX} aria-hidden="true">
+          <RingedLogo src={logo} index={index} />
+        </svg>
+      )}
+    </span>
   );
 }
