@@ -129,6 +129,7 @@
 .track-map__legend i {
   width: 14px;
   height: 9px;
+  forced-color-adjust: none;
 }
 
 .track-map__plot {
@@ -235,6 +236,7 @@
 .traces__plot {
   position: relative;
   min-width: 0;
+  isolation: isolate;
 }
 
 .traces__row .traces__plot {
@@ -300,6 +302,8 @@
 .traces__loss::after {
   content: '';
   position: absolute;
+  /* Below the marks, or it would cover the one beside it. */
+  z-index: -1;
   inset: -6px -9px;
 }
 

@@ -68,6 +68,10 @@ export function drawTrend(
     g.fillStyle = colour('--surface');
     const [top, end] = [y(Math.min(high, band[1])), y(Math.max(low, band[0]))];
     g.fillRect(0, top, width, Math.max(0, end - top));
+    // The fill alone is hardly there, and not at all in a contrast theme.
+    g.fillStyle = colour('--grid');
+    g.fillRect(0, top, width, 1);
+    g.fillRect(0, end - 1, width, 1);
   }
 
   g.strokeStyle = colour('--grid');

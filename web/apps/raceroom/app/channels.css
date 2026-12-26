@@ -3,3 +3,11 @@
   --brake: #e5405a;
   --throttle: #4cc38a;
 }
+
+/* The two are told apart by their row, and on the track map by their width. */
+@media (forced-colors: active) {
+  :root {
+    --brake: CanvasText;
+    --throttle: LinkText;
+  }
+}

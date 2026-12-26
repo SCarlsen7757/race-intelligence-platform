@@ -38,7 +38,7 @@ export function useCanvas(draw: Draw) {
     const again = () => paint(element, latest.current);
     const observer = new ResizeObserver(again);
     observer.observe(element);
-    const forget = onSharpness(again);
+    const forget = onOtherLook(again);
     // The labels are drawn, so they cannot change font by themselves.
     void document.fonts?.ready.then(again);
 
@@ -51,8 +51,8 @@ export function useCanvas(draw: Draw) {
   return canvas;
 }
 
-/** Tells when the window goes to a screen with other pixels, or somebody zooms in. */
-function onSharpness(tell: () => void): () => void {
+/** Tells of a screen with other pixels, of somebody zooming in, and of a contrast theme. */
+function onOtherLook(tell: () => void): () => void {
   const end = new AbortController();
   const listen = () => {
     matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener(
@@ -65,6 +65,7 @@ function onSharpness(tell: () => void): () => void {
     );
   };
   listen();
+  matchMedia('(forced-colors: active)').addEventListener('change', tell, { signal: end.signal });
 
   return () => end.abort();
 }

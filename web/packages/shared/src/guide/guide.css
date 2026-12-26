@@ -325,6 +325,12 @@
   background: var(--flag-green);
 }
 
+@media (forced-colors: active) {
+  .guide__flag {
+    forced-color-adjust: none;
+  }
+}
+
 .guide .guide__label {
   width: 58px;
   vertical-align: middle;

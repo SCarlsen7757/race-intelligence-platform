@@ -188,7 +188,7 @@ export function lossStrengths(delta: Float64Array): readonly number[] {
   });
 }
 
-/** A whole lap in one line: where time was lost, and where it was won. */
+/** A whole lap in one line: where time was lost, and at half the height where it was won. */
 export function drawStrip(
   g: CanvasRenderingContext2D,
   width: number,
@@ -200,7 +200,8 @@ export function drawStrip(
     if (strength !== 0) {
       g.fillStyle = colour(strength > 0 ? '--lost' : '--won');
       g.globalAlpha = Math.abs(strength);
-      g.fillRect((bin / BINS) * width, 0, width / BINS + 0.5, height);
+      const top = strength > 0 ? 0 : height / 2;
+      g.fillRect((bin / BINS) * width, top, width / BINS + 0.5, height - top);
     }
   });
 }
