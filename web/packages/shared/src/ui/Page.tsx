@@ -1,8 +1,9 @@
 import { Link, useLocation } from '@tanstack/react-router';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { GuideContext, type OpenGuide } from '../guide/GuideContext';
-import { GuidePanel } from '../guide/GuidePanel';
+import type { GuidePanelProps } from '../guide/GuidePanel';
 import { useConnected } from '../live/useLive';
+import { useSimBase } from '../sim/sim';
 import { ErrorBanner } from './ErrorBanner';
 import { SkipButton } from './SkipButton';
 
@@ -95,10 +96,18 @@ export function Page({
         <GuideContext value={guide === undefined ? null : openGuide}>{children}</GuideContext>
       </main>
       {help !== null && (
-        <GuidePanel key={help.opened} first={help.page} side={help.side} onClose={closeGuide} />
+        <Suspense>
+          <Guide key={help.opened} first={help.page} side={help.side} onClose={closeGuide} />
+        </Suspense>
       )}
     </div>
   );
+}
+
+function Guide(props: GuidePanelProps) {
+  const { GuidePanel } = useSimBase();
+
+  return <GuidePanel {...props} />;
 }
 
 /** Where the first page was. Until somebody goes on from there, the browser takes care of the focus. */

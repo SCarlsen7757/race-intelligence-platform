@@ -50,6 +50,15 @@ describe('loading laps', () => {
     expect(Math.max(...asked.map((laps) => laps.length))).toBe(8);
   });
 
+  it('lets what somebody waits for go before the rest', async () => {
+    serve();
+    const loader = load(upTo(20), [12]);
+
+    await vi.waitFor(() => expect(loaded(loader)).toEqual(upTo(20)));
+    const priorities = vi.mocked(fetch).mock.calls.map(([, init]) => init!.priority);
+    expect(priorities).toEqual(['auto', 'low', 'low', 'low']);
+  });
+
   it('can load only the first lap that has a trace, and the rest later', async () => {
     const asked = serve((laps) => (laps.includes(12) ? 400 : undefined));
     const loader = new LapLoader('s', upTo(20), TEST_LAPS, track, 'every');

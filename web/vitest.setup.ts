@@ -62,6 +62,15 @@ if (typeof globalThis.ResizeObserver !== 'function') {
   };
 }
 
+/** Not in jsdom either. It never says anything, so for a test every chart can be seen. */
+if (typeof globalThis.IntersectionObserver !== 'function') {
+  globalThis.IntersectionObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof IntersectionObserver;
+}
+
 /**
  * jsdom implements no `scrollTo` either, and the router's scroll restoration calls it on every
  * navigation. Left alone it logs a "Not implemented" error per test, which buries real ones.

@@ -1,3 +1,4 @@
+import { GuidePanel } from '../guide/GuidePanel';
 import type { SimDefinition } from '../sim/sim';
 
 const NOTHING: readonly never[] = [];
@@ -9,6 +10,7 @@ export function testSim(overrides: Partial<SimDefinition> = {}): SimDefinition {
     name: 'Test Sim',
     sessionTypeNames: ['Practice', 'Race'],
     raceSessionType: 1,
+    GuidePanel,
     laps: {
       channels: [],
       read: () => ({ time: [], fraction: [], lines: {}, steps: {} }),

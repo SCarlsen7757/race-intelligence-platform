@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { useConnected, useLive, useRooms } from '../live/useLive';
-import { useSim } from '../sim/sim';
+import { useSimBase } from '../sim/sim';
 import { Page } from '../ui/Page';
 import { LiveSessions } from './LiveSessions';
 import { StoredSessions } from './StoredSessions';
@@ -12,7 +12,7 @@ import { StoredSessions } from './StoredSessions';
  */
 export function SessionsView() {
   const { connection } = useLive();
-  const { gameKey, name } = useSim();
+  const { gameKey, name } = useSimBase();
   const allRooms = useRooms();
   const rooms = useMemo(
     () => allRooms.filter((room) => room.gameKey === gameKey),

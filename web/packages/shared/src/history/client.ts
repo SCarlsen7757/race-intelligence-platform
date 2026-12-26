@@ -44,6 +44,9 @@ export class ReadApiError extends Error {
   }
 }
 
+/** So long nothing takes, and without an end nobody would ever be offered to try again. */
+const NO_ANSWER_MS = 60_000;
+
 /**
  * One GET against the read API.
  *
@@ -52,11 +55,15 @@ export class ReadApiError extends Error {
  * this endpoint serves at most 36000 at a time" is worth surfacing rather than replacing with
  * "request failed".
  */
-export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
-  // `signal` spread in only when present: `exactOptionalPropertyTypes` is on, and `RequestInit`
-  // types the field as `AbortSignal | null` rather than optional-undefined.
+export async function getJson<T>(
+  path: string,
+  signal?: AbortSignal,
+  priority: RequestPriority = 'auto',
+): Promise<T> {
+  const noAnswer = AbortSignal.timeout(NO_ANSWER_MS);
   const response = await fetch(readUrl(path), {
-    ...(signal === undefined ? {} : { signal }),
+    signal: signal === undefined ? noAnswer : AbortSignal.any([signal, noAnswer]),
+    priority,
     headers: { accept: 'application/json' },
   });
 
@@ -168,9 +175,11 @@ export function fetchLapsTelemetry(
   lapNumbers: readonly number[],
   channels: readonly string[],
   signal?: AbortSignal,
+  priority?: RequestPriority,
 ): Promise<StoredTelemetry> {
   return getJson<StoredTelemetry>(
     `/api/v1/recordings/${recordingId}/telemetry?lap=${lapNumbers.join(',')}&channels=${channels.join(',')}`,
     signal,
+    priority,
   );
 }

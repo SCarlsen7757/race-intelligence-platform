@@ -40,7 +40,7 @@ WORKDIR /web/apps/raceroom
 COPY --from=build /web/apps/raceroom/dist ./dist
 # The entry that actually listens. dist/server/server.js only exports a fetch handler, so running it
 # directly exits 0 immediately.
-COPY web/apps/raceroom/server.mjs web/apps/raceroom/replayProxy.mjs ./
+COPY web/apps/raceroom/server.mjs web/apps/raceroom/headers.mjs web/apps/raceroom/replayProxy.mjs ./
 
 ENV PORT=3000
 EXPOSE 3000

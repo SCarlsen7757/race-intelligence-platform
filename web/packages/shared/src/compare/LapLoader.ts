@@ -47,6 +47,8 @@ export class LapLoader {
   private request: AbortController | null = null;
   /** What the request is for. */
   private asked: readonly number[] = [];
+  /** Whether nobody is waiting for that. */
+  private isAhead = false;
   private snapshot: LoadedLaps = NOTHING_LOADED;
 
   constructor(
@@ -109,6 +111,7 @@ export class LapLoader {
     const everything = this.extent === 'every' && this.candidates === null;
     const queue = first.length > 0 || !everything ? first : this.laps.filter(missing);
     const alone = queue.find((lap) => this.alone.has(lap));
+    this.isAhead = first.length === 0;
 
     return alone === undefined ? queue.slice(0, LAPS_PER_REQUEST) : [alone];
   }
@@ -129,6 +132,7 @@ export class LapLoader {
           laps,
           this.sim.channels,
           request.signal,
+          this.isAhead ? 'low' : 'auto',
         );
         if (request.signal.aborted) {
           return;

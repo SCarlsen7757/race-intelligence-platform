@@ -21,19 +21,13 @@ import { TabRow } from '../layout/TabRow';
 import { LAPS_TAB } from '../stored/charts';
 import { useStoredCopy, type StoredCopy } from '../stored/useStoredCopy';
 import { DriverPicker } from './DriverPicker';
-import {
-  leastOf,
-  parseTabSearch,
-  useLayout,
-  useStacked,
-  type Layout,
-  type TabSearch,
-} from '../layout/useLayout';
+import { leastOf, useLayout, useStacked, type Layout } from '../layout/useLayout';
 import { trackLabel } from '../sessions/trackLabel';
 import { sessionTypeName, useSim } from '../sim/sim';
 import { Page } from '../ui/Page';
 import { liveCharts } from './charts';
 import { raceEnd, type RaceEnd } from './lapsToGo';
+import type { RaceSearch } from './raceRoute';
 import { RaceSessionProvider } from './RaceSessionProvider';
 import type { RaceState } from './RaceTracker';
 import { useRaceSession, type RaceSession } from './session';
@@ -45,12 +39,6 @@ const NO_RECORDINGS: readonly string[] = [];
 /** Timing comes ten times a second. This is more than a short network hiccup. */
 const SILENT_AFTER_MS = 3000;
 
-/** What the address says is on screen. */
-interface RaceSearch extends TabSearch {
-  /** In a replay, the number of the driver to begin with. */
-  readonly driver?: number;
-}
-
 interface Choice {
   readonly roomId: string;
   readonly driver: string;
@@ -59,7 +47,7 @@ interface Choice {
 }
 
 /** One live session. What is on screen belongs to it, so another session starts afresh. The tabs are the window's. */
-function RaceView() {
+export function RaceView() {
   const { roomId } = useParams<AnyRouter, undefined, false>({ strict: false }) as {
     roomId: string;
   };
@@ -347,12 +335,3 @@ function Charts({
     />
   );
 }
-
-/** The route of one live session, for an app to put in its tree with `roomId` in the path. */
-export const RACE_ROUTE = {
-  validateSearch: (search: Record<string, unknown>): RaceSearch => ({
-    ...parseTabSearch(search),
-    ...(Number.isInteger(search.driver) ? { driver: search.driver as number } : {}),
-  }),
-  component: RaceView,
-};

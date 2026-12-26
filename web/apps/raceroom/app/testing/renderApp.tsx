@@ -7,14 +7,16 @@ import {
   RouterProvider,
 } from '@tanstack/react-router';
 import { act, render } from '@testing-library/react';
-import { SimContext } from '@race-intelligence/shared/sim/sim.ts';
+import { SimBaseContext, SimContext } from '@race-intelligence/shared/sim/sim.ts';
 import { ROUTER_DEFAULTS } from '../router';
 import { RACEROOM } from '../sim';
 import { RaceRoomStore } from '../telemetry/store';
 import { SESSION_ROUTE } from '@race-intelligence/shared/stored/SessionRoute.tsx';
+import { StoredScreen } from '@race-intelligence/shared/stored/StoredScreen.tsx';
 import { GuideView } from '@race-intelligence/shared/guide/GuideView.tsx';
 import { SessionsView } from '@race-intelligence/shared/sessions/SessionsView.tsx';
-import { RACE_ROUTE } from '@race-intelligence/shared/race/RaceView.tsx';
+import { RACE_ROUTE } from '@race-intelligence/shared/race/raceRoute.ts';
+import { RaceView } from '@race-intelligence/shared/race/RaceView.tsx';
 import { LiveProvider } from '@race-intelligence/shared/live/LiveProvider.tsx';
 
 /**
@@ -29,11 +31,13 @@ import { LiveProvider } from '@race-intelligence/shared/live/LiveProvider.tsx';
 function buildRouteTree() {
   const rootRoute = createRootRoute({
     component: () => (
-      <SimContext value={RACEROOM}>
-        <LiveProvider createStore={() => new RaceRoomStore()}>
-          <Outlet />
-        </LiveProvider>
-      </SimContext>
+      <SimBaseContext value={RACEROOM}>
+        <SimContext value={RACEROOM}>
+          <LiveProvider createStore={() => new RaceRoomStore()}>
+            <Outlet />
+          </LiveProvider>
+        </SimContext>
+      </SimBaseContext>
     ),
   });
 
@@ -47,12 +51,14 @@ function buildRouteTree() {
     getParentRoute: () => rootRoute,
     path: '/rooms/$roomId',
     ...RACE_ROUTE,
+    component: RaceView,
   });
 
   const storedSessionRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/sessions/$sessionId',
     ...SESSION_ROUTE,
+    component: StoredScreen,
   });
 
   const guideRoute = createRoute({

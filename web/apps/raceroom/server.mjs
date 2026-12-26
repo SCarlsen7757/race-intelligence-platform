@@ -28,12 +28,14 @@
  *
  * See `packages/shared/src/config/runtimeConfig.ts` for the other end of that.
  */
+import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 import { serve } from 'srvx';
 import { staticMiddleware } from 'srvx/static';
 
 import handler from './dist/server/server.js';
+import { contentPolicy, secure } from './headers.mjs';
 import { replayProxy } from './replayProxy.mjs';
 
 // Resolved against this file rather than the process's working directory, so the server behaves
@@ -130,28 +132,37 @@ const runtimeConfig = {
 // `URL.origin` above, which is scheme, host and port only. An origin cannot contain `<`, so it
 // cannot close the script element it is written into. That is a property of requireOrigin, so if
 // this ever carries a value from anywhere else, it needs escaping again.
-const configScript = `<script>window.__RIP_CONFIG__=${JSON.stringify(runtimeConfig)}</script>`;
+const config = `window.__RIP_CONFIG__=${JSON.stringify(runtimeConfig)}`;
+const policy = contentPolicy(runtimeConfig);
+
+// Every file has a hash of what is in it in its name, so a changed file is another file.
+const YEAR = 365 * 24 * 60 * 60;
 
 /**
- * Puts the runtime config into the document on its way out.
+ * Answers with a page, and puts the runtime config into it on its way out.
  *
  * A response rewrite rather than something the app renders, so that no application code has to know
- * this process exists — the app reads a global and does not care who set it. Only HTML is touched;
- * every asset falls through untouched, and so does anything without a head to inject into.
+ * this process exists — the app reads a global and does not care who set it. What the app is told is
+ * the nonce, in `router.tsx`, because it has scripts of its own to put it on.
  */
-async function injectRuntimeConfig(request, next) {
-  const response = await next();
+async function page(request) {
+  const nonce = randomBytes(16).toString('base64');
+  const response = await handler.fetch(request, { context: { nonce } });
 
   if (!response.headers.get('content-type')?.includes('text/html')) {
     return response;
   }
 
+  const headers = new Headers(response.headers);
+  headers.set('content-security-policy', policy(nonce));
+  // It names the files of this build, and the next one has others.
+  headers.set('cache-control', 'no-cache');
   const html = await response.text();
-  if (!html.includes('<head>')) {
-    return new Response(html, response);
-  }
 
-  return new Response(html.replace('<head>', `<head>${configScript}`), response);
+  return new Response(
+    html.replace('<head>', () => `<head><script nonce="${nonce}">${config}</script>`),
+    { status: response.status, headers },
+  );
 }
 
 const server = serve({
@@ -160,11 +171,11 @@ const server = serve({
   // Static first: the assets are hashed and immutable, and there is no reason to run a router
   // match over a request for a bundle. Anything not found on disk falls through to SSR.
   middleware: [
-    staticMiddleware({ dir: clientDir }),
+    secure,
+    staticMiddleware({ dir: clientDir, maxAge: YEAR, immutable: true }),
     ...(replayUrl === null ? [] : [replayProxy(replayUrl)]),
-    injectRuntimeConfig,
   ],
-  fetch: handler.fetch,
+  fetch: page,
 });
 
 await server.ready();

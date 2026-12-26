@@ -1,59 +1,19 @@
-import { redirect, useLoaderData, useNavigate, useRouter, useSearch } from '@tanstack/react-router';
-import { useCallback } from 'react';
-import { parseCompareSearch, withChange } from '../compare/comparison';
-import { loadDriver, recorderOf, type StoredSessionData } from '../compare/storedSession';
+import { redirect, useRouter } from '@tanstack/react-router';
+import { parseCompareSearch } from '../compare/comparison';
+import { loadDriver, recorderOf } from '../compare/storedSession';
 import { fetchSession } from '../history/client';
 import { driversOf } from '../history/drivers';
 import { parseTabSearch } from '../layout/useLayout';
 import { Page, takeFocusNext } from '../ui/Page';
 import { TryAgain } from '../ui/TryAgain';
 import { defaultDriver } from './lastDriver';
-import { SessionView, type SessionChange, type SessionSearch } from './SessionView';
+import type { SessionSearch } from './SessionView';
 
 const parseSearch = (search: Record<string, unknown>): SessionSearch => ({
   ...parseCompareSearch(search),
   ...parseTabSearch(search),
   ...(Number.isSafeInteger(search.driver) && { driver: search.driver as number }),
 });
-
-function SessionRoute() {
-  const data = useLoaderData({ strict: false, select: (loaded) => loaded as StoredSessionData });
-  const search = useSearch({ strict: false, select: (found) => found as SessionSearch });
-  const navigate = useNavigate();
-  const router = useRouter();
-  const onSearch = useCallback(
-    (change: SessionChange) =>
-      void navigate({
-        to: '.',
-        search: (search: SessionSearch) => withChange(search, change),
-        replace: true,
-        resetScroll: false,
-      }),
-    [navigate],
-  );
-
-  const onMoved = useCallback(
-    (recordingId: string) =>
-      navigate({
-        to: '/sessions/$sessionId',
-        params: { sessionId: recordingId },
-        search: (search: SessionSearch) => search,
-        replace: true,
-        // It can be the address that is here already, which only leads there when it is loaded again.
-      }).then(() => router.invalidate()),
-    [navigate, router],
-  );
-
-  return (
-    <SessionView
-      key={data.session.sessionId}
-      data={data}
-      search={search}
-      onSearch={onSearch}
-      onMoved={onMoved}
-    />
-  );
-}
 
 /** Also for a mistake while the page is drawn. For a session that does not exist the router has a page. */
 function SessionProblem() {
@@ -81,12 +41,14 @@ async function load({
   params: { sessionId: id },
   deps: { driver },
   location,
+  abortController: { signal },
 }: {
   params: { sessionId: string };
   deps: { driver: number | undefined };
   location: { search: object };
+  abortController: AbortController;
 }) {
-  const session = await fetchSession(id);
+  const session = await fetchSession(id, signal);
   const { sessionId } = session;
   const show = (driver: number) =>
     redirect({
@@ -106,16 +68,16 @@ async function load({
     return show(defaultDriver(drivers).entryNumber);
   }
 
-  return loadDriver(session, driver ?? drivers[0]!.entryNumber);
+  return loadDriver(session, driver ?? drivers[0]!.entryNumber, signal);
 }
 
-/** The route of one stored session, for an app to put in its tree with `sessionId` in the path. */
+/** The route of one stored session, for an app to put in its tree with `sessionId` in the path and
+ * `StoredScreen` on it. */
 export const SESSION_ROUTE = {
   loaderDeps: ({ search }: { search: SessionSearch }) => ({ driver: search.driver }),
   loader: load,
   // Another lap is only another address for what is already here.
   shouldReload: ({ cause }: { cause: string }) => cause !== 'stay',
   validateSearch: parseSearch,
-  component: SessionRoute,
   errorComponent: SessionProblem,
 };

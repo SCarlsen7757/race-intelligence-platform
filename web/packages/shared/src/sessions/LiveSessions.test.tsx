@@ -8,7 +8,7 @@ import {
 import { act, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { LiveRoomSummary } from '../live/contracts';
-import { SimContext } from '../sim/sim';
+import { SimBaseContext } from '../sim/sim';
 import { testSim } from '../testing/testSim';
 import { LiveSessions } from './LiveSessions';
 
@@ -46,9 +46,9 @@ function room(overrides: Partial<LiveRoomSummary> = {}): LiveRoomSummary {
 async function renderList(rooms: LiveRoomSummary[], connected = true) {
   const rootRoute = createRootRoute({
     component: () => (
-      <SimContext value={testSim()}>
+      <SimBaseContext value={testSim()}>
         <LiveSessions rooms={rooms} connected={connected} />
-      </SimContext>
+      </SimBaseContext>
     ),
   });
   const sessionRoute = createRoute({

@@ -49,7 +49,7 @@ export function drawLapLines(
   const y = (value: number) => PADDING + ((value - top) / (bottom - top)) * (floor - 2 * PADDING);
   // What matters the most last, so that it is on top.
   const weight = ({ chosen, near = false }: LapLine) => (chosen ? 2 : near ? 1 : 0);
-  const ordered = [...lines].sort((a, b) => weight(a) - weight(b));
+  const ordered = lines.toSorted((a, b) => weight(a) - weight(b));
 
   g.save();
   g.beginPath();

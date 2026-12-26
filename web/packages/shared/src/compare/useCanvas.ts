@@ -2,7 +2,34 @@ import { useEffect, useRef } from 'react';
 
 type Draw = (context: CanvasRenderingContext2D, width: number, height: number) => void;
 
+/** Canvases that are far from the screen, and how to draw them once they come near. */
+const away = new WeakMap<Element, (() => void) | null>();
+
+let nearness: IntersectionObserver | null = null;
+
+/** One for all of them. A chart that is scrolled to is drawn before it is seen. */
+const watcher = (): IntersectionObserver =>
+  (nearness ??= new IntersectionObserver(
+    (entries) => {
+      for (const { target, isIntersecting } of entries) {
+        const draw = away.get(target);
+        if (!isIntersecting) {
+          away.set(target, draw ?? null);
+        } else {
+          away.delete(target);
+          draw?.();
+        }
+      }
+    },
+    { rootMargin: '200px' },
+  ));
+
 function paint(element: HTMLCanvasElement, draw: Draw): void {
+  if (away.has(element)) {
+    away.set(element, () => paint(element, draw));
+    return;
+  }
+
   const { clientWidth: width, clientHeight: height } = element;
   const context = element.getContext('2d');
   if (context === null || width === 0) {
@@ -23,7 +50,10 @@ function paint(element: HTMLCanvasElement, draw: Draw): void {
   draw(context, width, height);
 }
 
-/** Draws a canvas again whenever `draw` or its size changes. Keep `draw` the same between renders. */
+/**
+ * Draws a canvas again whenever `draw` or its size changes, and only while it can be seen. Keep `draw` the same
+ * between renders.
+ */
 export function useCanvas(draw: Draw) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const latest = useRef(draw);
@@ -38,12 +68,15 @@ export function useCanvas(draw: Draw) {
     const again = () => paint(element, latest.current);
     const observer = new ResizeObserver(again);
     observer.observe(element);
+    watcher().observe(element);
     const forget = onOtherLook(again);
     // The labels are drawn, so they cannot change font by themselves.
     void document.fonts?.ready.then(again);
 
     return () => {
       observer.disconnect();
+      watcher().unobserve(element);
+      away.delete(element);
       forget();
     };
   }, []);

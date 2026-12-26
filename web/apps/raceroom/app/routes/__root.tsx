@@ -1,8 +1,9 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { FONT } from '@race-intelligence/shared/ui/font.ts';
 import { LiveProvider } from '@race-intelligence/shared/live/LiveProvider.tsx';
-import { SimContext } from '@race-intelligence/shared/sim/sim.ts';
-import { RACEROOM } from '../sim';
+import { SimBaseContext } from '@race-intelligence/shared/sim/sim.ts';
+import { RACEROOM_BASE } from '../simBase';
 import css from '../styles.css?url';
 import { RaceRoomStore } from '../telemetry/store';
 
@@ -24,7 +25,11 @@ export const Route = createRootRoute({
       { name: 'color-scheme', content: 'dark' },
       { name: 'text-scale', content: 'scale' },
     ],
-    links: [{ rel: 'stylesheet', href: css }],
+    links: [
+      { rel: 'stylesheet', href: css },
+      // Otherwise it is only asked for once the stylesheet has been read.
+      { rel: 'preload', href: FONT, as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' },
+    ],
   }),
   shellComponent: RootDocument,
   component: RootComponent,
@@ -46,10 +51,10 @@ function RootDocument({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   return (
-    <SimContext value={RACEROOM}>
+    <SimBaseContext value={RACEROOM_BASE}>
       <LiveProvider createStore={() => new RaceRoomStore()}>
         <Outlet />
       </LiveProvider>
-    </SimContext>
+    </SimBaseContext>
   );
 }

@@ -1,5 +1,6 @@
 import { Page } from '@race-intelligence/shared/ui/Page.tsx';
 import { createRouter } from '@tanstack/react-router';
+import { getGlobalStartContext } from '@tanstack/react-start';
 import { routeTree } from './routeTree.gen';
 
 /** Router options the tests share with the real router. */
@@ -15,10 +16,14 @@ export const ROUTER_DEFAULTS = {
  * pointer reaches the link.
  */
 export function getRouter() {
+  // From server.mjs, for the scripts in the page. In the browser the router reads it off the page itself.
+  const { nonce } = (getGlobalStartContext() ?? {}) as { nonce?: string };
+
   return createRouter({
     routeTree,
     defaultPreload: 'intent',
     scrollRestoration: true,
+    ...(nonce !== undefined && { ssr: { nonce } }),
     ...ROUTER_DEFAULTS,
   });
 }

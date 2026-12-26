@@ -123,6 +123,8 @@ describe('the guide', () => {
     const opener = screen.getByRole('button', { name: 'Guide' });
     opener.focus();
     await click('Guide');
+    // It is a file of its own, which has to come first.
+    await screen.findByRole('dialog', { name: 'Guide' });
     const panel = () => screen.queryByRole('dialog', { name: 'Guide' });
     await expectAccessible();
     const inside = within(panel()!);
@@ -155,6 +157,7 @@ describe('the guide', () => {
     vi.stubGlobal('innerWidth', 390);
     await renderApp('/');
     await click('Guide');
+    await screen.findByRole('dialog');
     expect(showModal).toHaveBeenCalledOnce();
     // Escape and the gesture for going back close a dialog without a key being pressed.
     const panel = screen.getByRole<HTMLDialogElement>('dialog');

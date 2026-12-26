@@ -7,7 +7,7 @@ import {
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { StoredRecording, StoredSession } from '../history/contracts';
-import { SimContext } from '../sim/sim';
+import { SimBaseContext } from '../sim/sim';
 import { stubFetch, type FetchStub, type StubRoutes } from '../testing/stubFetch';
 import { testSim } from '../testing/testSim';
 import { StoredSessions } from './StoredSessions';
@@ -25,9 +25,9 @@ async function renderRoutes(routes: StubRoutes) {
   const router = createRouter({
     routeTree: createRootRoute({
       component: () => (
-        <SimContext value={testSim()}>
+        <SimBaseContext value={testSim()}>
           <StoredSessions />
-        </SimContext>
+        </SimBaseContext>
       ),
     }),
     history: createMemoryHistory({ initialEntries: ['/'] }),
