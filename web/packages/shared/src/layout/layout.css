@@ -178,6 +178,7 @@
   flex: 1;
   --pane-space: var(--space-8);
   min-height: 0;
+  font-size: var(--normal);
   padding: var(--pane-space) var(--space-12);
   overflow: auto;
   /* The keyboard never goes to something below the heading of a table. */
@@ -185,7 +186,7 @@
   scrollbar-width: thin;
   scrollbar-color: var(--muted) transparent;
   container-type: size;
-  zoom: var(--zoom);
+  zoom: var(--chart-zoom);
 }
 
 .pane__chart:focus-visible {
@@ -254,7 +255,7 @@
 }
 
 .pane__bar button {
-  width: 32px;
+  width: 2rem;
   color: var(--muted);
 }
 
@@ -265,7 +266,7 @@
 
 .pane__bar svg {
   display: block;
-  width: 16px;
+  width: 1rem;
   margin: auto;
   fill: none;
   stroke: currentcolor;
@@ -391,8 +392,8 @@
 /* The list of charts */
 
 .chart-list {
-  width: min(640px, 100vw - 24px);
-  height: min(760px, 100dvh - 48px);
+  width: min(40rem, 100vw - 24px);
+  height: min(47.5rem, 100dvh - 48px);
   padding: 0;
   border: 2px solid var(--ink);
   background: var(--ground);
@@ -441,7 +442,7 @@
 
 .chart-list section button {
   display: grid;
-  grid-template-columns: 170px 1fr;
+  grid-template-columns: 10.625rem 1fr;
   gap: var(--space-2) var(--space-12);
   width: 100%;
   padding: var(--space-8);
@@ -474,7 +475,7 @@
 
 .parts {
   position: fixed;
-  width: min(330px, 100vw - 16px);
+  width: min(20.625rem, 100vw - 16px);
   max-height: calc(100dvh - 16px);
   margin: 0;
   padding: 0;
@@ -532,8 +533,8 @@
 
 .parts input {
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 1.125rem;
+  height: 1.125rem;
   margin: 0;
   accent-color: var(--ink);
 }
@@ -561,7 +562,7 @@
 
 .parts svg {
   display: block;
-  width: 16px;
+  width: 1rem;
   margin: auto;
   fill: none;
   stroke: currentcolor;
@@ -580,7 +581,7 @@
 /* Layouts to and from an AI, a file or a friend. */
 
 .share {
-  width: min(660px, 100vw - 32px);
+  width: min(41.25rem, 100vw - 32px);
   max-height: calc(100dvh - 32px);
   padding: 0;
   border: 2px solid var(--ink);
@@ -666,7 +667,7 @@
 
 .share__tabs {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(18.125rem, 100%), 1fr));
   gap: var(--space-12);
   margin-bottom: var(--space-12);
 }
@@ -691,7 +692,7 @@
 /* A small picture of a tab. */
 
 .share figure > * {
-  height: 240px;
+  height: 15rem;
   border: 1px solid var(--rule);
 }
 
@@ -740,7 +741,7 @@
   color: var(--muted);
 }
 
-@media (width < 760px) {
+@media (width < 47.5em) {
   .tabs {
     margin-inline: var(--space-12);
   }

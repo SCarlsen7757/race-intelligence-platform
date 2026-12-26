@@ -1,6 +1,8 @@
 .compare {
   --strip: 290px;
 
+  zoom: var(--text);
+  font-size: var(--normal);
   display: grid;
   grid-template: 'side picker' 'side state' 'side traces' 'side details' 1fr / 570px minmax(0, 1fr);
   gap: var(--space-12) var(--space-24);
@@ -408,7 +410,7 @@
   color: var(--ground);
 }
 
-@media (width < 760px), (pointer: coarse) {
+@media (width < 47.5em), (pointer: coarse) {
   .losses button {
     padding-block: var(--space-12);
   }
@@ -432,7 +434,7 @@
   text-align: left;
 }
 
-@media (width < 1500px) {
+@media (width < 93.75em) {
   .compare {
     --strip: 170px;
 
@@ -446,9 +448,9 @@
   }
 }
 
-@media (width < 1000px) {
+@media (width < 62.5em) {
   .compare {
-    --strip: 50vw;
+    --strip: calc(50vw / var(--text));
 
     grid-template: 'picker' 'state' 'map' 'traces' 'details' 'laps' / minmax(0, 1fr);
   }
@@ -466,7 +468,7 @@
   }
 }
 
-@media (width < 760px) {
+@media (width < 47.5em) {
   .compare__details {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-16);
@@ -497,6 +499,13 @@
 
   .lap-list__gap {
     display: none;
+  }
+}
+
+/* With very large text. */
+@container (width < 260px) {
+  .measures td {
+    white-space: normal;
   }
 }
 
@@ -632,7 +641,7 @@
 }
 
 /* Only the corner itself fits beside the laps. */
-@media (width < 760px) {
+@media (width < 47.5em) {
   .corners {
     --corner: 56px;
 

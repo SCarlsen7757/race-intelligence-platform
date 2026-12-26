@@ -91,14 +91,14 @@
 
 /* Both words fit, so that nothing moves when it changes. */
 .replay .button:first-child {
-  min-width: 72px;
+  min-width: 4.5rem;
 }
 
 .replay span {
   margin-left: var(--space-12);
 }
 
-@media (width < 760px) {
+@media (width < 47.5em) {
   /* All of the ways out in one row, so that the page itself begins further up. */
   .page__header {
     gap: var(--space-8);

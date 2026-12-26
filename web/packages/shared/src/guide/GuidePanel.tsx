@@ -1,11 +1,9 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSim } from '../sim/sim';
+import { isPhone } from '../ui/textSize';
 import { GuideArticle } from './GuideArticle';
 import { PanelContext } from './GuideLink';
 import { guidePages, START } from './pages';
-
-/** As in guide.css. */
-const PHONE = 760;
 
 /**
  * One page of the guide over the screen. What is behind it goes on, and can be used.
@@ -31,7 +29,7 @@ export const GuidePanel = memo(function GuidePanel({
   useLayoutEffect(() => {
     const box = panel.current!;
     const opener = document.activeElement;
-    const covers = window.innerWidth < PHONE && typeof box.showModal === 'function';
+    const covers = isPhone() && typeof box.showModal === 'function';
     if (covers) {
       // It covers everything there, so nothing behind it may be reached.
       box.showModal();

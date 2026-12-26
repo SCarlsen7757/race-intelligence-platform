@@ -1,7 +1,7 @@
 .sessions {
   display: grid;
   gap: var(--space-48);
-  max-width: 1280px;
+  max-width: 80rem;
 }
 
 .sessions h2 {
@@ -85,7 +85,7 @@
   margin-top: var(--space-16);
 }
 
-@media (width < 760px) {
+@media (width < 47.5em) {
   .sessions__table,
   .sessions__table tbody {
     display: block;

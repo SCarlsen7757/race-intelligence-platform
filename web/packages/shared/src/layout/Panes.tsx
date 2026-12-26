@@ -210,12 +210,12 @@ export function Panes({ layout, charts }: { layout: Layout; charts: ShownCharts 
   );
 }
 
-/** Text is larger on a large screen, and then a chart needs more room too. */
+/** A chart that is drawn larger needs more room too. */
 function least(pane: Pane, charts: ShownCharts) {
   const { width, height } = leastSize(pane, leastOf(charts));
   return {
-    minWidth: `calc(${width}px * var(--zoom))`,
-    minHeight: `calc(${height}px * var(--zoom))`,
+    minWidth: `calc(${width}px * var(--chart-zoom))`,
+    minHeight: `calc(${height}px * var(--chart-zoom))`,
   };
 }
 

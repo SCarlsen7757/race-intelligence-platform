@@ -22,6 +22,7 @@ export const Route = createRootRoute({
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
       // The window is dark before the stylesheet is there.
       { name: 'color-scheme', content: 'dark' },
+      { name: 'text-scale', content: 'scale' },
     ],
     links: [{ rel: 'stylesheet', href: css }],
   }),

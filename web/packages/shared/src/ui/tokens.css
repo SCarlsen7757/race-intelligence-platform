@@ -31,13 +31,6 @@
 
   --error: #ff9b8f;
 
-  /* The sizes of text. What is read from across the room is large, and everything else is one of these. */
-  --small: 13px;
-  --normal: 15px;
-  --title: 16px;
-  --section: 20px;
-  --page: 24px;
-  --figure: 46px;
   --condensed: 82%;
 
   /* The weights beside the normal one: for names and headings, and for the one that matters most of many. */
@@ -59,48 +52,72 @@
   --board-detail: clamp(13px, 9cqh, 26px);
   --board-warning: clamp(16px, 38cqh, 60px);
 
+  /* A large screen is read from further away, and there is room for it. */
+  --zoom: 1;
+  /* How many times the usual size the reader has chosen for text. Dividing one length by another is not everywhere yet. */
+  --text: max(1, tan(atan2(1rem, 16px)));
+  /* A chart is a drawing, so it grows as a whole, and its sizes are in px. */
+  --chart-zoom: calc(var(--zoom) * var(--text));
+
+  /* What all other sizes are made of. */
+  --px: 0.0625rem;
+}
+
+:is(.pane__chart, .compare) {
+  --px: 1px;
+}
+
+:root,
+:is(.pane__chart, .compare) {
+  /* The sizes of text. What is read from across the room is large, and everything else is one of these. */
+  --small: calc(13 * var(--px));
+  --normal: calc(15 * var(--px));
+  --title: calc(16 * var(--px));
+  --section: calc(20 * var(--px));
+  --page: calc(24 * var(--px));
+  --figure: calc(46 * var(--px));
+
   /*
    * The height of a table row, and of everything that can be pressed. The tabs and what is only there in Edit
    * are lower, because the charts need the room.
    */
-  --row: 28px;
-  --control: 34px;
-  --low-control: 30px;
-
-  /* A large screen is read from further away, and there is room for it. */
-  --zoom: 1;
+  --row: calc(28 * var(--px));
+  --control: calc(34 * var(--px));
+  --low-control: calc(30 * var(--px));
 }
 
-@media (width < 760px) {
-  :root {
-    --page: 20px;
-    --figure: 34px;
+@media (width < 47.5em) {
+  :root,
+  :is(.pane__chart, .compare) {
+    --page: calc(20 * var(--px));
+    --figure: calc(34 * var(--px));
   }
 }
 
 /* A finger needs more room than a mouse, also on a tablet. */
-@media (width < 760px), (pointer: coarse) {
-  :root {
-    --row: 40px;
-    --control: 44px;
-    --low-control: 44px;
+@media (width < 47.5em), (pointer: coarse) {
+  :root,
+  :is(.pane__chart, .compare) {
+    --row: calc(40 * var(--px));
+    --control: calc(44 * var(--px));
+    --low-control: calc(44 * var(--px));
   }
 }
 
 /* In steps, so that zooming in on a large screen never makes the charts smaller than they were. */
-@media (width >= 2000px) and (height >= 1000px) {
+@media (width >= 125em) and (height >= 62.5em) {
   :root {
     --zoom: 1.12;
   }
 }
 
-@media (width >= 2100px) and (height >= 1080px) {
+@media (width >= 131.25em) and (height >= 67.5em) {
   :root {
     --zoom: 1.22;
   }
 }
 
-@media (width >= 2300px) and (height >= 1200px) {
+@media (width >= 143.75em) and (height >= 75em) {
   :root {
     --zoom: 1.33;
   }

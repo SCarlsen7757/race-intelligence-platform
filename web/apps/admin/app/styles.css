@@ -47,7 +47,7 @@
 /* Signing in */
 
 .gate {
-  max-width: 400px;
+  max-width: 25rem;
   margin: 0 auto;
   padding: 14vh var(--space-16) var(--space-48);
   line-height: 1.5;
@@ -72,7 +72,7 @@
 
 .drivers {
   display: grid;
-  grid-template-columns: minmax(240px, 320px) minmax(0, 720px);
+  grid-template-columns: minmax(15rem, 20rem) minmax(0, 45rem);
   gap: var(--space-24) var(--space-48);
   align-items: start;
 }
@@ -145,8 +145,8 @@
 }
 
 .choice input {
-  width: 18px;
-  height: 18px;
+  width: 1.125rem;
+  height: 1.125rem;
   accent-color: var(--ink);
 }
 
@@ -189,7 +189,7 @@
 }
 
 .inline-form .field {
-  flex: 1 1 160px;
+  flex: 1 1 10rem;
 }
 
 .inline-form > .link-button {
@@ -221,11 +221,11 @@
 }
 
 .new-key input {
-  flex: 1 1 280px;
+  flex: 1 1 17.5rem;
   min-width: 0;
 }
 
-@media (width < 760px) {
+@media (width < 47.5em) {
   .drivers {
     grid-template-columns: minmax(0, 1fr);
   }
