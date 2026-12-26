@@ -159,6 +159,25 @@ describe('a stored race', () => {
     expect(asked()).toBe(1);
   });
 
+  it('never shows somebody else for a driver who is not in the timing', async () => {
+    serve({ body: [FIELD[0], car(3, 'Cy Cole', [93, 92, 91])] });
+    await renderApp(`/sessions/${ID}?tab=pace`);
+
+    await vi.waitFor(() => expect(chart('Best sectors').getByText('Cy Cole')).toBeDefined());
+    expect(screen.getByLabelText<HTMLSelectElement>('Driver').value).toBe('2');
+    expect(screen.getByRole('option', { name: /^Ben Blue/ })).toBeDefined();
+    expect(rowsOf('Laps and sectors')).toEqual([
+      ['1', '1:35.000', ''],
+      ['2', '1:33.000', 'Not valid'],
+    ]);
+    expect(chart('Best sectors').queryByText('Ben Blue')).toBeNull();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Race' }));
+    await screen.findByRole('region', { name: 'Result' });
+    expect(chart('Gaps').getByText('This driver is not in the timing')).toBeDefined();
+    expect(document.querySelector('[data-selected="true"]')).toBeNull();
+  });
+
   it('shows the own laps when the other cars were not saved', async () => {
     serve({ body: [] });
     await renderApp(`/sessions/${ID}?tab=pace`);
@@ -270,6 +289,8 @@ describe('a stored race', () => {
       // It is not one that an AI could change.
       expect(text).not.toContain('The tab I have now');
       expect(text).not.toContain('Ada Ash');
+      // Where the charts of another tab would be, and not the whole page.
+      expect(text).toContain(` x ${window.innerHeight - 6} pixels together`);
       expect(
         screen.getByRole<HTMLButtonElement>('button', { name: 'Save this tab' }).disabled,
       ).toBe(true);

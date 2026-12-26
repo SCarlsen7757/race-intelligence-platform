@@ -99,6 +99,25 @@ describe('tabs', () => {
     expect(names(store)).toEqual(['Race']);
   });
 
+  it('never land in the place of one that cannot be seen', () => {
+    const store = open([
+      { id: 'race', name: 'Race', pane: A },
+      { id: 'laps', name: 'Laps', pane: A },
+      { id: 'pace', name: 'Pace', pane: A },
+      { id: 'car', name: 'Car', pane: A },
+    ]);
+    // Laps is not shown here, and Race is deleted.
+    const shown = () => store.get().tabs.filter(({ id }) => id !== 'laps');
+    store.delete('race');
+    store.shift('car', -1, shown());
+    expect(shown().map(({ name }) => name)).toEqual(['Car', 'Pace']);
+    store.restore('race');
+    expect(names(store)).toEqual(['Race', 'Laps', 'Car', 'Pace']);
+
+    store.shift('race', 1);
+    expect(names(store)).toEqual(['Laps', 'Race', 'Car', 'Pace']);
+  });
+
   it('do not move past the ends', () => {
     const store = open();
     store.shift('race', -1);

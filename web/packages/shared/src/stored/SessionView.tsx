@@ -27,7 +27,7 @@ import { trackLabel } from '../sessions/trackLabel';
 import { sessionTypeName, useSim, type SimDefinition } from '../sim/sim';
 import { Page } from '../ui/Page';
 import { TryAgain } from '../ui/TryAgain';
-import { PACE_TAB, RACE_TAB, STORED_CHARTS } from './charts';
+import { LAPS_TAB, PACE_TAB, RACE_TAB, STORED_CHARTS } from './charts';
 import { hasTelemetry, ownTiming, raceReport, withTelemetry } from './raceReport';
 import { rememberDriver } from './lastDriver';
 import { StoredRaceContext, type StoredRace } from './session';
@@ -56,8 +56,7 @@ interface SessionViewProps {
   onMoved: (recordingId: string) => Promise<void>;
 }
 
-/** The comparison of laps. Each is a page of its own, and not made of charts that can be moved. */
-const LAPS_TAB: ReadyTab = { id: 'laps', name: 'Laps', pane: { chart: 'laps' }, fixed: true };
+/** The other page that compares laps, see {@link LAPS_TAB}. */
 const CORNERS_TAB: ReadyTab = {
   id: 'corners',
   name: 'Corners',
@@ -175,21 +174,23 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
   }, [isNobody, onSearch]);
   const known = everybody ?? (cars === null || cars === 'failed' ? null : alone);
   const selected = String(entryNumber);
-  // Those who sent data are known at once.
-  const rows = useMemo(
-    () =>
-      everybody?.cars.map((car) => ({
-        driverKey: car.key,
-        displayName: car.displayName,
-        tier: hasTelemetry(car) ? ('Self' as const) : ('Observed' as const),
-      })) ??
-      driversOf(session).map(({ entryNumber, displayName, hasTelemetry: sampled }) => ({
+  // Those who sent data are known at once, and are not always in the timing.
+  const rows = useMemo(() => {
+    const timed = (everybody?.cars ?? []).map((car) => ({
+      driverKey: car.key,
+      displayName: car.displayName,
+      tier: hasTelemetry(car) ? ('Self' as const) : ('Observed' as const),
+    }));
+    const keys = new Set(timed.map(({ driverKey }) => driverKey));
+    const others = driversOf(session)
+      .map(({ entryNumber, displayName, hasTelemetry: sampled }) => ({
         driverKey: String(entryNumber),
         displayName,
         tier: sampled ? ('Self' as const) : ('Observed' as const),
-      })),
-    [everybody, session],
-  );
+      }))
+      .filter(({ driverKey }) => !keys.has(driverKey));
+    return [...timed, ...others];
+  }, [everybody, session]);
   const name = rows.find(({ driverKey }) => driverKey === selected)?.displayName;
   const select = (key: string) => {
     const chosen = Number(key);
@@ -199,10 +200,14 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
     }
     onSearch({ ...NO_LAPS, driver: chosen });
   };
+  // Never somebody else in place of one who is not in the timing.
+  const shownDriver = known?.cars.find(({ key }) => key === selected) ?? alone.cars[0]!;
+  const names = useMemo(() => new Map([...alone.names, ...(known?.names ?? [])]), [alone, known]);
   const race: StoredRace | null = known && {
     ...known,
+    names,
     timing: everybody !== null,
-    driver: known.cars.find(({ key }) => key === selected) ?? known.cars[0]!,
+    driver: shownDriver,
     select,
   };
   const withoutTiming: Without | null =

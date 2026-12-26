@@ -87,8 +87,9 @@ about the same one.
 A stored session has tabs of its own. Laps, Corners, Histograms and Scatter are `fixed`: they can be moved in
 the row and nothing else. The others can be changed as on the live screens. Their charts are in
 `stored/charts.tsx` and in what the app gives as `SimDefinition.stored`, RaceRoom's in `car/storedCharts.tsx`,
-and a tab can have some of both. So what is loaded depends on the charts in the tab, and never on which tab it
-is. A chart whose data is not there says why in its pane, and when that is the same for all of them it is said once.
+and a tab can have some of both. So the car is loaded when a chart of it is in the tab, whichever tab that is. The
+timing is always loaded, because it also says who can be chosen. A chart whose data is not there says why in its
+pane, and when that is the same for all of them it is said once, but not in Edit.
 
 The read service sends the whole session in about 2,000 steps, and `StoredCar`
 feeds them to the same `CarHistory` as on the live screens, so stops are found in one way only. The live

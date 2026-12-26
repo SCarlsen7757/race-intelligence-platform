@@ -134,11 +134,11 @@ describe('a replay', () => {
     const bo = car('bo', 'Bo Birk', 'Self');
     await see(ada, bo, cy);
     expect(picker.value).toBe('bo');
-    expect(laps()).toBe(`/sessions/${SESSION}?driver=7`);
+    expect(laps()).toBe(`/sessions/${SESSION}?tab=laps&driver=7`);
 
     await act(async () => fireEvent.change(picker, { target: { value: 'cy' } }));
     await see(ada, bo, cy);
-    expect(laps()).toBe(`/sessions/${SESSION}?driver=9`);
+    expect(laps()).toBe(`/sessions/${SESSION}?tab=laps&driver=9`);
   });
 
   it('says when it has ended, and leads back to the laps', async () => {
@@ -151,7 +151,7 @@ describe('a replay', () => {
     expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
     await deliver(rooms());
     expect(screen.getByRole('link', { name: 'Laps' }).getAttribute('href')).toBe(
-      `/sessions/${SESSION}`,
+      `/sessions/${SESSION}?tab=laps`,
     );
   });
 });

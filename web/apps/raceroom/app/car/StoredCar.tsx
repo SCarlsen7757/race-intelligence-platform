@@ -113,7 +113,7 @@ export function StoredCar({
         {children(
           car === 'failed'
             ? { reason: 'The car could not be loaded.', retry: () => setAnswer(null) }
-            : car === null
+            : car === null && needed
               ? { reason: 'Loading…' }
               : null,
         )}

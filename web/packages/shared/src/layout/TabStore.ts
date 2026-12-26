@@ -129,6 +129,8 @@ export class TabStore {
   private failure: string | null = null;
   private steps: Step[] = [];
   private beginning: Beginning | null = null;
+  /** Every tab in the order of the row, also those that are deleted. */
+  private row: readonly Tab[] = [];
   private state: TabState;
 
   /** `prefix` is what the keys in the browser's storage begin with. */
@@ -222,8 +224,10 @@ export class TabStore {
       return;
     }
 
-    const beyond = tabs[at + 2 * by]?.order ?? next.order + 2 * by;
-    this.change(id, { order: (next.order + beyond) / 2 }, 'shift');
+    // Just past it, and not in the place of one that cannot be seen now.
+    const beyond = this.row[this.row.findIndex((tab) => tab.id === next.id) + by];
+    const order = beyond === undefined ? next.order + by : (next.order + beyond.order) / 2;
+    this.change(id, { order }, 'shift');
   }
 
   /** Takes back the last change made in this window, and says which tab to look at. */
@@ -442,6 +446,7 @@ export class TabStore {
           fixed: false,
         })),
     ].sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1));
+    this.row = all;
     const isDeleted = ({ id, fixed = false }: Pick<ReadyTab, 'id'> & { fixed?: boolean }) =>
       !fixed && this.saved.get(id)?.deleted === true;
     const tabs = all.filter((tab) => !isDeleted(tab));

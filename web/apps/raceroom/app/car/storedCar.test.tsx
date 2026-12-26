@@ -173,6 +173,21 @@ describe('the car in a stored session', () => {
     expect(screen.queryByLabelText('Lap')).toBeNull();
     expect(reads.requested).not.toContain(TREND);
 
+    // Nothing is on its way, so no chart in the list says that it is.
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+      this.dispatchEvent(new Event('close'));
+    };
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Edit' })));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a chart below: Lap times' }));
+    expect(within(screen.getByRole('dialog')).getAllByText(/Fuel/).length).toBeGreaterThan(0);
+    expect(within(screen.getByRole('dialog')).queryByText(/Loading/)).toBeNull();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Close' })));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Done' })));
+
     await act(async () => fireEvent.click(screen.getByRole('link', { name: 'Mine' })));
     await vi.waitFor(() => expect(pane('Fuel').getByText('26.4')).toBeDefined());
     expect(pane('Lap times').queryByText('Loading…')).toBeNull();
@@ -188,6 +203,10 @@ describe('the car in a stored session', () => {
       expect(pane('Fuel').getByText('The car could not be loaded.')).toBeDefined(),
     );
     expect(pane('Lap times').queryByRole('button', { name: 'Try again' })).toBeNull();
+    // Also in Edit, where nothing in a chart can be used.
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(pane('Fuel').getByRole('button', { name: 'Try again' }).closest('[inert]')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     reads.restore();
     serve({ body: BODY });
     await act(async () => fireEvent.click(pane('Fuel').getByRole('button', { name: 'Try again' })));

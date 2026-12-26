@@ -27,14 +27,25 @@ import { leastOf, type Layout } from './useLayout';
 /** Far more than any layout has. */
 const LARGEST_FILE = 1_000_000;
 
+/** What is around the charts at the sides and below them, as in `layout.css`. */
+const AROUND = 6;
+
 /** The room for the charts, in the pixels that their least sizes are in. */
-function measure(): Size {
-  const { width, height } = (
-    document.querySelector('.layout') ?? document.documentElement
-  ).getBoundingClientRect();
+function measure(isFixed: boolean): Size {
+  const layout = isFixed ? null : document.querySelector('.layout');
+  const { width, height } = layout?.getBoundingClientRect() ?? belowTheTabs();
   // Everything is larger on a large screen, and so are the least sizes.
   const zoom = Number(getComputedStyle(document.documentElement).getPropertyValue('--zoom')) || 1;
   return { width: width / zoom, height: height / zoom };
+}
+
+/** Where another tab would be, because a page of its own has no such room. */
+function belowTheTabs(): Size {
+  const { top, width } = document.querySelector('.page__main')!.getBoundingClientRect();
+  return {
+    width: width - 2 * AROUND,
+    height: window.innerHeight - (top + window.scrollY) - AROUND,
+  };
 }
 
 /** Layouts to and from somewhere else: an AI, a file or a friend. */
@@ -47,12 +58,13 @@ export function LayoutDialog({
   charts: readonly KnownChart[];
   onClose: () => void;
 }) {
-  const [room, setRoom] = useState(measure);
+  const isFixed = tab.fixed;
+  const [room, setRoom] = useState(() => measure(isFixed));
   useEffect(() => {
-    const again = () => setRoom(measure());
+    const again = () => setRoom(measure(isFixed));
     window.addEventListener('resize', again);
     return () => window.removeEventListener('resize', again);
-  }, []);
+  }, [isFixed]);
   const place = useMemo((): LayoutPlace => ({ screen, charts, room }), [screen, charts, room]);
   const [text, setText] = useState('');
   const [failure, setFailure] = useState<string | null>(null);

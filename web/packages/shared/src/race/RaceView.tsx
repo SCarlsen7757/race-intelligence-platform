@@ -18,6 +18,7 @@ import { chartsFor, type Chart } from '../layout/catalogue';
 import { EditButtons } from '../layout/EditButtons';
 import { LayoutView } from '../layout/LayoutView';
 import { TabRow } from '../layout/TabRow';
+import { LAPS_TAB } from '../stored/charts';
 import { DriverPicker } from './DriverPicker';
 import {
   leastOf,
@@ -253,7 +254,10 @@ function Room({
             <Link
               to="/sessions/$sessionId"
               params={{ sessionId: replay.sessionId }}
-              search={(): RaceSearch => (shown === undefined ? {} : { driver: shown })}
+              search={(): RaceSearch => ({
+                tab: LAPS_TAB.id,
+                ...(shown !== undefined && { driver: shown }),
+              })}
               className="button"
             >
               Laps

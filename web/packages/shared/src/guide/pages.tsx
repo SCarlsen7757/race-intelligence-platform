@@ -440,12 +440,18 @@ const LAYOUT: GuidePage = {
         },
         {
           name: 'Save as a file',
-          about: 'One tab or all of them, to keep or to send to a friend.',
+          about:
+            'One tab or all of them, to keep or to send to a friend. In a practice session, Race goes along although it is not shown.',
         },
         {
           name: 'Open a file',
           about:
             'Every tab in it becomes a new one. When there is only one, its charts can also take the place of those on screen.',
+        },
+        {
+          name: 'Laps, Corners, Histograms and Scatter',
+          about:
+            'These are the same for everybody. They cannot be saved or changed, but a layout can be opened from them as a new tab.',
         },
       ],
     },
@@ -533,7 +539,7 @@ const LAYOUT_AI: GuidePage = {
     },
     {
       heading: 'What the AI gets',
-      text: 'What the dashboard can show, the size of your window, and the charts and the name of the tab on screen. So do not put anything private in that name. The session, the drivers and your server are not in it, and the dashboard itself never talks to an AI.',
+      text: 'What the dashboard can show, the size of your window, and the charts and the name of the tab on screen, unless it is one that can only be moved. So do not put anything private in that name. The session, the drivers and your server are not in it, and the dashboard itself never talks to an AI.',
     },
   ],
   see: ['layout', 'widgets'],

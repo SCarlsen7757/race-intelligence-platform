@@ -352,7 +352,8 @@ export function ChartBody({
       className="pane__chart"
       data-narrow={chart !== undefined && chart.least.width <= NARROW}
       data-chosen={chosen !== null}
-      inert={still}
+      // The way to try again is still there.
+      inert={still && missing === null}
     >
       {help && chart !== undefined && (
         <>
