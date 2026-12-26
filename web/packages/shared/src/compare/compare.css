@@ -568,9 +568,9 @@
 /* Corners. The laps scroll under what is said about them all. */
 
 .corners {
-  --corner: 104px;
-  --time: 72px;
-  --number: 68px;
+  --corner: 6.5rem;
+  --time: 4.5rem;
+  --number: 4.25rem;
 
   overflow-x: auto;
   /* The keyboard never goes to a lap below what stays on the left. */
@@ -586,7 +586,7 @@
 }
 
 .corners :is(th, td):nth-child(n + 5) {
-  min-width: 46px;
+  min-width: 2.875rem;
   padding: 0;
 }
 
@@ -652,7 +652,7 @@
 /* Only the corner itself fits beside the laps. */
 @media (width < 47.5em) {
   .corners {
-    --corner: 56px;
+    --corner: 3.5rem;
 
     scroll-padding-left: var(--corner);
   }

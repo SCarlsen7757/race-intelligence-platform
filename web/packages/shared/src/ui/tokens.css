@@ -55,7 +55,7 @@
   /* A large screen is read from further away, and there is room for it. */
   --zoom: 1;
   /* How many times the usual size the reader has chosen for text. Dividing one length by another is not everywhere yet. */
-  --text: max(1, tan(atan2(1rem, 16px)));
+  --text: tan(atan2(1rem, 16px));
   /* A chart is a drawing, so it grows as a whole, and its sizes are in px. */
   --chart-zoom: calc(var(--zoom) * var(--text));
 
