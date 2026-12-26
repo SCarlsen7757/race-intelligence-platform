@@ -22,18 +22,19 @@ export function App() {
   const loading = useAction();
   const signingOut = useAction();
   const main = useRef<HTMLElement>(null);
-  const load = () => loading.run(async () => setAccount(await api.account()));
+  const load = (show: (account: Account) => void) =>
+    loading.run(async () => show(await api.account()));
 
   // Once, when the page opens.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(load, []);
+  useEffect(() => load(setAccount), []);
 
   if (account === null) {
     return (
       <main className="gate" tabIndex={-1}>
         <title>Race Intelligence admin</title>
         <ErrorText>{loading.error}</ErrorText>
-        {loading.error === null ? <p>Loading…</p> : <TryAgain retry={load} />}
+        {loading.error === null ? <p>Loading…</p> : <TryAgain retry={() => load(go)} />}
       </main>
     );
   }

@@ -19,6 +19,22 @@
   text-underline-offset: 3px;
 }
 
+/* It cannot be used just now. */
+.link-button[aria-disabled='true'],
+.choice:has([aria-disabled='true']) {
+  opacity: 0.6;
+}
+
+/* As `.page__title` in page.css: nobody chose these, so there is nothing to show. */
+:is(.gate, .gate h1, .driver h2, .driver__section, .rows__row):focus-visible {
+  outline: 0;
+}
+
+/* Edge has a button of its own for showing a password. */
+::-ms-reveal {
+  display: none;
+}
+
 .field {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

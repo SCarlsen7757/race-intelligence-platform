@@ -46,11 +46,19 @@ class FakeService {
         this.drivers = [...this.drivers, added];
         return Response.json(added, { status: 201 });
       }
+      case 'PATCH people':
+        this.change(id!, () => ({ displayName: body.displayName! }));
+        return new Response(null, { status: 204 });
       case 'PUT people/uploads':
         this.change(id!, () => ({ uploadSims: [item!] }));
         return new Response(null, { status: 204 });
       case 'POST people/keys': {
-        const key = { id: 'k9', label: body.label!, createdAt: '2026-01-02', revokedAt: null };
+        const key = {
+          id: `new ${body.label}`,
+          label: body.label!,
+          createdAt: '2026-01-02',
+          revokedAt: null,
+        };
         this.change(id!, (current) => ({ keys: [key, ...current.keys] }));
         return Response.json({ key, secret: 'rik_shown-once' });
       }
@@ -139,8 +147,30 @@ describe('signing in', () => {
     expect(problem.textContent).toBe('This cannot be empty');
     expect(service.calls).not.toContain('POST /setup');
 
+    const password = screen.getByLabelText<HTMLInputElement>('Password');
+    // jsdom only knows of text that is too short when it was typed.
+    vi.spyOn(password, 'validity', 'get').mockReturnValue({ tooShort: true } as ValidityState);
+    fill('Password', 'abc');
+    screen.getByText('This needs at least 12 characters');
+
     fill('Setup code', 'ABC');
     expect(problem.textContent).toBe('');
+  });
+
+  it('says it when somebody leaves the field, but not on the way to the button', async () => {
+    service.account = { userName: null, needsSetup: true };
+    render(<App />);
+
+    await screen.findByRole('heading', { name: 'Create the first admin' });
+    const password = screen.getByLabelText<HTMLInputElement>('Password');
+    vi.spyOn(password, 'validity', 'get').mockReturnValue({ tooShort: true } as ValidityState);
+    fill('Password', 'abc');
+    const leaveFor = (relatedTarget: HTMLElement) => fireEvent.blur(password, { relatedTarget });
+
+    leaveFor(screen.getByRole('button', { name: 'Create admin' }));
+    expect(password.getAttribute('aria-invalid')).toBe('false');
+    leaveFor(screen.getByRole('button', { name: 'Show password' }));
+    screen.getByText('This needs at least 12 characters');
   });
 
   it('shows the password that is typed', async () => {
@@ -240,6 +270,41 @@ describe('drivers', () => {
     expect(document.activeElement).toBe(screen.getByLabelText('Name'));
     press('Cancel');
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rename' }));
+
+    press('Rename');
+    fill('Name', 'Sam');
+    press('Save name');
+    await screen.findByRole('heading', { name: 'Sam' });
+    expect(document.activeElement).toBe(await screen.findByRole('button', { name: 'Rename' }));
+  });
+
+  it('leaves the keyboard where somebody has gone meanwhile', async () => {
+    service.drivers = [driver({})];
+    await open('a');
+
+    press('Rename');
+    fill('Name', 'Sam');
+    press('Save name');
+    const computer = screen.getByLabelText('Computer');
+    computer.focus();
+    await screen.findByRole('button', { name: 'Rename' });
+    expect(document.activeElement).toBe(computer);
+  });
+
+  it('goes to the driver on a phone, and back to the list', async () => {
+    vi.stubGlobal('innerWidth', 390);
+    service.drivers = [driver({})];
+    render(<App />);
+
+    const link = await screen.findByRole('link', { name: /Alex/ });
+    fireEvent.click(link);
+    window.location.hash = 'a';
+    const heading = await screen.findByRole('heading', { name: 'Alex' });
+    expect(document.activeElement).toBe(heading);
+
+    window.location.hash = '';
+    await waitFor(() => expect(document.activeElement).toBe(link));
+    vi.unstubAllGlobals();
   });
 
   it('turns uploading on', async () => {
@@ -293,6 +358,41 @@ describe('collector keys', () => {
     expect(service.calls).toContain('DELETE /people/a/keys/k1');
   });
 
+  it('brings the list up to date when another driver was chosen while a key was revoked', async () => {
+    service.drivers = [
+      driver({ uploadSims: ['raceroom'], keys: [gamingPc] }),
+      driver({ id: 'b', displayName: 'Bo' }),
+    ];
+    await open('a');
+    press('Revoke Gaming PC');
+
+    let answer!: () => void;
+    globalThis.fetch = async (...asked) => {
+      await new Promise<void>((resolve) => (answer = resolve));
+      return service.fetch(...asked);
+    };
+    press('Revoke key');
+    globalThis.fetch = service.fetch;
+    window.location.hash = 'b';
+    await screen.findByRole('heading', { name: 'Bo' });
+    answer();
+
+    await screen.findByRole('link', { name: /Alex.*Needs a key/ });
+  });
+
+  it('goes to each new key, also when there is one already', async () => {
+    service.drivers = [driver({})];
+    await open('a');
+
+    for (const label of ['Laptop', 'Rig']) {
+      fill('Computer', label);
+      press('Create key');
+      await screen.findByRole('textbox', { name: `Key for ${label}` });
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Copy key' }));
+      screen.getByLabelText('Computer').focus();
+    }
+  });
+
   it('selects a new key when the browser does not let it be copied', async () => {
     service.drivers = [driver({})];
     await open('a');
@@ -303,7 +403,9 @@ describe('collector keys', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Copy key' }));
 
     await screen.findByText(/The text is selected/);
-    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Key for Laptop' }));
+    const key = screen.getByRole<HTMLInputElement>('textbox', { name: 'Key for Laptop' });
+    expect(document.activeElement).toBe(key);
+    expect([key.selectionStart, key.selectionEnd]).toEqual([0, key.value.length]);
 
     press('Hide key');
     expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Collector keys' }));

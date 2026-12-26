@@ -70,14 +70,16 @@ export function Field({
           aria-invalid={problem !== null}
           onInvalid={({ currentTarget }) => setProblem(problemOf(currentTarget))}
           onBlur={({ currentTarget, relatedTarget }) => {
-            // A button moves when this appears, and would be missed. It checks everything itself.
-            if (currentTarget.value !== '' && !(relatedTarget instanceof HTMLButtonElement)) {
+            // The button below moves when this appears, and would be missed. It checks everything itself.
+            const isSending =
+              relatedTarget instanceof HTMLButtonElement && relatedTarget.type === 'submit';
+            if (currentTarget.value !== '' && !isSending) {
               setProblem(problemOf(currentTarget));
             }
           }}
           onChange={({ currentTarget }) => {
-            if (currentTarget.validity.valid) {
-              setProblem(null);
+            if (problem !== null) {
+              setProblem(problemOf(currentTarget));
             }
           }}
           {...input}

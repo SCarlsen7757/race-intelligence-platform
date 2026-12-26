@@ -1,6 +1,6 @@
 import { isPhone } from '@race-intelligence/shared/ui/textSize.ts';
 import { TryAgain } from '@race-intelligence/shared/ui/TryAgain.tsx';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { api, type Driver, type Sim } from './api';
 import { DriverPanel } from './DriverPanel';
 import { ErrorText, Field, Form, Submit } from './Form';
@@ -28,6 +28,16 @@ export function Drivers() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(load, []);
 
+  // Back to the list from a driver, who is gone and had the focus.
+  const list = useRef<HTMLUListElement>(null);
+  const last = useRef('');
+  useEffect(() => {
+    if (selectedId === '' && document.activeElement === document.body) {
+      list.current?.querySelector<HTMLElement>(`[href="#${CSS.escape(last.current)}"]`)?.focus();
+    }
+    last.current = selectedId;
+  }, [selectedId]);
+
   /** How often a driver was chosen on a phone, where the panel is below the whole list. */
   const [chosen, setChosen] = useState(0);
   const toPanel = () => {
@@ -53,7 +63,7 @@ export function Drivers() {
       <title>{`${selected?.displayName ?? 'Drivers'} | Race Intelligence admin`}</title>
       <section aria-labelledby="drivers-heading">
         <h2 id="drivers-heading">Drivers</h2>
-        <ul className="roster">
+        <ul ref={list} className="roster">
           {roster.drivers.map((driver) => (
             <li key={driver.id}>
               <a
