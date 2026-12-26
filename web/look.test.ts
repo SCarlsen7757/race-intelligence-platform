@@ -76,10 +76,11 @@ const breaks = (of: { path: string; text: string }[], rule: RegExp) =>
 
 /** docs/design.md says why, and docs/frontend.md how. */
 describe('the look of every page', () => {
-  it('looks at the dashboard and the admin portal', () => {
+  it('looks at every app', () => {
     const paths = stylesheets.map(({ path }) => path);
     expect(paths).toContain('packages/shared/src/race/race.css');
     expect(paths).toContain('apps/admin/app/styles.css');
+    expect(paths).toContain('apps/home/app/styles.css');
     expect(code.length).toBeGreaterThan(50);
   });
 

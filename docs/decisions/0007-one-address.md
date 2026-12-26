@@ -19,6 +19,8 @@ but it can't remove the first part of the path, and such rules would not exist a
 
 | Path | Service |
 |---|---|
+| `/` | The landing page, which is in the gateway's own image |
+| `/sims` | `identity`: the names of the simulators, for the landing page |
 | `/admin/` | `identity`: the admin portal and its API |
 | `/live/` | `hub`: the live view, and where collectors send it |
 | `/raceroom/ingest/` | `raceroom-ingest`, with `/raceroom/ingest` removed |

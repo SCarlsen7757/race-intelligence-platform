@@ -16,8 +16,6 @@
 }
 
 (site) {
-	redir / /raceroom/
-
 	# The admin portal. What the services ask the identity service, /service, is not below it.
 	redir /admin /admin/
 	handle /admin/* {
@@ -31,7 +29,27 @@
 
 	import games/*.caddy
 
-	respond 404
+	# The landing page. The names of the simulators are in the settings of the identity service.
+	handle /sims {
+		import proxy identity:8080
+	}
+	handle {
+		root /srv
+		header {
+			Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types 'none'"
+			X-Content-Type-Options nosniff
+			X-Frame-Options DENY
+			Referrer-Policy no-referrer
+			Permissions-Policy "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
+			Cross-Origin-Opener-Policy same-origin
+			Cross-Origin-Resource-Policy same-origin
+			Cache-Control no-cache
+		}
+		# The build puts a hash in these names, so a changed file is a new name.
+		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+		encode
+		file_server
+	}
 }
 
 # For the network at home.

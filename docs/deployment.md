@@ -11,7 +11,8 @@ the setup are in [ADR 0003](decisions/0003-deployment-topology.md),
 Gaming PC (Windows)          Server (Docker)                                  Browser
 -------------------          ---------------                                  -------
 RaceRoom                     gateway :8080
-   | shared memory             /raceroom/         raceroom-dashboard -------> the page itself
+   | shared memory             /                  gateway ------------------> the list of simulators
+   |                           /raceroom/         raceroom-dashboard -------> the page itself
    |                           /raceroom/api/     raceroom-read ------------> stored sessions
 collector --- upload ------->  /raceroom/ingest/  raceroom-ingest
           --- live view ---->  /live/             hub ----------------------> live view
@@ -40,8 +41,8 @@ $EDITOR .env              # the tunnel token, or empty COMPOSE_PROFILES if you d
 docker compose up -d --build
 ```
 
-Compose creates the databases, prepares their tables, and then starts the services. The dashboard is at
-`http://<server>:8080/raceroom/`.
+Compose creates the databases, prepares their tables, and then starts the services. The simulators are at
+`http://<server>:8080`.
 
 ### Cloudflare tunnel
 

@@ -1,0 +1,27 @@
+/* What only the landing page has. */
+
+.sims {
+  list-style: none;
+  max-width: 30rem;
+  margin: 0;
+  padding: 0;
+}
+
+/* One list, so the edges in between are shared. */
+.sims li + li {
+  margin-top: -1px;
+}
+
+.sims .button {
+  display: flex;
+  justify-content: start;
+  padding: var(--space-16);
+  font-size: var(--section);
+  font-weight: var(--strong);
+  overflow-wrap: anywhere;
+}
+
+.sims__message {
+  margin: 0 0 var(--space-12);
+  color: var(--muted);
+}

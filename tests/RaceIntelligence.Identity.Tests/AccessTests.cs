@@ -61,7 +61,10 @@ public sealed class AccessTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task Only_the_service_key_opens_the_service_endpoints()
     {
-        var endpoints = Endpoints().Where(endpoint => !endpoint.Path.StartsWith("/admin/", StringComparison.Ordinal)).ToList();
+        // The names of the simulators are for everybody.
+        var endpoints = Endpoints()
+            .Where(endpoint => endpoint.Path != "/sims" && !endpoint.Path.StartsWith("/admin/", StringComparison.Ordinal))
+            .ToList();
         endpoints.ShouldNotBeEmpty();
 
         foreach (var (path, method, _) in endpoints)

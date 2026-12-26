@@ -21,7 +21,7 @@ expect() { # what, wanted, got
   if [ "$2" = "$3" ]; then echo "ok      $1"; else echo "FAILED  $1: $3 instead of $2"; failed=1; fi
 }
 
-for path in /admin/ /live/rooms /raceroom/ /raceroom/api/v1/sessions /raceroom/guide; do
+for path in / /favicon.ico /sims /admin/ /live/rooms /raceroom/ /raceroom/api/v1/sessions /raceroom/guide; do
   # It may only just have been started.
   for _ in $(seq 30); do
     got=$(from_home "$home$path")
@@ -31,6 +31,7 @@ for path in /admin/ /live/rooms /raceroom/ /raceroom/api/v1/sessions /raceroom/g
   expect "$path" 200 "$got"
 done
 
+expect 'nothing is there' 404 "$(from_home "$home/nothing")"
 for path in /admin /raceroom; do expect "$path leads on" 302 "$(from_home "$home$path")"; done
 
 expect 'an unknown key can not upload' 401 \

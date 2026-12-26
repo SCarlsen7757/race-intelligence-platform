@@ -7,11 +7,11 @@ namespace RaceIntelligence.Identity.Tests.Features.ListSims;
 public sealed class ListSimsTests(IdentityPostgresFixture fixture)
 {
     [Fact]
-    public async Task The_configured_simulators_are_offered()
+    public async Task Anyone_can_ask_which_simulators_there_are()
     {
-        using var response = await fixture.Admin().SendAsync(HttpMethod.Get, "/admin/api/v1/sims");
+        using var client = fixture.App().CreateClient();
 
-        (await response.Content.ReadFromJsonAsync<List<Sim>>()).ShouldBe([new Sim("raceroom", "RaceRoom")]);
+        (await client.GetFromJsonAsync<List<Sim>>("/sims")).ShouldBe([new Sim("raceroom", "RaceRoom")]);
     }
 
     private sealed record Sim(string Key, string Name);

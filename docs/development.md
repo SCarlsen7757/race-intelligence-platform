@@ -532,6 +532,7 @@ The frontends live in `web/`, as npm workspaces with one lockfile:
 | `web/packages/shared` | Everything that is the same for every game: the hub connection, the race, stored sessions, comparing laps, and the tabs and panes |
 | `web/apps/raceroom` | RaceRoom's dashboard: its telemetry store, its charts and its own image |
 | `web/apps/admin` | The admin portal, which the identity service serves |
+| `web/apps/home` | The landing page with the simulators, which the gateway serves |
 
 Shared code never names a game. An app describes its own in a `SimDefinition`, and ESLint refuses an
 import from `packages/shared` into an app. A dashboard lists only its own game's sessions and reads
