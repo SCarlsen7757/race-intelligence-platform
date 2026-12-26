@@ -618,8 +618,13 @@ describe('the Race screen', () => {
       await pass(0);
       expect(link()).toBe('/sessions/of-ada?driver=4');
 
-      // It does not go away again while the rest is sent.
+      // It does not go away again when that driver leaves, while the rest is sent, or when nobody answers.
+      await race(200.2);
+      expect(link()).toBe('/sessions/of-ada?driver=4');
+      answer(session(BEN), DOWN);
       await close();
+      expect(link()).toBe('/sessions/of-ada?driver=4');
+      await pass(60);
       expect(link()).toBe('/sessions/of-ada?driver=4');
     });
 
@@ -646,16 +651,27 @@ describe('the Race screen', () => {
       // Somebody else's is better than nothing, but it goes on looking.
       await pass(20);
       expect(link()).toBe('/sessions/of-ben?driver=1');
-      const early = { ...ADA, recordingId: 'early', startedAtUtc: '2026-01-01T11:00:00Z' };
-      answer(session(early, BEN), session(ADA));
+      const newer = { ...ADA, recordingId: 'newer', startedAtUtc: '2099-01-01T00:00:00Z' };
+      answer(session(BEN), session(newer, ADA));
       await pass(15);
-      expect(link()).toBe('/sessions/of-ada?driver=4');
+      expect(link()).toBe('/sessions/newer?driver=4');
 
       // Never to the one before, whatever becomes of the question.
       answer(DOWN);
       await select('Ben Blue');
       await pass(3);
       expect(link()).toBeUndefined();
+    });
+
+    it('goes on looking for a newer recording of the same driver', async () => {
+      answer(NOT_THERE, session(ADA));
+      await drive();
+      await close();
+      expect(link()).toBe('/sessions/of-ada?driver=4');
+
+      answer(session({ ...ADA, recordingId: 'of-ben', startedAtUtc: '2099-01-01T00:00:00Z' }));
+      await pass(3);
+      expect(link()).toBe('/sessions/of-ben?driver=4');
     });
 
     it('does not say that there is none when it cannot ask', async () => {

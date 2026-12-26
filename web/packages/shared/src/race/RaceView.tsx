@@ -221,7 +221,12 @@ function Room({
   const closed = ended || (room !== null && open === null);
   const isRace = room !== null && room.sessionType === sim.raceSessionType;
   // The game can stay on the results for minutes, and then the session is still open.
-  const over = closed || (isRace && rows !== null && race?.flagged === true);
+  // Once over is over, also when the only one who has finished leaves.
+  const [finishedRoom, setFinishedRoom] = useState<string | null>(null);
+  if (isRace && rows !== null && race?.flagged === true && finishedRoom !== roomId) {
+    setFinishedRoom(roomId);
+  }
+  const over = closed || (room !== null && finishedRoom === roomId);
   const copy = useStoredCopy(over ? room!.recordingIds : NO_RECORDINGS, selected, closed);
 
   // Only a link from another game's dashboard leads here. Its cars could be named but not read.
