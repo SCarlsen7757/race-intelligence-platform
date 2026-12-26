@@ -270,10 +270,10 @@ describe('the Race screen', () => {
         .find((it) => it.ariaSelected === 'true')
         ?.getAttribute('aria-label');
     expect(cars().map((it) => it.getAttribute('aria-label'))).toEqual([
-      expect.stringMatching(/^Ada Ash, position \d, with telemetry$/),
-      expect.stringMatching(/^Ben Blue, position \d$/),
-      expect.stringMatching(/^Cleo Cole, position \d$/),
-      expect.stringMatching(/^Dan Drum, position \d$/),
+      expect.stringMatching(/^Ada Ash, ASH, position \d, with telemetry$/),
+      expect.stringMatching(/^Ben Blue, BLU, position \d$/),
+      expect.stringMatching(/^Cleo Cole, COL, position \d$/),
+      expect.stringMatching(/^Dan Drum, DRU, position \d$/),
     ]);
     expect(chosen()).toMatch(/^Ada Ash/);
 
