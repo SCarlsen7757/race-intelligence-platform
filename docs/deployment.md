@@ -252,7 +252,8 @@ docker compose exec postgres psql -U postgres raceroom
 
 ## Gaming PC: the collector
 
-Make the program once, on a computer with the .NET SDK:
+Make the program once, on a computer with the .NET SDK, in a new folder. In one that a collector has run in, the key
+of that driver would be sent along:
 
 ```powershell
 dotnet publish src/RaceIntelligence.Collector.RaceRoom -p:PublishProfile=ForDrivers -o C:\race-collector

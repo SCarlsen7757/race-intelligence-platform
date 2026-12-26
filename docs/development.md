@@ -326,8 +326,8 @@ The collector itself only reads the simulator. Everything that *sends* that data
 **plugin**, configured in its own block under `Collector`:
 
 - **Live** — sends the live view to the hub, for a race engineer to watch. Always on.
-- **Ingest** — sends telemetry to the ingest API, which stores it. On unless `--no-ingest` turns it off. The simulator tool
-  is the other way round, and stores only with `--ingest`.
+- **Ingest** — sends telemetry to the ingest API, which stores it. On unless `Ingest:Enabled` is `false`. In the simulator
+  tool it is off unless that is `true`. `--no-ingest` and `--ingest` are short for the two.
 
 Each plugin checks only its own block, and only when it is on — so a collector that stores nothing
 is never asked for the address and key it would store with. Plugins are also isolated from
@@ -363,6 +363,8 @@ Where a setting comes from, and each of these goes before the ones above it:
 2. `appsettings.raceroom.json`, which belongs to the driver.
 3. Environment variables, such as `Collector__Live__ApiKey`.
 4. The command line, such as `--Collector:Live:StandingsInterval 00:00:00.2`.
+
+In Development, `appsettings.Development.json` and the user secrets come after the first.
 
 Both files, and the logs, are beside the program, wherever it is started from. **Don't put a real key in
 `appsettings.json`.** The simulator tool never reads `appsettings.raceroom.json`, so that made-up races can't end up on a
