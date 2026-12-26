@@ -1,6 +1,8 @@
 .compare {
   --strip: 290px;
 
+  zoom: var(--text);
+  font-size: var(--normal);
   display: grid;
   grid-template: 'side picker' 'side state' 'side traces' 'side details' 1fr / 570px minmax(0, 1fr);
   gap: var(--space-12) var(--space-24);
@@ -30,6 +32,7 @@
 .compare__details {
   --name: 92px;
 
+  container-type: inline-size;
   grid-area: details;
   display: grid;
   grid-template-columns: 300px minmax(0, 760px);
@@ -408,7 +411,7 @@
   color: var(--ground);
 }
 
-@media (width < 760px), (pointer: coarse) {
+@media (width < 47.5em), (pointer: coarse) {
   .losses button {
     padding-block: var(--space-12);
   }
@@ -432,7 +435,7 @@
   text-align: left;
 }
 
-@media (width < 1500px) {
+@media (width < 93.75em) {
   .compare {
     --strip: 170px;
 
@@ -446,9 +449,9 @@
   }
 }
 
-@media (width < 1000px) {
+@media (width < 62.5em) {
   .compare {
-    --strip: 50vw;
+    --strip: calc(50vw / var(--text));
 
     grid-template: 'picker' 'state' 'map' 'traces' 'details' 'laps' / minmax(0, 1fr);
   }
@@ -466,7 +469,7 @@
   }
 }
 
-@media (width < 760px) {
+@media (width < 47.5em) {
   .compare__details {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-16);
@@ -497,6 +500,21 @@
 
   .lap-list__gap {
     display: none;
+  }
+}
+
+/* With very large text. */
+@container (width < 260px) {
+  .measures {
+    font-size: var(--small);
+  }
+
+  .measures td {
+    white-space: normal;
+  }
+
+  .measures :is(th, td) {
+    padding-right: 0;
   }
 }
 
@@ -550,9 +568,9 @@
 /* Corners. The laps scroll under what is said about them all. */
 
 .corners {
-  --corner: 104px;
-  --time: 72px;
-  --number: 68px;
+  --corner: 6.5rem;
+  --time: 4.5rem;
+  --number: 4.25rem;
 
   overflow-x: auto;
   /* The keyboard never goes to a lap below what stays on the left. */
@@ -568,7 +586,7 @@
 }
 
 .corners :is(th, td):nth-child(n + 5) {
-  min-width: 46px;
+  min-width: 2.875rem;
   padding: 0;
 }
 
@@ -632,9 +650,9 @@
 }
 
 /* Only the corner itself fits beside the laps. */
-@media (width < 760px) {
+@media (width < 47.5em) {
   .corners {
-    --corner: 56px;
+    --corner: 3.5rem;
 
     scroll-padding-left: var(--corner);
   }

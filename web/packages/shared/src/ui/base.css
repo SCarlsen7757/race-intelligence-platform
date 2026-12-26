@@ -50,7 +50,7 @@ body {
 }
 
 /* Any smaller, and a phone zooms in on the field. */
-@media (width < 760px), (pointer: coarse) {
+@media (width < 47.5em), (pointer: coarse) {
   :where(input, select, textarea) {
     font-size: var(--title);
   }

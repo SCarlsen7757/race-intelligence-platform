@@ -23,6 +23,7 @@ import {
   type LayoutTab,
 } from './readLayout';
 import { leastOf, type Layout } from './useLayout';
+import { textSize } from '../ui/textSize';
 
 /** Far more than any layout has. */
 const LARGEST_FILE = 1_000_000;
@@ -34,8 +35,9 @@ const AROUND = 4;
 function measure(isFixed: boolean): Size {
   const layout = isFixed ? null : document.querySelector('.layout');
   const { width, height } = layout?.getBoundingClientRect() ?? belowTheTabs();
-  // Everything is larger on a large screen, and so are the least sizes.
-  const zoom = Number(getComputedStyle(document.documentElement).getPropertyValue('--zoom')) || 1;
+  // As `--chart-zoom`, which cannot be read as a number.
+  const style = getComputedStyle(document.documentElement);
+  const zoom = (Number(style.getPropertyValue('--zoom')) || 1) * textSize();
   return { width: width / zoom, height: height / zoom };
 }
 

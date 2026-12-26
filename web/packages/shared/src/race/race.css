@@ -448,7 +448,7 @@
   color: var(--ink);
 }
 
-@media (width < 760px) {
+@media (width < 47.5em) {
   /* The list says it by itself, and this way it fits beside the tabs. */
   .driver-picker label {
     position: absolute;

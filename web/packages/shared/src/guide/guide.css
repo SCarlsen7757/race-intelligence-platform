@@ -25,7 +25,7 @@
 }
 
 .guide__page {
-  max-width: 820px;
+  max-width: 51.25rem;
 }
 
 .guide__page dl {
@@ -34,7 +34,7 @@
 
 .guide__page dl > div {
   display: grid;
-  grid-template-columns: 200px minmax(0, 60ch);
+  grid-template-columns: 12.5rem minmax(0, 60ch);
   gap: var(--space-2) var(--space-24);
   padding: var(--space-8) 0;
   border-top: 1px solid var(--grid);
@@ -72,7 +72,7 @@
 }
 
 /* A panel and a phone have no room for both beside each other. */
-@container (width < 560px) {
+@container (width < 35rem) {
   .guide__page dl > div {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -82,7 +82,7 @@
 
 .guide--whole {
   display: grid;
-  grid-template-columns: 250px minmax(0, 1fr);
+  grid-template-columns: 15.625rem minmax(0, 1fr);
   gap: 0 var(--space-48);
   align-items: start;
   container-type: normal;
@@ -110,7 +110,7 @@
 .guide__contents form p {
   /* Its room is there from the start, so that the list does not move while somebody types. */
   position: static;
-  min-height: 24px;
+  min-height: 1.5rem;
   color: var(--muted);
   font-size: var(--small);
 }
@@ -150,7 +150,7 @@
   outline-offset: -2px;
 }
 
-@media (width < 760px), (pointer: coarse) {
+@media (width < 47.5em), (pointer: coarse) {
   .guide__contents summary {
     padding: var(--space-12) 0;
   }
@@ -164,7 +164,7 @@
   display: none;
 }
 
-@media (width < 760px) {
+@media (width < 47.5em) {
   .guide--whole {
     display: block;
   }
@@ -191,7 +191,7 @@
 .guide-panel {
   position: fixed;
   inset: 0 0 0 auto;
-  width: min(430px, 100%);
+  width: min(26.875rem, 100%);
   max-width: none;
   height: 100dvh;
   max-height: none;
@@ -238,8 +238,9 @@
   z-index: 2;
   top: 4px;
   right: 4px;
-  width: 26px;
-  height: 26px;
+  /* Below each other it is in the chart, and otherwise beside it. */
+  width: calc(26 * var(--px));
+  height: calc(26 * var(--px));
   border: 1px solid var(--muted);
   background: var(--ground);
 }
@@ -251,20 +252,20 @@
 
 .help svg {
   display: block;
-  width: 16px;
+  width: calc(16 * var(--px));
   margin: auto;
   fill: none;
   stroke: currentcolor;
   stroke-width: 1.7;
 }
 
-@media (hover: hover) and (width >= 760px) {
+@media (hover: hover) and (width >= 47.5em) {
   .pane:not(:hover, :focus-within) > .help {
     opacity: 0;
   }
 }
 
-@media (width < 760px) {
+@media (width < 47.5em) {
   .guide-panel {
     width: 100%;
     border: 0;
@@ -272,7 +273,7 @@
 }
 
 /* A finger needs more than what is drawn. */
-@media (width < 760px), (pointer: coarse) {
+@media (width < 47.5em), (pointer: coarse) {
   .help {
     border-color: var(--rule);
     color: var(--muted);
@@ -285,12 +286,12 @@
   }
 }
 
-@media (width < 760px) {
+@media (width < 47.5em) {
   .help {
     top: 0;
     right: 0;
-    width: 34px;
-    height: 34px;
+    width: calc(34 * var(--px));
+    height: calc(34 * var(--px));
   }
 
   .help::after {
@@ -298,20 +299,28 @@
   }
 }
 
+/* A phone with very large text has no room for it over anything. */
+@media (width < 17em) {
+  .help {
+    position: relative;
+    float: right;
+  }
+}
+
 /* Things from the screens, to be explained. */
 
 .guide__strip {
   display: block;
-  width: 160px;
+  width: 10rem;
   max-width: 100%;
-  height: 17px;
+  height: 1.0625rem;
   margin-top: var(--space-2);
 }
 
 .guide__loss {
   display: inline-block;
-  width: 44px;
-  height: 12px;
+  width: 2.75rem;
+  height: 0.75rem;
   background: var(--lost);
 }
 
@@ -332,12 +341,12 @@
 }
 
 .guide .guide__label {
-  width: 58px;
+  width: 3.625rem;
   vertical-align: middle;
 }
 
 .guide__circle {
-  max-width: 460px;
+  max-width: 28.75rem;
   margin: var(--space-12) 0 0;
 }
 

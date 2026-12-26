@@ -143,9 +143,22 @@ than 24 px, such as a mark for lost time, gets an `::after` that is easier to hi
   once (`.fits`). With a mouse its rows can be as low as 20 px, because the list of drivers at the top does the same
 - **Checked by:** Review
 
+### Everything follows the size of text that the reader has chosen
+Outside the charts a size is one from `tokens.css` or in `rem`. Spaces and lines stay in px. A chart is one drawing, with
+sizes that belong together, so in it everything is in px and `zoom` makes the whole of it larger. The Laps view
+(`.compare`) is one drawing too. Corners and the other tables beside it are not. `--px` in `tokens.css`
+is what makes a name such as `--normal` right in both. A media query is in `em`, and code asks with the same words
+(`isPhone`), or with `textSize()` when it needs a number.
+- **Why:** Somebody who cannot read small text sets it once in the browser, and not on each page. Chrome and Edge also follow
+  the size of the phone or of Windows, because of `text-scale` in the head
+- **Example:** `:root` in `web/packages/shared/src/ui/tokens.css`, and `web/packages/shared/src/ui/textSize.ts`
+- **Not for:** what is drawn on a canvas. It is in px, and `useCanvas` draws it as sharp as it is shown
+- **Checked by:** `web/look.test.ts` for media queries. For the rest look at it with the text of the browser at 200 %, on a
+  phone too: nothing is cut off, and the page does not scroll sideways
+
 ### A thing fits the room it has, and not the window
 A chart asks for the size of its pane with a container query. A media query is for the page itself: one column on a
-phone, below 760 px, and everything larger on a large screen.
+phone, below 47.5em (760 px), and everything larger on a large screen.
 - **Example:** `@container` in `web/packages/shared/src/compare/compare.css`
 - **More:** [design.md](design.md#tabs-and-panes)
 - **Checked by:** Review, on a phone and at 1366 and 1920 px

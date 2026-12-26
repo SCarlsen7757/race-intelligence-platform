@@ -1,13 +1,12 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useCallback, useState, useSyncExternalStore } from 'react';
 import { useSim } from '../sim/sim';
+import { isPhone, textSize } from '../ui/textSize';
 import type { Chart, Size } from './catalogue';
 import { leastSize, type ChartPane, type Pane } from './pane';
 import { chosenParts } from './parts';
 import { TabStore, type ReadyTab, type Tab, type TabState } from './TabStore';
 
-/** Narrower than this is a phone, where nothing is beside anything else. */
-const PHONE = 760;
 /** Up to this, a tablet on its side, charts go below each other when there is no room for them side by side. */
 const SMALL = 1200;
 /** For a chart that this version does not know. */
@@ -137,8 +136,10 @@ export const leastOf =
 
 /** Whether the charts of the tab go below each other, because the window is too narrow for panes. */
 export function useStacked({ tab, editing }: Layout, least: (pane: ChartPane) => Size): boolean {
-  const width = useSyncExternalStore(onResize, () => window.innerWidth);
-  if (width < PHONE) {
+  const phone = useSyncExternalStore(onResize, isPhone);
+  // In the pixels of the charts. Larger text leaves less room.
+  const width = useSyncExternalStore(onResize, () => window.innerWidth / textSize());
+  if (phone) {
     return true;
   }
 

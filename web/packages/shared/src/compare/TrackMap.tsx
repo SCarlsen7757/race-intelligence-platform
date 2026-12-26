@@ -197,17 +197,12 @@ function Plot(props: PlotProps) {
     // A finger on the track marks it, also straight up and down. Beside it, it moves the page.
     const hold = (event: TouchEvent) => {
       const [touch] = event.touches;
-      const { left, top } = element.getBoundingClientRect();
       const placed = placedOn(outline, element.clientWidth, element.clientHeight);
       if (event.touches.length > 1 || touch === undefined || placed === null) {
         return;
       }
 
-      const closest = closestTo(
-        placed,
-        [touch.clientX - left, touch.clientY - top],
-        [0, track.end],
-      );
+      const closest = closestTo(placed, pointOn(element, touch), [0, track.end]);
       if (closest !== null && closest.distance <= CLOSE) {
         event.preventDefault();
       }
@@ -249,6 +244,18 @@ interface Drag {
   moved: boolean;
 }
 
+/** In the pixels that it is drawn in, which are larger ones with larger text. */
+function pointOn(
+  canvas: HTMLElement,
+  { clientX, clientY }: { readonly clientX: number; readonly clientY: number },
+) {
+  const box = canvas.getBoundingClientRect();
+  return [
+    ((clientX - box.left) / box.width) * canvas.clientWidth,
+    ((clientY - box.top) / box.height) * canvas.clientHeight,
+  ] as const;
+}
+
 /** What the mouse and a finger do on the map. The keyboard does the same on the traces. */
 function usePointer({
   track,
@@ -265,17 +272,10 @@ function usePointer({
   const drag = useRef<Drag | null>(null);
 
   const whole: Part = [0, track.end];
-  const pointOf = ({ currentTarget: canvas, clientX, clientY }: PointerEvent<HTMLElement>) => {
-    const box = canvas.getBoundingClientRect();
-    return [
-      ((clientX - box.left) / box.width) * canvas.clientWidth,
-      ((clientY - box.top) / box.height) * canvas.clientHeight,
-    ] as const;
-  };
   const find = (event: PointerEvent<HTMLElement>, part: Part) => {
     const { clientWidth, clientHeight } = event.currentTarget;
     const placed = placedOn(outline, clientWidth, clientHeight);
-    return placed && closestTo(placed, pointOf(event), part);
+    return placed && closestTo(placed, pointOn(event.currentTarget, event), part);
   };
   const onTrack = (event: PointerEvent<HTMLElement>): number | null => {
     const closest = find(event, whole);
@@ -299,7 +299,7 @@ function usePointer({
         drag.current = {
           pointer: event.pointerId,
           anchor: at,
-          pressed: pointOf(event),
+          pressed: pointOn(event.currentTarget, event),
           last: at,
           moved: false,
         };
@@ -317,7 +317,7 @@ function usePointer({
       }
 
       const { current } = drag;
-      const [left, top] = pointOf(event);
+      const [left, top] = pointOn(event.currentTarget, event);
       current.moved ||= Math.hypot(left - current.pressed[0], top - current.pressed[1]) >= DRAG;
       const jump = Math.round(track.end * JUMP);
       const at = find(event, [current.last - jump, current.last + jump])?.at;

@@ -1,7 +1,7 @@
-/** jsdom implements no `matchMedia`. Nothing under test depends on the answer. */
-if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
+/** The `matchMedia` of jsdom does not look at `innerWidth`, which is what a test sets to have a phone. */
+if (typeof window !== 'undefined') {
   window.matchMedia = (query: string) => ({
-    matches: false,
+    matches: window.innerWidth < 16 * Number(/^\(width < ([\d.]+)em\)$/.exec(query)?.[1] ?? 0),
     media: query,
     onchange: null,
     addListener: () => {},
