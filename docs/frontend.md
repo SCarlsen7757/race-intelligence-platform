@@ -210,7 +210,8 @@ chart with a scroll bar and nothing to press in it can be reached with Tab, so t
 - **Example:** `useFocusOnArrival` in `web/packages/shared/src/ui/Page.tsx`, and `TabRow` in
   `web/packages/shared/src/layout/TabRow.tsx`
 - **Not for:** a choice in a list or a box that this session never has. There `disabled` is right
-- **Checked by:** `web/apps/raceroom/app/arrival.test.tsx` and `web/apps/raceroom/app/race/layout.test.tsx`
+- **Checked by:** `arrival.test.tsx` and `race/layout.test.tsx` in `web/apps/raceroom/app`, and `StoredSessions.test.tsx`.
+  What scrolls is only known in a browser, so look there
 
 ### What is dragged can also be pressed, and moved with the keyboard
 Dragging is made of pointer events, which are the same for a mouse, a finger and a pen. Whoever cannot drag presses the

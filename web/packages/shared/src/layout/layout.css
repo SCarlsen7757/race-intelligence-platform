@@ -188,7 +188,7 @@
   zoom: var(--zoom);
 }
 
-.pane__chart:focus-visible {
+:is(.pane, .pane__chart):focus-visible {
   outline-offset: -2px;
 }
 
