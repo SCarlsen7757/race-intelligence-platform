@@ -263,12 +263,13 @@ Listed driver   the names on the liveries
 
 **The tables of cars and tracks are RaceRoom's own**, with RaceRoom's numbers as their ids. The game only sends those
 numbers. What they mean is in a list that its developer publishes, `r3e-data.json`. The ingest API puts that list in
-the tables each time it starts ([updating it](development.md#updating-raceroom-s-list-of-cars-and-tracks)).
+the tables each time it starts ([updating it](development.md#updating-racerooms-list-of-cars-and-tracks)).
 
 - A car in a session has the id of its car and of its livery. The class and the manufacturer follow from the car.
 - **Something that isn't in the list never stops an upload.** It gets a row without a name, and the next list fills
   that in. When the game says another class or manufacturer than the list, the log says so.
-- A track and its layout keep the name that the game gives, so they are called the same in the live view.
+- A track and its layout get the name that the game gives when somebody drives there, so they are called the same in the
+  live view.
 - **Listed drivers are not the drivers above.** They are the names that RaceRoom paints on its cars, and their ids have
   nothing to do with those of players.
 

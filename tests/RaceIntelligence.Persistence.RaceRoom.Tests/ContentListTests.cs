@@ -56,14 +56,39 @@ public sealed class ContentListTests(PostgresFixture fixture)
             list["cars"]!["12405"]!["Name"] = "Ferrari 296 GT3 Evo";
             list["liveries"]!["12472"]!["drivers"] = new JsonArray();
             list["teams"]!.AsObject().Remove("12475");
+            list["tracks"]!["9472"]!["Name"] = "Brands Hatch";
+            list["layouts"]!["9473"]!["Name"] = "GP";
+            list["tracks"]!["1670"]!["Name"] = "Monza";
+            list["layouts"]!["1671"]!["Name"] = "GP";
         });
+        // Somebody drove here, so it has the game's name already.
+        await RecordAsync(db, Session() with { SimTrackId = "9472", SimLayoutId = "9473", TrackName = "Brands Hatch Grand Prix", LayoutName = "Long" });
         var seats = await db.LiveryDrivers.CountAsync(driver => driver.LiveryId == "12472", Ct);
 
-        (await ContentList.ImportAsync(db, newer, Ct)).ShouldBe(1 + seats);
+        (await ContentList.ImportAsync(db, newer, Ct)).ShouldBe(3 + seats, "a car, a track, a layout and the names on a livery");
+        (await ContentList.ImportAsync(db, newer, Ct)).ShouldBe(0);
 
         (await db.Cars.AsNoTracking().SingleAsync(car => car.Id == "12405", Ct)).Name.ShouldBe("Ferrari 296 GT3 Evo");
         (await db.LiveryDrivers.CountAsync(driver => driver.LiveryId == "12472", Ct)).ShouldBe(0);
         (await db.Teams.CountAsync(team => team.Id == 12475, Ct)).ShouldBe(1);
+        (await db.TrackLayouts.Where(layout => layout.Id == 9473 || layout.Id == 1671).OrderBy(layout => layout.Id)
+            .Select(layout => layout.Track!.Name + ", " + layout.Name).ToListAsync(Ct)).ShouldBe(["Monza, GP", "Brands Hatch Grand Prix, Long"]);
+    }
+
+    [Fact]
+    public async Task What_an_upload_left_out_is_filled_in_by_the_next_and_not_changed_by_it()
+    {
+        await using var db = fixture.CreateContext();
+        var (car, layout, track) = (SampleFactory.UniqueId(), SampleFactory.UniqueId(), SampleFactory.UniqueId());
+
+        var first = await RecordAsync(db, Session() with { SimCarId = car, SimLayoutId = layout });
+        (await FindAsync(db, first)).TrackName.ShouldBeNull();
+        await RecordAsync(db, Session() with { SimCarId = car, SimLayoutId = layout, SimTrackId = track, SimCarClassId = "1703", SimManufacturerId = "10395" });
+        await RecordAsync(db, Session() with { SimCarId = car, SimLayoutId = layout, SimTrackId = SampleFactory.UniqueId(), SimCarClassId = "13129" });
+
+        (await FindAsync(db, first)).TrackName.ShouldBe("Track");
+        var stored = await db.Cars.AsNoTracking().SingleAsync(one => one.Id == car, Ct);
+        (stored.CarClassId, stored.ManufacturerId).ShouldBe((1703, 10395));
     }
 
     /// <summary>RaceRoom gets new cars and tracks before the list here does.</summary>
@@ -115,13 +140,24 @@ public sealed class ContentListTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateEmptyDatabaseAsync();
         var ids = Enumerable.Range(0, 20).Select(_ => SampleFactory.UniqueId()).ToArray();
+        // The list learns the same cars at that moment.
+        var list = Changed(list =>
+        {
+            foreach (var id in ids)
+            {
+                list["cars"]![id] = new JsonObject
+                {
+                    ["Id"] = int.Parse(id), ["Name"] = $"Car {id}", ["Class"] = 1703, ["CarManufacturer"] = 10395, ["DefaultLivery"] = 12472,
+                };
+            }
+        });
 
-        // All at once, in an order that differs, and with the list coming in between.
+        // All at once, and in an order that differs. Each on a layout of its own, because those on the same wait for each other.
         var recordings = await Task.WhenAll(Enumerable.Range(0, 6).Select(async number =>
         {
             await using var own = fixture.CreateContextFor(db);
             var cars = number % 2 == 0 ? ids : [.. ids.Reverse()];
-            var id = await RecordAsync(own, Session() with { SimCarId = cars[0], SimCarClassId = "2000001", SimLayoutId = "2000002" });
+            var id = await RecordAsync(own, Session() with { SimCarId = cars[0], SimCarClassId = "2000001", SimLayoutId = $"{2000010 + number}" });
             await TimeAsync(own, id, [.. cars.Select((car, entry) => Entry(entry) with { SimCarId = car, SimCarClassId = "2000001", SimManufacturerId = "2000003", SimLiveryId = car, SimDriverId = $"{number}-{entry}" })]);
             return id;
         }).Append(ImportAsync()));
@@ -131,12 +167,12 @@ public sealed class ContentListTests(PostgresFixture fixture)
             (await new TimingRepository(db).ListCarsAsync(id, Ct)).Select(car => car.Entry.SimCarId).ShouldBe(ids, ignoreOrder: true);
         }
 
-        (await db.Cars.CountAsync(car => car.CarClassId == 2000001, Ct)).ShouldBe(20);
+        (await db.Cars.CountAsync(car => car.CarClassId == 1703 && car.ManufacturerId == 10395 && ids.Contains(car.Id) && car.Name != null, Ct)).ShouldBe(20);
 
         async Task<Guid> ImportAsync()
         {
             await using var own = fixture.CreateContextFor(db);
-            await ContentList.ImportAsync(own, PostgresFixture.List, Ct);
+            await ContentList.ImportAsync(own, list, Ct);
             return Guid.Empty;
         }
     }

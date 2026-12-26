@@ -22,7 +22,7 @@ public static class ContentList
         await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended('content list', 0))", ct).ConfigureAwait(false);
 
-        // What the game calls a track stays, so that it has the same name live and stored.
+        // What the game calls a track stays, so that it has the same name live and stored. The game has named those that somebody drove on.
         var tracks = Part("tracks");
         var changed = await WriteAsync($"""
             INSERT INTO tracks (id, name)
@@ -30,7 +30,8 @@ public static class ContentList
             FROM jsonb_each({tracks}::jsonb), jsonb_to_record(value) AS track ("Id" int, "Name" text)
             ORDER BY "Id"
             ON CONFLICT (id) DO UPDATE SET name = excluded.name
-            WHERE tracks.name IS NULL
+            WHERE tracks.name IS NULL OR (tracks.name <> excluded.name AND NOT EXISTS (
+                SELECT FROM sessions JOIN track_layouts ON track_layouts.id = track_layout_id WHERE track_id = tracks.id))
             """).ConfigureAwait(false);
         var layouts = Part("layouts");
         changed += await WriteAsync($"""
@@ -39,9 +40,13 @@ public static class ContentList
             FROM jsonb_each({layouts}::jsonb), jsonb_to_record(value) AS layout ("Id" int, "Track" int, "Name" text, "MaxNumberOfVehicles" int)
             ORDER BY "Id"
             ON CONFLICT (id) DO UPDATE SET
-                track_id = excluded.track_id, name = coalesce(track_layouts.name, excluded.name), max_vehicles = excluded.max_vehicles
+                track_id = excluded.track_id,
+                name = CASE WHEN track_layouts.name IS NULL OR NOT EXISTS (SELECT FROM sessions WHERE track_layout_id = track_layouts.id)
+                    THEN excluded.name ELSE track_layouts.name END,
+                max_vehicles = excluded.max_vehicles
             WHERE (track_layouts.track_id, track_layouts.max_vehicles) IS DISTINCT FROM (excluded.track_id, excluded.max_vehicles)
                 OR track_layouts.name IS NULL
+                OR (track_layouts.name <> excluded.name AND NOT EXISTS (SELECT FROM sessions WHERE track_layout_id = track_layouts.id))
             """).ConfigureAwait(false);
 
         var classes = Part("classes");
