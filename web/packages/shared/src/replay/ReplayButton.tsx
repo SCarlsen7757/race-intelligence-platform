@@ -1,3 +1,4 @@
+import { MaybeButton } from '../ui/MaybeButton';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { replaysAreOn } from '../config/runtimeConfig';
@@ -65,9 +66,9 @@ export function ReplayButton({ sessionId, driver }: ReplayButtonProps) {
   return (
     <>
       <span role="status">{problem}</span>
-      <button type="button" className="button" disabled={starting} onClick={start}>
+      <MaybeButton className="button" isPossible={!starting} onClick={start}>
         Replay
-      </button>
+      </MaybeButton>
     </>
   );
 }

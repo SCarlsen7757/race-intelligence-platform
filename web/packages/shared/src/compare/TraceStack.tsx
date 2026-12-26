@@ -335,6 +335,11 @@ function Marks({
   };
 
   const keyDown = (event: KeyboardEvent) => {
+    // Ctrl is ours here, for a longer step.
+    if (event.altKey || event.metaKey) {
+      return;
+    }
+
     const direction = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
     if (direction !== 0) {
       event.preventDefault();

@@ -181,6 +181,11 @@ export function Marking({
   };
 
   const keyDown = (event: KeyboardEvent) => {
+    // Ctrl is ours here, for a longer step.
+    if (event.altKey || event.metaKey) {
+      return;
+    }
+
     if (event.key === 'Escape') {
       clear();
       return;

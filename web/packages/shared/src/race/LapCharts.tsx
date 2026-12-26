@@ -6,6 +6,7 @@ import type { LapRecord } from '../live/contracts';
 import { useLive, useStoreSlice } from '../live/useLive';
 import { drawLapLines, type LapLines } from './drawLapLines';
 import { formatPlace } from './formatPlace';
+import { lapLinesInWords } from './lapLinesInWords';
 import { ordinaryLaps } from './ordinaryLaps';
 import type { BookedLap } from './RaceBook';
 import { useRaceSession } from './session';
@@ -29,6 +30,7 @@ export function LapCanvas({ name, drawing }: { name: string; drawing: LapLines }
     <div className="gaps">
       <h2>{name}</h2>
       <canvas ref={canvas} aria-hidden="true" />
+      <p className="visually-hidden">{lapLinesInWords(drawing)}</p>
     </div>
   );
 }

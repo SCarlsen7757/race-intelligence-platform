@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { MaybeButton } from '../ui/MaybeButton';
 import { LONGEST_NAME } from './TabStore';
 import type { TabSearch, Layout } from './useLayout';
 
@@ -24,7 +25,10 @@ export function TabRow({
   const remove = () => {
     show((tabs[at + 1] ?? tabs[at - 1])!.id);
     store.delete(tab.id);
+    ofTab.current!.focus();
   };
+  /** What can be done with the tab, for the focus when the button that was pressed is gone. */
+  const ofTab = useRef<HTMLDivElement>(null);
 
   return (
     <div className="tabs">
@@ -61,17 +65,22 @@ export function TabRow({
         </button>
       )}
       {editing && (
-        <div className="tabs__edit" role="group" aria-label={`The tab ${tab.name}`}>
-          <button type="button" disabled={at === 0} onClick={() => store.shift(tab.id, -1, tabs)}>
+        <div
+          ref={ofTab}
+          tabIndex={-1}
+          className="tabs__edit"
+          role="group"
+          aria-label={`The tab ${tab.name}`}
+        >
+          <MaybeButton isPossible={at > 0} onClick={() => store.shift(tab.id, -1, tabs)}>
             Move left
-          </button>
-          <button
-            type="button"
-            disabled={at === tabs.length - 1}
+          </MaybeButton>
+          <MaybeButton
+            isPossible={at < tabs.length - 1}
             onClick={() => store.shift(tab.id, 1, tabs)}
           >
             Move right
-          </button>
+          </MaybeButton>
           {tab.fixed ? (
             <span>This tab can only be moved</span>
           ) : (
@@ -84,13 +93,19 @@ export function TabRow({
               >
                 Copy
               </button>
-              <button type="button" disabled={tabs.length === 1} onClick={remove}>
+              <MaybeButton isPossible={tabs.length > 1} onClick={remove}>
                 Delete
-              </button>
+              </MaybeButton>
             </>
           )}
           {tab.ready !== null && tab.changed && (
-            <button type="button" onClick={() => store.reset(tab.id)}>
+            <button
+              type="button"
+              onClick={() => {
+                store.reset(tab.id);
+                ofTab.current!.focus();
+              }}
+            >
               Back to the original
             </button>
           )}
@@ -101,6 +116,7 @@ export function TabRow({
               onClick={() => {
                 store.restore(id);
                 show(id);
+                ofTab.current!.focus();
               }}
             >
               Bring back {name}

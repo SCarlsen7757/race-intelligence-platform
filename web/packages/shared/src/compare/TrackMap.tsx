@@ -1,3 +1,4 @@
+import { TryAgain } from '../ui/TryAgain';
 import { useCallback, useEffect, useMemo, useRef, type PointerEvent } from 'react';
 import { useSim } from '../sim/sim';
 import type { Loss } from '../lap/losses';
@@ -67,11 +68,7 @@ export function TrackMap(props: TrackMapProps) {
         <p role="status" className="pane__missing">
           <b>Track map</b> {circuit.failed ? 'Could not be loaded' : 'Not recorded'}
         </p>
-        {circuit.failed && (
-          <button type="button" className="button" onClick={circuit.retry}>
-            Try again
-          </button>
-        )}
+        {circuit.failed && <TryAgain retry={circuit.retry} />}
       </div>
     );
   }

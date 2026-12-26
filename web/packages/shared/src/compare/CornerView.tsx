@@ -1,3 +1,5 @@
+import { isShortcut } from '../ui/buttons';
+import { TryAgain } from '../ui/TryAgain';
 import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { formatLapTime, formatSigned } from '../format/format';
 import { useSim } from '../sim/sim';
@@ -41,11 +43,7 @@ export function CornerView({
       <p role="status">
         {settled ? 'No valid lap to compare with' : own.failed && 'The laps could not be loaded.'}
       </p>
-      {!settled && own.failed && (
-        <button type="button" className="button" onClick={own.retry}>
-          Try again
-        </button>
-      )}
+      {!settled && own.failed && <TryAgain retry={own.retry} />}
     </div>
   );
 }
@@ -68,19 +66,33 @@ function CornerTable({
   const reached = stop !== null && cells.includes(stop) ? stop : cells[0];
 
   /** Left and right go on in the next row, so that every number can be reached. */
+  const nextTo = (from: string, key: string): string | undefined => {
+    const [row, lap] = from.split('-');
+    switch (key) {
+      case 'ArrowLeft':
+        return cells[cells.indexOf(from) - 1];
+      case 'ArrowRight':
+        return cells[cells.indexOf(from) + 1];
+      case 'ArrowUp':
+      case 'ArrowDown': {
+        const along = cells.filter((cell) => cell.split('-')[1] === lap);
+        return along[along.indexOf(from) + (key === 'ArrowUp' ? -1 : 1)];
+      }
+      case 'Home':
+        return cells.find((cell) => cell.split('-')[0] === row);
+      case 'End':
+        return cells.findLast((cell) => cell.split('-')[0] === row);
+      default:
+        return undefined;
+    }
+  };
   const move = (event: KeyboardEvent) => {
     const from = (event.target as HTMLElement).dataset.cell;
-    if (from === undefined || !event.key.startsWith('Arrow')) {
-      return;
+    const next = from === undefined || isShortcut(event) ? undefined : nextTo(from, event.key);
+    if (next !== undefined) {
+      event.preventDefault();
+      table.current!.querySelector<HTMLElement>(`[data-cell="${next}"]`)!.focus();
     }
-
-    const lap = from.split('-')[1];
-    const isAcross = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
-    const along = isAcross ? cells : cells.filter((cell) => cell.split('-')[1] === lap);
-    const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
-    const next = along[along.indexOf(from) + step];
-    event.preventDefault();
-    table.current!.querySelector<HTMLElement>(`[data-cell="${next}"]`)?.focus();
   };
 
   const open = ({ part, best, second }: CornerRow, lap: number) =>
@@ -93,7 +105,7 @@ function CornerTable({
 
   return (
     <div className="corners">
-      <table ref={table} onKeyDown={move}>
+      <table ref={table} role="grid" onKeyDown={move}>
         <caption className="visually-hidden">Corners</caption>
         <thead>
           <tr>

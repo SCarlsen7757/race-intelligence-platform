@@ -1,3 +1,5 @@
+import { passFocusOn } from '../ui/buttons';
+import { TryAgain } from '../ui/TryAgain';
 import type { CompareChange } from './comparison';
 import type { MarkedMoments } from './useMoments';
 
@@ -21,12 +23,15 @@ export function MomentsLabel({
           ? ' could not be loaded'
           : moments !== null && !moments.marks.includes(1) && ' not on this lap'}
       </span>
-      {retry !== null && (
-        <button type="button" className="button" onClick={retry}>
-          Try again
-        </button>
-      )}
-      <button type="button" className="button" onClick={() => onSearch({ moments: undefined })}>
+      {retry !== null && <TryAgain retry={retry} />}
+      <button
+        type="button"
+        className="button"
+        onClick={({ currentTarget }) => {
+          passFocusOn(currentTarget);
+          onSearch({ moments: undefined });
+        }}
+      >
         Clear
       </button>
     </div>

@@ -1,3 +1,4 @@
+import { MaybeButton } from '../ui/MaybeButton';
 import { useState } from 'react';
 import { fetchLapsTelemetry, ReadApiError } from '../history/client';
 import { download } from '../ui/download';
@@ -70,14 +71,13 @@ export function ExportButton({
   return (
     <div className="lap-picker__set">
       <span role="status">{typeof state === 'object' && state.problem}</span>
-      <button
-        type="button"
+      <MaybeButton
         className="button"
-        disabled={state === 'busy' || (isOther && other === null && otherProblem === null)}
+        isPossible={state !== 'busy' && !(isOther && other === null && otherProblem === null)}
         onClick={() => void save()}
       >
         {state === 'busy' ? 'Exporting…' : 'Export CSV'}
-      </button>
+      </MaybeButton>
     </div>
   );
 }

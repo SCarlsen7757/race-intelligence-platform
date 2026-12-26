@@ -21,6 +21,8 @@ export interface LapLines {
   readonly range: readonly [top: number, bottom: number];
   readonly levels: readonly number[];
   readonly label: (value: number) => string;
+  /** The same for somebody who cannot see where in the chart it is. */
+  readonly words?: (value: number) => string;
   /** So many that they stay in the background. */
   readonly crowd?: boolean;
 }

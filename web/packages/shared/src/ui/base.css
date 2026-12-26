@@ -126,7 +126,7 @@ tbody tr[data-selected='true'] button:focus-visible {
   cursor: pointer;
 }
 
-.button:hover:not(:disabled) {
+.button:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--surface);
 }
 
@@ -135,7 +135,7 @@ tbody tr[data-selected='true'] button:focus-visible {
   color: var(--ground);
 }
 
-.button:disabled {
+.button:is(:disabled, [aria-disabled='true']) {
   opacity: 0.6;
   cursor: default;
 }

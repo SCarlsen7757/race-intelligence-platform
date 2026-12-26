@@ -1,3 +1,4 @@
+import { writeWithin } from './moments';
 import { useCallback, useMemo, type ComponentProps } from 'react';
 import { drawScatter, scatterScale, type ScatterDrawing } from './drawScatter';
 import { insideOf } from './histogram';
@@ -111,6 +112,13 @@ export function Scatter({ relation }: { relation: Relation }) {
             <div className="histogram__plot">
               <ScatterCanvas drawing={plot.drawing} marks={marks} />
               {plot.missing === null && (
+                <p className="visually-hidden">
+                  {[inWords(x, plot.drawing.points.x), inWords(y, plot.drawing.points.y)].join(
+                    ', ',
+                  )}
+                </p>
+              )}
+              {plot.missing === null && (
                 <ScatterMarking
                   chart={id}
                   index={i}
@@ -131,6 +139,16 @@ export function Scatter({ relation }: { relation: Relation }) {
       </p>
     </div>
   );
+}
+
+/** The values of the lap on one side of the chart. */
+function inWords({ name, unit }: Relation['x'], values: Float64Array): string {
+  const [low, high] = values.reduce(
+    ([low, high], value) => [Math.min(low, value), Math.max(high, value)],
+    [Infinity, -Infinity],
+  );
+  const write = (value: number) => writeWithin(value, high - low);
+  return `${name} from ${write(low)} to ${write(high)} ${unit}`.trim();
 }
 
 type Unmarked = Omit<ScatterDrawing, 'marks'>;

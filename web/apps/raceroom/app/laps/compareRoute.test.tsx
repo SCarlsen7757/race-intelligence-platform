@@ -1143,7 +1143,7 @@ describe('comparing the laps of a stored session', () => {
     const braking = (place: number) => ({
       brake: (place > 0.25 && place < 0.3) || (place > 0.4 && place < 0.43) ? 1 : 0,
     });
-    const table = () => screen.findByRole('table', { name: 'Corners' });
+    const table = () => screen.findByRole('grid', { name: 'Corners' });
 
     it('shows every lap against the best in each corner', async () => {
       serve({ [HERE]: { ...SESSION, channels: braking } });
