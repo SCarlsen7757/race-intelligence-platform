@@ -2,6 +2,7 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import viteReact from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { resolveReadUrl } from '../../packages/shared/src/history/readUrlBuild.ts';
+import { BASE } from './base.ts';
 import { resolveHubUrl } from '../../packages/shared/src/live/hubUrlBuild.ts';
 
 /**
@@ -14,6 +15,8 @@ import { resolveHubUrl } from '../../packages/shared/src/live/hubUrlBuild.ts';
  * Everything else comes from `packages/shared`.
  */
 export default defineConfig({
+  // The router takes it from here.
+  base: BASE,
   plugins: [tanstackStart({ srcDirectory: 'app' }), viteReact()],
 
   // These are the DEVELOPMENT source of the two origins, not the deployed one. A built image gets
@@ -38,9 +41,9 @@ export default defineConfig({
     // What replayProxy.mjs does for the built server.
     proxy: process.env.REPLAY_URL
       ? {
-          '/replays': {
+          [`${BASE}replays`]: {
             target: process.env.REPLAY_URL,
-            rewrite: (path) => `/api${path}`,
+            rewrite: (path) => `/api/${path.slice(BASE.length)}`,
           },
         }
       : {},

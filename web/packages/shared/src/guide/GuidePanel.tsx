@@ -1,4 +1,5 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { here } from '../config/here';
 import { useSim } from '../sim/sim';
 import { isPhone } from '../ui/textSize';
 import { GuideArticle } from './GuideArticle';
@@ -84,7 +85,7 @@ export const GuidePanel = memo(function GuidePanel({ first, side, onClose }: Gui
           </button>
         )}
         {/* Not a link of the guide: it is the one that does leave the panel. */}
-        <a className="button" href={`/guide/${page.id}`} target="_blank" rel="noreferrer">
+        <a className="button" href={here(`guide/${page.id}`)} target="_blank" rel="noreferrer">
           Open the guide
         </a>
         <button type="button" className="button" onClick={onClose}>

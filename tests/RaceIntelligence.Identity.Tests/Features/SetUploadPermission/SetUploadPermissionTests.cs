@@ -8,7 +8,7 @@ namespace RaceIntelligence.Identity.Tests.Features.SetUploadPermission;
 public sealed class SetUploadPermissionTests(IdentityPostgresFixture fixture)
 {
     private static Task<HttpResponseMessage> SetAsync(AdminClient admin, Guid person, string sim, bool? allowed) =>
-        admin.SendAsync(HttpMethod.Put, $"/api/v1/people/{person}/uploads/{sim}", new { allowed });
+        admin.SendAsync(HttpMethod.Put, $"/admin/api/v1/people/{person}/uploads/{sim}", new { allowed });
 
     [Fact]
     public async Task Nobody_may_upload_until_an_admin_says_so()

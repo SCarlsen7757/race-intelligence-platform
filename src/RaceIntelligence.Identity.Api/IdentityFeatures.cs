@@ -23,7 +23,7 @@ public static class IdentityFeatures
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        var portal = app.MapGroup("/api/v1").AddEndpointFilter<SameOriginFilter>();
+        var portal = app.MapGroup($"{Portal.Path}/api/v1").AddEndpointFilter<SameOriginFilter>();
 
         var anyone = portal.MapGroup("").AllowAnonymous();
         anyone.MapGetAccount();

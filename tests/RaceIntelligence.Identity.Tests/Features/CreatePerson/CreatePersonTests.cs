@@ -14,7 +14,7 @@ public sealed class CreatePersonTests(IdentityPostgresFixture fixture)
     {
         var client = fixture.Admin();
 
-        using var response = await client.SendAsync(HttpMethod.Post, "/api/v1/people", new { displayName });
+        using var response = await client.SendAsync(HttpMethod.Post, "/admin/api/v1/people", new { displayName });
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }

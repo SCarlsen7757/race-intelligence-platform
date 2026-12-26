@@ -14,7 +14,7 @@ public sealed class ListPeopleTests(IdentityPostgresFixture fixture)
 
         var name = $"Listed {AdminClient.Unique()}";
         var id = await client.CreatePersonAsync(name);
-        using var response = await client.SendAsync(HttpMethod.Get, "/api/v1/people");
+        using var response = await client.SendAsync(HttpMethod.Get, "/admin/api/v1/people");
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var people = await response.Content.ReadFromJsonAsync<List<PersonPayload>>(TestContext.Current.CancellationToken);

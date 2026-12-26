@@ -15,7 +15,7 @@ public sealed class GetPersonTests(IdentityPostgresFixture fixture)
         var name = $"Created {AdminClient.Unique()}";
         var id = await client.CreatePersonAsync(name);
 
-        using var response = await client.SendAsync(HttpMethod.Get, $"/api/v1/people/{id}");
+        using var response = await client.SendAsync(HttpMethod.Get, $"/admin/api/v1/people/{id}");
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         var person = await response.Content.ReadFromJsonAsync<PersonPayload>();
@@ -29,7 +29,7 @@ public sealed class GetPersonTests(IdentityPostgresFixture fixture)
     {
         var client = fixture.Admin();
 
-        using var response = await client.SendAsync(HttpMethod.Get, $"/api/v1/people/{Guid.CreateVersion7()}");
+        using var response = await client.SendAsync(HttpMethod.Get, $"/admin/api/v1/people/{Guid.CreateVersion7()}");
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }

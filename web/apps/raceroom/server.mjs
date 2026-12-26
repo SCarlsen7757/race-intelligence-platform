@@ -32,9 +32,10 @@ import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 import { serve } from 'srvx';
-import { staticMiddleware } from 'srvx/static';
 
+import { BASE } from './base.ts';
 import handler from './dist/server/server.js';
+import { files } from './files.mjs';
 import { contentPolicy, secure } from './headers.mjs';
 import { replayProxy } from './replayProxy.mjs';
 
@@ -135,9 +136,6 @@ const runtimeConfig = {
 const config = `window.__RIP_CONFIG__=${JSON.stringify(runtimeConfig)}`;
 const policy = contentPolicy(runtimeConfig);
 
-// Every file has a hash of what is in it in its name, so a changed file is another file.
-const YEAR = 365 * 24 * 60 * 60;
-
 /**
  * Answers with a page, and puts the runtime config into it on its way out.
  *
@@ -172,14 +170,14 @@ const server = serve({
   // match over a request for a bundle. Anything not found on disk falls through to SSR.
   middleware: [
     secure,
-    staticMiddleware({ dir: clientDir, maxAge: YEAR, immutable: true }),
-    ...(replayUrl === null ? [] : [replayProxy(replayUrl)]),
+    files(BASE, clientDir),
+    ...(replayUrl === null ? [] : [replayProxy(BASE, replayUrl)]),
   ],
   fetch: page,
 });
 
 await server.ready();
-console.log(`dashboard listening on http://${hostname}:${port}`);
+console.log(`dashboard listening on http://${hostname}:${port}${BASE}`);
 console.log(`  hub:  ${runtimeConfig.hubUrl}`);
 console.log(`  read: ${runtimeConfig.readUrl}`);
 console.log(`  replays: ${replayUrl ?? 'off'}`);

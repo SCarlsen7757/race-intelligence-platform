@@ -84,7 +84,7 @@ its login needs HTTPS or localhost. From another computer, open an SSH tunnel an
 ssh -L 5051:localhost:5051 <user>@<server>
 ```
 
-Then open <http://localhost:5051>. The first visit asks for a setup code, which is in the log:
+Then open <http://localhost:5051/admin/>. The first visit asks for a setup code, which is in the log:
 
 ```bash
 docker compose logs identity
@@ -204,7 +204,7 @@ three stored weekends on three made-up tracks, and a weekend that is always runn
 sh deploy/demo.sh
 ```
 
-Then open <http://localhost:3300>. The stored races take about four minutes the first time, and 1.7 GB. If
+Then open <http://localhost:3300/raceroom/>. The stored races take about four minutes the first time, and 1.7 GB. If
 there is no live race, wait a little: there are about two minutes between two weekends.
 
 It has its own containers, database, passwords and ports, so it can run next to a real server, on the same

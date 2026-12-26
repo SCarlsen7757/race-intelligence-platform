@@ -21,7 +21,7 @@ public sealed class AdminClient(HttpClient browser)
 
     internal async Task<Guid> CreatePersonAsync(string displayName)
     {
-        using var response = await SendAsync(HttpMethod.Post, "/api/v1/people", new { displayName });
+        using var response = await SendAsync(HttpMethod.Post, "/admin/api/v1/people", new { displayName });
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
 
@@ -30,11 +30,11 @@ public sealed class AdminClient(HttpClient browser)
     }
 
     internal async Task<PersonPayload> GetPersonAsync(Guid id) =>
-        (await browser.GetFromJsonAsync<PersonPayload>($"/api/v1/people/{id}")).ShouldNotBeNull();
+        (await browser.GetFromJsonAsync<PersonPayload>($"/admin/api/v1/people/{id}")).ShouldNotBeNull();
 
     internal async Task<IssuedKeyPayload> IssueKeyAsync(Guid personId, string label = "Gaming PC")
     {
-        using var response = await SendAsync(HttpMethod.Post, $"/api/v1/people/{personId}/keys", new { label });
+        using var response = await SendAsync(HttpMethod.Post, $"/admin/api/v1/people/{personId}/keys", new { label });
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         return (await response.Content.ReadFromJsonAsync<IssuedKeyPayload>()).ShouldNotBeNull();

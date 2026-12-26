@@ -1,3 +1,4 @@
+import { here } from '../config/here';
 import { problemDetail } from '../history/client';
 
 /** One replay, as `RaceIntelligence.Replay.RaceRoom` reports it. */
@@ -14,7 +15,7 @@ export interface ReplayStatus {
 }
 
 async function send(path: string, init?: RequestInit): Promise<ReplayStatus> {
-  const response = await fetch(path, init);
+  const response = await fetch(here(path), init);
   if (!response.ok) {
     throw new Error(await problemDetail(response));
   }
@@ -29,13 +30,13 @@ const json = (method: 'POST' | 'PATCH', body: unknown): RequestInit => ({
 });
 
 /** Starts playing a stored session, or joins the replay of it that is playing already. */
-export const startReplay = (sessionId: string) => send('/replays', json('POST', { sessionId }));
+export const startReplay = (sessionId: string) => send('replays', json('POST', { sessionId }));
 
-export const readReplay = (replayId: string) => send(`/replays/${replayId}`);
+export const readReplay = (replayId: string) => send(`replays/${replayId}`);
 
 /** Changes it for everybody who is watching. */
 export const controlReplay = (replayId: string, change: { paused?: boolean; speed?: number }) =>
-  send(`/replays/${replayId}`, json('PATCH', change));
+  send(`replays/${replayId}`, json('PATCH', change));
 
 const ROOM = 'replay-';
 

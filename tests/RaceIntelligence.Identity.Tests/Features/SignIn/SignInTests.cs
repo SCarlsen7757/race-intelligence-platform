@@ -9,7 +9,7 @@ public sealed class SignInTests(IdentityPostgresFixture fixture)
 {
     private static async Task<HttpStatusCode> SignInAsync(HttpClient browser, string userName, string password)
     {
-        using var response = await browser.PostAsJsonAsync("/api/v1/sign-in", new { userName, password });
+        using var response = await browser.PostAsJsonAsync("/admin/api/v1/sign-in", new { userName, password });
         return response.StatusCode;
     }
 
@@ -22,7 +22,7 @@ public sealed class SignInTests(IdentityPostgresFixture fixture)
 
         (await SignInAsync(browser, IdentityApp.AdminName, app.AdminPassword)).ShouldBe(HttpStatusCode.OK);
 
-        (await browser.GetAsync("/api/v1/people")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await browser.GetAsync("/admin/api/v1/people")).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -32,7 +32,7 @@ public sealed class SignInTests(IdentityPostgresFixture fixture)
         await app.CreateFirstAdminAsync();
 
         using var response = await app.CreateBrowser().PostAsJsonAsync(
-            "/api/v1/sign-in", new { userName = IdentityApp.AdminName, password = app.AdminPassword });
+            "/admin/api/v1/sign-in", new { userName = IdentityApp.AdminName, password = app.AdminPassword });
 
         var cookie = response.Headers.GetValues("Set-Cookie").ShouldHaveSingleItem();
         cookie.ShouldStartWith("__Host-");
@@ -48,8 +48,8 @@ public sealed class SignInTests(IdentityPostgresFixture fixture)
         await app.CreateFirstAdminAsync();
         var browser = app.CreateBrowser();
 
-        using var wrongPassword = await browser.PostAsJsonAsync("/api/v1/sign-in", new { userName = IdentityApp.AdminName, password = "wrong" });
-        using var unknownName = await browser.PostAsJsonAsync("/api/v1/sign-in", new { userName = "nobody", password = "wrong" });
+        using var wrongPassword = await browser.PostAsJsonAsync("/admin/api/v1/sign-in", new { userName = IdentityApp.AdminName, password = "wrong" });
+        using var unknownName = await browser.PostAsJsonAsync("/admin/api/v1/sign-in", new { userName = "nobody", password = "wrong" });
 
         wrongPassword.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         unknownName.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
@@ -89,7 +89,7 @@ public sealed class SignInTests(IdentityPostgresFixture fixture)
         answers.Count(answer => answer == HttpStatusCode.Unauthorized).ShouldBe(10);
         answers[^1].ShouldBe(HttpStatusCode.TooManyRequests);
 
-        using var unknown = await browser.GetAsync("/api/v1/nothing", TestContext.Current.CancellationToken);
+        using var unknown = await browser.GetAsync("/admin/api/v1/nothing", TestContext.Current.CancellationToken);
         unknown.Content.Headers.ContentType.ShouldNotBeNull().MediaType.ShouldBe("application/problem+json");
     }
 

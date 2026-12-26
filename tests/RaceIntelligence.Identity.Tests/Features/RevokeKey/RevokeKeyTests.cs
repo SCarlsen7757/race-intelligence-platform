@@ -14,10 +14,10 @@ public sealed class RevokeKeyTests(IdentityPostgresFixture fixture)
         var id = await admin.CreatePersonAsync("Revoked");
         var key = (await admin.IssueKeyAsync(id)).Key;
 
-        (await admin.SendAsync(HttpMethod.Delete, $"/api/v1/people/{id}/keys/{key.Id}")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await admin.SendAsync(HttpMethod.Delete, $"/admin/api/v1/people/{id}/keys/{key.Id}")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
         var revokedAt = (await admin.GetPersonAsync(id)).Keys.Single().RevokedAt.ShouldNotBeNull();
 
-        (await admin.SendAsync(HttpMethod.Delete, $"/api/v1/people/{id}/keys/{key.Id}")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await admin.SendAsync(HttpMethod.Delete, $"/admin/api/v1/people/{id}/keys/{key.Id}")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await admin.GetPersonAsync(id)).Keys.Single().RevokedAt.ShouldBe(revokedAt);
     }
 
@@ -29,7 +29,7 @@ public sealed class RevokeKeyTests(IdentityPostgresFixture fixture)
         var other = await admin.CreatePersonAsync("Other");
         var key = (await admin.IssueKeyAsync(owner)).Key;
 
-        (await admin.SendAsync(HttpMethod.Delete, $"/api/v1/people/{other}/keys/{key.Id}")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await admin.SendAsync(HttpMethod.Delete, $"/admin/api/v1/people/{other}/keys/{key.Id}")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
 
         (await admin.GetPersonAsync(owner)).Keys.Single().RevokedAt.ShouldBeNull();
     }

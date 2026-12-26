@@ -255,7 +255,7 @@ Option A starts the service. In a container setup it needs `RACEROOM_REPLAY_KEY`
 - The timing is stored twice a second, and the cars move evenly in between.
 - Faster means fewer messages for each lap, not more a second. Four times is the most: beyond that, one lost message
   would leave a hole in a lap.
-- Browsers reach it through the dashboard's own server (`replayProxy.mjs`), at `/replays`.
+- Browsers reach it through the dashboard's own server (`replayProxy.mjs`), at `/raceroom/replays`.
 
 | Setting | Default | |
 |---|---|---|
@@ -570,7 +570,7 @@ That costs two things, and both are settings rather than assumptions:
 - the dashboard has to be told where the hub is — **`HUB_URL`**;
 - the hub has to be told which origin to accept — **`Live:AllowedOrigins`**, above.
 
-The session is in the URL (`/rooms/$roomId` live, `/sessions/$sessionId` stored), so a refresh or a link opens the same
+The session is in the URL (`/raceroom/rooms/$roomId` live, `/raceroom/sessions/$sessionId` stored), so a refresh or a link opens the same
 one. The driver followed live is not.
 
 ### TypeScript is held at 6, deliberately
@@ -603,7 +603,7 @@ dotnet run --project src/RaceIntelligence.Web --launch-profile http
 cd web
 npm install
 cd apps/raceroom
-npm run dev      # http://localhost:3000
+npm run dev      # http://localhost:3000/raceroom/
 ```
 
 Both defaults line up on purpose: the dashboard falls back to `http://localhost:5044`, which is the

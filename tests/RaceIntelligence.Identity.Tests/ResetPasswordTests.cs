@@ -38,7 +38,7 @@ public sealed class ResetPasswordTests(IdentityPostgresFixture fixture)
 
     private static async Task<HttpStatusCode> SignInAsync(HttpClient browser, string password)
     {
-        using var response = await browser.PostAsJsonAsync("/api/v1/sign-in", new { userName = IdentityApp.AdminName, password });
+        using var response = await browser.PostAsJsonAsync("/admin/api/v1/sign-in", new { userName = IdentityApp.AdminName, password });
         return response.StatusCode;
     }
 }

@@ -1,4 +1,5 @@
 import { useCallback, useContext, useRef, useState, type ComponentType } from 'react';
+import { here } from '../config/here';
 import { SimBaseContext } from '../sim/sim';
 import type { OpenGuide } from './GuideContext';
 import type { GuidePanelProps } from './GuidePanel';
@@ -62,7 +63,7 @@ export function useGuidePanel() {
           <p className="page__notice">
             <span>
               The guide could not be loaded here.{' '}
-              <a href={`/guide/${missing}`} target="_blank" rel="noreferrer">
+              <a href={here(`guide/${missing}`)} target="_blank" rel="noreferrer">
                 Open it in a new tab
               </a>
             </span>

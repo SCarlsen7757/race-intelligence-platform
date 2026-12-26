@@ -48,7 +48,7 @@ export class ApiError extends Error {
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`/api/v1${path}`, {
+    response = await fetch(`${import.meta.env.BASE_URL}api/v1${path}`, {
       method,
       ...(body === undefined
         ? {}

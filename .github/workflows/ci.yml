@@ -246,24 +246,24 @@ jobs:
             echo "::error::$1 did not answer $2"
             return 1
           }
-          check http://localhost:5051/ 200                    # admin portal
+          check http://localhost:5051/admin/ 200              # admin portal
           check http://localhost:5044/api/v1/live/rooms 200   # hub
           check http://localhost:5049/api/v1/sessions 200     # read API, and its database login
-          check http://localhost:3000/ 200                    # dashboard
+          check http://localhost:3000/raceroom/ 200           # dashboard
           # The image has no address of its own, so this one can only come from .env.
-          curl -s http://localhost:3000/ | grep -q 'https://race-api.example.com' || { echo "::error file=web/apps/raceroom/server.mjs::The page does not have the address of the hub"; exit 1; }
-          curl -sI http://localhost:3000/ | grep -qi "content-security-policy: .*wss://race-api.example.com" || { echo "::error file=web/apps/raceroom/headers.mjs::The page may not connect to the hub"; exit 1; }
+          curl -s http://localhost:3000/raceroom/ | grep -q 'https://race-api.example.com' || { echo "::error file=web/apps/raceroom/server.mjs::The page does not have the address of the hub"; exit 1; }
+          curl -sI http://localhost:3000/raceroom/ | grep -qi "content-security-policy: .*wss://race-api.example.com" || { echo "::error file=web/apps/raceroom/headers.mjs::The page may not connect to the hub"; exit 1; }
           # A dashboard without a replay service is a server without replays, not one that doesn't start.
           docker run --detach --name dashboard-alone --publish 3001:3000 \
             --env HUB_URL=https://hub.example.com --env READ_URL=https://read.example.com race-intelligence-raceroom-dashboard
-          check http://localhost:3001/ 200
+          check http://localhost:3001/raceroom/ 200
           docker rm --force dashboard-alone
           # Refuses an unknown key, which it only can after asking the identity service.
           status=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'X-Api-Key: unknown' http://localhost:5443/api/v1/recordings)
           [ "$status" = 401 ] || { echo "::error::the ingest API answered $status"; exit 1; }
           # Through the dashboard, with the replay key, and with the read-only database login.
           answer=$(curl -s -X POST -H 'Origin: http://localhost:3000' -H 'Content-Type: application/json' \
-            -d '{"recordingId":"00000000-0000-0000-0000-000000000000"}' http://localhost:3000/replays)
+            -d '{"sessionId":"00000000-0000-0000-0000-000000000000"}' http://localhost:3000/raceroom/replays)
           echo "$answer" | grep -q 'Session not found' || { echo "::error::the replay service answered $answer"; exit 1; }
 
       # Next to the server above, because it must not touch it. Short races, so that it is soon done.
@@ -287,7 +287,7 @@ jobs:
           }
           history() { docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' race-intelligence-demo-raceroom-demo-history-1; }
           drivers() { curl -s http://localhost:5344/api/v1/live/rooms | grep -o '"driverName"' | wc -l; }
-          page() { curl -s -o /dev/null -w '%{http_code}' http://localhost:3300/; }
+          page() { curl -s -o /dev/null -w '%{http_code}' http://localhost:3300/raceroom/; }
 
           demo up --detach --build --quiet-pull
           until_is 'exited 0' history

@@ -1,5 +1,5 @@
 /** The only paths that are passed on: all replays, and one of them. */
-const PATH = /^\/replays(\/[0-9a-f-]{32,36})?$/;
+const PATH = /^replays(\/[0-9a-f-]{32,36})?$/;
 
 /** Every request has a body of at most a few words. */
 const MAX_BODY = 1000;
@@ -17,12 +17,14 @@ function sameOrigin(request) {
 /**
  * Passes requests for replays on to the replay service, so that it needs no public address of its own.
  *
+ * @param {string} base Where the dashboard is, with a slash at both ends.
  * @param {string} replayUrl Where the service is, as this server sees it.
  */
-export function replayProxy(replayUrl) {
+export function replayProxy(base, replayUrl) {
   return async (request, next) => {
     const { pathname } = new URL(request.url);
-    if (!PATH.test(pathname)) {
+    const path = pathname.startsWith(base) ? pathname.slice(base.length) : '';
+    if (!PATH.test(path)) {
       return next();
     }
 
@@ -41,7 +43,7 @@ export function replayProxy(replayUrl) {
     }
 
     try {
-      const answer = await fetch(new URL(`/api${pathname}`, replayUrl), {
+      const answer = await fetch(new URL(`/api/${path}`, replayUrl), {
         method: request.method,
         ...(reads
           ? {}

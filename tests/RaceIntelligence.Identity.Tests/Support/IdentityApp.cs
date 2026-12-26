@@ -57,7 +57,7 @@ public sealed class IdentityApp : WebApplicationFactory<Program>, ILogEventSink
     {
         var browser = CreateBrowser();
         using var response = await browser.PostAsJsonAsync(
-            "/api/v1/setup", new { code = SetupCode, userName = AdminName, password = AdminPassword });
+            "/admin/api/v1/setup", new { code = SetupCode, userName = AdminName, password = AdminPassword });
         response.EnsureSuccessStatusCode();
         return browser;
     }

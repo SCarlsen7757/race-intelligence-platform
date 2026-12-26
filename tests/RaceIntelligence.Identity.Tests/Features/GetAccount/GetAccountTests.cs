@@ -11,14 +11,14 @@ public sealed class GetAccountTests(IdentityPostgresFixture fixture)
     {
         await using var app = await fixture.StartAppAsync();
 
-        (await app.CreateBrowser().GetFromJsonAsync<AccountPayload>("/api/v1/account"))
+        (await app.CreateBrowser().GetFromJsonAsync<AccountPayload>("/admin/api/v1/account"))
             .ShouldBe(new AccountPayload(null, NeedsSetup: true));
     }
 
     [Fact]
     public async Task A_portal_with_an_admin_asks_for_a_login()
     {
-        (await fixture.App().CreateBrowser().GetFromJsonAsync<AccountPayload>("/api/v1/account"))
+        (await fixture.App().CreateBrowser().GetFromJsonAsync<AccountPayload>("/admin/api/v1/account"))
             .ShouldBe(new AccountPayload(null, NeedsSetup: false));
     }
 }
