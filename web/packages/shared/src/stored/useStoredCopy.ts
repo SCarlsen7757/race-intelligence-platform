@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { fetchSession, ReadApiError } from '../history/client';
-import type { StoredSession } from '../history/contracts';
 
 const ASK_EVERY_MS = 3000;
 
@@ -15,45 +14,36 @@ const MOST_TIMES = 50;
 export type StoredCopy =
   | {
       readonly is: 'stored';
-      readonly sessionId: string;
-      /** The car of the driver that was asked for, or else of one who recorded it. */
+      /** Of the driver that was asked for, or else of somebody who was with them. It finds the session. */
+      readonly recordingId: string;
       readonly entryNumber: number;
     }
   | { readonly is: 'storing' | 'missing' | 'unreachable' };
 
-/** The stored session of one of these recordings, with this driver in it if there is one. */
-async function find(
-  ids: readonly string[],
-  driverKey: string | null,
-  signal: AbortSignal,
-): Promise<StoredSession | null> {
-  let first: StoredSession | null = null;
-  let problem: Error | null = null;
-  for (const id of ids) {
-    try {
-      const session = await fetchSession(id, signal);
-      if (session.recordings.some(({ simDriverId }) => simDriverId === driverKey)) {
-        return session;
-      }
-      first ??= session;
-    } catch (error) {
-      if (!(error instanceof ReadApiError && error.isNotFound)) {
-        problem = error as Error;
-      }
-    }
-  }
+/** The driver's newest recording, or else anybody's, and what stood in the way of finding a better one. */
+async function look(ids: readonly string[], driverKey: string | null, signal: AbortSignal) {
+  const answers = await Promise.allSettled(ids.map((id) => fetchSession(id, signal)));
+  const recordings = answers
+    .flatMap((answer) => (answer.status === 'fulfilled' ? answer.value.recordings : []))
+    .toSorted((a, b) => Date.parse(a.startedAtUtc) - Date.parse(b.startedAtUtc));
+  const own = recordings.findLast(({ simDriverId }) => simDriverId === driverKey);
+  const problems = answers.flatMap((answer): unknown[] =>
+    answer.status === 'rejected' ? [answer.reason] : [],
+  );
 
-  if (first === null && problem !== null) {
-    throw problem;
-  }
-  return first;
+  return {
+    recording: own ?? recordings[0],
+    /** One that is not there may still come, and may be the driver's. */
+    unsure: own === undefined && problems.length > 0,
+    failed: problems.some((error) => !(error instanceof ReadApiError && error.isNotFound)),
+  };
 }
 
 /**
  * Looks for the stored session of a live one, by the recordings that the hub knew of. Null as long as there is
  * nothing to look for, and before the first answer.
  *
- * The end of a recording is the last thing that a collector sends, so nothing is missing once it is there. While
+ * The end of a recording is the last thing that its collector sends, so it is waited for, but not for ever. While
  * the session is still open there is no such end, and what is stored by then is shown.
  */
 export function useStoredCopy(
@@ -61,8 +51,9 @@ export function useStoredCopy(
   driverKey: string | null,
   closed: boolean,
 ): StoredCopy | null {
-  const [copy, setCopy] = useState<StoredCopy | null>(null);
   const wanted = recordingIds.join();
+  const question = `${wanted} ${driverKey}`;
+  const [answered, setAnswered] = useState<{ question: string; copy: StoredCopy } | null>(null);
 
   useEffect(() => {
     if (wanted === '') {
@@ -72,31 +63,32 @@ export function useStoredCopy(
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const ask = async (times: number) => {
-      const patient = times < PATIENCE;
-      let answer: StoredCopy | null;
-      try {
-        const session = await find(wanted.split(','), driverKey, controller.signal);
-        const recording =
-          session?.recordings.findLast(({ simDriverId }) => simDriverId === driverKey) ??
-          session?.recordings[0];
-        if (session === null || recording === undefined) {
-          answer = patient ? null : { is: 'missing' };
-        } else if (closed && recording.endedAtUtc === undefined && patient) {
-          answer = { is: 'storing' };
-        } else {
-          const { entryNumber } = recording;
-          answer = { is: 'stored', sessionId: session.sessionId, entryNumber };
-        }
-      } catch {
-        answer = patient ? null : { is: 'unreachable' };
-      }
-
+      const found = await look(wanted.split(','), driverKey, controller.signal);
       if (controller.signal.aborted) {
         return;
       }
-      // What was found before still leads there.
-      setCopy((last) => (last?.is === 'stored' && answer?.is !== 'stored' ? last : answer));
-      if (answer?.is !== 'stored' && times < MOST_TIMES) {
+
+      const { recording, unsure, failed } = found;
+      const patient = times < PATIENCE;
+      let copy: StoredCopy | null;
+      if (recording === undefined) {
+        copy = patient ? null : { is: failed ? 'unreachable' : 'missing' };
+      } else if (patient && (unsure || (closed && recording.endedAtUtc === undefined))) {
+        copy = { is: 'storing' };
+      } else {
+        const { recordingId, entryNumber } = recording;
+        copy = { is: 'stored', recordingId, entryNumber };
+      }
+
+      if (copy !== null) {
+        // What was found before the session closed still leads there.
+        setAnswered((last) =>
+          last?.question === question && last.copy.is === 'stored' && copy.is !== 'stored'
+            ? last
+            : { question, copy },
+        );
+      }
+      if ((copy?.is !== 'stored' || unsure) && times < MOST_TIMES) {
         timer = setTimeout(() => void ask(times + 1), patient ? ASK_EVERY_MS : LATER_MS);
       }
     };
@@ -107,7 +99,7 @@ export function useStoredCopy(
       controller.abort();
       clearTimeout(timer);
     };
-  }, [wanted, driverKey, closed]);
+  }, [wanted, driverKey, closed, question]);
 
-  return wanted === '' ? null : copy;
+  return wanted !== '' && answered?.question === question ? answered.copy : null;
 }

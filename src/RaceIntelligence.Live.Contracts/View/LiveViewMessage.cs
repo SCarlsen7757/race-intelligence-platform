@@ -83,7 +83,7 @@ public sealed record RoomListMessage(IReadOnlyList<LiveRoomSummary> Rooms) : Liv
 /// <param name="Publishers">The clients feeding this room.</param>
 /// <param name="LastUpdatedAtUtc">When the hub last received anything for this room.</param>
 /// <param name="RecordingIds">
-/// What the collectors call their recordings of it, also those that have left, in the order they came. Each of them
+/// What the collectors call their recordings of it, also those that have left, in no particular order. Each of them
 /// finds the stored session, if it was stored. Empty for a replay.
 /// </param>
 /// <param name="IsReplay">A stored session that is played again. Its room id is the id of the replay.</param>

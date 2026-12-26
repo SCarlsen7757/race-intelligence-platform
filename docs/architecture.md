@@ -130,8 +130,8 @@ of every two collectors.
 **A live session leads to the stored one.** The hub stores nothing and does not know the id of a stored session.
 But each collector says what it calls its recording, and the room keeps those ids when a collector leaves. The read
 API finds a session by the id of any recording in it ([ADR 0005](decisions/0005-sessions-and-recordings.md)), so when
-the room closes, the page asks for it there. A collector sends the end of a recording last, which is how the page
-knows that nothing is still on its way.
+the room closes, the page asks for it there. A collector sends the end of a recording last, so the page waits up to
+20 seconds for that of the chosen driver before it leads there.
 
 **A room has its own clock**, and laps and gaps are timed by it. Each game counts from its own start, so
 the hub adds up the time that passes in the game it takes the timing from, and carries on from there when

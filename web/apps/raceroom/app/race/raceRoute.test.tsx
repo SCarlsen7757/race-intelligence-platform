@@ -577,16 +577,16 @@ describe('the Race screen', () => {
 
       await close();
       expect(screen.getByText('Session closed')).toBeDefined();
-      expect(link()).toBe('/sessions/the-race?driver=4');
+      expect(link()).toBe('/sessions/of-ada?driver=4');
 
       await select('Ben Blue');
       await pass(0);
-      expect(link()).toBe('/sessions/the-race?driver=1');
+      expect(link()).toBe('/sessions/of-ben?driver=1');
 
       // Without a collector there is nothing of this one, so it is somebody who has one.
       await select('Dan Drum');
       await pass(0);
-      expect(link()).toBe('/sessions/the-race?driver=1');
+      expect(link()).toBe('/sessions/of-ben?driver=1');
     });
 
     it('waits for the last laps, but not for ever', async () => {
@@ -599,7 +599,7 @@ describe('the Race screen', () => {
       answer(session(BEN, ADA));
       await pass(3);
       expect(screen.getByText('Session closed')).toBeDefined();
-      expect(link('After the session')).toBe('/sessions/the-race?driver=4');
+      expect(link('After the session')).toBe('/sessions/of-ada?driver=4');
     });
 
     it('leads to what there is when a collector never says that it is done', async () => {
@@ -608,7 +608,7 @@ describe('the Race screen', () => {
       await close();
       await pass(30);
       expect(screen.getByText('Session closed')).toBeDefined();
-      expect(link()).toBe('/sessions/the-race?driver=4');
+      expect(link()).toBe('/sessions/of-ada?driver=4');
     });
 
     it('does not wait for the game to leave the results of a race', async () => {
@@ -616,11 +616,11 @@ describe('the Race screen', () => {
       await drive();
       await race(200.1, (row) => ({ ...row, finishStatus: 1 }));
       await pass(0);
-      expect(link()).toBe('/sessions/the-race?driver=4');
+      expect(link()).toBe('/sessions/of-ada?driver=4');
 
       // It does not go away again while the rest is sent.
       await close();
-      expect(link()).toBe('/sessions/the-race?driver=4');
+      expect(link()).toBe('/sessions/of-ada?driver=4');
     });
 
     it('says when there is none, and finds one that comes late', async () => {
@@ -633,7 +633,29 @@ describe('the Race screen', () => {
 
       answer(NOT_THERE, session(ADA));
       await pass(15);
-      expect(link()).toBe('/sessions/the-race?driver=4');
+      expect(link()).toBe('/sessions/of-ada?driver=4');
+    });
+
+    it('waits for the recording of the driver that was chosen, and takes the newest', async () => {
+      answer(session(BEN), NOT_THERE);
+      await drive();
+      await close();
+      expect(screen.getByText('Session closed, being stored')).toBeDefined();
+      expect(link()).toBeUndefined();
+
+      // Somebody else's is better than nothing, but it goes on looking.
+      await pass(20);
+      expect(link()).toBe('/sessions/of-ben?driver=1');
+      const early = { ...ADA, recordingId: 'early', startedAtUtc: '2026-01-01T11:00:00Z' };
+      answer(session(early, BEN), session(ADA));
+      await pass(15);
+      expect(link()).toBe('/sessions/of-ada?driver=4');
+
+      // Never to the one before, whatever becomes of the question.
+      answer(DOWN);
+      await select('Ben Blue');
+      await pass(3);
+      expect(link()).toBeUndefined();
     });
 
     it('does not say that there is none when it cannot ask', async () => {
