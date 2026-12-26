@@ -140,6 +140,7 @@ public sealed class DriverResolutionTests(PostgresFixture fixture)
                 GameVersion = SampleFactory.UniqueGameVersion(),
                 TrackName = SampleFactory.Unique("track"),
                 LayoutName = "Grand Prix",
+                SimLayoutId = SampleFactory.UniqueId(),
                 SessionType = SessionType.Race,
                 StartedAtUtc = at,
                 PlayerName = name,

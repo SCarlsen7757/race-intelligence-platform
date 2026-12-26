@@ -21,11 +21,11 @@ public sealed class GetSessionTests(ReadAppFixture fixture)
         session.SessionId.ShouldBe(id);
         session.TrackName.ShouldBe("Suzuka");
         session.LayoutName.ShouldBe("Grand Prix");
-        session.LayoutId.ShouldNotBeNull();
+        session.LayoutId.ShouldBe("1841");
         session.LayoutLengthMeters.ShouldBe(5807);
         var recording = session.Recordings.ShouldHaveSingleItem();
         recording.RecordingId.ShouldBe(id);
-        recording.CarName.ShouldBe("Test GT3 Car");
+        recording.CarName.ShouldBe("Ferrari 296 GT3", "the game only sends the id");
         recording.DriverName.ShouldBe("Ayrton");
     }
 

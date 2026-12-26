@@ -74,7 +74,8 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
     public async Task A_stored_session_reads_back_with_its_names_and_laps()
     {
         var ct = TestContext.Current.CancellationToken;
-        var session = NewSession();
+        var session = NewSession() with { SimCarId = "13169" };
+        await fixture.ImportListAsync();
         await CreateAsync(session, ct);
         var lap = new LapInfo { RecordingId = session.RecordingId, LapNumber = 1, LapTime = TimeSpan.FromSeconds(92.5), IsValid = true, Details = RaceRoomDetails.ToJson(new RaceRoomLapDetails(2.5f)) };
 
@@ -95,7 +96,7 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
             DriverId = found.DriverId,
             SimDriverId = session.SimDriverId,
             DriverName = session.PlayerName!,
-            CarName = session.CarName,
+            CarName = "Porsche 963",
             // JsonElement compares by identity, so its content is checked below.
             Details = found.Details,
             LapCount = 1,
@@ -142,7 +143,7 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
     {
         var ct = TestContext.Current.CancellationToken;
         var first = NewSession() with { LayoutLengthMeters = -1 };
-        var second = NewSession() with { TrackName = first.TrackName, LayoutLengthMeters = -1 };
+        var second = NewSession() with { SimLayoutId = first.SimLayoutId, LayoutLengthMeters = -1 };
         await CreateAsync(first, ct);
         await CreateAsync(second, ct);
 
@@ -159,7 +160,7 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
     {
         var ct = TestContext.Current.CancellationToken;
         var before = NewSession() with { LayoutLengthMeters = null };
-        SessionInfo On(float length) => NewSession() with { TrackName = before.TrackName, LayoutLengthMeters = length };
+        SessionInfo On(float length) => NewSession() with { SimLayoutId = before.SimLayoutId, LayoutLengthMeters = length };
         var (first, updated) = (On(3934.5f), On(4000));
         await CreateAsync(before, ct);
         await CreateAsync(first, ct);
@@ -239,8 +240,9 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
         StartedAtUtc = new DateTimeOffset(2026, 8, 20, 18, 0, 0, TimeSpan.Zero),
         PlayerName = SampleFactory.Unique("driver"),
         SimDriverId = SampleFactory.Unique("sim-driver"),
-        CarName = "Test Car",
-        SimCarId = SampleFactory.Unique("sim-car"),
+        SimTrackId = SampleFactory.UniqueId(),
+        SimLayoutId = SampleFactory.UniqueId(),
+        SimCarId = SampleFactory.UniqueId(),
         Details = RaceRoomDetails.ToJson(new RaceRoomSessionDetails { FuelUsageRate = 1, TyreWearRate = 4 }),
     };
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using RaceIntelligence.Connectors.RaceRoom.Interop;
 using RaceIntelligence.Core.Games;
@@ -109,6 +110,9 @@ internal static class R3ETelemetryMapper
     /// </para>
     /// </remarks>
     private static float NormaliseWheelSpeed(float raw) => -raw;
+
+    /// <summary>An id of a car, livery or track. RaceRoom has none below 1.</summary>
+    private static string? IdOrNull(int id) => id > 0 ? id.ToString(CultureInfo.InvariantCulture) : null;
 
     /// <summary>Narrows a raw <see cref="int"/> channel to the <c>smallint</c> its column is, sentinel first.</summary>
     private static short? NullIfNegativeSmall(int value) => value < 0 ? null : (short)value;
@@ -483,15 +487,12 @@ internal static class R3ETelemetryMapper
             StartedAtUtc = startedAtUtc,
             PlayerName = NullIfEmpty(DecodeUtf8Name(raw.PlayerName)),
             SimDriverId = simDriverId,
-            // RaceRoom's shared memory exposes only numeric car/class/manufacturer ids
-            // (VehicleInfo.ClassId/ModelId/ManufacturerId) — never human-readable names, and there
-            // is no in-memory lookup table. These stay null; the raw ids are carried below instead.
-            CarName = null,
-            CarClassName = null,
-            ManufacturerName = null,
-            SimCarId = NullIfNegative(raw.VehicleInfo.ModelId)?.ToString(),
-            SimCarClassId = NullIfNegative(raw.VehicleInfo.ClassId)?.ToString(),
-            SimManufacturerId = NullIfNegative(raw.VehicleInfo.ManufacturerId)?.ToString(),
+            SimTrackId = IdOrNull(raw.TrackId),
+            SimLayoutId = IdOrNull(raw.LayoutId),
+            SimCarId = IdOrNull(raw.VehicleInfo.ModelId),
+            SimCarClassId = IdOrNull(raw.VehicleInfo.ClassId),
+            SimManufacturerId = IdOrNull(raw.VehicleInfo.ManufacturerId),
+            SimLiveryId = IdOrNull(raw.VehicleInfo.LiveryId),
             Details = RaceRoomDetails.ToJson(ToSessionDetails(in raw)),
         };
     }
@@ -603,9 +604,10 @@ internal static class R3ETelemetryMapper
             IsComputer = identity.IsComputer,
             DisplayName = DecodeUtf8Name(driver.DriverInfo.Name),
             CarNumber = NullIfNegative(driver.DriverInfo.CarNumber),
-            SimCarId = NullIfNegative(driver.DriverInfo.ModelId)?.ToString(),
-            SimCarClassId = NullIfNegative(driver.DriverInfo.ClassId)?.ToString(),
-            SimManufacturerId = NullIfNegative(driver.DriverInfo.ManufacturerId)?.ToString(),
+            SimCarId = IdOrNull(driver.DriverInfo.ModelId),
+            SimCarClassId = IdOrNull(driver.DriverInfo.ClassId),
+            SimManufacturerId = IdOrNull(driver.DriverInfo.ManufacturerId),
+            SimLiveryId = IdOrNull(driver.DriverInfo.LiveryId),
             Position = NullIfNotPositive(driver.Place),
             PositionInClass = NullIfNotPositive(driver.PlaceClass),
             // r3e.h: "How many laps the car has completed. If this value is 6, the car is on it's

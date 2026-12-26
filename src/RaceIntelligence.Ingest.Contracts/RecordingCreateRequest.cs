@@ -22,12 +22,12 @@ namespace RaceIntelligence.Ingest.Contracts;
 /// <param name="SessionIteration">Whether it is the first session of its type on this server, the second and so on, if known.</param>
 /// <param name="StartedAtUtc">UTC time the session started.</param>
 /// <param name="PlayerName">Name of the player/driver, if known.</param>
-/// <param name="CarName">Name of the car driven, if known.</param>
-/// <param name="CarClassName">Name of the car's class, if known.</param>
-/// <param name="ManufacturerName">Name of the car's manufacturer, if known.</param>
-/// <param name="SimCarId">The sim's own internal identifier for the car driven, if known — populated even when <paramref name="CarName"/> isn't, for sims that expose only numeric ids.</param>
+/// <param name="SimTrackId">The sim's own id of the track, if known.</param>
+/// <param name="SimLayoutId">The sim's own id of the layout, if known. A session without can't be compared with others.</param>
+/// <param name="SimCarId">The sim's own id of the car driven, if known.</param>
 /// <param name="SimCarClassId">The sim's own internal identifier for the car's class, if known. See <paramref name="SimCarId"/>.</param>
 /// <param name="SimManufacturerId">The sim's own internal identifier for the car's manufacturer, if known. See <paramref name="SimCarId"/>.</param>
+/// <param name="SimLiveryId">The sim's own id of how the car is painted, if known. See <paramref name="SimCarId"/>.</param>
 /// <param name="Details">What this simulator reports about a session that others may not. The endpoint passes it to the simulator's storage without reading it.</param>
 /// <param name="SimDriverId">The sim's own stable identifier for the player — a durable account id rather than a display name, so a session still resolves to the right driver after they rename themselves. Only unique within the sim that issued it, so consumers must scope it by <paramref name="GameVersion"/>'s game. See <paramref name="SimCarId"/> for the same convention applied to cars.</param>
 public sealed record RecordingCreateRequest(
@@ -41,11 +41,11 @@ public sealed record RecordingCreateRequest(
     int? SessionIteration,
     DateTimeOffset StartedAtUtc,
     string? PlayerName,
-    string? CarName,
-    string? CarClassName,
-    string? ManufacturerName,
     JsonElement? Details,
     string SimDriverId,
+    string? SimTrackId = null,
+    string? SimLayoutId = null,
     string? SimCarId = null,
     string? SimCarClassId = null,
-    string? SimManufacturerId = null);
+    string? SimManufacturerId = null,
+    string? SimLiveryId = null);

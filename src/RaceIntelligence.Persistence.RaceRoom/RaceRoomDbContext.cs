@@ -34,6 +34,14 @@ public sealed class RaceRoomDbContext(DbContextOptions<RaceRoomDbContext> option
 
     public DbSet<Car> Cars => Set<Car>();
 
+    public DbSet<Livery> Liveries => Set<Livery>();
+
+    public DbSet<LiveryDriver> LiveryDrivers => Set<LiveryDriver>();
+
+    public DbSet<ListedDriver> ListedDrivers => Set<ListedDriver>();
+
+    public DbSet<Team> Teams => Set<Team>();
+
     public DbSet<Session> Sessions => Set<Session>();
 
     public DbSet<Recording> Recordings => Set<Recording>();

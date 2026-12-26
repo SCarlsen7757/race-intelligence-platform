@@ -11,8 +11,8 @@ public sealed class Session
     /// <summary>Primary key. The id of its first recording, which is the one with the lowest.</summary>
     public Guid Id { get; set; }
 
-    /// <summary>The track layout used, if known.</summary>
-    public Guid? TrackLayoutId { get; set; }
+    /// <summary>RaceRoom's number of the layout, if known. Sessions without can't be joined or compared.</summary>
+    public int? TrackLayoutId { get; set; }
 
     public TrackLayout? TrackLayout { get; set; }
 

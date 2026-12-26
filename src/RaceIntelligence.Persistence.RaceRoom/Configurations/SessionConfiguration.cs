@@ -40,6 +40,8 @@ public sealed class SessionConfiguration : IEntityTypeConfiguration<Session>
 
         builder.Property(s => s.StartedAt).HasColumnName("started_at").IsRequired();
 
+        builder.HasOne(s => s.TrackLayout).WithMany().HasForeignKey(s => s.TrackLayoutId).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasMany(s => s.Recordings)
             .WithOne(r => r.Session)
             .HasForeignKey(r => r.SessionId)

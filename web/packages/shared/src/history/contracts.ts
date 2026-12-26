@@ -84,6 +84,7 @@ export interface CarTiming {
   readonly carNumber?: number;
   readonly simCarId?: string;
   readonly simCarClassId?: string;
+  readonly simLiveryId?: string;
   /** The last that was reported. */
   readonly position?: number;
   readonly positionInClass?: number;

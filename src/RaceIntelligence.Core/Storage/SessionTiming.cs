@@ -36,6 +36,10 @@ public sealed record SessionEntry
     [Key(5)]
     public string? SimManufacturerId { get; init; }
 
+    /// <summary>How the car is painted.</summary>
+    [Key(18)]
+    public string? SimLiveryId { get; init; }
+
     /// <summary>When it was last in the timing. Null when it never was, so that only its telemetry is known.</summary>
     [Key(6)]
     public DateTimeOffset? LastSeenAtUtc { get; init; }

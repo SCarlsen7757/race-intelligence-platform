@@ -1,14 +1,14 @@
 namespace RaceIntelligence.Persistence.RaceRoom.Entities;
 
-/// <summary>A car class/category (e.g. "GT3", "LMP2").</summary>
+/// <summary>A class of cars. From RaceRoom's list, see <see cref="ContentList"/>.</summary>
 public sealed class CarClass
 {
-    /// <summary>Primary key. Generated in application code via <see cref="Guid.CreateVersion7()"/>, never by the database.</summary>
-    public Guid Id { get; set; }
+    /// <summary>RaceRoom's own number.</summary>
+    public int Id { get; set; }
 
-    /// <summary>Class name. Unique.</summary>
-    public required string Name { get; set; }
+    /// <summary>Null until a list has it.</summary>
+    public string? Name { get; set; }
 
-    /// <summary>Cars in this class.</summary>
-    public ICollection<Car> Cars { get; set; } = [];
+    /// <summary>RaceRoom's own measure of how fast the class is. A lower number is faster.</summary>
+    public int? PerformanceIndex { get; set; }
 }

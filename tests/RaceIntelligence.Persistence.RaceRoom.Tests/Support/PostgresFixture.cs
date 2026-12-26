@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using RaceIntelligence.Containers.TestSupport;
 using Testcontainers.PostgreSql;
@@ -83,6 +85,31 @@ public sealed class PostgresFixture : IAsyncLifetime
 
         return new RaceRoomDbContext(options);
     }
+
+    /// <summary>A database with the tables and nothing in them, for a test that counts everything.</summary>
+    public async Task<RaceRoomDbContext> CreateEmptyDatabaseAsync(ILoggerFactory? log = null)
+    {
+        var connection = new NpgsqlConnectionStringBuilder(ConnectionString) { Database = SampleFactory.Unique("test"), Pooling = false };
+        var db = new RaceRoomDbContext(
+            new DbContextOptionsBuilder<RaceRoomDbContext>().UseNpgsql(connection.ConnectionString).UseLoggerFactory(log).Options);
+        await db.Database.MigrateAsync().ConfigureAwait(false);
+        return db;
+    }
+
+    /// <summary>Another connection to the same database.</summary>
+    public RaceRoomDbContext CreateContextFor(RaceRoomDbContext other) =>
+        new(new DbContextOptionsBuilder<RaceRoomDbContext>().UseNpgsql(other.Database.GetConnectionString()).Options);
+
+    /// <summary>Puts RaceRoom's list in the database that all tests share.</summary>
+    public async Task ImportListAsync()
+    {
+        await using var db = CreateContext();
+        await ContentList.ImportAsync(db, List).ConfigureAwait(false);
+    }
+
+    /// <summary>The list that the ingest API puts in the database.</summary>
+    public static JsonElement List { get; } =
+        JsonElement.Parse(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "r3e-data.json")));
 
     private void SkipIfUnavailable() => Assert.SkipUnless(_skipReason is null, _skipReason ?? "");
 }

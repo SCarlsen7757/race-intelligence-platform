@@ -184,9 +184,8 @@ get a column.
 
 ## Database Design
 
-**PostgreSQL**, for three reasons specific to this workload:
+**PostgreSQL**, for two reasons specific to this workload:
 
-- Native JSON columns, which the simulator-specific metadata above depends on.
 - Indexing good enough to slice a large telemetry table by session, lap and time.
 - TimescaleDB is an extension rather than a different database, so the time-series upgrade path
   stays open without a rewrite.
@@ -245,17 +244,34 @@ This applies the same principle as algorithm versioning:
 
 ### Drivers, Tracks and Cars
 
-Plain reference tables that sessions point at, so a name is stored once and can be corrected in one
-place:
+Sessions point at these, so a name is stored once and can be corrected in one place:
 
 ```
-Driver / Sim Driver Id / Is computer
-Driver Name / First seen / Last seen
+Driver          sim driver id, is it a computer
+Driver name     first seen, last seen
 
-Track / Layout
+Track           name
+Track layout    its track, name, how many cars fit
 
-Car / Class / Manufacturer
+Car             name, brand, its class, its manufacturer, its usual livery
+Car class       name, performance index
+Manufacturer    name
+Livery          its car, its team, name, team name
+Team            name, type
+Listed driver   the names on the liveries
 ```
+
+**The tables of cars and tracks are RaceRoom's own**, with RaceRoom's numbers as their ids. The game only sends those
+numbers. What they mean is in a list that its developer publishes, `r3e-data.json`. The ingest API puts that list in
+the tables each time it starts ([updating it](development.md#updating-racerooms-list-of-cars-and-tracks)).
+
+- A car in a session has the id of its car and of its livery. The class and the manufacturer follow from the car.
+- **Something that isn't in the list never stops an upload.** It gets a row without a name, and the next list fills
+  that in. When the game says another class or manufacturer than the list, the log says so.
+- A track and its layout get the name that the game gives when somebody drives there, so they are called the same in the
+  live view.
+- **Listed drivers are not the drivers above.** They are the names that RaceRoom paints on its cars, and their ids have
+  nothing to do with those of players.
 
 One database holds sessions from several people, and their driving signatures are
 exactly what the analysis layer exists to tell apart — one driver is hard on tyres

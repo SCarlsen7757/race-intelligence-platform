@@ -200,66 +200,34 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
     }
 
     [Fact]
-    public async Task A_cars_sim_id_and_display_name_are_stored_in_their_own_columns()
+    public async Task The_list_of_the_game_says_what_a_car_and_its_livery_are()
     {
-        // The two must differ: posting the same string as both is what hid sim_car_id being fed the
-        // display name for every row ever written.
-        var simCarId = $"sim-car-{Guid.NewGuid():N}";
-        var request = DtoFactory.RecordingCreateRequest() with { SimCarId = simCarId, CarName = "Audi R8 LMS GT3" };
+        var request = DtoFactory.RecordingCreateRequest();
 
         (await fixture.PostAsync("/api/v1/recordings", request)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
         await using var db = await fixture.OpenDatabaseAsync();
-
-        (await IngestTestRequests.ScalarAsync(db, "SELECT name FROM cars WHERE sim_car_id = @simCarId", ("simCarId", simCarId)))
-            .ShouldBe("Audi R8 LMS GT3", "sim_car_id identifies the car; name is the label shown for it");
-    }
-
-    [Fact]
-    public async Task Renaming_a_car_updates_the_one_car_row_rather_than_forking_a_second()
-    {
-        var gameVersion = DtoFactory.UniqueGameVersion();
-        var simCarId = $"sim-car-{Guid.NewGuid():N}";
-
-        var before = DtoFactory.RecordingCreateRequest() with
-        {
-            GameVersion = gameVersion,
-            SimCarId = simCarId,
-            CarName = "Car Name Before Rename",
-        };
-        var after = DtoFactory.RecordingCreateRequest() with
-        {
-            GameVersion = gameVersion,
-            SimCarId = simCarId,
-            CarName = "Car Name After Rename",
-        };
-
-        (await fixture.PostAsync("/api/v1/recordings", before)).StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await fixture.PostAsync("/api/v1/recordings", after)).StatusCode.ShouldBe(HttpStatusCode.OK);
-
-        await using var db = await fixture.OpenDatabaseAsync();
-
-        (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM cars WHERE sim_car_id = @simCarId", ("simCarId", simCarId)))
-            .ShouldBe(1, "a car renamed between sims' content updates must not fork into a second row");
-
-        (await IngestTestRequests.ScalarAsync(db, "SELECT name FROM cars WHERE sim_car_id = @simCarId", ("simCarId", simCarId)))
-            .ShouldBe("Car Name After Rename");
-
-        (await IngestTestRequests.CountAsync(
+        (await IngestTestRequests.ScalarAsync(
             db,
-            "SELECT count(DISTINCT car_id) FROM recordings WHERE id IN (@first, @second)",
-            ("first", before.RecordingId),
-            ("second", after.RecordingId)))
-            .ShouldBe(1, "both sessions were driven in the same car");
+            """
+            SELECT concat_ws(', ', cars.name, manufacturers.name, car_classes.name, liveries.name)
+            FROM session_entries
+            JOIN cars ON cars.id = session_entries.car_id
+            JOIN car_classes ON car_classes.id = cars.car_class_id
+            JOIN manufacturers ON manufacturers.id = cars.manufacturer_id
+            JOIN liveries ON liveries.id = session_entries.livery_id
+            WHERE session_id = @id
+            """,
+            ("id", request.RecordingId)))
+            .ShouldBe("Ferrari 296 GT3, Ferrari, GTR 3, #47");
     }
 
     [Fact]
     public async Task A_session_create_that_fails_at_the_last_step_leaves_no_reference_rows_behind()
     {
-        // PostgreSQL text cannot hold U+0000, so a car name containing one fails at the car insert —
-        // by which point the game, its version, the driver, the track and the layout have each
-        // already been written. Without one transaction around them, those rows would be left
-        // behind.
+        // PostgreSQL text cannot hold U+0000, so a layout name containing one fails there, when the version of the
+        // game, the driver and the track have already been written. Without one transaction around them, those rows
+        // would be left behind.
         var gameVersion = DtoFactory.UniqueGameVersion();
         var simDriverId = UniqueSimDriverId();
         var trackName = $"Orphan Check Track {Guid.NewGuid():N}";
@@ -269,8 +237,9 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
             GameVersion = gameVersion,
             SimDriverId = simDriverId,
             TrackName = trackName,
-            CarName = "Rejected\0Car Name",
-            SimCarId = null,
+            SimTrackId = "1000001",
+            SimLayoutId = "1000002",
+            LayoutName = "Rejected\0Layout Name",
         };
 
         var response = await fixture.PostAsync("/api/v1/recordings", doomed);

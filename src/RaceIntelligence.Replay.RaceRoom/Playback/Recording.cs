@@ -54,6 +54,7 @@ internal sealed class Recording
             },
             TrackName = session.TrackName ?? string.Empty,
             LayoutName = session.LayoutName ?? string.Empty,
+            SimLayoutId = session.LayoutId,
             LayoutLengthMeters = (float?)session.LayoutLengthMeters,
             SessionType = session.SessionType,
             StartedAtUtc = recording.StartedAtUtc,

@@ -40,9 +40,11 @@ internal static class DtoFactory
         StartedAtUtc: DateTimeOffset.UtcNow,
         PlayerName: "Test Driver",
         SimDriverId: $"sim-{Guid.NewGuid():N}",
-        CarName: "Test GT3 Car",
-        CarClassName: "GT3",
-        ManufacturerName: "Acme Motors",
+        SimTrackId: "1840",
+        SimLayoutId: "1841",
+        SimCarId: "12405",
+        SimCarClassId: "1703",
+        SimLiveryId: "12472",
         Details: null);
 
     /// <summary>A minimal, complete sample for <paramref name="recordingId"/> at <paramref name="sequenceNumber"/>.</summary>

@@ -79,6 +79,7 @@ public static class LiveTowerProjector
         driver.IsComputer,
         driver.CarNumber,
         driver.SimCarClassId,
+        driver.SimLiveryId,
         driver.Position,
         driver.PositionInClass,
         driver.CompletedLaps,

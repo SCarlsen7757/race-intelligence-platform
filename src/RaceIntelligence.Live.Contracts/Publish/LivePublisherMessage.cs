@@ -93,6 +93,7 @@ public sealed record LiveHello(
 /// The local driver's simulator identity. It is the key by which this client's rich telemetry is attached to the right
 /// row of the timing tower.
 /// </param>
+/// <param name="SimLayoutId">The simulator's own id of the layout, if known.</param>
 [MessagePackObject]
 public sealed record LiveSessionFrame(
     [property: Key(0)] Guid RecordingId,
@@ -104,7 +105,8 @@ public sealed record LiveSessionFrame(
     [property: Key(6)] int? SessionIteration,
     [property: Key(7)] DateTimeOffset StartedAtUtc,
     [property: Key(8)] string? PlayerName,
-    [property: Key(9)] string SimDriverId) : LivePublisherMessage;
+    [property: Key(9)] string SimDriverId,
+    [property: Key(10)] string? SimLayoutId = null) : LivePublisherMessage;
 
 /// <summary>
 /// A snapshot of every car this client can see — the observed, scoring-granularity view.

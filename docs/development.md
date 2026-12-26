@@ -200,9 +200,8 @@ Each car has a driver who works the pedals: the race goes where they take it, wi
 throttle is all the way down and how much the suspension moves between two samples. The limits are wide, because the real
 race was on another track.
 
-The cars, classes and liveries have RaceRoom's own ids, the tracks have its names, and a car has the number that is painted on
-its livery. When a
-class has more cars than there are liveries, some have the same. The tracks are drawn from RaceRoom's pictures of them, so
+The cars, classes, liveries, tracks and layouts have RaceRoom's own ids, and `RaceRoomIdsTests` checks them against its list.
+A car has the number that is painted on its livery. When a class has more cars than there are liveries, some have the same. The tracks are drawn from RaceRoom's pictures of them, so
 they are like the real ones but don't fit exactly.
 
 The cars are only roughly like the real ones, and a class is about as fast as it should be against the others. As
@@ -624,6 +623,18 @@ should pass, with nothing skipped.
 Without a running Docker, the Aspire and PostgreSQL integration suites **skip**. That is the only
 thing that causes a skip in this repo. If Docker runs and something else goes wrong while starting,
 those tests fail. On a build server, where `CI` is set, they never skip.
+
+## Updating RaceRoom's list of cars and tracks
+
+RaceRoom's developer publishes what the ids of cars, liveries and tracks mean, and updates it when the game gets new ones. It
+is in the repository unchanged, as `src/RaceIntelligence.Ingest.RaceRoom/r3e-data.json`. To get the newest:
+
+```powershell
+python tools/update-raceroom-data.py
+```
+
+It says what is new. Commit the file, and the ingest API puts the changes in the database when it starts. Until then, a new
+car is stored with its number and without a name.
 
 ## Adding a database migration
 

@@ -56,6 +56,9 @@ public sealed class DatabaseLoginTests : IAsyncLifetime
 
         // Everything an ingest API does, telemetry through a temporary table included.
         await using var writer = Context("writer");
+        await ContentList.ImportAsync(writer, PostgresFixture.List);
+        await writer.Database.ExecuteSqlAsync($"INSERT INTO livery_drivers SELECT 12472, min(id) FROM listed_drivers");
+        (await ContentList.ImportAsync(writer, PostgresFixture.List)).ShouldBe(1, "a name that is not on the livery goes");
         var recordingId = await SampleFactory.CreateRecordingAsync(writer);
         for (var twice = 0; twice < 2; twice++)
         {

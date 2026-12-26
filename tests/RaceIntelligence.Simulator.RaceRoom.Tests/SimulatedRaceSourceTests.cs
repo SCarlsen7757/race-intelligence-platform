@@ -132,7 +132,7 @@ public sealed class SimulatedRaceSourceTests
         var car = options.Field[options.Driver];
         (car.Class.Name, car.Number).ShouldBe((carClass, number));
         var session = Of<SessionStarted>(events).Single().Session;
-        (session.CarName, session.CarClassName).ShouldBe((car.Model.Name, carClass));
+        (session.SimCarId, session.SimLiveryId).ShouldBe(($"{car.Model.Id}", $"{car.Livery.Id}"));
         var standings = Of<StandingsUpdated>(events)[0].Standings;
         standings.Drivers.Count.ShouldBe(options.Field.Count);
         standings.Drivers.Single(driver => driver.SimDriverId == session.SimDriverId).SimCarId.ShouldBe(session.SimCarId);

@@ -47,7 +47,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
                         EntryNumber = car.Number,
                         DisplayName = Names.GetValueOrDefault(car.Name, car.Name),
                         SimDriverId = Ids[car.Name],
-                        SimCarId = "car",
+                        SimCarId = "12405",
                         CarNumber = 1,
                         FirstSeenAtUtc = At(From + Phase),
                         LastSeenAtUtc = At(moments[^1]),
@@ -108,7 +108,9 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
             {
                 RecordingId = started.Id,
                 GameVersion = SampleFactory.UniqueGameVersion(),
-                TrackName = track,
+                TrackName = "Track " + track,
+                SimTrackId = track,
+                SimLayoutId = track,
                 LayoutName = "Grand Prix",
                 LayoutLengthMeters = view.Driver == "Anna" ? null : 5807,
                 SessionType = SessionType.Race,
@@ -183,7 +185,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
 
         foreach (var order in orders)
         {
-            var views = await ThreeAsync(db, SampleFactory.Unique("track"));
+            var views = await ThreeAsync(db, SampleFactory.UniqueId());
             foreach (var view in order.Select(index => views[index]))
             {
                 await DriveAsync(view, 2);
@@ -194,7 +196,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
             stored.Add(await DescribeAsync(db, views));
         }
 
-        var together = await ThreeAsync(db, SampleFactory.Unique("track"));
+        var together = await ThreeAsync(db, SampleFactory.UniqueId());
         await Task.WhenAll(together.Select(async view =>
         {
             foreach (var batch in view.Batches(seconds: 5))
@@ -233,7 +235,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
         List<string> stored = [];
         foreach (var annaFirst in new[] { true, false })
         {
-            var track = SampleFactory.Unique("track");
+            var track = SampleFactory.UniqueId();
             View[] views =
             [
                 await StartAsync(db, track, new View("Anna", default) { Ids = ids }),
@@ -264,7 +266,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     {
         var ct = TestContext.Current.CancellationToken;
         await using var db = fixture.CreateContext();
-        var track = SampleFactory.Unique("track");
+        var track = SampleFactory.UniqueId();
         var ids = Drivers.ToDictionary(name => name, SampleFactory.Unique);
         string[] twins = [SampleFactory.Unique("ai:Twin"), SampleFactory.Unique("ai:Twin")];
         View[] views =
@@ -313,7 +315,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     public async Task Somebody_who_began_again_a_moment_ago_is_not_taken_for_who_they_were_before(bool annaFirst)
     {
         await using var db = fixture.CreateContext();
-        var track = SampleFactory.Unique("track");
+        var track = SampleFactory.UniqueId();
         var anna = await StartAsync(db, track, new View("Anna", default));
         var bo = await StartAsync(db, track, new View("Bo", default, Phase: 0.2));
         await SendAsync(anna, anna.Batches()[..^1]);
@@ -325,7 +327,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
             {
                 Entries = [.. batch.Entries, .. eves.Select(eve => eve with
                 {
-                    DisplayName = "Eve", SimDriverId = $"Eve on {track}", SimCarId = "car", FirstSeenAtUtc = batch.Entries[0].LastSeenAtUtc, LastSeenAtUtc = batch.Entries[0].LastSeenAtUtc,
+                    DisplayName = "Eve", SimDriverId = $"Eve on {track}", SimCarId = "12405", FirstSeenAtUtc = batch.Entries[0].LastSeenAtUtc, LastSeenAtUtc = batch.Entries[0].LastSeenAtUtc,
                 })],
             };
         }
@@ -349,13 +351,13 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     {
         var ct = TestContext.Current.CancellationToken;
         await using var db = fixture.CreateContext();
-        var track = SampleFactory.Unique("track");
+        var track = SampleFactory.UniqueId();
         var ids = Drivers.ToDictionary(name => name, SampleFactory.Unique);
         var anna = await StartAsync(db, track, new View("Anna", default) { Ids = ids });
         var bo = await StartAsync(db, track, new View("Bo", default, Phase: 0.2) { Ids = ids });
         await SendAsync(anna, anna.Batches());
         // An hour later, on another track.
-        await StartAsync(db, SampleFactory.Unique("track"), new View("Anna", default, From: 3600) { Ids = ids, Names = new Dictionary<string, string> { ["Anna"] = "Annika" } });
+        await StartAsync(db, SampleFactory.UniqueId(), new View("Anna", default, From: 3600) { Ids = ids, Names = new Dictionary<string, string> { ["Anna"] = "Annika" } });
 
         await SendAsync(bo, bo.Batches());
 
@@ -369,7 +371,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     {
         var ct = TestContext.Current.CancellationToken;
         await using var db = fixture.CreateContext();
-        var track = SampleFactory.Unique("track");
+        var track = SampleFactory.UniqueId();
         var anna = await StartAsync(db, track, new View("Anna", default));
         var bo = await StartAsync(db, track, new View("Bo", default, Ahead: 4, Phase: 0.2));
         var late = anna.Batches();
@@ -399,7 +401,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     public async Task Two_that_become_one_can_be_what_a_third_was_waiting_for()
     {
         await using var db = fixture.CreateContext();
-        var views = await ThreeAsync(db, SampleFactory.Unique("track"));
+        var views = await ThreeAsync(db, SampleFactory.UniqueId());
         views = [views[0], views[1] with { Phase = 0 }, views[2] with { Phase = 0, From = 0 }];
         var parts = views.Select(view => view.Batches(seconds: 3)).ToList();
 
@@ -416,7 +418,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     {
         var ct = TestContext.Current.CancellationToken;
         await using var db = fixture.CreateContext();
-        var track = SampleFactory.Unique("track");
+        var track = SampleFactory.UniqueId();
         var anna = await StartAsync(db, track, new View("Anna", default, To: 45));
         var bo = await StartAsync(db, track, new View("Bo", default, Ahead: 1, Phase: 0.2));
         var again = await StartAsync(db, track, new View("Anna", default, From: 55));
@@ -444,7 +446,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     {
         var ct = TestContext.Current.CancellationToken;
         await using var db = fixture.CreateContext();
-        var views = await ThreeAsync(db, SampleFactory.Unique("track"));
+        var views = await ThreeAsync(db, SampleFactory.UniqueId());
         foreach (var view in views.Reverse())
         {
             await SendAsync(view, view.Batches());
@@ -474,8 +476,8 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
         var ids = Drivers.ToDictionary(name => name, SampleFactory.Unique);
         View[] views =
         [
-            await StartAsync(db, SampleFactory.Unique("track"), new View("Anna", default) { Ids = ids }),
-            await StartAsync(db, SampleFactory.Unique("track"), new View("Bo", default) { Ids = ids }),
+            await StartAsync(db, SampleFactory.UniqueId(), new View("Anna", default) { Ids = ids }),
+            await StartAsync(db, SampleFactory.UniqueId(), new View("Bo", default) { Ids = ids }),
         ];
         foreach (var view in views)
         {

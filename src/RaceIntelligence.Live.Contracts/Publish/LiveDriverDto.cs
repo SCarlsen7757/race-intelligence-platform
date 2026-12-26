@@ -141,4 +141,8 @@ public sealed record LiveDriverDto
     /// <summary>Penalties currently outstanding.</summary>
     [Key(26)]
     public int? PenaltyCount { get; init; }
+
+    /// <summary>Simulator-specific id of how the car is painted.</summary>
+    [Key(27)]
+    public string? SimLiveryId { get; init; }
 }

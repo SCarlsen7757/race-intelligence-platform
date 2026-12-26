@@ -86,8 +86,11 @@ public sealed class ListSessionsTests(ReadAppFixture fixture)
         same.ShouldNotBeNull().Sessions.Select(s => s.SessionId).ShouldContain(here);
         same.Sessions.ShouldAllBe(s => s.LayoutId == layout);
 
-        var other = await fixture.ReadClient.GetFromJsonAsync<SessionPageResponse>($"/api/v1/sessions?layoutId={Guid.CreateVersion7()}");
-        other.ShouldNotBeNull().Sessions.ShouldBeEmpty();
+        foreach (var elsewhere in (string[])["2012", "0", "nowhere", "99999999999"])
+        {
+            var other = await fixture.ReadClient.GetFromJsonAsync<SessionPageResponse>($"/api/v1/sessions?layoutId={elsewhere}");
+            other.ShouldNotBeNull().Sessions.ShouldBeEmpty();
+        }
     }
 
     [Fact]

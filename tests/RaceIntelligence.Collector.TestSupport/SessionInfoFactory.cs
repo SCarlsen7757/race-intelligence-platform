@@ -25,7 +25,6 @@ public static class SessionInfoFactory
         StartedAtUtc = startedAtUtc ?? DateTimeOffset.UtcNow,
         PlayerName = "Test Driver",
         SimDriverId = "sim-driver-4711",
-        CarName = "Test Car",
         Details = JsonElement.Parse("""{"wind":"north"}"""),
     };
 }

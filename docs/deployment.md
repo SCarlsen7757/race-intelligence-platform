@@ -237,7 +237,7 @@ Every database has its own, and none of them can open another one:
 | Login | Used by | Can |
 |---|---|---|
 | `raceroom_owner` | The migrations | Change tables |
-| `raceroom_writer` | `raceroom-ingest` | Add and change rows. Delete only what is left over when two sessions become one, never telemetry or a recording |
+| `raceroom_writer` | `raceroom-ingest` | Add and change rows. Delete only what is left over when two sessions become one, and names that RaceRoom took off a livery. Never telemetry or a recording |
 | `raceroom_reader` | `raceroom-read`, `raceroom-replay` | Only read |
 | `identity_owner`, `identity_writer` | The identity service | The same, but the writer may delete |
 

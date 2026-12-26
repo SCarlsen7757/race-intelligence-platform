@@ -1,4 +1,5 @@
 using System.Data;
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using RaceIntelligence.Core.Storage;
@@ -21,6 +22,7 @@ public sealed class TimingRepository(RaceRoomDbContext db) : ITimingWriter, ITim
     private static readonly TimeSpan SameVisit = TimeSpan.FromSeconds(5);
 
     private readonly DriverRepository _drivers = new(db);
+    private readonly ContentRepository _content = new(db);
 
     /// <inheritdoc />
     /// <remarks>Everything is stored, or nothing is.</remarks>
@@ -76,7 +78,13 @@ public sealed class TimingRepository(RaceRoomDbContext db) : ITimingWriter, ITim
             .ToDictionaryAsync(entry => entry.RecordedNumber, entry => entry.EntryNumber, ct)
             .ConfigureAwait(false);
         var stored = await StoredEntriesAsync(recording.SessionId, ct).ConfigureAwait(false);
-        entries = await WithDriversAsync(recording, entries, numbers, stored, ct).ConfigureAwait(false);
+        entries = await WithDriversAsync(recording, [.. entries.Select(ContentRepository.WithKnownIds)], numbers, stored, ct).ConfigureAwait(false);
+        await _content.PutCarsAsync(
+            [
+                .. entries.Where(entry => !numbers.TryGetValue(entry.EntryNumber, out var number)
+                    || (stored[number].SimCarId, stored[number].SimLiveryId) != (entry.SimCarId, entry.SimLiveryId)),
+            ],
+            ct).ConfigureAwait(false);
         var unknown = entries.Where(entry => !numbers.ContainsKey(entry.EntryNumber)).ToList();
         if (unknown.Count > 0)
         {
@@ -414,16 +422,30 @@ public sealed class TimingRepository(RaceRoomDbContext db) : ITimingWriter, ITim
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct).ConfigureAwait(false);
         var cars = await CarsAsync(sessionId, ct).ConfigureAwait(false);
         var drivers = await _drivers.DescribeAsync([.. cars.Select(car => car.Entry.DriverId).Distinct()], ct).ConfigureAwait(false);
+        var models = await _content.FindCarsAsync([.. cars.Select(car => car.Entry.SimCarId).OfType<string>().Distinct()], ct).ConfigureAwait(false);
         return
         [
-            .. cars.Select(car => car with
-            {
-                Entry = car.Entry with { DisplayName = drivers[car.Entry.DriverId].Name, IsComputer = drivers[car.Entry.DriverId].IsComputer },
-            }),
+            .. cars.Select(car => car with { Entry = Complete(car.Entry) }),
         ];
+
+        SessionEntry Complete(SessionEntry entry)
+        {
+            var driver = drivers[entry.DriverId];
+            var model = entry.SimCarId is null ? null : models[entry.SimCarId];
+            return entry with
+            {
+                DisplayName = driver.Name,
+                IsComputer = driver.IsComputer,
+                SimCarClassId = model?.CarClassId?.ToString(CultureInfo.InvariantCulture),
+                SimManufacturerId = model?.ManufacturerId?.ToString(CultureInfo.InvariantCulture),
+            };
+        }
     }
 
-    /// <summary>Without what belongs to the driver: the name, and whether it is a computer.</summary>
+    /// <summary>
+    /// Without what belongs to the driver: the name, and whether it is a computer. And without what belongs to the model of the
+    /// car: the class and the manufacturer.
+    /// </summary>
     private async Task<IReadOnlyList<TimedCar>> CarsAsync(Guid sessionId, CancellationToken ct)
     {
         var entries = await Of<SessionEntry>(sessionId)

@@ -21,7 +21,7 @@ internal static class ListSessionsEndpoint
         int? limit = null,
         DateTimeOffset? before = null,
         Guid? beforeId = null,
-        Guid? layoutId = null)
+        string? layoutId = null)
     {
         if (limit is { } requested && (requested < 1 || requested > MaxLimit))
         {

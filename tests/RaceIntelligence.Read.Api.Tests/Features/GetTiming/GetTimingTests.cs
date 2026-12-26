@@ -21,7 +21,7 @@ public sealed class GetTimingTests(ReadAppFixture fixture)
         [
             new()
             {
-                EntryNumber = 0, DisplayName = "Me", SimDriverId = "timing-Me", CarNumber = 7, SimCarClassId = "1703", LastSeenAtUtc = start, Position = 2,
+                EntryNumber = 0, DisplayName = "Me", SimDriverId = "timing-Me", CarNumber = 7, LastSeenAtUtc = start, Position = 2,
                 PositionInClass = 1, GridPosition = 3, CompletedLaps = 1, FinishStatus = DriverFinishStatus.Finished,
             },
             new() { EntryNumber = 1, DisplayName = "Anna", SimDriverId = "timing-Anna", LastSeenAtUtc = start, CompletedLaps = 1 },
@@ -57,7 +57,10 @@ public sealed class GetTimingTests(ReadAppFixture fixture)
         cars[0].ShouldBe(cars[0] with
         {
             CarNumber = 7,
+            // The recording said which car it is.
+            SimCarId = "12405",
             SimCarClassId = "1703",
+            SimLiveryId = "12472",
             Position = 2,
             PositionInClass = 1,
             GridPosition = 3,

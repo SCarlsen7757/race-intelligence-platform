@@ -9,18 +9,11 @@ public sealed class TrackLayoutConfiguration : IEntityTypeConfiguration<TrackLay
     public void Configure(EntityTypeBuilder<TrackLayout> builder)
     {
         builder.ToTable("track_layouts");
-
-        builder.HasKey(l => l.Id);
         builder.Property(l => l.Id).HasColumnName("id").ValueGeneratedNever();
+        builder.Property(l => l.TrackId).HasColumnName("track_id");
+        builder.Property(l => l.Name).HasColumnName("name");
+        builder.Property(l => l.MaxVehicles).HasColumnName("max_vehicles");
 
-        builder.Property(l => l.TrackId).HasColumnName("track_id").IsRequired();
-        builder.Property(l => l.Name).HasColumnName("name").IsRequired();
-
-        builder.HasIndex(l => new { l.TrackId, l.Name }).IsUnique();
-
-        builder.HasMany(l => l.Sessions)
-            .WithOne(s => s.TrackLayout)
-            .HasForeignKey(s => s.TrackLayoutId)
-            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(l => l.Track).WithMany().HasForeignKey(l => l.TrackId).OnDelete(DeleteBehavior.Restrict);
     }
 }

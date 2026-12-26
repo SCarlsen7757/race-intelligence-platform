@@ -56,7 +56,7 @@ public sealed class RecordingReadRepository(RaceRoomDbContext db) : IRecordingRe
         DriverId = entry.DriverId,
         SimDriverId = string.Empty,
         DriverName = string.Empty,
-        CarName = r.Car == null ? null : r.Car.Name,
+        CarName = db.Cars.Where(car => car.Id == entry.SimCarId).Select(car => car.Name).FirstOrDefault(),
         Details = r.Details,
         DriverMismatch = r.DriverMismatch,
         LapCount = r.Laps.Count,

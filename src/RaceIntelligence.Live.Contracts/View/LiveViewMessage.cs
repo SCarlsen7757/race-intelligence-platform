@@ -73,6 +73,7 @@ public sealed record RoomListMessage(IReadOnlyList<LiveRoomSummary> Rooms) : Liv
 /// <param name="GameKey">Which simulator.</param>
 /// <param name="TrackName">Track name as the simulator reports it.</param>
 /// <param name="LayoutName">Layout name as the simulator reports it.</param>
+/// <param name="SimLayoutId">The simulator's own id of the layout, if known.</param>
 /// <param name="SessionType">
 /// The simulator's own raw session type value, uninterpreted — <b>not</b> the canonical
 /// <see cref="RaceIntelligence.Core.Sessions.SessionType"/> numbering. Interpret it against
@@ -92,6 +93,7 @@ public sealed record LiveRoomSummary(
     string GameKey,
     string TrackName,
     string LayoutName,
+    string? SimLayoutId,
     int SessionType,
     int DriverCount,
     IReadOnlyList<LivePublisherSummary> Publishers,
@@ -284,6 +286,7 @@ public sealed record TrackSectorState(float? Start, bool? Yellow);
 /// <param name="DisplayName">The driver's name.</param>
 /// <param name="CarNumber">Car number, when reported.</param>
 /// <param name="SimCarClassId">Simulator-specific car class id.</param>
+/// <param name="SimLiveryId">Simulator-specific id of how the car is painted.</param>
 /// <param name="Position">Overall position, 1-based.</param>
 /// <param name="PositionInClass">Position within class, 1-based.</param>
 /// <param name="CompletedLaps">Laps fully completed, or null when unreported.</param>
@@ -324,6 +327,7 @@ public sealed record TowerRow(
     bool IsComputer,
     int? CarNumber,
     string? SimCarClassId,
+    string? SimLiveryId,
     int? Position,
     int? PositionInClass,
     int? CompletedLaps,

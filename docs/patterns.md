@@ -159,9 +159,9 @@ whether the first try arrived. Samples go by binary `COPY` into a temporary tabl
 - **Checked by:** tests that send a batch twice
 
 ### Find or add, and the unique index decides
-Read, else insert, and read again when the insert hits the unique index. Two uploads at the same moment
-can't make two of the same track, car or version.
-- **Example:** `src/RaceIntelligence.Persistence.RaceRoom/Repositories/ResolveOrCreate.cs`
+`INSERT ... ON CONFLICT`, so two uploads at the same moment can't make two of the same car, track or driver. Several rows go
+in the order of their ids, and the tables in one fixed order, or two uploads can wait for each other forever.
+- **Example:** `src/RaceIntelligence.Persistence.RaceRoom/Repositories/ContentRepository.cs`
 - **Not for:** rows that must agree with each other. Take the session lock.
 
 ### Lock first, then read

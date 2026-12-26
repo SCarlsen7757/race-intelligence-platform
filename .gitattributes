@@ -32,3 +32,6 @@ web/**/channels.gen.ts linguist-generated=true
 # on every run purely because the runner is not Windows.
 docs/raceroom-schema.sql text eol=lf linguist-generated=true
 docs/identity-schema.sql text eol=lf linguist-generated=true
+
+# As its developer publishes it.
+src/RaceIntelligence.Ingest.RaceRoom/r3e-data.json -text linguist-generated

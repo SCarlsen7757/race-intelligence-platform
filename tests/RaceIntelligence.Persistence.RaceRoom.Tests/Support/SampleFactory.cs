@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using RaceIntelligence.Core.Games;
 using RaceIntelligence.Core.Sessions;
@@ -19,6 +20,11 @@ internal static class SampleFactory
     /// names themselves.
     /// </remarks>
     public static string Unique(string prefix) => $"{prefix}-{Guid.NewGuid():N}";
+
+    /// <summary>The id of a car, livery, track or layout that is not in RaceRoom's list, and that no other test has.</summary>
+    public static string UniqueId() => Interlocked.Increment(ref _lastId).ToString(CultureInfo.InvariantCulture);
+
+    private static int _lastId = 1_000_000;
 
     /// <summary>
     /// Builds a <see cref="GameVersionIdentity"/> no other test will resolve to the same row.

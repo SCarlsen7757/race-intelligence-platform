@@ -127,6 +127,9 @@ public sealed record DriverStanding
     /// <summary>Simulator-specific manufacturer id, as a string.</summary>
     public string? SimManufacturerId { get; init; }
 
+    /// <summary>Simulator-specific id of how the car is painted, as a string.</summary>
+    public string? SimLiveryId { get; init; }
+
     /// <summary>Overall position in the session, 1-based.</summary>
     public int? Position { get; init; }
 

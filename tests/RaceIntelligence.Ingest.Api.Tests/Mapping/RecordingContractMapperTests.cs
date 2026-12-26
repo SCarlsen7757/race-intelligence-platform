@@ -16,6 +16,7 @@ public sealed class RecordingContractMapperTests
         var request = DtoFactory.RecordingCreateRequest() with
         {
             SessionType = (int)SessionType.Qualifying,
+            SimManufacturerId = "10395",
         };
 
         var info = RecordingContractMapper.ToSessionInfo(request);
@@ -27,7 +28,8 @@ public sealed class RecordingContractMapperTests
         info.TrackName.ShouldBe(request.TrackName);
         info.LayoutName.ShouldBe(request.LayoutName);
         info.PlayerName.ShouldBe(request.PlayerName);
-        info.CarName.ShouldBe(request.CarName);
+        (info.SimTrackId, info.SimLayoutId).ShouldBe(("1840", "1841"));
+        (info.SimCarId, info.SimCarClassId, info.SimManufacturerId, info.SimLiveryId).ShouldBe(("12405", "1703", "10395", "12472"));
     }
 
     [Fact]

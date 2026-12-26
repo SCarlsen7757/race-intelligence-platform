@@ -31,14 +31,14 @@ internal static class CollectorRequestMapper
         session.SessionIteration,
         session.StartedAtUtc,
         session.PlayerName,
-        session.CarName,
-        session.CarClassName,
-        session.ManufacturerName,
         session.Details,
         session.SimDriverId,
+        session.SimTrackId,
+        session.SimLayoutId,
         session.SimCarId,
         session.SimCarClassId,
-        session.SimManufacturerId);
+        session.SimManufacturerId,
+        session.SimLiveryId);
 
     /// <summary>
     /// Builds the <c>PATCH /api/v1/recordings/{id}</c> request body that records a session's end

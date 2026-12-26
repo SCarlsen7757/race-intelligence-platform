@@ -9,7 +9,7 @@ namespace RaceIntelligence.Read.Api.Shared;
 /// <param name="StartedAtUtc">When the first recording of it began.</param>
 /// <param name="TrackName">Track name, if the layout resolved.</param>
 /// <param name="LayoutName">Layout name, if the layout resolved.</param>
-/// <param name="LayoutId">Shared by every session on the same layout, whose laps can be compared.</param>
+/// <param name="LayoutId">The simulator's own id of the layout. Sessions with the same one can be compared.</param>
 /// <param name="LayoutLengthMeters">The layout's length when it was driven, if the simulator reported one.</param>
 /// <param name="SessionType">
 /// The <b>simulator's own raw code, untranslated</b>. Normalising it belongs to the sim-aware translator (ADR 0002)
@@ -21,7 +21,7 @@ public sealed record SessionResponse(
     DateTimeOffset StartedAtUtc,
     string? TrackName,
     string? LayoutName,
-    Guid? LayoutId,
+    string? LayoutId,
     double? LayoutLengthMeters,
     SessionType SessionType,
     IReadOnlyList<RecordingResponse> Recordings);
@@ -34,7 +34,7 @@ public sealed record SessionResponse(
 /// <param name="DriverId">The same in every session, whatever the driver is called. It is ours, and not that of the simulator.</param>
 /// <param name="SimDriverId">The simulator's id of the driver, such as that of a RaceRoom account.</param>
 /// <param name="DriverName">The driver's newest name.</param>
-/// <param name="CarName">Car name, if the car resolved.</param>
+/// <param name="CarName">Car name, if it is known.</param>
 /// <param name="Details">What this simulator reports about a session that others may not, as the collector sent it.</param>
 /// <param name="DriverMismatch">Driven with a simulator account that is known not to be the uploader's.</param>
 /// <param name="LapCount">How many laps were recorded.</param>

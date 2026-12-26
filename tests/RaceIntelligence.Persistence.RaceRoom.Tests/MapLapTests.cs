@@ -1,3 +1,4 @@
+using System.Globalization;
 using RaceIntelligence.Persistence.RaceRoom.Bulk;
 using RaceIntelligence.Persistence.RaceRoom.Entities;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
@@ -97,13 +98,11 @@ public sealed class MapLapTests(PostgresFixture fixture)
             WorldPositionX = hasPositions ? 12 : null,
         });
 
-    private static async Task<Guid> LayoutAsync(RaceRoomDbContext db)
+    private static async Task<int> LayoutAsync(RaceRoomDbContext db)
     {
         var layout = new TrackLayout
         {
-            Id = Guid.CreateVersion7(),
-            Track = new Track { Id = Guid.CreateVersion7(), Name = SampleFactory.Unique("track") },
-            Name = "Grand Prix",
+            Id = int.Parse(SampleFactory.UniqueId(), CultureInfo.InvariantCulture),
         };
         db.TrackLayouts.Add(layout);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -111,12 +110,12 @@ public sealed class MapLapTests(PostgresFixture fixture)
     }
 
     private Task<Guid> DriveAsync(
-        RaceRoomDbContext db, Guid? layout, bool hasPositions, params (int Number, double? Seconds, bool IsValid)[] laps) =>
+        RaceRoomDbContext db, int? layout, bool hasPositions, params (int Number, double? Seconds, bool IsValid)[] laps) =>
         DriveAsync(db, layout, hasPositions, from: 0, laps);
 
     /// <summary>Recorded from a place on each lap until its end.</summary>
     private async Task<Guid> DriveAsync(
-        RaceRoomDbContext db, Guid? layout, bool hasPositions, float from, params (int Number, double? Seconds, bool IsValid)[] laps)
+        RaceRoomDbContext db, int? layout, bool hasPositions, float from, params (int Number, double? Seconds, bool IsValid)[] laps)
     {
         var id = await SampleFactory.CreateRecordingAsync(db);
         var session = await SampleFactory.SessionOfAsync(db, id);

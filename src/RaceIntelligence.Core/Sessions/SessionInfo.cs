@@ -26,6 +26,12 @@ public sealed record SessionInfo
     /// <summary>The specific layout/configuration of the track used.</summary>
     public required string LayoutName { get; init; }
 
+    /// <summary>The sim's own id of the track, if known.</summary>
+    public string? SimTrackId { get; init; }
+
+    /// <summary>The sim's own id of the layout, if known. Two sessions with the same one can be compared.</summary>
+    public string? SimLayoutId { get; init; }
+
     /// <summary>Length of the layout, in meters, if known.</summary>
     public float? LayoutLengthMeters { get; init; }
 
@@ -64,16 +70,9 @@ public sealed record SessionInfo
     /// </summary>
     public required string SimDriverId { get; init; }
 
-    public string? CarName { get; init; }
-
-    public string? CarClassName { get; init; }
-
-    public string? ManufacturerName { get; init; }
-
     /// <summary>
-    /// The sim's own internal identifier for the car driven, if known. Populated even when
-    /// <see cref="CarName"/> isn't — some sims (e.g. RaceRoom) expose only numeric car/class/
-    /// manufacturer ids over their telemetry API, with no in-process way to resolve them to names.
+    /// The sim's own id of the car driven, if known. Its name is not here, because RaceRoom only sends ids. What they are
+    /// called is known where the sim's data is stored.
     /// </summary>
     public string? SimCarId { get; init; }
 
@@ -82,6 +81,9 @@ public sealed record SessionInfo
 
     /// <summary>The sim's own internal identifier for the car's manufacturer, if known. See <see cref="SimCarId"/>.</summary>
     public string? SimManufacturerId { get; init; }
+
+    /// <summary>The sim's own id of how the car is painted, if known. See <see cref="SimCarId"/>.</summary>
+    public string? SimLiveryId { get; init; }
 
     /// <summary>
     /// What this simulator reports about a session that others may not, such as fuel and tyre wear

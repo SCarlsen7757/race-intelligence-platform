@@ -95,6 +95,8 @@ internal sealed class DriverView
         GameVersion = Version,
         TrackName = me.Circuit.TrackName,
         LayoutName = me.Circuit.LayoutName,
+        SimTrackId = Text(me.Circuit.TrackId),
+        SimLayoutId = Text(me.Circuit.LayoutId),
         LayoutLengthMeters = (float)me.Circuit.Length,
         // The game's own number, as the connector passes it on.
         SessionType = (SessionType)race.Kind,
@@ -103,10 +105,9 @@ internal sealed class DriverView
         StartedAtUtc = start,
         PlayerName = me.Name,
         SimDriverId = AccountOf(me, server),
-        CarName = me.Model.Name,
-        CarClassName = me.Class.Name,
         SimCarId = Text(me.Model.Id),
         SimCarClassId = Text(me.Class.Id),
+        SimLiveryId = Text(me.Livery.Id),
         Details = JsonSerializer.SerializeToElement(new RaceRoomSessionDetails
         {
             FuelUsageRate = 1,
@@ -167,6 +168,7 @@ internal sealed class DriverView
         CarNumber = car.Livery.Number,
         SimCarId = Text(car.Model.Id),
         SimCarClassId = Text(car.Class.Id),
+        SimLiveryId = Text(car.Livery.Id),
         Position = place + 1,
         PositionInClass = 1 + order.Take(place).Count(other => other.Class == car.Class),
         CompletedLaps = car.CompletedLaps,

@@ -35,6 +35,7 @@ export interface LiveRoomSummary {
   gameKey: string;
   trackName: string;
   layoutName: string;
+  simLayoutId?: string | null;
   sessionType: number;
   driverCount: number;
   /** A stored session that is being played again, and not one that somebody is driving. */
@@ -56,6 +57,7 @@ export interface TowerRow {
   isComputer: boolean;
   carNumber?: number | null;
   simCarClassId?: string | null;
+  simLiveryId?: string | null;
   position?: number | null;
   positionInClass?: number | null;
   completedLaps?: number | null;
