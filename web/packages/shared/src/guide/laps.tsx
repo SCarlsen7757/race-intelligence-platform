@@ -1,5 +1,6 @@
 import { TIME } from '../compare/Measures';
 import type { SimLaps, TraceRow } from '../compare/simLaps';
+import { chartsOf } from '../layout/pane';
 import { BEST, dashed, LOST, solid, Strip, WHEELS, WON } from './marks';
 import type { GuidePage } from './page';
 
@@ -29,6 +30,12 @@ export function lapPages({
   const hasHistograms = distributions.charts.length > 0;
   const hasScatter = relations.charts.length > 0;
   const hasMoments = hasHistograms || hasScatter;
+  /** A simulator can have more than its screen shows. */
+  const shown = [distributions, relations].flatMap(({ pane }) =>
+    chartsOf(pane).map(({ chart }) => chart),
+  );
+  const histograms = distributions.charts.filter(({ id }) => shown.includes(id));
+  const scatters = relations.charts.filter(({ id }) => shown.includes(id));
 
   return [
     {
@@ -42,12 +49,13 @@ export function lapPages({
           terms: [
             {
               name: 'Choose the lap',
-              about: 'From the list of laps. It opens with the best one.',
+              about:
+                'From the list of laps. It opens with the last valid one, or the last one when none is valid.',
             },
             {
               name: 'Choose the reference',
               about:
-                'What it is compared with. It can also be a lap of another driver who sent data, or from another session on the same layout.',
+                'What it is compared with. It begins with the fastest other valid lap. It can also be a lap of another driver who sent data, or from another session on the same layout.',
             },
             {
               name: 'Click on a loss',
@@ -115,7 +123,14 @@ export function lapPages({
           ],
         },
       ],
-      see: ['traces', 'corners', 'export'],
+      see: [
+        'traces',
+        'corners',
+        ...(hasHistograms ? ['histograms'] : []),
+        ...(hasScatter ? ['scatter'] : []),
+        ...(hasMoments ? ['moments'] : []),
+        'export',
+      ],
     },
     {
       id: 'traces',
@@ -308,6 +323,15 @@ export function lapPages({
                     about:
                       'The middle value of the lap: half of the time it was higher. The grey one is of the reference.',
                   },
+                  ...(histograms.some(({ limits }) => limits !== undefined)
+                    ? [
+                        {
+                          name: 'Several numbers',
+                          about:
+                            'In a chart with lines at fixed values: how many percent of the time was on each side of them.',
+                        },
+                      ]
+                    : []),
                   {
                     name: 'Part',
                     about: 'Only one corner, or the part that is marked on the traces.',
@@ -316,7 +340,7 @@ export function lapPages({
               },
               {
                 heading: 'The charts',
-                terms: distributions.charts.map(({ name, about, rows: [row] }) => ({
+                terms: histograms.map(({ name, about, rows: [row] }) => ({
                   name,
                   unit: row!.unit,
                   about: about === undefined ? row!.about : `${row!.about} ${about}`,
@@ -348,11 +372,19 @@ export function lapPages({
                     about:
                       'The middle value along the way. The lap is solid, and the reference is dashed. They are broken where there are too few samples.',
                   },
+                  ...(scatters.some(({ line }) => line === 'reach')
+                    ? [
+                        {
+                          name: 'Line around the dots',
+                          about: 'How far out they reach in each direction, instead of the middle.',
+                        },
+                      ]
+                    : []),
                 ],
               },
               {
                 heading: 'The charts',
-                terms: relations.charts.map(({ name, about }) => ({ name, about })),
+                terms: scatters.map(({ name, about }) => ({ name, about })),
               },
             ],
             see: ['moments', ...(hasHistograms ? ['histograms'] : []), 'traces'],

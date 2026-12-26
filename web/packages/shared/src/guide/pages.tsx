@@ -51,8 +51,13 @@ function chartPage(screen: Screen, chart: Explained, group: string): GuidePage {
         : [
             {
               heading: 'What is in it',
-              text: `In Edit, choose which of these to show${canMove ? ', and in which order' : ''}.`,
-              terms: parts.map((part) => ({ name: part.name, about: part.about })),
+              ...(screen === 'live' && {
+                text: `In Edit, choose which of these to show${canMove ? ', and in which order' : ''}.`,
+              }),
+              terms: parts.map(({ name, about, always }) => ({
+                name,
+                about: always === true ? `${about} Always there.` : about,
+              })),
             },
           ]),
       ...(needs === undefined ? [] : [{ heading: 'What it needs', text: needs }]),
@@ -171,7 +176,7 @@ function makePages(sim: SimDefinition): readonly GuidePage[] {
         },
         ...listOf('stored', STORED_CHARTS),
       ],
-      see: ['compare', 'sessions'],
+      see: [...(sim.stored.charts.length === 0 ? [] : ['stored-car']), 'compare', 'sessions'],
     },
     ...STORED_CHARTS.map((chart) => chartPage('stored', chart, STORED)),
     ...(sim.stored.charts.length === 0
@@ -188,7 +193,7 @@ function makePages(sim: SimDefinition): readonly GuidePage[] {
                   {
                     name: 'Lap',
                     about:
-                      'The numbers in all of the charts are from the end of this lap. Choose it from the list, or click on a lap in a chart.',
+                      'The numbers in all of the charts are about this lap, and most are from the end of it. Choose it from the list, or click on a lap in a chart.',
                   },
                   {
                     name: '—',

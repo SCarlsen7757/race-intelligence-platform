@@ -8,7 +8,7 @@ export const GuideContext = createContext<OpenGuide | null>(null);
 
 export const useGuide = () => useContext(GuideContext);
 
-/** In the corner of a chart: what does it show? */
+/** In the corner of a chart, right inside it: what does it show? */
 export function HelpButton({ name, page }: { name: string; page: string }) {
   const open = useGuide();
 
@@ -19,7 +19,7 @@ export function HelpButton({ name, page }: { name: string; page: string }) {
         className="help"
         aria-label={`Help: ${name}`}
         title="Help"
-        onClick={(event) => open(page, event.currentTarget)}
+        onClick={(event) => open(page, event.currentTarget.parentElement)}
       >
         <svg viewBox="0 0 16 16" aria-hidden="true">
           <path d={HELP_ICON} />

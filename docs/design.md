@@ -86,7 +86,8 @@ chart.
 
 - A screen is made of charts from a catalogue, and each race engineer decides where they go. Panes fill the
   window, with one thin line between them and no holes.
-- **Nothing moves by accident.** Without Edit there are no handles and no buttons on the charts.
+- **Nothing moves by accident.** Without Edit there are no handles, and no button on a chart but the question
+  mark.
 - **Every change is saved at once, and can be undone.** Cancel takes back everything since Edit was
   pressed, except in a tab that another window has changed since. What cannot be saved is said out loud and stays
   in the window.

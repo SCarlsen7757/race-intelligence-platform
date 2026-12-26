@@ -81,11 +81,11 @@ export const LIVE_FUEL_TERMS: readonly GuideTerm[] = [
   NEW_TYRES,
 ];
 
-export const CHOSEN_LAP: GuideTerm = {
+/** `numbers` says what is written about that lap. */
+export const chosenLap = (numbers = 'The numbers are from the end of it.'): GuideTerm => ({
   name: 'Bar below the lines',
-  about:
-    'The chosen lap. The numbers are from the end of it. Click on a lap to choose another one.',
-};
+  about: `The chosen lap. ${numbers} Click on a lap to choose another one.`,
+});
 
 export const LAP_TIME_TERMS: readonly GuideTerm[] = [
   {
@@ -93,7 +93,7 @@ export const LAP_TIME_TERMS: readonly GuideTerm[] = [
     about:
       'A lap that was more than 6 % slower than the best valid one, such as one with a stop, or about as much faster. If none is valid, the fastest one is the best.',
   },
-  CHOSEN_LAP,
+  chosenLap('The number is its time.'),
 ];
 
 export const STINT_TERMS: readonly GuideTerm[] = [
