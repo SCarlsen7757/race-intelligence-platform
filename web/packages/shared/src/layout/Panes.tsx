@@ -13,6 +13,7 @@ import { HELP_ICON, HelpButton, useGuide } from '../guide/GuideContext';
 import type { ShownCharts } from './catalogue';
 import { ChartList } from './ChartList';
 import { PartsDialog } from './PartsDialog';
+import { TryAgain } from '../ui/TryAgain';
 import {
   chartsOf,
   leastSize,
@@ -53,7 +54,8 @@ const useArranging = () => useContext(ArrangingContext)!;
 
 /** The charts of the tab on screen, side by side. Together they always fill the room they get. */
 export function Panes({ layout, charts }: { layout: Layout; charts: ShownCharts }) {
-  const { tab, editing } = layout;
+  const { tab } = layout;
+  const editing = layout.editing && !tab.fixed;
   const arrange: Arranging['arrange'] = (change, what) =>
     layout.arrange((now) => (now === null ? null : change(now)), what);
   const draggedRef = useRef<ChartPane>(null);
@@ -350,12 +352,19 @@ export function ChartBody({
       className="pane__chart"
       data-narrow={chart !== undefined && chart.least.width <= NARROW}
       data-chosen={chosen !== null}
-      inert={still}
+      // The way to try again is still there.
+      inert={still && missing === null}
     >
-      {help && chart !== undefined && <HelpButton name={chart.name} page={chart.guide} />}
+      {help && chart !== undefined && (
+        <>
+          <HelpButton name={chart.name} page={chart.guide} />
+          <h2 className="pane__name">{chart.name}</h2>
+        </>
+      )}
       {chart === undefined || missing !== null ? (
         <p className="pane__missing">
           <b>{chart?.name ?? id}</b> {missing}
+          {chart?.retry !== undefined && <TryAgain retry={chart.retry} />}
         </p>
       ) : (
         <chart.Component show={chosen ?? chart.usual} />

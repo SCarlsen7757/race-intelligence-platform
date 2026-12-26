@@ -6,6 +6,8 @@ export interface ReadyTab {
   readonly id: string;
   readonly name: string;
   readonly pane: Pane;
+  /** A page of its own. It can be moved in the row, and nothing else. */
+  readonly fixed?: true;
   /** How a phone shows it, as long as nobody has changed it: what is always there, and then one of these. */
   readonly phone?: {
     readonly always: readonly string[];
@@ -23,6 +25,8 @@ export interface Tab {
   readonly ready: ReadyTab | null;
   /** Whether it differs from the one it began as. */
   readonly changed: boolean;
+  /** Whether only its place in the row can be changed. */
+  readonly fixed: boolean;
 }
 
 export interface TabState {
@@ -125,6 +129,8 @@ export class TabStore {
   private failure: string | null = null;
   private steps: Step[] = [];
   private beginning: Beginning | null = null;
+  /** Every tab in the order of the row, also those that are deleted. */
+  private row: readonly Tab[] = [];
   private state: TabState;
 
   /** `prefix` is what the keys in the browser's storage begin with. */
@@ -210,17 +216,34 @@ export class TabStore {
     this.write(id, order === undefined ? null : { version: LAYOUT_VERSION, order });
   }
 
-  /** Moves a tab past its neighbour. */
-  shift(id: string, by: -1 | 1): void {
-    const { tabs } = this.state;
+  /** Moves a tab past its neighbour among these, which are the ones that can be seen. */
+  shift(id: string, by: -1 | 1, tabs: readonly Tab[] = this.state.tabs): void {
     const at = tabs.findIndex((tab) => tab.id === id);
     const next = tabs[at + by];
     if (at < 0 || next === undefined) {
       return;
     }
 
-    const beyond = tabs[at + 2 * by]?.order ?? next.order + 2 * by;
-    this.change(id, { order: (next.order + beyond) / 2 }, 'shift');
+    // Just past it, and not in the place of one that cannot be seen now.
+    const others = this.row.filter((tab) => tab.id !== id);
+    const nextAt = others.findIndex((tab) => tab.id === next.id);
+    const beyond = others[nextAt + by];
+    const order = beyond === undefined ? next.order + by : (next.order + beyond.order) / 2;
+    if (order !== next.order && order !== beyond?.order) {
+      this.change(id, { order }, 'shift');
+      return;
+    }
+
+    // There is no place between two that have the same one, which two windows can bring about.
+    const together = newId();
+    const row = others.toSpliced(by > 0 ? nextAt + 1 : nextAt, 0, tabs[at]!);
+    for (const [i, tab] of row.entries()) {
+      // One that cannot be read would be lost, and that is worse than a wrong place.
+      if (!this.unreadable.has(tab.id)) {
+        const saved = { ...this.saved.get(tab.id), version: LAYOUT_VERSION, order: i } as const;
+        this.write(tab.id, saved, '', { together, from: id });
+      }
+    }
   }
 
   /** Takes back the last change made in this window, and says which tab to look at. */
@@ -415,14 +438,16 @@ export class TabStore {
   private work(): TabState {
     const all = [
       ...this.ready.map((ready, i): Tab => {
-        const { name, order, pane } = this.saved.get(ready.id) ?? {};
+        const fixed = ready.fixed === true;
+        const { name, order, pane }: TabChange = this.saved.get(ready.id) ?? {};
         return {
           id: ready.id,
-          name: name ?? ready.name,
+          name: fixed ? ready.name : (name ?? ready.name),
           order: order ?? i,
-          pane: pane === undefined ? ready.pane : pane,
+          pane: fixed || pane === undefined ? ready.pane : pane,
           ready,
-          changed: name !== undefined || pane !== undefined,
+          changed: !fixed && (name !== undefined || pane !== undefined),
+          fixed,
         };
       }),
       ...[...this.saved]
@@ -434,15 +459,19 @@ export class TabStore {
           pane,
           ready: null,
           changed: true,
+          fixed: false,
         })),
     ].sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1));
-    const tabs = all.filter(({ id }) => this.saved.get(id)?.deleted !== true);
+    this.row = all;
+    const isDeleted = ({ id, fixed = false }: Pick<ReadyTab, 'id'> & { fixed?: boolean }) =>
+      !fixed && this.saved.get(id)?.deleted === true;
+    const tabs = all.filter((tab) => !isDeleted(tab));
     const unreadable = this.unreadable.size;
 
     return {
       // Two windows can each have deleted all but one.
       tabs: tabs.length > 0 ? tabs : all.slice(0, 1),
-      deleted: this.ready.filter(({ id }) => this.saved.get(id)?.deleted === true),
+      deleted: this.ready.filter(isDeleted),
       problem:
         this.failure ??
         (unreadable > 0

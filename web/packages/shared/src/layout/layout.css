@@ -73,6 +73,12 @@
 .tabs__edit {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+}
+
+.tabs__edit > span {
+  margin-left: 10px;
+  color: var(--muted);
 }
 
 .tabs__problem {
@@ -203,6 +209,10 @@
   color: var(--ink);
 }
 
+.pane__missing .button {
+  margin-left: 10px;
+}
+
 .pane__bar {
   display: flex;
   /* A narrow chart has no room for all of the buttons beside its name. */
@@ -295,7 +305,30 @@
   --pane-space: 0px;
   position: relative;
   container-type: inline-size;
+  /* For the question mark, when there is only a line that says why there is no chart. */
+  min-height: 46px;
   padding: 0;
+}
+
+/* Below its name there is less than all of the height. */
+.layout[data-stacked='true'] .live-lap {
+  height: auto;
+}
+
+/* What is said in place of a chart is beside the question mark. */
+.layout[data-stacked='true'] > .pane__chart > :is(.pane__missing, .race__state) {
+  padding-right: 48px;
+}
+
+/* These have no name of their own, and their first line would be below the question mark. */
+.pane__name {
+  display: none;
+}
+
+.pane__chart:has(table, .live-lap) > .pane__name {
+  display: block;
+  margin: 0;
+  line-height: 34px;
 }
 
 /* Two beside each other, also when one of them has nothing to show, so that the others stay in place. */

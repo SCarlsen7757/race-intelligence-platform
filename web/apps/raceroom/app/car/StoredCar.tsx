@@ -56,14 +56,24 @@ const StoredLapsContext = createContext<readonly StoredLap[]>([]);
 /** The laps that were finished. */
 export const useStoredLaps = () => useContext(StoredLapsContext);
 
-/** Loads the car of a driver in a stored session, for the charts in it. */
-export function StoredCar({ data, lap, onLap, children }: ComponentProps<SimStored['Frame']>) {
+/** A car that nothing is known of yet. */
+const UNKNOWN: Driven = { samples: samplesOf([]), windows: [] };
+
+/** Loads the car of a driver in a stored session, for the charts of it. */
+export function StoredCar({
+  data,
+  lap,
+  onLap,
+  needed,
+  children,
+}: ComponentProps<SimStored['Frame']>) {
   // Whose it is, because the page can go on to another driver while this is on screen.
   const [answer, setAnswer] = useState<{ of: object; is: Driven | 'failed' } | null>(null);
   const car = cars.get(data) ?? (answer?.of === data ? answer.is : null);
 
+  const isWanted = needed && lap !== null && car === null;
   useEffect(() => {
-    if (car !== null) {
+    if (!isWanted) {
       return;
     }
 
@@ -81,45 +91,33 @@ export function StoredCar({ data, lap, onLap, children }: ComponentProps<SimStor
     );
 
     return () => controller.abort();
-  }, [data, car]);
+  }, [data, isWanted]);
 
-  const view = useMemo((): CarView | null => {
-    if (car === null || car === 'failed') {
-      return null;
-    }
-
-    const now = upTo(car.samples, lap);
+  const { samples, windows } = car === null || car === 'failed' ? UNKNOWN : car;
+  const view = useMemo((): CarView => {
+    const now = lap === null ? samples : upTo(samples, lap);
     return {
-      samples: car.samples,
+      samples,
       now,
-      windows: windowsOn(car.windows, now),
+      windows: windowsOn(windows, now),
       finish: null,
       burnPerLap: null,
-      lap,
+      ...(lap !== null && { lap }),
       onLap,
     };
-  }, [car, lap, onLap]);
-
-  if (view === null) {
-    return (
-      <div className="race__state" role="status">
-        {car === 'failed' ? (
-          <>
-            <p>The car could not be loaded.</p>
-            <button type="button" className="button" onClick={() => setAnswer(null)}>
-              Try again
-            </button>
-          </>
-        ) : (
-          <p>Loading…</p>
-        )}
-      </div>
-    );
-  }
+  }, [samples, windows, lap, onLap]);
 
   return (
     <StoredLapsContext value={data.laps}>
-      <CarViewProvider value={view}>{children}</CarViewProvider>
+      <CarViewProvider value={view}>
+        {children(
+          car === 'failed'
+            ? { reason: 'The car could not be loaded.', retry: () => setAnswer(null) }
+            : car === null && needed
+              ? { reason: 'Loading…' }
+              : null,
+        )}
+      </CarViewProvider>
     </StoredLapsContext>
   );
 }

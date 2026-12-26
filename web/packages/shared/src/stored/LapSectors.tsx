@@ -5,7 +5,8 @@ import { useStoredRace } from './session';
 
 /** Every lap of the driver, with the best of each sector and the lap that those would make. */
 export function LapSectors() {
-  const { timing, driver } = useStoredRace();
+  const { timing: isStored, cars, driver } = useStoredRace();
+  const timing = isStored && cars.includes(driver);
   const { laps, bestLapMs, bestSectors, possibleMs, pitVisits } = driver;
   const numbers = Array.from({ length: timing ? SECTOR_COUNT : 0 }, (_, i) => i);
   const inPits = (lap: number) =>

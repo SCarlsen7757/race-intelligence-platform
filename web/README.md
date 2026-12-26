@@ -84,11 +84,14 @@ A live session is a row of tabs, and a tab is a screen split into panes with a c
 address names the session and the tab, and the chosen driver belongs to the session, so every chart is
 about the same one.
 
-A stored session has fixed tabs. Laps and Corners are pages, and Histograms, Scatter, Race and Pace are panes with charts from
-`stored/charts.tsx`.
+A stored session has tabs of its own. Laps, Corners, Histograms and Scatter are `fixed`: they can be moved in
+the row and nothing else. The others can be changed as on the live screens. Their charts are in
+`stored/charts.tsx` and in what the app gives as `SimDefinition.stored`, RaceRoom's in `car/storedCharts.tsx`,
+and a tab can have some of both. So the car is loaded when a chart of it is in the tab, whichever tab that is. The
+timing is always loaded, because it also says who can be chosen. A chart whose data is not there says why in its
+pane. When a whole tab cannot be shown for one reason, it is said once, but not in Edit.
 
-Car comes after those, from what the app gives as `SimDefinition.stored`. RaceRoom's is in
-`car/storedCharts.tsx`. The read service sends the whole session in about 2,000 steps, and `StoredCar`
+The read service sends the whole session in about 2,000 steps, and `StoredCar`
 feeds them to the same `CarHistory` as on the live screens, so stops are found in one way only. The live
 and the stored charts read the car from `CarView`. In a stored session the lines have all of the session,
 and the numbers are from the end of the chosen lap.

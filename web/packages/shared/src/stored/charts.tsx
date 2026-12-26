@@ -20,6 +20,7 @@ import { Stints } from './Stints';
 
 const NO_LAPS = 'No laps';
 export const NOT_SAVED = 'The other cars were not saved';
+const NOT_TIMED = 'This driver is not in the timing';
 
 const inRace = {
   needs: 'A race that was stored with the timing of everybody.',
@@ -55,7 +56,7 @@ function LapTimes() {
   const drawing = useMemo(() => {
     const rivals = cars.filter(({ simCarClassId }) => simCarClassId === driver.simCarClassId);
     const at = rivals.indexOf(driver);
-    const around = rivals.slice(Math.max(0, at - EACH_SIDE), at + EACH_SIDE + 1);
+    const around = at < 0 ? [] : rivals.slice(Math.max(0, at - EACH_SIDE), at + EACH_SIDE + 1);
     const shown = [driver, ...around.filter((car) => car !== driver)];
 
     return lapTimes(
@@ -122,6 +123,7 @@ export const STORED_CHARTS: readonly Chart<StoredRace>[] = [
     terms: GAP_TERMS,
     see: ['stored-positions', 'stored-lap-times'],
     ...inRace,
+    missing: (race) => inRace.missing(race) ?? (race.cars.includes(race.driver) ? null : NOT_TIMED),
     Component: Gaps,
   },
   {
@@ -171,6 +173,14 @@ export const STORED_CHARTS: readonly Chart<StoredRace>[] = [
     Component: BestSectors,
   },
 ];
+
+/** The comparison of laps. It is a page of its own, and not made of charts that can be moved. */
+export const LAPS_TAB: ReadyTab = {
+  id: 'laps',
+  name: 'Laps',
+  pane: { chart: 'laps' },
+  fixed: true,
+};
 
 export const RACE_TAB: ReadyTab = {
   id: 'race',

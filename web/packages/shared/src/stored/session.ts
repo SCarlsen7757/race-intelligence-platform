@@ -12,6 +12,7 @@ export interface StoredRace {
   readonly names: ReadonlyMap<string, string>;
   /** The number of each class. Empty when all are in the same one. */
   readonly classes: ReadonlyMap<string, number>;
+  /** Not among the cars when the timing did not have it. Then only its own laps are known. */
   readonly driver: CarReport;
   readonly select: (key: string) => void;
 }

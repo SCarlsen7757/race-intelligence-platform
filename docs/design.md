@@ -108,6 +108,9 @@ chart.
   answer, and never talks to one itself. That text has nothing from the session or the server in it, only the charts and the name of the tab. What
   is wrong with an answer is said exactly, because it goes back to the AI, and what comes in is shown before it is
   used.
+- **What is missing is said where it is missing.** A chart without data has the reason in its pane, and a way to try
+  again when that can help. When a whole tab cannot be shown for one reason, it is said once. In Edit each pane says
+  it, because the panes are what is worked on.
 - Charts along the lap have the same margins, so they line up when one is below the other.
 - Everything the mouse can do in Edit, the keyboard can do.
 - What charts share, such as the chosen driver, belongs to the session and not to a chart, so nothing is lost

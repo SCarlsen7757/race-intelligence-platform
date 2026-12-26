@@ -62,6 +62,8 @@ export interface ShownChart extends Pick<
   readonly useAbsent: () => ReadonlyMap<string, string>;
   /** Null when there is something to show. */
   readonly missing: string | null;
+  /** Tries to get what is missing once more, when that can help. */
+  readonly retry?: () => void;
 }
 
 export type ShownCharts = ReadonlyMap<string, ShownChart>;
@@ -69,10 +71,18 @@ export type ShownCharts = ReadonlyMap<string, ShownChart>;
 const NOTHING: ReadonlyMap<string, string> = new Map();
 const useNothing = () => NOTHING;
 
+/** Why the charts have nothing to be about yet. */
+export interface Without {
+  readonly reason: string;
+  readonly retry?: () => void;
+}
+
+/** `without` is for all of them, and comes before what each says itself. */
 export function chartsFor<Session>(
   charts: readonly Chart<Session>[],
-  session: Session,
+  session: Session | null,
   screen: Screen,
+  without: Without | null = null,
 ): ShownCharts {
   return new Map(
     charts.map((chart) => {
@@ -84,8 +94,15 @@ export function chartsFor<Session>(
           guide: pageOf(screen, chart),
           parts,
           useAbsent,
-          usual: typeof usual === 'function' ? usual(session) : usual,
-          missing: chart.missing?.(session) ?? null,
+          usual:
+            typeof usual !== 'function'
+              ? usual
+              : session === null
+                ? parts.map(({ id }) => id)
+                : usual(session),
+          missing:
+            without?.reason ?? (session === null ? null : (chart.missing?.(session) ?? null)),
+          ...(without?.retry && { retry: without.retry }),
         },
       ];
     }),
