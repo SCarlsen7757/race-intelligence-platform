@@ -1,4 +1,4 @@
-import { passFocusOn } from '@race-intelligence/shared/ui/buttons.ts';
+import { isStillAt, passFocusOn } from '@race-intelligence/shared/ui/buttons.ts';
 import { CopyButton } from '@race-intelligence/shared/ui/CopyButton.tsx';
 import { MaybeButton } from '@race-intelligence/shared/ui/MaybeButton.tsx';
 import { useId, useRef, useState, type ReactNode } from 'react';
@@ -28,7 +28,7 @@ export function DriverPanel(props: Props) {
 }
 
 function DriverName({ driver, onChanged, chosen }: Props) {
-  /** Null until it has been opened. After that the keyboard goes back to the button. */
+  /** Null when it has not just been closed. After that the keyboard goes back to the button. */
   const [editing, setEditing] = useState<boolean | null>(null);
   const { busy, error, run } = useAction();
   const heading = useArrival(chosen);
@@ -54,11 +54,11 @@ function DriverName({ driver, onChanged, chosen }: Props) {
   return (
     <Form
       className="inline-form"
-      onSubmit={(field) =>
+      onSubmit={(field, form) =>
         run(async () => {
           await api.rename(driver.id, field('displayName'));
           await onChanged();
-          setEditing(false);
+          setEditing(isStillAt(form) ? false : null);
         })
       }
     >
@@ -139,7 +139,9 @@ function Keys({ driver, onChanged }: Props) {
           ))}
         </ul>
       )}
-      {issued !== null && <NewKey issued={issued} onDone={() => setIssued(null)} />}
+      {issued !== null && (
+        <NewKey key={issued.key.id} issued={issued} onDone={() => setIssued(null)} />
+      )}
       <Form
         className="inline-form"
         onSubmit={(field, form) =>
@@ -231,8 +233,11 @@ function KeyRow({
             onClick={() =>
               run(async () => {
                 await api.revokeKey(driverId, key.id);
-                // The buttons go, and the row says from now on that it is revoked.
-                row.current!.focus();
+                // The buttons go, and the row says from now on that it is revoked. It is not there when
+                // another driver has been chosen in the meantime.
+                if (row.current !== null && isStillAt(row.current)) {
+                  row.current.focus();
+                }
                 await onRevoked();
               })
             }
@@ -282,7 +287,9 @@ function Accounts({ driver, sims, onChanged }: Props) {
                 onClick={({ currentTarget }) =>
                   run(async () => {
                     await api.unlinkAccount(driver.id, account);
-                    passFocusOn(currentTarget);
+                    if (isStillAt(currentTarget)) {
+                      passFocusOn(currentTarget);
+                    }
                     await onChanged();
                   })
                 }

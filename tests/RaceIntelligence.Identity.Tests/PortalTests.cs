@@ -25,6 +25,7 @@ public sealed class PortalTests(IdentityPostgresFixture fixture) : IDisposable
             "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; " +
             "form-action 'self'; base-uri 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types 'none'");
         page.Headers.GetValues("X-Frame-Options").Single().ShouldBe("DENY");
+        page.Headers.GetValues("Permissions-Policy").Single().ShouldContain("camera=()");
         page.Headers.GetValues("Cross-Origin-Opener-Policy").Single().ShouldBe("same-origin");
         page.Headers.GetValues("Cross-Origin-Resource-Policy").Single().ShouldBe("same-origin");
         page.Headers.CacheControl!.NoCache.ShouldBeTrue();
