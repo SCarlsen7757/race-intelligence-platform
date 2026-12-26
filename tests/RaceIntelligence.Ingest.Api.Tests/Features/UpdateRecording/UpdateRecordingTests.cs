@@ -12,7 +12,7 @@ public sealed class UpdateRecordingTests(AspireAppFixture fixture)
     [Fact]
     public async Task Ending_a_session_leaves_its_details_alone()
     {
-        var session = DtoFactory.RecordingCreateRequest() with { Details = JsonElement.Parse("""{"gameMode":3}""") };
+        var session = DtoFactory.RecordingCreateRequest() with { Details = JsonElement.Parse("""{"controlType":3}""") };
         using var created = await fixture.PostAsync("/api/v1/recordings", session);
         created.StatusCode.ShouldBe(HttpStatusCode.OK);
 
@@ -22,7 +22,7 @@ public sealed class UpdateRecordingTests(AspireAppFixture fixture)
 
         await using var db = await fixture.OpenDatabaseAsync();
         var count = await IngestTestRequests.CountAsync(db,
-            "SELECT count(*) FROM recordings WHERE id = @id AND ended_at = @endTime AND details ->> 'gameMode' = '3'",
+            "SELECT count(*) FROM recordings WHERE id = @id AND ended_at = @endTime AND control_type = 3",
             ("id", session.RecordingId), ("endTime", end));
         count.ShouldBe(1);
     }

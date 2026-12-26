@@ -177,8 +177,8 @@ Shared code never lists these. A channel is declared once, in the simulator's ow
 from it. See [ADR 0001](decisions/0001-per-sim-storage.md).
 
 What a simulator says about a session or a lap beyond the common fields travels as a `Details` JSON
-document. Shared code passes it along unread, and the simulator's own storage decides which values
-get a column.
+document. Shared code passes it along unread. The simulator's own storage gives each value a column, and
+makes the same document again when it is read.
 
 ---
 
@@ -304,8 +304,10 @@ so the connector makes one from its name and the number of its livery. A car tha
 ### Sessions and recordings
 
 ```
-Session     track, its length, type, first or second of its type, start, fuel usage rate, tyre wear rate
-Recording   the session, its car there, game version, uploader, start, end
+Session     track, its length, type, first or second of its type, start, fuel usage rate, tyre wear rate,
+            game mode, what ends it, laps, duration, pit window, incident limit
+Recording   the session, its car there, game version, uploader, start, end, who controls the car, slot,
+            engine type
 ```
 
 A **session** is what everybody on the game server has in common. A **recording** is what one driver's

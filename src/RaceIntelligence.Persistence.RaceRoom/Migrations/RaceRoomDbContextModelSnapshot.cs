@@ -16,7 +16,7 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226204243_InitialCreate";
+    public override string LastMigrationId => "20261226210707_InitialCreate";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -643,9 +643,9 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("interval")
                     .HasColumnName("clock_ahead");
 
-                b.Property<string>("Details")
-                    .HasColumnType("jsonb")
-                    .HasColumnName("details");
+                b.Property<int?>("ControlType")
+                    .HasColumnType("integer")
+                    .HasColumnName("control_type");
 
                 b.Property<bool>("DriverMismatch")
                     .HasColumnType("boolean")
@@ -654,6 +654,10 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("EndedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("ended_at");
+
+                b.Property<int?>("EngineType")
+                    .HasColumnType("integer")
+                    .HasColumnName("engine_type");
 
                 b.Property<int>("EntryNumber")
                     .HasColumnType("integer")
@@ -674,6 +678,10 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("SessionId")
                     .HasColumnType("uuid")
                     .HasColumnName("session_id");
+
+                b.Property<int?>("SlotId")
+                    .HasColumnType("integer")
+                    .HasColumnName("slot_id");
 
                 b.Property<DateTimeOffset>("StartedAt")
                     .HasColumnType("timestamp with time zone")
@@ -724,9 +732,17 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<float?>("DurationSeconds")
+                    .HasColumnType("real")
+                    .HasColumnName("duration_seconds");
+
                 b.Property<short?>("FuelUsageRate")
                     .HasColumnType("smallint")
                     .HasColumnName("fuel_usage_rate");
+
+                b.Property<int?>("GameMode")
+                    .HasColumnType("integer")
+                    .HasColumnName("game_mode");
 
                 b.Property<int?>("Iteration")
                     .HasColumnType("integer")
@@ -735,6 +751,26 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                 b.Property<double?>("LayoutLengthMeters")
                     .HasColumnType("double precision")
                     .HasColumnName("layout_length_meters");
+
+                b.Property<int?>("LengthFormat")
+                    .HasColumnType("integer")
+                    .HasColumnName("length_format");
+
+                b.Property<int?>("MaxIncidentPoints")
+                    .HasColumnType("integer")
+                    .HasColumnName("max_incident_points");
+
+                b.Property<int?>("NumberOfLaps")
+                    .HasColumnType("integer")
+                    .HasColumnName("number_of_laps");
+
+                b.Property<int?>("PitWindowEnd")
+                    .HasColumnType("integer")
+                    .HasColumnName("pit_window_end");
+
+                b.Property<int?>("PitWindowStart")
+                    .HasColumnType("integer")
+                    .HasColumnName("pit_window_start");
 
                 b.Property<short>("SessionType")
                     .HasColumnType("smallint")

@@ -18,9 +18,9 @@ A simulator does not have to tell which game server a player is on, and RaceRoom
 
 | | Belongs to |
 |---|---|
-| Track, type, first or second race, fuel and tyre rates | the session |
+| Track, type, first or second race, and the rules, such as fuel and tyre rates | the session |
 | Timing and laps of every car, and who drives it | the session |
-| Car, game version, the simulator's own details | the recording |
+| Game version, and what the simulator only says about the own car | the recording |
 | Telemetry, temperature ranges | the recording |
 
 - The collector gives out the id of the **recording**, because it sends telemetry before it knows whether

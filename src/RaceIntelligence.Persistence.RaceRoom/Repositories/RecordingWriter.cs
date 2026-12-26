@@ -46,9 +46,6 @@ public sealed class RecordingWriter(RaceRoomDbContext db) : IRecordingWriter
             return refused;
         }
 
-        // Everybody who can open the session can read this, so only what is known here is stored. An account id is not.
-        session = session with { Details = details is null ? null : RaceRoomDetails.ToJson(details) };
-
         if (await FindUploaderAsync(session.RecordingId, ct).ConfigureAwait(false) is { } earlier)
         {
             return AlreadyStored(earlier, uploader);
@@ -62,12 +59,10 @@ public sealed class RecordingWriter(RaceRoomDbContext db) : IRecordingWriter
             [new SeenDriver(session.SimDriverId, session.PlayerName ?? string.Empty, session.StartedAtUtc)], names: [], ct).ConfigureAwait(false);
 
         var layoutId = await _content.PutLayoutAsync(session, ct).ConfigureAwait(false);
-        var entry = ContentRepository.WithKnownIds(RecordingMapper.ToEntry(session, drivers[session.SimDriverId]));
+        var entry = ContentRepository.WithKnownIds(RecordingMapper.ToEntry(session, details, drivers[session.SimDriverId]));
         await _content.PutCarsAsync([entry], ct).ConfigureAwait(false);
 
-        var stored = RecordingMapper.ToSession(session, layoutId);
-        stored.FuelUsageRate = details?.FuelUsageRate;
-        stored.TyreWearRate = details?.TyreWearRate;
+        var stored = RecordingMapper.ToSession(session, details, layoutId);
         db.Sessions.Add(stored);
         db.Entry(entry).Property(TimingRepository.SessionId).CurrentValue = stored.Id;
         db.SessionEntries.Add(entry);
@@ -78,7 +73,7 @@ public sealed class RecordingWriter(RaceRoomDbContext db) : IRecordingWriter
             SessionId = stored.Id,
             EntryNumber = entry.EntryNumber,
         });
-        db.Recordings.Add(RecordingMapper.ToRecording(session, stored.Id, version.Id, schemaVersion, uploader));
+        db.Recordings.Add(RecordingMapper.ToRecording(session, details, stored.Id, version.Id, schemaVersion, uploader));
         try
         {
             await db.SaveChangesAsync(ct).ConfigureAwait(false);

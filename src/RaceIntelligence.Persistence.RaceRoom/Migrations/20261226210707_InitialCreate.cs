@@ -7,7 +7,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace RaceIntelligence.Persistence.RaceRoom.Migrations;
 
 /// <inheritdoc />
-public partial class _20261226204243_InitialCreate : Migration
+public partial class _20261226210707_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -156,6 +156,13 @@ public partial class _20261226204243_InitialCreate : Migration
                 iteration = table.Column<int>(type: "integer", nullable: true),
                 fuel_usage_rate = table.Column<short>(type: "smallint", nullable: true),
                 tyre_wear_rate = table.Column<short>(type: "smallint", nullable: true),
+                game_mode = table.Column<int>(type: "integer", nullable: true),
+                length_format = table.Column<int>(type: "integer", nullable: true),
+                number_of_laps = table.Column<int>(type: "integer", nullable: true),
+                duration_seconds = table.Column<float>(type: "real", nullable: true),
+                pit_window_start = table.Column<int>(type: "integer", nullable: true),
+                pit_window_end = table.Column<int>(type: "integer", nullable: true),
+                max_incident_points = table.Column<int>(type: "integer", nullable: true),
                 started_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
             },
             constraints: table =>
@@ -334,7 +341,9 @@ public partial class _20261226204243_InitialCreate : Migration
                 uploader_id = table.Column<Guid>(type: "uuid", nullable: false),
                 driver_mismatch = table.Column<bool>(type: "boolean", nullable: false),
                 schema_version = table.Column<int>(type: "integer", nullable: false),
-                details = table.Column<string>(type: "jsonb", nullable: true),
+                control_type = table.Column<int>(type: "integer", nullable: true),
+                slot_id = table.Column<int>(type: "integer", nullable: true),
+                engine_type = table.Column<int>(type: "integer", nullable: true),
                 started_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 ended_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
             },

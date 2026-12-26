@@ -26,8 +26,7 @@ public sealed class SessionConfiguration : IEntityTypeConfiguration<Session>
 
         builder.Property(s => s.Iteration).HasColumnName("iteration");
 
-        // RaceRoom's raw rate codes, copied out of the details so sessions can be selected by them.
-        // Narrowed with a check, because a silent wrap could turn a bad code into -1, "not available".
+        // RaceRoom's raw rate codes. Narrowed with a check, because a silent wrap could turn a bad code into -1, "not available".
         builder.Property(s => s.FuelUsageRate)
             .HasColumnName("fuel_usage_rate")
             .HasConversion(CheckedSmallIntConverter.Converter)
@@ -37,6 +36,14 @@ public sealed class SessionConfiguration : IEntityTypeConfiguration<Session>
             .HasColumnName("tyre_wear_rate")
             .HasConversion(CheckedSmallIntConverter.Converter)
             .HasColumnType("smallint");
+
+        builder.Property(s => s.GameMode).HasColumnName("game_mode");
+        builder.Property(s => s.LengthFormat).HasColumnName("length_format");
+        builder.Property(s => s.NumberOfLaps).HasColumnName("number_of_laps");
+        builder.Property(s => s.DurationSeconds).HasColumnName("duration_seconds");
+        builder.Property(s => s.PitWindowStart).HasColumnName("pit_window_start");
+        builder.Property(s => s.PitWindowEnd).HasColumnName("pit_window_end");
+        builder.Property(s => s.MaxIncidentPoints).HasColumnName("max_incident_points");
 
         builder.Property(s => s.StartedAt).HasColumnName("started_at").IsRequired();
 

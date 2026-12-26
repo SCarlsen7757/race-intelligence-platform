@@ -92,6 +92,13 @@ CREATE TABLE sessions (
     iteration integer,
     fuel_usage_rate smallint,
     tyre_wear_rate smallint,
+    game_mode integer,
+    length_format integer,
+    number_of_laps integer,
+    duration_seconds real,
+    pit_window_start integer,
+    pit_window_end integer,
+    max_incident_points integer,
     started_at timestamp with time zone NOT NULL,
     CONSTRAINT "PK_sessions" PRIMARY KEY (id),
     CONSTRAINT "FK_sessions_track_layouts_track_layout_id" FOREIGN KEY (track_layout_id) REFERENCES track_layouts (id) ON DELETE RESTRICT
@@ -174,7 +181,9 @@ CREATE TABLE recordings (
     uploader_id uuid NOT NULL,
     driver_mismatch boolean NOT NULL,
     schema_version integer NOT NULL,
-    details jsonb,
+    control_type integer,
+    slot_id integer,
+    engine_type integer,
     started_at timestamp with time zone NOT NULL,
     ended_at timestamp with time zone,
     CONSTRAINT "PK_recordings" PRIMARY KEY (id),
@@ -509,7 +518,7 @@ BEGIN
 END $$;
 
 INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-VALUES ('20261226204243_InitialCreate', '11.0.1');
+VALUES ('20261226210707_InitialCreate', '11.0.1');
 
 COMMIT;
 

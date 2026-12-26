@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using RaceIntelligence.Core.Storage;
-using RaceIntelligence.Persistence.RaceRoom.Converters;
 using RaceIntelligence.Persistence.RaceRoom.Entities;
 
 namespace RaceIntelligence.Persistence.RaceRoom.Configurations;
@@ -25,10 +24,9 @@ public sealed class RecordingConfiguration : IEntityTypeConfiguration<Recording>
 
         builder.Property(r => r.SchemaVersion).HasColumnName("schema_version").IsRequired();
 
-        builder.Property(r => r.Details)
-            .HasColumnName("details")
-            .HasConversion(JsonElementConverter.Converter, JsonElementConverter.Comparer)
-            .HasColumnType("jsonb");
+        builder.Property(r => r.ControlType).HasColumnName("control_type");
+        builder.Property(r => r.SlotId).HasColumnName("slot_id");
+        builder.Property(r => r.EngineType).HasColumnName("engine_type");
 
         builder.Property(r => r.StartedAt).HasColumnName("started_at").IsRequired();
         builder.Property(r => r.EndedAt).HasColumnName("ended_at");

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 using RaceIntelligence.Core.Games;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
@@ -93,17 +92,6 @@ internal static class SampleFactory
     /// <summary>The session that this is a recording of.</summary>
     public static async Task<Guid> SessionOfAsync(RaceRoomDbContext db, Guid recordingId) =>
         (await db.Recordings.FindAsync(recordingId).ConfigureAwait(false))!.SessionId;
-
-    /// <summary>Nested object, array, numbers, bool, null.</summary>
-    public static JsonElement NonTrivialDetails() => JsonElement.Parse(
-        """
-        {
-            "pushToPass": { "available": true, "usesRemaining": 5 },
-            "tags": ["yellow-flag", "traffic"],
-            "correctionFactor": 1.0625,
-            "note": null
-        }
-        """);
 
     /// <summary>Builds a telemetry sample for <paramref name="recordingId"/> at <paramref name="sequenceNumber"/>.</summary>
     /// <remarks>

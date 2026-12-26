@@ -1,8 +1,6 @@
-using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
-using RaceIntelligence.Persistence.RaceRoom.Entities;
 using RaceIntelligence.RaceRoom.Telemetry;
 
 namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
@@ -43,24 +41,4 @@ public sealed class RecordingReadRepository(RaceRoomDbContext db) : IRecordingRe
             }),
         ];
     }
-
-    /// <summary>Without the driver's name and simulator id, which are not stored with the recording.</summary>
-    internal static Expression<Func<Recording, SessionEntry, StoredRecording>> ToStored(RaceRoomDbContext db) => (r, entry) => new StoredRecording
-    {
-        RecordingId = r.Id,
-        SessionId = r.SessionId,
-        EntryNumber = r.EntryNumber,
-        ClockAhead = r.ClockAhead,
-        StartedAtUtc = r.StartedAt,
-        EndedAtUtc = r.EndedAt,
-        DriverId = entry.DriverId,
-        SimDriverId = string.Empty,
-        DriverName = string.Empty,
-        CarName = db.Cars.Where(car => car.Id == entry.SimCarId).Select(car => car.Name).FirstOrDefault(),
-        Details = r.Details,
-        DriverMismatch = r.DriverMismatch,
-        LapCount = r.Laps.Count,
-        BestLapTime = r.Laps.Where(l => l.IsValid == true).Min(l => l.LapTime),
-        HasTelemetry = db.TelemetrySamples.Any(t => t.RecordingId == r.Id),
-    };
 }

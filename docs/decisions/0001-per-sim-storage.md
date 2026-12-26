@@ -82,7 +82,8 @@ And the point of the exercise: channels a simulator treats as first-class get pr
 `extras` into typed, indexable columns. For RaceRoom that began as push-to-pass, tyre subtype,
 cut-track warnings and car damage, and **#109 finished the job**: every channel is a column and
 `telemetry_samples.extras` no longer exists. A session's `extras` does — it is written once per
-session and nothing queries by it, which is the case a jsonb column is actually for.
+session and nothing queries by it, which is the case a jsonb column is actually for. (*Changed later: RaceRoom's
+  session details have columns of their own too.*)
 
 Two conventions survive unchanged, because they are already right:
 
