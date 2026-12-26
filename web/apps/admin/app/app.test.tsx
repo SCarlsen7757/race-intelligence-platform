@@ -11,7 +11,7 @@ class FakeService {
   refuse: { path: string; status: number; detail: string } | null = null;
 
   readonly fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    const path = (input as string).replace('/api/v1', '');
+    const path = (input as string).replace('/admin/api/v1', '');
     const method = init?.method ?? 'GET';
     const body = JSON.parse((init?.body as string | undefined) ?? '{}') as Record<string, string>;
     this.calls.push(`${method} ${path}`);
@@ -96,12 +96,14 @@ let service: FakeService;
 const realFetch = globalThis.fetch;
 
 beforeEach(() => {
+  vi.stubEnv('BASE_URL', '/admin/');
   service = new FakeService();
   globalThis.fetch = service.fetch;
   window.location.hash = '';
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   cleanup();
   globalThis.fetch = realFetch;
 });

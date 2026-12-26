@@ -263,7 +263,7 @@ jobs:
           [ "$status" = 401 ] || { echo "::error::the ingest API answered $status"; exit 1; }
           # Through the dashboard, with the replay key, and with the read-only database login.
           answer=$(curl -s -X POST -H 'Origin: http://localhost:3000' -H 'Content-Type: application/json' \
-            -d '{"recordingId":"00000000-0000-0000-0000-000000000000"}' http://localhost:3000/raceroom/replays)
+            -d '{"sessionId":"00000000-0000-0000-0000-000000000000"}' http://localhost:3000/raceroom/replays)
           echo "$answer" | grep -q 'Session not found' || { echo "::error::the replay service answered $answer"; exit 1; }
 
       # Next to the server above, because it must not touch it. Short races, so that it is soon done.

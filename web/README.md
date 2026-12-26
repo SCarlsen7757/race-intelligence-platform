@@ -32,7 +32,8 @@ point, upgrade `typescript`, remove the alias and switch the typecheck script to
 ## Its place on the server
 
 A dashboard is always below the key of its game, `/raceroom/`, and the admin portal is below `/admin/`, so that they can
-share one address. It is set in `apps/raceroom/base.ts`. The router and the files follow it by themselves. An address
+share one address. They are set in `apps/raceroom/base.ts`, and in `apps/admin/vite.config.ts` and the identity
+service's `Portal.cs`. The router and the files follow it by themselves. An address
 that goes round the router, such as one for `fetch` or a new tab, is made with `here` in
 `packages/shared/src/config/here.ts`.
 
@@ -137,7 +138,7 @@ Shared charts for a live session are in `race/charts.tsx`, and RaceRoom's own in
 show when it hasn't, and what the guide says about it. To add a chart, add an entry. It is then in
 the list under Edit, and has a page in the guide.
 
-The guide has a page for each subject, at `/guide/<id>`. `guide/pages.tsx` puts them together: a chart's page
+The guide has a page for each subject, at `/raceroom/guide/<id>`. `guide/pages.tsx` puts them together: a chart's page
 comes from its entry, and is `live-<chart>` or `stored-<chart>` because both kinds of session have charts with
 the same id. An entry that is one row or number of another chart names that one's page in `guide`.
 
