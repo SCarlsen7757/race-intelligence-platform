@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
@@ -14,6 +15,7 @@ public sealed class SettingsFileTests : IDisposable
     private const string Name = "appsettings.a-game.json";
     private const string Address = "Collector:Live:BaseUrl";
 
+    private readonly string _environment = $"TEST_{Guid.NewGuid():N}_";
     private readonly string _folder = Directory.CreateTempSubdirectory().FullName;
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
@@ -27,9 +29,15 @@ public sealed class SettingsFileTests : IDisposable
 
     private static string Json(string address) => $$"""{ "Collector": { "Live": { "BaseUrl": "{{address}}" } } }""";
 
+    /// <summary>What a collector reads, apart from the environment: only what this test has put there.</summary>
     private HostApplicationBuilder Start(params string[] args)
     {
-        var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { Args = args, ContentRootPath = _folder });
+        var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
+        builder.Configuration
+            .SetBasePath(_folder)
+            .AddJsonFile("appsettings.json", optional: true)
+            .AddEnvironmentVariables(_environment)
+            .AddCommandLine(args);
         SettingsFile.Add(builder.Configuration, Name);
         return builder;
     }
@@ -49,10 +57,9 @@ public sealed class SettingsFileTests : IDisposable
     public void It_is_weaker_than_an_environment_variable()
     {
         Write(Name, Json("the file"));
+        Environment.SetEnvironmentVariable($"{_environment}{Address.Replace(":", "__", StringComparison.Ordinal)}", "the environment");
 
-        // Its place says so, and a test can't set a variable without setting it for the others too.
-        var sources = Start().Configuration.Sources.Select(source => source.GetType().Name).ToList();
-        sources.LastIndexOf("JsonConfigurationSource").ShouldBeLessThan(sources.LastIndexOf("EnvironmentVariablesConfigurationSource"));
+        Start().Configuration[Address].ShouldBe("the environment");
     }
 
     [Fact]
@@ -65,6 +72,20 @@ public sealed class SettingsFileTests : IDisposable
         explanation.ShouldNotBeNull();
         explanation.ShouldContain(path);
         explanation.ShouldContain("line 3");
+    }
+
+    [Theory]
+    [InlineData("""{ "Collector": { "PollInterval": "1", "PollInterval": "2" } }""", "Collector:PollInterval")]
+    [InlineData("[]", "Array")]
+    public void So_is_one_that_is_not_about_a_line(string text, string what)
+    {
+        var path = Write(Name, text);
+
+        var explanation = SettingsFile.Explain(Should.Throw<InvalidDataException>(() => Start()), path);
+
+        explanation.ShouldNotBeNull();
+        explanation.ShouldContain(path);
+        explanation.ShouldContain(what);
     }
 
     [Fact]
@@ -85,12 +106,14 @@ public sealed class SettingsFileTests : IDisposable
         SettingsFile.Explain(await StartWithoutAddressAsync(), path).ShouldNotBeNull().ShouldStartWith("Something is missing or wrong in the settings:");
     }
 
-    [Fact]
-    public async Task A_value_of_the_wrong_kind_is_named()
+    [Theory]
+    [InlineData("Live", "ClientId", "\"not an id\"")]
+    [InlineData("Ingest", "BufferCapacity", "2147483648")]
+    public async Task A_value_of_the_wrong_kind_is_named(string plugin, string setting, string value)
     {
-        Write(Name, """{ "Collector": { "Live": { "ClientId": "not an id" } } }""");
+        Write(Name, $$"""{ "Collector": { "{{plugin}}": { "{{setting}}": {{value}} } } }""");
 
-        SettingsFile.Explain(await StartWithoutAddressAsync(), Name).ShouldNotBeNull().ShouldContain("Collector:Live:ClientId");
+        SettingsFile.Explain(await StartWithoutAddressAsync(), Name).ShouldNotBeNull().ShouldContain($"Collector:{plugin}:{setting}");
     }
 
     /// <summary>The tests of the portal hold what it makes to the same file.</summary>
@@ -115,7 +138,7 @@ public sealed class SettingsFileTests : IDisposable
 
     [Fact]
     public void What_is_not_about_the_settings_is_not_explained() =>
-        SettingsFile.Explain(new InvalidOperationException("Something broke."), Name).ShouldBeNull();
+        SettingsFile.Explain(new InvalidOperationException("Something broke.", new FormatException()), Name).ShouldBeNull();
 
     private IHost WithPlugins()
     {

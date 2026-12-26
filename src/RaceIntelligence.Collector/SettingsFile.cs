@@ -31,9 +31,12 @@ internal static class SettingsFile
     {
         ArgumentNullException.ThrowIfNull(problem);
 
-        if (problem is InvalidDataException && problem.GetBaseException() is JsonException { LineNumber: { } line })
+        if (problem is InvalidDataException)
         {
-            return $"{problem.Message}{Environment.NewLine}The mistake is in line {line + 1}, or just before it.";
+            // The message names the file, and the innermost exception says what is wrong with it.
+            return problem.Message + Environment.NewLine + (problem.GetBaseException() is JsonException { LineNumber: { } line }
+                ? $"The mistake is in line {line + 1}, or just before it."
+                : problem.GetBaseException().Message);
         }
 
         // Each block of settings is checked by itself, and with mistakes in two there is one exception around both.
@@ -46,7 +49,7 @@ internal static class SettingsFile
         string heading = path is null || File.Exists(path)
             ? "Something is missing or wrong in the settings:"
             : $"There is no {Path.GetFileName(path)} in {Path.GetDirectoryName(path)}. "
-                + "Whoever runs the server can make it for you. Without it, this is missing:";
+                + "Whoever runs the server can make it for you. This is missing or wrong without it:";
         return string.Join(Environment.NewLine, [heading, .. mistakes.SelectMany(some => some!).Select(mistake => $"- {mistake}")]);
     }
 
@@ -54,7 +57,7 @@ internal static class SettingsFile
     {
         OptionsValidationException { Failures: var failures } => failures,
         // A value of the wrong kind. The message names the setting.
-        InvalidOperationException when problem.GetBaseException() is FormatException => [problem.Message],
+        InvalidOperationException { Source: "Microsoft.Extensions.Configuration.Binder" } => [problem.Message],
         _ => null,
     };
 }

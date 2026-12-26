@@ -8,9 +8,11 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" />
   </ItemGroup>
 
-  <!-- The keys of whoever builds the program must not be sent to others together with it. -->
+  <!-- The keys of whoever builds the program must not be sent to others together with it. They can be in any file
+       that Git ignores, so only the one without a key is published. -->
   <ItemGroup>
-    <Content Update="appsettings.Development.json;appsettings.raceroom.json" CopyToPublishDirectory="Never" />
+    <Content Update="**/*.json" CopyToPublishDirectory="Never" />
+    <Content Update="appsettings.json" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- The program a RaceRoom driver runs. The set of plugins is fixed here and chosen by
