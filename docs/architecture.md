@@ -330,7 +330,6 @@ Lap time, valid
 Sector times        cumulative, so the last is the whole lap
 Position, crossed   at the end of it
 Recording           whose telemetry has it, if anybody's
-Quality score
 ```
 
 One row for each lap of **every** car, whoever recorded it. The collector works the laps out from the timing, which
