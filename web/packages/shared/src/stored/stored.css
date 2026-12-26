@@ -26,7 +26,7 @@
 .stints .stints__bars {
   width: 100%;
   max-width: 0;
-  padding-block: 3px;
+  padding-block: var(--space-2);
 }
 
 .stints ol {
@@ -43,12 +43,14 @@
   flex: none;
   flex-wrap: wrap;
   /* With the space around it and the line below, as high as any other row. */
-  height: calc(var(--row) - 7px);
-  padding: 0 6px;
+  --bar: calc(var(--row) - 2 * var(--space-2) - 1px);
+
+  height: var(--bar);
+  padding: 0 var(--space-6);
   overflow: hidden;
-  border-right: 3px solid var(--ground);
+  border-right: 2px solid var(--ground);
   background: var(--rule);
-  line-height: calc(var(--row) - 7px);
+  line-height: var(--bar);
 }
 
 .stints [data-selected='true'] li {
@@ -85,7 +87,7 @@
 }
 
 .lap-sectors__possible {
-  font-weight: 650;
+  font-weight: var(--strong);
 }
 
 .lap-sectors [data-invalid='true'] td {
@@ -94,7 +96,7 @@
 
 @container (width < 420px) {
   .lap-sectors :is(th, td) {
-    padding: 0 3px;
+    padding: 0 var(--space-4);
   }
 
   /* Two of them, such as not valid and in, do not fit in one line on a phone. */

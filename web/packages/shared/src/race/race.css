@@ -6,8 +6,8 @@
 .race__warnings {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin: 0 0 12px;
+  gap: var(--space-6);
+  margin: 0 0 var(--space-12);
   padding: 0;
   list-style: none;
 }
@@ -21,13 +21,13 @@
   --normal: max(11px, clamp(12px, 10cqb, 15px) * var(--fit, 1));
 
   flex: none;
-  gap: 3px 5px;
+  gap: var(--space-4);
   max-height: 42cqb;
-  margin-bottom: clamp(5px, 5cqb, 12px);
+  margin-bottom: clamp(var(--space-6), 5cqb, var(--space-12));
   overflow-y: auto;
   font-size: var(--normal);
   font-stretch: 78%;
-  line-height: 1.25;
+  line-height: 1.2;
 }
 
 .layout[data-stacked='true'] .key-figures .race__warnings {
@@ -38,7 +38,7 @@
   padding: 0.2em 0.7em;
   background: var(--ink);
   color: var(--ground);
-  font-weight: 650;
+  font-weight: var(--strong);
 }
 
 /* Timing */
@@ -49,7 +49,7 @@
 }
 
 .timing :is(th, td) {
-  padding: 0 6px;
+  padding: 0 var(--space-6);
 }
 
 .timing .timing__text {
@@ -84,7 +84,7 @@
 /* What is said of a driver stays there when the name is cut off. */
 .timing__name {
   display: flex;
-  gap: 6px;
+  gap: var(--space-6);
   align-items: baseline;
 }
 
@@ -116,7 +116,7 @@
 }
 
 .timing b {
-  font-weight: 750;
+  font-weight: var(--heavy);
 }
 
 .timing [data-out='true']:not([data-selected='true']) {
@@ -143,7 +143,7 @@
 .class-mark {
   width: 16px;
   height: 16px;
-  margin-right: 3px;
+  margin-right: var(--space-4);
   vertical-align: -3px;
 }
 
@@ -162,13 +162,13 @@
   grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
   /* The name, the number and a line below it, which can say that it is an estimate or not valid. */
   grid-auto-rows: minmax(49px, 1fr);
-  gap: 6px 14px;
+  gap: var(--space-6) var(--space-12);
   min-height: 0;
   margin: 0;
 }
 
 .figure dt {
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 
 .figure dd {
@@ -177,17 +177,17 @@
 
 .figure b {
   display: block;
-  margin: 3px 0;
+  margin: var(--space-2) 0;
   font-size: var(--figure);
   font-stretch: 78%;
-  font-weight: 700;
+  font-weight: var(--strong);
   line-height: 1;
   white-space: nowrap;
 }
 
 .figure b small {
   font-size: var(--section);
-  font-weight: 500;
+  font-weight: normal;
 }
 
 .figure dd > small {
@@ -227,7 +227,7 @@
   gap: 0.2em;
   align-items: flex-end;
   height: var(--high);
-  margin: 2px 0;
+  margin: var(--space-2) 0;
   font-size: var(--number);
 }
 
@@ -260,7 +260,7 @@
 /* The lap in progress */
 
 .live-lap .lap-picker__line:not(:first-child) {
-  margin-left: 22px;
+  margin-left: var(--space-24);
 }
 
 /* The rows share the height there is, by how high each would like to be. */
@@ -333,7 +333,7 @@
 
 @container (width < 420px) {
   .best-sectors :is(th, td) {
-    padding: 0 5px;
+    padding: 0 var(--space-4);
   }
 }
 
@@ -403,7 +403,7 @@
 .board--warnings .race__warnings {
   flex: 1;
   align-items: center;
-  gap: 3px calc(14px * var(--fit, 1));
+  gap: var(--space-4) calc(var(--space-12) * var(--fit, 1));
   min-height: 0;
   margin: 0;
 }
@@ -441,7 +441,7 @@
 .driver-picker {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   margin-left: auto;
   color: var(--muted);
 }
@@ -470,7 +470,7 @@
 .doom {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-4);
   height: 100%;
 }
 
@@ -478,7 +478,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 12px;
+  gap: var(--space-4) var(--space-12);
 }
 
 .doom__stop input {
@@ -527,7 +527,7 @@
 .doom__circle .doom__flag text {
   fill: var(--ground);
   font-size: 14px;
-  font-weight: 700;
+  font-weight: var(--strong);
 }
 
 .doom__sector[data-flag='green'] {
@@ -596,7 +596,7 @@
 
 /* Bold as in the timing. */
 .doom__circle .doom__pit[data-telemetry='true'] text {
-  font-weight: 750;
+  font-weight: var(--heavy);
 }
 
 .doom__label rect {
@@ -607,7 +607,7 @@
 
 .doom__circle .doom__label :is(.doom__name, .doom__alone) {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: var(--strong);
 }
 
 .doom__circle .doom__label .doom__alone {
@@ -663,7 +663,7 @@
 .doom__circle .doom__position {
   font-size: 52px;
   font-stretch: 78%;
-  font-weight: 700;
+  font-weight: var(--strong);
 }
 
 .doom__circle .doom__note {
@@ -674,15 +674,15 @@
 .doom__list {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 2px 24px;
+  gap: var(--space-2) var(--space-24);
   margin: 0;
   font-stretch: 88%;
 }
 
 .doom__list div {
   display: flex;
-  gap: 10px;
-  padding: 4px 0;
+  gap: var(--space-8);
+  padding: var(--space-4) 0;
   border-top: 1px solid var(--grid);
 }
 
@@ -708,7 +708,7 @@
 /* Marks under each other, so a stint that gets slower leans to the right. */
 .laps-driven .laps-driven__pace {
   width: 120px;
-  padding: 0 14px 0 24px;
+  padding: 0 var(--space-12) 0 var(--space-24);
   text-align: left;
 }
 
@@ -724,7 +724,7 @@
   top: 50%;
   width: 8px;
   height: 8px;
-  margin: -4px;
+  margin: calc(-1 * var(--space-4));
   background: var(--ink);
 }
 
@@ -741,13 +741,13 @@
 @container (width < 480px) {
   .laps-driven .laps-driven__pace {
     width: 60px;
-    padding: 0 8px;
+    padding: 0 var(--space-8);
   }
 }
 
 @container (width < 420px) {
   .timing :is(th, td) {
-    padding: 0 5px;
+    padding: 0 var(--space-4);
   }
 
   .timing .timing__driver {

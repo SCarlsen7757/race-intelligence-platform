@@ -5,7 +5,7 @@ change. If you want to do it differently, change this page in the same pull requ
 one answer.
 
 What the platform is and why it is built this way is in [architecture.md](architecture.md), the look of
-the pages in [design.md](design.md), and decisions that are hard to turn back in
+the pages in [design.md](design.md), how pages are built in [frontend.md](frontend.md), and decisions that are hard to turn back in
 [decisions/](decisions/). This page is about the code.
 
 **Checked by** says what finds a mistake. "Review" means that only a person does.
@@ -383,10 +383,10 @@ perhaps meant.
   `web/packages/shared/src/layout/readLayout.ts`
 
 ### One look, held by tests
-Colours and text sizes have names in `tokens.css`, and stylesheets and canvases use the names. A chart whose text
+Colours, sizes, weights and spaces have names in `tokens.css`, and stylesheets and canvases use the names. A chart whose text
 follows its pane has the class `fits` and says at which width it is full size (`--wide`), so that the names mean the
 size that fits.
-- **More:** [design.md](design.md)
+- **More:** [frontend.md](frontend.md) for how, and [design.md](design.md) for why
 - **Checked by:** `web/look.test.ts`, `tokens.test.ts`
 
 ---

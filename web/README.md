@@ -7,7 +7,7 @@ has in common, and in `apps/` one app per game and the admin portal. RaceRoom is
 
 The race engineer's view: the session list, the **Race** screen for a live session or a replay,
 **Compare** for stored laps, and a guide. How the screens look and why is in
-[docs/design.md](../docs/design.md).
+[docs/design.md](../docs/design.md), and how pages are built in [docs/frontend.md](../docs/frontend.md).
 
 A [TanStack Start](https://tanstack.com/start) app on Node, served on **its own origin**. It is not
 served by the hub — the browser opens its WebSocket straight at

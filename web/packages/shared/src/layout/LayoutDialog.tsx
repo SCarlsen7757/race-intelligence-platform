@@ -28,7 +28,7 @@ import { leastOf, type Layout } from './useLayout';
 const LARGEST_FILE = 1_000_000;
 
 /** What is around the charts at the sides and below them, as in `layout.css`. */
-const AROUND = 6;
+const AROUND = 4;
 
 /** The room for the charts, in the pixels that their least sizes are in. */
 function measure(isFixed: boolean): Size {

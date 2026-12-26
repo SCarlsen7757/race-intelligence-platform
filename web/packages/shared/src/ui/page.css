@@ -8,17 +8,17 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 18px;
-  margin: 0 20px;
-  padding: 12px 0 9px;
+  gap: var(--space-8) var(--space-16);
+  margin: 0 var(--space-16);
+  padding: var(--space-12) 0 var(--space-8);
   border-bottom: 2px solid var(--ink);
 }
 
 .page__title {
   margin: 0;
   font-size: var(--page);
-  font-weight: 700;
-  line-height: 1.1;
+  font-weight: var(--strong);
+  line-height: 1.2;
 }
 
 .page__details {
@@ -30,7 +30,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 18px;
+  gap: var(--space-8) var(--space-16);
   margin-left: auto;
 }
 
@@ -38,7 +38,7 @@
   flex: 1;
   width: 100%;
   min-height: 0;
-  padding: 16px 20px;
+  padding: var(--space-16);
 }
 
 /* A message that is not there yet takes no room, but a screen reader still has to know of its place. */
@@ -49,7 +49,7 @@
 /* What the numbers on the page depend on, so it is the strongest thing the interface can say. */
 .page__connection {
   margin: 0;
-  padding: 5px 13px;
+  padding: var(--space-4) var(--space-12);
   background: var(--ink);
   color: var(--ground);
 }
@@ -59,9 +59,9 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 18px;
-  margin: 12px 20px 0;
-  padding: 8px 8px 8px 14px;
+  gap: var(--space-8) var(--space-16);
+  margin: var(--space-12) var(--space-16) 0;
+  padding: var(--space-8) var(--space-8) var(--space-8) var(--space-12);
   border: 2px solid var(--ink);
 }
 
@@ -82,14 +82,14 @@
 }
 
 .replay span {
-  margin-left: 12px;
+  margin-left: var(--space-12);
 }
 
 @media (width < 760px) {
   /* All of the ways out in one row, so that the page itself begins further up. */
   .page__header {
-    gap: 8px;
-    margin: 0 12px;
+    gap: var(--space-8);
+    margin: 0 var(--space-12);
   }
 
   .page__end {
@@ -98,7 +98,7 @@
 
   .page__header > .button,
   .page__end > .button {
-    padding-inline: 11px;
+    padding-inline: var(--space-12);
   }
 
   .page__title,
@@ -115,6 +115,6 @@
   }
 
   .page__main {
-    padding: 12px;
+    padding: var(--space-12);
   }
 }

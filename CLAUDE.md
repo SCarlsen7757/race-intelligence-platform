@@ -38,6 +38,9 @@ have to keep talking to the hub, and both schema versions start stepping with re
 example of each, and when not to use it. Read the part you are about to change. To do something differently, change
 that page in the same pull request.
 
+Before changing a page or a stylesheet, read `docs/frontend.md` (space, lines, fills, text, states) and `docs/design.md`
+(what the pages should be like). Both frontends follow them, and `web/look.test.ts` holds them to it.
+
 ## Shared code and game code
 
 **Shared code only contains what shared code itself reads** (ADR 0004).

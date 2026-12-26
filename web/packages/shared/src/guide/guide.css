@@ -8,7 +8,7 @@
 
 .guide h2 {
   font-size: var(--page);
-  line-height: 1.15;
+  line-height: 1.2;
 }
 
 .guide h2:focus-visible {
@@ -16,12 +16,12 @@
 }
 
 .guide h3 {
-  margin: 26px 0 6px;
+  margin: var(--space-24) 0 var(--space-6);
 }
 
 .guide p {
   max-width: 65ch;
-  margin-top: 6px;
+  margin-top: var(--space-6);
 }
 
 .guide__page {
@@ -29,25 +29,25 @@
 }
 
 .guide__page dl {
-  margin-top: 10px;
+  margin-top: var(--space-8);
 }
 
 .guide__page dl > div {
   display: grid;
   grid-template-columns: 200px minmax(0, 60ch);
-  gap: 2px 24px;
-  padding: 7px 0;
+  gap: var(--space-2) var(--space-24);
+  padding: var(--space-8) 0;
   border-top: 1px solid var(--grid);
 }
 
 .guide dt {
-  font-weight: 650;
+  font-weight: var(--strong);
 }
 
 .guide small {
   color: var(--muted);
   font-size: var(--small);
-  font-weight: 400;
+  font-weight: normal;
 }
 
 .guide a {
@@ -63,12 +63,12 @@
 .guide__see ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 26px;
+  gap: var(--space-6) var(--space-24);
 }
 
 .guide__see a {
   display: inline-block;
-  padding: 4px 0;
+  padding: var(--space-4) 0;
 }
 
 /* A panel and a phone have no room for both beside each other. */
@@ -83,7 +83,7 @@
 .guide--whole {
   display: grid;
   grid-template-columns: 250px minmax(0, 1fr);
-  gap: 0 44px;
+  gap: 0 var(--space-48);
   align-items: start;
   container-type: normal;
 }
@@ -115,16 +115,16 @@
 }
 
 .guide__contents summary {
-  padding: 7px 0;
+  padding: var(--space-8) 0;
   border-top: 1px solid var(--grid);
-  font-weight: 650;
+  font-weight: var(--strong);
   cursor: pointer;
 }
 
 .guide__contents a {
   display: block;
-  padding: 5px 12px;
-  border-left: 3px solid var(--grid);
+  padding: var(--space-4) var(--space-12);
+  border-left: 2px solid var(--grid);
   text-decoration: none;
 }
 
@@ -134,7 +134,7 @@
 
 .guide__contents a[aria-current] {
   border-color: var(--ink);
-  font-weight: 650;
+  font-weight: var(--strong);
 }
 
 .guide__contents a small {
@@ -142,7 +142,7 @@
 }
 
 .guide__contents details[open] {
-  padding-bottom: 8px;
+  padding-bottom: var(--space-8);
 }
 
 .guide__contents :is(a, summary, input):focus-visible {
@@ -161,21 +161,21 @@
   /* The page comes first, and all the others below it. */
   .guide__jump {
     display: inline-block;
-    padding: 10px 0;
+    padding: var(--space-8) 0;
   }
 
   .guide__contents {
     position: static;
     max-height: none;
-    margin-top: 36px;
+    margin-top: var(--space-48);
   }
 
   .guide__contents summary {
-    padding: 12px 0;
+    padding: var(--space-12) 0;
   }
 
   .guide__contents a {
-    padding: 11px 12px;
+    padding: var(--space-12) var(--space-12);
   }
 
   .guide--whole .guide__page dl > div {
@@ -214,8 +214,8 @@
   z-index: 1;
   top: 0;
   display: flex;
-  gap: 10px;
-  padding: 12px 18px;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-16);
   background: var(--ground);
 }
 
@@ -224,7 +224,7 @@
 }
 
 .guide-panel .guide {
-  padding: 4px 18px 28px;
+  padding: var(--space-4) var(--space-16) var(--space-24);
 }
 
 .guide-panel h2 {
@@ -294,7 +294,7 @@
   width: 160px;
   max-width: 100%;
   height: 17px;
-  margin-top: 2px;
+  margin-top: var(--space-2);
 }
 
 .guide__loss {
@@ -305,7 +305,7 @@
 }
 
 .guide__flag {
-  padding: 2px 8px;
+  padding: var(--space-2) var(--space-8);
   background: var(--flag-yellow);
   color: var(--ground);
 }
@@ -321,7 +321,7 @@
 
 .guide__circle {
   max-width: 460px;
-  margin: 14px 0 0;
+  margin: var(--space-12) 0 0;
 }
 
 .guide__circle figcaption {

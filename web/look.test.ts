@@ -23,13 +23,58 @@ const NAMED =
     ' ',
   );
 
+interface Declaration {
+  readonly path: string;
+  readonly name: string;
+  readonly value: string;
+}
+
+const declarations = (...of: { path: string; text: string }[]): Declaration[] =>
+  of.flatMap(({ path, text }) =>
+    [...text.matchAll(/(?<=[{;]\s*)([\w-]+)\s*:\s*([^;{}]+?)\s*(?=[;}])/g)].map(
+      ([, name, value]) => ({ path, name: name!, value: value!.replaceAll(/\s+/g, ' ') }),
+    ),
+  );
+
+const example = (text: string) => declarations({ path: 'an example', text: `a { ${text}; }` });
+
+const without = (allowed: RegExp) => (of: Declaration[], rest: RegExp) =>
+  of
+    .filter(({ value }) => rest.test(value.replaceAll(allowed, '')))
+    .map(({ path, name, value }) => `${path}: ${name}: ${value}`);
+
+/**
+ * What follows its text, its pane or the window has its space in `em`, `cq` or `vh`. -1px is for two
+ * edges that are one.
+ */
+const badSpaces = (all: Declaration[]) =>
+  without(/var\(--(space-\d+|pane-space|name|fit)(, 1)?\)|(?<![\w.-])(0px|-1px)\b/g)(
+    all.filter(({ name }) => /^(margin|padding|(row-|column-)?gap|--pane-space)(-|$)/.test(name)),
+    /var\(|\d(px|r\w+|pt|pc|cm|mm|in)\b/,
+  );
+
+const COLOUR = /var\(--(ink|muted|rule|grid|ground|surface|error|reference)\)/g;
+const badLines = (all: Declaration[]) =>
+  without(COLOUR)(
+    all.filter(({ name }) =>
+      /^border(-(top|right|bottom|left|block|inline)(-(start|end))?)?(-width)?$/.test(name),
+    ),
+    /var\(|thin|medium|thick|(?<![\w.])(?![012]px\b|0(?![\w.]))\.?\d/,
+  );
+
+const badWeights = (all: Declaration[]) =>
+  without(/^(normal|inherit|var\(--(strong|heavy)\))$/g)(
+    all.filter(({ name }) => name === 'font-weight'),
+    /./,
+  );
+
 /** Every place that breaks a rule, so that a failing test says where. */
 const breaks = (of: { path: string; text: string }[], rule: RegExp) =>
   of.flatMap(({ path, text }) =>
     [...text.matchAll(rule)].map((match) => `${path}: ${match[0].trim()}`),
   );
 
-/** docs/design.md says why. */
+/** docs/design.md says why, and docs/frontend.md how. */
 describe('the look of every page', () => {
   it('looks at the dashboard and the admin portal', () => {
     const paths = stylesheets.map(({ path }) => path);
@@ -77,9 +122,37 @@ describe('the look of every page', () => {
     expect(breaks(rules, /font-size: (?!var\()[^;]+;/g)).toEqual([]);
   });
 
+  it('takes every space from the scale', () => {
+    expect(badSpaces(declarations(...stylesheets))).toEqual([]);
+    expect(
+      badSpaces(example('gap: 9px; padding:0 .5rem; margin: 0 -9px; --pane-space: 10px')),
+    ).toHaveLength(4);
+    expect(badSpaces(example('padding:\n    0\n    5px; row-gap: var(--row)'))).toHaveLength(2);
+    expect(badSpaces(example('margin: 0px -1px; gap: 0.2em var(--space-4)'))).toEqual([]);
+  });
+
+  it('has lines of one pixel, or two for what stands out', () => {
+    expect(badLines(declarations(...stylesheets))).toEqual([]);
+    expect(
+      badLines(
+        example(
+          'border: 1.5px solid; border-width: 1px 0.2px; border-top: .25rem solid; border: var(--line) solid; border-left: thick solid',
+        ),
+      ),
+    ).toHaveLength(5);
+    expect(badLines(example('border: 2px solid var(--ink); border-top: 0'))).toEqual([]);
+  });
+
+  it('has three weights of text', () => {
+    expect(badWeights(declarations(...stylesheets))).toEqual([]);
+    expect(badWeights(example('font-weight:500; font-weight:\n bold'))).toHaveLength(2);
+    expect(badWeights(example('font-weight:normal; font-weight: var(--heavy)'))).toEqual([]);
+  });
+
+  // Where a bar begins is data, and not a space.
   it('is not worked around in the code', () => {
     const styles =
-      /(border\w*Radius|\w+Shadow|textTransform|fontFamily|fontSize)['"]?:|\d+px \$\{/g;
+      /(border\w*Radius|\w+Shadow|textTransform|font(Family|Size|Weight)|(margin|padding)\w*|gap|(row|column)Gap)['"]?:(?! share\()|\d+px \$\{/g;
     expect(breaks(code, styles)).toEqual([]);
   });
 });

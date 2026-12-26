@@ -3,7 +3,7 @@
 
   display: grid;
   grid-template: 'side picker' 'side state' 'side traces' 'side details' 1fr / 570px minmax(0, 1fr);
-  gap: 12px 28px;
+  gap: var(--space-12) var(--space-24);
   align-items: start;
 }
 
@@ -14,7 +14,7 @@
 }
 
 .compare__state p {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-8);
 }
 
 .compare__state:empty {
@@ -27,15 +27,17 @@
 }
 
 .compare__details {
+  --name: 92px;
+
   grid-area: details;
   display: grid;
   grid-template-columns: 300px minmax(0, 760px);
-  gap: 28px;
-  padding-left: 92px;
+  gap: var(--space-24);
+  padding-left: var(--name);
 }
 
 .compare__details .button {
-  margin-top: 10px;
+  margin-top: var(--space-8);
 }
 
 .lap-picker {
@@ -43,13 +45,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 10px;
+  gap: var(--space-8) var(--space-8);
 }
 
 .lap-picker__line {
   display: inline-block;
   width: 26px;
-  margin-right: 8px;
+  margin-right: var(--space-8);
   border-top: 2px solid var(--ink);
   vertical-align: middle;
 }
@@ -63,14 +65,14 @@
 }
 
 .lap-picker__total {
-  margin-left: 10px;
+  margin-left: var(--space-8);
 }
 
 /* Beside the traces it is about, whatever the difference is. */
 .lap-picker__set {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-8);
 }
 
 /* Still there for what reads the page aloud, but without the gap beside it. */
@@ -92,20 +94,20 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
+  gap: var(--space-6) var(--space-8);
 }
 
 .compare__side {
   display: grid;
   grid-area: side;
-  gap: 16px;
+  gap: var(--space-16);
 }
 
 .track-map__head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 16px;
+  gap: var(--space-4) var(--space-16);
 }
 
 .track-map__head h2 {
@@ -119,7 +121,7 @@
 .track-map__legend {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-6);
   color: var(--muted);
 }
 
@@ -153,7 +155,7 @@
 }
 
 .lap-list__table :is(th, td):first-child {
-  padding-left: 6px;
+  padding-left: var(--space-6);
   text-align: left;
 }
 
@@ -172,7 +174,7 @@
 .lap-list__table .lap-list__strip {
   box-sizing: content-box;
   width: var(--strip);
-  padding: 0 0 0 14px;
+  padding: 0 0 0 var(--space-12);
   background: var(--ground);
   text-align: left;
   color: var(--muted);
@@ -199,7 +201,7 @@
   inset-block: 0;
   left: var(--from);
   right: calc(100% - var(--to));
-  border-inline: 1.5px solid var(--ink);
+  border-inline: 1px solid var(--ink);
 }
 
 .traces {
@@ -215,18 +217,18 @@
 }
 
 .traces__row {
-  margin-top: 6px;
+  margin-top: var(--space-6);
 }
 
 .traces__name {
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 
 .traces__name small {
   display: block;
   color: var(--muted);
   font-size: var(--small);
-  font-weight: 400;
+  font-weight: normal;
 }
 
 .traces__plot {
@@ -250,10 +252,10 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding-left: 10px;
+  padding-left: var(--space-8);
   font-size: var(--title);
   font-stretch: var(--condensed);
-  line-height: 1.25;
+  line-height: 1.2;
 }
 
 .traces__value span {
@@ -273,15 +275,15 @@
   position: absolute;
   top: 0;
   height: 22px;
-  padding-left: 6px;
+  padding-left: var(--space-6);
   border-left: 1px solid var(--rule);
   overflow: hidden;
-  font-weight: 600;
+  font-weight: var(--strong);
   white-space: nowrap;
 }
 
 .traces__sector span {
-  margin-left: 8px;
+  margin-left: var(--space-8);
   font-stretch: var(--condensed);
 }
 
@@ -307,7 +309,7 @@
   translate: -50% 0;
   font-size: var(--section);
   font-stretch: var(--condensed);
-  font-weight: 750;
+  font-weight: var(--heavy);
   line-height: 1.2;
 }
 
@@ -333,7 +335,7 @@
 .traces__part {
   position: absolute;
   inset-block: 0;
-  border-inline: 1.5px solid var(--ink);
+  border-inline: 2px solid var(--ink);
   background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
 
@@ -363,20 +365,20 @@
 
 /* In line with the plots. */
 .traces__missing {
-  margin: 8px 0 0 var(--name);
+  margin: var(--space-8) 0 0 var(--name);
   color: var(--muted);
 }
 
 .traces__axis .traces__value {
   justify-content: start;
-  padding-top: 2px;
+  padding-top: var(--space-2);
 }
 
 .measures caption {
-  margin: 0 0 4px;
+  margin: 0 0 var(--space-4);
   font-size: var(--title);
-  font-weight: 650;
-  line-height: 1.3;
+  font-weight: var(--strong);
+  line-height: 1.2;
   text-align: left;
 }
 
@@ -388,9 +390,9 @@
 
 .losses button {
   display: flex;
-  gap: 14px;
+  gap: var(--space-12);
   width: 100%;
-  padding: 4px 8px;
+  padding: var(--space-4) var(--space-8);
   border-top: 1px solid var(--grid);
   font-stretch: var(--condensed);
 }
@@ -420,7 +422,7 @@
     --strip: 170px;
 
     grid-template-columns: 400px minmax(0, 1fr);
-    column-gap: 20px;
+    column-gap: var(--space-16);
   }
 
   .compare__details {
@@ -452,7 +454,7 @@
 @media (width < 760px) {
   .compare__details {
     grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
+    gap: var(--space-16);
   }
 
   .lap-picker label {
@@ -475,11 +477,11 @@
   }
 
   .measures :is(th, td) {
-    padding-inline: 5px;
+    padding-inline: var(--space-4);
   }
 
   .losses button {
-    padding-block: 11px;
+    padding-block: var(--space-12);
   }
 
   .lap-list__gap {
@@ -524,7 +526,7 @@
 
   .traces__value {
     flex-direction: row;
-    gap: 12px;
+    gap: var(--space-12);
     font-size: var(--normal);
   }
 
@@ -549,7 +551,7 @@
 }
 
 .corners :is(th, td) {
-  padding: 0 6px;
+  padding: 0 var(--space-6);
 }
 
 .corners :is(th, td):nth-child(n + 5) {
@@ -558,7 +560,7 @@
 }
 
 .corners thead th:nth-child(n + 5) {
-  padding-right: 6px;
+  padding-right: var(--space-6);
 }
 
 .corners :is(th, td):nth-child(-n + 4) {
@@ -586,11 +588,11 @@
 .corners :is(th, td):nth-child(4) {
   left: calc(var(--corner) + var(--time) + var(--number));
   min-width: var(--number);
-  padding-right: 20px;
+  padding-right: var(--space-16);
 }
 
 .corners small {
-  margin-left: 6px;
+  margin-left: var(--space-6);
   color: var(--muted);
 }
 
@@ -607,7 +609,7 @@
 .corners button {
   width: 100%;
   height: var(--row);
-  padding: 0 6px;
+  padding: 0 var(--space-6);
   text-align: right;
   cursor: pointer;
 }
@@ -636,7 +638,7 @@
 .sampled {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-8);
   height: 100%;
 }
 
@@ -662,7 +664,7 @@
 .histogram__rows[data-many='true'] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-auto-rows: minmax(0, 1fr);
-  gap: 8px 14px;
+  gap: var(--space-8) var(--space-12);
 }
 
 .histogram section {
@@ -675,14 +677,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0 8px;
-  margin: 0 0 2px;
+  gap: 0 var(--space-8);
+  margin: 0 0 var(--space-2);
   white-space: nowrap;
 }
 
 .histogram .histogram__across {
   justify-content: flex-end;
-  margin: 2px 0 0;
+  margin: var(--space-2) 0 0;
 }
 
 .histogram small {
@@ -718,5 +720,5 @@
 
 /* In line with the charts, which have the space around them inside. */
 .page--fill .sampled > :is(.lap-picker, .compare__state) {
-  margin-inline: 14px;
+  margin-inline: var(--space-12);
 }
