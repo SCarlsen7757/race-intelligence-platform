@@ -19,7 +19,7 @@ export function TabRow({
   const at = tabs.indexOf(tab);
   const add = () => {
     edit(true);
-    show(store.add('New tab', null));
+    show(store.add('New tab', null, tab.id));
   };
   const remove = () => {
     show((tabs[at + 1] ?? tabs[at - 1])!.id);
@@ -78,7 +78,7 @@ export function TabRow({
             <>
               <button
                 type="button"
-                onClick={() => show(store.add(`${tab.name} copy`.slice(0, LONGEST_NAME), tab.pane))}
+                onClick={() => show(store.add(`${tab.name} copy`.slice(0, LONGEST_NAME), tab.pane, tab.id))}
               >
                 Copy
               </button>

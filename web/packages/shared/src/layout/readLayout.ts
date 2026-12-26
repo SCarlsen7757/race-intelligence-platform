@@ -33,9 +33,19 @@ export interface ReadLayout {
   readonly notes: readonly string[];
 }
 
-const MOST_TABS = 20;
+export const MOST_TABS = 100;
+/** In letters, for all of it. Far more than any layout has. */
+const LONGEST_TEXT = 500_000;
+/** In one chart, or in one row or column. */
+const LONGEST_LIST = 100;
 /** Of what can be the beginning of the JSON in a text. */
 const MOST_TRIES = 200;
+/** Of what is wrong. Nobody reads more. */
+const MOST_SAID = 30;
+/** Longer than any name, so nothing was meant by it. */
+const LONGEST_WORD = 40;
+/** Of what the largest in a row or column gets. Anything smaller could not be told from nothing. */
+const LEAST_SHARE = 1e-6;
 
 /**
  * A layout from a file, or from what somebody has pasted, such as the whole answer of an AI.
@@ -44,6 +54,10 @@ const MOST_TRIES = 200;
  * put it right. So every problem says where it is, and what was perhaps meant.
  */
 export function readLayout(text: string, place: LayoutPlace): ReadLayout {
+  if (text.length > LONGEST_TEXT) {
+    return { tabs: [], problems: ['This is too long to be a layout.'], notes: [] };
+  }
+
   const found = findJson(text);
   if ('problem' in found) {
     return { tabs: [], problems: [found.problem], notes: [] };
@@ -52,8 +66,17 @@ export function readLayout(text: string, place: LayoutPlace): ReadLayout {
   const reader = new Reader(place);
   const tabs = reader.layout(found.value);
   const { problems, notes } = reader;
-  return { tabs: problems.length === 0 ? tabs : [], problems, notes };
+  return {
+    tabs: problems.length === 0 ? tabs : [],
+    problems: firstOf(problems),
+    notes: firstOf(notes),
+  };
 }
+
+const firstOf = (all: readonly string[]): readonly string[] =>
+  all.length <= MOST_SAID
+    ? all
+    : [...all.slice(0, MOST_SAID), `And ${all.length - MOST_SAID} more like these.`];
 
 /** The last layout in a text, because an answer can begin with the one before. */
 function findJson(text: string): { readonly value: unknown } | { readonly problem: string } {
@@ -63,15 +86,14 @@ function findJson(text: string): { readonly value: unknown } | { readonly proble
     // There is something around it.
   }
 
-  // A word in braces is not meant to be one, and neither is a single chart that is talked about.
-  const objects = objectsIn(text).filter((object) => /"(tabs|pane|split)"/.test(object));
-  const last = objects.at(-1);
+  const { found, isCut } = jsonIn(text);
+  if (isCut) {
+    return { problem: 'The JSON is not complete. It stops before its last bracket.' };
+  }
+
+  const last = found.at(-1);
   if (last === undefined) {
-    return {
-      problem: /[{[]\s*"/.test(text)
-        ? 'The JSON is not complete. It stops before its last }.'
-        : 'There is no JSON with a layout in this text.',
-    };
+    return { problem: 'There is no JSON with a layout in this text.' };
   }
 
   try {
@@ -81,19 +103,37 @@ function findJson(text: string): { readonly value: unknown } | { readonly proble
   }
 }
 
-/** Everything between a { and the } that belongs to it. */
-function objectsIn(text: string): readonly string[] {
-  const objects: string[] = [];
-  let at = text.indexOf('{');
-  for (let tries = 0; at >= 0 && tries < MOST_TRIES; tries++) {
-    const end = endOf(text, at);
-    if (end !== null) {
-      objects.push(text.slice(at, end));
+/** An object with a name in it, or a list of such. Words in brackets are not meant to be JSON. */
+const BEGINNING = /(?:\[\s*)?\{\s*"[^"\\]{0,40}"\s*:/g;
+/** What a whole layout has at least one of. A single chart that is talked about has none. */
+const LAYOUT_WORD = /"(tabs|pane|split)"/;
+
+/** The layouts in a text, each from its first bracket to its last. */
+function jsonIn(text: string): {
+  readonly found: readonly string[];
+  /** Whether one of them has no end. What is inside it looks like a layout too, but is not all of it. */
+  readonly isCut: boolean;
+} {
+  const found: string[] = [];
+  let from = 0;
+  for (let tries = 0; tries < MOST_TRIES; tries++) {
+    BEGINNING.lastIndex = from;
+    const at = BEGINNING.exec(text)?.index;
+    if (at === undefined) {
+      break;
     }
-    at = text.indexOf('{', end ?? at + 1);
+
+    const end = endOf(text, at);
+    if (LAYOUT_WORD.test(text.slice(at, end ?? undefined))) {
+      if (end === null) {
+        return { found, isCut: true };
+      }
+      found.push(text.slice(at, end));
+    }
+    from = end ?? at + 1;
   }
 
-  return objects;
+  return { found, isCut: false };
 }
 
 function endOf(text: string, from: number): number | null {
@@ -109,9 +149,9 @@ function endOf(text: string, from: number): number | null {
       }
     } else if (char === '"') {
       isString = true;
-    } else if (char === '{') {
+    } else if (char === '{' || char === '[') {
       depth++;
-    } else if (char === '}' && --depth === 0) {
+    } else if ((char === '}' || char === ']') && --depth === 0) {
       return at + 1;
     }
   }
@@ -119,10 +159,35 @@ function endOf(text: string, from: number): number | null {
   return null;
 }
 
+/** For a message. Only the kind of what can be long or deep. */
+function say(value: unknown): string {
+  if (typeof value === 'string') {
+    return JSON.stringify(value.length > LONGEST_WORD ? `${value.slice(0, LONGEST_WORD)}…` : value);
+  }
+
+  return Array.isArray(value)
+    ? 'a list'
+    : typeof value === 'object' && value !== null
+      ? 'an object'
+      : JSON.stringify(value);
+}
+
 type Fields = Readonly<Record<string, unknown>>;
 
 const isObject = (value: unknown): value is Fields =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const SIZE = ['size'];
+const NO_MORE: readonly string[] = [];
+
+/** Of a part. It can also be written on the pane in it. */
+function sizeOf(part: unknown): unknown {
+  if (!isObject(part)) {
+    return undefined;
+  }
+
+  return part.size ?? (isObject(part.pane) ? part.pane.size : undefined);
+}
 
 class Reader {
   readonly problems: string[] = [];
@@ -131,38 +196,54 @@ class Reader {
   constructor(private readonly place: LayoutPlace) {}
 
   layout(value: unknown): readonly LayoutTab[] {
-    // One tab, or only what is in it, is also clear enough.
-    const whole: Fields = Array.isArray(value)
-      ? { tabs: value }
-      : isObject(value) && !('tabs' in value)
-        ? { tabs: ['pane' in value ? value : { pane: value }] }
-        : (value as Fields);
-    if (!isObject(value) && !Array.isArray(value)) {
+    if (Array.isArray(value)) {
+      return this.tabs(value);
+    }
+
+    if (!isObject(value)) {
       this.problems.push('This is not a layout. It has to be an object with "tabs".');
       return [];
     }
 
-    const { version = LAYOUT_VERSION, screen = this.place.screen, tabs } = whole;
-    if (version !== LAYOUT_VERSION) {
-      this.problems.push(
-        `version: this dashboard reads version ${LAYOUT_VERSION}, and this is ${JSON.stringify(version)}.`,
-      );
+    if (!this.isForHere(value, '')) {
       return [];
     }
 
-    if (screen !== this.place.screen) {
-      this.problems.push(
-        `screen: this layout is for ${JSON.stringify(screen)}, and this screen is "${this.place.screen}". They do not have the same charts.`,
-      );
-      return [];
+    // One tab, or only what is in it, is also clear enough.
+    if (!('tabs' in value)) {
+      const rest = Object.entries(value).filter(([key]) => key !== 'version' && key !== 'screen');
+      return this.tabs(['pane' in value ? value : { pane: Object.fromEntries(rest) }]);
     }
 
+    this.others(value, '', ['version', 'screen', 'tabs']);
+    return this.tabs(value.tabs);
+  }
+
+  /** Whether it is for this version and this screen, as far as it says so. */
+  private isForHere({ version, screen }: Fields, path: string): boolean {
+    if (version !== undefined && version !== LAYOUT_VERSION) {
+      this.problems.push(
+        `${path}version: this dashboard reads version ${LAYOUT_VERSION}, and this is ${say(version)}.`,
+      );
+      return false;
+    }
+
+    if (screen !== undefined && screen !== this.place.screen) {
+      this.problems.push(
+        `${path}screen: this layout is for ${say(screen)}, and this screen is "${this.place.screen}". They do not have the same charts.`,
+      );
+      return false;
+    }
+
+    return true;
+  }
+
+  private tabs(tabs: unknown): readonly LayoutTab[] {
     if (!Array.isArray(tabs) || tabs.length === 0 || tabs.length > MOST_TABS) {
       this.problems.push(`tabs: this has to be a list of 1 to ${MOST_TABS} tabs.`);
       return [];
     }
 
-    this.others(whole, '', ['version', 'screen', 'tabs']);
     return tabs.flatMap((tab, i) => this.tab(tab, `tabs[${i}]`));
   }
 
@@ -172,8 +253,12 @@ class Reader {
       return [];
     }
 
+    if (!this.isForHere(value, `${path}.`)) {
+      return [];
+    }
+
     this.others(value, path, ['name', 'pane', 'version', 'screen']);
-    const pane = this.pane(value.pane, `${path}.pane`, 0);
+    const pane = this.pane(value.pane, `${path}.pane`, 0, NO_MORE);
     if (pane === null) {
       return [];
     }
@@ -196,7 +281,8 @@ class Reader {
     return [{ name: name === '' ? 'New tab' : name, pane }];
   }
 
-  private pane(value: unknown, path: string, depth: number): Pane | null {
+  /** `more` is what it can have besides what it is made of. */
+  private pane(value: unknown, path: string, depth: number, more: readonly string[]): Pane | null {
     if (!isObject(value) || !('chart' in value || 'split' in value || 'parts' in value)) {
       this.problems.push(`${path}: this has to have a "chart", or a "split" with "parts".`);
       return null;
@@ -207,20 +293,18 @@ class Reader {
       return null;
     }
 
-    return 'chart' in value ? this.chart(value, path) : this.split(value, path, depth);
+    return 'chart' in value ? this.chart(value, path, more) : this.split(value, path, depth, more);
   }
 
-  private chart(value: Fields, path: string): Pane | null {
+  private chart(value: Fields, path: string, more: readonly string[]): Pane | null {
     const { chart: id, show } = value;
     const chart = this.place.charts.find((each) => each.id === id);
     if (chart === undefined) {
-      this.problems.push(
-        `${path}: there is no chart ${JSON.stringify(id)}.${meant(id, this.place.charts)}`,
-      );
+      this.problems.push(`${path}: there is no chart ${say(id)}.${meant(id, this.place.charts)}`);
       return null;
     }
 
-    this.others(value, path, ['chart', 'show', 'size']);
+    this.others(value, path, ['chart', 'show', ...more]);
     if (show == null) {
       return { chart: chart.id };
     }
@@ -231,38 +315,43 @@ class Reader {
       return { chart: chart.id };
     }
 
-    if (!Array.isArray(show) || show.length === 0) {
+    if (!Array.isArray(show) || show.length === 0 || show.length > LONGEST_LIST) {
       this.problems.push(
-        `${path}.show: this has to be a list of one or more parts. Leave it out to show the usual ones.`,
+        `${path}.show: this has to be a list of 1 to ${LONGEST_LIST} parts. Leave it out to show the usual ones.`,
       );
       return null;
     }
 
     const unknown = show.filter((part) => !parts.some(({ id }) => id === part));
-    this.problems.push(
-      ...unknown.map(
-        (part) =>
-          `${path}.show: "${chart.id}" has no part ${JSON.stringify(part)}.${meant(part, parts)}`,
-      ),
-    );
+    for (const part of unknown) {
+      this.problems.push(
+        `${path}.show: "${chart.id}" has no part ${say(part)}.${meant(part, parts)}`,
+      );
+    }
     return unknown.length > 0 ? null : { chart: chart.id, show: [...new Set(show as string[])] };
   }
 
-  private split(value: Fields, path: string, depth: number): Pane | null {
+  private split(value: Fields, path: string, depth: number, more: readonly string[]): Pane | null {
     const { split: direction, parts } = value;
-    this.others(value, path, ['split', 'parts', 'size']);
-    if (direction !== 'row' && direction !== 'column') {
+    this.others(value, path, ['split', 'parts', ...more]);
+    const isKnown = direction === 'row' || direction === 'column';
+    if (!isKnown) {
+      // What is in it is still read, so that everything that is wrong is said at once.
       this.problems.push(`${path}.split: this has to be "row" or "column".`);
+    }
+
+    if (!Array.isArray(parts) || parts.length === 0 || parts.length > LONGEST_LIST) {
+      this.problems.push(
+        `${path}.parts: this has to be a list of what is beside or above each other, with 1 to ${LONGEST_LIST} parts.`,
+      );
       return null;
     }
 
-    if (!Array.isArray(parts) || parts.length === 0) {
-      this.problems.push(`${path}.parts: this has to be a list of what is in the ${direction}.`);
-      return null;
-    }
-
+    const sizes = parts.map(sizeOf);
     // Without any sizes, everything gets the same.
-    const isEven = parts.every((part) => !isObject(part) || part.size == null);
+    const isEven = sizes.every((size) => size == null);
+    // By the largest, so that adding them up cannot go past what a number can be.
+    const largest = Math.max(...sizes.filter((size) => typeof size === 'number'));
     const inside = parts.map((part: unknown, i): Part | null => {
       const at = `${path}.parts[${i}]`;
       const hasPane = isObject(part) && 'pane' in part;
@@ -270,17 +359,25 @@ class Reader {
         this.others(part, at, ['size', 'pane']);
       }
 
-      const pane = this.pane(hasPane ? part.pane : part, hasPane ? `${at}.pane` : at, depth + 1);
-      const size = isEven ? 1 : (part as Fields | null)?.size;
-      if (typeof size !== 'number' || !(size > 0)) {
+      const pane = hasPane
+        ? this.pane(part.pane, `${at}.pane`, depth + 1, part.size == null ? SIZE : NO_MORE)
+        : this.pane(part, at, depth + 1, SIZE);
+      const size = isEven ? 1 : sizes[i];
+      if (typeof size !== 'number' || !Number.isFinite(size) || size <= 0) {
         this.problems.push(`${at}.size: this has to be a number above 0.`);
         return null;
       }
 
-      return pane === null ? null : { size, pane };
+      const share = isEven ? 1 : size / largest;
+      if (share < LEAST_SHARE) {
+        this.problems.push(`${at}.size: this is far too small beside the others.`);
+        return null;
+      }
+
+      return pane === null ? null : { size: share, pane };
     });
 
-    return inside.every((part) => part !== null)
+    return isKnown && inside.every((part) => part !== null)
       ? inside.length === 1
         ? inside[0]!.pane
         : splitOf(direction, inside)
@@ -292,7 +389,7 @@ class Reader {
     const others = Object.keys(value).filter((key) => !known.includes(key));
     if (others.length > 0) {
       this.notes.push(
-        `${path === '' ? '' : `${path}: `}${others.map((key) => JSON.stringify(key)).join(', ')} means nothing here, and is left out.`,
+        `${path === '' ? '' : `${path}: `}${others.slice(0, 5).map(say).join(', ')} means nothing here, and is left out.`,
       );
     }
   }
@@ -303,7 +400,7 @@ function meant(
   wrong: unknown,
   all: readonly { readonly id: string; readonly name: string }[],
 ): string {
-  if (typeof wrong !== 'string' || wrong === '') {
+  if (typeof wrong !== 'string' || wrong === '' || wrong.length > LONGEST_WORD) {
     return '';
   }
 

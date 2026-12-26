@@ -105,7 +105,7 @@ chart.
   moved, for each pane by itself. What somebody chose is never left out because the pane is small. The pane gets
   the room it takes instead. Only the seconds on the Circle of Doom need labels large enough for them. What the car does not report is in the list, and says so.
 - **A layout can come from an AI, a file or a friend.** The dashboard writes the text for the AI and reads its
-  answer, and never talks to one itself. That text has nothing about drivers, sessions or the server in it. What
+  answer, and never talks to one itself. That text has nothing from the session or the server in it, only the charts and the name of the tab. What
   is wrong with an answer is said exactly, because it goes back to the AI, and what comes in is shown before it is
   used.
 - Charts along the lap have the same margins, so they line up when one is below the other.

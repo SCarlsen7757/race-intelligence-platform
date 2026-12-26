@@ -566,6 +566,16 @@
   gap: 10px;
 }
 
+.share__result {
+  display: grid;
+  gap: 22px;
+}
+
+.share__left-out {
+  margin-top: 8px;
+  color: var(--muted);
+}
+
 .share__file:focus-within {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
