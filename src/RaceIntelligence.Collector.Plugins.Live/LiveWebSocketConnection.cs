@@ -148,7 +148,7 @@ public sealed class LiveWebSocketConnectionFactory(
                 new LiveHello(
                     LiveSchemaVersion.Current,
                     _clientId,
-                    _live.ClientName ?? Environment.MachineName,
+                    _live.ClientName,
                     ClientVersion,
                     GameKey,
                     ReplayId),

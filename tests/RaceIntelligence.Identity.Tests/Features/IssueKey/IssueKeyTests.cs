@@ -13,14 +13,14 @@ public sealed class IssueKeyTests(IdentityPostgresFixture fixture)
         var admin = fixture.Admin();
         var id = await admin.CreatePersonAsync("Key owner");
 
-        var issued = await admin.IssueKeyAsync(id, "Gaming PC");
+        var issued = await admin.IssueKeyAsync(id, "Kevin Magnussen");
 
         issued.Secret.ShouldStartWith("rik_");
         issued.Secret.Length.ShouldBeGreaterThan(40);
 
         using var listed = await admin.SendAsync(HttpMethod.Get, $"/admin/api/v1/people/{id}");
         var body = await listed.Content.ReadAsStringAsync();
-        body.ShouldContain("Gaming PC");
+        body.ShouldContain("Kevin Magnussen");
         body.ShouldNotContain(issued.Secret);
         body.ShouldNotContain("digest");
     }

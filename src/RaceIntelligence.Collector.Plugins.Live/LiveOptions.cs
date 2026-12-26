@@ -43,10 +43,10 @@ public sealed class LiveOptions
     public Guid? ClientId { get; init; }
 
     /// <summary>
-    /// Human-readable label for this machine, shown in the dashboard's client list. Defaults to the
-    /// machine name.
+    /// What the dashboard calls this collector until it knows the driver. Everybody can see it, so it is never taken
+    /// from the computer, whose name can be somebody's own.
     /// </summary>
-    public string? ClientName { get; init; }
+    public string ClientName { get; init; } = "Collector";
 
     /// <summary>
     /// How often to re-read and publish the whole field's scoring data — the timing tower's rate.

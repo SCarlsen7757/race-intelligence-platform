@@ -117,7 +117,7 @@ public static class LiveDtoFactory
 
     public static LivePublisherIdentity Identity(
         Guid? clientId = null,
-        string clientName = "Tom Kristensen's PC",
+        string clientName = "Tom Kristensen",
         DateTimeOffset? connectedAtUtc = null) =>
         new(
             clientId ?? Guid.NewGuid(),
@@ -129,7 +129,7 @@ public static class LiveDtoFactory
         new(
             schemaVersion ?? RaceIntelligence.Live.Contracts.LiveSchemaVersion.Current,
             clientId ?? Guid.NewGuid(),
-            "Tom Kristensen's PC",
+            "Tom Kristensen",
             "1.0.0",
             gameKey,
             replayId);

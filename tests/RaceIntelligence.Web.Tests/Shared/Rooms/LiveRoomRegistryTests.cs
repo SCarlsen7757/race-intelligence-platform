@@ -300,7 +300,7 @@ public sealed class LiveRoomRegistryTests
     public void The_room_list_reports_the_driver_count_and_the_publishing_client()
     {
         var hub = new LiveHubFixture();
-        var identity = LiveDtoFactory.Identity(clientName: "Nicki Thiim's PC");
+        var identity = LiveDtoFactory.Identity(clientName: "Christina Nielsen");
         hub.AnnounceRoom(identity, localSimDriverId: "4242");
 
         hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(driverCount: 12));
@@ -309,7 +309,7 @@ public sealed class LiveRoomRegistryTests
         room.DriverCount.ShouldBe(12);
 
         var publisher = room.Publishers.ShouldHaveSingleItem();
-        publisher.ClientName.ShouldBe("Nicki Thiim's PC");
+        publisher.ClientName.ShouldBe("Christina Nielsen");
         publisher.SimDriverId.ShouldBe("4242");
         publisher.DriverName.ShouldBe("Nicki Thiim");
     }

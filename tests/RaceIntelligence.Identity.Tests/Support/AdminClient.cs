@@ -32,7 +32,7 @@ public sealed class AdminClient(HttpClient browser)
     internal async Task<PersonPayload> GetPersonAsync(Guid id) =>
         (await browser.GetFromJsonAsync<PersonPayload>($"/admin/api/v1/people/{id}")).ShouldNotBeNull();
 
-    internal async Task<IssuedKeyPayload> IssueKeyAsync(Guid personId, string label = "Gaming PC")
+    internal async Task<IssuedKeyPayload> IssueKeyAsync(Guid personId, string label = "Kevin Magnussen")
     {
         using var response = await SendAsync(HttpMethod.Post, $"/admin/api/v1/people/{personId}/keys", new { label });
 

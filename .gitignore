@@ -46,7 +46,7 @@ TestResults/
 appsettings.Local.json
 appsettings.*.Local.json
 # What the admin portal makes for a collector, with a key in it.
-appsettings.raceroom.json
+src/RaceIntelligence.Collector.*/appsettings.json
 secrets.json
 
 ## Aspire

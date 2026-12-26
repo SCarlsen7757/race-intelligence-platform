@@ -25,7 +25,7 @@ const roomList: LiveViewMessage & { type: 'roomList' } = {
       publishers: [
         {
           clientId: 'client-1',
-          clientName: "Tom Kristensen's PC",
+          clientName: 'Tom Kristensen',
           driverName: 'Mark',
           simDriverId: '4242',
           connectedAtUtc: new Date().toISOString(),

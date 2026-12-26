@@ -94,7 +94,7 @@ const driver = (values: Partial<Driver>): Driver => ({
   ...values,
 });
 
-const gamingPc = { id: 'k1', label: 'Gaming PC', createdAt: '2026-01-01', revokedAt: null };
+const kevinsKey = { id: 'k1', label: 'Kevin Magnussen', createdAt: '2026-01-01', revokedAt: null };
 
 let service: FakeService;
 const realFetch = globalThis.fetch;
@@ -275,7 +275,7 @@ describe('drivers', () => {
     service.drivers = [
       driver({ id: 'a', displayName: 'Alex' }),
       driver({ id: 'b', displayName: 'Bo', uploadSims: ['raceroom'] }),
-      driver({ id: 'c', displayName: 'Chris', uploadSims: ['raceroom'], keys: [gamingPc] }),
+      driver({ id: 'c', displayName: 'Chris', uploadSims: ['raceroom'], keys: [kevinsKey] }),
     ];
     render(<App />);
 
@@ -317,10 +317,10 @@ describe('drivers', () => {
     press('Rename');
     fill('Name', 'Sam');
     press('Save name');
-    const computer = screen.getByLabelText('Computer');
-    computer.focus();
+    const name = screen.getByLabelText('Name on the dashboard');
+    name.focus();
     await screen.findByRole('button', { name: 'Rename' });
-    expect(document.activeElement).toBe(computer);
+    expect(document.activeElement).toBe(name);
   });
 
   it('goes to the driver on a phone, and back to the list', async () => {
@@ -359,7 +359,7 @@ describe('collector keys', () => {
     service.drivers = [driver({}), driver({ id: 'b', displayName: 'Bo' })];
     await open('a');
 
-    fill('Computer', 'Laptop');
+    fill('Name on the dashboard', 'Laptop');
     press('Create key');
     const key = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Key' });
     expect(key.value).toBe('rik_shown-once');
@@ -377,13 +377,15 @@ describe('collector keys', () => {
   });
 
   it('revokes only after a second click', async () => {
-    service.drivers = [driver({ keys: [gamingPc] })];
+    service.drivers = [driver({ keys: [kevinsKey] })];
     await open('a');
 
-    press('Revoke Gaming PC');
+    press('Revoke Kevin Magnussen');
     press('Keep key');
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Revoke Gaming PC' }));
-    press('Revoke Gaming PC');
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Revoke Kevin Magnussen' }),
+    );
+    press('Revoke Kevin Magnussen');
     expect(service.calls.some((call) => call.startsWith('DELETE'))).toBe(false);
 
     press('Revoke key');
@@ -394,11 +396,11 @@ describe('collector keys', () => {
 
   it('brings the list up to date when another driver was chosen while a key was revoked', async () => {
     service.drivers = [
-      driver({ uploadSims: ['raceroom'], keys: [gamingPc] }),
+      driver({ uploadSims: ['raceroom'], keys: [kevinsKey] }),
       driver({ id: 'b', displayName: 'Bo' }),
     ];
     await open('a');
-    press('Revoke Gaming PC');
+    press('Revoke Kevin Magnussen');
 
     let answer!: () => void;
     globalThis.fetch = async (...asked) => {
@@ -419,18 +421,18 @@ describe('collector keys', () => {
     await open('a');
 
     for (const label of ['Laptop', 'Rig']) {
-      fill('Computer', label);
+      fill('Name on the dashboard', label);
       press('Create key');
       const heading = await screen.findByRole('heading', { name: `New key for ${label}` });
       expect(document.activeElement).toBe(heading);
-      screen.getByLabelText('Computer').focus();
+      screen.getByLabelText('Name on the dashboard').focus();
     }
   });
 
   it('selects a new key when the browser does not let it be copied', async () => {
     service.drivers = [driver({})];
     await open('a');
-    fill('Computer', 'Laptop');
+    fill('Name on the dashboard', 'Laptop');
     press('Create key');
 
     // There is no clipboard here, as on a page without HTTPS.
@@ -457,15 +459,15 @@ describe('collector keys', () => {
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     service.drivers = [driver({ uploadSims: ['a-game'] })];
     await open('a');
-    fill('Computer', "Kevin Magnussen's PC");
+    fill('Name on the dashboard', 'Kevin Magnussen');
     press('Create key');
     await screen.findByRole('group', { name: 'Settings file for a-game' });
     await expectAccessible();
 
     // This page is on localhost here, which no other computer can use.
-    press('Download appsettings.a-game.json');
+    press('Download appsettings.json for a-game');
     write('Server address', 'rip.example.com');
-    press('Download appsettings.a-game.json');
+    press('Download appsettings.json for a-game');
     press('Copy its text');
     expect(saved).toHaveLength(0);
     expect(writeText).not.toHaveBeenCalled();
@@ -473,10 +475,10 @@ describe('collector keys', () => {
     screen.getByText('This is not an address, such as https://rip.example.com');
 
     write('Server address', 'https://rip.example.com/admin/#a');
-    press('Download appsettings.a-game.json');
+    press('Download appsettings.json for a-game');
     press('Copy its text');
 
-    expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('appsettings.a-game.json');
+    expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('appsettings.json');
     // The tests of the collector read this one too.
     const example = readFileSync(
       join(
@@ -495,7 +497,7 @@ describe('collector keys', () => {
   it('takes a revoked key off the page, also when the list does not answer', async () => {
     service.drivers = [driver({})];
     await open('a');
-    fill('Computer', 'Laptop');
+    fill('Name on the dashboard', 'Laptop');
     press('Create key');
     await screen.findByRole('heading', { name: 'New key for Laptop' });
 
@@ -514,7 +516,7 @@ describe('collector keys', () => {
   it('says how to get the file when the driver may not upload yet', async () => {
     service.drivers = [driver({})];
     await open('a');
-    fill('Computer', 'Laptop');
+    fill('Name on the dashboard', 'Laptop');
     press('Create key');
     await screen.findByText(/Choose a simulator under May upload/);
 
@@ -522,7 +524,7 @@ describe('collector keys', () => {
     raceroom.focus();
     fireEvent.click(raceroom);
 
-    await screen.findByRole('button', { name: 'Download appsettings.raceroom.json' });
+    await screen.findByRole('button', { name: 'Download appsettings.json for RaceRoom' });
     expect(document.activeElement).toBe(raceroom);
   });
 });

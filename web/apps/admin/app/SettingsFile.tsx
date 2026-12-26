@@ -63,16 +63,15 @@ function SettingsFile({
   // The same in the file and in the copied text, and another one for each simulator.
   const [clientId] = useState(() => crypto.randomUUID());
   const text = server === null ? '' : settingsText({ server, sim, clientId, issued });
-  const file = `appsettings.${sim}.json`;
 
   return (
     <div className="settings-file" role="group" aria-label={`Settings file for ${name}`}>
       <MaybeButton
         className="button button--primary"
         isPossible={server !== null}
-        onClick={() => download(file, 'application/json', text)}
+        onClick={() => download('appsettings.json', 'application/json', text)}
       >
-        Download {file}
+        Download appsettings.json for {name}
       </MaybeButton>
       <CopyButton key={text} label="Copy its text" text={text} isPossible={server !== null} />
     </div>

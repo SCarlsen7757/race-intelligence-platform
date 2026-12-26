@@ -19,8 +19,7 @@ Console.WriteLine(options.Session is SessionChoice.Endless
     : $"This is the {options.Scenario} race.");
 return await CollectorHost.RunAsync<RaceRoomReading>(
     args,
-    // A file from an admin portal is for real races.
-    settingsFile: null,
+    logFile: null,
     [
         // Off unless asked for, so that a simulated race does not end up among real sessions by accident.
         new PluginCandidate(IngestOptions.PluginId, PluginUse.WhenTurnedOn, () => new SimulatedIngestPlugin()),

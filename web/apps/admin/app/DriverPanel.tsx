@@ -155,7 +155,12 @@ function Keys({ driver, sims, onChanged }: Props) {
           })
         }
       >
-        <Field label="Computer" name="label" autoComplete="off">
+        <Field
+          label="Name on the dashboard"
+          hint="Everybody can see it, so don’t write anything private or personal"
+          name="label"
+          autoComplete="off"
+        >
           <Submit busy={busy}>Create key</Submit>
         </Field>
         <ErrorText>{error}</ErrorText>
@@ -236,7 +241,7 @@ function KeyRow({
       <span className="rows__detail">Created {date(key.createdAt)}</span>
       {asking ? (
         <div className="rows__confirm">
-          <span>The collector on {key.label} stops within a minute. This cannot be undone.</span>
+          <span>Its collector stops within a minute. This cannot be undone.</span>
           <MaybeButton
             className="button button--danger"
             isPossible={!busy}
