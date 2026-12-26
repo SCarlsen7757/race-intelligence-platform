@@ -1,4 +1,5 @@
 import { useSimBase } from '../sim/sim';
+import { classLabel } from './classes';
 import { forget, useLoaded } from '../ui/useLoaded';
 
 /** Classes beyond these look the same as each other, which is better than a class that looks like another. */
@@ -91,7 +92,7 @@ function RingedLogo({ src, index }: { src: string; index: number }) {
  * on it, and by a screen reader.
  */
 export function ClassMark({ index, id = null }: { index: number; id?: string | null | undefined }) {
-  const name = useSimBase().carClassName(id ?? '');
+  const name = classLabel(useSimBase(), id);
   const logo = useLogo(id);
 
   return (
@@ -111,22 +112,24 @@ export function ClassMark({ index, id = null }: { index: number; id?: string | n
   );
 }
 
-/** What the shapes and the logos of a session mean, for the line with the tabs. */
+/** What the shapes and the logos of a session mean, for the line with the tabs. Classes that count as one are one of them. */
 export function ClassList({ classes }: { classes: ReadonlyMap<string, number> }) {
-  const { carClassName } = useSimBase();
+  const { carClassName, carClassGroup } = useSimBase();
   if (classes.size === 0) {
     return null;
   }
 
   return (
     <ul className="class-list" aria-label="Classes">
-      {[...classes].map(([id, index]) => (
-        <li key={id}>
+      {[...Map.groupBy(classes.keys(), (id) => classes.get(id)!)].map(([index, ids]) => (
+        <li key={index}>
           <svg className="class-list__mark" viewBox={BOX} aria-hidden="true">
             <ClassShape index={index} size={SHAPE} />
           </svg>
-          <ListedLogo id={id} index={index} />
-          {carClassName(id) ?? `Class ${id}`}
+          {ids.map((id) => (
+            <ListedLogo key={id} id={id} index={index} />
+          ))}
+          {carClassGroup(ids[0]!)?.name ?? carClassName(ids[0]!) ?? `Class ${ids[0]!}`}
         </li>
       ))}
     </ul>

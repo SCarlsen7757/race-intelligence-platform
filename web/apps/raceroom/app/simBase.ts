@@ -1,4 +1,5 @@
 import type { SimBase, SimPictures } from '@race-intelligence/shared/sim/sim.ts';
+import { classGroups } from './classGroups';
 import { CAR_CLASSES, MANUFACTURERS } from './names.gen';
 
 /**
@@ -43,6 +44,7 @@ export const RACEROOM_BASE: SimBase = {
   sessionTypeNames: ['Practice', 'Qualifying', 'Race', 'Warmup'],
   raceSessionType: 2,
   carClassName: (id) => CAR_CLASSES.get(id),
+  carClassGroup: classGroups(globalThis.__RIP_CONFIG__?.carClasses ?? __CAR_CLASSES__),
   pictures,
   loadGuidePanel: async () => (await import('./RaceRoomGuide')).RaceRoomGuide,
 };

@@ -1,15 +1,18 @@
 import { Best } from '../race/Best';
 import { formatFinishStatus, formatLapTime, NOT_REPORTED } from '../format/format';
 import { isBest } from '../race/BestSectors';
+import { classKey } from '../race/classes';
 import { ClassMark } from '../race/ClassMark';
 import { ComputerMark } from '../race/ComputerMark';
 import { least } from '../race/least';
+import { useSimBase, type SimBase } from '../sim/sim';
 import { behindWinner, hasTelemetry, type CarReport } from './raceReport';
 import { useStoredRace } from './session';
 
 /** Where everybody finished, how far behind, and where they started. */
 export function Result() {
   const { cars, classes, driver, select } = useStoredRace();
+  const { carClassGroup } = useSimBase();
   const best = least(...cars.map(({ bestLapMs }) => bestLapMs));
 
   return (
@@ -53,7 +56,7 @@ export function Result() {
               {classes.size > 0 && (
                 <td className="timing__text">
                   {index !== undefined && <ClassMark index={index} id={car.simCarClassId} />}{' '}
-                  {placeInClass(cars, i)}
+                  {placeInClass(cars, i, carClassGroup)}
                 </td>
               )}
               <th scope="row" className="timing__text timing__driver">
@@ -83,9 +86,14 @@ export function Result() {
 }
 
 /** By this order, so that the two always agree. */
-const placeInClass = (cars: readonly CarReport[], at: number): number =>
-  cars.slice(0, at + 1).filter(({ simCarClassId }) => simCarClassId === cars[at]!.simCarClassId)
-    .length;
+function placeInClass(
+  cars: readonly CarReport[],
+  at: number,
+  groupOf: SimBase['carClassGroup'],
+): number {
+  const own = classKey(groupOf, cars[at]!.simCarClassId);
+  return cars.slice(0, at + 1).filter((car) => classKey(groupOf, car.simCarClassId) === own).length;
+}
 
 function behind(winner: CarReport, car: CarReport): string {
   const out = car.finished ? '' : formatFinishStatus(car.finishStatus);

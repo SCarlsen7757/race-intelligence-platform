@@ -4,6 +4,7 @@ import { ClassList, ClassMark } from '@race-intelligence/shared/race/ClassMark.t
 import { CarName } from '@race-intelligence/shared/sessions/CarName.tsx';
 import { SimBaseContext } from '@race-intelligence/shared/sim/sim.ts';
 import { Picture } from '@race-intelligence/shared/ui/Picture.tsx';
+import { classGroups } from './classGroups';
 import { RACEROOM_BASE } from './simBase';
 
 const { pictures, carClassName } = RACEROOM_BASE;
@@ -149,6 +150,31 @@ describe('the list of the classes', () => {
     act(() => asked[1]!.onerror());
     expect(items.map((item) => item.querySelectorAll('image').length)).toEqual([1, 0, 0]);
     expect(marks()).toEqual([2, 2, 2]);
+  });
+
+  it('has classes that count as one together, with a logo for each', () => {
+    const asked = stubImages();
+    const carClassGroup = classGroups([{ name: 'GT3', ids: ['1704', '13136'] }]);
+    render(
+      <SimBaseContext value={{ ...RACEROOM_BASE, carClassGroup }}>
+        <ClassList
+          classes={
+            new Map([
+              ['1704', 0],
+              ['13129', 1],
+              ['13136', 0],
+            ])
+          }
+        />
+        <ClassMark index={0} id="13136" />
+      </SimBaseContext>,
+    );
+    const items = screen.getAllByRole('listitem');
+    expect(items.map((item) => item.textContent)).toEqual(['GT3', 'Hypercars']);
+
+    act(() => asked.forEach((logo) => logo.onload()));
+    expect(items.map((item) => item.querySelectorAll('image').length)).toEqual([2, 1]);
+    expect(screen.getByRole('img', { name: 'GT3, DTM 2025' })).toBeDefined();
   });
 
   it('is not there without classes', () => {

@@ -2,6 +2,8 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import viteReact from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { BASE } from './base.ts';
+import usual from './dashboard.json' with { type: 'json' };
+import { parseSettings } from './settings.ts';
 
 const replays = process.env.REPLAY_URL;
 
@@ -15,7 +17,10 @@ export default defineConfig({
   plugins: [tanstackStart({ srcDirectory: 'app' }), viteReact()],
 
   // A built dashboard is told by server.mjs.
-  define: { __REPLAYS__: JSON.stringify(Boolean(replays)) },
+  define: {
+    __REPLAYS__: JSON.stringify(Boolean(replays)),
+    __CAR_CLASSES__: JSON.stringify(parseSettings(JSON.stringify(usual)).settings.carClasses),
+  },
 
   server: {
     // Aspire gives each web app a PORT, which Vite does not read itself.

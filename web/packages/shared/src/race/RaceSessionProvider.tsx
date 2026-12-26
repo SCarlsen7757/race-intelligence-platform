@@ -3,6 +3,7 @@ import { createTrack } from '../compare/track';
 import type { SessionStateMessage, TowerRow } from '../live/contracts';
 import { useLapHistory, useLive } from '../live/useLive';
 import { useSim } from '../sim/sim';
+import { placesInClass } from './classes';
 import { lapsToGo, lapsToLine, type RaceEnd } from './lapsToGo';
 import type { RaceState } from './RaceTracker';
 import { rejoin } from './rejoin';
@@ -37,7 +38,8 @@ export function RaceSessionProvider(props: RaceSessionProviderProps) {
   const runningLap = useRunningLap(selected, telemetry, state?.layoutLengthMeters ?? undefined);
 
   const [typed, type] = useState('');
-  const measured = usualLoss(race.stops, driver?.row.simCarClassId ?? null);
+  const { carClassGroup } = useSim();
+  const measured = usualLoss(race.stops, driver?.row.simCarClassId ?? null, carClassGroup);
   const lossSeconds = typed === '' ? (measured?.seconds ?? null) : Number(typed);
   // After the flag there is no stop to plan, and the finished cars are not there to compare with.
   const possible = isRace && !race.flagged;
@@ -50,6 +52,7 @@ export function RaceSessionProvider(props: RaceSessionProviderProps) {
         isRace,
         stale,
         standings: table,
+        placesInClass: placesInClass(rows, carClassGroup),
         ...field,
         selected,
         select,

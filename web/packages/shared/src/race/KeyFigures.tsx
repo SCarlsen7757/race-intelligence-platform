@@ -186,13 +186,12 @@ export function Warnings({ show }: { show?: readonly string[] }) {
 }
 
 export function Position() {
-  const { standings, driver, classes } = useRaceSession();
+  const { standings, driver, classes, placesInClass } = useRaceSession();
+  const place = driver && placesInClass.get(driver.row.driverKey);
   const field = [
     // One car alone can be anywhere: an old session was stored without the others.
     standings.length > 1 ? `of ${standings.length}` : null,
-    classes.size > 0 && driver?.row.positionInClass != null
-      ? `${driver.row.positionInClass} in class`
-      : null,
+    classes.size > 0 && place !== undefined ? `${place} in class` : null,
   ].filter((part) => part !== null);
 
   return (

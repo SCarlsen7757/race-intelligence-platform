@@ -3,7 +3,9 @@ import type { Chart, ChartProps } from '../layout/catalogue';
 import { leastTable } from '../layout/parts';
 import type { ReadyTab } from '../layout/TabStore';
 import { SECTOR_PARTS, SectorTable } from '../race/BestSectors';
+import { classKey } from '../race/classes';
 import { EACH_SIDE, LapCanvas, lapTimes, positions } from '../race/LapCharts';
+import { useSimBase } from '../sim/sim';
 import { LapSectors } from './LapSectors';
 import {
   GAP_TERMS,
@@ -53,8 +55,10 @@ function Gaps() {
 
 function LapTimes() {
   const { cars, names, driver } = useStoredRace();
+  const { carClassGroup } = useSimBase();
   const drawing = useMemo(() => {
-    const rivals = cars.filter(({ simCarClassId }) => simCarClassId === driver.simCarClassId);
+    const own = classKey(carClassGroup, driver.simCarClassId);
+    const rivals = cars.filter((car) => classKey(carClassGroup, car.simCarClassId) === own);
     const at = rivals.indexOf(driver);
     const around = at < 0 ? [] : rivals.slice(Math.max(0, at - EACH_SIDE), at + EACH_SIDE + 1);
     const shown = [driver, ...around.filter((car) => car !== driver)];
@@ -64,7 +68,7 @@ function LapTimes() {
       histories(shown),
       names,
     );
-  }, [cars, names, driver]);
+  }, [cars, names, driver, carClassGroup]);
 
   return drawing === null ? <Empty /> : <LapCanvas name="Lap times" drawing={drawing} />;
 }

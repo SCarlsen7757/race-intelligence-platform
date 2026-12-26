@@ -21,12 +21,13 @@ import type { ReadyTab } from '../layout/TabStore';
 import { TabRow } from '../layout/TabRow';
 import { leastOf, useLayout, useStacked, type Layout, type TabSearch } from '../layout/useLayout';
 import { DriverPicker } from '../race/DriverPicker';
+import { carClasses } from '../race/classes';
 import { ClassList } from '../race/ClassMark';
-import { carClasses, shortNames } from '../race/names';
+import { shortNames } from '../race/names';
 import { ReplayButton } from '../replay/ReplayButton';
 import { CarName } from '../sessions/CarName';
 import { trackLabel } from '../sessions/trackLabel';
-import { sessionTypeName, useSim, type SimDefinition } from '../sim/sim';
+import { sessionTypeName, useSim, type SimBase, type SimDefinition } from '../sim/sim';
 import { Page } from '../ui/Page';
 import { TryAgain } from '../ui/TryAgain';
 import { LAPS_TAB, PACE_TAB, RACE_TAB, STORED_CHARTS } from './charts';
@@ -148,8 +149,10 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
   }, [cars, session]);
   const everybody = useMemo(
     () =>
-      people.inTiming.length === 0 ? null : describe(people.inTiming, people.ownNames, isRace),
-    [people, isRace],
+      people.inTiming.length === 0
+        ? null
+        : describe(people.inTiming, people.ownNames, isRace, sim.carClassGroup),
+    [people, isRace, sim],
   );
   const alone = useMemo(
     () =>
@@ -167,8 +170,9 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
         ],
         people.ownNames,
         isRace,
+        sim.carClassGroup,
       ),
-    [entryNumber, driver, laps, people, isRace],
+    [entryNumber, driver, laps, people, isRace, sim],
   );
   useEffect(() => {
     if (moved !== undefined) {
@@ -446,6 +450,7 @@ function describe(
   cars: readonly CarTiming[],
   ownNames: ReadonlyMap<number, string>,
   isRace: boolean,
+  groupOf: SimBase['carClassGroup'],
 ): Omit<StoredRace, 'driver' | 'select' | 'timing'> {
   const reports = raceReport(
     cars
@@ -462,5 +467,5 @@ function describe(
     simCarClassId,
   }));
 
-  return { isRace, cars: reports, names: shortNames(field), classes: carClasses(field) };
+  return { isRace, cars: reports, names: shortNames(field), classes: carClasses(field, groupOf) };
 }

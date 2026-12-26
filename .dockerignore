@@ -46,6 +46,9 @@ tests/
 # Local-only inner loop: the Aspire graph is explicitly not the deployed topology.
 src/RaceIntelligence.AppHost/
 
+# Read by the running container, and nothing for its image.
+settings/
+
 # Docs, plans and large capture fixtures.
 docs/
 *.md

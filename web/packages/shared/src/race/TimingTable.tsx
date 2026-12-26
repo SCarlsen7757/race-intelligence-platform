@@ -38,6 +38,7 @@ const seconds = (value: number | null) => (value === null ? NOT_REPORTED : value
 interface Field {
   readonly isRace: boolean;
   readonly classes: ReadonlyMap<string, number>;
+  readonly placesInClass: ReadonlyMap<string, number>;
   readonly selected: string;
   /** The best lap of anybody. */
   readonly best: number;
@@ -73,12 +74,12 @@ const COLUMNS: readonly Column[] = [
         Class
       </th>
     ),
-    cell: ({ row }, { classes }) => {
+    cell: ({ row }, { classes, placesInClass }) => {
       const index = classes.get(row.simCarClassId ?? '');
       return (
         <td className="timing__text timing__class">
           {index !== undefined && <ClassMark index={index} id={row.simCarClassId} />}{' '}
-          {row.positionInClass}
+          {placesInClass.get(row.driverKey)}
         </td>
       );
     },
@@ -265,12 +266,14 @@ const isNumbered = (standings: readonly Standing[]) =>
 
 /** The whole field. */
 export function TimingTable({ show }: ChartProps) {
-  const { race, standings, classes, selected, select, isRace, stop } = useRaceSession();
+  const { race, standings, classes, placesInClass, selected, select, isRace, stop } =
+    useRaceSession();
   // The cars that the driver would come out between.
   const near = [stop.rejoin?.ahead, stop.rejoin?.behind].map((next) => next?.car.row.driverKey);
   const field = {
     isRace,
     classes,
+    placesInClass,
     selected,
     best: Math.min(...standings.map(({ row }) => row.bestLapMs ?? Infinity)),
     bestSectors: fastestSectors(race.story),

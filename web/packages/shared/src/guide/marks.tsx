@@ -27,7 +27,7 @@ export const CLASSES: GuideTerm = {
     </>
   ),
   about:
-    'The class of the car. The list by the tabs has the shape, the logo and the name of each. The circle has the shapes. The tables have the logos, or the shape when there is none. Not there when all cars are in the same one.',
+    'The class of the car. The list by the tabs has the shape, the logo and the name of each. Classes that count as one have the same shape, and logos of their own. The circle has the shapes. The tables have the logos, or the shape when there is none. Not there when all cars are in the same one.',
 };
 
 export const NOT_VALID: GuideTerm = {

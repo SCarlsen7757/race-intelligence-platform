@@ -19,6 +19,13 @@ export interface SimPictures {
   };
 }
 
+/** Several classes that count as one. Which ones do is up to whoever runs the server. */
+export interface CarClassGroup {
+  /** That of one of its classes. It is the same whoever is in the session. */
+  readonly id: string;
+  readonly name: string;
+}
+
 /** What every page needs to know of the simulator, also the list of sessions, which has none of its charts. */
 export interface SimBase {
   /** The key the collector and the hub use for this simulator. */
@@ -31,6 +38,8 @@ export interface SimBase {
   raceSessionType: number;
   /** What a class of cars is called. Undefined for one that is not known. */
   carClassName: (id: string) => string | undefined;
+  /** The group that a class counts in. Undefined when it stands for itself. */
+  carClassGroup: (id: string) => CarClassGroup | undefined;
   pictures: SimPictures;
   /** `GuidePanel` with the whole {@link SimDefinition}. When it cannot be loaded, the next call tries again. */
   loadGuidePanel: () => Promise<ComponentType<GuidePanelProps>>;

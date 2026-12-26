@@ -92,6 +92,9 @@ services:
     environment:
       # Without a key there are no replays, so the dashboard does not offer them.
       REPLAY_URL: ${RACEROOM_REPLAY_KEY:+http://raceroom-replay:8080}
+    volumes:
+      # Optional: your own dashboard.json. docs/deployment.md says what can be in it.
+      - ./settings/raceroom:/settings:ro
 
   # --- Added to the services in compose.yml ---
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TowerRow } from '../live/contracts';
 import { labelAt, nearest, PIT_LABELS, spreadLabels, TRACK_LABELS, trackLabels } from './labels';
 import { lapsToGo, raceEnd } from './lapsToGo';
-import { carClasses, shortNames } from './names';
+import { shortNames } from './names';
 import type { RaceCar } from './RaceTracker';
 import { closing, levelOn, standings } from './standings';
 
@@ -79,19 +79,6 @@ describe('short names', () => {
     ]);
 
     expect([...names.values()]).toEqual(['ASH', 'TSM', 'KSM', 'ØRS', 'ZED', '']);
-  });
-});
-
-describe('classes', () => {
-  it('have the same order whoever leads, and none when there is only one', () => {
-    const cars = [row('a', { simCarClassId: '1703' }), row('b', { simCarClassId: '253' })];
-
-    expect([...carClasses(cars)]).toEqual([
-      ['253', 0],
-      ['1703', 1],
-    ]);
-    expect(carClasses([...cars].reverse())).toEqual(carClasses(cars));
-    expect(carClasses(cars.slice(1)).size).toBe(0);
   });
 });
 

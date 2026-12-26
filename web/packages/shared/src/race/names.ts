@@ -22,14 +22,3 @@ export function shortNames(
     ]),
   );
 }
-
-/** Each class of the field in an order that never changes. Empty when all cars are in the same one. */
-export function carClasses(
-  rows: readonly Pick<TowerRow, 'simCarClassId'>[],
-): ReadonlyMap<string, number> {
-  const ids = [...new Set(rows.map((row) => row.simCarClassId).filter((id) => id != null))].sort(
-    (a, b) => a.localeCompare(b, 'en', { numeric: true }),
-  );
-
-  return new Map(ids.length < 2 ? [] : ids.map((id, i) => [id, i]));
-}

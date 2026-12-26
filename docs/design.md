@@ -76,6 +76,8 @@ chart.
 - **A class has a shape and a colour, and in the timing its logo in a ring of that colour.** On the circle the cars are too
   small for logos. The line with the tabs has the shape, the logo and the name of every class together, so both can be
   read from there. Four classes have a colour. More than that share a grey shape.
+- **Classes that count as one look like one.** The one who runs the server chooses which, in a file and never in the code.
+  They share the colour, the shape and the places. The logo still tells which class of the game a car is in.
 - A filled label on the circle is a driver who sends telemetry, and the others only have a border. The chosen
   one is always white, as in the list. What flashes is the part of the track, and never the words.
 - **A car can be chosen wherever it is drawn**, and not only in the list.

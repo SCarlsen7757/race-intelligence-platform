@@ -14,6 +14,8 @@ import { rejoin, secondsBehind } from './rejoin';
 import { shareAt } from './lapShare';
 import { usualLoss } from './stopLoss';
 
+const NO_GROUPS = () => undefined;
+
 const PACE = 60;
 const car = (key: string, more: Partial<SimulatedCar> = {}): SimulatedCar => ({
   key,
@@ -245,13 +247,17 @@ describe('the time lost in a stop', () => {
   it('is the middle one of the same class, or of all when that class has not stopped', () => {
     const stops = [30, 26, 27].map((seconds) => ({ classId: 'fast', seconds }));
 
-    expect(usualLoss(stops, 'fast')).toEqual({ seconds: 27, stops: 3 });
-    expect(usualLoss([...stops, { classId: 'slow', seconds: 40 }], 'slow')).toEqual({
+    expect(usualLoss(stops, 'fast', NO_GROUPS)).toEqual({ seconds: 27, stops: 3 });
+    expect(usualLoss([...stops, { classId: 'slow', seconds: 40 }], 'slow', NO_GROUPS)).toEqual({
       seconds: 40,
       stops: 1,
     });
-    expect(usualLoss(stops, 'slow')?.seconds).toBe(27);
-    expect(usualLoss([], 'fast')).toBeNull();
+    expect(usualLoss(stops, 'slow', NO_GROUPS)?.seconds).toBe(27);
+    expect(usualLoss([], 'fast', NO_GROUPS)).toBeNull();
+    const together = () => ({ id: 'fast', name: 'All' });
+    expect(usualLoss([...stops, { classId: 'slow', seconds: 40 }], 'slow', together)?.stops).toBe(
+      4,
+    );
   });
 });
 
