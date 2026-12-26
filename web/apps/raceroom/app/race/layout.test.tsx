@@ -320,7 +320,40 @@ describe('the layout of the live screen', () => {
       await act(async () =>
         fireEvent.change(screen.getByLabelText('Open a file'), { target: { files: [file] } }),
       );
-      expect(await screen.findByRole('button', { name: 'Add as a new tab' })).toBeTruthy();
+      const add = await screen.findByRole('button', { name: 'Add as a new tab' });
+      // The way on is above the button that opened it.
+      expect(document.activeElement!.contains(add)).toBe(true);
+      expect(document.activeElement!.textContent).toContain('One tab is ready to be used.');
+    });
+
+    it('is undone at once when it is several tabs, and leads back to the one before', async () => {
+      const { router } = await mine('timing', 'gaps');
+      await click('Edit');
+      await click('Share or import');
+      const both = [
+        { name: 'One', pane: { chart: 'fuel' } },
+        { name: 'Two', pane: { chart: 'engine' } },
+      ];
+      await paste(JSON.stringify({ tabs: both }));
+      expect(screen.queryByRole('button', { name: /^Replace the charts/ })).toBeNull();
+      await click('Add 2 new tabs');
+      expect(charts()).toEqual(['Fuel']);
+
+      await click('Undo');
+      expect(tabs()).toEqual(['Race', 'Progress', 'Car', 'Pit board']);
+      expect(tabName()).toBe('Mine');
+      expect(router.state.location.search).toEqual({ tab: 'mine' });
+      expect(charts()).toEqual(['Timing', 'Gaps']);
+    });
+
+    it('is shown first as it will be, with the parts that are always there', async () => {
+      await mine('timing', 'gaps');
+      await click('Edit');
+      await click('Share or import');
+      await paste(answer({ chart: 'timing', show: ['interval'] }));
+      expect(within(dialog()!).getByRole('figure').textContent).toBe(
+        'From an AITimingDriver, Interval',
+      );
     });
   });
 

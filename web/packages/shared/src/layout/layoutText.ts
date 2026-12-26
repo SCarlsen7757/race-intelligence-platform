@@ -1,4 +1,5 @@
 import type { Pane } from './pane';
+import type { ChartPart } from './parts';
 import type { KnownChart, LayoutPlace, LayoutTab } from './readLayout';
 import { LAYOUT_VERSION } from './TabStore';
 
@@ -7,7 +8,8 @@ export const layoutText = (screen: string, tabs: readonly LayoutTab[]): string =
   JSON.stringify(
     { version: LAYOUT_VERSION, screen, tabs: tabs.map(({ name, pane }) => ({ name, pane })) },
     (key, value: unknown) =>
-      key === 'size' && typeof value === 'number' ? Number(value.toFixed(3)) : value,
+      // Three digits that count, so that not even a very small one becomes nothing.
+      key === 'size' && typeof value === 'number' ? Number(value.toPrecision(3)) : value,
     2,
   );
 
@@ -57,8 +59,8 @@ ${block(layoutText(screen, [{ name: 'Example', pane: example }]))}
 - A \`pane\` is one chart, or a \`split\` with two or more \`parts\`. Each part has a \`size\` and a \`pane\`, which can be split again.
 - \`"row"\` puts its parts beside each other, from left to right. \`"column"\` puts them above each other, from top to bottom.
 - \`size\` is the share of the room, compared with the other parts of the same split. It can be any number above 0.
-- \`show\` chooses what is in a chart, in that order. It is a list of the ids of its parts. Without it, the chart shows what is usual, which can be fewer than all of them. Use it when I want to see only some things, or something in another order. To leave one thing out, list all the others.
-- A part that is always there does not have to be in the list. In a chart whose parts cannot be moved, the order of the list means nothing.
+- \`show\` chooses what is in a chart, in that order. It is a list of the ids of its parts. Without it, the chart shows what is usual, which can be fewer than all of them, and leaves out what matters least when it is small. Use it when I want to see only some things, or something in another order. To leave one thing out, list all the others.
+- A part that is always there does not have to be in the list. One that cannot be moved has a place of its own, wherever it is in the list.
 - The same chart can be there more than once, with something else in each.
 
 # The room
@@ -100,6 +102,12 @@ function exampleOf(charts: readonly KnownChart[]): readonly Pane[] {
   ];
 }
 
+function notesOn({ always, fixed }: ChartPart): string {
+  const notes = [always === true && 'always there', fixed === true && 'cannot be moved'];
+  const said = notes.filter((note) => note !== false);
+  return said.length === 0 ? '' : ` (${said.join(', ')})`;
+}
+
 function describe({
   id,
   name,
@@ -117,8 +125,7 @@ function describe({
       : `, and ${all.width} x ${all.height} with all its parts chosen`
   }.`;
   const lines = parts.map(
-    (part) =>
-      `  - \`${part.id}\` ${part.name}${part.always === true ? ' (always there)' : ''}: ${part.about}`,
+    (part) => `  - \`${part.id}\` ${part.name}${notesOn(part)}: ${part.about}`,
   );
 
   return [
@@ -126,11 +133,11 @@ function describe({
     ...(parts.length === 0
       ? []
       : [
-          `  Its parts${parts.every(({ fixed }) => fixed === true) ? ', which can be chosen but not moved' : ''}${
+          `  Its parts${
             usual === undefined
               ? ''
               : typeof usual === 'function'
-                ? '. What is usual depends on the session and the size'
+                ? '. Which are usual depends on the kind of session'
                 : `. Usual are ${usual.map((part) => `\`${part}\``).join(', ')}`
           }:`,
         ]),

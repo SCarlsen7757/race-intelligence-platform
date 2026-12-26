@@ -440,7 +440,8 @@ const LAYOUT: GuidePage = {
         },
         {
           name: 'Open a file',
-          about: 'Each tab in it becomes a new one, or takes the place of the one on screen.',
+          about:
+            'Every tab in it becomes a new one. When there is only one, its charts can also take the place of those on screen.',
         },
       ],
     },
@@ -500,7 +501,7 @@ const LAYOUT_AI: GuidePage = {
         {
           name: 'Paste the answer',
           about:
-            'All of it, also the words around it. You see where everything goes, and choose a new tab or the one on screen.',
+            'All of it, also the words around it. You see where everything goes, and choose a new tab or the one on screen, which then keeps its name. Several tabs always become new ones.',
         },
         {
           name: 'Change it again',
@@ -523,7 +524,7 @@ const LAYOUT_AI: GuidePage = {
     },
     {
       heading: 'What the AI gets',
-      text: 'Only what the dashboard can show, the size of your window and the tab on screen with its name. Nothing about the session, the drivers or your server. The dashboard itself never talks to an AI.',
+      text: 'What the dashboard can show, the size of your window, and the charts and the name of the tab on screen. So do not put anything private in that name. The session, the drivers and your server are not in it, and the dashboard itself never talks to an AI.',
     },
   ],
   see: ['layout', 'widgets'],
