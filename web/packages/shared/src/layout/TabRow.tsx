@@ -78,7 +78,9 @@ export function TabRow({
             <>
               <button
                 type="button"
-                onClick={() => show(store.add(`${tab.name} copy`.slice(0, LONGEST_NAME), tab.pane, tab.id))}
+                onClick={() =>
+                  show(store.add(`${tab.name} copy`.slice(0, LONGEST_NAME), tab.pane, tab.id))
+                }
               >
                 Copy
               </button>

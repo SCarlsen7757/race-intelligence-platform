@@ -148,7 +148,7 @@
   font-weight: 400;
 }
 
-.car-stints th:first-child {
+.car-stints :is(thead tr:first-child, tbody) th:first-child {
   text-align: left;
 }
 

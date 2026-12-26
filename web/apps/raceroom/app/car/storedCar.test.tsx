@@ -61,6 +61,18 @@ const serve = (trend: StubResponse, sampled = [1, 2, 3]) => {
   });
 };
 
+/** A tab that somebody has made, with these beside each other. */
+const mine = (...charts: string[]) =>
+  localStorage.setItem(
+    'layout:raceroom:stored:mine',
+    JSON.stringify({
+      version: 1,
+      name: 'Mine',
+      order: 9,
+      pane: { split: 'row', parts: charts.map((chart) => ({ size: 1, pane: { chart } })) },
+    }),
+  );
+
 const pane = (name: string) => within(screen.getByRole('region', { name }));
 
 describe('the Car tab of a stored session', () => {
@@ -78,6 +90,7 @@ describe('the car in a stored session', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     reads.restore();
+    localStorage.clear();
   });
 
   it('shows how it was at the end of the last finished lap', async () => {
@@ -150,6 +163,50 @@ describe('the car in a stored session', () => {
     serve({ body: BODY });
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Try again' })));
     expect(await screen.findByRole('region', { name: 'Fuel' })).toBeDefined();
+  });
+
+  it('is loaded for a tab that has a chart of it, whichever tab that is', async () => {
+    mine('lap-times', 'fuel');
+    serve({ body: BODY });
+    await renderApp(`/sessions/${ID}?tab=pace`);
+    await screen.findByRole('region', { name: 'Lap times' });
+    expect(screen.queryByLabelText('Lap')).toBeNull();
+    expect(reads.requested).not.toContain(TREND);
+
+    await act(async () => fireEvent.click(screen.getByRole('link', { name: 'Mine' })));
+    await vi.waitFor(() => expect(pane('Fuel').getByText('26.4')).toBeDefined());
+    expect(pane('Lap times').queryByText('Loading…')).toBeNull();
+    expect(screen.getByLabelText<HTMLSelectElement>('Lap').value).toBe('2');
+  });
+
+  it('that cannot be loaded says so in its own pane', async () => {
+    mine('lap-times', 'fuel');
+    serve({ status: 503, body: { detail: 'Down.' } });
+    await renderApp(`/sessions/${ID}?tab=mine`);
+
+    await vi.waitFor(() =>
+      expect(pane('Fuel').getByText('The car could not be loaded.')).toBeDefined(),
+    );
+    expect(pane('Lap times').queryByRole('button', { name: 'Try again' })).toBeNull();
+    reads.restore();
+    serve({ body: BODY });
+    await act(async () => fireEvent.click(pane('Fuel').getByRole('button', { name: 'Try again' })));
+    await vi.waitFor(() => expect(pane('Fuel').getByText('26.4')).toBeDefined());
+  });
+
+  it('that was never recorded says so in its own pane, and its parts can still be chosen', async () => {
+    mine('lap-times', 'engine');
+    serve({ body: BODY }, []);
+    await renderApp(`/sessions/${ID}?tab=mine`);
+
+    await vi.waitFor(() => expect(pane('Engine').getByText('No telemetry stored')).toBeDefined());
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Choose what to show: Engine' }));
+    expect(screen.getByRole('checkbox', { name: /^Turbo/ })).toBeDefined();
+    expect(reads.requested).not.toContain(TREND);
   });
 
   it('says once that there is no telemetry', async () => {

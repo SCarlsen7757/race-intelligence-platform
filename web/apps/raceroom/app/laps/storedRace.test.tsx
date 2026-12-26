@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CarTiming, StoredLap } from '@race-intelligence/shared/history/contracts.ts';
 import { stubFetch, type FetchStub } from '@race-intelligence/shared/testing/stubFetch.ts';
@@ -182,6 +182,98 @@ describe('a stored race', () => {
 
     await screen.findByRole('region', { name: 'Best sectors' });
     expect(screen.queryByRole('link', { name: 'Race' })).toBeNull();
+  });
+
+  describe('in Edit', () => {
+    const click = (name: string | RegExp) =>
+      act(async () => fireEvent.click(screen.getByRole('button', { name })));
+    const tabs = () =>
+      within(screen.getByRole('navigation', { name: 'Tabs' }))
+        .getAllByRole('link')
+        .map(({ textContent }) => textContent);
+    const panes = () =>
+      screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'));
+
+    beforeEach(() => vi.stubGlobal('innerWidth', 1920));
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      localStorage.clear();
+    });
+
+    it('can be changed, and that is taken back', async () => {
+      serve({ body: FIELD });
+      await renderApp(`/sessions/${ID}?tab=race`);
+      await screen.findByRole('region', { name: 'Result' });
+
+      await click('Edit');
+      await click('Remove: Stints');
+      expect(panes()).toEqual(['Result', 'Positions', 'Gaps']);
+      await click('Cancel');
+      expect(panes()).toEqual(['Result', 'Positions', 'Gaps', 'Stints']);
+    });
+
+    it('leaves the pages that compare laps as they are', async () => {
+      serve({ body: FIELD }, 2, []);
+      await renderApp(`/sessions/${ID}?tab=laps`);
+      await click('Edit');
+
+      expect(screen.queryByRole('textbox', { name: 'Name of the tab' })).toBeNull();
+      expect(screen.getByText('This tab can only be moved')).toBeDefined();
+      for (const name of ['Copy', 'Delete', /^Bring back/]) {
+        expect(screen.queryByRole('button', { name })).toBeNull();
+      }
+
+      await click('Move right');
+      expect(tabs().slice(0, 2)).toEqual(['Corners', 'Laps']);
+      await click('Done');
+      expect(localStorage.getItem('layout:raceroom:stored:laps')).toBe(
+        JSON.stringify({ order: 1.5, version: 1 }),
+      );
+    });
+
+    it('keeps what was done to Race while there is none', async () => {
+      const changed = JSON.stringify({ version: 1, name: 'Our race' });
+      localStorage.setItem('layout:raceroom:stored:race', changed);
+      serve({ body: FIELD }, 0);
+      await renderApp(`/sessions/${ID}?tab=pace`);
+      await screen.findByRole('region', { name: 'Best sectors' });
+
+      expect(tabs()).not.toContain('Our race');
+      expect(screen.queryByText(/cannot be read/)).toBeNull();
+      // Past the one before it that can be seen.
+      await click('Edit');
+      await click('Move left');
+      await click('Done');
+      expect(tabs().slice(-3)).toEqual(['Pace', 'Scatter', 'Car']);
+      expect(localStorage.getItem('layout:raceroom:stored:race')).toBe(changed);
+    });
+
+    it('gives an AI the charts of a stored session', async () => {
+      const writeText = vi.fn(async (_text: string) => undefined);
+      vi.stubGlobal(
+        'navigator',
+        Object.assign(Object.create(navigator), { clipboard: { writeText } }),
+      );
+      HTMLDialogElement.prototype.showModal = function () {
+        this.open = true;
+      };
+      serve({ body: FIELD });
+      await renderApp(`/sessions/${ID}?tab=laps`);
+      await click('Edit');
+      await click('Share or import');
+      await click('Copy for an AI');
+
+      const [text] = writeText.mock.calls[0]!;
+      for (const part of ['"raceroom/stored"', '`stints`', '`car-stints`', '`turbo`']) {
+        expect(text).toContain(part);
+      }
+      // It is not one that an AI could change.
+      expect(text).not.toContain('The tab I have now');
+      expect(text).not.toContain('Ada Ash');
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Save this tab' }).disabled,
+      ).toBe(true);
+    });
   });
 
   it('marks who is not a player where there is no result', async () => {

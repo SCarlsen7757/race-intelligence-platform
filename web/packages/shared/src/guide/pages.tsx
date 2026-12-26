@@ -51,9 +51,7 @@ function chartPage(screen: Screen, chart: Explained, group: string): GuidePage {
         : [
             {
               heading: 'What is in it',
-              ...(screen === 'live' && {
-                text: `In Edit, choose which of these to show${canMove ? ', and in which order' : ''}.`,
-              }),
+              text: `In Edit, choose which of these to show${canMove ? ', and in which order' : ''}.`,
               terms: parts.map(({ name, about, always }) => ({
                 name,
                 about: always === true ? `${about} Always there.` : about,
@@ -166,6 +164,12 @@ function makePages(sim: SimDefinition): readonly GuidePage[] {
               name: 'Laps and Corners',
               page: 'compare',
               about: 'Compare the laps of a driver who sent telemetry.',
+            },
+            {
+              name: 'Your own tabs',
+              page: 'layout',
+              about:
+                'Race, Pace and Car can be changed, and you can make new ones with charts from all of them. They are the same for every stored session, and Race is only there when it was one.',
             },
             {
               name: 'The other cars were not saved',
@@ -453,6 +457,11 @@ const LAYOUT: GuidePage = {
           about: 'Press +. It can be renamed, moved, copied and deleted in Edit.',
         },
         {
+          name: 'Live and stored',
+          about:
+            'A live session and a stored one have tabs of their own, because their charts are not the same. In a stored one Laps, Corners, Histograms and Scatter can only be moved in the row.',
+        },
+        {
           name: 'Two screens',
           about:
             'Which tab is on screen is in the address, so two windows can show different ones.',
@@ -476,7 +485,7 @@ const LAYOUT: GuidePage = {
       ],
     },
   ],
-  see: ['widgets', 'layout-ai', 'live', 'pit-board'],
+  see: ['widgets', 'layout-ai', 'live', 'stored', 'pit-board'],
 };
 
 const LAYOUT_AI: GuidePage = {
