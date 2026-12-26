@@ -23,7 +23,10 @@ public sealed class PortalTests(IdentityPostgresFixture fixture) : IDisposable
         (await page.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldBe("the portal");
         page.Headers.GetValues("Content-Security-Policy").Single().ShouldBe(
             "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; " +
-            "form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+            "form-action 'self'; base-uri 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types 'none'");
+        page.Headers.GetValues("X-Frame-Options").Single().ShouldBe("DENY");
+        page.Headers.GetValues("Cross-Origin-Opener-Policy").Single().ShouldBe("same-origin");
+        page.Headers.GetValues("Cross-Origin-Resource-Policy").Single().ShouldBe("same-origin");
         page.Headers.CacheControl!.NoCache.ShouldBeTrue();
 
         using var script = await browser.GetAsync("/assets/app-1a2b.js", TestContext.Current.CancellationToken);

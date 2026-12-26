@@ -1,7 +1,9 @@
+import { isPhone } from '@race-intelligence/shared/ui/textSize.ts';
+import { TryAgain } from '@race-intelligence/shared/ui/TryAgain.tsx';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { api, type Driver, type Sim } from './api';
 import { DriverPanel } from './DriverPanel';
-import { ErrorText, Field, Form } from './Form';
+import { ErrorText, Field, Form, Submit } from './Form';
 import { useAction } from './useAction';
 
 interface Roster {
@@ -26,15 +28,20 @@ export function Drivers() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(load, []);
 
+  /** How often a driver was chosen on a phone, where the panel is below the whole list. */
+  const [chosen, setChosen] = useState(0);
+  const toPanel = () => {
+    if (isPhone()) {
+      setChosen((times) => times + 1);
+    }
+  };
+
   if (roster === null) {
-    return loading.error === null ? (
-      <p>Loading…</p>
-    ) : (
+    return (
       <>
+        <title>Drivers | Race Intelligence admin</title>
         <ErrorText>{loading.error}</ErrorText>
-        <button type="button" className="button" onClick={load}>
-          Try again
-        </button>
+        {loading.error === null ? <p>Loading…</p> : <TryAgain retry={load} />}
       </>
     );
   }
@@ -43,6 +50,7 @@ export function Drivers() {
 
   return (
     <div className="drivers">
+      <title>{`${selected?.displayName ?? 'Drivers'} | Race Intelligence admin`}</title>
       <section aria-labelledby="drivers-heading">
         <h2 id="drivers-heading">Drivers</h2>
         <ul className="roster">
@@ -52,6 +60,7 @@ export function Drivers() {
                 href={`#${driver.id}`}
                 className="roster__driver"
                 aria-current={driver === selected ? 'true' : undefined}
+                onClick={toPanel}
               >
                 <span>{driver.displayName}</span>
                 <UploadState driver={driver} sims={roster.sims} />
@@ -66,14 +75,13 @@ export function Drivers() {
               const added = await api.addDriver(field('displayName'));
               form.reset();
               await refresh();
+              toPanel();
               window.location.hash = added.id;
             })
           }
         >
           <Field label="New driver" name="displayName" autoComplete="off" />
-          <button type="submit" className="button" disabled={adding.busy}>
-            Add driver
-          </button>
+          <Submit busy={adding.busy}>Add driver</Submit>
           <ErrorText>{adding.error}</ErrorText>
         </Form>
       </section>
@@ -86,7 +94,13 @@ export function Drivers() {
         </p>
       ) : (
         // Its own instance per driver, so a new key on screen never follows to the next one.
-        <DriverPanel key={selected.id} driver={selected} sims={roster.sims} onChanged={refresh} />
+        <DriverPanel
+          key={selected.id}
+          driver={selected}
+          sims={roster.sims}
+          onChanged={refresh}
+          chosen={chosen}
+        />
       )}
     </div>
   );

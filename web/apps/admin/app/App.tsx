@@ -1,15 +1,24 @@
+import { MaybeButton } from '@race-intelligence/shared/ui/MaybeButton.tsx';
 import { SkipButton } from '@race-intelligence/shared/ui/SkipButton.tsx';
+import { TryAgain } from '@race-intelligence/shared/ui/TryAgain.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { api, type Account } from './api';
 import { Drivers } from './Drivers';
 import { ErrorText } from './Form';
 import { SetUp, SignIn } from './SignIn';
 import { SignedOutContext, useAction } from './useAction';
+import { useArrival } from './useArrival';
 
 const NOBODY: Account = { userName: null, needsSetup: false };
 
 export function App() {
   const [account, setAccount] = useState<Account | null>(null);
+  /** Whether this is the second page, after signing in or out. */
+  const [isNext, setIsNext] = useState(false);
+  const go = (next: Account) => {
+    setIsNext(true);
+    setAccount(next);
+  };
   const loading = useAction();
   const signingOut = useAction();
   const main = useRef<HTMLElement>(null);
@@ -21,48 +30,39 @@ export function App() {
 
   if (account === null) {
     return (
-      <main className="gate">
+      <main className="gate" tabIndex={-1}>
         <title>Race Intelligence admin</title>
-        {loading.error === null ? (
-          <p>Loading…</p>
-        ) : (
-          <>
-            <ErrorText>{loading.error}</ErrorText>
-            <button type="button" className="button" onClick={load}>
-              Try again
-            </button>
-          </>
-        )}
+        <ErrorText>{loading.error}</ErrorText>
+        {loading.error === null ? <p>Loading…</p> : <TryAgain retry={load} />}
       </main>
     );
   }
 
   if (account.userName === null) {
-    return account.needsSetup ? <SetUp onDone={setAccount} /> : <SignIn onDone={setAccount} />;
+    const Gate = account.needsSetup ? SetUp : SignIn;
+    return <Gate onDone={go} isNext={isNext} />;
   }
 
   return (
-    <SignedOutContext value={() => setAccount(NOBODY)}>
+    <SignedOutContext value={() => go(NOBODY)}>
       <div className="page">
-        <title>Drivers | Race Intelligence admin</title>
         <SkipButton to={main} />
         <header className="page__header">
-          <h1 className="page__title">Race Intelligence admin</h1>
+          <Title isNext={isNext} />
           <div className="page__end">
             <span className="page__details">{account.userName}</span>
-            <button
-              type="button"
+            <MaybeButton
               className="button"
-              disabled={signingOut.busy}
+              isPossible={!signingOut.busy}
               onClick={() =>
                 signingOut.run(async () => {
                   await api.signOut();
-                  setAccount(NOBODY);
+                  go(NOBODY);
                 })
               }
             >
               Sign out
-            </button>
+            </MaybeButton>
           </div>
         </header>
         <main ref={main} className="page__main" tabIndex={-1}>
@@ -73,3 +73,9 @@ export function App() {
     </SignedOutContext>
   );
 }
+
+const Title = ({ isNext }: { isNext: boolean }) => (
+  <h1 ref={useArrival(isNext)} className="page__title" tabIndex={-1}>
+    Race Intelligence admin
+  </h1>
+);

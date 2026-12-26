@@ -1,8 +1,10 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 
 const SAID_MS = 4000;
 
-function selectAll(field: HTMLTextAreaElement) {
+type TextField = HTMLInputElement | HTMLTextAreaElement;
+
+function selectAll(field: TextField) {
   // Selecting alone does not bring the keyboard there in every browser.
   field.focus();
   field.select();
@@ -14,9 +16,21 @@ function selectAll(field: HTMLTextAreaElement) {
  * Browsers only allow it over HTTPS and on the computer itself, and a dashboard at home is often
  * neither. Then the text is shown and selected, to be copied by hand.
  */
-export function CopyButton({ label, text }: { label: string; text: string }) {
+export function CopyButton({
+  label,
+  text,
+  field: shown,
+  autoFocus = false,
+}: {
+  label: string;
+  text: string;
+  /** Where the text can be seen already. */
+  field?: RefObject<TextField | null>;
+  autoFocus?: boolean;
+}) {
   const [state, setState] = useState<'copied' | 'failed' | null>(null);
-  const field = useRef<HTMLTextAreaElement>(null);
+  const own = useRef<HTMLTextAreaElement>(null);
+  const field = shown ?? own;
   const name = useId();
 
   useEffect(() => {
@@ -28,7 +42,7 @@ export function CopyButton({ label, text }: { label: string; text: string }) {
     }
 
     return undefined;
-  }, [state]);
+  }, [state, field]);
 
   const copy = async () => {
     try {
@@ -45,7 +59,7 @@ export function CopyButton({ label, text }: { label: string; text: string }) {
 
   return (
     <div className="copy">
-      <button type="button" className="button" onClick={() => void copy()}>
+      <button type="button" className="button" autoFocus={autoFocus} onClick={() => void copy()}>
         {label}
       </button>
       <span id={name} role="status">
@@ -55,8 +69,8 @@ export function CopyButton({ label, text }: { label: string; text: string }) {
             ? 'The browser does not allow it here. The text is selected, so press Ctrl+C.'
             : ''}
       </span>
-      {state === 'failed' && (
-        <textarea ref={field} readOnly rows={3} aria-labelledby={name} value={text} />
+      {state === 'failed' && shown === undefined && (
+        <textarea ref={own} readOnly rows={3} aria-labelledby={name} value={text} />
       )}
     </div>
   );

@@ -125,6 +125,54 @@ describe('signing in', () => {
     expect(service.calls).toContain('POST /setup');
   });
 
+  it('says below a field what is wrong with it', async () => {
+    service.account = { userName: null, needsSetup: true };
+    render(<App />);
+
+    await screen.findByRole('heading', { name: 'Create the first admin' });
+    press('Create admin');
+
+    const code = screen.getByLabelText('Setup code');
+    expect(document.activeElement).toBe(code);
+    expect(code.getAttribute('aria-invalid')).toBe('true');
+    const problem = document.getElementById(code.getAttribute('aria-describedby')!)!;
+    expect(problem.textContent).toBe('This cannot be empty');
+    expect(service.calls).not.toContain('POST /setup');
+
+    fill('Setup code', 'ABC');
+    expect(problem.textContent).toBe('');
+  });
+
+  it('shows the password that is typed', async () => {
+    service.account = { userName: null, needsSetup: false };
+    render(<App />);
+
+    await screen.findByRole('heading', { name: 'Sign in' });
+    const password = screen.getByLabelText<HTMLInputElement>('Password');
+    expect(password.type).toBe('password');
+    press('Show password');
+    expect(password.type).toBe('text');
+    press('Hide password');
+    expect(password.type).toBe('password');
+  });
+
+  it('begins at the heading of the page that comes after signing in or out', async () => {
+    service.account = { userName: null, needsSetup: false };
+    render(<App />);
+
+    await screen.findByRole('heading', { name: 'Sign in' });
+    expect(document.activeElement).toBe(document.body);
+    fill('Name', 'boss');
+    fill('Password', 'secret');
+    press('Sign in');
+    const portal = await screen.findByRole('heading', { name: 'Race Intelligence admin' });
+    expect(document.activeElement).toBe(portal);
+
+    press('Sign out');
+    const signIn = await screen.findByRole('heading', { name: 'Sign in' });
+    expect(document.activeElement).toBe(signIn);
+  });
+
   it('says why a login was refused and keeps the name', async () => {
     service.account = { userName: null, needsSetup: false };
     service.refuse = { path: '/sign-in', status: 401, detail: 'The name or password is wrong.' };
@@ -184,6 +232,16 @@ describe('drivers', () => {
     await screen.findByRole('heading', { name: 'Dana' });
   });
 
+  it('goes back to the button after renaming', async () => {
+    service.drivers = [driver({})];
+    await open('a');
+
+    press('Rename');
+    expect(document.activeElement).toBe(screen.getByLabelText('Name'));
+    press('Cancel');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rename' }));
+  });
+
   it('turns uploading on', async () => {
     service.drivers = [driver({})];
     const panel = await open('a');
@@ -206,10 +264,10 @@ describe('collector keys', () => {
 
     fill('Computer', 'Laptop');
     press('Create key');
-    expect((await screen.findByLabelText<HTMLInputElement>('Key for Laptop')).value).toBe(
-      'rik_shown-once',
-    );
-    expect(document.title).toBe('Drivers | Race Intelligence admin');
+    const key = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Key for Laptop' });
+    expect(key.value).toBe('rik_shown-once');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Copy key' }));
+    expect(document.title).toBe('Alex | Race Intelligence admin');
     await expectAccessible();
 
     window.location.hash = 'b';
@@ -225,11 +283,29 @@ describe('collector keys', () => {
 
     press('Revoke Gaming PC');
     press('Keep key');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Revoke Gaming PC' }));
     press('Revoke Gaming PC');
     expect(service.calls.some((call) => call.startsWith('DELETE'))).toBe(false);
 
     press('Revoke key');
-    await screen.findByText(/^Revoked /);
+    const revoked = await screen.findByText(/^Revoked /);
+    expect(document.activeElement).toBe(revoked.closest('li'));
     expect(service.calls).toContain('DELETE /people/a/keys/k1');
+  });
+
+  it('selects a new key when the browser does not let it be copied', async () => {
+    service.drivers = [driver({})];
+    await open('a');
+    fill('Computer', 'Laptop');
+    press('Create key');
+
+    // There is no clipboard here, as on a page without HTTPS.
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy key' }));
+
+    await screen.findByText(/The text is selected/);
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Key for Laptop' }));
+
+    press('Hide key');
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Collector keys' }));
   });
 });
