@@ -33,7 +33,6 @@ public static class IdentityFeatures
         anyone.MapSignOut();
 
         var admins = portal.MapGroup("").RequireAuthorization();
-        admins.MapListSims();
         admins.MapListPeople();
         admins.MapGetPerson();
         admins.MapCreatePerson();
@@ -43,6 +42,9 @@ public static class IdentityFeatures
         admins.MapSetUploadPermission();
         admins.MapIssueKey();
         admins.MapRevokeKey();
+
+        // For the landing page too, which is open to all.
+        app.MapGroup("").AllowAnonymous().MapListSims();
 
         var services = app.MapGroup("/service/v1").AllowAnonymous().AddEndpointFilter<ServiceKeyFilter>();
         services.MapResolveKey();

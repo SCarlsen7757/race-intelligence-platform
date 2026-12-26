@@ -1,6 +1,6 @@
 # Design
 
-How the dashboards and the admin portal look, and why. The palette is in
+How the dashboards, the admin portal and the landing page look, and why. The palette is in
 [`tokens.css`](../web/packages/shared/src/ui/tokens.css), and `tokens.test.ts` holds it to the rules
 below.
 

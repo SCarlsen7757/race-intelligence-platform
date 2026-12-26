@@ -25,6 +25,7 @@ updates:
 
   - package-ecosystem: docker
     directories:
+      - "/deploy/gateway"
       - "/web/apps/raceroom"
       - "/src/RaceIntelligence.Identity.Api"
       - "/src/RaceIntelligence.Ingest.RaceRoom"

@@ -1,7 +1,7 @@
 # Race Intelligence web
 
 The frontends, as npm workspaces with one lockfile: `packages/shared` for what every game's dashboard
-has in common, and in `apps/` one app per game and the admin portal. RaceRoom is the only game so far.
+has in common, and in `apps/` one app per game, the admin portal and the landing page. RaceRoom is the only game so far.
 
 # The dashboard
 
@@ -59,6 +59,7 @@ apps/raceroom/app/
   laps/        the laps it records and reads, and their channels
   telemetry/   its store, its messages and the generated channel types
 apps/admin/    the admin portal, which the identity service serves
+apps/home/     the landing page with the simulators, which the gateway serves
 ```
 
 **`packages/shared` holds only what shared code itself reads**, and never names a game. ESLint refuses

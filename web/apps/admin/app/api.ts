@@ -45,10 +45,13 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+const call = <T>(method: string, path: string, body?: unknown): Promise<T> =>
+  ask<T>(method, `${import.meta.env.BASE_URL}api/v1${path}`, body);
+
+async function ask<T>(method: string, address: string, body?: unknown): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${import.meta.env.BASE_URL}api/v1${path}`, {
+    response = await fetch(address, {
       method,
       ...(body === undefined
         ? {}
@@ -87,7 +90,8 @@ export const api = {
     call<Account>('POST', '/sign-in', { userName, password }),
   signOut: () => call<void>('POST', '/sign-out'),
 
-  sims: () => call<Sim[]>('GET', '/sims'),
+  /** Not only the portal's, because the landing page has them too. */
+  sims: () => ask<Sim[]>('GET', '/sims'),
   drivers: () => call<Driver[]>('GET', '/people'),
   addDriver: (displayName: string) => call<Driver>('POST', '/people', { displayName }),
   rename: (id: string, displayName: string) => call<void>('PATCH', driver(id), { displayName }),

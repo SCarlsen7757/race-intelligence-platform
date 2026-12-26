@@ -13,6 +13,7 @@ WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 COPY web/packages/shared/package.json packages/shared/
 COPY web/apps/admin/package.json apps/admin/
+COPY web/apps/home/package.json apps/home/
 COPY web/apps/raceroom/package.json apps/raceroom/
 
 FROM manifests AS build

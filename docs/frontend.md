@@ -1,6 +1,6 @@
 # How pages are built
 
-Space, lines, fills, text and states, for both frontends: the dashboard and the admin portal. Read the
+Space, lines, fills, text and states, for every frontend: the dashboard, the admin portal and the landing page. Read the
 part you are about to change. If you want to do it differently, change this page in the same pull request.
 
 What the pages should be like, what the colours mean and how charts are drawn is in
