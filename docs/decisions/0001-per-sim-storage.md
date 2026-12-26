@@ -56,7 +56,7 @@ been accepted; it was not overlooked.
 | Read/query API | ✅ | |
 | Analysis plugins | ✅ (mirroring the collector's plugin model) | |
 | Reference tables (`drivers`, `tracks`, `cars`) | ✅ duplicated | |
-| `RaceIntelligence.Core` (sessions, laps, capabilities, analysis) | | ✅ |
+| `RaceIntelligence.Core` (sessions, laps, timing, storage interfaces) | | ✅ |
 | The telemetry sample (`RaceRoom.Telemetry`) | ✅ — since #109 | |
 | `Ingest.Contracts` (the collector→ingest wire) | ✅ — since #109 | |
 | `Live.Contracts` (the publisher and viewer wires) | ✅ — since #109 | |
@@ -176,7 +176,7 @@ One loop over one list makes the mismatch unexpressible.
 `sessions.weather` and `sessions.setup` are gone. Both were `NULL` on every row ever written and
 always would have been: RaceRoom has no dynamic weather and exports none, and there is no readable
 setup export in any form a connector could persist. They were not channels waiting to be captured —
-they were capabilities the simulator does not offer, and a column that can only ever be null
+they were things the simulator does not offer, and a column that can only ever be null
 documents a feature that does not exist.
 
 ## Migration path

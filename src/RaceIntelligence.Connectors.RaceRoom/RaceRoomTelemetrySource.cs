@@ -478,7 +478,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
             _run.SectorTimeConvention = R3ESectorTimeConvention.Cumulative;
         }
 
-        var sessionInfo = R3ETelemetryMapper.ToSessionInfo(in raw, _run.RecordingId, ownId, gameVersion, RaceRoomGame.Capabilities, now);
+        var sessionInfo = R3ETelemetryMapper.ToSessionInfo(in raw, _run.RecordingId, ownId, gameVersion, now);
         events.Add(new SessionStarted { OccurredAtUtc = now, Session = sessionInfo });
 
         EmitSample(events, now, in raw);

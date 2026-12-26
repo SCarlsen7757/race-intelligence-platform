@@ -52,8 +52,8 @@ Each game has its own column of services. What they share never looks inside a g
 rule for what goes where, and why, is in
 [ADR 0004](decisions/0004-shared-code-and-per-game-services.md).
 
-Analysis, strategy, machine learning and the AI engineer build on the stored data. Only the first has
-been started.
+Analysis, strategy, machine learning and the AI engineer will build on the stored data. None has been
+started. What depends on tyres, fuel or another channel belongs to one game, like the channel itself.
 
 ### The live path
 
@@ -179,20 +179,6 @@ from it. See [ADR 0001](decisions/0001-per-sim-storage.md).
 What a simulator says about a session or a lap beyond the common fields travels as a `Details` JSON
 document. Shared code passes it along unread, and the simulator's own storage decides which values
 get a column.
-
----
-
-## Capability System
-
-Each connector says what its simulator can report, such as tyre wear, brake temperatures or damage. That is
-stored with every recording (`SimCapabilities`).
-
-It is meant for analysis: an algorithm names what it needs (`RequiredCapabilities`), and never asks which
-simulator it was. That way it works for a new simulator without a change. Nothing checks it yet, because the
-only algorithm there is needs nothing but lap times.
-
-The live view doesn't have it. Each simulator has its own dashboard, which knows its own panels
-([0004](decisions/0004-shared-code-and-per-game-services.md)).
 
 ---
 
@@ -448,7 +434,7 @@ The ingest and read endpoints reach storage through the interfaces in `Core.Stor
 `IRecordingWriter` and `ILapWriter`. They take and return plain records, so no such endpoint sees an
 EF entity or context, and each host registers the implementations. `IRecordingWriter` stores a recording
 and its session, driver, car and track in one transaction. RaceRoom's `ILapWriter` upserts collector fields
-in one statement and preserves any quality score the analysis engine assigned.
+in one statement.
 
 Telemetry goes through `ITelemetryWriter<TSample>` and `ITelemetryReader`. Shared code knows only a
 sample's session, sequence number and timestamp. Every channel belongs to its simulator, and so does
@@ -718,7 +704,7 @@ work can start before multi-simulator support is finished, and probably will.
   columns *(built)*
 - RaceRoom-specific channels not yet on the live wire: pit menu state
 
-### In progress — analysis
+### Planned — analysis
 
 - Lap-time trend over a stint
 - Fuel model

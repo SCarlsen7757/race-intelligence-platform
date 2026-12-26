@@ -1,5 +1,4 @@
 using System.Text.Json;
-using RaceIntelligence.Core.Capabilities;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Ingest.Api.Tests.Support;
 using RaceIntelligence.Ingest.Contracts;
@@ -12,11 +11,10 @@ namespace RaceIntelligence.Ingest.Api.Tests.Mapping;
 public sealed class RecordingContractMapperTests
 {
     [Fact]
-    public void ToSessionInfo_maps_every_field_including_raw_capability_and_session_type_ints()
+    public void ToSessionInfo_maps_every_field_including_the_raw_session_type()
     {
         var request = DtoFactory.RecordingCreateRequest() with
         {
-            Capabilities = (ulong)(SimCapabilities.TyreWear | SimCapabilities.TyrePressure),
             SessionType = (int)SessionType.Qualifying,
         };
 
@@ -25,7 +23,6 @@ public sealed class RecordingContractMapperTests
         info.RecordingId.ShouldBe(request.RecordingId);
         info.GameVersion.Game.Key.ShouldBe(request.GameVersion.GameKey);
         info.GameVersion.ConnectorVersion.ShouldBe(request.GameVersion.ConnectorVersion);
-        info.Capabilities.ShouldBe(SimCapabilities.TyreWear | SimCapabilities.TyrePressure);
         info.SessionType.ShouldBe(SessionType.Qualifying);
         info.TrackName.ShouldBe(request.TrackName);
         info.LayoutName.ShouldBe(request.LayoutName);
@@ -52,7 +49,7 @@ public sealed class RecordingContractMapperTests
             .SimDriverId.ShouldBe("sim-driver-4711");
 
     [Fact]
-    public void ToLapInfo_never_accepts_a_quality_score_from_the_wire()
+    public void ToLapInfo_maps_every_field()
     {
         var request = new LapCompletedRequest(SchemaVersion.Current, LapNumber: 3, LapTime: TimeSpan.FromMinutes(1.5), IsValid: true, Details: null);
         var recordingId = Guid.CreateVersion7();
@@ -63,7 +60,6 @@ public sealed class RecordingContractMapperTests
         lap.LapNumber.ShouldBe(3);
         lap.LapTime.ShouldBe(TimeSpan.FromMinutes(1.5));
         lap.IsValid.ShouldBeTrue();
-        lap.QualityScore.ShouldBeNull("the collector performs no analysis; quality score is computed later");
     }
 
     [Fact]

@@ -1,12 +1,11 @@
 using System.Text.Json;
-using RaceIntelligence.Core.Capabilities;
 using RaceIntelligence.Core.Sessions;
 
 namespace RaceIntelligence.Persistence.Core.Entities;
 
 /// <summary>
 /// What one driver's collector recorded of a <see cref="Entities.Session"/>: who drove, the car, and the
-/// simulator build and capabilities that were in effect for every <see cref="Lap"/> and sample of it.
+/// simulator build that were in effect for every <see cref="Lap"/> and sample of it.
 /// </summary>
 /// <remarks>
 /// The persisted form of what is the collector's own in <see cref="RaceIntelligence.Core.Sessions.SessionInfo"/>.
@@ -69,13 +68,6 @@ public sealed class Recording
 
     /// <summary>The sim's own internal identifier for the car's manufacturer, if known. See <see cref="SimCarId"/>.</summary>
     public string? SimManufacturerId { get; set; }
-
-    /// <summary>
-    /// The capabilities available from this recording's source, stored as the raw <see cref="ulong"/>
-    /// flags bit pattern reinterpreted into a <c>bigint</c> column. See
-    /// <c>Converters/SimCapabilitiesConverter.cs</c>.
-    /// </summary>
-    public SimCapabilities Capabilities { get; set; }
 
     /// <summary>
     /// The schema/shape version of the canonical telemetry model this recording's samples conform

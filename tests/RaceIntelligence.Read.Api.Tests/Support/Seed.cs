@@ -31,7 +31,6 @@ internal sealed class Seed(ReadAppFixture fixture)
             RecordingId: id,
             // Unique per session so tests never contend on one game_versions row.
             GameVersion: new GameVersionDto(GameKey, "RaceRoom Racing Experience", "1.2.3", 1, 0, $"test-{Guid.NewGuid():N}"),
-            Capabilities: 0,
             TrackName: "Suzuka",
             LayoutName: "Grand Prix",
             LayoutLengthMeters: 5807f,

@@ -88,7 +88,6 @@ public class R3ETelemetryMapperLapInfoTests
         var lap = MapLap(b => b.WithPreviousLap(90f, prevLapValid: 1));
 
         // The collector performs no analysis.
-        lap.QualityScore.ShouldBeNull();
     }
 
     [Fact]

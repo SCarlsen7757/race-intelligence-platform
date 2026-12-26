@@ -24,7 +24,6 @@ internal static class CollectorRequestMapper
         SchemaVersion.Current,
         session.RecordingId,
         GameVersionContractMapper.ToDto(session.GameVersion),
-        (ulong)session.Capabilities,
         session.TrackName,
         session.LayoutName,
         session.LayoutLengthMeters,

@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
-using RaceIntelligence.Core.Capabilities;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Persistence.Core.Repositories;
@@ -110,7 +109,6 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
             {
                 RecordingId = started.Id,
                 GameVersion = SampleFactory.UniqueGameVersion(),
-                Capabilities = SimCapabilities.None,
                 TrackName = track,
                 LayoutName = "Grand Prix",
                 LayoutLengthMeters = view.Driver == "Anna" ? null : 5807,

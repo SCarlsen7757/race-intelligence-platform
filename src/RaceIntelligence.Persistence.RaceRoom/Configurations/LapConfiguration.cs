@@ -24,7 +24,6 @@ public sealed class LapConfiguration : IEntityTypeConfiguration<Lap>
         builder.Property(l => l.LapTime).HasColumnName("lap_time").HasColumnType("interval");
         builder.PrimitiveCollection(l => l.SectorTimesMs).HasColumnName("sector_times_ms");
         builder.Property<float?>(FuelUsed).HasColumnName("fuel_used");
-        builder.Property(l => l.QualityScore).HasColumnName("quality_score");
         builder.Property(l => l.IsValid).HasColumnName("is_valid");
         builder.Property(l => l.Position).HasColumnName("position");
         builder.Property(l => l.CrossedAt).HasColumnName("crossed_at");

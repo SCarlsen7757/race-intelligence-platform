@@ -16,13 +16,6 @@ public sealed record LapInfo
     /// <summary>Total lap time, if the lap was completed.</summary>
     public TimeSpan? LapTime { get; init; }
 
-    /// <summary>
-    /// A 0..1 score describing how representative this lap is for modelling purposes (e.g. clean
-    /// vs. traffic/off-track/damage affected). Computed later by the Analysis Engine — the
-    /// collector must always leave this <see langword="null"/> since it performs no analysis.
-    /// </summary>
-    public float? QualityScore { get; init; }
-
     /// <summary>Whether the simulator considered this a valid lap (e.g. not cut, not aborted).</summary>
     public bool IsValid { get; init; }
 

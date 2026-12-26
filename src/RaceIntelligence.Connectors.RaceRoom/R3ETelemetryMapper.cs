@@ -1,6 +1,5 @@
 using System.Text;
 using RaceIntelligence.Connectors.RaceRoom.Interop;
-using RaceIntelligence.Core.Capabilities;
 using RaceIntelligence.Core.Games;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.RaceRoom.Telemetry;
@@ -468,13 +467,12 @@ internal static class R3ETelemetryMapper
 
     /// <summary>Builds the canonical session record for a session that just started.</summary>
     /// <param name="simDriverId">Who is driving. See <see cref="R3EDriverRoster.OwnIdOf"/>.</param>
-    public static SessionInfo ToSessionInfo(in R3ESharedRaw raw, Guid recordingId, string simDriverId, GameVersionIdentity gameVersion, SimCapabilities capabilities, DateTimeOffset startedAtUtc)
+    public static SessionInfo ToSessionInfo(in R3ESharedRaw raw, Guid recordingId, string simDriverId, GameVersionIdentity gameVersion, DateTimeOffset startedAtUtc)
     {
         return new SessionInfo
         {
             RecordingId = recordingId,
             GameVersion = gameVersion,
-            Capabilities = capabilities,
             TrackName = DecodeUtf8Name(raw.TrackName),
             LayoutName = DecodeUtf8Name(raw.LayoutName),
             LayoutLengthMeters = raw.LayoutLength > 0f ? raw.LayoutLength : null,

@@ -60,7 +60,6 @@ public static class RecordingMapper
             SimCarId = info.SimCarId,
             SimCarClassId = info.SimCarClassId,
             SimManufacturerId = info.SimManufacturerId,
-            Capabilities = info.Capabilities,
             SchemaVersion = schemaVersion,
             Details = info.Details,
             StartedAt = info.StartedAtUtc,

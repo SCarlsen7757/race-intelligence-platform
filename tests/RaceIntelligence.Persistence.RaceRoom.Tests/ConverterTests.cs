@@ -1,5 +1,4 @@
 using System.Text.Json;
-using RaceIntelligence.Core.Capabilities;
 using RaceIntelligence.Persistence.Core.Converters;
 using Shouldly;
 
@@ -10,10 +9,8 @@ namespace RaceIntelligence.Persistence.RaceRoom.Tests;
 /// </summary>
 /// <remarks>
 /// These need no database, so unlike the Testcontainers-backed suites they run everywhere —
-/// including CI without a container runtime. The behaviours they pin (structural jsonb comparison
-/// and lossless capability round-tripping) are the ones whose failure modes are silent rather than
-/// loud: a broken comparer produces spurious UPDATEs, and a lossy capability conversion silently
-/// disables analysis algorithms.
+/// including CI without a container runtime. A broken comparer fails silently: it produces an UPDATE
+/// for a row that did not change.
 /// </remarks>
 public class ConverterTests
 {
@@ -53,42 +50,5 @@ public class ConverterTests
         JsonElementConverter.Comparer
             .Equals(Json("""{"a":1}"""), Json("""{"a":2}"""))
             .ShouldBeFalse();
-    }
-
-    [Theory]
-    [InlineData(SimCapabilities.None)]
-    [InlineData(SimCapabilities.TyreWear)]
-    [InlineData(SimCapabilities.TyreWear | SimCapabilities.FuelFlow | SimCapabilities.Damage)]
-    public void SimCapabilities_round_trip_through_bigint(SimCapabilities capabilities)
-    {
-        var stored = (long)SimCapabilitiesConverter.Converter.ConvertToProvider(capabilities)!;
-        var restored = (SimCapabilities)SimCapabilitiesConverter.Converter.ConvertFromProvider(stored)!;
-
-        restored.ShouldBe(capabilities);
-    }
-
-    [Fact]
-    public void SimCapabilities_preserves_the_top_bit()
-    {
-        // Bit 63 would overflow a checked conversion to long. The unchecked reinterpretation must
-        // keep it, otherwise the highest-numbered capability silently vanishes on save/load.
-        var topBit = (SimCapabilities)(1UL << 63);
-
-        var stored = (long)SimCapabilitiesConverter.Converter.ConvertToProvider(topBit)!;
-        var restored = (SimCapabilities)SimCapabilitiesConverter.Converter.ConvertFromProvider(stored)!;
-
-        stored.ShouldBeLessThan(0L, "the top bit is expected to read as negative in a signed column");
-        restored.ShouldBe(topBit);
-    }
-
-    [Fact]
-    public void SimCapabilities_preserves_every_declared_flag_together()
-    {
-        var all = Enum.GetValues<SimCapabilities>().Aggregate(SimCapabilities.None, (acc, f) => acc | f);
-
-        var stored = (long)SimCapabilitiesConverter.Converter.ConvertToProvider(all)!;
-        var restored = (SimCapabilities)SimCapabilitiesConverter.Converter.ConvertFromProvider(stored)!;
-
-        restored.ShouldBe(all);
     }
 }

@@ -1,7 +1,0 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
-
-  <ItemGroup>
-    <ProjectReference Include="..\RaceIntelligence.Core\RaceIntelligence.Core.csproj" />
-  </ItemGroup>
-
-</Project>

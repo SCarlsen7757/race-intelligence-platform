@@ -472,10 +472,6 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("position");
 
-                b.Property<float?>("QualityScore")
-                    .HasColumnType("real")
-                    .HasColumnName("quality_score");
-
                 b.Property<Guid?>("RecordingId")
                     .HasColumnType("uuid")
                     .HasColumnName("recording_id");
@@ -520,10 +516,6 @@ partial class RaceRoomDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
                     .HasColumnName("id");
-
-                b.Property<long>("Capabilities")
-                    .HasColumnType("bigint")
-                    .HasColumnName("capabilities");
 
                 b.Property<Guid?>("CarId")
                     .HasColumnType("uuid")

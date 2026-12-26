@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using RaceIntelligence.Core.Capabilities;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
@@ -232,7 +231,6 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
     {
         RecordingId = Guid.CreateVersion7(),
         GameVersion = SampleFactory.UniqueGameVersion(),
-        Capabilities = SimCapabilities.TyreWear,
         TrackName = SampleFactory.Unique("track"),
         LayoutName = "Grand Prix",
         LayoutLengthMeters = 3934.5f,

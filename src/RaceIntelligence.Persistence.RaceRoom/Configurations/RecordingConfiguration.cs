@@ -27,12 +27,6 @@ public sealed class RecordingConfiguration : IEntityTypeConfiguration<Recording>
         builder.Property(r => r.SimCarClassId).HasColumnName("sim_car_class_id");
         builder.Property(r => r.SimManufacturerId).HasColumnName("sim_manufacturer_id");
 
-        builder.Property(r => r.Capabilities)
-            .HasColumnName("capabilities")
-            .HasConversion(SimCapabilitiesConverter.Converter)
-            .HasColumnType("bigint")
-            .IsRequired();
-
         builder.Property(r => r.SchemaVersion).HasColumnName("schema_version").IsRequired();
 
         builder.Property(r => r.Details)

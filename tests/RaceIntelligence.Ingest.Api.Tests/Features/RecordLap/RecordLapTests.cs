@@ -29,12 +29,10 @@ public sealed class RecordLapTests(AspireAppFixture fixture)
         await using var db = await fixture.OpenDatabaseAsync();
         var key = ("id", (object?)session.RecordingId);
         (await IngestTestRequests.CountAsync(db, "SELECT count(*) FROM laps WHERE recording_id = @id", key)).ShouldBe(1);
-        await IngestTestRequests.ScalarAsync(db, "UPDATE laps SET quality_score = 0.75 WHERE recording_id = @id RETURNING quality_score", key);
         using var updated = await fixture.PostAsync(path, lap with { Details = RaceRoomDetails.ToJson(new RaceRoomLapDetails(2f)), IsValid = false });
         updated.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await IngestTestRequests.CountAsync(db, """
-            SELECT count(*) FROM laps WHERE recording_id = @id AND quality_score = 0.75
-            AND fuel_used = 2 AND NOT is_valid
+            SELECT count(*) FROM laps WHERE recording_id = @id AND fuel_used = 2 AND NOT is_valid
             """, key)).ShouldBe(1);
     }
 

@@ -1,12 +1,8 @@
 <Solution>
   <Folder Name="/Future/">
-    <Project Path="src/RaceIntelligence.AI.RaceEngineer/RaceIntelligence.AI.RaceEngineer.csproj" />
-    <Project Path="src/RaceIntelligence.ML/RaceIntelligence.ML.csproj" />
   </Folder>
   <Folder Name="/Core/">
-    <Project Path="src/RaceIntelligence.Analysis/RaceIntelligence.Analysis.csproj" />
     <Project Path="src/RaceIntelligence.Core/RaceIntelligence.Core.csproj" />
-    <Project Path="src/RaceIntelligence.Strategy/RaceIntelligence.Strategy.csproj" />
   </Folder>
   <Folder Name="/Hosts/">
     <Project Path="src/RaceIntelligence.AppHost/RaceIntelligence.AppHost.csproj" />
@@ -39,7 +35,6 @@
     <Project Path="src/RaceIntelligence.ServiceDefaults/RaceIntelligence.ServiceDefaults.csproj" />
   </Folder>
   <Folder Name="/Tests/">
-    <Project Path="tests/RaceIntelligence.Analysis.Tests/RaceIntelligence.Analysis.Tests.csproj" />
     <Project Path="tests/RaceIntelligence.Architecture.Tests/RaceIntelligence.Architecture.Tests.csproj" />
     <Project Path="tests/RaceIntelligence.Collector.Plugins.Ingest.Tests/RaceIntelligence.Collector.Plugins.Ingest.Tests.csproj" />
     <Project Path="tests/RaceIntelligence.Collector.Plugins.Live.Tests/RaceIntelligence.Collector.Plugins.Live.Tests.csproj" />

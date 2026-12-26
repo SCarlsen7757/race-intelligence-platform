@@ -1,5 +1,4 @@
 using System.Text.Json;
-using RaceIntelligence.Core.Capabilities;
 using RaceIntelligence.Core.Games;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
@@ -77,7 +76,6 @@ internal static class SampleFactory
             SessionId = sessionId.Value,
             EntryNumber = entry,
             GameVersionId = version.Id,
-            Capabilities = SimCapabilities.TyreWear | SimCapabilities.TyrePressure,
             SchemaVersion = 1,
             StartedAt = DateTimeOffset.UtcNow,
         };
