@@ -112,7 +112,7 @@ function Damage({ driverKey }: { driverKey: string }) {
     const percent = Math.round((toCondition(sample?.[key]) ?? 1) * 100);
     return (
       percent < 100 && (
-        <li key={key}>
+        <li key={key} aria-atomic="true">
           {label} {percent} %
         </li>
       )
@@ -124,7 +124,7 @@ function Incidents({ driverKey }: { driverKey: string }) {
   const sample = useSample(driverKey) ?? null;
   return (
     nearIncidentLimit(sample) && (
-      <li>
+      <li aria-atomic="true">
         Incidents {sample!.incidentPoints} of {sample!.maxIncidentPoints}
       </li>
     )

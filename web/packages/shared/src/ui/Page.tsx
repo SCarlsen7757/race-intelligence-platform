@@ -65,7 +65,6 @@ export function Page({
   return (
     <div className={fill === true ? 'page page--fill' : 'page'}>
       <title>{`${tab} | Race Intelligence`}</title>
-      <SkipButton to={main} />
       <header>
         <div className="page__header">
           {back && (
@@ -76,6 +75,7 @@ export function Page({
           <h1 ref={heading} className="page__title" tabIndex={-1}>
             {title}
           </h1>
+          <SkipButton to={main} />
           {details !== undefined && <p className="page__details">{details}</p>}
           <div className="page__end">
             {live === true && <Connection stopped={stopped} />}
@@ -107,7 +107,8 @@ let hasMoved = false;
 
 /**
  * The link that led here is gone, and the focus with it. Without this, the keyboard would begin at the top of
- * the document again, and nobody would hear that there is another page.
+ * the document again, and nobody would hear that there is another page. An address that is corrected to the
+ * one that the session has now counts as another page too.
  */
 function useFocusOnArrival() {
   const heading = useRef<HTMLHeadingElement>(null);
