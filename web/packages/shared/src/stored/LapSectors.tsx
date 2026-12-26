@@ -20,6 +20,7 @@ export function LapSectors() {
 
   return (
     <table className="lap-sectors fits">
+      <caption className="visually-hidden">Laps and sectors</caption>
       <thead>
         <tr>
           <th scope="col">Lap</th>
@@ -28,7 +29,9 @@ export function LapSectors() {
             <th key={i} scope="col">{`S${i + 1}`}</th>
           ))}
           {timing && <th scope="col">Pos</th>}
-          <th scope="col" className="lap-sectors__note" />
+          <th scope="col" className="lap-sectors__note">
+            <span className="visually-hidden">Notes</span>
+          </th>
         </tr>
       </thead>
       <tbody>

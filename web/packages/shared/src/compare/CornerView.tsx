@@ -36,13 +36,10 @@ export function CornerView({
   }
 
   return (
-    <div className="compare__state" role="status">
-      <p>
-        {settled
-          ? 'No valid lap to compare with'
-          : own.failed
-            ? 'The laps could not be loaded.'
-            : 'Loading laps…'}
+    <div className="compare__state">
+      {!settled && !own.failed && <p>Loading laps…</p>}
+      <p role="status">
+        {settled ? 'No valid lap to compare with' : own.failed && 'The laps could not be loaded.'}
       </p>
       {!settled && own.failed && (
         <button type="button" className="button" onClick={own.retry}>
@@ -96,7 +93,8 @@ function CornerTable({
 
   return (
     <div className="corners">
-      <table ref={table} aria-label="Corners" onKeyDown={move}>
+      <table ref={table} onKeyDown={move}>
+        <caption className="visually-hidden">Corners</caption>
         <thead>
           <tr>
             <th scope="col">Corner</th>

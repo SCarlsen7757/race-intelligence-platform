@@ -81,6 +81,7 @@ export function SectorTable({
       className="best-sectors fits"
       style={{ '--chosen-wide': 1.1 * widthOf(SECTOR_PARTS, show) } as CSSProperties}
     >
+      <caption className="visually-hidden">Best sectors, the fastest first</caption>
       <thead>
         <tr>
           {show.map((id) => (
@@ -105,7 +106,10 @@ export function SectorTable({
                   return (
                     <th key={id} scope="row" className="best-sectors__driver">
                       <div className="timing__name">
-                        <span>{name}</span> {isComputer && <ComputerMark />}
+                        <button type="button" aria-pressed={key === selected}>
+                          {name}
+                        </button>
+                        {isComputer && <ComputerMark />}
                       </div>
                     </th>
                   );

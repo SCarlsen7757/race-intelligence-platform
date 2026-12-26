@@ -111,7 +111,7 @@ export function WheelTrends({ chart }: { chart: WheelChart }) {
       </h2>
       <div className="wheels">
         {wheels.map((wheel, i) => (
-          <section key={WHEELS[i]} aria-label={WHEELS[i]}>
+          <div key={WHEELS[i]} role="group" aria-label={WHEELS[i]}>
             <p>
               <span>{WHEELS[i]}</span>
               {wheel === null ? (
@@ -125,7 +125,7 @@ export function WheelTrends({ chart }: { chart: WheelChart }) {
               )}
             </p>
             {wheel !== null && <TrendCanvas drawing={wheel.drawing} onLap={onLap} />}
-          </section>
+          </div>
         ))}
       </div>
     </div>

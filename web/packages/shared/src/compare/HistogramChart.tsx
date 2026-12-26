@@ -125,7 +125,7 @@ export function Histogram({ distribution }: { distribution: Distribution }) {
       </h2>
       <div className="histogram__rows" data-many={rows.length > 1}>
         {found.rows.map(({ row, missing, lap, reference, drawing }, i) => (
-          <section key={row.key} aria-label={rows.length > 1 ? row.name : undefined}>
+          <div key={row.key} {...(rows.length > 1 && { role: 'group', 'aria-label': row.name })}>
             <p>
               {rows.length > 1 && <span>{row.name.split(' ').at(-1)}</span>}
               {missing === null ? <b>{lap.join('\u2002')}</b> : <small>{missing}</small>}
@@ -149,7 +149,7 @@ export function Histogram({ distribution }: { distribution: Distribution }) {
                 />
               )}
             </div>
-          </section>
+          </div>
         ))}
       </div>
     </div>

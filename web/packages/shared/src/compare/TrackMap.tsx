@@ -63,8 +63,8 @@ export function TrackMap(props: TrackMapProps) {
 
   if (circuit.missing || circuit.failed) {
     return (
-      <div className="track-map" role="status">
-        <p className="pane__missing">
+      <div className="track-map">
+        <p role="status" className="pane__missing">
           <b>Track map</b> {circuit.failed ? 'Could not be loaded' : 'Not recorded'}
         </p>
         {circuit.failed && (
@@ -82,6 +82,8 @@ export function TrackMap(props: TrackMapProps) {
 
   return (
     <div className="track-map">
+      {/* The one that says what is wrong above, already there when it does. */}
+      <p role="status" />
       <div className="track-map__head">
         <h2>Track map</h2>
         {rows !== null && props.lap !== null && <Legend colour={rows} lap={props.lap} />}

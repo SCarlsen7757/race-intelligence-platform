@@ -1,3 +1,4 @@
+import { expectAccessible } from '@race-intelligence/shared/testing/accessible.ts';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { drive, durationOf, type DrivenLap } from '@race-intelligence/shared/testing/drive.ts';
@@ -184,7 +185,7 @@ describe('the histograms of a stored session', () => {
     const requests = serve({ [HERE]: { ...SESSION, channels } });
     await renderApp(`/sessions/${HERE}?tab=histograms&lap=1&ref=2`);
 
-    const dampers = (await chart('Damper speed')).getByRole('region', { name: 'Damper FL' });
+    const dampers = (await chart('Damper speed')).getByRole('group', { name: 'Damper FL' });
     const [lap, reference] = [dampers.querySelector('b')!, dampers.querySelector('small')!];
     for (const text of [lap.textContent, reference.textContent.replace('Reference ', '')]) {
       const shares = text.split('\u2002').map(Number);
@@ -193,6 +194,7 @@ describe('the histograms of a stored session', () => {
     }
     expect((await chart('Engine speed')).getByText('6000', { selector: 'b' })).toBeDefined();
     expect((await chart('Ride height')).getByText('Not recorded')).toBeDefined();
+    await expectAccessible();
 
     // Only what is on screen, for both laps.
     const loaded = requests.filter((url) => url.includes('suspensionVelocityFl'));
@@ -336,6 +338,7 @@ describe('the scatter charts of a stored session', () => {
     expect(await chart('Downforce by speed')).toContain('Not recorded');
     // The whole lap is driven with full throttle, but nothing says what the engine gives.
     expect(await chart('Power by engine speed')).toContain('Not recorded');
+    await expectAccessible();
     const loaded = requests.filter((url) => url.includes('wheelSpeedFl'));
     expect(loaded).toHaveLength(2);
     expect(loaded[0]).not.toContain('tyreTemp');
@@ -707,6 +710,7 @@ describe('comparing the laps of a stored session', () => {
     expect(Number(seconds)).toBeCloseTo(0.3, 1);
     expect(Number(from)).toBeGreaterThan(780);
     expect(Number(to)).toBeLessThan(920);
+    await expectAccessible();
   });
 
   it('puts another lap on screen and in the address, without loading the session again', async () => {
@@ -1154,6 +1158,7 @@ describe('comparing the laps of a stored session', () => {
       ]);
       expect(screen.getByRole('button', { name: 'Lap 3, corner 2, +0.30' })).toBeDefined();
       expect(screen.getByRole('button', { name: 'Lap 2, whole lap, Best' })).toBeDefined();
+      await expectAccessible();
     });
 
     it('opens the lap there, against the one that was best', async () => {
@@ -1324,7 +1329,9 @@ describe('a stored session that cannot be shown', () => {
     serve({ [HERE]: SESSION });
     const restore = breakDown(() => true);
     await renderApp(`/sessions/${HERE}`);
-    expect(await screen.findByText('The session could not be shown.')).toBeDefined();
+    expect(
+      await screen.findByRole('heading', { name: 'The session could not be shown' }),
+    ).toBeDefined();
     expect(screen.getByRole('link', { name: 'Sessions' })).toBeDefined();
 
     restore();

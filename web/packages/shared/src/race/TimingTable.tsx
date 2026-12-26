@@ -290,6 +290,7 @@ export function TimingTable({ show }: ChartProps) {
       data-race={isRace}
       style={{ '--chosen-wide': widthOf(columns, show) } as CSSProperties}
     >
+      <caption className="visually-hidden">Timing</caption>
       <thead>
         <tr>
           {columns.map(({ id, head }) => (

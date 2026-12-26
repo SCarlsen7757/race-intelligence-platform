@@ -12,10 +12,6 @@
   list-style: none;
 }
 
-.race__warnings:empty {
-  display: none;
-}
-
 /* Several of them are smaller than one, so that they leave room for the figures. */
 .key-figures .race__warnings {
   --normal: max(11px, clamp(12px, 10cqb, 15px) * var(--fit, 1));
@@ -454,7 +450,7 @@
 
 @media (width < 760px) {
   /* The list says it by itself, and this way it fits beside the tabs. */
-  .driver-picker span {
+  .driver-picker label {
     position: absolute;
     clip-path: inset(50%);
   }

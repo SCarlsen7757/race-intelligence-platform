@@ -29,18 +29,18 @@ export function BoardWarnings({ show }: ChartProps) {
   const flags = stale ? race.flags.filter(({ flag }) => flag === 'yellow') : race.flags;
 
   return (
-    <section className="board board--warnings" aria-label="Flags and warnings">
+    <div className="board board--warnings">
       <h2>Flags and warnings</h2>
-      <ul ref={list} className="race__warnings" role="status">
+      <ul ref={list} className="race__warnings" aria-live="polite">
         {show.includes(SECTORS.id) &&
           flags.map(({ number, flag }) => (
-            <li key={number} data-flag={flag}>
+            <li key={number} data-flag={flag} aria-atomic="true">
               {flag === 'yellow' ? 'Yellow' : 'Green'} S{number}
             </li>
           ))}
         <Warnings show={show} />
       </ul>
       {show.every((id) => absent.has(id)) && <p className="race__state">{absent.get(show[0]!)}</p>}
-    </section>
+    </div>
   );
 }

@@ -46,6 +46,7 @@ export function Happenings({ show }: ChartProps) {
   const { names } = story;
   return (
     <table className="happenings fits">
+      <caption className="visually-hidden">What has happened, newest first</caption>
       <thead>
         <tr>
           <th scope="col" className="happenings__lap">
@@ -58,7 +59,9 @@ export function Happenings({ show }: ChartProps) {
       <tbody>
         {list.map(({ at, lap, driverKey, what }) => (
           <tr key={`${at} ${driverKey} ${what}`}>
-            <td className="happenings__lap">{lap ?? NOT_REPORTED}</td>
+            <th scope="row" className="happenings__lap">
+              {lap ?? NOT_REPORTED}
+            </th>
             <td>
               {driverKey === null ? (
                 ''

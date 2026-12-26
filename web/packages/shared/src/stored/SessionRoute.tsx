@@ -59,9 +59,8 @@ function SessionProblem() {
   const router = useRouter();
 
   return (
-    <Page title="Session">
-      <div className="compare__state" role="status">
-        <p>The session could not be shown.</p>
+    <Page title="The session could not be shown">
+      <div className="compare__state">
         <button type="button" className="button" onClick={() => void router.invalidate()}>
           Try again
         </button>

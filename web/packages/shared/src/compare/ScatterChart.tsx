@@ -101,7 +101,7 @@ export function Scatter({ relation }: { relation: Relation }) {
       </h2>
       <div className="histogram__rows" data-many={isMany} data-round={relation.line === 'reach'}>
         {found.plots.map((plot, i) => (
-          <section key={plot.name} aria-label={isMany ? plot.name : undefined}>
+          <div key={plot.name} {...(isMany && { role: 'group', 'aria-label': plot.name })}>
             {(isMany || plot.missing !== null) && (
               <p>
                 {isMany && <span>{plot.name}</span>}
@@ -121,7 +121,7 @@ export function Scatter({ relation }: { relation: Relation }) {
                 />
               )}
             </div>
-          </section>
+          </div>
         ))}
       </div>
       <p className="histogram__across">

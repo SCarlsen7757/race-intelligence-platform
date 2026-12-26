@@ -77,7 +77,7 @@ export const GuidePanel = memo(function GuidePanel({
         }
       }}
     >
-      <header>
+      <div className="guide-panel__head">
         {trail.length > 1 && (
           <button
             type="button"
@@ -94,7 +94,7 @@ export const GuidePanel = memo(function GuidePanel({
         <button type="button" className="button" onClick={onClose}>
           Close
         </button>
-      </header>
+      </div>
       <div className="guide">
         <PanelContext value={turn}>
           <GuideArticle page={page} pages={pages} />

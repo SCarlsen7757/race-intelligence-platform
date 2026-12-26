@@ -49,6 +49,7 @@ const Rows = memo(function Rows(props: LapTableProps) {
 
   return (
     <table className="lap-list__table">
+      <caption className="visually-hidden">Laps</caption>
       <thead>
         <tr>
           <th scope="col">Lap</th>
@@ -57,8 +58,11 @@ const Rows = memo(function Rows(props: LapTableProps) {
             To fastest
           </th>
           <th scope="col" className="lap-list__strip">
-            {referenceName !== null &&
-              `Against ${reference === null ? referenceName : `lap ${reference}`}`}
+            {referenceName === null ? (
+              <span className="visually-hidden">Against the reference</span>
+            ) : (
+              `Against ${reference === null ? referenceName : `lap ${reference}`}`
+            )}
           </th>
         </tr>
       </thead>

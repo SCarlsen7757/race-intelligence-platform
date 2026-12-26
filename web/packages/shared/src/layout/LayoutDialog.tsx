@@ -121,12 +121,12 @@ export function LayoutDialog({
 
   return (
     <dialog ref={dialog} className="share" aria-labelledby={heading} onClose={onClose}>
-      <header>
+      <div className="share__head">
         <h2 id={heading}>Share or import</h2>
         <button type="button" className="button" onClick={() => dialog.current!.close()}>
           Close
         </button>
-      </header>
+      </div>
       <div className="share__body">
         <section>
           <h3>Make it with an AI</h3>

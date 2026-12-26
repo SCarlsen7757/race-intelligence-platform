@@ -17,8 +17,9 @@
   margin: 0 0 var(--space-8);
 }
 
-.compare__state:empty {
-  display: none;
+/* It has a place for a message even without one, which takes no room then. */
+.compare__state:not(:has(> :not(:empty))) {
+  position: absolute;
 }
 
 .compare__traces {
@@ -667,7 +668,7 @@
   gap: var(--space-8) var(--space-12);
 }
 
-.histogram section {
+.histogram__rows > div {
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -710,11 +711,11 @@
   cursor: crosshair;
 }
 
-.layout[data-stacked='true'] .histogram section {
+.layout[data-stacked='true'] .histogram__rows > div {
   height: 150px;
 }
 
-.layout[data-stacked='true'] [data-round='true'] section {
+.layout[data-stacked='true'] [data-round='true'] > div {
   height: 340px;
 }
 

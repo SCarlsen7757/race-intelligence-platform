@@ -248,6 +248,13 @@ function Room({
   return (
     <Page
       title={room === null ? 'Session' : trackLabel(room.trackName, room.layoutName)}
+      {...(room !== null && {
+        tab: [
+          trackLabel(room.trackName, room.layoutName),
+          sessionTypeName(sim, room.sessionType),
+          room.isReplay ? 'replay' : 'live',
+        ].join(', '),
+      })}
       details={
         room !== null &&
         [
@@ -300,9 +307,7 @@ function Room({
       }
     >
       {rows === null || rows.length === 0 || race === null || selected === null ? (
-        <p className="race__state" role="status">
-          No timing yet
-        </p>
+        <p className="race__state">No timing yet</p>
       ) : (
         <RaceSessionProvider
           rows={rows}

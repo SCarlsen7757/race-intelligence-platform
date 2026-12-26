@@ -182,9 +182,9 @@ export function SampledView({
           content={contentOfCharts(distributions, relations)}
         />
       </ComparedPicker>
-      <div className="compare__state" role="status">
+      <div className="compare__state">
         {isLoading && <p>Loading laps…</p>}
-        {problem !== null && <p>{problem}</p>}
+        <p role="status">{problem}</p>
         {(own.failed || others.failed || cornersFailed || compared.otherFailed) && (
           <button type="button" className="button" onClick={retry}>
             Try again

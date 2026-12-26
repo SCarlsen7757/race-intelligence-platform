@@ -84,6 +84,11 @@ body {
   font-size: var(--small);
 }
 
+/* A message that is not there yet takes no room, but a screen reader still has to know of its place. */
+:where([role='status'], [aria-live]):empty {
+  position: absolute;
+}
+
 /* Selected means inverted. The colours of the data are for a dark ground, so they go. */
 tbody tr[data-selected='true'] {
   background: var(--ink);

@@ -1,3 +1,4 @@
+import { expectAccessible } from '@race-intelligence/shared/testing/accessible.ts';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { Account, Driver } from './api';
 import { App } from './App';
@@ -113,6 +114,8 @@ describe('signing in', () => {
     render(<App />);
 
     await screen.findByRole('heading', { name: 'Create the first admin' });
+    expect(document.title).toBe('Create the first admin | Race Intelligence admin');
+    await expectAccessible();
     fill('Setup code', 'ABC');
     fill('Name', 'boss');
     fill('Password', 'a long password');
@@ -133,6 +136,8 @@ describe('signing in', () => {
     press('Sign in');
 
     expect((await screen.findByRole('alert')).textContent).toBe('The name or password is wrong.');
+    expect(document.title).toBe('Sign in | Race Intelligence admin');
+    await expectAccessible();
     expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('boss');
   });
 
@@ -204,6 +209,8 @@ describe('collector keys', () => {
     expect((await screen.findByLabelText<HTMLInputElement>('Key for Laptop')).value).toBe(
       'rik_shown-once',
     );
+    expect(document.title).toBe('Drivers | Race Intelligence admin');
+    await expectAccessible();
 
     window.location.hash = 'b';
     await screen.findByRole('heading', { name: 'Bo' });

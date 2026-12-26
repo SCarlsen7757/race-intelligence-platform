@@ -1,3 +1,4 @@
+import { expectAccessible } from '@race-intelligence/shared/testing/accessible.ts';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CarTiming, StoredLap } from '@race-intelligence/shared/history/contracts.ts';
@@ -109,6 +110,7 @@ describe('a stored race', () => {
       ['Ben Blue', '1 laps2 laps 1:30.000', '37 s'],
     ]);
     expect(screen.getByLabelText<HTMLSelectElement>('Driver').value).toBe('2');
+    await expectAccessible();
   });
 
   it('marks a driver who is not a player', async () => {
@@ -117,7 +119,7 @@ describe('a stored race', () => {
 
     await screen.findByRole('region', { name: 'Result' });
     expect(rowsOf('Result').map(([, driver]) => driver)).toEqual([
-      'Ada AshAI',
+      'Ada AshAI, driven by the game',
       'Ben Blue, with telemetry',
     ]);
   });
@@ -142,6 +144,7 @@ describe('a stored race', () => {
       'Out, Drove through, 12 s',
       '',
     ]);
+    await expectAccessible();
 
     fireEvent.click(chart('Best sectors').getByText('Ada Ash'));
     await vi.waitFor(() => expect(rowsOf('Laps and sectors')[0]![1]).toBe('1:29.500'));
@@ -319,7 +322,7 @@ describe('a stored race', () => {
 
     await screen.findByRole('region', { name: 'Best sectors' });
     expect(rowsOf('Best sectors').map(([driver]) => driver?.trim())).toEqual([
-      'Ada Ash AI',
+      'Ada AshAI, driven by the game',
       'Ben Blue',
     ]);
   });

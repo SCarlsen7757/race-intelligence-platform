@@ -30,13 +30,13 @@
   min-height: 0;
 }
 
-.wheels section {
+.wheels > div {
   display: flex;
   flex-direction: column;
   min-height: 0;
 }
 
-.wheels section p,
+.wheels > div p,
 .car-chart__now {
   display: flex;
   flex-wrap: wrap;
@@ -83,6 +83,12 @@
   align-items: center;
 }
 
+/* The line takes the height that the row has, and never asks for more. */
+.car-rows dd:last-child {
+  align-self: stretch;
+  contain: size;
+}
+
 .car-rows .trend {
   height: calc(100% - 4px);
 }
@@ -119,13 +125,13 @@
 
 /* A word more does not have to push the line down. */
 @container (width < 400px) {
-  .wheels section p {
+  .wheels > div p {
     gap: 0 var(--space-6);
     font-stretch: 76%;
   }
 }
 
-.layout[data-stacked='true'] .wheels section {
+.layout[data-stacked='true'] .wheels > div {
   height: 130px;
 }
 
