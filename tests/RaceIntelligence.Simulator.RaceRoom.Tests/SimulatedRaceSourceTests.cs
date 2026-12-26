@@ -146,9 +146,9 @@ public sealed class SimulatedRaceSourceTests
         var session = Of<SessionStarted>(events).Single().Session;
         (session.SimCarId, session.SimCarClassId).ShouldBe(("12405", "1703"));
         var vehicle = RaceRoomDetails.FromJson<RaceRoomSessionDetails>(session.Details)!.Vehicle!;
-        (vehicle.CarNumber, vehicle.LiveryId, vehicle.ModelId, vehicle.ClassId).ShouldBe((47, 12472, 12405, 1703));
+        (vehicle.CarNumber, vehicle.LiveryId, vehicle.ModelId, vehicle.ClassId).ShouldBe((62, 12473, 12405, 1703));
         var drivers = Of<StandingsUpdated>(events)[0].Standings.Drivers;
-        drivers.Single(driver => driver.SimDriverId == session.SimDriverId).CarNumber.ShouldBe(47);
+        drivers.Single(driver => driver.SimDriverId == session.SimDriverId).CarNumber.ShouldBe(62);
         // The game drives every tenth car, and the connector makes its id of the name and the livery.
         var computer = drivers.Single(driver => driver.IsComputer);
         (computer.CarNumber, computer.SimCarId, computer.SimCarClassId).ShouldBe((12, "11342", "12003"));
