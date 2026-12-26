@@ -38,8 +38,7 @@ builder.Services.AddScoped<ISessionReader, SessionReadRepository>();
 builder.Services.AddScoped<ITelemetryReader, TelemetryReadRepository>();
 builder.Services.AddScoped<IPlaybackReader, PlaybackRepository>();
 builder.Services.AddScoped<ICircuitReader, CircuitRepository>();
-builder.Services.AddScoped<ITimingReader>(services =>
-    new TimingRepository(services.GetRequiredService<RaceRoomDbContext>()));
+builder.Services.AddScoped<ITimingReader, TimingRepository>();
 
 // Laps are megabytes of numbers, often sent over a home connection. HTTPS is safe to compress here:
 // no answer holds a secret or repeats what the request said.

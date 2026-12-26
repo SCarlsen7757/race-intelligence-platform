@@ -28,7 +28,7 @@ public sealed class Lap
     /// <summary>See <see cref="RaceIntelligence.Core.Storage.TimedLap.SectorTimesMs"/>.</summary>
     public float?[] SectorTimesMs { get; set; } = [];
 
-    /// <summary>The fuel used in it, in liters. Only the driver's own collector knows it.</summary>
+    /// <summary>See <see cref="RaceIntelligence.RaceRoom.Telemetry.RaceRoomLapDetails.FuelUsed"/>, which is an estimate. Only the driver's own collector knows it.</summary>
     public float? FuelUsed { get; set; }
 
     /// <summary>Whether the simulator considered this a valid lap (e.g. not cut, not aborted).</summary>

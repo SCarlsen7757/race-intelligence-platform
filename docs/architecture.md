@@ -337,7 +337,8 @@ it sees more often than it stores it, and sends each once. A driver's own collec
 it decides about the time and whether the lap was valid. When several drivers record, the earliest recording decides
 about the rest, and the others fill in what it does not know.
 
-A simulator adds columns of its own. RaceRoom's is the fuel used, which is only known of drivers who record.
+A simulator adds columns of its own. RaceRoom's is the game's estimate of the fuel that a lap takes, which is only
+known of drivers who record.
 
 ---
 

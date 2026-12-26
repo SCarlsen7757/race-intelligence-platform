@@ -47,8 +47,5 @@ public sealed class RecordingConfiguration : IEntityTypeConfiguration<Recording>
             .WithOne(l => l.Recording)
             .HasForeignKey(l => l.RecordingId)
             .OnDelete(DeleteBehavior.Restrict);
-
-        // The telemetry foreign key is declared from the sample's own side: the sample is RaceRoom's
-        // type in RaceRoom's assembly, and this entity is shared.
     }
 }

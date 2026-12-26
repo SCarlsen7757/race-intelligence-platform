@@ -41,7 +41,7 @@ In the web:
 ### Shared code holds only what it reads
 Shared projects know sessions, laps, drivers and standings. What one game reports is in projects with
 that game's name, and shared code carries it as a type parameter or as JSON that it doesn't read. A
-change in one game's data then never touches the hub, the storage rules or the shared pages.
+change in one game's data then never touches the hub, the shared endpoints or the shared pages.
 - **Example:** `src/RaceIntelligence.RaceRoom.Telemetry/RaceRoomDetails.cs`
 - **More:** [ADR 0004](decisions/0004-shared-code-and-per-game-services.md)
 - **Checked by:** `FeatureBoundaryTests` for project references, ESLint for imports in the web
@@ -56,7 +56,7 @@ isn't copied into `Program.cs`.
 
 ### Storage behind interfaces, when two sides need it
 Shared endpoints reach a game's database through the interfaces in `Core.Storage`. They take and return
-plain records, never an EF entity.
+plain records, and know nothing of Entity Framework.
 - **Example:** `src/RaceIntelligence.Core/Storage/ITelemetryWriter.cs`
 - **Not for:** storage that one service uses (`PersonRepository`), or a game's own data that its own host
   reads. An interface with one user on each side is only one more file.

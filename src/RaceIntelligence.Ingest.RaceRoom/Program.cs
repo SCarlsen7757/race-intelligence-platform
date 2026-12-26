@@ -40,8 +40,7 @@ builder.Services.AddIngestRateLimiter();
 
 builder.Services.AddScoped<IRecordingWriter, RecordingWriter>();
 builder.Services.AddScoped<ILapWriter, LapWriter>();
-builder.Services.AddScoped<ITimingWriter>(services =>
-    new TimingRepository(services.GetRequiredService<RaceRoomDbContext>()));
+builder.Services.AddScoped<ITimingWriter, TimingRepository>();
 
 var app = builder.Build();
 

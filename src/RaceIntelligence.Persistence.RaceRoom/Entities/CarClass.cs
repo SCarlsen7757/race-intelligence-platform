@@ -1,6 +1,6 @@
 namespace RaceIntelligence.Persistence.RaceRoom.Entities;
 
-/// <summary>A car class/category (e.g. "GT3", "LMP2"), shared reference data across all games.</summary>
+/// <summary>A car class/category (e.g. "GT3", "LMP2").</summary>
 public sealed class CarClass
 {
     /// <summary>Primary key. Generated in application code via <see cref="Guid.CreateVersion7()"/>, never by the database.</summary>
