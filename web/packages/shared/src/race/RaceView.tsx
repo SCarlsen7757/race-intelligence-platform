@@ -259,7 +259,7 @@ function Room({
               Laps
             </Link>
           )}
-          {!stacked && <EditButtons layout={layout} />}
+          {!stacked && <EditButtons layout={layout} charts={charts} />}
         </>
       }
     >

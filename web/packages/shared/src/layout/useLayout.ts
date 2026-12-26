@@ -23,6 +23,8 @@ export const parseTabSearch = ({ tab }: Record<string, unknown>): TabSearch =>
 
 /** The tabs of a screen, and which one this window shows. */
 export interface Layout extends TabState {
+  /** What its layouts are for, such as `raceroom/live`. */
+  readonly screen: string;
   readonly tab: Tab;
   readonly store: TabStore;
   readonly editing: boolean;
@@ -64,6 +66,7 @@ export function useLayout(kind: 'live' | 'stored', ready: readonly ReadyTab[]): 
 
   return {
     ...state,
+    screen: `${gameKey}/${kind}`,
     tab,
     store,
     editing,

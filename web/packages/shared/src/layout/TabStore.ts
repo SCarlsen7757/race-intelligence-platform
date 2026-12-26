@@ -44,7 +44,7 @@ export type TabChange = Partial<Pick<Tab, 'name' | 'order' | 'pane'>>;
  * version when somebody has only moved it.
  */
 interface SavedTab extends TabChange {
-  readonly version: typeof VERSION;
+  readonly version: typeof LAYOUT_VERSION;
   readonly deleted?: true;
 }
 
@@ -63,7 +63,10 @@ interface Beginning {
   steps: readonly Step[];
 }
 
-const VERSION = 1;
+/** Of a pane, in this browser and in files. */
+export const LAYOUT_VERSION = 1;
+/** Of a tab, in letters. */
+export const LONGEST_NAME = 40;
 /** Changes of one kind that come this close are undone together, such as a held arrow key. */
 const TOGETHER_MS = 1000;
 
@@ -72,7 +75,7 @@ function readSaved(text: string): SavedTab | null {
     const { version, name, order, pane, deleted } = JSON.parse(text) as Record<string, unknown>;
     const inside = pane == null ? null : readPane(pane);
     if (
-      version !== VERSION ||
+      version !== LAYOUT_VERSION ||
       (name !== undefined && typeof name !== 'string') ||
       (order !== undefined && !Number.isFinite(order)) ||
       (pane != null && inside === null)
@@ -158,7 +161,7 @@ export class TabStore {
       return;
     }
 
-    this.write(id, { ...this.saved.get(id), ...change, version: VERSION }, what);
+    this.write(id, { ...this.saved.get(id), ...change, version: LAYOUT_VERSION }, what);
   }
 
   /** Puts a tab last in the row. */
@@ -166,7 +169,7 @@ export class TabStore {
     const id = newId();
     // Two windows can add one at the same moment, and two in the same place could not be moved.
     const order = Math.max(...this.state.tabs.map((tab) => tab.order)) + 1 + Math.random() / 2;
-    this.write(id, { version: VERSION, name, order, pane });
+    this.write(id, { version: LAYOUT_VERSION, name, order, pane });
     return id;
   }
 
@@ -176,14 +179,14 @@ export class TabStore {
       id,
       this.readyTab(id) === null
         ? null
-        : { ...this.saved.get(id), version: VERSION, deleted: true },
+        : { ...this.saved.get(id), version: LAYOUT_VERSION, deleted: true },
     );
   }
 
   restore(id: string): void {
     const saved: { -readonly [Key in keyof SavedTab]: SavedTab[Key] } = {
       ...this.saved.get(id),
-      version: VERSION,
+      version: LAYOUT_VERSION,
     };
     delete saved.deleted;
     this.write(id, Object.keys(saved).length > 1 ? saved : null);
@@ -192,7 +195,7 @@ export class TabStore {
   /** Back to how it came with the dashboard, but in the same place. */
   reset(id: string): void {
     const order = this.saved.get(id)?.order;
-    this.write(id, order === undefined ? null : { version: VERSION, order });
+    this.write(id, order === undefined ? null : { version: LAYOUT_VERSION, order });
   }
 
   /** Moves a tab past its neighbour. */

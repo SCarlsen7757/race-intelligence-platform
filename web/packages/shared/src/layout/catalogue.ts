@@ -36,8 +36,11 @@ export interface Chart<Session> {
   readonly least: Size;
   /** What is in it that a person can choose from. Without any, there is nothing to choose. */
   readonly parts?: readonly ChartPart[];
-  /** The parts that are shown when nobody has chosen any. All of them when this is absent. */
-  readonly usual?: (session: Session) => readonly string[];
+  /**
+   * The parts that are shown when nobody has chosen any, always the same or by the session. All of
+   * them when this is absent.
+   */
+  readonly usual?: readonly string[] | ((session: Session) => readonly string[]);
   /** The least room with these parts. The same as always when this is absent. */
   readonly leastWith?: (show: readonly string[]) => Size;
   /** A hook with the parts that there is nothing to show for just now, and why. */
@@ -73,7 +76,7 @@ export function chartsFor<Session>(
 ): ShownCharts {
   return new Map(
     charts.map((chart) => {
-      const { parts = [], useAbsent = useNothing } = chart;
+      const { parts = [], usual = parts.map(({ id }) => id), useAbsent = useNothing } = chart;
       return [
         chart.id,
         {
@@ -81,7 +84,7 @@ export function chartsFor<Session>(
           guide: pageOf(screen, chart),
           parts,
           useAbsent,
-          usual: chart.usual?.(session) ?? parts.map(({ id }) => id),
+          usual: typeof usual === 'function' ? usual(session) : usual,
           missing: chart.missing?.(session) ?? null,
         },
       ];

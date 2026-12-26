@@ -13,7 +13,7 @@ body {
   font-variant-numeric: tabular-nums lining-nums;
 }
 
-:where(a, button, input, select, summary, [tabindex]):focus-visible {
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
@@ -39,7 +39,7 @@ body {
   cursor: pointer;
 }
 
-:where(input:not([type='checkbox']), select) {
+:where(input:not([type='checkbox']), select, textarea) {
   min-height: var(--control);
   padding: 5px 8px;
   border: 1px solid var(--muted);
@@ -51,7 +51,7 @@ body {
 
 /* Any smaller, and a phone zooms in on the field. */
 @media (width < 760px) {
-  :where(input, select) {
+  :where(input, select, textarea) {
     font-size: var(--title);
   }
 }

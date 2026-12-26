@@ -1,8 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { LONGEST_NAME } from './TabStore';
 import type { TabSearch, Layout } from './useLayout';
-
-const LONGEST_NAME = 40;
 
 /** The tabs of a screen, and in Edit what can be done with the one that is shown. */
 export function TabRow({
