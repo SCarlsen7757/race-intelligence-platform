@@ -68,12 +68,12 @@ for i in $(seq 12); do
 done
 expect 'the twelfth wrong login from home, each under another name' 429 "$got"
 
-wrong_login() { # what Cloudflare says, and how often
-  # shellcheck disable=SC2046,SC2086
-  from_tunnel $login -H "CF-Connecting-IP: $1" -H 'X-Forwarded-For: 192.0.2.77' \
-    $(for _ in $(seq "$2"); do echo '-o /dev/null http://gateway:8081/admin/api/v1/sign-in'; done) | tail -n 1
-}
-expect 'the twelfth wrong login through the tunnel' 429 "$(wrong_login 192.0.2.98 12)"
-expect 'somebody else through the tunnel can still try' 401 "$(wrong_login 192.0.2.99 1)"
+# Both from one container, so that only what Cloudflare says is different.
+url=http://gateway:8081/admin/api/v1/sign-in
+# shellcheck disable=SC2046,SC2086
+got=$(from_tunnel $login -H 'CF-Connecting-IP: 192.0.2.98' -H 'X-Forwarded-For: 192.0.2.77' \
+  $(for _ in $(seq 12); do echo "-o /dev/null $url"; done) \
+  --next -s -o /dev/null -w '%{http_code}\n' $login -H 'CF-Connecting-IP: 192.0.2.99' $url | tail -n 2 | tr '\n' ' ')
+expect 'the twelfth wrong login through the tunnel, and the first of somebody else' '429 401 ' "$got"
 
 exit $failed
