@@ -508,8 +508,8 @@ describe('the Race screen', () => {
     await deliver({ type: 'error', code: 'unknownDriver', message: 'Not there.', roomId: 'room' });
     expect(screen.getByText('Not there.')).toBeDefined();
 
-    await act(async () => fireEvent.click(screen.getByRole('link', { name: 'Guide' })));
-    expect(await screen.findByRole('heading', { name: 'Guide' })).toBeDefined();
+    await act(async () => fireEvent.click(screen.getByRole('link', { name: 'Sessions' })));
+    expect(await screen.findByRole('heading', { name: 'Sessions' })).toBeDefined();
     expect(screen.queryByText('Not there.')).toBeNull();
   });
 

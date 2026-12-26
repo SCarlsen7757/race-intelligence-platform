@@ -350,13 +350,19 @@ colours. The same scale serves drawing and the pointer.
 
 ### Charts are entries in a list
 An entry has a name, a subject, a size, a component and what the guide says. The layout and the guide are made
-from the list, so a new chart is a new entry. A chart reads its screen's context.
+from the list, so a new chart is a new entry with a page of its own. A chart reads its screen's context.
 
-What can be shown and hidden in it is its `parts`, declared once with an id, a name and what each means. The chart
-and the list in Edit both read those. The only prop of a chart is `show`: the ids to draw, in order. The
+What can be shown and hidden in it is its `parts`, declared once with an id, a name and what each means. The chart,
+the list in Edit and the guide all read those. The only prop of a chart is `show`: the ids to draw, in order. The
 layout has already put them right, so a chart draws them and does not check. Columns have a class each, because
 their number changes.
 - **Example:** `web/packages/shared/src/race/charts.tsx`
+
+### The guide is data
+A page is an object with sections and terms, and never a component of its own, so that it can be searched and a test
+can follow every link. What a chart says about itself is in its entry: `about`, `terms`, `parts` and `needs`. Links
+between pages are `GuideLink`, which stays in the panel when the guide is open over a race.
+- **Example:** `web/packages/shared/src/guide/pages.tsx`
 
 ### Calculations are functions, with the test beside them
 Everything that calculates is a function or small class without React.

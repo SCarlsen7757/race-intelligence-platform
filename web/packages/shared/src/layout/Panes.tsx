@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from 'react';
+import { HELP_ICON, HelpButton, useGuide } from '../guide/GuideContext';
 import type { ShownCharts } from './catalogue';
 import { ChartList } from './ChartList';
 import { PartsDialog } from './PartsDialog';
@@ -294,10 +295,12 @@ function ChartFrame({ pane }: { pane: ChartPane }) {
         }
       }}
     >
+      {!editing && chart !== undefined && <HelpButton name={name} page={chart.guide} />}
       {editing && (
         <Bar
           pane={pane}
           name={name}
+          guide={chart?.guide}
           onParts={
             chart === undefined || chart.parts.length === 0 ? undefined : () => setChoosing(pane)
           }
@@ -329,11 +332,14 @@ export function ChartBody({
   pane: { chart: id, show },
   charts,
   still = false,
+  help = false,
 }: {
   pane: ChartPane;
   charts: ShownCharts;
   /** Whether nothing in it can be used just now. */
   still?: boolean;
+  /** Whether the way to its page of the guide is in it. */
+  help?: boolean;
 }) {
   const chart = charts.get(id);
   const missing = chart === undefined ? 'This version has no such chart' : chart.missing;
@@ -346,6 +352,7 @@ export function ChartBody({
       data-chosen={chosen !== null}
       inert={still}
     >
+      {help && chart !== undefined && <HelpButton name={chart.name} page={chart.guide} />}
       {chart === undefined || missing !== null ? (
         <p className="pane__missing">
           <b>{chart?.name ?? id}</b> {missing}
@@ -391,14 +398,18 @@ function neighbour(grip: HTMLElement, key: string): number | null {
 function Bar({
   pane,
   name,
+  guide,
   onParts,
 }: {
   pane: ChartPane;
   name: string;
+  /** The page about it. */
+  guide: string | undefined;
   /** Absent when there is nothing to choose in it. */
   onParts: (() => void) | undefined;
 }) {
   const { arrange, choose, draggedRef, focusRef } = useArranging();
+  const openGuide = useGuide();
   const grip = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (focusRef.current === pane) {
@@ -449,6 +460,14 @@ function Bar({
       >
         {name}
       </div>
+      {openGuide !== null && guide !== undefined && (
+        <Action
+          label="Help"
+          name={name}
+          icon={HELP_ICON}
+          onClick={() => openGuide(guide, grip.current)}
+        />
+      )}
       {onParts !== undefined && (
         <Action
           label="Choose what to show"

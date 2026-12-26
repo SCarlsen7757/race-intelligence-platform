@@ -5,7 +5,6 @@ import {
   formatNumber,
   NOT_REPORTED,
 } from '@race-intelligence/shared/format/format.ts';
-import { Term, Terms } from '@race-intelligence/shared/guide/Terms.tsx';
 import type { StoredLap } from '@race-intelligence/shared/history/contracts.ts';
 import type { Chart } from '@race-intelligence/shared/layout/catalogue.ts';
 import { ordinaryLaps } from '@race-intelligence/shared/race/ordinaryLaps.ts';
@@ -26,6 +25,16 @@ import {
 } from './CarTrends';
 import type { CarSamples } from './CarHistory';
 import { useCarView } from './carView';
+import {
+  BRAKE_TEMPERATURE_TERMS,
+  chosenLap,
+  LAP_TIME_TERMS,
+  STINT_TERMS,
+  TYRE_GRIP_TERMS,
+  TYRE_TEMPERATURE_TERMS,
+  TYRE_WEAR_TERMS,
+  WHEEL_TERMS,
+} from './chartTerms';
 import { CAR_TAB } from './charts';
 import { StoredCar, useStoredLaps } from './StoredCar';
 import { fuelByLap, stintsOf } from './storedSamples';
@@ -201,8 +210,12 @@ const absentStored = (rows: Parameters<typeof absentIn>[1]) =>
     return absentIn(useCarView().samples, rows);
   };
 
-const CAR = { subject: 'Car' };
-const OF_WHEELS = { subject: 'Tyres and brakes', least: { width: 230, height: 190 } };
+const CAR = { subject: 'Car', needs: 'Telemetry of the driver in that session.' };
+const OF_WHEELS = {
+  ...CAR,
+  subject: 'Tyres and brakes',
+  least: { width: 230, height: 190 },
+};
 
 /** RaceRoom's charts of the car in a stored session. */
 const CHARTS: readonly Chart<StoredSessionData>[] = [
@@ -212,14 +225,8 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     name: 'Lap time',
     least: { width: 200, height: 120 },
     about: 'The laps of the car, over the same axis as everything else about it.',
-    Terms: () => (
-      <Terms>
-        <Term name="Gap in the line">
-          A lap that was more than 6 % slower than the best valid one, such as one with a stop, or
-          about as much faster. If none is valid, the fastest one is the best.
-        </Term>
-      </Terms>
-    ),
+    terms: LAP_TIME_TERMS,
+    see: ['stored-lap-sectors', 'stored-car-stints'],
     Component: () => <LapSteps chart={LAP_TIME} />,
   },
   {
@@ -228,17 +235,8 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     name: 'Stints',
     least: { width: 430, height: 110 },
     about: 'How each set of tyres did.',
-    Terms: () => (
-      <Terms>
-        <Term name="Lap time">
-          The middle one. The laps from the grid, into the pits and out of them do not count.
-        </Term>
-        <Term name="Fuel, Wear">
-          For each lap, on average. A new stint begins with new tyres or more fuel.
-        </Term>
-        <Term name="Tyre">The middle of the tread, on average.</Term>
-      </Terms>
-    ),
+    terms: STINT_TERMS,
+    see: ['stored-stints', 'stored-tyre-wear'],
     Component: CarStints,
   },
   {
@@ -246,6 +244,8 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     id: 'tyre-temperature',
     name: 'Tyre temperature',
     about: 'The tread of each tyre over the laps, with the range it works best in.',
+    terms: [...TYRE_TEMPERATURE_TERMS, chosenLap()],
+    see: ['stored-tyre-pressure', 'stored-tyre-grip'],
     Component: () => <WheelTrends chart={TYRE_TEMPERATURE} />,
   },
   {
@@ -253,6 +253,8 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     id: 'tyre-pressure',
     name: 'Tyre pressure',
     about: 'The pressure in each tyre over the laps.',
+    terms: [...WHEEL_TERMS, chosenLap()],
+    see: ['stored-tyre-temperature'],
     Component: () => <WheelTrends chart={TYRE_PRESSURE} />,
   },
   {
@@ -260,6 +262,8 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     id: 'tyre-wear',
     name: 'Tyre wear',
     about: 'How much of each tyre was gone.',
+    terms: [...TYRE_WEAR_TERMS, chosenLap()],
+    see: ['stored-tyre-grip', 'stored-car-stints'],
     Component: () => <WheelTrends chart={TYRE_WEAR} />,
   },
   {
@@ -267,6 +271,8 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     id: 'tyre-grip',
     name: 'Tyre grip',
     about: 'How much of its grip each tyre had left, on the average of every lap.',
+    terms: [...TYRE_GRIP_TERMS, chosenLap('The numbers are the averages of it.')],
+    see: ['stored-tyre-wear', 'stored-tyre-temperature'],
     Component: () => <WheelTrends chart={TYRE_GRIP} />,
   },
   {
@@ -274,6 +280,8 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     id: 'tyre-dirt',
     name: 'Dirt on the tyres',
     about: 'How much dirt each tyre had picked up.',
+    terms: [...WHEEL_TERMS, chosenLap()],
+    see: ['stored-tyre-grip'],
     Component: () => <WheelTrends chart={TYRE_DIRT} />,
   },
   {
@@ -281,6 +289,8 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     id: 'brake-temperature',
     name: 'Brake temperature',
     about: 'The warmest each brake was on every lap.',
+    terms: [...BRAKE_TEMPERATURE_TERMS, chosenLap('The numbers are the warmest of it.')],
+    see: ['stored-hardest-braking'],
     Component: () => <WheelTrends chart={BRAKE_TEMPERATURE} />,
   },
   {
@@ -288,6 +298,8 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     id: 'hardest-braking',
     name: 'Hardest braking',
     about: 'The most each brake was pressed with on every lap.',
+    terms: [...WHEEL_TERMS, chosenLap('The numbers are the hardest of it.')],
+    see: ['stored-brake-temperature'],
     Component: () => <WheelTrends chart={HARDEST_BRAKING} />,
   },
   {
@@ -296,6 +308,8 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     name: 'Fuel',
     least: { width: 200, height: 130 },
     about: 'The fuel in the tank.',
+    terms: [chosenLap()],
+    see: ['stored-fuel-used'],
     Component: Fuel,
   },
   {
@@ -304,6 +318,8 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     name: 'Fuel used',
     least: { width: 200, height: 120 },
     about: 'What every lap took. A lap on which the car was filled up is left out.',
+    terms: [chosenLap('The number is what it took.')],
+    see: ['stored-fuel', 'stored-car-stints'],
     Component: () => <LapSteps chart={FUEL_USED} />,
   },
   {
@@ -312,6 +328,8 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     name: 'Engine',
     least: { width: 220, height: 170 },
     about: 'Temperatures, pressures and energy over the laps. Only what was recorded.',
+    terms: [chosenLap()],
+    see: ['stored-condition', 'stored-settings'],
     parts: ENGINE,
     leastWith: leastEngine,
     useAbsent: absentStored(ENGINE),
@@ -324,6 +342,7 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     least: { width: 190, height: 110 },
     about:
       'How much was left of the engine, the gearbox, the aerodynamics and the suspension, and the incident points.',
+    see: ['stored-engine'],
     parts: CONDITION,
     leastWith: leastStates,
     useAbsent: absentStored(CONDITION),
@@ -335,6 +354,7 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     name: 'Settings',
     least: { width: 190, height: 145 },
     about: 'Driver aids, brake balance and engine settings, with what was changed last and when.',
+    see: ['stored-engine'],
     parts: SETTINGS,
     leastWith: leastStates,
     useAbsent: absentStored(SETTINGS),

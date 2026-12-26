@@ -57,7 +57,7 @@ function buildRouteTree() {
 
   const guideRoute = createRoute({
     getParentRoute: () => rootRoute,
-    path: '/guide',
+    path: '/guide/{-$page}',
     component: GuideView,
   });
 

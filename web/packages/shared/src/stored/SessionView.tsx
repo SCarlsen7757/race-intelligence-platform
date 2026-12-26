@@ -214,7 +214,7 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
       ]
         .filter((part) => part !== undefined)
         .join(', ')}
-      guide={comparing ? 'compare' : ofSim ? 'stored-car' : 'stored-race'}
+      guide={guideOf(layout.tab.id, ofSim)}
       links={canReplay && <ReplayButton sessionId={session.sessionId} driver={entryNumber} />}
       fill={(!comparing || sampled) && !stacked}
       row={
@@ -251,7 +251,7 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
               >
                 <LayoutView
                   layout={layout}
-                  charts={chartsFor(sampledCharts(sim), null)}
+                  charts={chartsFor(sampledCharts(sim), null, 'stored')}
                   stacked={stacked}
                 />
               </SampledView>
@@ -264,7 +264,7 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
         <sim.stored.Frame data={data} lap={lap!} onLap={onLap}>
           <LayoutView
             layout={layout}
-            charts={chartsFor(sim.stored.charts, data)}
+            charts={chartsFor(sim.stored.charts, data, 'stored')}
             stacked={stacked}
           />
         </sim.stored.Frame>
@@ -273,7 +273,11 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
         <p className="race__state">{NOT_SAVED}</p>
       ) : race !== null ? (
         <StoredRaceContext value={race}>
-          <LayoutView layout={layout} charts={chartsFor(STORED_CHARTS, race)} stacked={stacked} />
+          <LayoutView
+            layout={layout}
+            charts={chartsFor(STORED_CHARTS, race, 'stored')}
+            stacked={stacked}
+          />
         </StoredRaceContext>
       ) : (
         <div className="race__state" role="status">
@@ -291,6 +295,20 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
       )}
     </Page>
   );
+}
+
+/** The page of the guide about each tab. */
+function guideOf(tab: string, ofSim: boolean): string {
+  switch (tab) {
+    case LAPS_TAB.id:
+      return 'compare';
+    case CORNERS_TAB.id:
+    case HISTOGRAMS:
+    case SCATTER:
+      return tab;
+    default:
+      return ofSim ? 'stored-car' : 'stored';
+  }
 }
 
 /** The one in the address, or else the last that was finished. Null without any telemetry. */

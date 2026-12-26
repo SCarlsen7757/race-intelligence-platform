@@ -235,7 +235,7 @@ function Room({
           .filter(Boolean)
           .join(', ')
       }
-      guide="race"
+      guide="live"
       live
       fill={!stacked}
       row={
@@ -300,7 +300,7 @@ function Charts({
   return (
     <LayoutView
       layout={layout}
-      charts={chartsFor(charts, session)}
+      charts={chartsFor(charts, session, 'live')}
       stacked={stacked}
       stale={session.stale}
     />

@@ -1,5 +1,7 @@
 import { Link } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
+import { GuideContext, type OpenGuide } from '../guide/GuideContext';
+import { GuidePanel } from '../guide/GuidePanel';
 import { useConnected } from '../live/useLive';
 import { ErrorBanner } from './ErrorBanner';
 
@@ -13,7 +15,7 @@ interface PageProps {
   stopped?: string | null;
   /** The way back to the list of sessions. Every page has it but the list itself. */
   back?: boolean;
-  /** The section of the guide that explains the page. Every page has one but the guide itself. */
+  /** The page of the guide that explains this screen. Every screen has one but the guide itself. */
   guide?: string;
   /** Ways to the other screens about the same thing. */
   links?: ReactNode;
@@ -22,6 +24,15 @@ interface PageProps {
   /** As tall as the window, so that what is on it can share that room. */
   fill?: boolean;
   children: ReactNode;
+}
+
+/** What of the guide is open. */
+interface Help {
+  readonly page: string;
+  /** Away from what it is about, so that both can be seen. */
+  readonly side: 'left' | 'right';
+  /** How many times one was opened, because each begins anew. */
+  readonly opened: number;
 }
 
 /** The frame around every screen: what it is about, the way back, and what is wrong if anything is. */
@@ -37,6 +48,14 @@ export function Page({
   fill,
   children,
 }: PageProps) {
+  const [help, setHelp] = useState<Help | null>(null);
+  const openGuide = useCallback<OpenGuide>((page, about) => {
+    const box = about?.getBoundingClientRect();
+    const isRight = box !== undefined && box.left + box.width / 2 > window.innerWidth / 2;
+    setHelp((now) => ({ page, side: isRight ? 'left' : 'right', opened: (now?.opened ?? 0) + 1 }));
+  }, []);
+  const closeGuide = useCallback(() => setHelp(null), []);
+
   return (
     <div className={fill === true ? 'page page--fill' : 'page'}>
       <header className="page__header">
@@ -51,9 +70,9 @@ export function Page({
           {live === true && <Connection stopped={stopped} />}
           {links}
           {guide !== undefined && (
-            <Link to="/guide" hash={guide} className="button">
+            <button type="button" className="button" onClick={() => openGuide(guide)}>
               Guide
-            </Link>
+            </button>
           )}
         </div>
       </header>
@@ -61,7 +80,12 @@ export function Page({
       {row}
       {live === true && <ErrorBanner />}
 
-      <main className="page__main">{children}</main>
+      <main className="page__main">
+        <GuideContext value={guide === undefined ? null : openGuide}>{children}</GuideContext>
+      </main>
+      {help !== null && (
+        <GuidePanel key={help.opened} first={help.page} side={help.side} onClose={closeGuide} />
+      )}
     </div>
   );
 }

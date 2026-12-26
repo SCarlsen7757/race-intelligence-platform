@@ -53,7 +53,7 @@ function storeOf(driverKey: string, laps: readonly LapRecord[]) {
 }
 
 function Alone({ chart, chosen }: { chart: Chart<RaceSession>; chosen?: readonly string[] }) {
-  const { missing, usual, Component } = chartsFor([chart], useRaceSession()).get(chart.id)!;
+  const { missing, usual, Component } = chartsFor([chart], useRaceSession(), 'live').get(chart.id)!;
   return missing === null ? (
     <Component show={chosenParts(chart, chosen) ?? usual} />
   ) : (

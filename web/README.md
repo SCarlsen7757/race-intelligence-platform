@@ -55,7 +55,7 @@ packages/shared/src/
   guide/       what every chart and word on the screens means
   sim/         SimDefinition, what an app tells the shared code about its game
 apps/raceroom/app/
-  routes/      the URL surface: /, /rooms/$roomId (Race), /sessions/$sessionId (stored) and /guide
+  routes/      the URL surface: /, /rooms/$roomId (Race), /sessions/$sessionId (stored) and /guide/$page
   sim.ts       RaceRoom's SimDefinition
   race/ car/   its own charts for a live session
   laps/        the laps it records and reads, and their channels
@@ -125,7 +125,11 @@ their id in the simulator.
 Shared charts for a live session are in `race/charts.tsx`, and RaceRoom's own in `race/raceScreen.tsx` and
 `car/charts.tsx`. An entry has a name, a subject, the least size it can be read in, why it has nothing to
 show when it hasn't, and what the guide says about it. To add a chart, add an entry. It is then in
-the list under Edit and in the guide.
+the list under Edit, and has a page in the guide.
+
+The guide has a page for each subject, at `/guide/<id>`. `guide/pages.tsx` puts them together: a chart's page
+comes from its entry, and is `live-<chart>` or `stored-<chart>` because both kinds of session have charts with
+the same id. An entry that is one row or number of another chart names that one's page in `guide`.
 
 An entry with `parts` lets people choose what is in it. The choice is saved on the pane, as in
 `{ "chart": "engine", "show": ["water", "turbo"] }`, and is absent for a chart as it was made. An id is

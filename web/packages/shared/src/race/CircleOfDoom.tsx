@@ -13,9 +13,9 @@ import {
   type LabelRing,
   type Point,
 } from './labels';
-import type { RaceCar } from './RaceTracker';
+import type { RaceCar, RaceState } from './RaceTracker';
 import type { SectorFlag } from './SectorFlags';
-import { useRaceSession, type PlannedStop } from './session';
+import { useRaceSession, type PlannedStop, type RaceSession } from './session';
 import { secondsBehind, wrap, type Neighbour, type Rejoin } from './rejoin';
 
 const TRACK = 165;
@@ -83,13 +83,14 @@ export function useAbsentInCircle(): ReadonlyMap<string, string> {
 
 /** The field round the lap, and where the driver would be in it after a stop. */
 export function CircleOfDoom({ show }: ChartProps) {
-  const { race, stop } = useRaceSession();
+  const session = useRaceSession();
+  const { race, stop } = session;
   const unplaced = race.cars.filter((car) => car.share === null);
 
   return (
     <div className="doom">
       {show.includes('stop-loss') && stop.possible && <StopLoss {...stop} />}
-      <Circle seconds={show.includes('seconds')} />
+      <CircleDrawing {...session} seconds={show.includes('seconds')} />
       {show.includes('list') && stop.rejoin !== null && <RejoinList rejoin={stop.rejoin} />}
       {unplaced.length > 0 && (
         <p className="race__state">
@@ -148,8 +149,27 @@ const NEXT: Readonly<Record<string, 1 | -1>> = {
   ArrowUp: -1,
 };
 
-function Circle({ seconds }: { seconds: boolean }) {
-  const { race, selected, select, names, classes, stop, stale } = useRaceSession();
+interface CircleDrawingProps extends Pick<
+  RaceSession,
+  'selected' | 'select' | 'names' | 'classes' | 'stale'
+> {
+  readonly race: Pick<RaceState, 'cars' | 'byTime' | 'flags'>;
+  readonly stop: Pick<PlannedStop, 'rejoin' | 'lossSeconds'>;
+  /** Whether the labels say how far each car is behind the driver. */
+  readonly seconds: boolean;
+}
+
+/** Only the circle. The guide draws one too, with cars that do not exist. */
+export function CircleDrawing({
+  race,
+  selected,
+  select,
+  names,
+  classes,
+  stop,
+  stale,
+  seconds,
+}: CircleDrawingProps) {
   const { cars, byTime } = race;
   const { rejoin, lossSeconds } = stop;
   // Old timing cannot say that the track is clear.

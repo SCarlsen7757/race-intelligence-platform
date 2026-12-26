@@ -1,7 +1,6 @@
-import { Term, Terms } from '@race-intelligence/shared/guide/Terms.tsx';
 import type { Chart } from '@race-intelligence/shared/layout/catalogue.ts';
 import type { ReadyTab } from '@race-intelligence/shared/layout/TabStore.ts';
-import { needsCollector } from '@race-intelligence/shared/race/needsCollector.ts';
+import { ofTelemetry } from '@race-intelligence/shared/race/needsCollector.ts';
 import { useRaceSession, type RaceSession } from '@race-intelligence/shared/race/session.ts';
 import { useCar } from '../telemetry/hooks';
 import {
@@ -18,6 +17,14 @@ import {
 } from './CarTrends';
 import { LiveCar } from './carView';
 import {
+  LIVE_BRAKE_TEMPERATURE_TERMS,
+  LIVE_FUEL_TERMS,
+  LIVE_TYRE_WEAR_TERMS,
+  TYRE_GRIP_TERMS,
+  TYRE_TEMPERATURE_TERMS,
+  WHEEL_TERMS,
+} from './chartTerms';
+import {
   BRAKE_TEMPERATURE,
   HARDEST_BRAKING,
   TYRE_DIRT,
@@ -28,7 +35,7 @@ import {
 } from './wheelCharts';
 import { WheelTrends } from './WheelTrends';
 
-const CAR = { subject: 'Car', missing: needsCollector };
+const CAR = { subject: 'Car', ...ofTelemetry };
 const WHEELS = { ...CAR, subject: 'Tyres and brakes', least: { width: 230, height: 190 } };
 
 /** What the followed car has never reported. */
@@ -44,25 +51,8 @@ const CHARTS: readonly Chart<RaceSession>[] = [
     id: 'tyre-temperature',
     name: 'Tyre temperature',
     about: 'The tread of each tyre over the laps, with the range it works best in.',
-    Terms: () => (
-      <Terms>
-        <Term name="FL, FR, RL, RR">
-          Front left, front right, rear left and rear right. The four are always where they are on
-          the car, and to the same scale.
-        </Term>
-        <Term name="Three numbers">
-          Across the tread as seen from above, so the two inner sides face each other.
-        </Term>
-        <Term name="Line and area">
-          The line is the middle of the tread, and the area goes from the inner side to the outer.
-        </Term>
-        <Term name="Lighter band">The range that RaceRoom gives for the tyre.</Term>
-        <Term name={<mark>Hot</mark>} label="Hot, Cold">
-          Some part of the tread is outside that range.
-        </Term>
-        <Term name="White line">New tyres or more fuel.</Term>
-      </Terms>
-    ),
+    terms: TYRE_TEMPERATURE_TERMS,
+    see: ['live-tyre-pressure', 'live-tyre-grip'],
     Component: () => <WheelTrends chart={TYRE_TEMPERATURE} />,
   },
   {
@@ -70,6 +60,8 @@ const CHARTS: readonly Chart<RaceSession>[] = [
     id: 'tyre-pressure',
     name: 'Tyre pressure',
     about: 'The pressure in each tyre over the laps.',
+    terms: WHEEL_TERMS,
+    see: ['live-tyre-temperature'],
     Component: () => <WheelTrends chart={TYRE_PRESSURE} />,
   },
   {
@@ -77,17 +69,8 @@ const CHARTS: readonly Chart<RaceSession>[] = [
     id: 'tyre-wear',
     name: 'Tyre wear',
     about: 'How much of each tyre is gone, and how much will be at the end of the race.',
-    Terms: () => (
-      <Terms>
-        <Term name="Dashed line">
-          Where the wear goes if it continues like the last five laps. It needs one lap on the
-          tyres, and a race with a known end.
-        </Term>
-        <Term name={<mark>Flat spot</mark>} label="Flat spot">
-          The tyre has been locked long enough to wear flat in one place.
-        </Term>
-      </Terms>
-    ),
+    terms: LIVE_TYRE_WEAR_TERMS,
+    see: ['live-tyre-grip', 'live-laps-driven'],
     Component: () => <WheelTrends chart={TYRE_WEAR} />,
   },
   {
@@ -95,14 +78,8 @@ const CHARTS: readonly Chart<RaceSession>[] = [
     id: 'tyre-grip',
     name: 'Tyre grip',
     about: 'How much of its grip each tyre has had left, on the average of every lap.',
-    Terms: () => (
-      <Terms>
-        <Term name="Lower than before">
-          The tyre slides more or for longer. In a single corner it goes up and down too much to
-          read.
-        </Term>
-      </Terms>
-    ),
+    terms: TYRE_GRIP_TERMS,
+    see: ['live-tyre-wear', 'live-tyre-temperature'],
     Component: () => <WheelTrends chart={TYRE_GRIP} />,
   },
   {
@@ -110,6 +87,8 @@ const CHARTS: readonly Chart<RaceSession>[] = [
     id: 'tyre-dirt',
     name: 'Dirt on the tyres',
     about: 'How much dirt each tyre has picked up.',
+    terms: WHEEL_TERMS,
+    see: ['live-tyre-grip'],
     Component: () => <WheelTrends chart={TYRE_DIRT} />,
   },
   {
@@ -117,18 +96,8 @@ const CHARTS: readonly Chart<RaceSession>[] = [
     id: 'brake-temperature',
     name: 'Brake temperature',
     about: 'Each brake now, and the warmest it was on every lap.',
-    Terms: () => (
-      <Terms>
-        <Term name="Number and line">
-          The number is the temperature now. The line has one step for each lap: the warmest the
-          brake was.
-        </Term>
-        <Term name={<mark>Cold</mark>} label="Hot, Cold">
-          Hot is above RaceRoom&apos;s range now or during the last lap. Cold means that the brake
-          did not get up to the range on the whole of the last lap.
-        </Term>
-      </Terms>
-    ),
+    terms: LIVE_BRAKE_TEMPERATURE_TERMS,
+    see: ['live-hardest-braking'],
     Component: () => <WheelTrends chart={BRAKE_TEMPERATURE} />,
   },
   {
@@ -136,6 +105,8 @@ const CHARTS: readonly Chart<RaceSession>[] = [
     id: 'hardest-braking',
     name: 'Hardest braking',
     about: 'The most each brake was pressed with on every lap.',
+    terms: WHEEL_TERMS,
+    see: ['live-brake-temperature'],
     Component: () => <WheelTrends chart={HARDEST_BRAKING} />,
   },
   {
@@ -144,13 +115,8 @@ const CHARTS: readonly Chart<RaceSession>[] = [
     name: 'Fuel',
     least: { width: 200, height: 130 },
     about: 'The fuel in the tank, and how much is left at the end of the race.',
-    Terms: () => (
-      <Terms>
-        <Term name="Dashed line">
-          What is left if the car uses as much as on the last five laps, the same as Spare fuel.
-        </Term>
-      </Terms>
-    ),
+    terms: LIVE_FUEL_TERMS,
+    see: ['live-figures', 'live-laps-driven'],
     Component: Fuel,
   },
   {
@@ -159,14 +125,7 @@ const CHARTS: readonly Chart<RaceSession>[] = [
     name: 'Engine',
     least: { width: 220, height: 170 },
     about: 'Temperatures, pressures and energy over the laps. Only what the car reports.',
-    Terms: () => (
-      <Terms>
-        <Term name="Oil pressure, Turbo">
-          The number is now. The line is the average of each lap for the oil pressure and the
-          highest for the turbo.
-        </Term>
-      </Terms>
-    ),
+    see: ['live-condition', 'live-settings'],
     parts: ENGINE,
     leastWith: leastEngine,
     useAbsent: absentLive(ENGINE),
@@ -179,6 +138,7 @@ const CHARTS: readonly Chart<RaceSession>[] = [
     least: { width: 190, height: 110 },
     about:
       'How much is left of the engine, the gearbox, the aerodynamics and the suspension, and the incident points.',
+    see: ['live-board-warnings', 'live-engine'],
     parts: CONDITION,
     leastWith: leastStates,
     useAbsent: absentLive(CONDITION),
@@ -190,6 +150,7 @@ const CHARTS: readonly Chart<RaceSession>[] = [
     name: 'Settings',
     least: { width: 190, height: 145 },
     about: 'Driver aids, brake balance and engine settings, with what was changed last and when.',
+    see: ['live-engine'],
     parts: SETTINGS,
     leastWith: leastStates,
     useAbsent: absentLive(SETTINGS),
