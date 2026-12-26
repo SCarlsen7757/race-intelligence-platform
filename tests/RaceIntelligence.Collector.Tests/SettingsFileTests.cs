@@ -133,7 +133,7 @@ public sealed class SettingsFileTests : IDisposable
         ingest.ApiKey.ShouldBe("rik_shown-once");
         live.ApiKey.ShouldBe(ingest.ApiKey);
         live.ClientId.ShouldBe(Guid.Parse("0b6f3c1e-52a7-4f0e-9d53-6d1d8a3f7c42"));
-        live.ClientName.ShouldBe("Gaming PC");
+        live.ClientName.ShouldBe("Kevin Magnussen's PC");
     }
 
     [Fact]

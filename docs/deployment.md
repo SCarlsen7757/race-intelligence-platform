@@ -266,7 +266,7 @@ Each driver then puts one more file in the folder, `appsettings.raceroom.json`, 
 `RaceIntelligence.Collector.RaceRoom.exe`. The admin portal makes that file:
 
 1. Open the driver, or add them, and choose RaceRoom under **May upload**.
-2. Under **Collector keys**, write what the computer is called and press **Create key**.
+2. Under **Collector keys**, write what the computer is called, such as `Kevin Magnussen's PC`, and press **Create key**.
 3. The **Server address** is the one that you have the portal open at. Change it if that computer uses another one, such as
    the address on your own network. On localhost, also through an SSH tunnel, it is empty and you have to fill it in. Then press **Download appsettings.raceroom.json**.
 
@@ -283,7 +283,7 @@ The file can only be made together with a new key, because the server does not k
       "BaseUrl": "https://rip.<domain>/",
       "ApiKey": "<the same key>",
       "ClientId": "<any UUID>",
-      "ClientName": "Gaming PC"
+      "ClientName": "Kevin Magnussen's PC"
     }
   }
 }

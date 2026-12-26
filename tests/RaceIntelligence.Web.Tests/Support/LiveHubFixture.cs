@@ -88,7 +88,7 @@ public sealed class LiveHubFixture
         int sessionType = 3,
         int sessionIteration = 1,
         string? localSimDriverId = null,
-        string? playerName = "Mark",
+        string? playerName = "Nicki Thiim",
         LiveRoom? sharedWith = null)
     {
         var frame = LiveDtoFactory.SessionFrame(
@@ -117,7 +117,7 @@ public static class LiveDtoFactory
 
     public static LivePublisherIdentity Identity(
         Guid? clientId = null,
-        string clientName = "Gaming PC",
+        string clientName = "Tom Kristensen's PC",
         DateTimeOffset? connectedAtUtc = null) =>
         new(
             clientId ?? Guid.NewGuid(),
@@ -129,7 +129,7 @@ public static class LiveDtoFactory
         new(
             schemaVersion ?? RaceIntelligence.Live.Contracts.LiveSchemaVersion.Current,
             clientId ?? Guid.NewGuid(),
-            "Gaming PC",
+            "Tom Kristensen's PC",
             "1.0.0",
             gameKey,
             replayId);
@@ -141,7 +141,7 @@ public static class LiveDtoFactory
         int sessionType = 3,
         int? sessionIteration = 1,
         string simDriverId = "publisher",
-        string? playerName = "Mark",
+        string? playerName = "Nicki Thiim",
         string gameKey = "raceroom") =>
         new(
             recordingId ?? RecordingId,
