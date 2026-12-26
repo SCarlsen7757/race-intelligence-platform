@@ -108,6 +108,6 @@ export const api = {
   unlinkAccount: (id: string, { simKey, simDriverId }: SimAccount) =>
     call<void>(
       'DELETE',
-      `${driver(id)}/aliases/${encodeURIComponent(simKey)}/${encodeURIComponent(simDriverId)}`,
+      `${driver(id)}/aliases?${new URLSearchParams({ simKey, simDriverId }).toString()}`,
     ),
 };

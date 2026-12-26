@@ -4,8 +4,9 @@ namespace RaceIntelligence.Identity.Api.Features.DeleteAlias;
 
 internal static class DeleteAliasEndpoint
 {
+    // The id is whatever the simulator calls the driver. In the path, some characters would not get through a proxy.
     internal static void MapDeleteAlias(this RouteGroupBuilder group) =>
-        group.MapDelete("/people/{id:guid}/aliases/{simKey}/{simDriverId}", DeleteAliasAsync);
+        group.MapDelete("/people/{id:guid}/aliases", DeleteAliasAsync);
 
     private static async Task<IResult> DeleteAliasAsync(
         Guid id,
