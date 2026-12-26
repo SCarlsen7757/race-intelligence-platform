@@ -145,10 +145,12 @@ than 24 px, such as a mark for lost time, gets an `::after` that is easier to hi
 
 ### Everything follows the size of text that the reader has chosen
 Outside the charts a size is one from `tokens.css` or in `rem`. Spaces and lines stay in px. A chart is one drawing, with
-sizes that belong together, so in it everything is in px and `zoom` makes the whole of it larger. `--px` in `tokens.css`
+sizes that belong together, so in it everything is in px and `zoom` makes the whole of it larger. The Laps view
+(`.compare`) is one drawing too. Corners and the other tables beside it are not. `--px` in `tokens.css`
 is what makes a name such as `--normal` right in both. A media query is in `em`, and code asks with the same words
 (`isPhone`), or with `textSize()` when it needs a number.
-- **Why:** Somebody who cannot read small text sets it once in the browser, the phone or Windows, and not on each page
+- **Why:** Somebody who cannot read small text sets it once in the browser, and not on each page. Chrome and Edge also follow
+  the size of the phone or of Windows, because of `text-scale` in the head
 - **Example:** `:root` in `web/packages/shared/src/ui/tokens.css`, and `web/packages/shared/src/ui/textSize.ts`
 - **Not for:** what is drawn on a canvas. It is in px, and `useCanvas` draws it as sharp as it is shown
 - **Checked by:** `web/look.test.ts` for media queries. For the rest look at it with the text of the browser at 200 %, on a
