@@ -354,7 +354,12 @@ export function ChartBody({
       data-chosen={chosen !== null}
       inert={still}
     >
-      {help && chart !== undefined && <HelpButton name={chart.name} page={chart.guide} />}
+      {help && chart !== undefined && (
+        <>
+          <HelpButton name={chart.name} page={chart.guide} />
+          <h2 className="pane__name">{chart.name}</h2>
+        </>
+      )}
       {chart === undefined || missing !== null ? (
         <p className="pane__missing">
           <b>{chart?.name ?? id}</b> {missing}
