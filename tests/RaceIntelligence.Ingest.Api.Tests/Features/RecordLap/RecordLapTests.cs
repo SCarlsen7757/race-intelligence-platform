@@ -11,7 +11,7 @@ namespace RaceIntelligence.Ingest.Api.Tests.Features.RecordLap;
 public sealed class RecordLapTests(AspireAppFixture fixture)
 {
     [Fact]
-    public async Task Concurrent_lap_submissions_preserve_the_analysis_score()
+    public async Task Concurrent_lap_submissions_create_one_row_that_can_be_updated()
     {
         var session = DtoFactory.RecordingCreateRequest();
         (await fixture.PostAsync("/api/v1/recordings", session)).StatusCode.ShouldBe(HttpStatusCode.OK);
