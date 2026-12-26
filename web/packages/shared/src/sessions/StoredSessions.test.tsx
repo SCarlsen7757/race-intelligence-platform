@@ -4,7 +4,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { StoredRecording, StoredSession } from '../history/contracts';
 import { SimBaseContext } from '../sim/sim';
@@ -190,6 +190,25 @@ describe('StoredSessions', () => {
     );
   });
 
+  it('links to a driver when there are several, so that the session is only loaded once', async () => {
+    await renderSessions(
+      session(
+        {},
+        {
+          recordings: [
+            recording({ entryNumber: 4, hasTelemetry: false }),
+            recording({ recordingId: 'b', entryNumber: 7, driverId: 'bo', driverName: 'Bo' }),
+          ],
+        },
+      ),
+    );
+
+    const link = await screen.findByRole('link', { name: 'Suzuka, Grand Prix' });
+    expect(link.getAttribute('href')).toBe(
+      '/sessions/11111111-1111-1111-1111-111111111111?driver=7',
+    );
+  });
+
   it('survives a session whose track never resolved', async () => {
     await renderSessions(session({}, { trackName: undefined, layoutName: undefined }));
 
@@ -232,7 +251,10 @@ describe('StoredSessions', () => {
       const button = await screen.findByRole('button', { name: 'Show older sessions' });
       button.focus();
       await act(async () => fireEvent.click(button));
-      expect(button.isConnected).toBe(false);
+      await waitFor(() => {
+        expect(button.isConnected).toBe(false);
+        expect(document.activeElement).not.toBe(document.body);
+      });
       return document.activeElement!;
     };
 

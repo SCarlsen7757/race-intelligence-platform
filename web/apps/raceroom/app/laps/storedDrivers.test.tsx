@@ -147,6 +147,21 @@ describe('a session that several drivers recorded', () => {
     ]);
   });
 
+  it('ends what it was loading when somebody goes to another page', async () => {
+    const { router } = await renderApp(`/sessions/${ANNA}?tab=race&driver=0`);
+    await screen.findByRole('region', { name: 'Result' });
+    const signals: AbortSignal[] = [];
+    vi.mocked(fetch).mockImplementation((_, init) => {
+      signals.push(init!.signal!);
+      return new Promise(() => {});
+    });
+
+    await act(async () => router.history.push(`/sessions/${ANNA}?tab=race&driver=3`));
+    expect(signals.map(({ aborted }) => aborted)).toEqual([false]);
+    await act(async () => router.history.push('/guide'));
+    expect(signals.map(({ aborted }) => aborted)).toEqual([true]);
+  });
+
   it('opens on the one who was chosen last in this browser', async () => {
     const first = await renderApp(`/sessions/${ANNA}`);
     await choose('3');

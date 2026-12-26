@@ -315,8 +315,8 @@ with the C# types. `DashboardTypes` reads the TypeScript.
 
 ### The app describes its game, and shared code asks
 Each app has one `SimDefinition` with its charts, channels and calculations. Shared pages get it and never
-import from an app.
-- **Example:** `web/apps/raceroom/app/sim.ts`
+import from an app. What the list of sessions needs is in `SimBase`, so that it opens without all the charts.
+- **Example:** `web/apps/raceroom/app/sim.ts`, and `simBase.ts` beside it
 - **Checked by:** ESLint
 
 ### The address is the state
@@ -340,11 +340,28 @@ A chart or number that changes with every frame reads the store and draws itself
 ### The route loads the page
 A file in `app/routes` names the path, checks what is in the address and loads the data. The page is a
 component elsewhere. When loading fails, the page says so, with a way back and a way to try again.
-- **Example:** `web/packages/shared/src/stored/SessionRoute.tsx`
+
+Each page is a file of its own, which the browser asks for when somebody goes there. The build only does that when
+`component` is written out in `app/routes`. What the route itself imports is loaded with the first page, so it is
+little.
+- **Example:** `web/apps/raceroom/app/routes/sessions.$sessionId.tsx`, and `stored/SessionRoute.tsx` in the shared code
+- **Checked by:** Look at the sizes that `npm run build` prints. `index` is React, the router and the live connection
+
+### A request has an end
+`getJson` gives up after a minute, and the page then offers to try again. It takes the `signal` of whoever asked, so
+leaving a page ends what it was loading. What nobody waits for yet has a low `priority`.
+- **Example:** `web/packages/shared/src/compare/LapLoader.ts`
+
+### The server says what a page may do
+`headers.mjs` lets a page run only the scripts that came with it, and talk only to the hub and the read service. A
+script or an address from somewhere else has to be added there, or the browser refuses it. That is only seen on the
+built server, because `npm run dev` does not use it.
+- **Example:** `web/apps/raceroom/headers.mjs`, and `Portal.cs` for the admin portal
+- **Checked by:** `web/apps/raceroom/headers.test.mjs` and `PortalTests.cs`
 
 ### A chart is plain data, a draw function and `useCanvas`
 A function makes the numbers, another puts them on the canvas, and `useCanvas` takes care of size, sharpness and
-colours. The same scale serves drawing and the pointer.
+colours. It does not draw a chart that is out of sight. The same scale serves drawing and the pointer.
 - **Example:** `web/packages/shared/src/compare/drawHistogram.ts`
 - **Not for:** few shapes that are pointed at one by one, which are SVG (`CircleOfDoom.tsx`)
 

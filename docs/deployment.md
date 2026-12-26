@@ -67,6 +67,9 @@ Create a tunnel in the Zero Trust dashboard, put its token in `.env`, and add fo
 | `race-read.<domain>` | `http://raceroom-read:8080` |
 | `race-ingest.<domain>` | `http://raceroom-ingest:8080` |
 
+Leave Rocket Loader and Web Analytics off for the dashboard. It only runs its own scripts, and refuses what Cloudflare
+puts in the page.
+
 Do not put a Cloudflare Access login in front of `race-ingest` or `race-api`. A collector cannot sign
 in there, and its key is the protection. WebSockets work without any setting.
 

@@ -82,6 +82,25 @@ describe('the read API client', () => {
     }
   });
 
+  it('gives up when there is no answer', async () => {
+    const minute = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(minute.signal);
+    const request = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      (_, init) =>
+        new Promise((_resolve, reject) => {
+          init!.signal!.addEventListener('abort', () => reject(new Error('No answer')));
+        }),
+    );
+    try {
+      const answer = fetchLapsTelemetry('abc', [3], CHANNELS, new AbortController().signal);
+      minute.abort();
+      await expect(answer).rejects.toThrow('No answer');
+    } finally {
+      request.mockRestore();
+      timeout.mockRestore();
+    }
+  });
+
   it('spells several laps as one comma-separated request', async () => {
     stub = stubFetch({
       '/api/v1/recordings/abc/telemetry?lap=3,5&channels=throttle,brake': {
