@@ -128,12 +128,26 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
     [sampledLapNumbers, onSearch],
   );
 
+  // Those who sent data are not always in the timing, and can have the same name as somebody who is.
+  const people = useMemo(() => {
+    const inTiming = Array.isArray(cars) ? withTelemetry(cars, session) : [];
+    const others = driversOf(session).filter((one) =>
+      inTiming.every((car) => car.entryNumber !== one.entryNumber),
+    );
+    const own = withOwnNames([
+      ...inTiming.map(({ entryNumber, displayName }) => ({ entryNumber, displayName })),
+      ...others.map(({ entryNumber, name }) => ({ entryNumber, displayName: name })),
+    ]);
+    return {
+      inTiming,
+      others,
+      ownNames: new Map(own.map(({ entryNumber, displayName }) => [entryNumber, displayName])),
+    };
+  }, [cars, session]);
   const everybody = useMemo(
     () =>
-      cars === null || cars === 'failed' || cars.length === 0
-        ? null
-        : describe(withTelemetry(cars, session), isRace),
-    [cars, session, isRace],
+      people.inTiming.length === 0 ? null : describe(people.inTiming, people.ownNames, isRace),
+    [people, isRace],
   );
   const alone = useMemo(
     () =>
@@ -149,9 +163,10 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
             laps,
           ),
         ],
+        people.ownNames,
         isRace,
       ),
-    [entryNumber, driver, laps, isRace],
+    [entryNumber, driver, laps, people, isRace],
   );
   useEffect(() => {
     if (moved !== undefined) {
@@ -174,23 +189,22 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
   }, [isNobody, onSearch]);
   const known = everybody ?? (cars === null || cars === 'failed' ? null : alone);
   const selected = String(entryNumber);
-  // Those who sent data are known at once, and are not always in the timing.
-  const rows = useMemo(() => {
-    const timed = (everybody?.cars ?? []).map((car) => ({
-      driverKey: car.key,
-      displayName: car.displayName,
-      tier: hasTelemetry(car) ? ('Self' as const) : ('Observed' as const),
-    }));
-    const keys = new Set(timed.map(({ driverKey }) => driverKey));
-    const others = driversOf(session)
-      .map(({ entryNumber, displayName, hasTelemetry: sampled }) => ({
+  // Those who sent data are known at once.
+  const rows = useMemo(
+    () => [
+      ...(everybody?.cars ?? []).map((car) => ({
+        driverKey: car.key,
+        displayName: car.displayName,
+        tier: hasTelemetry(car) ? ('Self' as const) : ('Observed' as const),
+      })),
+      ...people.others.map(({ entryNumber, hasTelemetry: sampled }) => ({
         driverKey: String(entryNumber),
-        displayName,
+        displayName: people.ownNames.get(entryNumber)!,
         tier: sampled ? ('Self' as const) : ('Observed' as const),
-      }))
-      .filter(({ driverKey }) => !keys.has(driverKey));
-    return [...timed, ...others];
-  }, [everybody, session]);
+      })),
+    ],
+    [everybody, people],
+  );
   const name = rows.find(({ driverKey }) => driverKey === selected)?.displayName;
   const select = (key: string) => {
     const chosen = Number(key);
@@ -404,9 +418,18 @@ function Compared({
 /** What the charts share, whoever is chosen. */
 function describe(
   cars: readonly CarTiming[],
+  ownNames: ReadonlyMap<number, string>,
   isRace: boolean,
 ): Omit<StoredRace, 'driver' | 'select' | 'timing'> {
-  const reports = raceReport(withOwnNames(cars), isRace);
+  const reports = raceReport(
+    cars
+      .toSorted((a, b) => a.entryNumber - b.entryNumber)
+      .map((car) => ({
+        ...car,
+        displayName: ownNames.get(car.entryNumber) ?? car.displayName,
+      })),
+    isRace,
+  );
   const field = cars.map(({ entryNumber, displayName, simCarClassId = null }) => ({
     driverKey: String(entryNumber),
     displayName,

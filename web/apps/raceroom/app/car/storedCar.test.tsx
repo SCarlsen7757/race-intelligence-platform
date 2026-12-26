@@ -184,7 +184,7 @@ describe('the car in a stored session', () => {
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Edit' })));
     fireEvent.click(screen.getByRole('button', { name: 'Add a chart below: Lap times' }));
     expect(within(screen.getByRole('dialog')).getAllByText(/Fuel/).length).toBeGreaterThan(0);
-    expect(within(screen.getByRole('dialog')).queryByText(/Loading/)).toBeNull();
+    expect(within(screen.getByRole('dialog')).queryAllByText(/loading/i)).toHaveLength(0);
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Close' })));
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Done' })));
 

@@ -315,6 +315,11 @@
   height: auto;
 }
 
+/* What is said in place of a chart is beside the question mark. */
+.layout[data-stacked='true'] > .pane__chart > :is(.pane__missing, .race__state) {
+  padding-right: 40px;
+}
+
 /* These have no name of their own, and their first line would be below the question mark. */
 .pane__name {
   display: none;

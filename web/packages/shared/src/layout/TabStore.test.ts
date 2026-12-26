@@ -106,16 +106,51 @@ describe('tabs', () => {
       { id: 'pace', name: 'Pace', pane: A },
       { id: 'car', name: 'Car', pane: A },
     ]);
-    // Laps is not shown here, and Race is deleted.
+    // Laps is not shown here.
     const shown = () => store.get().tabs.filter(({ id }) => id !== 'laps');
-    store.delete('race');
     store.shift('car', -1, shown());
-    expect(shown().map(({ name }) => name)).toEqual(['Car', 'Pace']);
-    store.restore('race');
     expect(names(store)).toEqual(['Race', 'Laps', 'Car', 'Pace']);
 
+    store.delete('laps');
+    store.shift('car', -1);
+    store.shift('car', 1);
+    expect(names(store)).toEqual(['Race', 'Car', 'Pace']);
+    store.restore('laps');
     store.shift('race', 1);
-    expect(names(store)).toEqual(['Laps', 'Race', 'Car', 'Pace']);
+    store.shift('race', 1);
+    expect(names(store)).toHaveLength(4);
+    expect(new Set(store.get().tabs.map(({ order }) => order)).size).toBe(4);
+  });
+
+  it('land beside one that is deleted, and not in its place', () => {
+    const store = open([
+      { id: 'race', name: 'Race', pane: A },
+      { id: 'laps', name: 'Laps', pane: A },
+      { id: 'pace', name: 'Pace', pane: A },
+      { id: 'car', name: 'Car', pane: A },
+    ]);
+    store.delete('laps');
+    store.shift('car', -1);
+    // Between Race and Pace is where Laps was.
+    store.restore('laps');
+    expect(names(store)).toEqual(['Race', 'Laps', 'Car', 'Pace']);
+    expect(tab(store, 'car').order).toBe(1.5);
+  });
+
+  it('can be moved past two that have the same place', () => {
+    localStorage.setItem(`${KEY}car`, JSON.stringify({ version: 1, order: 1 }));
+    localStorage.setItem(`${KEY}pace`, JSON.stringify({ version: 1, order: 1 }));
+    const store = open([
+      { id: 'race', name: 'Race', pane: A },
+      { id: 'car', name: 'Car', pane: A },
+      { id: 'pace', name: 'Pace', pane: A },
+    ]);
+    store.shift('race', 1);
+    expect(names(store)).toEqual(['Car', 'Race', 'Pace']);
+    // It is one change.
+    expect(store.undo()).toBe('race');
+    expect(names(store)).toEqual(['Race', 'Car', 'Pace']);
+    expect(store.get().canUndo).toBe(false);
   });
 
   it('do not move past the ends', () => {

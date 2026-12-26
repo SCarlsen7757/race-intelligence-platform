@@ -225,9 +225,23 @@ export class TabStore {
     }
 
     // Just past it, and not in the place of one that cannot be seen now.
-    const beyond = this.row[this.row.findIndex((tab) => tab.id === next.id) + by];
+    const others = this.row.filter((tab) => tab.id !== id);
+    const nextAt = others.findIndex((tab) => tab.id === next.id);
+    const beyond = others[nextAt + by];
     const order = beyond === undefined ? next.order + by : (next.order + beyond.order) / 2;
-    this.change(id, { order }, 'shift');
+    if (order !== next.order && order !== beyond?.order) {
+      this.change(id, { order }, 'shift');
+      return;
+    }
+
+    // There is no place between two that have the same one, which two windows can bring about.
+    const together = newId();
+    others.toSpliced(by > 0 ? nextAt + 1 : nextAt, 0, tabs[at]!).forEach((tab, i) =>
+      this.write(tab.id, { ...this.saved.get(tab.id), version: LAYOUT_VERSION, order: i }, '', {
+        together,
+        from: id,
+      }),
+    );
   }
 
   /** Takes back the last change made in this window, and says which tab to look at. */
