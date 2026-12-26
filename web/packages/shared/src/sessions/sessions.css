@@ -1,11 +1,11 @@
 .sessions {
   display: grid;
-  gap: 36px;
+  gap: var(--space-48);
   max-width: 1280px;
 }
 
 .sessions h2 {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-8);
   font-size: var(--section);
 }
 
@@ -17,7 +17,7 @@
 
 /* To choose from and not to read numbers in, so it has more room than other tables. */
 .sessions__table :is(th, td) {
-  padding: 9px 16px 9px 0;
+  padding: var(--space-8) var(--space-16) var(--space-8) 0;
   text-align: left;
   vertical-align: baseline;
   white-space: normal;
@@ -34,7 +34,7 @@
 
 .sessions__link {
   color: inherit;
-  font-weight: 650;
+  font-weight: var(--strong);
   text-decoration: none;
 }
 
@@ -50,13 +50,13 @@
 }
 
 .sessions__table .sessions__day {
-  padding-top: 20px;
-  font-weight: 650;
+  padding-top: var(--space-16);
+  font-weight: var(--strong);
 }
 
 .sessions__table .sessions__number {
   text-align: right;
-  padding-right: 32px;
+  padding-right: var(--space-24);
   white-space: nowrap;
 }
 
@@ -71,18 +71,18 @@
 }
 
 .sessions details {
-  margin-top: 16px;
+  margin-top: var(--space-16);
 }
 
 .sessions summary {
   width: fit-content;
-  padding: 6px 0;
+  padding: var(--space-6) 0;
   color: var(--muted);
   cursor: pointer;
 }
 
 .sessions .button {
-  margin-top: 16px;
+  margin-top: var(--space-16);
 }
 
 @media (width < 760px) {
@@ -98,8 +98,8 @@
   .sessions__table tr {
     display: flex;
     flex-wrap: wrap;
-    gap: 3px 14px;
-    padding: 12px 0;
+    gap: var(--space-4) var(--space-12);
+    padding: var(--space-12) 0;
   }
 
   .sessions__table :is(th, td),
@@ -118,7 +118,7 @@
   }
 
   .sessions__table .sessions__day {
-    padding-top: 12px;
+    padding-top: var(--space-12);
   }
 
   .sessions__unit {

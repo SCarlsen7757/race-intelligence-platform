@@ -23,13 +23,15 @@ const NAMED =
     ' ',
   );
 
+const rule = (text: string) => ({ path: 'an example', text });
+
 /** Every place that breaks a rule, so that a failing test says where. */
 const breaks = (of: { path: string; text: string }[], rule: RegExp) =>
   of.flatMap(({ path, text }) =>
     [...text.matchAll(rule)].map((match) => `${path}: ${match[0].trim()}`),
   );
 
-/** docs/design.md says why. */
+/** docs/design.md says why, and docs/frontend.md how. */
 describe('the look of every page', () => {
   it('looks at the dashboard and the admin portal', () => {
     const paths = stylesheets.map(({ path }) => path);
@@ -77,9 +79,33 @@ describe('the look of every page', () => {
     expect(breaks(rules, /font-size: (?!var\()[^;]+;/g)).toEqual([]);
   });
 
+  it('takes every space from the scale', () => {
+    const lengths = '(?!0(px)? *[;,)])(?<![\\w.-])\\d*\\.?\\d+(px|rem|pt|cm)\\b';
+    const spaces = new RegExp(
+      `(?<![\\w-])(margin|padding|(row-|column-)?gap)[\\w-]*:[^;{}]*${lengths}[^;{}]*;`,
+      'g',
+    );
+    expect(breaks(stylesheets, spaces)).toEqual([]);
+    expect(breaks(['a { gap: 9px; }', 'a { padding: 0 0.5rem; }'].map(rule), spaces)).toHaveLength(
+      2,
+    );
+    expect(breaks(['a { margin: 0 -1px; }', 'a { gap: 0.2em; }'].map(rule), spaces)).toEqual([]);
+  });
+
+  it('has lines of one pixel, or two for what stands out', () => {
+    const borders = /(?<![\w-])border(-\w+)*:[^;{}]*?(?<![\w-])(?![12]px|0)[\d.]+px[^;{}]*;/g;
+    expect(breaks(stylesheets, borders)).toEqual([]);
+    expect(breaks(['a { border-left: 1.5px solid red; }'].map(rule), borders)).toHaveLength(1);
+  });
+
+  it('has three weights of text', () => {
+    const weights = /font-weight: (?!(normal|inherit|var\(--(strong|heavy)\));)[^;]+;/g;
+    expect(breaks(stylesheets, weights)).toEqual([]);
+  });
+
   it('is not worked around in the code', () => {
     const styles =
-      /(border\w*Radius|\w+Shadow|textTransform|fontFamily|fontSize)['"]?:|\d+px \$\{/g;
+      /(border\w*Radius|\w+Shadow|textTransform|font(Family|Size|Weight)|(margin|padding)\w*|gap)['"]?: *['"`\d]|\d+px \$\{/g;
     expect(breaks(code, styles)).toEqual([]);
   });
 });

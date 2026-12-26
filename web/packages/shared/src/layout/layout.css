@@ -5,7 +5,7 @@
 
 .page--fill .page__main {
   /* What is in the outer panes lines up with the header. */
-  padding: 0 6px 6px;
+  padding: 0 var(--space-4) var(--space-4);
   overflow: auto;
 }
 
@@ -15,8 +15,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
-  margin: 4px 20px;
+  gap: var(--space-4) var(--space-12);
+  margin: var(--space-4) var(--space-16);
 }
 
 .tabs nav {
@@ -29,20 +29,20 @@
   display: inline-flex;
   align-items: center;
   min-height: 30px;
-  padding: 0 12px;
+  padding: 0 var(--space-12);
   color: var(--muted);
   text-decoration: none;
   white-space: nowrap;
 }
 
 .tabs a {
-  border-bottom: 3px solid transparent;
+  border-bottom: 2px solid transparent;
 }
 
 .tabs a[aria-current] {
   border-color: var(--ink);
   color: var(--ink);
-  font-weight: 650;
+  font-weight: var(--strong);
 }
 
 .tabs :is(a, button):hover:not(:disabled) {
@@ -56,14 +56,14 @@
 }
 
 .tabs button:disabled {
-  opacity: 0.5;
+  opacity: 0.6;
   cursor: default;
 }
 
 .tabs input {
   min-height: 30px;
   padding-block: 0;
-  font-weight: 650;
+  font-weight: var(--strong);
 }
 
 .tabs__add {
@@ -77,13 +77,13 @@
 }
 
 .tabs__edit > span {
-  margin-left: 10px;
+  margin-left: var(--space-8);
   color: var(--muted);
 }
 
 .tabs__problem {
   margin: 0;
-  font-weight: 650;
+  font-weight: var(--strong);
 }
 
 .tabs__problem:empty {
@@ -167,9 +167,9 @@
 /* A chart fits the room it gets, whatever the size of the window. */
 .pane__chart {
   flex: 1;
-  --pane-space: 10px;
+  --pane-space: var(--space-8);
   min-height: 0;
-  padding: var(--pane-space) 14px;
+  padding: var(--pane-space) var(--space-12);
   overflow: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--rule) transparent;
@@ -205,12 +205,12 @@
 }
 
 .pane__missing b {
-  margin-right: 6px;
+  margin-right: var(--space-6);
   color: var(--ink);
 }
 
 .pane__missing .button {
-  margin-left: 10px;
+  margin-left: var(--space-8);
 }
 
 .pane__bar {
@@ -247,9 +247,9 @@
 .pane__grip {
   flex: 1 1 60px;
   min-width: 0;
-  padding: 5px 10px;
+  padding: var(--space-4) var(--space-8);
   overflow: hidden;
-  font-weight: 650;
+  font-weight: var(--strong);
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: grab;
@@ -292,7 +292,7 @@
   display: flex;
   flex-wrap: wrap;
   align-content: flex-start;
-  gap: 14px;
+  gap: var(--space-12);
 }
 
 .layout[data-stacked='true'] > * {
@@ -317,7 +317,7 @@
 
 /* What is said in place of a chart is beside the question mark. */
 .layout[data-stacked='true'] > .pane__chart > :is(.pane__missing, .race__state) {
-  padding-right: 48px;
+  padding-right: var(--space-48);
 }
 
 /* These have no name of their own, and their first line would be below the question mark. */
@@ -371,9 +371,9 @@
 .chart-list form {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 10px;
+  gap: var(--space-8);
   align-items: center;
-  padding: 14px 16px;
+  padding: var(--space-12) var(--space-16);
   border-bottom: 1px solid var(--rule);
 }
 
@@ -383,27 +383,30 @@
 
 .chart-list__found {
   overflow: auto;
-  padding: 4px 16px 16px;
+  padding: var(--space-4) var(--space-16) var(--space-16);
 }
 
 .chart-list h3 {
-  margin: 14px 0 4px;
+  margin: var(--space-12) 0 var(--space-4);
   color: var(--muted);
 }
 
 .chart-list section button {
   display: grid;
   grid-template-columns: 170px 1fr;
-  gap: 2px 14px;
+  gap: var(--space-2) var(--space-12);
   width: 100%;
-  padding: 8px;
+  padding: var(--space-8);
   border-top: 1px solid var(--grid);
   text-align: left;
 }
 
-.chart-list section button:is(:hover, :focus-visible) {
-  background: var(--ink);
-  color: var(--ground);
+.chart-list section button:hover {
+  background: var(--surface);
+}
+
+.chart-list section button:focus-visible {
+  outline-offset: -2px;
 }
 
 .chart-list section :is(span, small) {
@@ -444,10 +447,10 @@
 .parts :is(header, footer) {
   display: flex;
   flex: none;
-  gap: 10px;
+  gap: var(--space-8);
   align-items: center;
   justify-content: space-between;
-  padding: 10px 14px;
+  padding: var(--space-8) var(--space-12);
 }
 
 .parts h2 {
@@ -456,7 +459,7 @@
 
 .parts ul {
   margin: 0;
-  padding: 0 14px;
+  padding: 0 var(--space-12);
   overflow: auto;
   border-block: 1px solid var(--rule);
   list-style: none;
@@ -475,7 +478,7 @@
 .parts label {
   display: flex;
   flex: 1;
-  gap: 10px;
+  gap: var(--space-8);
   align-items: center;
   min-width: 0;
   cursor: pointer;
@@ -501,8 +504,7 @@
 }
 
 .parts li button:hover {
-  background: var(--ink);
-  color: var(--ground);
+  background: var(--surface);
 }
 
 .parts li button[aria-disabled='true'] {
@@ -525,7 +527,7 @@
 }
 
 .parts .button[aria-disabled='true'] {
-  opacity: 0.5;
+  opacity: 0.6;
   cursor: default;
 }
 
@@ -546,8 +548,7 @@
 }
 
 .share::backdrop {
-  background: var(--ground);
-  opacity: 0.6;
+  background: color-mix(in srgb, var(--ground) 70%, transparent);
 }
 
 .share header {
@@ -555,7 +556,7 @@
   flex: none;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 18px;
+  padding: var(--space-8) var(--space-16);
   border-bottom: 1px solid var(--rule);
 }
 
@@ -565,43 +566,43 @@
 
 .share__body {
   display: grid;
-  gap: 22px;
-  padding: 16px 18px 20px;
+  gap: var(--space-24);
+  padding: var(--space-16) var(--space-16) var(--space-16);
   overflow: auto;
   overflow-wrap: anywhere;
 }
 
 .share :is(ol, ul) {
   display: grid;
-  gap: 12px;
+  gap: var(--space-12);
   margin: 0;
-  padding-left: 22px;
+  padding-left: var(--space-24);
 }
 
 .share ul {
-  gap: 5px;
+  gap: var(--space-6);
 }
 
 .share textarea {
   display: block;
   width: 100%;
-  margin-top: 6px;
+  margin-top: var(--space-6);
   resize: vertical;
 }
 
 .share__buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--space-8);
 }
 
 .share__result {
   display: grid;
-  gap: 22px;
+  gap: var(--space-24);
 }
 
 .share__left-out {
-  margin-top: 8px;
+  margin-top: var(--space-8);
   color: var(--muted);
 }
 
@@ -611,7 +612,7 @@
 }
 
 .share__problem {
-  margin-bottom: 6px;
+  margin-bottom: var(--space-6);
   color: var(--error);
 }
 
@@ -622,21 +623,21 @@
 .share__tabs {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-  gap: 14px;
-  margin-bottom: 14px;
+  gap: var(--space-12);
+  margin-bottom: var(--space-12);
 }
 
 .share figcaption {
-  margin-bottom: 4px;
-  font-weight: 650;
+  margin-bottom: var(--space-4);
+  font-weight: var(--strong);
 }
 
 .copy {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: var(--space-4) var(--space-12);
   align-items: center;
-  margin-top: 6px;
+  margin-top: var(--space-6);
 }
 
 .copy textarea {
@@ -685,7 +686,7 @@
 }
 
 .drawing__chart {
-  padding: 4px 6px;
+  padding: var(--space-4) var(--space-6);
   font-size: var(--small);
   line-height: 1.2;
 }
@@ -697,11 +698,11 @@
 
 @media (width < 760px) {
   .tabs {
-    margin-inline: 12px;
+    margin-inline: var(--space-12);
   }
 
   .tabs a {
     min-height: var(--control);
-    padding-inline: 10px;
+    padding-inline: var(--space-8);
   }
 }
