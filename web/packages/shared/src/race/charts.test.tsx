@@ -278,7 +278,7 @@ describe('the laps of a driver', () => {
     expect(rows).toEqual([
       ['Pace', 'Time', 'Lap'],
       ['', '1:07.000 not valid', '3'],
-      ['0.0 % behind', '1:08.000', '2'],
+      ['0.0 % behind', '1:08.000 best', '2'],
       ['1.5 % behind', '1:09.000', '1'],
     ]);
   });

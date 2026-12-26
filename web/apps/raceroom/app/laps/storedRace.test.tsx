@@ -102,7 +102,7 @@ describe('a stored race', () => {
 
     await screen.findByRole('region', { name: 'Result' });
     expect(rowsOf('Result')).toEqual([
-      ['1', 'Ada Ash', '', '2', '3', '0', '1:29.500'],
+      ['1', 'Ada Ash', '', '2', '3', '0', '1:29.500 best'],
       ['2', 'Ben Blue, with telemetry', '2.5', '1', '3', '1', '1:30.000'],
     ]);
     expect(rowsOf('Stints')).toEqual([
@@ -170,7 +170,7 @@ describe('a stored race', () => {
     expect(screen.getByLabelText<HTMLSelectElement>('Driver').value).toBe('2');
     expect(screen.getByRole('option', { name: /^Ben Blue/ })).toBeDefined();
     expect(rowsOf('Laps and sectors')).toEqual([
-      ['1', '1:35.000', ''],
+      ['1', '1:35.000 best', ''],
       ['2', '1:33.000', 'Not valid'],
     ]);
     expect(chart('Best sectors').queryByText('Ben Blue')).toBeNull();
@@ -199,7 +199,7 @@ describe('a stored race', () => {
 
     await screen.findByRole('region', { name: 'Laps and sectors' });
     expect(rowsOf('Laps and sectors')).toEqual([
-      ['1', '1:35.000', ''],
+      ['1', '1:35.000 best', ''],
       ['2', '1:33.000', 'Not valid'],
     ]);
     expect(chart('Best sectors').getByText('The other cars were not saved')).toBeDefined();

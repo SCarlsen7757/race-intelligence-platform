@@ -23,7 +23,7 @@ export function Stints() {
         {cars.map((car) => (
           <tr key={car.key} data-selected={car === driver} onClick={() => select(car.key)}>
             <th scope="row">
-              <button type="button" aria-pressed={car === driver}>
+              <button type="button" aria-pressed={car === driver} title={car.displayName}>
                 {car.displayName}
               </button>
             </th>

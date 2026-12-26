@@ -1,3 +1,4 @@
+import { Best } from '../race/Best';
 import { formatFinishStatus, formatLapTime, NOT_REPORTED } from '../format/format';
 import { isBest } from '../race/BestSectors';
 import { ClassMark } from '../race/ClassMark';
@@ -56,7 +57,7 @@ export function Result() {
               )}
               <th scope="row" className="timing__text timing__driver">
                 <div className="timing__name">
-                  <button type="button" aria-pressed={chosen}>
+                  <button type="button" aria-pressed={chosen} title={car.displayName}>
                     {hasTelemetry(car) ? <b>{car.displayName}</b> : car.displayName}
                     {hasTelemetry(car) && <span className="visually-hidden">, with telemetry</span>}
                   </button>
@@ -69,8 +70,8 @@ export function Result() {
               <td className="timing__stops">
                 {car.pitVisits.filter(({ stopped }) => stopped).length}
               </td>
-              <td className={isBest(car.bestLapMs, best) ? 'best' : undefined}>
-                {formatLapTime(car.bestLapMs)}
+              <td>
+                <Best when={isBest(car.bestLapMs, best)}>{formatLapTime(car.bestLapMs)}</Best>
               </td>
             </tr>
           );

@@ -38,13 +38,35 @@ export function useCanvas(draw: Draw) {
     const again = () => paint(element, latest.current);
     const observer = new ResizeObserver(again);
     observer.observe(element);
+    const forget = onSharpness(again);
     // The labels are drawn, so they cannot change font by themselves.
     void document.fonts?.ready.then(again);
 
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      forget();
+    };
   }, []);
 
   return canvas;
+}
+
+/** Tells when the window goes to a screen with other pixels, or somebody zooms in. */
+function onSharpness(tell: () => void): () => void {
+  const end = new AbortController();
+  const listen = () => {
+    matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener(
+      'change',
+      () => {
+        tell();
+        listen();
+      },
+      { once: true, signal: end.signal },
+    );
+  };
+  listen();
+
+  return () => end.abort();
 }
 
 /** Draws a canvas again in every frame for which there is a new version. Keep both the same between renders. */

@@ -8,8 +8,8 @@ import { TabStore, type ReadyTab, type Tab, type TabState } from './TabStore';
 
 /** Narrower than this is a phone, where nothing is beside anything else. */
 const PHONE = 760;
-/** Up to this, charts go below each other when there is no room for them side by side. */
-const SMALL = 1100;
+/** Up to this, a tablet on its side, charts go below each other when there is no room for them side by side. */
+const SMALL = 1200;
 /** For a chart that this version does not know. */
 const UNKNOWN: Size = { width: 160, height: 60 };
 

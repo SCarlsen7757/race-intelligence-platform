@@ -63,6 +63,14 @@
   min-width: 24px;
 }
 
+/* The browser paints a ground behind each text there, so an edge instead of a fill. */
+@media (forced-colors: active) {
+  .stints li {
+    border: 1px solid var(--ink);
+    background: var(--ground);
+  }
+}
+
 /* The stints below it on the page say the same. */
 @container (width < 420px) {
   .timing .timing__stops {

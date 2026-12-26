@@ -100,8 +100,7 @@
   grid-column: 1;
   max-height: calc(100dvh - 32px);
   overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--rule) transparent;
+  scrollbar-color: var(--muted) transparent;
 }
 
 .guide__contents input {
@@ -151,6 +150,16 @@
   outline-offset: -2px;
 }
 
+@media (width < 760px), (pointer: coarse) {
+  .guide__contents summary {
+    padding: var(--space-12) 0;
+  }
+
+  .guide__contents a {
+    padding: var(--space-12) var(--space-12);
+  }
+}
+
 .guide__jump {
   display: none;
 }
@@ -172,14 +181,6 @@
     margin-top: var(--space-48);
   }
 
-  .guide__contents summary {
-    padding: var(--space-12) 0;
-  }
-
-  .guide__contents a {
-    padding: var(--space-12) var(--space-12);
-  }
-
   .guide--whole .guide__page dl > div {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -190,7 +191,7 @@
 .guide-panel {
   position: fixed;
   inset: 0 0 0 auto;
-  width: min(430px, 100vw);
+  width: min(430px, 100%);
   max-width: none;
   height: 100dvh;
   max-height: none;
@@ -202,8 +203,9 @@
   border-width: 0 0 0 2px;
   background: var(--ground);
   color: var(--ink);
-  scrollbar-width: thin;
-  scrollbar-color: var(--rule) transparent;
+  /* Below its buttons, which stay at the top. */
+  scroll-padding-top: calc(var(--control) + 2 * var(--space-12));
+  scrollbar-color: var(--muted) transparent;
 }
 
 .guide-panel[data-side='left'] {
@@ -227,10 +229,6 @@
 
 .guide-panel .guide {
   padding: var(--space-4) var(--space-16) var(--space-24);
-}
-
-.guide-panel h2 {
-  scroll-margin-top: 70px;
 }
 
 /* In the corner of a chart, when the mouse or the keyboard is on it. A finger has no way to be on it. */
@@ -268,23 +266,34 @@
 
 @media (width < 760px) {
   .guide-panel {
-    width: 100vw;
+    width: 100%;
     border: 0;
   }
+}
 
+/* A finger needs more than what is drawn. */
+@media (width < 760px), (pointer: coarse) {
+  .help {
+    border-color: var(--rule);
+    color: var(--muted);
+  }
+
+  .help::after {
+    content: '';
+    position: absolute;
+    inset: -4px -4px -14px -14px;
+  }
+}
+
+@media (width < 760px) {
   .help {
     top: 0;
     right: 0;
     width: 34px;
     height: 34px;
-    border-color: var(--rule);
-    color: var(--muted);
   }
 
-  /* A finger needs more than what is drawn. */
   .help::after {
-    content: '';
-    position: absolute;
     inset: 0 0 -12px -12px;
   }
 }
