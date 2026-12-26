@@ -7,7 +7,9 @@ import { fetchSessions, type FetchSessionsOptions } from '../history/client';
 import type { StoredSession } from '../history/contracts';
 import { driversOf, type StoredDriver } from '../history/drivers';
 import { least } from '../race/least';
-import { sessionTypeName, useSim } from '../sim/sim';
+import type { RaceSearch } from '../race/raceRoute';
+import { sessionTypeName, useSimBase } from '../sim/sim';
+import { defaultDriver } from '../stored/lastDriver';
 import { trackLabel } from './trackLabel';
 
 const DAY = new Intl.DateTimeFormat('en-GB', {
@@ -197,7 +199,7 @@ function StoredTables({ sessions }: { sessions: readonly StoredSession[] }) {
 }
 
 function StoredRow({ session }: { session: StoredSession }) {
-  const sim = useSim();
+  const sim = useSimBase();
   const drivers = driversOf(session);
   const cars = new Set(drivers.map(({ carName }) => carName).filter((name) => name !== undefined));
   const laps = Math.max(...drivers.map(({ lapCount }) => lapCount));
@@ -242,7 +244,7 @@ function StoredRow({ session }: { session: StoredSession }) {
 }
 
 function EmptyRow({ session }: { session: StoredSession }) {
-  const sim = useSim();
+  const sim = useSimBase();
 
   return (
     <tr className="sessions__row">
@@ -261,11 +263,17 @@ function EmptyRow({ session }: { session: StoredSession }) {
 }
 
 function SessionLink({ session }: { session: StoredSession }) {
+  const drivers = driversOf(session);
+
   return (
     <Link
       className="sessions__link"
       to="/sessions/$sessionId"
       params={{ sessionId: session.sessionId }}
+      // Without it the page would find it out, and load the session twice.
+      search={(): RaceSearch =>
+        drivers.length > 1 ? { driver: defaultDriver(drivers).entryNumber } : {}
+      }
     >
       {trackLabel(session.trackName, session.layoutName)}
     </Link>

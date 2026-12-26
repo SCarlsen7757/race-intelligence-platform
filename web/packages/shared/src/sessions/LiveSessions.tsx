@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useAge } from '../format/useAge';
 import type { LiveRoomSummary } from '../live/contracts';
-import { sessionTypeName, useSim } from '../sim/sim';
+import { sessionTypeName, useSimBase } from '../sim/sim';
 import { trackLabel } from './trackLabel';
 
 interface LiveSessionsProps {
@@ -16,7 +16,7 @@ function Age({ atUtc }: { atUtc: string }) {
 
 /** Every session being driven right now, and who is sending data from it. */
 export function LiveSessions({ rooms, connected }: LiveSessionsProps) {
-  const sim = useSim();
+  const sim = useSimBase();
 
   return (
     <section aria-labelledby="live-sessions">

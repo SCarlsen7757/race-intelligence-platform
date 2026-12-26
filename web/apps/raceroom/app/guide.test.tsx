@@ -10,6 +10,7 @@ import { testSim } from '@race-intelligence/shared/testing/testSim.ts';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RACEROOM } from './sim';
+import { RACEROOM_BASE } from './simBase';
 import { FakeWebSocket } from './testing/fakeWebSocket';
 import { renderApp } from './testing/renderApp';
 
@@ -123,6 +124,8 @@ describe('the guide', () => {
     const opener = screen.getByRole('button', { name: 'Guide' });
     opener.focus();
     await click('Guide');
+    // It is a file of its own, which has to come first.
+    await screen.findByRole('dialog', { name: 'Guide' });
     const panel = () => screen.queryByRole('dialog', { name: 'Guide' });
     await expectAccessible();
     const inside = within(panel()!);
@@ -145,6 +148,42 @@ describe('the guide', () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it('leaves the page as it is when it cannot be loaded, and tries again', async () => {
+    const load = vi.spyOn(RACEROOM_BASE, 'loadGuidePanel').mockRejectedValue(new Error('offline'));
+    await renderApp('/');
+    await click('Guide');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    screen.getByRole('heading', { name: 'Sessions' });
+    expect(screen.getByRole('link', { name: 'Open it in a new tab' }).getAttribute('href')).toBe(
+      '/guide/sessions',
+    );
+
+    load.mockRestore();
+    await click('Guide');
+    await screen.findByRole('dialog', { name: 'Guide' });
+    expect(screen.queryByRole('link', { name: 'Open it in a new tab' })).toBeNull();
+  });
+
+  it('does not take the focus from somebody who has gone on before it came', async () => {
+    let come!: () => void;
+    const { loadGuidePanel } = RACEROOM_BASE;
+    const load = vi.spyOn(RACEROOM_BASE, 'loadGuidePanel').mockImplementation(async () => {
+      await new Promise<void>((resolve) => (come = resolve));
+      return loadGuidePanel();
+    });
+    await renderApp('/');
+    const button = screen.getByRole('button', { name: 'Guide' });
+    button.focus();
+    await click('Guide');
+    const heading = screen.getByRole('heading', { name: 'Sessions' });
+    heading.focus();
+    await act(async () => come());
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(heading);
+    load.mockRestore();
+  });
+
   it('covers a phone, so that nothing behind it can be reached', async () => {
     const showModal = vi.fn(function (this: HTMLDialogElement) {
       this.open = true;
@@ -155,6 +194,7 @@ describe('the guide', () => {
     vi.stubGlobal('innerWidth', 390);
     await renderApp('/');
     await click('Guide');
+    await screen.findByRole('dialog');
     expect(showModal).toHaveBeenCalledOnce();
     // Escape and the gesture for going back close a dialog without a key being pressed.
     const panel = screen.getByRole<HTMLDialogElement>('dialog');

@@ -1,7 +1,7 @@
 import { Link, useLocation } from '@tanstack/react-router';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { GuideContext, type OpenGuide } from '../guide/GuideContext';
-import { GuidePanel } from '../guide/GuidePanel';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { GuideContext } from '../guide/GuideContext';
+import { useGuidePanel } from '../guide/useGuidePanel';
 import { useConnected } from '../live/useLive';
 import { ErrorBanner } from './ErrorBanner';
 import { SkipButton } from './SkipButton';
@@ -29,15 +29,6 @@ interface PageProps {
   children: ReactNode;
 }
 
-/** What of the guide is open. */
-interface Help {
-  readonly page: string;
-  /** Away from what it is about, so that both can be seen. */
-  readonly side: 'left' | 'right';
-  /** How many times one was opened, because each begins anew. */
-  readonly opened: number;
-}
-
 /** The frame around every screen: what it is about, the way back, and what is wrong if anything is. */
 export function Page({
   title,
@@ -52,13 +43,7 @@ export function Page({
   fill,
   children,
 }: PageProps) {
-  const [help, setHelp] = useState<Help | null>(null);
-  const openGuide = useCallback<OpenGuide>((page, about) => {
-    const box = about?.getBoundingClientRect();
-    const isRight = box !== undefined && box.left + box.width / 2 > window.innerWidth / 2;
-    setHelp((now) => ({ page, side: isRight ? 'left' : 'right', opened: (now?.opened ?? 0) + 1 }));
-  }, []);
-  const closeGuide = useCallback(() => setHelp(null), []);
+  const help = useGuidePanel();
   const heading = useFocusOnArrival();
   const main = useRef<HTMLElement>(null);
 
@@ -81,22 +66,27 @@ export function Page({
             {live === true && <Connection stopped={stopped} />}
             {links}
             {guide !== undefined && (
-              <button type="button" className="button" onClick={() => openGuide(guide)}>
+              <button
+                type="button"
+                className="button"
+                onPointerEnter={help.prepare}
+                onFocus={help.prepare}
+                onClick={() => help.open(guide)}
+              >
                 Guide
               </button>
             )}
           </div>
         </div>
         {row}
+        {guide !== undefined && help.problem}
       </header>
       {live === true && <ErrorBanner onDismiss={() => heading.current!.focus()} />}
 
       <main ref={main} className="page__main" tabIndex={-1}>
-        <GuideContext value={guide === undefined ? null : openGuide}>{children}</GuideContext>
+        <GuideContext value={guide === undefined ? null : help.open}>{children}</GuideContext>
       </main>
-      {help !== null && (
-        <GuidePanel key={help.opened} first={help.page} side={help.side} onClose={closeGuide} />
-      )}
+      {help.panel}
     </div>
   );
 }

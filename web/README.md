@@ -53,10 +53,10 @@ packages/shared/src/
   history/     reading stored sessions
   replay/      starting and controlling a replay
   guide/       what every chart and word on the screens means
-  sim/         SimDefinition, what an app tells the shared code about its game
+  sim/         SimBase and SimDefinition, what an app tells the shared code about its game
 apps/raceroom/app/
   routes/      the URL surface: /, /rooms/$roomId (Race), /sessions/$sessionId (stored) and /guide/$page
-  sim.ts       RaceRoom's SimDefinition
+  sim.ts       RaceRoom's SimDefinition, and simBase.ts what the list of sessions needs of it
   race/ car/   its own charts for a live session
   laps/        the laps it records and reads, and their channels
   telemetry/   its store, its messages and the generated channel types

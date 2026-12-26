@@ -83,8 +83,8 @@ export function LapsDriven({ show }: ChartProps) {
           </tr>
         </thead>
         <tbody>
-          {[...laps]
-            .sort((a, b) => b.lapNumber - a.lapNumber)
+          {laps
+            .toSorted((a, b) => b.lapNumber - a.lapNumber)
             .map(({ lapNumber, lapTimeMs, valid }) => (
               <tr
                 key={lapNumber}

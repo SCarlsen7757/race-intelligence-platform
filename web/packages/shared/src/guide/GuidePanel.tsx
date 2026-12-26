@@ -5,20 +5,18 @@ import { GuideArticle } from './GuideArticle';
 import { PanelContext } from './GuideLink';
 import { guidePages, START } from './pages';
 
+export interface GuidePanelProps {
+  first: string;
+  side: 'left' | 'right';
+  onClose: () => void;
+}
+
 /**
  * One page of the guide over the screen. What is behind it goes on, and can be used.
  *
  * Remembered, because the screen behind it is drawn again ten times a second.
  */
-export const GuidePanel = memo(function GuidePanel({
-  first,
-  side,
-  onClose,
-}: {
-  first: string;
-  side: 'left' | 'right';
-  onClose: () => void;
-}) {
+export const GuidePanel = memo(function GuidePanel({ first, side, onClose }: GuidePanelProps) {
   const pages = guidePages(useSim());
   const [trail, setTrail] = useState<readonly string[]>([first]);
   const id = trail.at(-1)!;
