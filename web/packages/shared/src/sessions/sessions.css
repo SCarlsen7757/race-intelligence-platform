@@ -130,6 +130,11 @@
     display: none;
   }
 
+  /* The names alone fit on one line more often. */
+  .sessions__table .maker-logo {
+    display: none;
+  }
+
   .sessions__table .sessions__track {
     order: -1;
     width: 100%;

@@ -73,7 +73,7 @@ export function Page({
           {details !== undefined && <p className="page__details">{details}</p>}
           {car !== undefined && (
             <div className="page__car">
-              <Picture src={car.src} alt={car.alt} className="page__car-picture" />
+              <Picture src={car.src} alt={car.alt} />
             </div>
           )}
           <div className="page__end">
@@ -109,11 +109,9 @@ function LayoutPicture({ id }: { id: string }) {
   const layout = useSimBase().pictures.layout(id);
 
   return (
-    <Picture
-      src={layout?.small ?? null}
-      large={layout?.large ?? null}
-      className="page__layout-picture"
-    />
+    <div className="page__layout">
+      <Picture src={layout?.small ?? null} large={layout?.large ?? null} />
+    </div>
   );
 }
 

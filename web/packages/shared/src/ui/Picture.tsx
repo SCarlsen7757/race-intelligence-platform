@@ -5,7 +5,7 @@ interface PictureProps {
   src: string | null;
   /** The same one for a screen with twice as many pixels. */
   large?: string | null;
-  className: string;
+  className?: string;
   /** What it shows, when that is not in words beside it. */
   alt?: string;
   /** For a list, where most of them are further down. */

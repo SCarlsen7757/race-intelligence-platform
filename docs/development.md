@@ -633,7 +633,13 @@ is in the repository unchanged, as `src/RaceIntelligence.Ingest.RaceRoom/r3e-dat
 python tools/update-raceroom-data.py
 ```
 
-It says what is new. Commit the file, and the ingest API puts the changes in the database when it starts. Until then, a new
+It says what is new. The dashboard has the names of the classes in a file of its own, so run this too, in `web/`:
+
+```powershell
+npm run classes
+```
+
+Commit both files, and the ingest API puts the changes in the database when it starts. Until then, a new
 car is stored with its number and without a name.
 
 ## Adding a database migration

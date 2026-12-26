@@ -27,35 +27,42 @@
 }
 
 /*
- * Pictures use the space above and below the line as well, so the header is no higher with them. A layout is
- * drawn somewhere in a square, and a car in the lower part of its picture.
+ * A picture in the header takes what is left on the line, and also the space above and below it. So the header is
+ * no higher with it, and has no more lines. Where it does not fit it goes below the line, which is cut off.
  */
-.page__layout-picture,
-.page__car-picture {
-  display: block;
+.page__layout,
+.page__car {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  min-width: 0;
   height: calc(var(--control) + 2 * var(--space-6));
-  aspect-ratio: 1;
   margin-block: calc(-1 * var(--space-6));
+  margin-left: calc(-1 * var(--space-16));
+  overflow: hidden;
+}
+
+.page__layout {
+  max-width: calc(var(--control) + 2 * var(--space-6) + var(--space-16));
+}
+
+/* The first on the line, so that the picture can be below it. */
+.page__layout::before,
+.page__car::before {
+  content: '';
+  height: 100%;
+}
+
+.page__layout img,
+.page__car img {
+  height: 100%;
+  aspect-ratio: 1;
+  margin-left: var(--space-16);
   object-fit: contain;
 }
 
-/* Takes what is left on the line, and the picture is only there when that is enough. It never makes another line. */
-.page__car {
-  container-type: inline-size;
-  flex: 1 1 0;
-  min-width: 0;
-  margin-left: calc(-1 * var(--space-16));
-}
-
-.page__car-picture {
+.page__car img {
   aspect-ratio: 2;
-  margin-left: var(--space-16);
-}
-
-@container (width < 8rem) {
-  .page__car-picture {
-    display: none;
-  }
 }
 
 /* The logo of who made a car, before its name. */
@@ -156,7 +163,7 @@
   }
 
   .page__title,
-  .page__layout-picture,
+  .page__layout,
   .page__details {
     order: 1;
   }
@@ -166,13 +173,19 @@
   }
 
   /* On the line of the track's name, at the end. */
-  .page__title:has(+ .page__layout-picture) {
+  .page__title:has(+ .page__layout) {
     width: calc(100% - 40px - var(--space-8));
   }
 
-  .page__layout-picture {
+  .page__layout {
+    flex: none;
     height: 40px;
     margin-block: calc(-1 * var(--space-8));
+    margin-left: 0;
+  }
+
+  .page__layout img {
+    margin-left: 0;
   }
 
   .page__car {
