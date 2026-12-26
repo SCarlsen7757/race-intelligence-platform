@@ -156,7 +156,7 @@
   align-items: baseline;
   gap: var(--space-4) var(--space-16);
   padding: var(--space-8) 0;
-  border-bottom: 1px solid var(--grid);
+  border-top: 1px solid var(--grid);
   overflow-wrap: anywhere;
 }
 

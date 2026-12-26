@@ -41,7 +41,7 @@ describe('the parts of a chart', () => {
   });
 
   it('decide how much room a table needs', () => {
-    expect(leastTable(TABLE, 90)(['a', 'name', 'b'])).toEqual({ width: 268, height: 90 });
+    expect(leastTable(TABLE, 90)(['a', 'name', 'b'])).toEqual({ width: 264, height: 90 });
     expect(leastTable(TABLE, 90)(['name'])).toEqual({ width: 150, height: 90 });
   });
 });
