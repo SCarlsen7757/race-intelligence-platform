@@ -6,6 +6,7 @@ import type { Rejoin } from './rejoin';
 import type { RunningLap } from './runningLap';
 import type { Standing } from './standings';
 import type { UsualLoss } from './stopLoss';
+import type { Field } from './useField';
 
 /**
  * One live session with a driver chosen, as every chart on the screen sees it.
@@ -13,17 +14,13 @@ import type { UsualLoss } from './stopLoss';
  * Worked out once for each timing update and not by the charts, so that they always agree, and so
  * that nothing is lost when one of them leaves the screen.
  */
-export interface RaceSession {
+export interface RaceSession extends Field {
   readonly race: RaceState;
   readonly state: SessionStateMessage | null;
   readonly isRace: boolean;
   /** Whether what is on screen is no longer true, because nothing new comes. */
   readonly stale: boolean;
   readonly standings: readonly Standing[];
-  /** How each car is labelled where a whole name has no room. */
-  readonly names: ReadonlyMap<string, string>;
-  /** The number of each class. Empty when all are in the same one. */
-  readonly classes: ReadonlyMap<string, number>;
 
   /** The key of the chosen driver, also after the car has left the timing. */
   readonly selected: string;

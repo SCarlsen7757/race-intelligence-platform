@@ -35,6 +35,7 @@ import { useRaceSession, type RaceSession } from './session';
 import { LIVE_TABS } from './tabs';
 import { useField } from './useField';
 
+const NO_ROWS: readonly TowerRow[] = [];
 const NO_DRIVERS: readonly string[] = [];
 const NO_RECORDINGS: readonly string[] = [];
 
@@ -166,6 +167,7 @@ function Room({
   const connected = useConnected();
   const silent = useSilent(tower);
   const rows = tower !== null && tower.roomId === roomId ? tower.drivers : null;
+  const field = useField(rows ?? NO_ROWS);
   const session = state !== null && state.roomId === roomId ? state : null;
 
   const { status: replay, change: changeReplay } = useReplay(
@@ -268,7 +270,7 @@ function Room({
       fill={!stacked}
       row={
         <TabRow layout={layout} canEdit={!stacked}>
-          {rows !== null && <LiveClasses rows={rows} />}
+          <ClassList classes={field.classes} />
           {rows !== null && rows.length > 0 && selected !== null && (
             <DriverPicker rows={rows} selected={selected} onSelect={setSelected} />
           )}
@@ -310,6 +312,7 @@ function Room({
       ) : (
         <RaceSessionProvider
           rows={rows}
+          field={field}
           race={race}
           state={session}
           end={end}
@@ -324,10 +327,6 @@ function Room({
       )}
     </Page>
   );
-}
-
-function LiveClasses({ rows }: { rows: readonly TowerRow[] }) {
-  return <ClassList classes={useField(rows).classes} />;
 }
 
 function Charts({

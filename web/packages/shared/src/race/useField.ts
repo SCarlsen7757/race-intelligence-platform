@@ -2,8 +2,16 @@ import { useMemo } from 'react';
 import type { TowerRow } from '../live/contracts';
 import { carClasses, shortNames } from './names';
 
-/** Names and classes. Only who is in the session decides these, and not how they are doing. */
-export function useField(rows: readonly TowerRow[]) {
+/** What is decided by who is in the session, and not by how they are doing. */
+export interface Field {
+  /** How each car is labelled where a whole name has no room. */
+  readonly names: ReadonlyMap<string, string>;
+  /** The number of each class. Empty when all are in the same one. */
+  readonly classes: ReadonlyMap<string, number>;
+}
+
+/** Only worked out again when somebody comes or leaves. */
+export function useField(rows: readonly TowerRow[]): Field {
   const field = rows
     .map((row) => `${row.driverKey}\t${row.displayName}\t${row.simCarClassId ?? ''}`)
     .sort()
