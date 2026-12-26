@@ -22,6 +22,7 @@ internal static class LiveDtoFactory
         SimCarId = "300",
         SimCarClassId = "400",
         SimManufacturerId = "500",
+        SimLiveryId = "600",
         Position = 3,
         PositionInClass = 2,
         CompletedLaps = 12,

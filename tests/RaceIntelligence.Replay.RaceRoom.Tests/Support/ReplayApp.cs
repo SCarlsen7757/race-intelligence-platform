@@ -56,7 +56,7 @@ public sealed class ReplayApp(string key = "key") : WebApplicationFactory<Progra
                     { SessionId = Together.First }
                     : Recorded.Session(Recorded.Stored(1, id)) with { SessionId = id });
 
-        public Task<IReadOnlyList<StoredSession>> ListAsync(int limit, SessionCursor? before, Guid? layoutId, CancellationToken ct) =>
+        public Task<IReadOnlyList<StoredSession>> ListAsync(int limit, SessionCursor? before, string? layoutId, CancellationToken ct) =>
             throw new NotSupportedException();
 
         public Task<Guid?> FindIdAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();

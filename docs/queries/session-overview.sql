@@ -16,14 +16,18 @@ SELECT
     tl.name                                              AS layout,
     s.track_layout_id,
     s.layout_length_meters,
+    -- A car that is not in RaceRoom's list yet has no name, so here are its ids too.
     c.name                                               AS car,
+    e.car_id,
+    cc.name                                              AS car_class,
+    c.car_class_id,
+    m.name                                               AS manufacturer,
+    li.name                                              AS livery,
+    e.livery_id,
     -- session_type is the sim's raw session-type value, untranslated (the collector performs no
     -- analysis and doesn't know the canonical mapping) — a later analysis pass, which does know
     -- the sim, is expected to rewrite it to the canonical numbering.
     s.session_type,
-    r.sim_car_id,
-    r.sim_car_class_id,
-    r.sim_manufacturer_id,
     lap_counts.lap_count,
     lap_counts.best_valid_lap,
     sample_counts.sample_count,
@@ -37,7 +41,10 @@ LEFT JOIN LATERAL (
 ) newest ON true
 LEFT JOIN track_layouts tl ON tl.id = s.track_layout_id
 LEFT JOIN tracks t ON t.id = tl.track_id
-LEFT JOIN cars c ON c.id = r.car_id
+LEFT JOIN cars c ON c.id = e.car_id
+LEFT JOIN car_classes cc ON cc.id = c.car_class_id
+LEFT JOIN manufacturers m ON m.id = c.manufacturer_id
+LEFT JOIN liveries li ON li.id = e.livery_id
 LEFT JOIN LATERAL (
     SELECT count(*) AS lap_count, min(l.lap_time) FILTER (WHERE l.is_valid) AS best_valid_lap
     FROM laps l

@@ -96,6 +96,10 @@ public sealed class PostgresFixture : IAsyncLifetime
         return db;
     }
 
+    /// <summary>Another connection to the same database.</summary>
+    public RaceRoomDbContext CreateContextFor(RaceRoomDbContext other) =>
+        new(new DbContextOptionsBuilder<RaceRoomDbContext>().UseNpgsql(other.Database.GetConnectionString()).Options);
+
     /// <summary>Puts RaceRoom's list in the database that all tests share.</summary>
     public async Task ImportListAsync()
     {

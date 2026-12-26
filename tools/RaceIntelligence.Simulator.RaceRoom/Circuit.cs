@@ -34,11 +34,11 @@ internal sealed class Circuit
     /// Where the straights would meet, and the radius of the corner that joins them. The line is the first
     /// one, in the middle of a straight.
     /// </param>
-    private Circuit(string name, string trackName, string layoutName, params (double X, double Z, double Radius)[] corners)
+    private Circuit(string name, int trackId, string trackName, int layoutId, string layoutName, params (double X, double Z, double Radius)[] corners)
     {
         Name = name;
-        TrackName = trackName;
-        LayoutName = layoutName;
+        (TrackId, TrackName) = (trackId, trackName);
+        (LayoutId, LayoutName) = (layoutId, layoutName);
         _points = Trace(corners, out var length);
         Length = length;
     }
@@ -46,20 +46,20 @@ internal sealed class Circuit
     public static IReadOnlyList<Circuit> All { get; } =
     [
         // Short, with slow corners.
-        new("Knutstorp", "Knutstorp Ring", "GP",
+        new("Knutstorp", 6136, "Knutstorp Ring", 6137, "GP",
             (0, 0, 0), (-164, 140, 22), (-85, 204, 45), (-16, 163, 90), (32, 92, 60), (101, 99, 45), (146, -67, 60),
             (273, -131, 28), (296, -48, 60), (299, 76, 14), (329, 76, 14), (327, -64, 24), (437, -115, 28),
             (415, -319, 28), (351, -312, 22), (331, -179, 24), (251, -214, 60)),
 
         // One corner flows into the next.
-        new("Brands Hatch", "Brands Hatch Grand Prix", "Grand Prix",
+        new("Brands Hatch", 9472, "Brands Hatch Grand Prix", 9473, "Grand Prix",
             (0, 0, 0), (-203, 145, 60), (-183, 215, 55), (63, 407, 22), (69, 340, 20), (-29, 253, 150),
             (-92, 163, 38), (61, 29, 170), (206, -33, 60), (271, 37, 42), (174, 278, 260), (125, 755, 70),
             (206, 818, 110), (423, 856, 60), (491, 776, 110), (536, 615, 75), (518, 510, 60), (301, 430, 34),
             (414, -33, 75), (297, -159, 110), (170, -121, 220)),
 
         // Long straights, with chicanes to brake for.
-        new("Monza", "Autodromo di Monza", "Grand Prix",
+        new("Monza", 1670, "Autodromo di Monza", 1671, "Grand Prix",
             (0, 0, 0), (-849, 528, 15), (-817, 604, 15), (-963, 604, 220), (-1268, 874, 190), (-1064, 1519, 22),
             (-1100, 1579, 20), (-1060, 1681, 60), (-1032, 1880, 75), (-774, 1820, 40), (-744, 1437, 220),
             (-564, 761, 75), (-470, 731, 85), (-433, 604, 90), (442, 67, 100), (367, -233, 120), (195, -121, 330)),
@@ -69,6 +69,10 @@ internal sealed class Circuit
     public static Circuit Usual => All[0];
 
     public string Name { get; }
+
+    public int TrackId { get; }
+
+    public int LayoutId { get; }
 
     /// <summary>What the game calls it.</summary>
     public string TrackName { get; }
