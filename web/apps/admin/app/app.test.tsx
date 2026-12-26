@@ -1,7 +1,10 @@
 import { expectAccessible } from '@race-intelligence/shared/testing/accessible.ts';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Account, Driver } from './api';
 import { App } from './App';
+import { addressFor } from './settingsText';
 
 /** Just enough of the service to use the portal against. */
 class FakeService {
@@ -105,6 +108,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   cleanup();
@@ -113,6 +117,8 @@ afterEach(() => {
 
 const fill = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const write = (label: string, value: string) =>
+  fireEvent.input(screen.getByLabelText(label), { target: { value } });
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 async function open(id: string) {
@@ -254,6 +260,14 @@ describe('signing in', () => {
 });
 
 describe('drivers', () => {
+  it('says so when a login in front of the server has ended', async () => {
+    globalThis.fetch = () =>
+      Promise.resolve({ type: 'opaqueredirect', ok: false, status: 0 } as Response);
+    render(<App />);
+
+    await screen.findByText('Your login has ended. Reload the page to sign in again.');
+  });
+
   it('says in the list what each driver still needs', async () => {
     service.drivers = [
       driver({ id: 'a', displayName: 'Alex' }),
@@ -344,9 +358,11 @@ describe('collector keys', () => {
 
     fill('Computer', 'Laptop');
     press('Create key');
-    const key = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Key for Laptop' });
+    const key = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Key' });
     expect(key.value).toBe('rik_shown-once');
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Copy key' }));
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { name: 'New key for Laptop' }),
+    );
     expect(document.title).toBe('Alex | Race Intelligence admin');
     await expectAccessible();
 
@@ -354,7 +370,7 @@ describe('collector keys', () => {
     await screen.findByRole('heading', { name: 'Bo' });
     window.location.hash = 'a';
     await screen.findByRole('heading', { name: 'Alex' });
-    expect(screen.queryByLabelText('Key for Laptop')).toBeNull();
+    expect(screen.queryByLabelText('Key')).toBeNull();
   });
 
   it('revokes only after a second click', async () => {
@@ -402,8 +418,8 @@ describe('collector keys', () => {
     for (const label of ['Laptop', 'Rig']) {
       fill('Computer', label);
       press('Create key');
-      await screen.findByRole('textbox', { name: `Key for ${label}` });
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Copy key' }));
+      const heading = await screen.findByRole('heading', { name: `New key for ${label}` });
+      expect(document.activeElement).toBe(heading);
       screen.getByLabelText('Computer').focus();
     }
   });
@@ -418,11 +434,84 @@ describe('collector keys', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Copy key' }));
 
     await screen.findByText(/The text is selected/);
-    const key = screen.getByRole<HTMLInputElement>('textbox', { name: 'Key for Laptop' });
+    const key = screen.getByRole<HTMLInputElement>('textbox', { name: 'Key' });
     expect(document.activeElement).toBe(key);
     expect([key.selectionStart, key.selectionEnd]).toEqual([0, key.value.length]);
 
-    press('Hide key');
+    press('Done');
     expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Collector keys' }));
+  });
+
+  it('makes the file that the collector reads', async () => {
+    const saved: Blob[] = [];
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+      saved.push(blob as Blob);
+      return 'blob:';
+    });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    vi.spyOn(crypto, 'randomUUID').mockReturnValue('0b6f3c1e-52a7-4f0e-9d53-6d1d8a3f7c42');
+    const writeText = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve());
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    service.drivers = [driver({ uploadSims: ['a-game'] })];
+    await open('a');
+    fill('Computer', 'Gaming PC');
+    press('Create key');
+    await screen.findByRole('group', { name: 'Settings file for a-game' });
+    await expectAccessible();
+
+    // This page is on localhost here, which no other computer can use.
+    press('Download appsettings.a-game.json');
+    write('Server address', 'rip.example.com');
+    press('Download appsettings.a-game.json');
+    press('Copy its text');
+    expect(saved).toHaveLength(0);
+    expect(writeText).not.toHaveBeenCalled();
+    fireEvent.blur(screen.getByLabelText('Server address'));
+    screen.getByText('This is not an address, such as https://rip.example.com');
+
+    write('Server address', 'https://rip.example.com/admin/#a');
+    press('Download appsettings.a-game.json');
+    press('Copy its text');
+
+    expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('appsettings.a-game.json');
+    // The tests of the collector read this one too.
+    const example = readFileSync(
+      join(
+        import.meta.dirname,
+        '../../../../tests/RaceIntelligence.Collector.Tests/collector-settings.json',
+      ),
+      'utf8',
+    ).replaceAll('\r\n', '\n');
+    expect(await saved[0]!.text()).toBe(example);
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(example);
+    await screen.findByText('Copied');
+  });
+
+  it('says how to get the file when the driver may not upload yet', async () => {
+    service.drivers = [driver({})];
+    await open('a');
+    fill('Computer', 'Laptop');
+    press('Create key');
+    await screen.findByText(/Choose a simulator under May upload/);
+
+    const raceroom = screen.getByLabelText('RaceRoom');
+    raceroom.focus();
+    fireEvent.click(raceroom);
+
+    await screen.findByRole('button', { name: 'Download appsettings.raceroom.json' });
+    expect(document.activeElement).toBe(raceroom);
+  });
+});
+
+describe('the address of the server', () => {
+  it.each([
+    ['https://rip.example.com/admin/', 'https://rip.example.com'],
+    ['http://192.168.1.20:8080/admin/', 'http://192.168.1.20:8080'],
+    ['http://localhost:8080/admin/', ''],
+    ['http://race.localhost/admin/', ''],
+    ['http://127.0.0.1:8080/admin/', ''],
+    ['http://[::1]:8080/admin/', ''],
+  ])('at %s starts as "%s"', (page, address) => {
+    expect(addressFor(new URL(page))).toBe(address);
   });
 });

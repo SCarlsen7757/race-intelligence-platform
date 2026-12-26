@@ -53,12 +53,18 @@ async function ask<T>(method: string, address: string, body?: unknown): Promise<
   try {
     response = await fetch(address, {
       method,
+      // The server never does this, but a login in front of it does when that has ended.
+      redirect: 'manual',
       ...(body === undefined
         ? {}
         : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
     });
   } catch {
     throw new ApiError(0, 'The server did not answer. Check that it is running, then try again.');
+  }
+
+  if (response.type === 'opaqueredirect') {
+    throw new ApiError(0, 'Your login has ended. Reload the page to sign in again.');
   }
 
   if (!response.ok) {

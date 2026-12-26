@@ -37,7 +37,9 @@ const problemOf = ({ validity, minLength }: HTMLInputElement): string | null =>
     ? null
     : validity.tooShort
       ? `This needs at least ${minLength} characters`
-      : 'This cannot be empty';
+      : validity.valueMissing
+        ? 'This cannot be empty'
+        : 'This is not an address, such as https://rip.example.com';
 
 export function Field({
   label,
