@@ -104,6 +104,34 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
         RaceRoomDetails.FromJson<RaceRoomSessionDetails>((await SampleFactory.ReadRecordingAsync(db, session.RecordingId)).Details).ShouldBe(details);
     }
 
+    [Fact]
+    public async Task What_RaceRoom_does_not_know_is_not_stored_as_if_it_were_a_value()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var nothing = NewSession() with
+        {
+            SimCarId = null,
+            Details = JsonElement.Parse("""
+                {
+                    "fuelUsageRate":-1,"tyreWearRate":-1,"gameMode":-1,"sessionLengthFormat":-1,"numberOfLaps":-1,"sessionTimeDurationSeconds":-1,
+                    "pitWindowStart":-1,"pitWindowEnd":-1,"maxIncidentPoints":-1,"controlType":-1,"vehicle":{"carNumber":-1,"slotId":-1,"engineType":-1}
+                }
+                """),
+        };
+        await CreateAsync(nothing, ct);
+
+        await using var db = fixture.CreateContext();
+        (await SampleFactory.ReadRecordingAsync(db, nothing.RecordingId)).Details.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_number_that_could_not_be_read_again_is_refused()
+    {
+        var session = NewSession() with { Details = JsonElement.Parse("""{"sessionTimeDurationSeconds":1e100}""") };
+
+        (await CreateAsync(session, TestContext.Current.CancellationToken)).ShouldBeOfType<InvalidDetails>();
+    }
+
     /// <summary>Everybody can read them.</summary>
     [Fact]
     public async Task Something_unknown_in_the_details_is_not_stored_and_no_details_stay_none()

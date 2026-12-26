@@ -242,7 +242,8 @@ layout is refused. The game's tick counter shows whether it wrote while we copie
 
 ### The mapper alone knows about -1
 RaceRoom writes -1 for "not available". `R3ETelemetryMapper` turns it into null, or into `Unavailable` for an
-enum. A code of RaceRoom's own that is stored as it is keeps its -1, and the mapper says so.
+enum. The details keep it as RaceRoom sends it. `RecordingMapper` leaves it out when it stores them, because
+two who drove together fill in what the other doesn't know.
 - **Example:** `src/RaceIntelligence.Connectors.RaceRoom/R3ETelemetryMapper.cs`
 
 ### One small class per question that needs memory

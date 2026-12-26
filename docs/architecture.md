@@ -330,11 +330,10 @@ rates are not comparable inputs to a fuel or degradation model. Buried in a JSON
 blob they cannot be filtered or indexed on, which is what a training set needs.
 
 Both are stored as the **sim's own raw rate code, untranslated** — the same
-convention as `session_type` below. RaceRoom encodes them as `-1` = not available,
-`0` = off, `1`–`4` = 1x–4x. The collector performs no analysis and does not know
+convention as `session_type` below. RaceRoom encodes them as `0` = off and
+`1`–`4` = 1x–4x. Its `-1` for "not available" is stored as `NULL`. The collector performs no analysis and does not know
 which encoding is canonical; normalizing belongs to a later pass that knows which
-sim produced the value. When querying, note that `-1` sorts below `0`: use
-`> 0` to mean "the rate was on", not `>= 0`.
+sim produced the value.
 
 **The driver** follows from the car in the session, and the name from the driver.
 

@@ -23,15 +23,15 @@ public static class RecordingMapper
         LayoutLengthMeters = info.LayoutLengthMeters is > 0 and var length ? length : null,
         SessionType = info.SessionType,
         Iteration = info.SessionIteration,
-        FuelUsageRate = details?.FuelUsageRate,
-        TyreWearRate = details?.TyreWearRate,
-        GameMode = details?.GameMode,
-        LengthFormat = details?.SessionLengthFormat,
-        NumberOfLaps = details?.NumberOfLaps,
-        DurationSeconds = details?.SessionTimeDurationSeconds,
-        PitWindowStart = details?.PitWindowStart,
-        PitWindowEnd = details?.PitWindowEnd,
-        MaxIncidentPoints = details?.MaxIncidentPoints,
+        FuelUsageRate = Known(details?.FuelUsageRate),
+        TyreWearRate = Known(details?.TyreWearRate),
+        GameMode = Known(details?.GameMode),
+        LengthFormat = Known(details?.SessionLengthFormat),
+        NumberOfLaps = Known(details?.NumberOfLaps),
+        DurationSeconds = details?.SessionTimeDurationSeconds is >= 0 and var seconds ? seconds : null,
+        PitWindowStart = Known(details?.PitWindowStart),
+        PitWindowEnd = Known(details?.PitWindowEnd),
+        MaxIncidentPoints = Known(details?.MaxIncidentPoints),
         StartedAt = info.StartedAtUtc,
     };
 
@@ -74,13 +74,19 @@ public static class RecordingMapper
             UploaderId = uploader.PersonId,
             DriverMismatch = uploader.DriverMismatch,
             SchemaVersion = schemaVersion,
-            ControlType = details?.ControlType,
-            SlotId = details?.Vehicle?.SlotId,
-            EngineType = details?.Vehicle?.EngineType,
+            ControlType = Known(details?.ControlType),
+            SlotId = Known(details?.Vehicle?.SlotId),
+            EngineType = Known(details?.Vehicle?.EngineType),
             StartedAt = info.StartedAtUtc,
         };
 
-    /// <summary>The same details as were sent, or null when there were none. What the car is comes from RaceRoom's list.</summary>
+    // RaceRoom's -1 is "not available". Two who drove together put together what they know, and it must not hide the other's value.
+    private static int? Known(int? value) => value is -1 ? null : value;
+
+    /// <summary>
+    /// The same details as were sent, or null when there were none. What was not available is left out, and what the car is comes
+    /// from RaceRoom's list.
+    /// </summary>
     public static JsonElement? ToDetails(Entities.Session session, Entities.Recording recording, SessionEntry entry, Entities.Car? car, Entities.Livery? livery)
     {
         var vehicle = new RaceRoomVehicleDetails

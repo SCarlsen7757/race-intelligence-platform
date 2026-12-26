@@ -28,10 +28,10 @@ public sealed class Session
     /// <summary>Whether it is the first of its type on this server, the second and so on, if known.</summary>
     public int? Iteration { get; set; }
 
-    /// <summary>RaceRoom's code for how fast fuel is used. -1 is "not available".</summary>
+    /// <summary>RaceRoom's code for how fast fuel is used. 0 is off.</summary>
     public int? FuelUsageRate { get; set; }
 
-    /// <summary>RaceRoom's code for how fast the tyres wear. -1 is "not available".</summary>
+    /// <summary>RaceRoom's code for how fast the tyres wear. 0 is off.</summary>
     public int? TyreWearRate { get; set; }
 
     /// <summary>RaceRoom's code for the game mode, such as a normal race or a time trial.</summary>
@@ -40,13 +40,13 @@ public sealed class Session
     /// <summary>What ends the session. 0 is the time, 1 the laps, and 2 the time and then one more lap.</summary>
     public int? LengthFormat { get; set; }
 
-    /// <summary>-1 when the laps don't end it.</summary>
+    /// <summary>Null when the laps don't end it.</summary>
     public int? NumberOfLaps { get; set; }
 
-    /// <summary>-1 when the time doesn't end it.</summary>
+    /// <summary>Null when the time doesn't end it.</summary>
     public float? DurationSeconds { get; set; }
 
-    /// <summary>In minutes or laps, as the session is counted. -1 when nobody has to stop.</summary>
+    /// <summary>In minutes or laps, as the session is counted. Null when nobody has to stop.</summary>
     public int? PitWindowStart { get; set; }
 
     /// <summary>As <see cref="PitWindowStart"/>.</summary>

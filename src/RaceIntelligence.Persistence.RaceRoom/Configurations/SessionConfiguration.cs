@@ -26,7 +26,7 @@ public sealed class SessionConfiguration : IEntityTypeConfiguration<Session>
 
         builder.Property(s => s.Iteration).HasColumnName("iteration");
 
-        // RaceRoom's raw rate codes. Narrowed with a check, because a silent wrap could turn a bad code into -1, "not available".
+        // RaceRoom's raw rate codes. Narrowed with a check, because a silent wrap could turn a bad code into a real one.
         builder.Property(s => s.FuelUsageRate)
             .HasColumnName("fuel_usage_rate")
             .HasConversion(CheckedSmallIntConverter.Converter)

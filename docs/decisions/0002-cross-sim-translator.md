@@ -105,12 +105,12 @@ illustrative — no ACC connector exists yet, and this record does not assume on
 | lap time | `lap_time = 102.5` s | `lap_time_ms = 102500` | `lap_time_s = 102.5` |
 | tyre wear rate | `tyre_wear_rate = 3` | `tyre_wear = 'x3'` | `tyre_wear_multiplier = 3.0` |
 | tyre wear rate off | `tyre_wear_rate = 0` | `tyre_wear = 'off'` | `tyre_wear_multiplier = 0.0` |
-| tyre wear rate N/A | `tyre_wear_rate = -1` | *(column absent)* | `tyre_wear_multiplier = NULL` |
+| tyre wear rate N/A | `tyre_wear_rate = NULL` | *(column absent)* | `tyre_wear_multiplier = NULL` |
 | damage, unreported | `extras.damage.engine = -1` | *(not exposed)* | `engine_damage = NULL` |
 | steering, full left | `steer_input_raw = -1.0` | `steer = -1.0` | `steering = -1.0` ← **not null** |
 | track | `tracks.name = 'Spa'` | `tracks.name = 'Spa-Francorchamps'` | `track_id = 12` (curated alias) |
 
-Two rows in that table carry the whole design. `tyre_wear_rate = -1` becomes `NULL` because `-1` is
+Two rows in that table carry the whole design. A damage of `-1` becomes `NULL` because `-1` is
 that field's declared sentinel; `steer_input_raw = -1.0` stays `-1.0` because steering has none. A
 global rule gets one of them wrong, and it is not obvious which until someone trains a model on it.
 

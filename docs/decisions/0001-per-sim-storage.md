@@ -89,7 +89,7 @@ Two conventions survive unchanged, because they are already right:
 
 - `session_type`, `tyre_wear_rate` and `fuel_usage_rate` remain the **simulator's own raw codes**,
   untranslated. Normalising them belongs to the translator, which knows which simulator produced the
-  value. Note `-1` sorts below `0`: `> 0` means "the rate was on".
+  value. Only a `-1`, which means "not available", is stored as `NULL`.
 - Absent is not zero. A nullable column means "not reported", and that stays distinct from a real
   zero at every layer.
 
