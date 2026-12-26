@@ -35,6 +35,7 @@ const rooms = (...ids: string[]): LiveViewMessage => ({
     sessionType: 0,
     driverCount: 1,
     isReplay: true,
+    recordingIds: [],
     publishers: [],
     lastUpdatedAtUtc: '2026-01-01T12:00:00Z',
   })),

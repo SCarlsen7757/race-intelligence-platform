@@ -19,6 +19,7 @@ import { EditButtons } from '../layout/EditButtons';
 import { LayoutView } from '../layout/LayoutView';
 import { TabRow } from '../layout/TabRow';
 import { LAPS_TAB } from '../stored/charts';
+import { useStoredCopy, type StoredCopy } from '../stored/useStoredCopy';
 import { DriverPicker } from './DriverPicker';
 import {
   leastOf,
@@ -39,6 +40,7 @@ import { useRaceSession, type RaceSession } from './session';
 import { LIVE_TABS } from './tabs';
 
 const NO_DRIVERS: readonly string[] = [];
+const NO_RECORDINGS: readonly string[] = [];
 
 /** Timing comes ten times a second. This is more than a short network hiccup. */
 const SILENT_AFTER_MS = 3000;
@@ -139,6 +141,14 @@ function progressText(
     : `lap ${lap}, ${formatClock(end.secondsRemaining)} left`;
 }
 
+/** What a session that has closed says about its stored one, as long as nothing leads there. */
+const COPY_WORDS: Record<StoredCopy['is'], string> = {
+  stored: '',
+  storing: ', being stored',
+  missing: ', and not stored',
+  unreachable: ', and stored sessions cannot be reached',
+};
+
 function Room({
   roomId,
   layout,
@@ -206,6 +216,19 @@ function Room({
   const least = useMemo(() => leastOf(new Map(charts.map((chart) => [chart.id, chart]))), [charts]);
   const stacked = useStacked(layout, least);
 
+  // The hub keeps a session for a moment after its last message.
+  const ended = replay?.state === 'Ended' || replay?.state === 'Failed';
+  const closed = ended || (room !== null && open === null);
+  const isRace = room !== null && room.sessionType === sim.raceSessionType;
+  // The game can stay on the results for minutes, and then the session is still open.
+  // Once over is over, also when the only one who has finished leaves.
+  const [finishedRoom, setFinishedRoom] = useState<string | null>(null);
+  if (isRace && rows !== null && race?.flagged === true && finishedRoom !== roomId) {
+    setFinishedRoom(roomId);
+  }
+  const over = closed || (room !== null && finishedRoom === roomId);
+  const copy = useStoredCopy(over ? room!.recordingIds : NO_RECORDINGS, selected, closed);
+
   // Only a link from another game's dashboard leads here. Its cars could be named but not read.
   if (room !== null && room.gameKey !== sim.gameKey) {
     return (
@@ -215,12 +238,11 @@ function Room({
     );
   }
 
-  // The hub keeps a session for a moment after its last message.
-  const ended = replay?.state === 'Ended' || replay?.state === 'Failed';
-  const closed = ended || (room !== null && open === null);
   const shown = selected === null || replay === null ? undefined : entryNumberOf(replay, selected);
-  const closedText = room?.isReplay === true ? 'Replay ended' : 'Session closed';
-  const isRace = room !== null && room.sessionType === sim.raceSessionType;
+  const closedText =
+    room?.isReplay === true
+      ? 'Replay ended'
+      : `Session closed${copy === null ? '' : COPY_WORDS[copy.is]}`;
   const end = isRace ? raceEnd(session?.raceLength, store.raceClock()) : null;
 
   return (
@@ -261,6 +283,16 @@ function Room({
               className="button"
             >
               Laps
+            </Link>
+          )}
+          {copy?.is === 'stored' && (
+            <Link
+              to="/sessions/$sessionId"
+              params={{ sessionId: copy.recordingId }}
+              search={(): RaceSearch => ({ driver: copy.entryNumber })}
+              className="button"
+            >
+              {isRace ? 'After the race' : 'After the session'}
             </Link>
           )}
           {!stacked && <EditButtons layout={layout} charts={charts} />}

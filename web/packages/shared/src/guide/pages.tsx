@@ -118,6 +118,12 @@ function makePages(sim: SimDefinition): readonly GuidePage[] {
                 'No collector has sent anything for three seconds. What is on the screen is old, and dimmed.',
             },
             {
+              name: 'After the race',
+              page: 'stored',
+              about:
+                'A button that opens the same session as it was stored, with the same driver when they sent data. It is there from the end of a race, and otherwise when the session has closed. Practice and qualifying say After the session.',
+            },
+            {
               name: 'Since this page was opened',
               about:
                 'The dashboard sees what happens while the page is open. Open it before the start to have the whole race.',

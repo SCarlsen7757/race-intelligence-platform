@@ -61,6 +61,7 @@ describe('the layout of the live screen', () => {
             sessionType: 2,
             driverCount: 1,
             isReplay: false,
+            recordingIds: [],
             publishers: [],
             lastUpdatedAtUtc: '2026-01-01T12:00:00Z',
           },

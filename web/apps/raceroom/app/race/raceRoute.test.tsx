@@ -5,7 +5,12 @@ import {
   simulateRace,
   type SimulatedCar,
 } from '@race-intelligence/shared/testing/simulatedRace.ts';
-import { stubFetch, type FetchStub } from '@race-intelligence/shared/testing/stubFetch.ts';
+import type { StoredRecording } from '@race-intelligence/shared/history/contracts.ts';
+import {
+  stubFetch,
+  type FetchStub,
+  type StubResponse,
+} from '@race-intelligence/shared/testing/stubFetch.ts';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SlowFrame } from '../telemetry/contracts';
@@ -16,7 +21,7 @@ import { renderApp } from '../testing/renderApp';
 const PACE = 60;
 const CAPTURED = { capturedAtUtc: '2026-01-01T12:00:00Z' };
 
-const room = (sessionType: number): LiveViewMessage => ({
+const room = (sessionType: number, ...recordingIds: string[]): LiveViewMessage => ({
   type: 'roomList',
   rooms: [
     {
@@ -27,6 +32,7 @@ const room = (sessionType: number): LiveViewMessage => ({
       sessionType,
       driverCount: 4,
       isReplay: false,
+      recordingIds,
       publishers: [],
       lastUpdatedAtUtc: CAPTURED.capturedAtUtc,
     },
@@ -500,6 +506,183 @@ describe('the Race screen', () => {
     await race(0.1);
     expect(screen.queryByText('No new timing')).toBeNull();
     expect(dimmed()).toBe('false');
+  });
+
+  describe('and the stored session', () => {
+    const recording = (
+      recordingId: string,
+      entryNumber: number,
+      simDriverId: string,
+      more: Partial<StoredRecording> = {},
+    ): StoredRecording => ({
+      recordingId,
+      entryNumber,
+      startedAtUtc: CAPTURED.capturedAtUtc,
+      endedAtUtc: CAPTURED.capturedAtUtc,
+      driverId: `driver-${entryNumber}`,
+      simDriverId,
+      driverName: simDriverId,
+      driverMismatch: false,
+      lapCount: 4,
+      hasTelemetry: true,
+      ...more,
+    });
+    const BEN = recording('of-ben', 1, 'Ben Blue');
+    const ADA = recording('of-ada', 4, 'Ada Ash');
+    const ADA_STILL_SENDS: StoredRecording = { ...ADA };
+    delete (ADA_STILL_SENDS as { endedAtUtc?: string }).endedAtUtc;
+    const session = (...recordings: StoredRecording[]): StubResponse => ({
+      body: {
+        sessionId: 'the-race',
+        startedAtUtc: CAPTURED.capturedAtUtc,
+        sessionType: 2,
+        recordings,
+      },
+    });
+    const NOT_THERE: StubResponse = { status: 404, body: {} };
+    const DOWN: StubResponse = { status: 503, body: {} };
+
+    let stored: Record<string, StubResponse>;
+    const answer = (ofBen: StubResponse, ofAda = ofBen) =>
+      Object.assign(stored, {
+        '/api/v1/sessions/of-ben': ofBen,
+        '/api/v1/sessions/of-ada': ofAda,
+      });
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      reads.restore();
+      stored = { '/api/v1/sessions': { body: { sessions: [] } } };
+      reads = stubFetch(stored);
+    });
+
+    const pass = (seconds: number) => act(async () => vi.advanceTimersByTimeAsync(seconds * 1000));
+    const close = async () => {
+      await deliver({ type: 'roomList', rooms: [] });
+      await pass(0);
+    };
+    const drive = async (sessionType = 2) => {
+      await open();
+      await deliver(room(sessionType, 'of-ben', 'of-ada'));
+      await race(200);
+    };
+    const link = (name = 'After the race') =>
+      screen.queryByRole('link', { name })?.getAttribute('href');
+
+    it('leads there with the same driver when it has closed', async () => {
+      answer(session(BEN, ADA));
+      await drive();
+      expect(link()).toBeUndefined();
+      expect(reads.requested.filter((path) => path.includes('of-'))).toEqual([]);
+
+      await close();
+      expect(screen.getByText('Session closed')).toBeDefined();
+      expect(link()).toBe('/sessions/of-ada?driver=4');
+
+      await select('Ben Blue');
+      await pass(0);
+      expect(link()).toBe('/sessions/of-ben?driver=1');
+
+      // Without a collector there is nothing of this one, so it is somebody who has one.
+      await select('Dan Drum');
+      await pass(0);
+      expect(link()).toBe('/sessions/of-ben?driver=1');
+    });
+
+    it('waits for the last laps, but not for ever', async () => {
+      answer(session(BEN, ADA_STILL_SENDS));
+      await drive(0);
+      await close();
+      expect(screen.getByText('Session closed, being stored')).toBeDefined();
+      expect(link('After the session')).toBeUndefined();
+
+      answer(session(BEN, ADA));
+      await pass(3);
+      expect(screen.getByText('Session closed')).toBeDefined();
+      expect(link('After the session')).toBe('/sessions/of-ada?driver=4');
+    });
+
+    it('leads to what there is when a collector never says that it is done', async () => {
+      answer(session(ADA_STILL_SENDS));
+      await drive();
+      await close();
+      await pass(30);
+      expect(screen.getByText('Session closed')).toBeDefined();
+      expect(link()).toBe('/sessions/of-ada?driver=4');
+    });
+
+    it('does not wait for the game to leave the results of a race', async () => {
+      answer(session(BEN, ADA_STILL_SENDS));
+      await drive();
+      await race(200.1, (row) => ({ ...row, finishStatus: 1 }));
+      await pass(0);
+      expect(link()).toBe('/sessions/of-ada?driver=4');
+
+      // It does not go away again when that driver leaves, while the rest is sent, or when nobody answers.
+      await race(200.2);
+      expect(link()).toBe('/sessions/of-ada?driver=4');
+      answer(session(BEN), DOWN);
+      await close();
+      expect(link()).toBe('/sessions/of-ada?driver=4');
+      await pass(60);
+      expect(link()).toBe('/sessions/of-ada?driver=4');
+    });
+
+    it('says when there is none, and finds one that comes late', async () => {
+      answer(NOT_THERE);
+      await drive();
+      await close();
+      expect(screen.getByText('Session closed')).toBeDefined();
+      await pass(20);
+      expect(screen.getByText('Session closed, and not stored')).toBeDefined();
+
+      answer(NOT_THERE, session(ADA));
+      await pass(15);
+      expect(link()).toBe('/sessions/of-ada?driver=4');
+    });
+
+    it('waits for the recording of the driver that was chosen, and takes the newest', async () => {
+      answer(session(BEN), NOT_THERE);
+      await drive();
+      await close();
+      expect(screen.getByText('Session closed, being stored')).toBeDefined();
+      expect(link()).toBeUndefined();
+
+      // Somebody else's is better than nothing, but it goes on looking.
+      await pass(20);
+      expect(link()).toBe('/sessions/of-ben?driver=1');
+      const newer = { ...ADA, recordingId: 'newer', startedAtUtc: '2099-01-01T00:00:00Z' };
+      answer(session(BEN), session(newer, ADA));
+      await pass(15);
+      expect(link()).toBe('/sessions/newer?driver=4');
+
+      // Never to the one before, whatever becomes of the question.
+      answer(DOWN);
+      await select('Ben Blue');
+      await pass(3);
+      expect(link()).toBeUndefined();
+    });
+
+    it('goes on looking for a newer recording of the same driver', async () => {
+      answer(NOT_THERE, session(ADA));
+      await drive();
+      await close();
+      expect(link()).toBe('/sessions/of-ada?driver=4');
+
+      answer(session({ ...ADA, recordingId: 'of-ben', startedAtUtc: '2099-01-01T00:00:00Z' }));
+      await pass(3);
+      expect(link()).toBe('/sessions/of-ben?driver=4');
+    });
+
+    it('does not say that there is none when it cannot ask', async () => {
+      answer(NOT_THERE, DOWN);
+      await drive();
+      await close();
+      await pass(20);
+      expect(
+        screen.getByText('Session closed, and stored sessions cannot be reached'),
+      ).toBeDefined();
+    });
   });
 
   it('leaves the message of the hub behind on the way to a page without live data', async () => {

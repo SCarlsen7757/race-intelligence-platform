@@ -19,6 +19,7 @@ const roomList: LiveViewMessage & { type: 'roomList' } = {
       sessionType: 2,
       driverCount: 2,
       isReplay: false,
+      recordingIds: [],
       publishers: [
         {
           clientId: 'client-1',

@@ -82,6 +82,25 @@ public sealed class SameSessionTests
     }
 
     [Fact]
+    public void One_room_has_the_recordings_of_everybody_also_of_who_has_left()
+    {
+        var anna = new Driver(_hub, "anna", "bo").Announce();
+        var bo = new Driver(_hub, "bo", "anna").Announce();
+        var before = anna.Session;
+        anna.StartAgain(600);
+        anna.See();
+        bo.See();
+        var together = anna.Room;
+
+        anna.LoseConnection();
+        bo.LoseConnection();
+        anna.Reconnect();
+
+        together.Summarize().RecordingIds.ShouldBe([anna.Session, bo.Session], ignoreOrder: true);
+        together.Summarize().RecordingIds.ShouldNotContain(before);
+    }
+
+    [Fact]
     public void Two_servers_on_the_same_track_get_a_room_each()
     {
         Driver[] here = [new Driver(_hub, "anna", "bo"), new Driver(_hub, "bo", "anna")];
