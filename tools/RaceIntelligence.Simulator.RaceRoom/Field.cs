@@ -11,7 +11,7 @@ internal sealed record FieldCar(int Slot, CarClass Class, int Number, CarModel M
     public bool IsComputer => Slot % 10 == 9;
 }
 
-/// <summary>Which cars are in the race: class after class, and in a class each type in turn.</summary>
+/// <summary>Which cars are in the race: class after class, and in a class each type in turn, as long as it has a number left.</summary>
 internal static class Field
 {
     public const string Usual = "Hypercar=8,DPi=8,GTR3=14";
@@ -49,8 +49,8 @@ internal static class Field
         {
             for (var number = 1; number <= counts.GetValueOrDefault(carClass); number++)
             {
-                var model = carClass.Models[(number - 1) % carClass.Models.Count];
-                field.Add(new FieldCar(field.Count, carClass, number, model, LiveryFor(model, field)));
+                var (model, livery) = Choose(carClass, number, field);
+                field.Add(new FieldCar(field.Count, carClass, number, model, livery));
             }
         }
 
@@ -75,11 +75,17 @@ internal static class Field
             : null;
     }
 
-    /// <summary>With a number that nobody has, as long as there is one. A large field has more cars than liveries.</summary>
-    private static Livery LiveryFor(CarModel model, List<FieldCar> others) => model.Liveries
-        .OrderBy(livery => others.Count(car => car.Livery == livery))
-        .ThenBy(livery => others.Count(car => car.Livery.Number == livery.Number))
-        .First();
+    /// <summary>
+    /// The type whose turn it is, or the next one that still has a number that nobody has. A large field has more cars than
+    /// there are liveries.
+    /// </summary>
+    private static (CarModel Model, Livery Livery) Choose(CarClass carClass, int number, List<FieldCar> others) =>
+        Enumerable.Range(number - 1, carClass.Models.Count)
+            .Select(turn => carClass.Models[turn % carClass.Models.Count])
+            .SelectMany(model => model.Liveries.Select(livery => (Model: model, Livery: livery)))
+            .OrderBy(choice => others.Count(car => car.Livery == choice.Livery))
+            .ThenBy(choice => others.Count(car => car.Livery.Number == choice.Livery.Number))
+            .First();
 
     private static bool Same(string one, string other) => string.Equals(one, other, StringComparison.OrdinalIgnoreCase);
 }

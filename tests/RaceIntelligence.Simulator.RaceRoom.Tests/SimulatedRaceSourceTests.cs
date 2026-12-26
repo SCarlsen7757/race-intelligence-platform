@@ -132,10 +132,41 @@ public sealed class SimulatedRaceSourceTests
         var car = options.Field[options.Driver];
         (car.Class.Name, car.Number).ShouldBe((carClass, number));
         var session = Of<SessionStarted>(events).Single().Session;
-        (session.CarName, session.CarClassName, session.SimCarClassId).ShouldBe((car.Model.Name, carClass, car.Class.Id));
+        (session.CarName, session.CarClassName).ShouldBe((car.Model.Name, carClass));
         var standings = Of<StandingsUpdated>(events)[0].Standings;
         standings.Drivers.Count.ShouldBe(options.Field.Count);
-        standings.Drivers.Single(driver => driver.SimDriverId == session.SimDriverId).SimCarId.ShouldBe(car.Model.Id);
+        standings.Drivers.Single(driver => driver.SimDriverId == session.SimDriverId).SimCarId.ShouldBe(session.SimCarId);
+    }
+
+    [Fact]
+    public async Task Cars_have_the_ids_of_the_game_and_the_number_that_is_painted_on_them()
+    {
+        var events = await ReadAsync(SimulationOptions.From(["--cars", "DPi=10,GTR3=4", "--drive", "Ferrari 296 GT3:2", "--seed", "1", "--minutes", "1"]));
+
+        var session = Of<SessionStarted>(events).Single().Session;
+        (session.SimCarId, session.SimCarClassId).ShouldBe(("12405", "1703"));
+        var vehicle = RaceRoomDetails.FromJson<RaceRoomSessionDetails>(session.Details)!.Vehicle!;
+        (vehicle.CarNumber, vehicle.LiveryId, vehicle.ModelId, vehicle.ClassId).ShouldBe((62, 12473, 12405, 1703));
+        var drivers = Of<StandingsUpdated>(events)[0].Standings.Drivers;
+        drivers.Single(driver => driver.SimDriverId == session.SimDriverId).CarNumber.ShouldBe(62);
+        // The game drives every tenth car, and the connector makes its id of the name and the livery.
+        var computer = drivers.Single(driver => driver.IsComputer);
+        (computer.CarNumber, computer.SimCarId, computer.SimCarClassId).ShouldBe((12, "11342", "12003"));
+        computer.SimDriverId.ShouldEndWith(":11951");
+    }
+
+    [Theory]
+    [InlineData("Hypercar=15")]
+    [InlineData("DPi=24")]
+    [InlineData("GTR3=21")]
+    [InlineData(Field.Usual)]
+    public void No_two_cars_look_the_same_as_long_as_there_are_other_liveries(string cars)
+    {
+        var field = Races.FieldOf(cars);
+
+        field.Select(car => car.Livery.Id).ShouldBeUnique();
+        field.Select(car => car.Livery.Number).ShouldBeUnique();
+        field.ShouldAllBe(car => car.Model.Liveries.Contains(car.Livery));
     }
 
     [Theory]

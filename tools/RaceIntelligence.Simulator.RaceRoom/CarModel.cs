@@ -14,7 +14,7 @@ internal sealed record CarModel
     public const double KilogramsPerLitre = 0.75;
 
     /// <summary>RaceRoom's own, as every id here.</summary>
-    public required string Id { get; init; }
+    public required int Id { get; init; }
     public required string Name { get; init; }
 
     /// <summary>Those with an ordinary number on them. The others have none, or one that begins with a zero.</summary>
@@ -93,22 +93,22 @@ internal sealed record CarModel
 }
 
 /// <param name="Number">What is painted on it.</param>
-internal sealed record Livery(int Number, string Id);
+internal sealed record Livery(int Number, int Id);
 
 /// <param name="Name">What it is chosen by.</param>
-internal sealed record CarClass(string Name, string Id, IReadOnlyList<CarModel> Models)
+internal sealed record CarClass(string Name, int Id, IReadOnlyList<CarModel> Models)
 {
     private static readonly CarModel Prototype = new()
     {
-        Id = "11342",
+        Id = 11342,
         Name = "Mazda RT24 P DPi",
         Liveries =
         [
-            new(1, "11344"), new(4, "11943"), new(5, "11944"), new(6, "11945"), new(7, "11946"), new(8, "11947"),
-            new(9, "11948"), new(10, "11949"), new(11, "11950"), new(12, "11951"), new(13, "11952"),
-            new(20, "11953"), new(30, "11954"), new(60, "11955"), new(61, "11956"), new(62, "11957"),
-            new(77, "11958"), new(88, "11959"), new(99, "11960"), new(2, "11978"), new(3, "11979"),
-            new(14, "11980"), new(55, "11985"), new(70, "12008"),
+            new(1, 11344), new(4, 11943), new(5, 11944), new(6, 11945), new(7, 11946), new(8, 11947),
+            new(9, 11948), new(10, 11949), new(11, 11950), new(12, 11951), new(13, 11952),
+            new(20, 11953), new(30, 11954), new(60, 11955), new(61, 11956), new(62, 11957),
+            new(77, 11958), new(88, 11959), new(99, 11960), new(2, 11978), new(3, 11979),
+            new(14, 11980), new(55, 11985), new(70, 12008),
         ],
         Mass = 1035,
         Power = 385_000,
@@ -131,12 +131,12 @@ internal sealed record CarClass(string Name, string Id, IReadOnlyList<CarModel> 
 
     private static readonly CarModel Hyper = Prototype with
     {
-        Id = "13169",
+        Id = 13169,
         Name = "Porsche 963",
         Liveries =
         [
-            new(38, "13171"), new(4, "13216"), new(5, "13217"), new(6, "13218"), new(85, "13219"),
-            new(99, "13220"), new(75, "13224"), new(59, "13230"),
+            new(38, 13171), new(4, 13216), new(5, 13217), new(6, 13218), new(85, 13219),
+            new(99, 13220), new(75, 13224), new(59, 13230),
         ],
         Mass = 1120,
         Power = 480_000,
@@ -155,13 +155,13 @@ internal sealed record CarClass(string Name, string Id, IReadOnlyList<CarModel> 
 
     private static readonly CarModel Gt = new()
     {
-        Id = "12405",
+        Id = 12405,
         Name = "Ferrari 296 GT3",
         Liveries =
         [
-            new(1, "12407"), new(47, "12472"), new(62, "12473"), new(19, "12477"), new(26, "12479"),
-            new(30, "12481"), new(8, "12484"), new(51, "12492"), new(52, "12493"), new(21, "12494"),
-            new(20, "12508"), new(34, "12545"), new(88, "12550"), new(6, "12552"),
+            new(1, 12407), new(47, 12472), new(62, 12473), new(19, 12477), new(26, 12479),
+            new(30, 12481), new(8, 12484), new(51, 12492), new(52, 12493), new(21, 12494),
+            new(20, 12508), new(34, 12545), new(88, 12550), new(6, 12552),
         ],
         Mass = 1385,
         Power = 370_000,
@@ -185,16 +185,16 @@ internal sealed record CarClass(string Name, string Id, IReadOnlyList<CarModel> 
     /// <summary>The fastest first.</summary>
     public static IReadOnlyList<CarClass> All { get; } =
     [
-        new("Hypercar", "13129",
+        new("Hypercar", 13129,
         [
             Hyper,
             Hyper with
             {
-                Id = "13126",
+                Id = 13126,
                 Name = "BMW M Hybrid V8",
                 Liveries =
                 [
-                    new(20, "13128"), new(15, "13207"), new(25, "13228"),
+                    new(20, 13128), new(15, 13207), new(25, 13228),
                 ],
                 Mass = 1125,
                 DownforceFactor = 3.25,
@@ -204,11 +204,11 @@ internal sealed record CarClass(string Name, string Id, IReadOnlyList<CarModel> 
             },
             Hyper with
             {
-                Id = "13137",
+                Id = 13137,
                 Name = "Lamborghini SC63",
                 Liveries =
                 [
-                    new(1, "13199"), new(19, "13210"), new(63, "13211"), new(2, "13241"),
+                    new(1, 13199), new(19, 13210), new(63, 13211), new(2, 13241),
                 ],
                 Mass = 1130,
                 Power = 485_000,
@@ -217,20 +217,20 @@ internal sealed record CarClass(string Name, string Id, IReadOnlyList<CarModel> 
                 MaxRpm = 8400,
             },
         ]),
-        new("DPi", "12003", [Prototype]),
-        new("GTR3", "1703",
+        new("DPi", 12003, [Prototype]),
+        new("GTR3", 1703,
         [
             Gt,
             Gt with
             {
-                Id = "12090",
+                Id = 12090,
                 Name = "Porsche 911 GT3 R (992)",
                 Liveries =
                 [
-                    new(91, "12096"), new(77, "12103"), new(53, "12109"), new(16, "12115"), new(80, "12116"),
-                    new(92, "12117"), new(44, "12118"), new(24, "12206"), new(911, "12208"), new(96, "12266"),
-                    new(25, "12316"), new(33, "12543"), new(5, "12901"), new(10, "12910"), new(38, "13204"),
-                    new(2, "13517"),
+                    new(91, 12096), new(77, 12103), new(53, 12109), new(16, 12115), new(80, 12116),
+                    new(92, 12117), new(44, 12118), new(24, 12206), new(911, 12208), new(96, 12266),
+                    new(25, 12316), new(33, 12543), new(5, 12901), new(10, 12910), new(38, 13204),
+                    new(2, 13517),
                 ],
                 Mass = 1380,
                 Traction = 6.6,
@@ -241,12 +241,12 @@ internal sealed record CarClass(string Name, string Id, IReadOnlyList<CarModel> 
             },
             Gt with
             {
-                Id = "6174",
+                Id = 6174,
                 Name = "Callaway Corvette C7 GT3-R",
                 Liveries =
                 [
-                    new(31, "6515"), new(69, "6516"), new(77, "6517"), new(13, "6518"), new(1, "8580"), new(53, "9798"),
-                    new(87, "9799"), new(21, "10341"), new(19, "10478"), new(20, "10479"),
+                    new(31, 6515), new(69, 6516), new(77, 6517), new(13, 6518), new(1, 8580), new(53, 9798),
+                    new(87, 9799), new(21, 10341), new(19, 10478), new(20, 10479),
                 ],
                 Mass = 1395,
                 Power = 378_000,

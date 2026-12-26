@@ -200,7 +200,8 @@ Each car has a driver who works the pedals: the race goes where they take it, wi
 throttle is all the way down and how much the suspension moves between two samples. The limits are wide, because the real
 race was on another track.
 
-The cars, classes, liveries and tracks have RaceRoom's own ids, and a car has the number that is painted on its livery. When a
+The cars, classes and liveries have RaceRoom's own ids, the tracks have its names, and a car has the number that is painted on
+its livery. When a
 class has more cars than there are liveries, some have the same. The tracks are drawn from RaceRoom's pictures of them, so
 they are like the real ones but don't fit exactly.
 

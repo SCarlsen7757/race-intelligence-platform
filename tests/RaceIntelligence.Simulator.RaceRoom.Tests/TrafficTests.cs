@@ -62,7 +62,7 @@ public sealed class TrafficTests
         }
 
         among.ShouldBeInRange(5, 100);
-        by.ShouldBeGreaterThan(100, "each Hypercar laps each GTR3 more than once");
+        by.ShouldBeGreaterThan(100, "the Hypercars lap the GTR3s all the time");
         blue.ShouldBeGreaterThanOrEqualTo(by * 9 / 10);
     }
 
