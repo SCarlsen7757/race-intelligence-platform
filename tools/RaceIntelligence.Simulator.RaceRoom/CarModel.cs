@@ -285,6 +285,7 @@ internal sealed record CarClass(string Name, int Id, int Level, IReadOnlyList<Ca
         [
             Porsche with { Id = 13572, Name = "Porsche 911 GT3 R (992.2) DTM", Liveries = [new(29, 13574), new(90, 13601), new(91, 13602)] },
             Gt with { Id = 13594, Name = "Lamborghini Temerario GT3 DTM", Liveries = [new(10, 13609), new(19, 13614), new(63, 13615), new(130, 13596)], MaxRpm = 8000 },
+            Mercedes with { Id = 13597, Liveries = [new(80, 13599), new(48, 13608), new(84, 13612), new(22, 13616)] },
         ]),
     ];
 }
