@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { MaybeButton } from './MaybeButton';
 
 const SAID_MS = 4000;
 
@@ -20,13 +21,14 @@ export function CopyButton({
   label,
   text,
   field: shown,
-  autoFocus = false,
+  isPossible = true,
 }: {
   label: string;
   text: string;
   /** Where the text can be seen already. */
   field?: RefObject<TextField | null>;
-  autoFocus?: boolean;
+  /** False for as long as there is no text yet. */
+  isPossible?: boolean;
 }) {
   const [state, setState] = useState<'copied' | 'failed' | null>(null);
   const own = useRef<HTMLTextAreaElement>(null);
@@ -59,9 +61,9 @@ export function CopyButton({
 
   return (
     <div className="copy">
-      <button type="button" className="button" autoFocus={autoFocus} onClick={() => void copy()}>
+      <MaybeButton className="button" isPossible={isPossible} onClick={() => void copy()}>
         {label}
-      </button>
+      </MaybeButton>
       <span id={name} role="status">
         {state === 'copied'
           ? 'Copied'

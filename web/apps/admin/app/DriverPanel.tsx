@@ -5,6 +5,7 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import { api, type CollectorKey, type Driver, type IssuedKey, type Sim } from './api';
 import { simName } from './Drivers';
 import { ErrorText, Field, Form, Submit } from './Form';
+import { SettingsFiles } from './SettingsFile';
 import { useAction } from './useAction';
 import { useArrival } from './useArrival';
 
@@ -117,7 +118,7 @@ function Uploads({ driver, sims, onChanged }: Props) {
   );
 }
 
-function Keys({ driver, onChanged }: Props) {
+function Keys({ driver, sims, onChanged }: Props) {
   const [issued, setIssued] = useState<IssuedKey | null>(null);
   const { busy, error, run } = useAction();
 
@@ -132,15 +133,17 @@ function Keys({ driver, onChanged }: Props) {
               driverId={driver.id}
               collectorKey={key}
               onRevoked={async () => {
-                await onChanged();
                 setIssued((shown) => (shown?.key.id === key.id ? null : shown));
+                await onChanged();
               }}
             />
           ))}
         </ul>
       )}
       {issued !== null && (
-        <NewKey key={issued.key.id} issued={issued} onDone={() => setIssued(null)} />
+        <NewKey key={issued.key.id} issued={issued} onDone={() => setIssued(null)}>
+          <SettingsFiles issued={issued} uploadSims={driver.uploadSims} sims={sims} />
+        </NewKey>
       )}
       <Form
         className="inline-form"
@@ -161,16 +164,26 @@ function Keys({ driver, onChanged }: Props) {
   );
 }
 
-function NewKey({ issued, onDone }: { issued: IssuedKey; onDone: () => void }) {
+function NewKey({
+  issued,
+  onDone,
+  children,
+}: {
+  issued: IssuedKey;
+  onDone: () => void;
+  children: ReactNode;
+}) {
   const id = useId();
   const field = useRef<HTMLInputElement>(null);
+  const heading = useArrival(true);
 
   return (
-    // The keyboard goes to the button for copying it, and that says what it is in.
-    <div className="new-key" role="group" aria-labelledby={`${id}-label`}>
-      <label id={`${id}-label`} htmlFor={id}>
-        Key for {issued.key.label}
-      </label>
+    <div className="new-key" role="group" aria-labelledby={`${id}-title`}>
+      <h4 ref={heading} id={`${id}-title`} tabIndex={-1}>
+        New key for {issued.key.label}
+      </h4>
+      {children}
+      <label htmlFor={id}>Key</label>
       <input
         ref={field}
         id={id}
@@ -178,11 +191,8 @@ function NewKey({ issued, onDone }: { issued: IssuedKey; onDone: () => void }) {
         value={issued.secret}
         onFocus={(event) => event.target.select()}
       />
-      <CopyButton label="Copy key" text={issued.secret} field={field} autoFocus />
-      <p>
-        Copy it now, because it cannot be shown again. The collector needs it in two settings:{' '}
-        <code>Collector__Ingest__ApiKey</code> and <code>Collector__Live__ApiKey</code>.
-      </p>
+      <CopyButton label="Copy key" text={issued.secret} field={field} />
+      <p>This is only shown now. If the key or the file is lost, create a new key.</p>
       <button
         type="button"
         className="link-button"
@@ -191,7 +201,7 @@ function NewKey({ issued, onDone }: { issued: IssuedKey; onDone: () => void }) {
           onDone();
         }}
       >
-        Hide key
+        Done
       </button>
     </div>
   );

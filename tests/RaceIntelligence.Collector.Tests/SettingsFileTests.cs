@@ -116,17 +116,41 @@ public sealed class SettingsFileTests : IDisposable
         SettingsFile.Explain(await StartWithoutAddressAsync(), Name).ShouldNotBeNull().ShouldContain($"Collector:{plugin}:{setting}");
     }
 
+    /// <summary>The tests of the portal hold what it makes to the same file.</summary>
+    [Fact]
+    public async Task The_file_from_the_admin_portal_is_all_that_a_collector_needs()
+    {
+        var file = Path.Combine(AppContext.BaseDirectory, "collector-settings.json");
+        Write(Name, await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken));
+
+        using var host = WithPlugins();
+        await host.Services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken);
+
+        var ingest = host.Services.GetRequiredService<IOptions<IngestOptions>>().Value;
+        var live = host.Services.GetRequiredService<IOptions<LiveOptions>>().Value;
+        ingest.BaseUrl.ShouldBe("https://rip.example.com/a-game/ingest/");
+        live.BaseUrl.ShouldBe("https://rip.example.com/");
+        ingest.ApiKey.ShouldBe("rik_shown-once");
+        live.ApiKey.ShouldBe(ingest.ApiKey);
+        live.ClientId.ShouldBe(Guid.Parse("0b6f3c1e-52a7-4f0e-9d53-6d1d8a3f7c42"));
+        live.ClientName.ShouldBe("Gaming PC");
+    }
+
     [Fact]
     public void What_is_not_about_the_settings_is_not_explained() =>
         SettingsFile.Explain(new InvalidOperationException("Something broke.", new FormatException()), Name).ShouldBeNull();
 
-    private async Task<Exception> StartWithoutAddressAsync()
+    private IHost WithPlugins()
     {
         var builder = Start();
         new IngestPlugin<FakeSample>().Register(builder);
         new LivePlugin<FakeSample> { GameKey = "a-game", Projection = new NoProjection() }.Register(builder);
-        using var host = builder.Build();
+        return builder.Build();
+    }
 
+    private async Task<Exception> StartWithoutAddressAsync()
+    {
+        using var host = WithPlugins();
         return await Should.ThrowAsync<Exception>(() => host.Services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync());
     }
 

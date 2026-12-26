@@ -85,7 +85,7 @@ docker compose logs identity
 For each driver:
 
 1. Add them, and allow RaceRoom.
-2. Create a key and send it to them. It is shown once.
+2. Create a key, download the settings file with it, and send them that together with the [program](#gaming-pc-the-collector).
 3. If you like, link their RaceRoom account. Sessions driven with another account are then marked.
 
 Their sessions also store the name, RaceRoom id, car and timing of everyone else in the race, also of people who don't
@@ -263,22 +263,36 @@ That folder is all that a driver needs, on a 64-bit Windows computer. Nothing ha
 same one can be sent to everybody.
 
 Each driver then puts one more file in the folder, `appsettings.raceroom.json`, and starts
-`RaceIntelligence.Collector.RaceRoom.exe`:
+`RaceIntelligence.Collector.RaceRoom.exe`. The admin portal makes that file:
+
+1. Open the driver, or add them, and choose RaceRoom under **May upload**.
+2. Under **Collector keys**, write what the computer is called and press **Create key**.
+3. The **Server address** is the one that you have the portal open at. Change it if that computer uses another one, such as
+   the address on your own network. On localhost, also through an SSH tunnel, it is empty and you have to fill it in. Then press **Download appsettings.raceroom.json**.
+
+The file can only be made together with a new key, because the server does not keep the key itself. This is what is in it:
 
 ```json
 {
   "Collector": {
-    "Ingest": { "BaseUrl": "https://rip.<domain>/raceroom/ingest/", "ApiKey": "<the driver's key>" },
-    "Live": { "BaseUrl": "https://rip.<domain>/", "ApiKey": "<the same key>", "ClientName": "Gaming PC" }
+    "Ingest": {
+      "BaseUrl": "https://rip.<domain>/raceroom/ingest/",
+      "ApiKey": "<the driver's key>"
+    },
+    "Live": {
+      "BaseUrl": "https://rip.<domain>/",
+      "ApiKey": "<the same key>",
+      "ClientId": "<any UUID>",
+      "ClientName": "Gaming PC"
+    }
   }
 }
 ```
 
-- **Each driver gets their own key** from the admin portal, for storing and for the live view alike. Revoking it stops
+- **Each driver gets their own key**, for storing and for the live view alike. Revoking it stops
   that driver within a minute and leaves everyone else uploading.
 - **`https://`, not `http://`.** The key is sent on every request, and `http://` lets everybody on the way read it. At home
   the addresses can be `http://<server-lan-ip>:8080/raceroom/ingest/` and `http://<server-lan-ip>:8080/`.
-- **Both addresses end with a slash.** The collector doesn't start without it.
 
 A collector always sends the live view. To not store anything, start it with `--no-ingest`. All settings are in
 [development.md](development.md#configuration-reference).

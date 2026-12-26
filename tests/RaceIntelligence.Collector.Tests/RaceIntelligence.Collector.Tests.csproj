@@ -26,6 +26,7 @@
        tests of shared code. -->
   <ItemGroup>
     <None Include="..\..\src\RaceIntelligence.Collector.RaceRoom\appsettings.json" Link="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="collector-settings.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

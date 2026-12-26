@@ -1,0 +1,14 @@
+{
+  "Collector": {
+    "Ingest": {
+      "BaseUrl": "https://rip.example.com/a-game/ingest/",
+      "ApiKey": "rik_shown-once"
+    },
+    "Live": {
+      "BaseUrl": "https://rip.example.com/",
+      "ApiKey": "rik_shown-once",
+      "ClientId": "0b6f3c1e-52a7-4f0e-9d53-6d1d8a3f7c42",
+      "ClientName": "Gaming PC"
+    }
+  }
+}
