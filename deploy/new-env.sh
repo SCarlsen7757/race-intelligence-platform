@@ -19,4 +19,4 @@ tr -d '\r' < "$file.example" | while IFS= read -r line; do
   esac
 done > "$file"
 
-echo "Created $file. Now set the addresses in it."
+echo "Created $file."

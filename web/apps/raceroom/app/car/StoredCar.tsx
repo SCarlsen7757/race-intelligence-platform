@@ -39,7 +39,7 @@ async function load(
         const [trend, windows] = await Promise.all([
           fetchTrend(recordingId, TREND_CHANNELS, HIGHEST, signal),
           getJson<OperatingWindowRow[]>(
-            `/api/v1/recordings/${recordingId}/operating-windows`,
+            `api/v1/recordings/${recordingId}/operating-windows`,
             signal,
           ),
         ]);

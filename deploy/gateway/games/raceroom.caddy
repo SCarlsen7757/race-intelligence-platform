@@ -1,0 +1,15 @@
+# Everything of RaceRoom is below /raceroom.
+handle_path /raceroom/ingest/* {
+	import proxy raceroom-ingest:8080
+}
+
+handle /raceroom/api/* {
+	uri strip_prefix /raceroom
+	import proxy raceroom-read:8080
+}
+
+# The dashboard knows its path itself.
+redir /raceroom /raceroom/
+handle /raceroom/* {
+	import proxy raceroom-dashboard:3000
+}

@@ -1,4 +1,4 @@
-# What every game shares: the database server, the drivers and their keys, and the live hub. Each
+# What every game shares: the gateway, the database server, the drivers and their keys, and the live hub. Each
 # game adds a file of its own, such as compose.raceroom.yml, and .env says which ones are used.
 #
 #   sh deploy/new-env.sh
@@ -11,6 +11,16 @@
 name: race-intelligence
 
 services:
+  # The one address of everything, and the only service that can be reached from outside.
+  gateway:
+    build:
+      context: .
+      dockerfile: deploy/gateway/Dockerfile
+    restart: unless-stopped
+    ports:
+      # Never 8081. It is for the tunnel, and believes what the tunnel says about who is asking.
+      - '8080:8080'
+
   postgres:
     image: postgres:19
     restart: unless-stopped
@@ -68,18 +78,15 @@ services:
     environment:
       ConnectionStrings__identity: Host=postgres;Database=identity;Username=identity_writer;Password=${IDENTITY_WRITER_PASSWORD}
       Identity__ServiceKey: ${IDENTITY_SERVICE_KEY:?set IDENTITY_SERVICE_KEY in .env}
+      # Behind the gateway, which says who asked.
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: 'true'
     volumes:
       - login-keys:/login-keys
-    ports:
-      # Only from the server itself, and not through the tunnel. The login needs HTTPS or
-      # localhost. docs/deployment.md shows how to reach it from another computer.
-      - '127.0.0.1:5051:8080'
     depends_on:
       identity-migrate:
         condition: service_completed_successfully
 
-  # The live view of every game. Holds nothing but the sessions being driven right now. Each game's
-  # file adds the dashboard that may read from it, and the hub does not start without one.
+  # The live view of every game. Holds nothing but the sessions being driven right now.
   hub:
     build:
       context: .
@@ -88,9 +95,8 @@ services:
     environment:
       Identity__BaseUrl: http://identity:8080
       Identity__ServiceKey: ${IDENTITY_SERVICE_KEY}
-    ports:
-      # For collectors on the same network. Everyone else comes through the tunnel.
-      - '5044:8080'
+      # Behind the gateway, which says who asked.
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: 'true'
     depends_on:
       - identity
 

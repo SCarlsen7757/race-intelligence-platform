@@ -87,17 +87,11 @@ describe('the dashboard', () => {
     reads.restore();
   });
 
-  /**
-   * The two-origin change in one assertion. The dashboard is served by a Node process now, so a
-   * socket opened against the page's own origin would reach the dev server, not the hub — and
-   * would fail in a way that looks like the hub being down.
-   */
-  it('opens its socket against the configured hub, not the page it was served from', async () => {
+  it('opens its socket on the address of the page', async () => {
     await renderApp();
     await act(async () => {});
 
-    expect(socket().url).toBe('ws://localhost:5044/live/view');
-    expect(socket().url).not.toContain(window.location.host);
+    expect(socket().url).toBe(`ws://${window.location.host}/live/view`);
   });
 
   it('shows the sessions the hub reports', async () => {

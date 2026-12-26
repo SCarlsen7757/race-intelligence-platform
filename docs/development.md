@@ -38,10 +38,9 @@ them. The collector publishes live as well as archiving here — AppHost sets
 `Collector__Live__Enabled`, unlike the shipped default — because the point of the full graph is to
 exercise the whole pipeline.
 
-AppHost also wires the two halves of the two-origin split, so neither needs configuring by hand: the
-dashboard is given the hub's endpoint as `HUB_URL`, and the hub is given the dashboard's origin as
-`Live__AllowedOrigins__0`. Node must be on `PATH`; Aspire runs `npm install` and `npm run dev` for
-the dashboard resource.
+AppHost also tells the dashboard's dev server where the hub and the read API are. It passes requests on to them, as the
+gateway does on a server, so the browser sees one address. Node must be on `PATH`; Aspire runs `npm install` and
+`npm run dev` for the dashboard resource.
 
 The `admin` resource is the admin portal, where drivers and their collector keys are managed. The
 first visit asks for a setup code, which is in the log of the `identity-api` resource. The collector
@@ -53,7 +52,7 @@ $env:ConnectionStrings__identity = "Host=localhost;Port=55432;Database=identity;
 dotnet run --project src/RaceIntelligence.Identity.Api -- reset-password <name>
 ```
 
-The hub's own room list is readable at `<web>/api/v1/live/rooms` for a curl-level check.
+The hub's own room list is readable at `<web>/live/rooms` for a curl-level check.
 
 PostgreSQL runs in a container with a persistent data volume named after its major version, so
 telemetry survives restarts — deliberately, since losing a test session's data on every restart
@@ -79,7 +78,7 @@ dotnet run --project src/RaceIntelligence.Collector.RaceRoom
 Point it at the server by overriding two settings — environment variables are easiest:
 
 ```powershell
-$env:Collector__Ingest__BaseUrl = "http://home-server:5443/"
+$env:Collector__Ingest__BaseUrl = "http://home-server:8080/raceroom/ingest/"
 $env:Collector__Ingest__ApiKey  = "<your key from the admin portal>"
 dotnet run --project src/RaceIntelligence.Collector.RaceRoom
 ```
@@ -87,13 +86,13 @@ dotnet run --project src/RaceIntelligence.Collector.RaceRoom
 `Ingest:BaseUrl` **must end in a trailing slash** or the relative request paths won't combine
 correctly with `HttpClient.BaseAddress`.
 
-Those are the ports that Compose publishes on the network at home. From somewhere else it is the `https` address of the
+That is the port that Compose publishes on the network at home. From somewhere else it is the `https` address of the
 tunnel, see [deployment.md](deployment.md).
 
 To also publish a live view for a race engineer to watch, add the hub and pass `--live`:
 
 ```powershell
-$env:Collector__Live__BaseUrl = "http://home-server:5044/"
+$env:Collector__Live__BaseUrl = "http://home-server:8080/"
 $env:Collector__Live__ApiKey  = "<the same key>"
 dotnet run --project src/RaceIntelligence.Collector.RaceRoom -- --live
 ```
@@ -166,7 +165,7 @@ retirement, a lost connection and a finish, with a value in every telemetry chan
 the number that it prints drives it again. It needs neither Windows nor the game.
 
 ```powershell
-$env:Collector__Live__BaseUrl = "http://home-server:5044/"
+$env:Collector__Live__BaseUrl = "http://home-server:8080/"
 $env:Collector__Live__ApiKey  = "<your key from the admin portal>"
 dotnet run --project tools/RaceIntelligence.Simulator.RaceRoom -- --minutes 15 --cars "Hypercar=8,LMGT3=20" --drive LMGT3
 ```
@@ -430,7 +429,6 @@ The hub (`RaceIntelligence.Web`) binds its own settings from the `Live` section.
 
 | Setting | Default | Notes |
 |---|---|---|
-| `AllowedOrigins` | *(empty)* | **Required, and must list at least one origin.** The browser origins allowed to read the room list and open a viewing socket. Startup fails without it |
 | `RoomExpiry` | `00:00:30` | How long a session survives without any collector before the hub forgets it |
 | `RoomSweepInterval` | `00:00:05` | How often expired rooms are swept |
 | `MaxPublisherMessageBytes` | `524288` | Largest frame accepted from a collector |
@@ -440,23 +438,8 @@ The hub (`RaceIntelligence.Web`) binds its own settings from the `Live` section.
 It also needs `Identity:BaseUrl` and `Identity:ServiceKey`, as the ingest API does: where the identity
 service is, and the key it accepts from other services.
 
-`AllowedOrigins` takes origins, not URLs — scheme, host and port with no trailing slash, exactly as
-a browser sends them:
-
-```json
-{ "Live": { "AllowedOrigins": [ "http://localhost:3000" ] } }
-```
-
-It drives two mechanisms that a browser applies at different moments: a CORS policy on
-`GET /api/v1/live/rooms`, and `WebSocketOptions.AllowedOrigins` on the two sockets. **The hub
-refuses to start when the list is empty, because an empty list means "accept every origin"** — the
-behaviour before the dashboard moved off this host, and one that looks configured while being open
-to any page on the internet.
-
-Only browsers are constrained by it. A collector connects with a raw `ClientWebSocket` and sends no
-`Origin` header, which is still accepted: origin is a browser's self-report about which page opened
-the connection, and it means nothing coming from a program. Publishing is guarded by the collector
-key instead.
+A browser lets every page open a socket to every site. So the hub refuses a request whose `Origin` is another address
+than the one it was sent to. A collector sends no `Origin`, because it is no browser, and is guarded by its key instead.
 
 Three endpoints, with deliberately opposite auth:
 
@@ -464,7 +447,7 @@ Three endpoints, with deliberately opposite auth:
 |---|---|---|
 | `GET /live/publish` (WebSocket) | `X-Api-Key` | A collector publishes its session |
 | `GET /live/view` (WebSocket) | **none**, origin-checked | A race engineer watches |
-| `GET /api/v1/live/rooms` | **none**, CORS | The room list as JSON, identical to what the socket sends |
+| `GET /live/rooms` | **none**, origin-checked | The room list as JSON, identical to what the socket sends |
 
 Publishing is gated and viewing is not because the risks are opposite: a viewer can only read what
 someone chose to publish, while a publisher injects the data every race engineer is making decisions
@@ -558,17 +541,10 @@ RaceRoom's channel types (`app/telemetry/channels.gen.ts`) are generated from
 `channels/raceroom-telemetry.channels`. After changing the manifest, run `npm run channels` in `web/`
 and commit the result; CI checks that it is current.
 
-A dashboard is a [TanStack Start](https://tanstack.com/start) app on Node, **its own service on its own origin**. The hub no longer serves it, and the browser
-opens its WebSocket straight at the hub rather than being proxied through Node.
-
-Direct rather than proxied because it is both the more modular arrangement and the lower-latency
-one: a proxy adds a second connection and forces Node's event loop to re-emit every focus frame
-sixty times a second, which is jitter as well as delay.
-
-That costs two things, and both are settings rather than assumptions:
-
-- the dashboard has to be told where the hub is — **`HUB_URL`**;
-- the hub has to be told which origin to accept — **`Live:AllowedOrigins`**, above.
+A dashboard is a [TanStack Start](https://tanstack.com/start) app on Node. It is below the key of its game, `/raceroom/`,
+and knows no address: the page asks the one it came from. There the gateway (`deploy/gateway`) passes `/live/` on to the
+hub and `/raceroom/api/` to the read API, without going through Node. In development the Vite server does it. See
+[ADR 0007](decisions/0007-one-address.md).
 
 The session is in the URL (`/raceroom/rooms/$roomId` live, `/raceroom/sessions/$sessionId` stored), so a refresh or a link opens the same
 one. The driver followed live is not.
@@ -592,35 +568,29 @@ When typescript-eslint supports it, raise `typescript`, remove `typescript-compi
 
 ### Working on it
 
-Under AppHost (Option A) neither setting needs touching: it launches the dashboard as a resource
-and wires both directions itself. Standalone, it is two terminals:
+Under AppHost (Option A) nothing needs setting. Without it, it is three terminals:
 
 ```powershell
-# Terminal 1 — the hub. Its development settings already allow http://localhost:3000.
+# Terminal 1: the hub
 dotnet run --project src/RaceIntelligence.Web --launch-profile http
 
-# Terminal 2 — the dashboard, with hot reload.
+# Terminal 2: the read API, for stored sessions
+dotnet run --project src/RaceIntelligence.Read.RaceRoom --launch-profile http
+
+# Terminal 3: the dashboard, with hot reload
 cd web
 npm install
 cd apps/raceroom
 npm run dev      # http://localhost:3000/raceroom/
 ```
 
-Both defaults line up on purpose: the dashboard falls back to `http://localhost:5044`, which is the
-hub's `http` launch profile, and the hub's `appsettings.Development.json` allows
-`http://localhost:3000`, which is the dashboard's default port. Point it elsewhere with `HUB_URL`:
+The dev server passes requests on to those two. To work with the data of a server instead, only terminal 3 is needed:
 
 ```powershell
-$env:HUB_URL = "http://home-server:5044"
+$env:HUB_URL = "http://home-server:8080"
+$env:READ_URL = "http://home-server:8080/raceroom"
 npm run dev
 ```
-
-**`HUB_URL` and `READ_URL` are read at run time in a deployment, and at config time in dev.** A
-built dashboard is told both origins by `server.mjs`, which injects them into the document — so the
-image is deployment-agnostic and repointing it is a restart. `npm run dev` runs Vite's dev server
-rather than `server.mjs`, so nothing injects anything and the value Vite substituted at config time
-is what dev uses. That is why AppHost's `HUB_URL` reaches a dev session with no configuration. See
-`web/packages/shared/src/config/runtimeConfig.ts`.
 
 In `web/apps/raceroom`:
 
@@ -650,9 +620,8 @@ dashboard** — it is deployed as a Node service of its own, so `npm ci`, `npm r
 else, so running it starts no listener and Node exits 0 immediately, which looks like success.
 `server.mjs` is the entry that hosts it: it serves the handler with `srvx` and serves the hashed
 bundles in `dist/client/` in front of it, since the SSR handler renders references to those files
-but does not serve them. It reads `PORT`, `HOST`, `HUB_URL`, `READ_URL` and `REPLAY_URL` at run time,
-and refuses to start without the two in the middle. `REPLAY_URL` is where this server, not the browser, reaches
-the replay service.
+but does not serve them. It reads `PORT`, `HOST` and `REPLAY_URL` at run time. `REPLAY_URL` is where the replay service
+is, and without it there are no replays.
 
 `app/routeTree.gen.ts` is generated from `app/routes/` by the Vite plugin and **is** tracked, so
 `npm run typecheck` works without building first. Adding or renaming a route means committing the
@@ -683,8 +652,7 @@ tower and focus panel were exercised on a machine with no game installed.
 dotnet test --solution RaceIntelligence.slnx --max-parallel-test-modules 1
 ```
 
-The integration suites each start an Aspire graph. Running one test module at a time avoids
-two Vite instances competing for the dashboard directory. With Docker running the whole suite
+The integration suites each start an Aspire graph, so run one test module at a time. With Docker running the whole suite
 should pass, with nothing skipped.
 
 Without a running Docker, the Aspire and PostgreSQL integration suites **skip**. That is the only

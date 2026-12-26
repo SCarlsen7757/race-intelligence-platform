@@ -2,31 +2,30 @@
 
 How to run the platform on your own server, with collectors on one or more gaming PCs. For running
 everything on one computer while developing, see [development.md](development.md). The reasons behind
-the setup are in [ADR 0003](decisions/0003-deployment-topology.md) and
-[ADR 0004](decisions/0004-shared-code-and-per-game-services.md).
+the setup are in [ADR 0003](decisions/0003-deployment-topology.md),
+[ADR 0004](decisions/0004-shared-code-and-per-game-services.md) and [ADR 0007](decisions/0007-one-address.md).
 
 ## What runs where
 
 ```
-Gaming PC (Windows)           Server (Docker)                      Browser
--------------------           ---------------                      -------
-RaceRoom
-   | shared memory
-collector --- upload -------> raceroom-ingest     :5443
-          --- live view ----> hub                 :5044 ---------> live view
-                              raceroom-read       :5049 ---------> history
-                              raceroom-dashboard  :3000 ---------> the page itself
-                              raceroom-replay                      stored sessions, played live
-                              identity            :5051            admin portal, server only
-                              postgres
+Gaming PC (Windows)          Server (Docker)                                  Browser
+-------------------          ---------------                                  -------
+RaceRoom                     gateway :8080
+   | shared memory             /raceroom/         raceroom-dashboard -------> the page itself
+   |                           /raceroom/api/     raceroom-read ------------> stored sessions
+collector --- upload ------->  /raceroom/ingest/  raceroom-ingest
+          --- live view ---->  /live/             hub ----------------------> live view
+                               /admin/            identity -----------------> admin portal
+
+                             raceroom-replay, postgres
 ```
 
-The first four need a public address each if anyone outside your network drives or watches. A Cloudflare
-tunnel is included for that.
+Everything is on one address, and only the `gateway` can be reached from outside. A Cloudflare tunnel is included, for
+when anyone outside your network drives or watches.
 
-- `compose.yml` holds what every game shares: `postgres`, `identity` and `hub`.
+- `compose.yml` holds what every game shares: `gateway`, `postgres`, `identity` and `hub`.
 - `compose.raceroom.yml` holds the services that are RaceRoom's own.
-- `.env` says which files are used, and holds the addresses and passwords.
+- `.env` says which files are used, and holds the passwords.
 - `compose.raceroom-demo.yml` is only for the [demo server](#a-demo-server).
 
 ## Set up the server
@@ -37,54 +36,46 @@ You need Docker with Compose, and Git.
 git clone <this repo> race-intelligence
 cd race-intelligence
 sh deploy/new-env.sh      # creates .env with random passwords
-$EDITOR .env              # set the addresses, and the tunnel token
+$EDITOR .env              # the tunnel token, or empty COMPOSE_PROFILES if you don't use one
 docker compose up -d --build
 ```
 
-Compose creates the databases, prepares their tables, and then starts the services.
-
-### Addresses
-
-All of these are what a **browser** uses, so they are the public `https://` addresses, without a slash
-at the end.
-
-| Setting | Whose address | If it is wrong |
-|---|---|---|
-| `HUB_ORIGIN` | The live hub | The dashboard opens but never connects |
-| `RACEROOM_READ_ORIGIN` | RaceRoom's read API | The history page fails to load |
-| `RACEROOM_DASHBOARD_ORIGIN` | RaceRoom's dashboard | Both of the above. The hub and the read API refuse pages from other addresses |
-
-After a change, run `docker compose up -d`. Nothing has to be built again.
+Compose creates the databases, prepares their tables, and then starts the services. The dashboard is at
+`http://<server>:8080/raceroom/`.
 
 ### Cloudflare tunnel
 
-Create a tunnel in the Zero Trust dashboard, put its token in `.env`, and add four public hostnames:
+Everything is set up in the Cloudflare dashboard, in this order. Without a tunnel, leave `COMPOSE_PROFILES` empty in
+`.env` and skip this.
 
-| Hostname | Service |
-|---|---|
-| `race-web.<domain>` | `http://raceroom-dashboard:3000` |
-| `race-api.<domain>` | `http://hub:8080` |
-| `race-read.<domain>` | `http://raceroom-read:8080` |
-| `race-ingest.<domain>` | `http://raceroom-ingest:8080` |
+1. **Ask for a login before the admin portal.** In Zero Trust, add a self-hosted Access application with two addresses,
+   `rip.<domain>/admin` and `rip.<domain>/admin/*`, and a policy that allows your own email address. Both are needed,
+   because the second doesn't include the first.
+2. **Create a tunnel** and put its token in `.env`. Add one public hostname: `rip.<domain>`, with the service
+   `http://gateway:8081`.
+3. **Turn on Always Use HTTPS** for the domain. The key of a collector is sent with every request, and is only safe on
+   HTTPS.
 
-Leave Rocket Loader and Web Analytics off for the dashboard. It only runs its own scripts, and refuses what Cloudflare
-puts in the page.
+Then run `docker compose up -d`.
 
-Do not put a Cloudflare Access login in front of `race-ingest` or `race-api`. A collector cannot sign
-in there, and its key is the protection. WebSockets work without any setting.
-
-Without a tunnel, leave `COMPOSE_PROFILES` empty in `.env`.
+- Use the port 8081 and not 8080. Otherwise everybody on the internet counts as one visitor, and a stranger who guesses
+  passwords keeps you out too.
+- Put no Access login in front of anything but `/admin`. A collector can't sign in there, and its key is the protection.
+- Leave Rocket Loader and Web Analytics off. The pages only run their own scripts, and refuse what Cloudflare puts in
+  them.
+- WebSockets work without any setting.
 
 ### Add drivers
 
-Nobody can upload until you add them in the admin portal. It answers only on the server itself, because
-its login needs HTTPS or localhost. From another computer, open an SSH tunnel and leave it running:
+Nobody can upload until you add them in the admin portal, at `https://rip.<domain>/admin/`. Its login needs HTTPS or
+localhost, so on the network at home it only works on the server itself. Without a tunnel, open an SSH tunnel from your
+own computer and leave it running:
 
 ```bash
-ssh -L 5051:localhost:5051 <user>@<server>
+ssh -L 8080:localhost:8080 <user>@<server>
 ```
 
-Then open <http://localhost:5051/admin/>. The first visit asks for a setup code, which is in the log:
+Then open <http://localhost:8080/admin/>. The first visit asks for a setup code, which is in the log:
 
 ```bash
 docker compose logs identity
@@ -107,16 +98,16 @@ If you forget the password, this prints a new one:
 docker compose exec identity dotnet RaceIntelligence.Identity.Api.dll reset-password <name>
 ```
 
-To open the portal without an SSH tunnel, put a proxy that handles HTTPS on the server. With
-[Caddy](https://caddyserver.com) installed there, this is its whole configuration:
+With an HTTPS proxy of your own instead of Cloudflare, send everything on to port 8080. With
+[Caddy](https://caddyserver.com) installed on the server, this is its whole configuration:
 
 ```
-race-admin.<domain> {
-    reverse_proxy localhost:5051
+rip.<domain> {
+    reverse_proxy localhost:8080
 }
 ```
 
-Keep that address off the internet if you can. It is the one place where keys are issued.
+Everybody then counts as one visitor. If the address is on the internet, let the proxy ask for a login on `/admin` too.
 
 ### Update
 
@@ -178,7 +169,7 @@ docker compose up -d --build
 
 ### Moving from `compose.test.yml`
 
-That file is gone. Its containers use the same ports, so stop them first. This also **permanently
+That file is gone. Remove its containers first. This also **permanently
 deletes** their database:
 
 ```bash
@@ -192,8 +183,20 @@ mv .env old.env
 sh deploy/new-env.sh
 ```
 
-Copy the tunnel token and the addresses from `old.env`, and start with `docker compose up -d --build`.
-Last, change the four services in the Cloudflare tunnel to the names [above](#cloudflare-tunnel).
+Copy the tunnel token from `old.env`, and start with `docker compose up -d --build`. Last, set the Cloudflare tunnel up
+as [above](#cloudflare-tunnel).
+
+### Moving from four addresses
+
+Until 26 December 2026 the dashboard, the hub, the read API and the ingest API had an address each. Nobody can use the
+old ones afterwards, so do this when nobody drives.
+
+1. Whoever arranged charts of their own: export them on the old address, with Edit and then Export. Browsers keep them for each
+   address.
+2. On the server: `git pull`, then `docker compose up -d --build`. `HUB_ORIGIN`, `RACEROOM_DASHBOARD_ORIGIN` and
+   `RACEROOM_READ_ORIGIN` in `.env` are not used any more and can be removed.
+3. In Cloudflare: do the steps [above](#cloudflare-tunnel), and delete the four old hostnames of the tunnel.
+4. On each gaming PC: the new [collector](#gaming-pc-the-collector) with the new addresses.
 
 ## A demo server
 
@@ -208,12 +211,10 @@ Then open <http://localhost:3300/raceroom/>. The stored races take about four mi
 there is no live race, wait a little: there are about two minutes between two weekends.
 
 It has its own containers, database, passwords and ports, so it can run next to a real server, on the same
-computer, without touching it. It needs Docker Compose 2.24.4 or later. It uses the ports 3300, 5344 and 5349, has no tunnel and no admin portal, and
-nobody else can upload to it. The live races are only shown and never stored, so it does not grow.
+computer, without touching it. It needs Docker Compose 2.24.4 or later. It uses port 3300 and has no tunnel. The live races are only shown and never stored, so it does not grow.
 
-To open it from another computer, replace `localhost` in the three addresses in `.env.demo` with the
-server's name or address, and run the script again. The cars, the two drivers and the length of the races are in
-that file too.
+From another computer, open it with the name or address of the server instead of `localhost`. The cars, the two drivers
+and the length of the races are in `.env.demo`.
 
 | | |
 |---|---|
@@ -262,9 +263,9 @@ committed development settings instead of the server's real ones.
 On the same LAN as the server:
 
 ```powershell
-$env:Collector__Ingest__BaseUrl = "http://<server-lan-ip>:5443/"
+$env:Collector__Ingest__BaseUrl = "http://<server-lan-ip>:8080/raceroom/ingest/"
 $env:Collector__Ingest__ApiKey  = "<your key from the admin portal>"
-$env:Collector__Live__BaseUrl   = "http://<server-lan-ip>:5044/"
+$env:Collector__Live__BaseUrl   = "http://<server-lan-ip>:8080/"
 $env:Collector__Live__ApiKey    = "<the same key>"
 
 C:\race-collector\RaceIntelligence.Collector.RaceRoom.exe --live
@@ -275,9 +276,9 @@ C:\race-collector\RaceIntelligence.Collector.RaceRoom.exe --live
 Same executable, public addresses instead of LAN ones:
 
 ```powershell
-$env:Collector__Ingest__BaseUrl = "https://race-ingest.<domain>/"
+$env:Collector__Ingest__BaseUrl = "https://rip.<domain>/raceroom/ingest/"
 $env:Collector__Ingest__ApiKey  = "<this driver's own key>"
-$env:Collector__Live__BaseUrl   = "https://race-api.<domain>/"
+$env:Collector__Live__BaseUrl   = "https://rip.<domain>/"
 $env:Collector__Live__ApiKey    = "<the same key>"
 
 C:\race-collector\RaceIntelligence.Collector.RaceRoom.exe --live
@@ -328,7 +329,7 @@ otherwise lose every warning to a console window nobody is watching.
 ## Check that it works
 
 ```bash
-curl http://<server>:5044/api/v1/live/rooms   # {"type":"roomList","rooms":[]} until someone drives
+curl http://<server>:8080/live/rooms          # {"type":"roomList","rooms":[]} until someone drives
 docker compose ps -a                          # the -database and -migrate services show Exited (0)
 docker compose logs -f hub
 ```
@@ -337,4 +338,4 @@ Then start a collector while RaceRoom is closed. The hub's log should show it co
 driver's name. That tells you the server, the key and the network are fine before the game is involved.
 
 Try this once before a race: stop `raceroom-ingest` during a session and see that the dashboard carries
-on. Then restart the hub and see that the collector and the browser both come back by themselves.
+on. Then restart the hub and see that the race is on the list of sessions again.

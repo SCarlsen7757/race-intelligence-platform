@@ -1,7 +1,5 @@
 using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using RaceIntelligence.Identity.Client;
 using RaceIntelligence.Web.Features.ListRooms;
 using RaceIntelligence.Web.Features.PublishTelemetry;
@@ -59,21 +57,6 @@ public static class LiveHubRegistration
         services.AddSingleton<PublisherSession>();
         services.AddSingleton<ViewerSession>();
 
-        // The dashboard is a separate origin now, so the room list is a cross-origin read and needs
-        // saying so explicitly. Same origin list as the socket check below: they are two halves of
-        // one answer to "which page may look at this hub", and letting them drift would mean a
-        // dashboard whose first paint works and whose socket does not, or the reverse.
-        //
-        // No credentials, because the viewing side carries none — it is open by design, and
-        // AllowCredentials would additionally forbid the wildcard-free list from ever being
-        // relaxed for a quick diagnosis.
-        services.AddCors();
-        services.AddOptions<CorsOptions>().Configure<IOptions<LiveHubOptions>>((cors, live) =>
-            cors.AddPolicy(DashboardCorsPolicy, policy => policy
-                .WithOrigins(live.Value.AllowedOrigins)
-                .WithMethods("GET")
-                .AllowAnyHeader()));
-
         // A new connection with an unknown key costs a question to the identity service. A collector
         // that lost its connection waits longer between tries than this allows.
         services.AddRateLimiter(limits =>
@@ -95,11 +78,8 @@ public static class LiveHubRegistration
     /// <summary>The limit on new publishing connections.</summary>
     internal const string PublishRateLimit = "publish";
 
-    /// <summary>The CORS policy the room list is served under.</summary>
-    public const string DashboardCorsPolicy = "dashboard";
-
     /// <summary>
-    /// Adds what the live endpoints need in front of them: CORS, the rate limit and WebSockets.
+    /// Adds what the live endpoints need in front of them: the refusal of other sites, the rate limit and WebSockets.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -109,32 +89,16 @@ public static class LiveHubRegistration
     /// Pings keep it open without the application inventing a heartbeat message of its own.
     /// </para>
     /// <para>
-    /// <b><see cref="WebSocketOptions.AllowedOrigins"/> is set here because leaving it unset means
-    /// accepting every origin.</b> The viewing socket is open — no key — so before the dashboard
-    /// moved to its own origin the only thing keeping a hostile page from opening one was that
-    /// nobody had tried. Now that the dashboard's origin is a configured fact, it is stated.
-    /// </para>
-    /// <para>
-    /// A request with no <c>Origin</c> header is still accepted, which is what keeps the collector
-    /// working: it is not a browser and sends none. That is the correct shape of the check — origin
-    /// is a browser's self-report about which page opened the connection, and it means nothing at
-    /// all coming from a program.
+    /// A browser lets every page open a socket to every site, and the viewing socket has no key. So the
+    /// hub has to refuse the pages of others itself.
     /// </para>
     /// </remarks>
     public static void UseLiveHub(this WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.UseCors();
+        app.UseOwnPagesOnly();
         app.UseRateLimiter();
-
-        var options = new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(15) };
-
-        foreach (string origin in app.Services.GetRequiredService<IOptions<LiveHubOptions>>().Value.AllowedOrigins)
-        {
-            options.AllowedOrigins.Add(origin);
-        }
-
-        app.UseWebSockets(options);
+        app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(15) });
     }
 }

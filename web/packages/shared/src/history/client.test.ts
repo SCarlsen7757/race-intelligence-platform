@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_READ_URL } from './readUrlBuild';
 import { fetchLapsTelemetry, fetchSession, fetchSessions, ReadApiError } from './client';
 import { stubFetch, type FetchStub } from '../testing/stubFetch';
 
@@ -13,12 +12,11 @@ describe('the read API client', () => {
     stub = null;
   });
 
-  it('reads a page of sessions from the read origin, not the hub', async () => {
+  it('reads a page of sessions', async () => {
     stub = stubFetch({ '/api/v1/sessions': { body: { sessions: [], nextBefore: null } } });
 
     await fetchSessions();
 
-    // The two origins are genuinely different services; a history fetch aimed at the hub gets a 404.
     expect(stub.requested).toEqual(['/api/v1/sessions']);
   });
 
@@ -164,11 +162,5 @@ describe('the read API client', () => {
     stub = stubFetch({ '/api/v1/sessions': { status: 503, body: 'nope' } });
 
     await expect(fetchSessions()).rejects.toThrow(/status 503/);
-  });
-
-  it('builds URLs against the default read origin under test', () => {
-    // Pinned in vitest.config.ts so this assertion does not answer differently on a machine that
-    // happens to have READ_URL exported.
-    expect(DEFAULT_READ_URL).toBe('http://localhost:5049');
   });
 });

@@ -33,7 +33,7 @@ EXPOSE 8080
 
 USER $APP_UID
 
-# Refuses to boot without a Live__AllowedOrigins__ entry, Identity__BaseUrl and Identity__ServiceKey.
+# Refuses to boot without Identity__BaseUrl and Identity__ServiceKey.
 # That is deliberate — a hub that accepted every origin because a setting was forgotten would defeat
 # the setting's entire purpose. See compose.raceroom.yml.
 ENTRYPOINT ["dotnet", "RaceIntelligence.Web.dll"]

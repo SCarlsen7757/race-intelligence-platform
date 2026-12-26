@@ -66,18 +66,6 @@ public sealed class ReadAppFixture : IAsyncLifetime
         private set;
     } = null!;
 
-    /// <summary>The origin the read API is configured to allow, which is the dashboard's.</summary>
-    /// <remarks>Resolved from the running graph rather than hard-coded, because Aspire allocates the port.</remarks>
-    public string DashboardOrigin
-    {
-        get
-        {
-            SkipIfUnavailable();
-            return field;
-        }
-        private set;
-    } = null!;
-
     /// <summary>Changes the database directly, for what no API can do yet.</summary>
     internal async Task ExecuteAsync(string sql, params object[] values)
     {
@@ -128,7 +116,6 @@ public sealed class ReadAppFixture : IAsyncLifetime
             // untrusted self-signed root and every request fails for a reason unrelated to the code.
             ReadClient = _app.CreateHttpClient("read-api", "http");
             IngestClient = _app.CreateHttpClient("ingest-api", "http");
-            DashboardOrigin = _app.GetEndpoint("dashboard", "http").GetLeftPart(UriPartial.Authority);
         }
         catch (Exception ex) when (ContainerRuntime.IsMissing())
         {

@@ -31,7 +31,7 @@ function outlineOf(
 /** Where RaceRoom's circuits go, by the positions of the car. */
 export const CIRCUIT_MAP: CircuitMap = {
   find: async (recordingId, signal) =>
-    (await getJson<{ lap?: DrivenLap }>(`/api/v1/recordings/${recordingId}/map-lap`, signal)).lap ??
+    (await getJson<{ lap?: DrivenLap }>(`api/v1/recordings/${recordingId}/map-lap`, signal)).lap ??
     null,
 
   reader: {

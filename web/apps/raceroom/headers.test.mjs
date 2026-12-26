@@ -26,13 +26,8 @@ describe('headers', () => {
     expect(answer.headers.get('x-frame-options')).toBe('DENY');
   });
 
-  it('allow the hub as a socket too, encrypted when the page is', () => {
-    const policy = (hubUrl) => contentPolicy({ hubUrl, readUrl: 'http://read:1' })('abc');
-
-    expect(policy('https://race.example.com')).toContain(
-      "connect-src 'self' https://race.example.com wss://race.example.com http://read:1",
-    );
-    expect(policy('http://race:5044')).toContain('http://race:5044 ws://race:5044 ');
-    expect(policy('http://race:5044')).toContain("script-src 'self' 'nonce-abc'");
+  it('let a page talk to its own address only, and run the scripts with its nonce', () => {
+    expect(contentPolicy('abc')).toContain("connect-src 'self';");
+    expect(contentPolicy('abc')).toContain("script-src 'self' 'nonce-abc'");
   });
 });

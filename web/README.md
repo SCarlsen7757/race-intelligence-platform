@@ -9,11 +9,7 @@ The race engineer's view: the session list, the **Race** screen for a live sessi
 **Compare** for stored laps, and a guide. How the screens look and why is in
 [docs/design.md](../docs/design.md), and how pages are built in [docs/frontend.md](../docs/frontend.md).
 
-A [TanStack Start](https://tanstack.com/start) app on Node, served on **its own origin**. It is not
-served by the hub — the browser opens its WebSocket straight at
-`RaceIntelligence.Web`, which is both the more modular arrangement and the lower-latency one: a
-proxy through this process would add a hop and force its event loop to re-emit every focus frame
-sixty times a second.
+A [TanStack Start](https://tanstack.com/start) app on Node.
 
 ```powershell
 npm install          # in web/
@@ -37,15 +33,9 @@ service's `Portal.cs`. The router and the files follow it by themselves. An addr
 that goes round the router, such as one for `fetch` or a new tab, is made with `here` in
 `packages/shared/src/config/here.ts`.
 
-## Where the hub is
-
-`HUB_URL`. In a deployment `server.mjs` reads it at run time and injects it into the document, so
-one image works anywhere — see `packages/shared/src/config/runtimeConfig.ts`. Under `npm run dev` there is no
-`server.mjs`, so Vite's config-time value is used instead; it defaults to `http://localhost:5044`,
-the hub's `http` launch profile, so two terminals and no configuration is enough to develop
-against it.
-
-The hub must list this app's origin in `Live:AllowedOrigins`, or the WebSocket upgrade is rejected.
+It knows no address of its own. The page asks the one it came from for everything: `/live/` is the hub, and `api/` below
+the dashboard is the read API of its game. On a server the gateway passes those on, and under `npm run dev` Vite does, to
+`HUB_URL` and `READ_URL`. Their defaults are the `http` launch profiles.
 
 ## Layout
 

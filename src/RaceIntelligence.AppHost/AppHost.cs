@@ -85,8 +85,7 @@ var ingestApi = builder.AddDotnetProject("ingest-api", "../RaceIntelligence.Inge
 // all and is the half a browser is meant to reach. Merging them would mean picking one posture for
 // both, and the safe pick would put a key in the dashboard's bundle where it is not a secret.
 //
-// It gets no API key parameter for that reason — it has nothing to authenticate. What limits it is
-// the origin allowlist wired below, and that it cannot write.
+// It gets no API key parameter for that reason: it has nothing to authenticate, and it cannot write.
 var readApi = builder.AddDotnetProject("read-api", "../RaceIntelligence.Read.RaceRoom/RaceIntelligence.Read.RaceRoom.csproj")
     .WithReference(database)
     .WaitFor(database)
@@ -108,34 +107,11 @@ var web = builder.AddDotnetProject("web", "../RaceIntelligence.Web/RaceIntellige
     .WithEnvironment("Identity__ServiceKey", identityServiceKey)
     .WaitFor(identityApi);
 
-// The RaceRoom dashboard, as its own Node process on its own origin. The browser opens its
-// WebSocket straight at the hub: proxying through Node would add a connection and force that event
-// loop to re-emit every focus frame sixty times a second.
-//
-// Two origins means two things have to agree, and both are wired here rather than written down in
-// a README that drifts: the dashboard is told where the hub is, and the hub is told which origin to
-// accept. Aspire allocates the ports, so neither side has one hard-coded.
-//
-// HUB_URL is read by Vite at config time here, so it must be set before the process starts — which
-// it is, as an environment variable, exactly like the collector's BaseUrl. A deployed dashboard
-// gets this at run time instead, injected into the document by server.mjs; the dev server has no
-// server.mjs in front of it, so the config-time value is what a `npm run dev` session uses.
-// The http endpoint rather than https for the same reason as the collector below: it is the one
-// that exists under either launch profile.
-var dashboard = builder.AddViteApp("dashboard", "../../web/apps/raceroom")
-    .WithEnvironment("HUB_URL", web.GetEndpoint("http"))
-    // READ_URL is the second origin, and it arrives the same way HUB_URL does. Two URLs because
-    // history and live genuinely come from two services — the hub holds no database and the read
-    // API holds no live state.
-    .WithEnvironment("READ_URL", readApi.GetEndpoint("http"))
-    .WaitFor(web)
-    .WaitFor(readApi);
-
-// The integration tests have no use for these two.
+// The integration tests have no use for the web apps and the replays.
 if (!isIntegrationTest)
 {
     // Plays stored sessions again through the hub, which lets it in with this key. The dashboard passes
-    // requests on to it, so browsers never need its address.
+    // requests on to it.
     var replayKey = AddSecret("replay-key");
     web.WithEnvironment("Live__ReplayKeys__raceroom", replayKey);
     var replay = builder.AddDotnetProject("replay", "../RaceIntelligence.Replay.RaceRoom/RaceIntelligence.Replay.RaceRoom.csproj")
@@ -144,7 +120,15 @@ if (!isIntegrationTest)
         .WaitFor(web)
         .WithEnvironment("Replay__Key", replayKey)
         .WithEnvironment("Replay__HubUrl", ReferenceExpression.Create($"{web.GetEndpoint("http")}/"));
-    dashboard.WithEnvironment("REPLAY_URL", replay.GetEndpoint("http"));
+
+    // The RaceRoom dashboard. Its dev server passes on what the gateway passes on when it is deployed, so the
+    // browser sees one address here too.
+    var dashboard = builder.AddViteApp("dashboard", "../../web/apps/raceroom")
+        .WithEnvironment("HUB_URL", web.GetEndpoint("http"))
+        .WithEnvironment("READ_URL", readApi.GetEndpoint("http"))
+        .WithEnvironment("REPLAY_URL", replay.GetEndpoint("http"))
+        .WaitFor(web)
+        .WaitFor(readApi);
 
     // The admin portal's dev server. Deployed, its files are part of the identity service's own image.
     builder.AddViteApp("admin", "../../web/apps/admin")
@@ -155,20 +139,6 @@ if (!isIntegrationTest)
         .WaitFor(dashboard)
         .WaitFor(identityApi);
 }
-
-// Stated after the dashboard exists, because it names the dashboard's endpoint. There is no cycle:
-// Aspire allocates every endpoint before it resolves any environment variable, so the two
-// references below resolve against addresses that are already decided.
-//
-// __0 is the configuration binder's array syntax — Live:AllowedOrigins is a list, and this is its
-// first entry. Without it the hub refuses to boot rather than accepting every origin, which is the
-// whole point of the setting.
-web.WithEnvironment("Live__AllowedOrigins__0", dashboard.GetEndpoint("http"));
-
-// The same handshake for the read API, and the same reason it cannot be defaulted: an empty
-// Read:AllowedOrigins would mean "accept every origin", so the read host refuses to start without
-// this rather than starting permissively.
-readApi.WithEnvironment("Read__AllowedOrigins__0", dashboard.GetEndpoint("http"));
 
 // The collector holds no database credentials by design — it reaches the database only through
 // the ingest API.

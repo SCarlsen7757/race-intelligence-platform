@@ -88,23 +88,10 @@ services:
     environment:
       # Never on a server with real sessions, because nothing is ever deleted there.
       Ingest__AllowSimulated: 'true'
-    # Only the simulator in here uploads.
-    ports: !reset []
 
-  identity:
-    ports: !reset []
-
-  hub:
+  gateway:
     ports: !override
-      - '5344:8080'
-
-  raceroom-read:
-    ports: !override
-      - '5349:8080'
-
-  raceroom-dashboard:
-    ports: !override
-      - '3300:3000'
+      - '3300:8080'
 
   cloudflared: !reset null
 

@@ -1,17 +1,10 @@
-# The RaceRoom dashboard: a TanStack Start app on Node, its own service on its own origin.
+# The RaceRoom dashboard: a TanStack Start app on Node, below /raceroom/ on the gateway.
 #
 # Build from the REPOSITORY ROOT, not from this directory:
 #   docker build -f web/apps/raceroom/Dockerfile .
 #
-# The image is the same everywhere and takes no build arguments. HUB_URL and READ_URL are RUNTIME
-# variables: server.mjs reads them at startup and injects them into the document, so repointing a
-# deployment is a restart rather than a rebuild.
-#
-#   * Neither has a default. server.mjs refuses to start without both, rather than falling back to
-#     localhost and serving a dashboard whose every visitor opens a socket to their OWN machine.
-#   * HUB_URL must be the PUBLIC https origin, not an internal one like http://web:8080. The socket
-#     scheme follows the hub's origin, so an http:// value gives a ws:// URL that browsers block as
-#     mixed content on an https page. server.mjs warns about that combination.
+# The image is the same everywhere. REPLAY_URL, which it reads when it starts, is where the replay service is.
+# Without it there are no replays.
 
 FROM node:26-slim AS manifests
 WORKDIR /web

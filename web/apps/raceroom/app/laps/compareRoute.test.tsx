@@ -81,7 +81,7 @@ function serve(
 ): string[] {
   const requests: string[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
-    const url = new URL(input as string);
+    const url = new URL(input as string, location.href);
     if (url.pathname.endsWith('/timing')) {
       return Promise.resolve(new Response('[]'));
     }
