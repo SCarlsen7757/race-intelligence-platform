@@ -83,8 +83,9 @@ Buttons that are one control share the line between them, with `margin-left: -1p
 | `--surface` | The mouse is here, or a bar that is only there in Edit |
 | `--ink`, with `--ground` for the text | Chosen, or the one thing that has to be seen now |
 
-What already has a fill, and small buttons with only an icon, are inverted under the mouse. Any other fill is data, and
-then [design.md](design.md#colour) says what it means. Behind a dialog, the page is covered with 70 % of the ground.
+What lies on a chart or on a fill already, such as the question mark and the bar in Edit, is inverted under the mouse.
+Any other fill is data, and then [design.md](design.md#colour) says what it means. Behind a dialog, the page is covered
+with 70 % of the ground, unless the dialog changes something that has to be seen meanwhile.
 - **Example:** `tbody tr[data-selected='true']` and `.button:hover` in `web/packages/shared/src/ui/base.css`
 - **Checked by:** `web/look.test.ts` for colours without a name, shadows and gradients. Review for the rest
 
@@ -97,17 +98,17 @@ then [design.md](design.md#colour) says what it means. Behind a dialog, the page
 | `--small` | Units, details below a number, axes |
 | `--normal` | Everything else |
 | `--title` | The name of a chart or a section |
-| `--section` | A heading on a page of text, such as the guide |
-| `--page` | The heading of the page |
+| `--section` | A part of a page, such as Stored in the list of sessions |
+| `--page` | The heading of the page, and of an article in the guide |
 | `--figure` | A number that is read at a glance |
 | `--board-…` | The pit board, which is read from across the room |
 
 `normal` is for text and numbers, `--strong` for names and headings and what is chosen, and `--heavy` for the one that
 matters most among many. What matters less is `--muted` and not smaller. The height of a line is 1.2 for headings,
-tables and numbers, 1.35 for the rest, and 1.5 for text that is read from start to end, which is at most 65 characters
+tables and numbers and 1.35 for the rest, but 1.5 in the forms of the portal. Sentences are at most 65 characters
 wide. Tables use the narrow font.
 - **Example:** `web/packages/shared/src/ui/base.css`
-- **Checked by:** `web/look.test.ts`
+- **Checked by:** `web/look.test.ts` for sizes, weights and the font. Review for the rest
 
 ## States
 
@@ -116,14 +117,15 @@ wide. Tables use the narrow font.
 | State | Looks like |
 |---|---|
 | Under the mouse | `--surface` |
-| Focus from the keyboard | A 2 px line 2 px away, or inside where there is no room around it. Never `outline: 0` without something else in its place |
+| Focus from the keyboard | A 2 px line 2 px away, or inside where there is no room around it. Only a heading that the page itself moved the focus to has none, because it cannot be pressed |
 | Chosen or pressed | Inverted. A tab has a 2 px line below it |
 | Cannot be used now | 60 % |
 | Went wrong | The words say what and what to do. In a form the border and the text are `--error` |
 | Loading, empty or not there | Words in `--muted`, in the place where the thing would have been |
 
 Chosen is also in the HTML, as `aria-pressed`, `aria-current` or `aria-selected`, and the style follows from that. There is
-no class called `active`, so what is seen and what is read out cannot disagree.
+no class called `active`, so what is seen and what is read out cannot disagree. A row of a table has `data-selected`,
+because the button in it is what is pressed.
 - **Example:** `.button` in `web/packages/shared/src/ui/base.css`, and `.tabs a[aria-current]` in
   `web/packages/shared/src/layout/layout.css`
 - **Checked by:** Review
@@ -134,7 +136,8 @@ no class called `active`, so what is seen and what is read out cannot disagree.
 `--row` for a row that can be chosen, and `--control` for buttons and fields. Both are larger where there is a finger and
 not a mouse. A text in a button may take two lines, so it is `min-height` and never `height`.
 - **Example:** `:where(th, td)` in `web/packages/shared/src/ui/base.css`
-- **Not for:** the bar on a pane in Edit, which must not take the room of the chart
+- **Not for:** the tabs and the bar on a pane in Edit, which must not take the room of the charts, and the numbers in
+  Corners, where the button fills the cell
 - **Checked by:** Review
 
 ### A thing fits the room it has, and not the window

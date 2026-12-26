@@ -79,8 +79,8 @@ export const leastFigures = (show: readonly string[]): Size => {
   const warnings = show.includes(WARNINGS.id);
   const count = show.length - (warnings ? 1 : 0);
   return {
-    width: 28 + 104 * Math.min(3, Math.max(warnings ? 2 : 1, count)),
-    height: 20 + (warnings ? 65 : 0) + 55 * Math.ceil(count / 3),
+    width: 24 + 104 * Math.min(3, Math.max(warnings ? 2 : 1, count)),
+    height: 16 + (warnings ? 65 : 0) + 55 * Math.ceil(count / 3),
   };
 };
 

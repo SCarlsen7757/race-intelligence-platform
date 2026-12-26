@@ -71,7 +71,7 @@ export const widthOf = (parts: readonly ChartPart[], show: readonly string[]): n
   pick(parts, show).reduce((sum, { width = 0 }) => sum + width, 0);
 
 /** The space to the left and the right of a chart. */
-const SIDES = 28;
+const SIDES = 24;
 /** How much narrower a column gets when the text is as small as it can be. */
 const NARROWEST = 0.8;
 
