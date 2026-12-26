@@ -143,6 +143,12 @@
   text-align: right;
 }
 
+@container (width < 420px) {
+  .car-stints :is(th, td) {
+    padding-inline: 2px;
+  }
+}
+
 .car-stints thead th {
   color: var(--muted);
   font-weight: 400;

@@ -96,6 +96,11 @@
   .lap-sectors :is(th, td) {
     padding: 0 3px;
   }
+
+  /* Two of them, such as not valid and in, do not fit in one line on a phone. */
+  .lap-sectors .lap-sectors__note {
+    white-space: normal;
+  }
 }
 
 /* A click chooses the lap. */

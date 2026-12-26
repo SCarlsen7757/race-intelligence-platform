@@ -306,7 +306,7 @@
   position: relative;
   container-type: inline-size;
   /* For the question mark, when there is only a line that says why there is no chart. */
-  min-height: 44px;
+  min-height: 46px;
   padding: 0;
 }
 
