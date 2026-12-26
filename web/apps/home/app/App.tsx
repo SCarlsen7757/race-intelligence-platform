@@ -1,3 +1,4 @@
+import { getJson } from '@race-intelligence/shared/history/client.ts';
 import { TryAgain } from '@race-intelligence/shared/ui/TryAgain.tsx';
 import { useEffect, useState } from 'react';
 
@@ -6,14 +7,7 @@ interface Sim {
   readonly name: string;
 }
 
-async function loadSims(): Promise<Sim[] | 'failed'> {
-  try {
-    const response = await fetch('/sims');
-    return response.ok ? ((await response.json()) as Sim[]) : 'failed';
-  } catch {
-    return 'failed';
-  }
-}
+const loadSims = () => getJson<Sim[]>('sims').catch(() => 'failed' as const);
 
 /** The simulators of this server, each with a dashboard below its key. */
 export function App() {

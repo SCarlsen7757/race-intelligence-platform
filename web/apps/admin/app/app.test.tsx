@@ -11,7 +11,8 @@ class FakeService {
   refuse: { path: string; status: number; detail: string } | null = null;
 
   readonly fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    const path = (input as string).replace('/admin/api/v1', '');
+    // The simulators are the only thing that is not the portal's own.
+    const path = (input as string).replace(/^\/admin\/api\/v1(?!\/sims)/, '');
     const method = init?.method ?? 'GET';
     const body = JSON.parse((init?.body as string | undefined) ?? '{}') as Record<string, string>;
     this.calls.push(`${method} ${path}`);

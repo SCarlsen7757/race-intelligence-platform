@@ -3,7 +3,9 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { App } from './App';
 
 function answer(...answers: (() => Response)[]) {
-  const asked = vi.fn((_address: string) => Promise.resolve(answers.shift()!()));
+  const asked = vi.fn((_address: string, _init: RequestInit) =>
+    Promise.resolve(answers.shift()!()),
+  );
   vi.stubGlobal('fetch', asked);
   return asked;
 }
@@ -28,7 +30,7 @@ describe('the landing page', () => {
       ['Another simulator', '/another/'],
       ['RaceRoom', '/raceroom/'],
     ]);
-    expect(asked).toHaveBeenCalledExactlyOnceWith('/sims');
+    expect(asked).toHaveBeenCalledExactlyOnceWith('/sims', expect.anything());
     expect(document.title).toBe('Race Intelligence');
     await expectAccessible();
   });
@@ -44,7 +46,7 @@ describe('the landing page', () => {
 
   it('can be tried again when the server does not answer', async () => {
     answer(
-      () => new Response(null, { status: 502 }),
+      () => Response.json([{ key: 'raceroom', name: 'RaceRoom' }], { status: 502 }),
       () => {
         throw new TypeError('Failed to fetch');
       },
