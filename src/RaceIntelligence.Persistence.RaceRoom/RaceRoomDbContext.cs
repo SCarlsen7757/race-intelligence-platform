@@ -1,31 +1,57 @@
 using Microsoft.EntityFrameworkCore;
-using RaceIntelligence.Persistence.Core;
+using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Persistence.RaceRoom.Entities;
 
 namespace RaceIntelligence.Persistence.RaceRoom;
 
-/// <summary>
-/// RaceRoom's telemetry store: the canonical model, mapped to RaceRoom's own schema.
-/// </summary>
+/// <summary>RaceRoom's telemetry store.</summary>
 /// <remarks>
 /// <para>
-/// One database per simulator (ADR 0001), so this owns the tables and the migrations while
-/// <see cref="TelemetryDbContext"/> owns only the shapes that are genuinely shared. Since #109 the
-/// telemetry sample is one of the things that is not: every RaceRoom channel is a typed column here,
-/// declared by this assembly, and nothing about push-to-pass or third-spring velocity leaks into a
-/// model a second simulator would inherit.
+/// There is one database per simulator (ADR 0001), and no storage code is shared between them (ADR 0008). A table is
+/// shaped by what RaceRoom reports. The rest of the platform reaches it through the interfaces in <c>Core.Storage</c>.
 /// </para>
 /// <para>
-/// All table and column naming is explicit snake_case configured per entity in
-/// <c>Configurations/*.cs</c> rather than through a naming-convention package. A second simulator
-/// is a sibling of this project and may name the same concepts differently; nothing here is shared
-/// with it beyond the entity types themselves.
+/// All table and column naming is explicit snake_case, configured per entity in <c>Configurations/*.cs</c> rather than
+/// through a naming-convention package.
 /// </para>
 /// </remarks>
 /// <param name="options">The configured options, typically built via <c>UseNpgsql</c>.</param>
-public sealed class RaceRoomDbContext(DbContextOptions<RaceRoomDbContext> options)
-    : TelemetryDbContext(options)
+public sealed class RaceRoomDbContext(DbContextOptions<RaceRoomDbContext> options) : DbContext(options)
 {
+    public DbSet<GameVersion> GameVersions => Set<GameVersion>();
+
+    public DbSet<Driver> Drivers => Set<Driver>();
+
+    public DbSet<DriverName> DriverNames => Set<DriverName>();
+
+    public DbSet<Track> Tracks => Set<Track>();
+
+    public DbSet<TrackLayout> TrackLayouts => Set<TrackLayout>();
+
+    public DbSet<Manufacturer> Manufacturers => Set<Manufacturer>();
+
+    public DbSet<CarClass> CarClasses => Set<CarClass>();
+
+    public DbSet<Car> Cars => Set<Car>();
+
+    public DbSet<Session> Sessions => Set<Session>();
+
+    public DbSet<Recording> Recordings => Set<Recording>();
+
+    public DbSet<Lap> Laps => Set<Lap>();
+
+    public DbSet<RecordingEntry> RecordingEntries => Set<RecordingEntry>();
+
+    // The timing of every car is stored in the shape it is uploaded in. Its session or recording is a shadow
+    // property, because a batch names that once.
+    public DbSet<SessionEntry> SessionEntries => Set<SessionEntry>();
+
+    public DbSet<PitVisit> PitVisits => Set<PitVisit>();
+
+    public DbSet<TimingSnapshot> TimingSnapshots => Set<TimingSnapshot>();
+
+    public DbSet<TimingCar> TimingCars => Set<TimingCar>();
+
     /// <summary>Raw, immutable telemetry samples. Insert-only; see the remarks on the entity.</summary>
     public DbSet<TelemetrySample> TelemetrySamples => Set<TelemetrySample>();
 
@@ -34,8 +60,6 @@ public sealed class RaceRoomDbContext(DbContextOptions<RaceRoomDbContext> option
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        // This assembly's configurations, not Core's — Core has none, and that is the invariant
-        // that keeps it schema-free.
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(RaceRoomDbContext).Assembly);
     }
 }

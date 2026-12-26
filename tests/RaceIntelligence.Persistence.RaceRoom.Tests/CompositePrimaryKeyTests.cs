@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using RaceIntelligence.Persistence.Core.Entities;
 using RaceIntelligence.Persistence.RaceRoom.Entities;
 using RaceIntelligence.Persistence.RaceRoom.Tests.Support;
 using Shouldly;

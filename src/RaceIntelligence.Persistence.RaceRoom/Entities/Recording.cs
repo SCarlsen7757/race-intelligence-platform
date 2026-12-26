@@ -1,7 +1,7 @@
 using System.Text.Json;
 using RaceIntelligence.Core.Sessions;
 
-namespace RaceIntelligence.Persistence.Core.Entities;
+namespace RaceIntelligence.Persistence.RaceRoom.Entities;
 
 /// <summary>
 /// What one driver's collector recorded of a <see cref="Entities.Session"/>: who drove, the car, and the
@@ -87,7 +87,4 @@ public sealed class Recording
 
     /// <summary>The laps of the driver.</summary>
     public ICollection<Lap> Laps { get; set; } = [];
-
-    // No telemetry navigation. The sample is the simulator's own type in the simulator's own
-    // assembly, and this one is shared; the foreign key is configured from that side instead.
 }

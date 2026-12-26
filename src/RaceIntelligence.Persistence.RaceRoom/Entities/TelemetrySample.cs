@@ -7,13 +7,6 @@ namespace RaceIntelligence.Persistence.RaceRoom.Entities;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>This lives here rather than in Persistence.Core because the sample is RaceRoom's.</b> Storage
-/// is per-simulator (ADR 0001), and so is the sample: a hundred and seventy-five columns naming
-/// push-to-pass, DRS, third-spring velocity and RaceRoom's own surface-material codes are not a
-/// canonical model that a second simulator would inherit. Core keeps sessions, laps, drivers,
-/// tracks and cars, which genuinely are shared.
-/// </para>
-/// <para>
 /// <b>The columns are generated</b> from <c>channels/raceroom-telemetry.channels</c>, and so are
 /// <c>Columns</c>, <c>CopyRowAsync</c> and <c>ConfigureChannels</c>. That is not tidiness. A binary
 /// <c>COPY</c> takes a column list and a stream of positional values and checks neither against the

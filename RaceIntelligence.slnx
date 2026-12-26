@@ -20,7 +20,6 @@
     <Project Path="src/RaceIntelligence.Identity/RaceIntelligence.Identity.csproj" />
     <Project Path="src/RaceIntelligence.Ingest.Api/RaceIntelligence.Ingest.Api.csproj" />
     <Project Path="src/RaceIntelligence.Live.RaceRoom/RaceIntelligence.Live.RaceRoom.csproj" />
-    <Project Path="src/RaceIntelligence.Persistence.Core/RaceIntelligence.Persistence.Core.csproj" />
     <Project Path="src/RaceIntelligence.Persistence.RaceRoom/RaceIntelligence.Persistence.RaceRoom.csproj" />
     <Project Path="src/RaceIntelligence.Read.Api/RaceIntelligence.Read.Api.csproj" />
   </Folder>

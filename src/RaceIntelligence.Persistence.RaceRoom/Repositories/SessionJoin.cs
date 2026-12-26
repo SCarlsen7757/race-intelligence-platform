@@ -1,11 +1,14 @@
-namespace RaceIntelligence.Core.Storage;
+using RaceIntelligence.Core.Sessions;
+using RaceIntelligence.Core.Storage;
+
+namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 
 /// <summary>
 /// Finds out whether two stored sessions are the same one, recorded by two drivers, and puts what is known of a car
 /// in both together.
 /// </summary>
 /// <remarks>
-/// <see cref="Sessions.SessionMatcher"/> does the same for what is on right now. It compares places and the time that
+/// <see cref="SessionMatcher"/> does the same for what is on right now. It compares places and the time that
 /// is left, which takes two views of the same moment. The clocks of two computers can be half a minute apart, so of
 /// stored sessions it is not known which moments are the same. But every car ends its laps at the same moments for
 /// everybody, so those say both that it is the same session and how far the clocks are apart.
@@ -121,7 +124,7 @@ public static class SessionJoin
             GridPosition = first.GridPosition ?? second.GridPosition,
             // One of them can be a moment behind.
             CompletedLaps = last.CompletedLaps is null || before.CompletedLaps > last.CompletedLaps ? before.CompletedLaps : last.CompletedLaps,
-            FinishStatus = last.FinishStatus is Sessions.DriverFinishStatus.Unavailable ? before.FinishStatus : last.FinishStatus,
+            FinishStatus = last.FinishStatus is DriverFinishStatus.Unavailable ? before.FinishStatus : last.FinishStatus,
             // The other one's can be from a lap that the first has seen.
             EarlierBestLapTimeMs = first.EarlierBestLapTimeMs,
             EarlierBestSectorTimesMs = first.EarlierBestSectorTimesMs,

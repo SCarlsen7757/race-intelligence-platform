@@ -1,5 +1,5 @@
 using System.Text.Json;
-using RaceIntelligence.Persistence.Core.Converters;
+using RaceIntelligence.Persistence.RaceRoom.Converters;
 using Shouldly;
 
 namespace RaceIntelligence.Persistence.RaceRoom.Tests;

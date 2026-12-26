@@ -1,6 +1,5 @@
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
-using RaceIntelligence.Persistence.Core.Repositories;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
 using RaceIntelligence.Persistence.RaceRoom.Tests.Support;
 using Shouldly;

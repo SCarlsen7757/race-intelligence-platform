@@ -1,15 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using RaceIntelligence.Core.Storage;
-using RaceIntelligence.Persistence.Core.Entities;
+using RaceIntelligence.Persistence.RaceRoom.Entities;
 
 namespace RaceIntelligence.Persistence.RaceRoom.Configurations;
 
 public sealed class LapConfiguration : IEntityTypeConfiguration<Lap>
 {
-    // See SessionConfiguration for why this is not a property of Lap.
-    internal const string FuelUsed = nameof(FuelUsed);
-
     public void Configure(EntityTypeBuilder<Lap> builder)
     {
         builder.ToTable("laps");
@@ -23,7 +20,7 @@ public sealed class LapConfiguration : IEntityTypeConfiguration<Lap>
         builder.Property(l => l.RecordingId).HasColumnName("recording_id");
         builder.Property(l => l.LapTime).HasColumnName("lap_time").HasColumnType("interval");
         builder.PrimitiveCollection(l => l.SectorTimesMs).HasColumnName("sector_times_ms");
-        builder.Property<float?>(FuelUsed).HasColumnName("fuel_used");
+        builder.Property(l => l.FuelUsed).HasColumnName("fuel_used");
         builder.Property(l => l.IsValid).HasColumnName("is_valid");
         builder.Property(l => l.Position).HasColumnName("position");
         builder.Property(l => l.CrossedAt).HasColumnName("crossed_at");

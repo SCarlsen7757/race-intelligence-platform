@@ -2,7 +2,6 @@ using System.Text.Json;
 using RaceIntelligence.Core.Games;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
-using RaceIntelligence.Persistence.Core.Repositories;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
 using RaceIntelligence.RaceRoom.Telemetry;
 
@@ -60,17 +59,17 @@ internal static class SampleFactory
             db.Sessions.Add(new() { Id = sessionId.Value, SessionType = SessionType.Race, StartedAt = DateTimeOffset.UtcNow });
         }
 
-        var driver = new Core.Entities.Driver { Id = Guid.CreateVersion7(), SimDriverId = Unique("driver"), CreatedAt = DateTimeOffset.UtcNow };
+        var driver = new Entities.Driver { Id = Guid.CreateVersion7(), SimDriverId = Unique("driver"), CreatedAt = DateTimeOffset.UtcNow };
         db.Add(driver);
         var car = new SessionEntry { EntryNumber = entry, DriverId = driver.Id };
         db.Entry(car).Property(TimingRepository.SessionId).CurrentValue = sessionId.Value;
         db.Add(car);
         var id = Guid.CreateVersion7();
-        db.Add(new Core.Entities.RecordingEntry
+        db.Add(new Entities.RecordingEntry
         {
             RecordingId = id, RecordedNumber = SessionEntry.Own, SessionId = sessionId.Value, EntryNumber = entry,
         });
-        var recording = new Core.Entities.Recording
+        var recording = new Entities.Recording
         {
             Id = id,
             SessionId = sessionId.Value,

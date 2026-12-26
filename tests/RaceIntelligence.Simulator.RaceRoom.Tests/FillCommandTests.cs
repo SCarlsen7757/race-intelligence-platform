@@ -10,8 +10,9 @@ using Microsoft.Extensions.Hosting;
 using RaceIntelligence.Collector.Plugins.Ingest.Upload;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Core.Telemetry;
-using RaceIntelligence.Ingest.Contracts;
 using RaceIntelligence.Ingest.Contracts.Telemetry;
+using RaceIntelligence.Ingest.Contracts;
+using RaceIntelligence.Persistence.RaceRoom.Repositories;
 using Shouldly;
 
 namespace RaceIntelligence.Simulator.RaceRoom.Tests;

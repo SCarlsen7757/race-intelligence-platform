@@ -3,7 +3,6 @@ using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
-using RaceIntelligence.Persistence.Core.Repositories;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
 using RaceIntelligence.Persistence.RaceRoom.Tests.Support;
 using Shouldly;
@@ -104,7 +103,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
         // Two in the same millisecond have no order.
         await Task.Delay(2, TestContext.Current.CancellationToken);
         var started = view with { Id = Guid.CreateVersion7(), Ids = view.Ids.Count > 0 ? view.Ids : Drivers.ToDictionary(name => name, name => $"{name} on {track}") };
-        var created = await new RaceRoomRecordingWriter(db).CreateAsync(
+        var created = await new RecordingWriter(db).CreateAsync(
             new SessionInfo
             {
                 RecordingId = started.Id,

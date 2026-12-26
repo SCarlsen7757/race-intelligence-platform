@@ -1,4 +1,4 @@
-namespace RaceIntelligence.Persistence.Core.Entities;
+namespace RaceIntelligence.Persistence.RaceRoom.Entities;
 
 /// <summary>Somebody who was in a session, whether they recorded it or not.</summary>
 /// <remarks>

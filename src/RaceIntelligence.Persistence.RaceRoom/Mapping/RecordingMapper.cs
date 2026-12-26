@@ -1,7 +1,7 @@
 using RaceIntelligence.Core.Storage;
 using CoreSessions = RaceIntelligence.Core.Sessions;
 
-namespace RaceIntelligence.Persistence.Core.Mapping;
+namespace RaceIntelligence.Persistence.RaceRoom.Mapping;
 
 /// <summary>Maps the canonical <see cref="CoreSessions.SessionInfo"/> to its persisted row shapes.</summary>
 public static class RecordingMapper

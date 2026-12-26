@@ -1,6 +1,6 @@
-namespace RaceIntelligence.Persistence.Core.Entities;
+namespace RaceIntelligence.Persistence.RaceRoom.Entities;
 
-/// <summary>A car manufacturer, shared reference data across all games.</summary>
+/// <summary>A car manufacturer.</summary>
 public sealed class Manufacturer
 {
     /// <summary>Primary key. Generated in application code via <see cref="Guid.CreateVersion7()"/>, never by the database.</summary>

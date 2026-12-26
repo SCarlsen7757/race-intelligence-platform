@@ -5,7 +5,7 @@ using Shouldly;
 namespace RaceIntelligence.Persistence.RaceRoom.Tests;
 
 /// <summary>
-/// For the comparer of <see cref="RaceIntelligence.Persistence.Core.Converters.JsonElementConverter"/>: a
+/// For the comparer of <see cref="RaceIntelligence.Persistence.RaceRoom.Converters.JsonElementConverter"/>: a
 /// <see cref="JsonElement"/> has no equality of its own.
 /// </summary>
 [Collection(PostgresCollection.Name)]

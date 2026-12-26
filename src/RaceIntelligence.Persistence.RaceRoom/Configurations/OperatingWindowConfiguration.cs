@@ -32,7 +32,7 @@ public sealed class OperatingWindowConfiguration : IEntityTypeConfiguration<Oper
             .IsUnique()
             .AreNullsDistinct(false);
 
-        builder.HasOne<Core.Entities.Recording>()
+        builder.HasOne<Entities.Recording>()
             .WithMany()
             .HasForeignKey(w => w.RecordingId)
             .OnDelete(DeleteBehavior.Restrict);

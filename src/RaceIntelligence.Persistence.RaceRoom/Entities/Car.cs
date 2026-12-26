@@ -1,4 +1,4 @@
-namespace RaceIntelligence.Persistence.Core.Entities;
+namespace RaceIntelligence.Persistence.RaceRoom.Entities;
 
 /// <summary>A car, as this simulator identifies it.</summary>
 /// <remarks>

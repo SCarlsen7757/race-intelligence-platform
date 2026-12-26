@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using RaceIntelligence.Persistence.Core.Repositories;
 using RaceIntelligence.RaceRoom.Telemetry;
 
 namespace RaceIntelligence.Persistence.RaceRoom.Repositories;

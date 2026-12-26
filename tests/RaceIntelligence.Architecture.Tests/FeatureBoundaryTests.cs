@@ -134,11 +134,20 @@ public sealed class FeatureBoundaryTests
             call.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Map" } &&
             call.ArgumentList.Arguments is [{ Expression: LiteralExpressionSyntax }, _, ..]);
 
-    [Theory]
-    [InlineData("Read.Api", "Persistence.Core")]
-    [InlineData("Ingest.Api", "Persistence.Core")]
-    public void Consumers_depend_on_contracts_instead_of_implementations(string consumer, string implementation) =>
-        ReferencesOf($"RaceIntelligence.{consumer}").ShouldNotContain($"RaceIntelligence.{implementation}");
+    /// <summary>
+    /// A simulator owns its whole database, so shared code reaches one only through the interfaces in Core.Storage
+    /// (ADR 0008). The identity service is not shared by the simulators' storage: it has a database of its own.
+    /// </summary>
+    [Fact]
+    public void Shared_projects_know_no_database()
+    {
+        var offenders = SharedProjects()
+            .Where(project => !project.StartsWith("RaceIntelligence.Identity", StringComparison.Ordinal))
+            .Where(project => ReferencesOf(project).Append(project).SelectMany(PackagesOf).Any(package =>
+                package.Contains("EntityFrameworkCore", StringComparison.OrdinalIgnoreCase) || package.StartsWith("Npgsql", StringComparison.OrdinalIgnoreCase)));
+
+        offenders.ShouldBeEmpty();
+    }
 
     /// <summary>
     /// A project that serves every simulator may not reach one of them, not even through another
@@ -147,15 +156,21 @@ public sealed class FeatureBoundaryTests
     [Fact]
     public void Only_a_simulators_own_projects_reference_it()
     {
-        var offenders = Directory.EnumerateDirectories(Source, "RaceIntelligence.*")
-            .Select(directory => Path.GetFileName(directory))
-            .Where(project => File.Exists(ProjectFile(project)))
-            // AppHost starts every simulator's services, so it is the one shared project that names them.
-            .Where(project => !project.Contains("RaceRoom", StringComparison.Ordinal) && project != "RaceIntelligence.AppHost")
+        var offenders = SharedProjects()
             .Where(project => ReferencesOf(project).Any(reference => reference.Contains("RaceRoom", StringComparison.Ordinal)));
 
         offenders.ShouldBeEmpty();
     }
+
+    private static IEnumerable<string> SharedProjects() => Directory.EnumerateDirectories(Source, "RaceIntelligence.*")
+        .Select(directory => Path.GetFileName(directory))
+        .Where(project => File.Exists(ProjectFile(project)))
+        // AppHost starts every simulator's services, so it is the one shared project that names them.
+        .Where(project => !project.Contains("RaceRoom", StringComparison.Ordinal) && project != "RaceIntelligence.AppHost");
+
+    private static IEnumerable<string> PackagesOf(string project) => XDocument.Load(ProjectFile(project))
+        .Descendants("PackageReference")
+        .Select(package => (string)package.Attribute("Include")!);
 
     /// <summary>Everything a project references, directly or through another project.</summary>
     private static HashSet<string> ReferencesOf(string project)

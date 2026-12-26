@@ -4,7 +4,6 @@ using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Identity.Client;
 using RaceIntelligence.Ingest.Api;
 using RaceIntelligence.Ingest.Api.Auth;
-using RaceIntelligence.Persistence.Core.Repositories;
 using RaceIntelligence.Persistence.RaceRoom;
 using RaceIntelligence.Persistence.RaceRoom.Bulk;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
@@ -39,10 +38,9 @@ builder.Services.AddCollectorKeys(builder.Configuration);
 
 builder.Services.AddIngestRateLimiter();
 
-builder.Services.AddScoped<IRecordingWriter, RaceRoomRecordingWriter>();
+builder.Services.AddScoped<IRecordingWriter, RecordingWriter>();
 builder.Services.AddScoped<ILapWriter, LapWriter>();
-builder.Services.AddScoped<ITimingWriter>(services =>
-    new TimingRepository(services.GetRequiredService<RaceRoomDbContext>()));
+builder.Services.AddScoped<ITimingWriter, TimingRepository>();
 
 var app = builder.Build();
 

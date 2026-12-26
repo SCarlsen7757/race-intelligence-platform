@@ -1,7 +1,6 @@
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using RaceIntelligence.Core.Storage;
-using RaceIntelligence.Persistence.Core.Repositories;
 using RaceIntelligence.Persistence.RaceRoom;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
 using RaceIntelligence.Replay.RaceRoom;
@@ -20,8 +19,7 @@ var connectionString = builder.Configuration.GetConnectionString("raceintel")
 builder.Services.AddReadOnlyRaceRoomDatabase(connectionString);
 builder.Services.AddScoped<ISessionReader, SessionReadRepository>();
 builder.Services.AddScoped<IRecordingReader, RecordingReadRepository>();
-builder.Services.AddScoped<ITimingReader>(services =>
-    new TimingRepository(services.GetRequiredService<RaceRoomDbContext>()));
+builder.Services.AddScoped<ITimingReader, TimingRepository>();
 builder.Services.AddScoped<IPlaybackReader, PlaybackRepository>();
 
 builder.Services.AddOptions<ReplayOptions>()

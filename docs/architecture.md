@@ -337,7 +337,8 @@ it sees more often than it stores it, and sends each once. A driver's own collec
 it decides about the time and whether the lap was valid. When several drivers record, the earliest recording decides
 about the rest, and the others fill in what it does not know.
 
-A simulator adds columns of its own. RaceRoom's is the fuel used, which is only known of drivers who record.
+A simulator adds columns of its own. RaceRoom's is the game's estimate of the fuel that a lap takes, which is only
+known of drivers who record.
 
 ---
 
@@ -757,6 +758,7 @@ in silently:
 | [0005](decisions/0005-sessions-and-recordings.md) | A session that several drivers record |
 | [0006](decisions/0006-everybody-has-an-id.md) | Everybody in a race is known by their id |
 | [0007](decisions/0007-one-address.md) | One address, with a gateway in front |
+| [0008](decisions/0008-a-game-owns-its-storage-code.md) | A game owns its storage code |
 
 ---
 

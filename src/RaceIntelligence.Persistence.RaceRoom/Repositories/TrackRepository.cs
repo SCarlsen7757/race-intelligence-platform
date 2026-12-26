@@ -1,11 +1,11 @@
 using Microsoft.EntityFrameworkCore;
-using RaceIntelligence.Persistence.Core.Entities;
+using RaceIntelligence.Persistence.RaceRoom.Entities;
 
-namespace RaceIntelligence.Persistence.Core.Repositories;
+namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 
 /// <summary>Idempotent resolve-or-create access to <c>tracks</c> and <c>track_layouts</c>. See <see cref="ResolveOrCreate"/>.</summary>
 /// <param name="db">The context to resolve/create through.</param>
-public sealed class TrackRepository(TelemetryDbContext db)
+public sealed class TrackRepository(RaceRoomDbContext db)
 {
     /// <summary>Resolves or creates a track and one of its layouts in a single call.</summary>
     public async Task<(Track Track, TrackLayout Layout)> ResolveOrCreateAsync(

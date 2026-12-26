@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using RaceIntelligence.Persistence.Core.Entities;
+using RaceIntelligence.Persistence.RaceRoom.Entities;
 
-namespace RaceIntelligence.Persistence.Core.Repositories;
+namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 
 /// <summary>
 /// Lets only one at a time write the laps and the timing of all sessions of one type on one track, which are those that
@@ -13,7 +13,7 @@ public static class SessionLock
     /// Waits for it, and holds it until the transaction ends. Null when there is no such recording. Read nothing that
     /// it protects before this, such as which session the recording is of.
     /// </summary>
-    public static async Task<Recording?> TakeForRecordingAsync(TelemetryDbContext db, Guid recordingId, CancellationToken ct)
+    public static async Task<Recording?> TakeForRecordingAsync(RaceRoomDbContext db, Guid recordingId, CancellationToken ct)
     {
         // These stay the same when two sessions become one.
         var kind = await db.Recordings

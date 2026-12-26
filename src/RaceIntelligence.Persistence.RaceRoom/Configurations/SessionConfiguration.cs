@@ -1,17 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using RaceIntelligence.Persistence.Core.Converters;
-using RaceIntelligence.Persistence.Core.Entities;
+using RaceIntelligence.Persistence.RaceRoom.Converters;
+using RaceIntelligence.Persistence.RaceRoom.Entities;
 
 namespace RaceIntelligence.Persistence.RaceRoom.Configurations;
 
 public sealed class SessionConfiguration : IEntityTypeConfiguration<Session>
 {
-    // RaceRoom's columns on a shared entity. They exist only in this simulator's model, which is why
-    // they are named here rather than being properties of Session.
-    internal const string FuelUsageRate = nameof(FuelUsageRate);
-    internal const string TyreWearRate = nameof(TyreWearRate);
-
     public void Configure(EntityTypeBuilder<Session> builder)
     {
         builder.ToTable("sessions");
@@ -33,12 +28,12 @@ public sealed class SessionConfiguration : IEntityTypeConfiguration<Session>
 
         // RaceRoom's raw rate codes, copied out of the details so sessions can be selected by them.
         // Narrowed with a check, because a silent wrap could turn a bad code into -1, "not available".
-        builder.Property<int?>(FuelUsageRate)
+        builder.Property(s => s.FuelUsageRate)
             .HasColumnName("fuel_usage_rate")
             .HasConversion(CheckedSmallIntConverter.Converter)
             .HasColumnType("smallint");
 
-        builder.Property<int?>(TyreWearRate)
+        builder.Property(s => s.TyreWearRate)
             .HasColumnName("tyre_wear_rate")
             .HasConversion(CheckedSmallIntConverter.Converter)
             .HasColumnType("smallint");

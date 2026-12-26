@@ -41,7 +41,7 @@ In the web:
 ### Shared code holds only what it reads
 Shared projects know sessions, laps, drivers and standings. What one game reports is in projects with
 that game's name, and shared code carries it as a type parameter or as JSON that it doesn't read. A
-change in one game's data then never touches the hub, the storage rules or the shared pages.
+change in one game's data then never touches the hub, the shared endpoints or the shared pages.
 - **Example:** `src/RaceIntelligence.RaceRoom.Telemetry/RaceRoomDetails.cs`
 - **More:** [ADR 0004](decisions/0004-shared-code-and-per-game-services.md)
 - **Checked by:** `FeatureBoundaryTests` for project references, ESLint for imports in the web
@@ -56,18 +56,18 @@ isn't copied into `Program.cs`.
 
 ### Storage behind interfaces, when two sides need it
 Shared endpoints reach a game's database through the interfaces in `Core.Storage`. They take and return
-plain records, never an EF entity.
+plain records, and know nothing of Entity Framework.
 - **Example:** `src/RaceIntelligence.Core/Storage/ITelemetryWriter.cs`
 - **Not for:** storage that one service uses (`PersonRepository`), or a game's own data that its own host
   reads. An interface with one user on each side is only one more file.
-- **Checked by:** `Consumers_depend_on_contracts_instead_of_implementations`
+- **Checked by:** `Shared_projects_know_no_database`
 
-### Shared storage rules, tables in the game's project
-`Persistence.Core` has entity types, converters and repositories. The game's project maps them to tables
-and owns the migrations. The names of the shared tables and columns are fixed all the same, because some
-SQL in `Persistence.Core` uses them.
-- **Example:** `src/RaceIntelligence.Persistence.RaceRoom/Configurations/SessionConfiguration.cs`
-- **Checked by:** `SchemaOwnershipTests` for the mapping, review for names in SQL
+### A game owns its storage code
+Entities, tables, migrations and repositories are in the game's `Persistence` project, so a table can follow
+what that game reports. When a second game comes, what turns out to be the same moves to a shared project.
+- **Example:** `src/RaceIntelligence.Persistence.RaceRoom`
+- **More:** [ADR 0008](decisions/0008-a-game-owns-its-storage-code.md)
+- **Checked by:** `Shared_projects_know_no_database`
 
 ### Decision records
 A decision that is hard to turn back is a numbered file in `docs/decisions`, with the reason and what was
@@ -161,13 +161,13 @@ whether the first try arrived. Samples go by binary `COPY` into a temporary tabl
 ### Find or add, and the unique index decides
 Read, else insert, and read again when the insert hits the unique index. Two uploads at the same moment
 can't make two of the same track, car or version.
-- **Example:** `src/RaceIntelligence.Persistence.Core/Repositories/ResolveOrCreate.cs`
+- **Example:** `src/RaceIntelligence.Persistence.RaceRoom/Repositories/ResolveOrCreate.cs`
 - **Not for:** rows that must agree with each other. Take the session lock.
 
 ### Lock first, then read
 Code that writes laps or timing first takes the advisory lock for the track and session type, and reads
 everything the lock protects after that. Two sessions can turn out to be one while both are written.
-- **Example:** `src/RaceIntelligence.Persistence.Core/Repositories/SessionLock.cs`
+- **Example:** `src/RaceIntelligence.Persistence.RaceRoom/Repositories/SessionLock.cs`
 - **Not for:** `RecordingWriter`, as a new recording can't be joined yet, and reading
 - **More:** [ADR 0005](decisions/0005-sessions-and-recordings.md)
 

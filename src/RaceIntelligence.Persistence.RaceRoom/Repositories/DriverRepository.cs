@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using RaceIntelligence.Persistence.Core.Entities;
+using RaceIntelligence.Persistence.RaceRoom.Entities;
 
-namespace RaceIntelligence.Persistence.Core.Repositories;
+namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 
 /// <param name="SimDriverId">See <see cref="Driver.SimDriverId"/>.</param>
 /// <param name="Name">What the driver was called.</param>
@@ -22,7 +22,7 @@ public sealed record KnownDriver(string SimDriverId, string Name, bool IsCompute
 /// Uploads run at the same time and meet the same drivers. So that they wait for each other instead of getting stuck,
 /// each writes them in the same order, and before the cars of a session.
 /// </remarks>
-public sealed class DriverRepository(TelemetryDbContext db)
+public sealed class DriverRepository(RaceRoomDbContext db)
 {
     /// <summary>What somebody is called whose name the simulator has never given.</summary>
     private const string Unnamed = "Unknown driver";

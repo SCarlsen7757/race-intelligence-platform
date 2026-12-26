@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using RaceIntelligence.Core.Storage;
-using RaceIntelligence.Persistence.Core.Converters;
-using RaceIntelligence.Persistence.Core.Entities;
+using RaceIntelligence.Persistence.RaceRoom.Converters;
+using RaceIntelligence.Persistence.RaceRoom.Entities;
 
 namespace RaceIntelligence.Persistence.RaceRoom.Configurations;
 
@@ -47,8 +47,5 @@ public sealed class RecordingConfiguration : IEntityTypeConfiguration<Recording>
             .WithOne(l => l.Recording)
             .HasForeignKey(l => l.RecordingId)
             .OnDelete(DeleteBehavior.Restrict);
-
-        // The telemetry foreign key is declared from the sample's own side: the sample is RaceRoom's
-        // type in RaceRoom's assembly, and this entity is shared.
     }
 }

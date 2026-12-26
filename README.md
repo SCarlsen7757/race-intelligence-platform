@@ -118,8 +118,7 @@ src/
   RaceIntelligence.Identity.Client       How the other services check a collector key
   RaceIntelligence.Live.Contracts        Collector-hub-dashboard wires
   RaceIntelligence.Web                   Live hub — rooms, viewer fan-out, tower projection
-  RaceIntelligence.Persistence.Core      Shared EF Core entities and repositories (no schema)
-  RaceIntelligence.Persistence.RaceRoom  RaceRoom's tables, migrations and bulk writer
+  RaceIntelligence.Persistence.RaceRoom  RaceRoom's tables, migrations and repositories
   RaceIntelligence.AppHost               Aspire orchestration for local development only
   RaceIntelligence.ServiceDefaults       Shared telemetry, health checks, resilience
 web/

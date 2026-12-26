@@ -2,11 +2,11 @@ using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using RaceIntelligence.Core.Storage;
-using RaceIntelligence.Persistence.Core.Entities;
+using RaceIntelligence.Persistence.RaceRoom.Entities;
 
-namespace RaceIntelligence.Persistence.Core.Repositories;
+namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 
-public sealed class TimingRepository(TelemetryDbContext db) : ITimingWriter, ITimingReader
+public sealed class TimingRepository(RaceRoomDbContext db) : ITimingWriter, ITimingReader
 {
     /// <summary>The property that ties the cars and their pit visits to their session. The types themselves do not have it.</summary>
     public const string SessionId = nameof(SessionId);

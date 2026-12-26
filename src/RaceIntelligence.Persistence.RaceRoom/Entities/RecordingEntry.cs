@@ -1,4 +1,4 @@
-namespace RaceIntelligence.Persistence.Core.Entities;
+namespace RaceIntelligence.Persistence.RaceRoom.Entities;
 
 /// <summary>Which car of the session a number means that one collector gave out.</summary>
 public sealed class RecordingEntry

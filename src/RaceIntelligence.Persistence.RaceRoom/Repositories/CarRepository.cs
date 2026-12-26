@@ -1,11 +1,11 @@
 using Microsoft.EntityFrameworkCore;
-using RaceIntelligence.Persistence.Core.Entities;
+using RaceIntelligence.Persistence.RaceRoom.Entities;
 
-namespace RaceIntelligence.Persistence.Core.Repositories;
+namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 
 /// <summary>Idempotent resolve-or-create access to <c>manufacturers</c>, <c>car_classes</c>, and <c>cars</c>. See <see cref="ResolveOrCreate"/>.</summary>
 /// <param name="db">The context to resolve/create through.</param>
-public sealed class CarRepository(TelemetryDbContext db)
+public sealed class CarRepository(RaceRoomDbContext db)
 {
     /// <summary>Resolves or creates a manufacturer by name.</summary>
     public Task<Manufacturer> ResolveOrCreateManufacturerAsync(string name, CancellationToken ct = default) =>
