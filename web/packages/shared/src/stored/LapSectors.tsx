@@ -1,3 +1,4 @@
+import { Best } from '../race/Best';
 import { formatLapTime, formatSector } from '../format/format';
 import { SECTOR_COUNT, toPerSector } from '../format/sectors';
 import { isBest } from '../race/BestSectors';
@@ -53,15 +54,14 @@ export function LapSectors() {
           return (
             <tr key={lapNumber} data-invalid={!valid}>
               <th scope="row">{lapNumber}</th>
-              <td className={valid && isBest(lapTimeMs, bestLapMs) ? 'best' : undefined}>
-                {formatLapTime(lapTimeMs)}
+              <td>
+                <Best when={valid && isBest(lapTimeMs, bestLapMs)}>{formatLapTime(lapTimeMs)}</Best>
               </td>
               {numbers.map((i) => (
-                <td
-                  key={i}
-                  className={valid && isBest(sectors[i], bestSectors[i]) ? 'best' : undefined}
-                >
-                  {formatSector(sectors[i])}
+                <td key={i}>
+                  <Best when={valid && isBest(sectors[i], bestSectors[i])}>
+                    {formatSector(sectors[i])}
+                  </Best>
                 </td>
               ))}
               {timing && <td>{position}</td>}

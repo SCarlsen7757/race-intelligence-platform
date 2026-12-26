@@ -38,13 +38,36 @@ export function useCanvas(draw: Draw) {
     const again = () => paint(element, latest.current);
     const observer = new ResizeObserver(again);
     observer.observe(element);
+    const forget = onOtherLook(again);
     // The labels are drawn, so they cannot change font by themselves.
     void document.fonts?.ready.then(again);
 
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      forget();
+    };
   }, []);
 
   return canvas;
+}
+
+/** Tells of a screen with other pixels, of somebody zooming in, and of a contrast theme. */
+function onOtherLook(tell: () => void): () => void {
+  const end = new AbortController();
+  const listen = () => {
+    matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener(
+      'change',
+      () => {
+        tell();
+        listen();
+      },
+      { once: true, signal: end.signal },
+    );
+  };
+  listen();
+  matchMedia('(forced-colors: active)').addEventListener('change', tell, { signal: end.signal });
+
+  return () => end.abort();
 }
 
 /** Draws a canvas again in every frame for which there is a new version. Keep both the same between renders. */

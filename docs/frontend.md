@@ -120,6 +120,7 @@ wide. Tables use the narrow font.
 | Focus from the keyboard | A 2 px line 2 px away, or inside where there is no room around it. Only a place that the page itself moved the focus to has none, such as the heading, because it cannot be pressed |
 | Chosen or pressed | Inverted. A tab has a 2 px line below it |
 | Cannot be used now | 60 % |
+| Old, because the connection was lost | 80 %, so that it can still be read |
 | Went wrong | The words say what and what to do. In a form the border and the text are `--error` |
 | Loading, empty or not there | Words in `--muted`, in the place where the thing would have been |
 
@@ -133,11 +134,13 @@ because the button in it is what is pressed.
 ## Size
 
 ### Rows and buttons have one height each
-`--row` for a row that can be chosen, and `--control` for buttons and fields. Both are larger where there is a finger and
-not a mouse. A text in a button may take two lines, so it is `min-height` and never `height`.
+`--row` for a row that can be chosen, and `--control` for buttons and fields. The tabs and what is only there in Edit
+have the lower `--low-control`, because the charts need the room. All three are larger on a phone and wherever there is
+a finger and not a mouse, which `(pointer: coarse)` tells: a tablet is as wide as a small laptop. What is drawn smaller
+than 24 px, such as a mark for lost time, gets an `::after` that is easier to hit than it is to see. A text in a button may take two lines, so it is `min-height` and never `height`.
 - **Example:** `:where(th, td)` in `web/packages/shared/src/ui/base.css`
-- **Not for:** the tabs and the bar on a pane in Edit, which must not take the room of the charts, and the numbers in
-  Corners, where the button fills the cell
+- **Not for:** the numbers in Corners, where the button fills the cell, and a table that must show the whole field at
+  once (`.fits`). With a mouse its rows can be as low as 20 px, because the list of drivers at the top does the same
 - **Checked by:** Review
 
 ### A thing fits the room it has, and not the window
@@ -146,6 +149,13 @@ phone, below 760 px, and everything larger on a large screen.
 - **Example:** `@container` in `web/packages/shared/src/compare/compare.css`
 - **More:** [design.md](design.md#tabs-and-panes)
 - **Checked by:** Review, on a phone and at 1366 and 1920 px
+
+### A contrast theme keeps every meaning
+Somebody can replace all colours with a few of their own, and Windows has such themes. Then the names in `tokens.css`
+stand for the colours of the system, and the charts read them from there too. A part that is inverted sets
+`forced-color-adjust: none`, because the browser would else paint the ground behind its text.
+- **Example:** `@media (forced-colors: active)` in `web/packages/shared/src/ui/tokens.css` and `ui/base.css`
+- **Checked by:** Review, in Edge or Chrome started with `--force-high-contrast`
 
 ## The web itself
 

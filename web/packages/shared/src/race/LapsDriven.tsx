@@ -1,3 +1,4 @@
+import { Best } from './Best';
 import type { CSSProperties } from 'react';
 import { formatLapTime } from '../format/format';
 import { BEST_TOLERANCE_MS } from '../format/sectors';
@@ -100,17 +101,16 @@ export function LapsDriven({ show }: ChartProps) {
                       );
                     case 'time':
                       return (
-                        <td
-                          key={id}
-                          className={
-                            valid !== false &&
-                            lapTimeMs != null &&
-                            lapTimeMs <= best + BEST_TOLERANCE_MS
-                              ? 'best'
-                              : undefined
-                          }
-                        >
-                          {formatLapTime(lapTimeMs)}
+                        <td key={id}>
+                          <Best
+                            when={
+                              valid !== false &&
+                              lapTimeMs != null &&
+                              lapTimeMs <= best + BEST_TOLERANCE_MS
+                            }
+                          >
+                            {formatLapTime(lapTimeMs)}
+                          </Best>
                           {valid === false && ' '}
                           {valid === false && <small>not valid</small>}
                         </td>

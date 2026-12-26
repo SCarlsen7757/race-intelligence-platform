@@ -95,7 +95,7 @@
   text-decoration: none;
 }
 
-.timing [data-selected='true'] .computer-mark {
+[data-selected='true'] .computer-mark {
   color: inherit;
 }
 
@@ -443,7 +443,7 @@
 }
 
 .driver-picker select {
-  min-height: 30px;
+  min-height: var(--low-control);
   padding-block: 0;
   color: var(--ink);
 }
@@ -456,7 +456,6 @@
   }
 
   .driver-picker select {
-    min-height: var(--control);
     max-width: 36vw;
   }
 }

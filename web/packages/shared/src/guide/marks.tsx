@@ -106,7 +106,8 @@ export const Strip = () => (
         className={kind}
         x={from}
         width={to - from}
-        height={10}
+        y={kind === 'won' ? 5 : 0}
+        height={kind === 'won' ? 5 : 10}
         fill="currentColor"
         fillOpacity={strength}
       />

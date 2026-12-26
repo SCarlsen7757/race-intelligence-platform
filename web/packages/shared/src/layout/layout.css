@@ -28,7 +28,7 @@
 .tabs :is(a, button) {
   display: inline-flex;
   align-items: center;
-  min-height: 30px;
+  min-height: var(--low-control);
   padding: 0 var(--space-12);
   color: var(--muted);
   text-decoration: none;
@@ -61,12 +61,14 @@
 }
 
 .tabs input {
-  min-height: 30px;
+  min-height: var(--low-control);
   padding-block: 0;
   font-weight: var(--strong);
 }
 
 .tabs__add {
+  justify-content: center;
+  min-width: var(--low-control);
   font-size: var(--section);
 }
 
@@ -93,7 +95,7 @@
 }
 
 .layout[data-stale='true'] {
-  opacity: 0.45;
+  opacity: 0.8;
 }
 
 .panes {
@@ -141,6 +143,17 @@
   cursor: row-resize;
 }
 
+/* A finger needs more to take hold of. */
+@media (pointer: coarse) {
+  [data-editing='true'] .split__line::after {
+    inset: 0 -12px;
+  }
+
+  [data-editing='true'] .split[data-split='column'] > .split__line::after {
+    inset: -12px 0;
+  }
+}
+
 .split__line[role] {
   touch-action: none;
 }
@@ -167,8 +180,10 @@
   min-height: 0;
   padding: var(--pane-space) var(--space-12);
   overflow: auto;
+  /* The keyboard never goes to something below the heading of a table. */
+  scroll-padding-top: calc(var(--row) + var(--pane-space));
   scrollbar-width: thin;
-  scrollbar-color: var(--rule) transparent;
+  scrollbar-color: var(--muted) transparent;
   container-type: size;
   zoom: var(--zoom);
 }
@@ -185,6 +200,19 @@
   --row: clamp(20px, 28 * var(--room), 28px);
 
   font-size: var(--normal);
+}
+
+/* Rows to choose from stay large enough for a finger. */
+@media (pointer: coarse) {
+  .layout:not([data-stacked='true']) .fits:has(tbody button) {
+    --row: 40px;
+  }
+
+  /* The question mark is always there, so the names of the columns go below it. */
+  .layout:not([data-stacked='true']) .pane__chart thead tr:first-child th {
+    height: 44px;
+    vertical-align: bottom;
+  }
 }
 
 /* The header of a table stays while the rows go by, also in the space above it, or they would show there. */
@@ -218,7 +246,7 @@
 
 .pane__bar > * {
   flex: none;
-  min-height: 30px;
+  min-height: var(--low-control);
 }
 
 .pane__bar button {
@@ -349,12 +377,13 @@
   color: var(--ink);
 }
 
-.chart-list[open] {
+:is(.chart-list, .parts, .share)[open] {
   display: flex;
   flex-direction: column;
 }
 
-.chart-list:modal {
+/* What is behind a dialog stays where it is. */
+:is(.chart-list, .parts, .share):modal {
   overscroll-behavior: contain;
 }
 
@@ -379,6 +408,7 @@
 
 .chart-list__found {
   overflow: auto;
+  overscroll-behavior: contain;
   padding: var(--space-4) var(--space-16) var(--space-16);
 }
 
@@ -431,13 +461,10 @@
   color: var(--ink);
 }
 
-.parts[open] {
-  display: flex;
-  flex-direction: column;
-}
-
 .parts::backdrop {
+  overflow: hidden;
   background: none;
+  overscroll-behavior: contain;
 }
 
 .parts__bar {
@@ -457,6 +484,7 @@
   margin: 0;
   padding: 0 var(--space-12);
   overflow: auto;
+  overscroll-behavior: contain;
   border-block: 1px solid var(--rule);
   list-style: none;
 }
@@ -464,7 +492,7 @@
 .parts li {
   display: flex;
   align-items: stretch;
-  min-height: 34px;
+  min-height: var(--control);
 }
 
 .parts li + li {
@@ -496,7 +524,7 @@
 
 .parts li button {
   flex: none;
-  width: 34px;
+  width: var(--control);
 }
 
 .parts li button:hover {
@@ -538,13 +566,10 @@
   color: var(--ink);
 }
 
-.share[open] {
-  display: flex;
-  flex-direction: column;
-}
-
 .share::backdrop {
+  overflow: hidden;
   background: color-mix(in srgb, var(--ground) 70%, transparent);
+  overscroll-behavior: contain;
 }
 
 .share__head {
@@ -565,6 +590,7 @@
   gap: var(--space-24);
   padding: var(--space-16) var(--space-16) var(--space-16);
   overflow: auto;
+  overscroll-behavior: contain;
   overflow-wrap: anywhere;
 }
 

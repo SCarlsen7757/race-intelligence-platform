@@ -79,7 +79,7 @@ const Rows = memo(function Rows(props: LapTableProps) {
               <button
                 type="button"
                 aria-pressed={lap.number === selected}
-                aria-label={`Lap ${lap.number}, ${time(lap)}`}
+                aria-label={`Lap ${lap.number}, ${time(lap)}${lap === fastest ? ', fastest' : ''}`}
                 className={lap === fastest ? 'best' : undefined}
                 disabled={!lap.recorded}
               >

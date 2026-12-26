@@ -59,26 +59,75 @@
   --board-detail: clamp(13px, 9cqh, 26px);
   --board-warning: clamp(16px, 38cqh, 60px);
 
-  /* The height of a table row, and of everything that can be pressed. */
+  /*
+   * The height of a table row, and of everything that can be pressed. The tabs and what is only there in Edit
+   * are lower, because the charts need the room.
+   */
   --row: 28px;
   --control: 34px;
+  --low-control: 30px;
 
   /* A large screen is read from further away, and there is room for it. */
   --zoom: 1;
 }
 
-/* A finger needs more room than a mouse. */
 @media (width < 760px) {
   :root {
     --page: 20px;
     --figure: 34px;
+  }
+}
+
+/* A finger needs more room than a mouse, also on a tablet. */
+@media (width < 760px), (pointer: coarse) {
+  :root {
     --row: 40px;
     --control: 44px;
+    --low-control: 44px;
+  }
+}
+
+/* In steps, so that zooming in on a large screen never makes the charts smaller than they were. */
+@media (width >= 2000px) and (height >= 1000px) {
+  :root {
+    --zoom: 1.12;
+  }
+}
+
+@media (width >= 2100px) and (height >= 1080px) {
+  :root {
+    --zoom: 1.22;
   }
 }
 
 @media (width >= 2300px) and (height >= 1200px) {
   :root {
     --zoom: 1.33;
+  }
+}
+
+/*
+ * Somebody has chosen colours of their own, such as a contrast theme of Windows. Everything says what it means
+ * with a word, a sign or a shape too, so a few colours are enough. The drawings read them from here as well.
+ */
+@media (forced-colors: active) {
+  :root {
+    --ground: Canvas;
+    --surface: Canvas;
+    --grid: GrayText;
+    --rule: GrayText;
+    --ink: CanvasText;
+    --muted: CanvasText;
+    --reference: CanvasText;
+    --lost: LinkText;
+    --won: Highlight;
+    --best: CanvasText;
+    --flag-yellow: Highlight;
+    --flag-green: LinkText;
+    --class-1: CanvasText;
+    --class-2: CanvasText;
+    --class-3: CanvasText;
+    --class-4: CanvasText;
+    --error: CanvasText;
   }
 }

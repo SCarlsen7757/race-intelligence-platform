@@ -50,7 +50,7 @@ body {
 }
 
 /* Any smaller, and a phone zooms in on the field. */
-@media (width < 760px) {
+@media (width < 760px), (pointer: coarse) {
   :where(input, select, textarea) {
     font-size: var(--title);
   }
@@ -99,6 +99,19 @@ tbody tr[data-selected='true'] :is(.lost, .won, .best) {
   color: inherit;
 }
 
+/* As high as its row, so that it is as easy to hit. The row cuts off a line around the outside. */
+:where(tbody button) {
+  min-height: calc(var(--row) - 1px);
+}
+
+:where(tbody button):focus-visible {
+  outline-offset: -2px;
+}
+
+tbody tr[data-selected='true'] button:focus-visible {
+  outline-color: var(--ground);
+}
+
 .button {
   display: inline-flex;
   align-items: center;
@@ -138,6 +151,7 @@ tbody tr[data-selected='true'] :is(.lost, .won, .best) {
 
 .best {
   color: var(--best);
+  font-weight: var(--strong);
 }
 
 /* Present for a screen reader, absent on screen. */
@@ -151,4 +165,26 @@ tbody tr[data-selected='true'] :is(.lost, .won, .best) {
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+}
+
+/*
+ * With somebody's own colours the browser paints the ground behind every text, also where the two are
+ * inverted. There, the palette is already made of those colours.
+ */
+@media (forced-colors: active) {
+  :is(
+    tr[data-selected='true'],
+    [aria-pressed='true'],
+    mark,
+    .race__warnings li,
+    .page__connection,
+    .page__notice
+  ) {
+    forced-color-adjust: none;
+  }
+
+  /* It would show a line that is transparent. */
+  .tabs a:not([aria-current]) {
+    border-color: var(--ground);
+  }
 }

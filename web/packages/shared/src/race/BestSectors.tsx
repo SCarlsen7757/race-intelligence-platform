@@ -1,3 +1,4 @@
+import { Best } from './Best';
 import type { CSSProperties } from 'react';
 import { formatLapTime, formatSector } from '../format/format';
 import { BEST_TOLERANCE_MS, SECTOR_COUNT } from '../format/sectors';
@@ -106,7 +107,7 @@ export function SectorTable({
                   return (
                     <th key={id} scope="row" className="best-sectors__driver">
                       <div className="timing__name">
-                        <button type="button" aria-pressed={key === selected}>
+                        <button type="button" aria-pressed={key === selected} title={name}>
                           {name}
                         </button>
                         {isComputer && <ComputerMark />}
@@ -117,15 +118,15 @@ export function SectorTable({
                   return <td key={id}>{formatLapTime(possible)}</td>;
                 case 'best':
                   return (
-                    <td key={id} className={isBest(bestLapMs, best) ? 'best' : undefined}>
-                      {formatLapTime(bestLapMs)}
+                    <td key={id}>
+                      <Best when={isBest(bestLapMs, best)}>{formatLapTime(bestLapMs)}</Best>
                     </td>
                   );
                 default: {
                   const i = Number(id.slice(1)) - 1;
                   return (
-                    <td key={id} className={isBest(sectors[i], fastest[i]) ? 'best' : undefined}>
-                      {formatSector(sectors[i])}
+                    <td key={id}>
+                      <Best when={isBest(sectors[i], fastest[i])}>{formatSector(sectors[i])}</Best>
                     </td>
                   );
                 }

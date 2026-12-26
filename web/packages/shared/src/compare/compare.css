@@ -129,6 +129,7 @@
 .track-map__legend i {
   width: 14px;
   height: 9px;
+  forced-color-adjust: none;
 }
 
 .track-map__plot {
@@ -235,6 +236,7 @@
 .traces__plot {
   position: relative;
   min-width: 0;
+  isolation: isolate;
 }
 
 .traces__row .traces__plot {
@@ -300,7 +302,9 @@
 .traces__loss::after {
   content: '';
   position: absolute;
-  inset: -6px -3px;
+  /* Below the marks, or it would cover the one beside it. */
+  z-index: -1;
+  inset: -6px -9px;
 }
 
 /* In the ruler and not over the rows, where it would hide what it is about. */
@@ -404,6 +408,16 @@
   color: var(--ground);
 }
 
+@media (width < 760px), (pointer: coarse) {
+  .losses button {
+    padding-block: var(--space-12);
+  }
+
+  .traces__loss::after {
+    inset: -14px -17px;
+  }
+}
+
 /* Nothing in it can be pressed, so a phone needs no more room either. */
 .measures {
   --row: 28px;
@@ -481,10 +495,6 @@
     padding-inline: var(--space-4);
   }
 
-  .losses button {
-    padding-block: var(--space-12);
-  }
-
   .lap-list__gap {
     display: none;
   }
@@ -540,14 +550,16 @@
 /* Corners. The laps scroll under what is said about them all. */
 
 .corners {
-  overflow-x: auto;
-}
-
-.corners table {
   --corner: 104px;
   --time: 72px;
   --number: 68px;
 
+  overflow-x: auto;
+  /* The keyboard never goes to a lap below what stays on the left. */
+  scroll-padding-left: calc(var(--corner) + var(--time) + 2 * var(--number));
+}
+
+.corners table {
   width: auto;
 }
 
@@ -621,8 +633,10 @@
 
 /* Only the corner itself fits beside the laps. */
 @media (width < 760px) {
-  .corners table {
+  .corners {
     --corner: 56px;
+
+    scroll-padding-left: var(--corner);
   }
 
   .corners small {

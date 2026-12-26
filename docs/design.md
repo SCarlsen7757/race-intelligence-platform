@@ -33,14 +33,14 @@ chart.
 ## Colour
 
 - **One colour, one meaning.** Time lost and time won have their own colours, which no channel may use,
-  and always a plus or minus sign. Purple is the best lap.
+  and always a plus or minus sign. Purple is the best lap, in heavier text and with a word for a screen reader.
 - **Flag colours are for flags**, always with the word. A yellow flag is close to the colour of time lost,
   so neither may be used without its own sign.
 - **A channel's colour appears only in its own labelled row.** Channels belong to one game, so their
   colours do too.
 - **Never colour alone.** Every meaning also has a word, a sign, a shape or a place.
-- Text has a contrast of at least 4.5. Colours that share a plot must stay apart for
-  red-green colour-blind readers.
+- Text has a contrast of at least 4.5. Old data is dimmed, but never so far that it cannot be read.
+- Colours that share a plot must stay apart for red-green colour-blind readers.
 
 ## Charts
 

@@ -1,3 +1,4 @@
+import { Best } from './Best';
 import { Fragment, useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { formatFinishStatus, formatLapTime, formatSector, NOT_REPORTED } from '../format/format';
 import { BEST_TOLERANCE_MS, SECTOR_COUNT, toPerSector } from '../format/sectors';
@@ -106,7 +107,7 @@ const COLUMNS: readonly Column[] = [
     cell: ({ row }, { selected }) => (
       <th scope="row" className="timing__text timing__driver">
         <div className="timing__name">
-          <button type="button" aria-pressed={row.driverKey === selected}>
+          <button type="button" aria-pressed={row.driverKey === selected} title={row.displayName}>
             {row.tier === 'Self' ? <b>{row.displayName}</b> : row.displayName}
             {row.tier === 'Self' && <span className="visually-hidden">, with telemetry</span>}
           </button>
@@ -227,8 +228,8 @@ const COLUMNS: readonly Column[] = [
       </th>
     ),
     cell: ({ row }, field) => (
-      <td className={isBestLap(row, field) ? 'timing__best best' : 'timing__best'}>
-        {formatLapTime(row.bestLapMs)}
+      <td className="timing__best">
+        <Best when={isBestLap(row, field)}>{formatLapTime(row.bestLapMs)}</Best>
       </td>
     ),
   },
@@ -339,8 +340,8 @@ function Sectors({ row, best }: { row: TowerRow; best: readonly (number | null)[
     const isBest = time !== null && fastest !== null && time <= fastest + BEST_TOLERANCE_MS;
 
     return (
-      <td key={i} className={isBest ? 'timing__more best' : 'timing__more'}>
-        {time === null ? '' : formatSector(time)}
+      <td key={i} className="timing__more">
+        <Best when={isBest}>{time === null ? '' : formatSector(time)}</Best>
       </td>
     );
   });
