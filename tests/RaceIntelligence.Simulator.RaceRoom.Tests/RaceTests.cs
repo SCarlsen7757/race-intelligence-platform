@@ -124,7 +124,7 @@ public sealed class RaceTests
     [Fact]
     public void A_faster_class_is_faster_and_all_cars_of_a_class_are_close()
     {
-        var laps = CarClass.All.Select(one => one.Models.Select(model => Circuit.Usual.IdealLapOf(model).Seconds).ToList()).ToList();
+        var laps = LapsByLevel(Circuit.Usual);
 
         (laps[1].Min() / laps[0].Max()).ShouldBeInRange(1.01, 1.06);
         (laps[2].Min() / laps[1].Max()).ShouldBeInRange(1.05, 1.15);

@@ -158,7 +158,7 @@ dotnet run --project tools/RaceIntelligence.Simulator.RaceRoom -- --minutes 15 -
 | `--speed` | 1 | 4 drives it in a quarter of the time, with just as many samples |
 | `--seed` | random | The same number gives the same race again |
 | `--scenario` | `Random` | `Demo` is always the same race, in which everything happens that a screen has to cope with |
-| `--cars` | `Hypercar=8,DPi=8,GTR3=14` | The classes that take part, and how many cars of each. 1 to 60 in all. `DPi` is the class of the Mazda DPi |
+| `--cars` | `Hypercar=8,DPi=6,GTR3=7,DTM24=3,DTM25=3,DTM26=3` | The classes that take part, and how many cars of each. 1 to 60 in all. `DPi` is the class of the Mazda DPi. `DTM24`, `DTM25` and `DTM26` are RaceRoom's DTM seasons, with GT3 cars as fast as a `GTR3` |
 | `--drive` | the middle of the field | Which car sends its telemetry: a class (`DPi`), a certain car of it (`DPi:3`) or a type of car (`"Porsche 963"`) |
 | `--session` | `Race` | `Practice`, `Qualify`, `Warmup`, `Weekend` for practice, qualifying and race after each other, or `Endless` for one weekend after another. Which of those is on follows from the clock, so everybody with the same settings is in the same one |
 | `--track` | `Knutstorp` | `Knutstorp` (2.1 km, slow corners), `Brands Hatch` (3.9 km, flowing) or `Monza` (5.8 km, fast) |
@@ -204,7 +204,9 @@ The cars, classes, liveries, tracks and layouts have RaceRoom's own ids, and `Ra
 A car has the number that is painted on its livery. When a class has more cars than there are liveries, some have the same. The tracks are drawn from RaceRoom's pictures of them, so
 they are like the real ones but don't fit exactly.
 
-The cars are only roughly like the real ones, and a class is about as fast as it should be against the others. As
+The cars are only roughly like the real ones, and a class is about as fast as it should be against the others. The GT3
+classes are equals, so they share the grid and race each other, which shows
+[classes that count as one](deployment.md#classes-that-count-as-one) on the pages. As
 in RaceRoom, the live view gets a number for each class and car, and no name. A car reports nothing for what it does
 not have, such as the battery of a GTR3.
 

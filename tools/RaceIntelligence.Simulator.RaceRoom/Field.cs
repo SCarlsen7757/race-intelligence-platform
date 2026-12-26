@@ -14,7 +14,7 @@ internal sealed record FieldCar(int Slot, CarClass Class, int Number, CarModel M
 /// <summary>Which cars are in the race: class after class, and in a class each type in turn, as long as it has a number left.</summary>
 internal static class Field
 {
-    public const string Usual = "Hypercar=8,DPi=8,GTR3=14";
+    public const string Usual = "Hypercar=8,DPi=6,GTR3=7,DTM24=3,DTM25=3,DTM26=3";
     public const int MostCars = 60;
 
     /// <param name="text">Such as <c>Hypercar=8,GTR3=20</c>.</param>

@@ -96,7 +96,8 @@ internal sealed record CarModel
 internal sealed record Livery(int Number, int Id);
 
 /// <param name="Name">What it is chosen by.</param>
-internal sealed record CarClass(string Name, int Id, IReadOnlyList<CarModel> Models)
+/// <param name="Level">0 for the fastest. Those with the same one are as fast as each other, and race each other for places.</param>
+internal sealed record CarClass(string Name, int Id, int Level, IReadOnlyList<CarModel> Models)
 {
     private static readonly CarModel Prototype = new()
     {
@@ -182,10 +183,29 @@ internal sealed record CarClass(string Name, int Id, IReadOnlyList<CarModel> Mod
         BrakeOptimum = 550,
     };
 
+    private static readonly CarModel Porsche = Gt with
+    {
+        Id = 12090,
+        Name = "Porsche 911 GT3 R (992)",
+        Liveries =
+        [
+            new(91, 12096), new(77, 12103), new(53, 12109), new(16, 12115), new(80, 12116),
+            new(92, 12117), new(44, 12118), new(24, 12206), new(911, 12208), new(96, 12266),
+            new(25, 12316), new(33, 12543), new(5, 12901), new(10, 12910), new(38, 13204),
+            new(2, 13517),
+        ],
+        Mass = 1380,
+        Traction = 6.6,
+        DownforceFactor = 1.5,
+        DragFactor = 0.61,
+        MaxRpm = 9200,
+        WheelBase = 2.51,
+    };
+
     /// <summary>The fastest first.</summary>
     public static IReadOnlyList<CarClass> All { get; } =
     [
-        new("Hypercar", 13129,
+        new("Hypercar", 13129, 0,
         [
             Hyper,
             Hyper with
@@ -217,28 +237,11 @@ internal sealed record CarClass(string Name, int Id, IReadOnlyList<CarModel> Mod
                 MaxRpm = 8400,
             },
         ]),
-        new("DPi", 12003, [Prototype]),
-        new("GTR3", 1703,
+        new("DPi", 12003, 1, [Prototype]),
+        new("GTR3", 1703, 2,
         [
             Gt,
-            Gt with
-            {
-                Id = 12090,
-                Name = "Porsche 911 GT3 R (992)",
-                Liveries =
-                [
-                    new(91, 12096), new(77, 12103), new(53, 12109), new(16, 12115), new(80, 12116),
-                    new(92, 12117), new(44, 12118), new(24, 12206), new(911, 12208), new(96, 12266),
-                    new(25, 12316), new(33, 12543), new(5, 12901), new(10, 12910), new(38, 13204),
-                    new(2, 13517),
-                ],
-                Mass = 1380,
-                Traction = 6.6,
-                DownforceFactor = 1.5,
-                DragFactor = 0.61,
-                MaxRpm = 9200,
-                WheelBase = 2.51,
-            },
+            Porsche,
             Gt with
             {
                 Id = 6174,
@@ -255,6 +258,29 @@ internal sealed record CarClass(string Name, int Id, IReadOnlyList<CarModel> Mod
                 MaxRpm = 7500,
                 WheelBase = 2.72,
             },
+        ]),
+        // The same cars for RaceRoom's DTM seasons, which are classes of their own there.
+        new("DTM24", 12770, 2,
+        [
+            Gt with { Id = 12792, Name = "Ferrari 296 GT3 DTM", Liveries = [new(14, 12809), new(69, 12844)] },
+            Porsche with { Id = 12807, Name = "Porsche 911 GT3 R (992) DTM", Liveries = [new(90, 12812), new(91, 12826)] },
+        ]),
+        new("DTM25", 13136, 2,
+        [
+            Gt with { Id = 13141, Name = "Ferrari 296 GT3 DTM", Liveries = [new(10, 13143), new(14, 13144), new(69, 13145)] },
+            Porsche with { Id = 13150, Name = "Porsche 911 GT3 R (992) DTM", Liveries = [new(90, 13152), new(91, 13153), new(92, 13158)] },
+            Gt with
+            {
+                Id = 13164,
+                Name = "Mercedes-AMG GT3 2020 DTM",
+                Liveries = [new(84, 13166), new(22, 13168), new(24, 13180), new(48, 13201)],
+                MaxRpm = 7600,
+            },
+        ]),
+        new("DTM26", 13571, 2,
+        [
+            Porsche with { Id = 13572, Name = "Porsche 911 GT3 R (992.2) DTM", Liveries = [new(29, 13574), new(90, 13601), new(91, 13602)] },
+            Gt with { Id = 13594, Name = "Lamborghini Temerario GT3 DTM", Liveries = [new(10, 13609), new(19, 13614), new(63, 13615), new(130, 13596)], MaxRpm = 8000 },
         ]),
     ];
 }

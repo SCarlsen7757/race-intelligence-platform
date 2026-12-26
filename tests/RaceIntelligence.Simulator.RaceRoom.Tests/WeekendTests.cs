@@ -7,6 +7,17 @@ namespace RaceIntelligence.Simulator.RaceRoom.Tests;
 public sealed class WeekendTests
 {
     [Fact]
+    public void Classes_that_are_as_fast_as_each_other_are_mixed_on_the_grid()
+    {
+        var plan = RacePlan.Random(600, Races.Usual, 1);
+        var grid = plan.Entries.OrderBy(entry => entry.GridPlace).Select(entry => entry.Car.Class).ToList();
+
+        grid.Select(one => one.Level).ShouldBeInOrder();
+        // Class after class there would be as many blocks as there are classes.
+        grid.Zip(grid.Skip(1)).Count(pair => pair.First != pair.Second).ShouldBeGreaterThan(CarClass.All.Count);
+    }
+
+    [Fact]
     public void The_race_starts_in_the_order_of_the_qualifying()
     {
         var weekend = new Weekend(new SimulationOptions { Minutes = 10, Seed = 3, Session = SessionChoice.Weekend });
@@ -83,7 +94,8 @@ public sealed class WeekendTests
         Circuit.All.Select(circuit => circuit.Length).ShouldBeInOrder();
         foreach (var circuit in Circuit.All)
         {
-            var laps = CarClass.All.Select(one => one.Models.Select(model => circuit.IdealLapOf(model).Seconds).ToList()).ToList();
+            var laps = Races.LapsByLevel(circuit);
+            laps.Count.ShouldBe(3);
             foreach (var (faster, slower) in laps.Zip(laps.Skip(1)))
             {
                 faster.Max().ShouldBeLessThan(slower.Min(), circuit.Name);
