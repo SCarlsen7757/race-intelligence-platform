@@ -54,8 +54,7 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
     public async Task An_update_changes_only_the_end_time()
     {
         var ct = TestContext.Current.CancellationToken;
-        // An account id and anything else that is not known here are left out, because everybody can read this.
-        var session = NewSession() with { Details = JsonElement.Parse("""{"tyreWearRate":4,"vehicle":{"userId":1234567,"slotId":5}}""") };
+        var session = NewSession();
         await CreateAsync(session, ct);
         var endedAt = session.StartedAtUtc.AddMinutes(20);
 
@@ -66,8 +65,86 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
         await using var check = fixture.CreateContext();
         var stored = await Ef.SingleAsync(check.Recordings, r => r.Id == session.RecordingId, ct);
         stored.EndedAt.ShouldBe(endedAt);
-        stored.Details.ShouldNotBeNull().GetProperty("vehicle").GetProperty("slotId").GetInt32().ShouldBe(5);
-        stored.Details.Value.GetRawText().ShouldNotContain("1234567");
+        stored.StartedAt.ShouldBe(session.StartedAtUtc);
+    }
+
+    /// <summary>Another value in every field, so that two that are swapped do not look the same.</summary>
+    [Fact]
+    public async Task The_details_of_a_session_come_back_as_they_were_sent()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await fixture.ImportListAsync();
+        var vehicle = new RaceRoomVehicleDetails
+        {
+            CarNumber = 62, ClassId = 1703, ModelId = 12405, SlotId = 11, TeamId = 12475, LiveryId = 12473, ManufacturerId = 10395, EngineType = 12,
+        };
+        var details = new RaceRoomSessionDetails
+        {
+            FuelUsageRate = 1,
+            TyreWearRate = 2,
+            GameMode = 3,
+            SessionLengthFormat = 4,
+            NumberOfLaps = 5,
+            SessionTimeDurationSeconds = 6.5f,
+            PitWindowStart = 7,
+            PitWindowEnd = 8,
+            MaxIncidentPoints = 9,
+            ControlType = 10,
+            Vehicle = vehicle,
+        };
+        foreach (var part in (object[])[details, vehicle])
+        {
+            part.GetType().GetProperties().ShouldAllBe(field => field.GetValue(part) != null);
+        }
+
+        var session = NewSession() with { SimCarId = "12405", SimCarClassId = "1703", SimLiveryId = "12473", Details = RaceRoomDetails.ToJson(details) };
+        await CreateAsync(session, ct);
+
+        await using var db = fixture.CreateContext();
+        RaceRoomDetails.FromJson<RaceRoomSessionDetails>((await SampleFactory.ReadRecordingAsync(db, session.RecordingId)).Details).ShouldBe(details);
+    }
+
+    [Fact]
+    public async Task What_RaceRoom_does_not_know_is_not_stored_as_if_it_were_a_value()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var nothing = NewSession() with
+        {
+            SimCarId = null,
+            Details = JsonElement.Parse("""
+                {
+                    "fuelUsageRate":-1,"tyreWearRate":-1,"gameMode":-1,"sessionLengthFormat":-1,"numberOfLaps":-1,"sessionTimeDurationSeconds":-1,
+                    "pitWindowStart":-1,"pitWindowEnd":-1,"maxIncidentPoints":-1,"controlType":-1,"vehicle":{"carNumber":-1,"slotId":-1,"engineType":-1}
+                }
+                """),
+        };
+        await CreateAsync(nothing, ct);
+
+        await using var db = fixture.CreateContext();
+        (await SampleFactory.ReadRecordingAsync(db, nothing.RecordingId)).Details.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_number_that_could_not_be_read_again_is_refused()
+    {
+        var session = NewSession() with { Details = JsonElement.Parse("""{"sessionTimeDurationSeconds":1e100}""") };
+
+        (await CreateAsync(session, TestContext.Current.CancellationToken)).ShouldBeOfType<InvalidDetails>();
+    }
+
+    /// <summary>Everybody can read them.</summary>
+    [Fact]
+    public async Task Something_unknown_in_the_details_is_not_stored_and_no_details_stay_none()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var some = NewSession() with { SimCarId = null, Details = JsonElement.Parse("""{"vehicle":{"userId":1234567,"slotId":5}}""") };
+        var none = NewSession() with { SimCarId = null, Details = null };
+        await CreateAsync(some, ct);
+        await CreateAsync(none, ct);
+
+        await using var db = fixture.CreateContext();
+        (await SampleFactory.ReadRecordingAsync(db, some.RecordingId)).Details.ShouldNotBeNull().GetRawText().ShouldBe("""{"vehicle":{"slotId":5}}""");
+        (await SampleFactory.ReadRecordingAsync(db, none.RecordingId)).Details.ShouldBeNull();
     }
 
     [Fact]
@@ -104,7 +181,10 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
             HasTelemetry = false,
         });
         RaceRoomDetails.FromJson<RaceRoomSessionDetails>(found.Details)
-            .ShouldBe(new RaceRoomSessionDetails { FuelUsageRate = 1, TyreWearRate = 4 });
+            .ShouldBe(new RaceRoomSessionDetails
+            {
+                FuelUsageRate = 1, TyreWearRate = 4, Vehicle = new() { ModelId = 13169, ClassId = 13129, ManufacturerId = 3013 },
+            });
         var storedLap = (await reader.ListLapsAsync(session.RecordingId, ct)).ShouldHaveSingleItem();
         storedLap.ShouldBe(lap with { Details = storedLap.Details });
         RaceRoomDetails.FromJson<RaceRoomLapDetails>(storedLap.Details).ShouldBe(new RaceRoomLapDetails(2.5f));

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using RaceIntelligence.Ingest.Api.Tests.Support;
@@ -176,10 +175,10 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
     [Theory]
     // 3 = 3x wear with fuel consumption switched off entirely: the two rates are configured
     // independently, and 0 is a real setting that must not be conflated with "unknown".
-    [InlineData(3, 0)]
-    // RaceRoom's "not available" sentinel, which is carried through raw rather than filtered out.
-    [InlineData(-1, -1)]
-    public async Task Session_wear_and_fuel_rates_are_persisted_exactly_as_posted(int tyreWearRate, int fuelUsageRate)
+    [InlineData(3, 0, 3, 0)]
+    // RaceRoom's "not available".
+    [InlineData(-1, -1, null, null)]
+    public async Task Session_wear_and_fuel_rates_are_persisted_when_they_are_known(int tyreWearRate, int fuelUsageRate, int? storedWear, int? storedFuel)
     {
         var request = DtoFactory.RecordingCreateRequest() with
         {
@@ -190,13 +189,11 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
 
         await using var db = await fixture.OpenDatabaseAsync();
 
-        var storedFuel = await IngestTestRequests.ScalarAsync(db, "SELECT fuel_usage_rate FROM sessions WHERE id = @id", ("id", request.RecordingId));
-        storedFuel.ShouldNotBeOfType<DBNull>("a rate that was reported must never read back as unknown");
-        Convert.ToInt32(storedFuel, CultureInfo.InvariantCulture).ShouldBe(fuelUsageRate);
+        (await RateAsync("tyre_wear_rate")).ShouldBe(storedWear);
+        (await RateAsync("fuel_usage_rate")).ShouldBe(storedFuel);
 
-        var storedWear = await IngestTestRequests.ScalarAsync(db, "SELECT tyre_wear_rate FROM sessions WHERE id = @id", ("id", request.RecordingId));
-        storedWear.ShouldNotBeOfType<DBNull>();
-        Convert.ToInt32(storedWear, CultureInfo.InvariantCulture).ShouldBe(tyreWearRate);
+        async Task<int?> RateAsync(string column) =>
+            await IngestTestRequests.ScalarAsync(db, $"SELECT {column} FROM sessions WHERE id = @id", ("id", request.RecordingId)) is short rate ? rate : null;
     }
 
     [Fact]

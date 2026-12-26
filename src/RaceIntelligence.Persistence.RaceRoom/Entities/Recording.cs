@@ -1,6 +1,3 @@
-using System.Text.Json;
-using RaceIntelligence.Core.Sessions;
-
 namespace RaceIntelligence.Persistence.RaceRoom.Entities;
 
 /// <summary>
@@ -56,8 +53,14 @@ public sealed class Recording
     /// </summary>
     public int SchemaVersion { get; set; }
 
-    /// <summary>The simulator's own session details, stored as jsonb. See <see cref="SessionInfo.Details"/>.</summary>
-    public JsonElement? Details { get; set; }
+    /// <summary>RaceRoom's code for who drives the car: the player, the game, somebody else or a replay.</summary>
+    public int? ControlType { get; set; }
+
+    /// <summary>RaceRoom's number of the car in this session.</summary>
+    public int? SlotId { get; set; }
+
+    /// <summary>RaceRoom's code: combustion, electric or both.</summary>
+    public int? EngineType { get; set; }
 
     /// <summary>When the collector began. A driver who joins late has a later one than the session.</summary>
     public DateTimeOffset StartedAt { get; set; }

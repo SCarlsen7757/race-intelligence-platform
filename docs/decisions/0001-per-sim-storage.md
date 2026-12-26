@@ -82,13 +82,14 @@ And the point of the exercise: channels a simulator treats as first-class get pr
 `extras` into typed, indexable columns. For RaceRoom that began as push-to-pass, tyre subtype,
 cut-track warnings and car damage, and **#109 finished the job**: every channel is a column and
 `telemetry_samples.extras` no longer exists. A session's `extras` does — it is written once per
-session and nothing queries by it, which is the case a jsonb column is actually for.
+session and nothing queries by it, which is the case a jsonb column is actually for. (*Changed later: RaceRoom's
+  session details have columns of their own too.*)
 
 Two conventions survive unchanged, because they are already right:
 
 - `session_type`, `tyre_wear_rate` and `fuel_usage_rate` remain the **simulator's own raw codes**,
   untranslated. Normalising them belongs to the translator, which knows which simulator produced the
-  value. Note `-1` sorts below `0`: `> 0` means "the rate was on".
+  value. Only a `-1`, which means "not available", is stored as `NULL`.
 - Absent is not zero. A nullable column means "not reported", and that stays distinct from a real
   zero at every layer.
 
