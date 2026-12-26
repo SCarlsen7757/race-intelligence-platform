@@ -144,7 +144,7 @@ public sealed class FeatureBoundaryTests
         var offenders = SharedProjects()
             .Where(project => !project.StartsWith("RaceIntelligence.Identity", StringComparison.Ordinal))
             .Where(project => ReferencesOf(project).Append(project).SelectMany(PackagesOf).Any(package =>
-                package.Contains("EntityFrameworkCore", StringComparison.Ordinal) || package.StartsWith("Npgsql", StringComparison.Ordinal)));
+                package.Contains("EntityFrameworkCore", StringComparison.OrdinalIgnoreCase) || package.StartsWith("Npgsql", StringComparison.OrdinalIgnoreCase)));
 
         offenders.ShouldBeEmpty();
     }

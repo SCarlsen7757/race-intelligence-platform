@@ -19,8 +19,7 @@ var connectionString = builder.Configuration.GetConnectionString("raceintel")
 builder.Services.AddReadOnlyRaceRoomDatabase(connectionString);
 builder.Services.AddScoped<ISessionReader, SessionReadRepository>();
 builder.Services.AddScoped<IRecordingReader, RecordingReadRepository>();
-builder.Services.AddScoped<ITimingReader>(services =>
-    new TimingRepository(services.GetRequiredService<RaceRoomDbContext>()));
+builder.Services.AddScoped<ITimingReader, TimingRepository>();
 builder.Services.AddScoped<IPlaybackReader, PlaybackRepository>();
 
 builder.Services.AddOptions<ReplayOptions>()
