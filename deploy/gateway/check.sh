@@ -72,7 +72,7 @@ expect 'the twelfth wrong login from home, each under another name' 429 "$got"
 url=http://gateway:8081/admin/api/v1/sign-in
 # shellcheck disable=SC2046,SC2086
 got=$(from_tunnel $login -H 'CF-Connecting-IP: 192.0.2.98' -H 'X-Forwarded-For: 192.0.2.77' \
-  $(for _ in $(seq 12); do echo "-o /dev/null $url"; done) \
+  $url $(for _ in $(seq 11); do echo "-o /dev/null $url"; done) \
   --next -s -o /dev/null -w '%{http_code}\n' $login -H 'CF-Connecting-IP: 192.0.2.99' $url | tail -n 2 | tr '\n' ' ')
 expect 'the twelfth wrong login through the tunnel, and the first of somebody else' '429 401 ' "$got"
 
