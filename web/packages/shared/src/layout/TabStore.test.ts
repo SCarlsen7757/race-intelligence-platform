@@ -140,16 +140,20 @@ describe('tabs', () => {
   it('can be moved past two that have the same place', () => {
     localStorage.setItem(`${KEY}car`, JSON.stringify({ version: 1, order: 1 }));
     localStorage.setItem(`${KEY}pace`, JSON.stringify({ version: 1, order: 1 }));
+    // From a later version.
+    localStorage.setItem(`${KEY}laps`, '{"version":9}');
     const store = open([
       { id: 'race', name: 'Race', pane: A },
       { id: 'car', name: 'Car', pane: A },
       { id: 'pace', name: 'Pace', pane: A },
+      { id: 'laps', name: 'Laps', pane: A },
     ]);
     store.shift('race', 1);
-    expect(names(store)).toEqual(['Car', 'Race', 'Pace']);
+    expect(names(store)).toEqual(['Car', 'Race', 'Pace', 'Laps']);
+    expect(localStorage.getItem(`${KEY}laps`)).toBe('{"version":9}');
     // It is one change.
     expect(store.undo()).toBe('race');
-    expect(names(store)).toEqual(['Race', 'Car', 'Pace']);
+    expect(names(store)).toEqual(['Race', 'Car', 'Pace', 'Laps']);
     expect(store.get().canUndo).toBe(false);
   });
 

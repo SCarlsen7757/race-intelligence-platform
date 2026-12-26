@@ -306,7 +306,7 @@
   position: relative;
   container-type: inline-size;
   /* For the question mark, when there is only a line that says why there is no chart. */
-  min-height: 34px;
+  min-height: 44px;
   padding: 0;
 }
 
@@ -317,7 +317,7 @@
 
 /* What is said in place of a chart is beside the question mark. */
 .layout[data-stacked='true'] > .pane__chart > :is(.pane__missing, .race__state) {
-  padding-right: 40px;
+  padding-right: 48px;
 }
 
 /* These have no name of their own, and their first line would be below the question mark. */

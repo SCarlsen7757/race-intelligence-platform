@@ -278,6 +278,13 @@
     border-color: var(--rule);
     color: var(--muted);
   }
+
+  /* A finger needs more than what is drawn. */
+  .help::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 -10px -10px;
+  }
 }
 
 /* Things from the screens, to be explained. */
