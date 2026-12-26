@@ -202,6 +202,15 @@ internal sealed record CarClass(string Name, int Id, int Level, IReadOnlyList<Ca
         WheelBase = 2.51,
     };
 
+    private static readonly CarModel Mercedes = Gt with
+    {
+        Id = 13164,
+        Name = "Mercedes-AMG GT3 2020 DTM",
+        Liveries = [new(84, 13166), new(22, 13168), new(24, 13180), new(48, 13201)],
+        MaxRpm = 7600,
+        WheelBase = 2.63,
+    };
+
     /// <summary>The fastest first.</summary>
     public static IReadOnlyList<CarClass> All { get; } =
     [
@@ -264,18 +273,13 @@ internal sealed record CarClass(string Name, int Id, int Level, IReadOnlyList<Ca
         [
             Gt with { Id = 12792, Name = "Ferrari 296 GT3 DTM", Liveries = [new(14, 12809), new(69, 12844)] },
             Porsche with { Id = 12807, Name = "Porsche 911 GT3 R (992) DTM", Liveries = [new(90, 12812), new(91, 12826)] },
+            Mercedes with { Id = 12800, Liveries = [new(4, 12811), new(130, 12821), new(36, 12833), new(22, 12834)] },
         ]),
         new("DTM25", 13136, 2,
         [
             Gt with { Id = 13141, Name = "Ferrari 296 GT3 DTM", Liveries = [new(10, 13143), new(14, 13144), new(69, 13145)] },
             Porsche with { Id = 13150, Name = "Porsche 911 GT3 R (992) DTM", Liveries = [new(90, 13152), new(91, 13153), new(92, 13158)] },
-            Gt with
-            {
-                Id = 13164,
-                Name = "Mercedes-AMG GT3 2020 DTM",
-                Liveries = [new(84, 13166), new(22, 13168), new(24, 13180), new(48, 13201)],
-                MaxRpm = 7600,
-            },
+            Mercedes,
         ]),
         new("DTM26", 13571, 2,
         [
