@@ -46,8 +46,10 @@ public sealed class ContentRepository(RaceRoomDbContext db)
         var layoutName = NameOrNull(session.LayoutName);
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO track_layouts (id, track_id, name) VALUES ({layoutId}, {trackId}, {layoutName})
-            ON CONFLICT (id) DO UPDATE SET name = excluded.name
-            WHERE excluded.name IS NOT NULL AND track_layouts.name IS DISTINCT FROM excluded.name
+            ON CONFLICT (id) DO UPDATE SET
+                name = coalesce(excluded.name, track_layouts.name), track_id = coalesce(track_layouts.track_id, excluded.track_id)
+            WHERE (excluded.name IS NOT NULL AND track_layouts.name IS DISTINCT FROM excluded.name)
+                OR (track_layouts.track_id IS NULL AND excluded.track_id IS NOT NULL)
             """, ct).ConfigureAwait(false);
         return layoutId;
     }
@@ -58,8 +60,11 @@ public sealed class ContentRepository(RaceRoomDbContext db)
     /// <remarks>Call it in a transaction, and once. A second call could break the order.</remarks>
     public async Task PutCarsAsync(IReadOnlyCollection<SessionEntry> entries, CancellationToken ct)
     {
-        var cars = entries.Where(entry => entry.SimCarId is not null).DistinctBy(entry => entry.SimCarId)
-            .Select(entry => (Id: Number(entry.SimCarId), ClassId: SimIdConverter.Parse(entry.SimCarClassId), ManufacturerId: SimIdConverter.Parse(entry.SimManufacturerId)))
+        var cars = entries.Where(entry => entry.SimCarId is not null).GroupBy(entry => Number(entry.SimCarId))
+            .Select(same => (
+                Id: same.Key,
+                ClassId: same.Select(entry => SimIdConverter.Parse(entry.SimCarClassId)).FirstOrDefault(id => id is not null),
+                ManufacturerId: same.Select(entry => SimIdConverter.Parse(entry.SimManufacturerId)).FirstOrDefault(id => id is not null)))
             .OrderBy(car => car.Id).ToList();
         if (entries.Count == 0)
         {
@@ -79,7 +84,9 @@ public sealed class ContentRepository(RaceRoomDbContext db)
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO cars (id, car_class_id, manufacturer_id)
             SELECT id, class_id, manufacturer_id FROM unnest({ids}, {classes}, {manufacturers}) AS car (id, class_id, manufacturer_id) ORDER BY id
-            ON CONFLICT DO NOTHING
+            ON CONFLICT (id) DO UPDATE SET
+                car_class_id = coalesce(cars.car_class_id, excluded.car_class_id), manufacturer_id = coalesce(cars.manufacturer_id, excluded.manufacturer_id)
+            WHERE (cars.car_class_id IS NULL AND excluded.car_class_id IS NOT NULL) OR (cars.manufacturer_id IS NULL AND excluded.manufacturer_id IS NOT NULL)
             """, ct).ConfigureAwait(false);
 
         var liveries = entries.Where(entry => entry.SimLiveryId is not null).DistinctBy(entry => entry.SimLiveryId).ToList();

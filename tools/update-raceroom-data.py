@@ -4,7 +4,7 @@
     python tools/update-raceroom-data.py
 
 Its developer publishes it at https://github.com/sector3studios/r3e-spectator-overlay, and it is free to use (Unlicense). The
-file is kept exactly as it is there. A list that misses a part, or something that ours has, is not written.
+file is kept exactly as it is there. A list that misses a part is an error, and one that misses something that ours has is not written.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ def main() -> int:
     old, new = json.loads(FILE.read_bytes()), json.loads(newest)
     gone = False
     for part in PARTS:
-        before, after = old[part], new.get(part, {})
+        before, after = old[part], new[part]
         added = [one for id, one in after.items() if id not in before]
         missing = [one for id, one in before.items() if id not in after]
         changed = sum(1 for id, one in after.items() if id in before and before[id] != one)
