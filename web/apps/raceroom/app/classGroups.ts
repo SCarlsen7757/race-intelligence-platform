@@ -6,7 +6,9 @@ export function classGroups(
   groups: readonly ClassGroup[],
 ): (id: string) => CarClassGroup | undefined {
   const byId = new Map(
-    groups.flatMap(({ name, ids }) => ids.map((id) => [id, { id: ids[0]!, name }] as const)),
+    groups.flatMap(({ name, ids }) =>
+      ids.map((id) => [id, { id: ids[0]!, name, size: ids.length }] as const),
+    ),
   );
 
   return (id) => byId.get(id);

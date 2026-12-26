@@ -141,7 +141,7 @@ describe('the list of the classes', () => {
       'DTM 2024',
       'Class 999999',
     ]);
-    const marks = () => items.map((item) => item.querySelectorAll('svg').length);
+    const marks = () => items.map((item) => item.querySelectorAll('.class-list__mark').length);
     expect(marks()).toEqual([2, 2, 2]);
     expect(container.querySelector('image')).toBeNull();
 
@@ -175,6 +175,13 @@ describe('the list of the classes', () => {
     act(() => asked.forEach((logo) => logo.onload()));
     expect(items.map((item) => item.querySelectorAll('image').length)).toEqual([2, 1]);
     expect(screen.getByRole('img', { name: 'GT3, DTM 2025' })).toBeDefined();
+    expect(items[0]!.querySelector('[title="DTM 2025"] image')).not.toBeNull();
+    // On the mark of a car, and in the list.
+    expect(screen.getAllByRole('img').map((image) => image.getAttribute('aria-label'))).toEqual([
+      'GTR 2',
+      'DTM 2025',
+      'GT3, DTM 2025',
+    ]);
   });
 
   it('is not there without classes', () => {

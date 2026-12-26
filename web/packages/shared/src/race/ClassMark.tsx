@@ -121,27 +121,43 @@ export function ClassList({ classes }: { classes: ReadonlyMap<string, number> })
 
   return (
     <ul className="class-list" aria-label="Classes">
-      {[...Map.groupBy(classes.keys(), (id) => classes.get(id)!)].map(([index, ids]) => (
-        <li key={index}>
-          <svg className="class-list__mark" viewBox={BOX} aria-hidden="true">
-            <ClassShape index={index} size={SHAPE} />
-          </svg>
-          {ids.map((id) => (
-            <ListedLogo key={id} id={id} index={index} />
-          ))}
-          {carClassGroup(ids[0]!)?.name ?? carClassName(ids[0]!) ?? `Class ${ids[0]!}`}
-        </li>
-      ))}
+      {[...Map.groupBy(classes.keys(), (id) => classes.get(id)!)].map(([index, ids]) => {
+        const name = carClassGroup(ids[0]!)?.name ?? carClassName(ids[0]!) ?? `Class ${ids[0]!}`;
+        return (
+          <li key={index}>
+            <svg className="class-list__mark" viewBox={BOX} aria-hidden="true">
+              <ClassShape index={index} size={SHAPE} />
+            </svg>
+            {ids.map((id) => (
+              <ListedLogo key={id} id={id} index={index} beside={name} />
+            ))}
+            {name}
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
-/** Empty until the logo is there, because the shape is beside it already. */
-function ListedLogo({ id, index }: { id: string; index: number }) {
+/**
+ * Empty until the logo is there, because the shape is beside it already. It says its own name when that is not the one
+ * beside it: some logos differ only in a small year.
+ */
+function ListedLogo({ id, index, beside }: { id: string; index: number; beside: string }) {
   const logo = useLogo(id);
+  const name = useSimBase().carClassName(id);
+  const says =
+    name === undefined || name === beside
+      ? { 'aria-hidden': true }
+      : { role: 'img', 'aria-label': name, title: name };
+
   return (
-    <svg className="class-list__mark" viewBox={BOX} aria-hidden="true">
-      {logo !== null && <RingedLogo src={logo} index={index} />}
-    </svg>
+    <span className="class-list__mark" {...says}>
+      {logo !== null && (
+        <svg viewBox={BOX} aria-hidden="true">
+          <RingedLogo src={logo} index={index} />
+        </svg>
+      )}
+    </span>
   );
 }

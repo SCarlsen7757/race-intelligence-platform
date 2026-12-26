@@ -36,13 +36,17 @@ export function classLabel(
 }
 
 /**
- * The place of each car in its class. The simulator knows it, but not that several classes count as one, so in a group
- * it is counted here. Then there is none behind a place that is missing, because nobody knows the class of that car.
+ * The place of each car in its class. The simulator knows it, but not that several classes count as one, so there it is
+ * counted here. Then there is none behind a car that is missing or has no class, because it could be in the same one.
  */
 export function placesInClass(
   rows: readonly TowerRow[],
   groupOf: GroupOf,
 ): ReadonlyMap<string, number> {
+  const mergedOf = ({ simCarClassId: id }: TowerRow) => {
+    const group = id == null ? undefined : groupOf(id);
+    return group !== undefined && group.size > 1 ? group : undefined;
+  };
   const places = new Map<string, number>();
   const counts = new Map<string, number>();
   const ordered = rows
@@ -50,22 +54,17 @@ export function placesInClass(
     .sort((a, b) => a.position! - b.position!);
   let complete = true;
   ordered.forEach((row, i) => {
-    complete &&= row.position! <= i + 1;
-    const id = row.simCarClassId;
-    const group = id == null ? undefined : groupOf(id);
-    if (group === undefined) {
-      return;
-    }
-
-    const place = (counts.get(group.id) ?? 0) + 1;
-    counts.set(group.id, place);
-    if (complete) {
+    complete &&= row.position! <= i + 1 && row.simCarClassId != null;
+    const group = mergedOf(row);
+    if (complete && group !== undefined) {
+      const place = (counts.get(group.id) ?? 0) + 1;
+      counts.set(group.id, place);
       places.set(row.driverKey, place);
     }
   });
-  rows.forEach(({ driverKey, simCarClassId: id, positionInClass }) => {
-    if (positionInClass != null && (id == null || groupOf(id) === undefined)) {
-      places.set(driverKey, positionInClass);
+  rows.forEach((row) => {
+    if (row.positionInClass != null && mergedOf(row) === undefined) {
+      places.set(row.driverKey, row.positionInClass);
     }
   });
 

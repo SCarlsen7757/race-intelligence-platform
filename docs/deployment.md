@@ -145,8 +145,8 @@ same time.
 
 ### Classes that count as one
 
-RaceRoom has a class of its own for each DTM season, though they are GT3 cars like those in GTR 3. The RaceRoom dashboard
-counts such classes as one: they have the same colour and shape, and places in one class. Each car keeps the logo of its
+RaceRoom has a class of its own for each DTM season, though since 2021 they are GT3 cars like those in GTR 3. The RaceRoom
+dashboard counts such classes as one: they have the same colour and shape, and places in one class. Each car keeps the logo of its
 own class. From the start that goes for all 15 classes with GT3 cars, and you need no file for it.
 
 To choose for yourself, put a `dashboard.json` in `settings/raceroom` on the server. This one has the GT3 cars of today

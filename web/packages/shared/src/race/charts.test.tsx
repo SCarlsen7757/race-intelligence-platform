@@ -229,7 +229,7 @@ describe('the timing', () => {
         : /\d+ in class/.exec(text)?.[0];
     };
     const together = testSim({
-      carClassGroup: (id) => (id === '9' ? undefined : { id: '20', name: 'GT' }),
+      carClassGroup: (id) => (id === '9' ? undefined : { id: '20', name: 'GT', size: 2 }),
     });
 
     // As the game says.

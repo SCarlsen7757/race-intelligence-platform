@@ -161,6 +161,7 @@
 
 .class-list li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-4);
 }
@@ -169,6 +170,10 @@
   flex: none;
   width: 1.25rem;
   height: 1.25rem;
+}
+
+.class-list__mark svg {
+  display: block;
 }
 
 @media (width < 47.5em) {

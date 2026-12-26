@@ -24,6 +24,8 @@ export interface CarClassGroup {
   /** That of one of its classes. It is the same whoever is in the session. */
   readonly id: string;
   readonly name: string;
+  /** How many classes are in it. With only one, it is that class with another name. */
+  readonly size: number;
 }
 
 /** What every page needs to know of the simulator, also the list of sessions, which has none of its charts. */

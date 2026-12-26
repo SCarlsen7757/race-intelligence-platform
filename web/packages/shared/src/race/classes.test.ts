@@ -5,7 +5,7 @@ import { carClasses, classLabel, placesInClass } from './classes';
 const NO_GROUPS = () => undefined;
 /** The classes 20 and 30 count as one. */
 const TOGETHER = (id: string) =>
-  id === '20' || id === '30' ? { id: '20', name: 'GT' } : undefined;
+  id === '20' || id === '30' ? { id: '20', name: 'GT', size: 2 } : undefined;
 
 const cars = (...ids: readonly (string | null)[]) =>
   ids.map((simCarClassId) => ({ simCarClassId }));
@@ -104,5 +104,20 @@ describe('the place in a class', () => {
       ['1', 1],
       ['4', 2],
     ]);
+  });
+
+  it('is not known in a group behind somebody without a class', () => {
+    const rows = [row(1, '20', 1), row(2, null), row(3, '30', 1), row(4, '9', 1)];
+
+    expect([...placesInClass(rows, TOGETHER)].sort()).toEqual([
+      ['1', 1],
+      ['4', 1],
+    ]);
+  });
+
+  it('is the one of the simulator in a group of one', () => {
+    const renamed = () => ({ id: '20', name: 'GT', size: 1 });
+
+    expect([...placesInClass([row(5, '20', 3)], renamed)]).toEqual([['5', 3]]);
   });
 });

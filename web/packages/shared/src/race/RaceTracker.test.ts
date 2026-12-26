@@ -254,7 +254,7 @@ describe('the time lost in a stop', () => {
     });
     expect(usualLoss(stops, 'slow', NO_GROUPS)?.seconds).toBe(27);
     expect(usualLoss([], 'fast', NO_GROUPS)).toBeNull();
-    const together = () => ({ id: 'fast', name: 'All' });
+    const together = () => ({ id: 'fast', name: 'All', size: 2 });
     expect(usualLoss([...stops, { classId: 'slow', seconds: 40 }], 'slow', together)?.stops).toBe(
       4,
     );
