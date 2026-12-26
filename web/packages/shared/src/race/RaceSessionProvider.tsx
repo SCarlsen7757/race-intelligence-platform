@@ -4,13 +4,13 @@ import type { SessionStateMessage, TowerRow } from '../live/contracts';
 import { useLapHistory, useLive } from '../live/useLive';
 import { useSim } from '../sim/sim';
 import { lapsToGo, lapsToLine, type RaceEnd } from './lapsToGo';
-import { carClasses, shortNames } from './names';
 import type { RaceState } from './RaceTracker';
 import { rejoin } from './rejoin';
 import { followRunningLap } from './runningLap';
 import { RaceSessionContext } from './session';
 import { standings } from './standings';
 import { usualLoss } from './stopLoss';
+import { useField } from './useField';
 
 interface RaceSessionProviderProps {
   rows: readonly TowerRow[];
@@ -76,23 +76,6 @@ export function RaceSessionProvider(props: RaceSessionProviderProps) {
       {children}
     </RaceSessionContext>
   );
-}
-
-/** Names and classes. Only who is in the session decides these, and not how they are doing. */
-function useField(rows: readonly TowerRow[]) {
-  const field = rows
-    .map((row) => `${row.driverKey}\t${row.displayName}\t${row.simCarClassId ?? ''}`)
-    .sort()
-    .join('\n');
-
-  return useMemo(() => {
-    const cars = field.split('\n').map((line) => {
-      const [driverKey = '', displayName = '', classId = ''] = line.split('\t');
-      return { driverKey, displayName, simCarClassId: classId === '' ? null : classId };
-    });
-
-    return { names: shortNames(cars), classes: carClasses(cars) };
-  }, [field]);
 }
 
 function useRunningLap(driverKey: string, telemetry: boolean, lengthMeters: number | undefined) {

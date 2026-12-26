@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ClassMark } from '@race-intelligence/shared/race/ClassMark.tsx';
+import { ClassList, ClassMark } from '@race-intelligence/shared/race/ClassMark.tsx';
 import { CarName } from '@race-intelligence/shared/sessions/CarName.tsx';
 import { SimBaseContext } from '@race-intelligence/shared/sim/sim.ts';
 import { Picture } from '@race-intelligence/shared/ui/Picture.tsx';
@@ -51,22 +51,28 @@ it('names a class, and not one that is unknown', () => {
   expect(carClassName('__proto__')).toBeUndefined();
 });
 
+/** The pictures that are asked for from now on. They come when the test says so. */
+function stubImages() {
+  const asked: { src: string; onload: () => void; onerror: () => void }[] = [];
+  vi.stubGlobal(
+    'Image',
+    class {
+      src = '';
+      onload = () => {};
+      onerror = () => {};
+      constructor() {
+        asked.push(this);
+      }
+    },
+  );
+  return asked;
+}
+
 describe('the mark of a class', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   function renderMarks(id: string) {
-    const asked: { src: string; onload: () => void; onerror: () => void }[] = [];
-    vi.stubGlobal(
-      'Image',
-      class {
-        src = '';
-        onload = () => {};
-        onerror = () => {};
-        constructor() {
-          asked.push(this);
-        }
-      },
-    );
+    const asked = stubImages();
     const { container } = render(
       <SimBaseContext value={RACEROOM_BASE}>
         <ClassMark index={0} id={id} />
@@ -106,6 +112,48 @@ describe('the mark of a class', () => {
     expect(logos()).toHaveLength(0);
     expect(shapes()).toHaveLength(2);
     expect(screen.getAllByRole('img', { name: 'GTR 1' })).toHaveLength(2);
+  });
+});
+
+describe('the list of the classes', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const list = (classes: ReadonlyMap<string, number>) =>
+    render(
+      <SimBaseContext value={RACEROOM_BASE}>
+        <ClassList classes={classes} />
+      </SimBaseContext>,
+    ).container;
+
+  it('has the shape, the logo and the name of each', () => {
+    const asked = stubImages();
+    const container = list(
+      new Map([
+        ['1717', 0],
+        ['12770', 1],
+        ['999999', 2],
+      ]),
+    );
+    const items = screen.getAllByRole('listitem');
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Silhouette Series',
+      'DTM 2024',
+      'Class 999999',
+    ]);
+    const marks = () => items.map((item) => item.querySelectorAll('svg').length);
+    expect(marks()).toEqual([2, 2, 2]);
+    expect(container.querySelector('image')).toBeNull();
+
+    // Only one of the logos comes, and the others leave their place empty.
+    act(() => asked[0]!.onload());
+    act(() => asked[1]!.onerror());
+    expect(items.map((item) => item.querySelectorAll('image').length)).toEqual([1, 0, 0]);
+    expect(marks()).toEqual([2, 2, 2]);
+  });
+
+  it('is not there without classes', () => {
+    expect(list(new Map()).textContent).toBe('');
+    expect(screen.queryByRole('list')).toBeNull();
   });
 });
 
