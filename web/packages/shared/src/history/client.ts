@@ -44,8 +44,8 @@ export class ReadApiError extends Error {
   }
 }
 
-/** So long nothing takes, and without an end nobody would ever be offered to try again. */
-const NO_ANSWER_MS = 60_000;
+/** So long no answer takes, all of it. Without an end nobody would ever be offered to try again. */
+const TOO_LONG_MS = 60_000;
 
 /**
  * One GET against the read API.
@@ -60,9 +60,9 @@ export async function getJson<T>(
   signal?: AbortSignal,
   priority: RequestPriority = 'auto',
 ): Promise<T> {
-  const noAnswer = AbortSignal.timeout(NO_ANSWER_MS);
+  const tooLong = AbortSignal.timeout(TOO_LONG_MS);
   const response = await fetch(readUrl(path), {
-    signal: signal === undefined ? noAnswer : AbortSignal.any([signal, noAnswer]),
+    signal: signal === undefined ? tooLong : AbortSignal.any([signal, tooLong]),
     priority,
     headers: { accept: 'application/json' },
   });

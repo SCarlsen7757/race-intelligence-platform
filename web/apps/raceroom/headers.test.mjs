@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { contentPolicy, secure } from './headers.mjs';
 
 describe('headers', () => {
@@ -12,6 +12,18 @@ describe('headers', () => {
     expect(answer.headers.get('etag')).toBe('"1"');
     expect(answer.headers.get('x-frame-options')).toBe('DENY');
     expect(answer.headers.get('x-content-type-options')).toBe('nosniff');
+  });
+
+  it('are on the answer when there is no page either', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const answer = await secure(null, () => {
+      throw new Error('broken');
+    });
+    log.mockRestore();
+
+    expect(answer.status).toBe(500);
+    expect(await answer.text()).not.toContain('broken');
+    expect(answer.headers.get('x-frame-options')).toBe('DENY');
   });
 
   it('allow the hub as a socket too, encrypted when the page is', () => {

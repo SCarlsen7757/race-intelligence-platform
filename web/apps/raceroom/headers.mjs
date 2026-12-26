@@ -6,9 +6,18 @@ const ALWAYS = {
   'permissions-policy': 'camera=(), geolocation=(), microphone=(), payment=(), usb=()',
 };
 
+async function answer(next) {
+  try {
+    return await next();
+  } catch (error) {
+    console.error(error);
+    return new Response('The page could not be made.', { status: 500 });
+  }
+}
+
 /** Puts them on whatever comes back, also from the files on disk. */
 export async function secure(_request, next) {
-  const response = await next();
+  const response = await answer(next);
   const headers = new Headers(response.headers);
   Object.entries(ALWAYS).forEach(([name, value]) => headers.set(name, value));
 

@@ -339,16 +339,17 @@ A chart or number that changes with every frame reads the store and draws itself
 
 ### The route loads the page
 A file in `app/routes` names the path, checks what is in the address and loads the data. The page is a
-component elsewhere. When loading fails, the page says so, with a way back and a way to try again.
+component elsewhere. When loading fails, the page says so, with a way back and a way to try again (`PageProblem`).
 
 Each page is a file of its own, which the browser asks for when somebody goes there. The build only does that when
 `component` is written out in `app/routes`. What the route itself imports is loaded with the first page, so it is
-little.
+little. What is not a page, such as the guide beside one, is not loaded with `lazy`: when that file does not come, the
+whole screen is gone. It is asked for with `import()`, and the screen says so when it fails (`useGuidePanel.tsx`).
 - **Example:** `web/apps/raceroom/app/routes/sessions.$sessionId.tsx`, and `stored/SessionRoute.tsx` in the shared code
 - **Checked by:** Look at the sizes that `npm run build` prints. `index` is React, the router and the live connection
 
 ### A request has an end
-`getJson` gives up after a minute, and the page then offers to try again. It takes the `signal` of whoever asked, so
+`getJson` gives up when the whole answer is not there after a minute, and the page then offers to try again. It takes the `signal` of whoever asked, so
 leaving a page ends what it was loading. What nobody waits for yet has a low `priority`.
 - **Example:** `web/packages/shared/src/compare/LapLoader.ts`
 

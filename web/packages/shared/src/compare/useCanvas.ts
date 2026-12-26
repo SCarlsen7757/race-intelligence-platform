@@ -21,7 +21,8 @@ const watcher = (): IntersectionObserver =>
         }
       }
     },
-    { rootMargin: '200px' },
+    // The page scrolls on a phone, and what is in it elsewhere.
+    { rootMargin: '200px', scrollMargin: '200px' },
   ));
 
 function paint(element: HTMLCanvasElement, draw: Draw): void {

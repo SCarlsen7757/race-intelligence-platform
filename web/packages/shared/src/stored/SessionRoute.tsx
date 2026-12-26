@@ -1,11 +1,10 @@
-import { redirect, useRouter } from '@tanstack/react-router';
+import { redirect } from '@tanstack/react-router';
 import { parseCompareSearch } from '../compare/comparison';
 import { loadDriver, recorderOf } from '../compare/storedSession';
 import { fetchSession } from '../history/client';
 import { driversOf } from '../history/drivers';
 import { parseTabSearch } from '../layout/useLayout';
-import { Page, takeFocusNext } from '../ui/Page';
-import { TryAgain } from '../ui/TryAgain';
+import { PageProblem } from '../ui/PageProblem';
 import { defaultDriver } from './lastDriver';
 import type { SessionSearch } from './SessionView';
 
@@ -16,22 +15,7 @@ const parseSearch = (search: Record<string, unknown>): SessionSearch => ({
 });
 
 /** Also for a mistake while the page is drawn. For a session that does not exist the router has a page. */
-function SessionProblem() {
-  const router = useRouter();
-
-  return (
-    <Page title="The session could not be shown">
-      <div className="compare__state">
-        <TryAgain
-          retry={() => {
-            takeFocusNext();
-            void router.invalidate();
-          }}
-        />
-      </div>
-    </Page>
-  );
-}
+const SessionProblem = () => <PageProblem title="The session could not be shown" />;
 
 /**
  * The session and the driver that the address is about. When it leaves open who that is, it goes on to

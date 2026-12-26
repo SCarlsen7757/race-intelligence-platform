@@ -10,7 +10,7 @@ export function testSim(overrides: Partial<SimDefinition> = {}): SimDefinition {
     name: 'Test Sim',
     sessionTypeNames: ['Practice', 'Race'],
     raceSessionType: 1,
-    GuidePanel,
+    loadGuidePanel: () => Promise.resolve(GuidePanel),
     laps: {
       channels: [],
       read: () => ({ time: [], fraction: [], lines: {}, steps: {} }),

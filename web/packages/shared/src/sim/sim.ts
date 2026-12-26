@@ -14,8 +14,8 @@ export interface SimBase {
   sessionTypeNames: readonly string[];
   /** The raw session type that is a race. */
   raceSessionType: number;
-  /** `GuidePanel` with the whole {@link SimDefinition}, which is only loaded when somebody opens it. */
-  GuidePanel: ComponentType<GuidePanelProps>;
+  /** `GuidePanel` with the whole {@link SimDefinition}. When it cannot be loaded, the next call tries again. */
+  loadGuidePanel: () => Promise<ComponentType<GuidePanelProps>>;
 }
 
 /**

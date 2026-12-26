@@ -1,10 +1,12 @@
 import { Page } from '@race-intelligence/shared/ui/Page.tsx';
+import { PageProblem } from '@race-intelligence/shared/ui/PageProblem.tsx';
 import { createRouter } from '@tanstack/react-router';
 import { getGlobalStartContext } from '@tanstack/react-start';
 import { routeTree } from './routeTree.gen';
 
 /** Router options the tests share with the real router. */
 export const ROUTER_DEFAULTS = {
+  defaultErrorComponent: () => <PageProblem title="The page could not be shown" />,
   defaultNotFoundComponent: () => <Page title="Page not found">{null}</Page>,
 };
 
