@@ -16,7 +16,7 @@ internal record SimulationOptions : IValidatableObject
     /// <summary>The classes that take part, and how many cars of each.</summary>
     public string Cars { get; init; } = RaceRoom.Field.Usual;
 
-    /// <summary>Which car sends its telemetry: a class, a certain car of it such as <c>LMP2:3</c>, or a type of car.</summary>
+    /// <summary>Which car sends its telemetry: a class, a certain car of it such as <c>GTR3:3</c>, or a type of car.</summary>
     public string? Drive { get; init; }
 
     /// <summary>The same number gives the same race again.</summary>

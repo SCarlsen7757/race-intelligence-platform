@@ -65,7 +65,7 @@ public sealed class SimulatedRaceSourceTests
     {
         var (first, second) = (
             await ReadAsync(new SimulationOptions { Seed = 5, Minutes = 1, Start = Start, Clock = 10 }),
-            await ReadAsync(new SimulationOptions { Seed = 5, Minutes = 1, Start = Start, Clock = 500, Drive = "LMP2:3" }));
+            await ReadAsync(new SimulationOptions { Seed = 5, Minutes = 1, Start = Start, Clock = 500, Drive = "DPi:3" }));
         var (one, two) = (Of<StandingsUpdated>(first), Of<StandingsUpdated>(second));
 
         // They don't look at the same moments, and each sees the others a little late.
@@ -97,7 +97,7 @@ public sealed class SimulatedRaceSourceTests
     {
         var there = Enumerable.Range(1, 9).Select(server =>
         {
-            var options = new SimulationOptions { Seed = 5, Server = server, Cars = "LMGT3=60" };
+            var options = new SimulationOptions { Seed = 5, Server = server, Cars = "GTR3=60" };
             return new DriverView(options, new Race(RacePlan.For(options, RaceRoomSession.Race, 60)), slot: 0, Guid.NewGuid(), Start).Standings().Drivers;
         }).ToList();
 
@@ -119,11 +119,11 @@ public sealed class SimulatedRaceSourceTests
     }
 
     [Theory]
-    [InlineData("Hypercar=2,LMGT3=4", null, "LMGT3", 2)]
-    [InlineData("Hypercar=2,LMGT3=4", "lmgt3", "LMGT3", 1)]
-    [InlineData("LMGT3=4,Hypercar=2", "LMGT3:4", "LMGT3", 4)]
-    [InlineData("LMGT3=4", "Porsche 911 GT3 R", "LMGT3", 2)]
-    [InlineData("LMGT3=5", "Ferrari 296:2", "LMGT3", 4)]
+    [InlineData("Hypercar=2,GTR3=4", null, "GTR3", 2)]
+    [InlineData("Hypercar=2,GTR3=4", "gtr3", "GTR3", 1)]
+    [InlineData("GTR3=4,Hypercar=2", "GTR3:4", "GTR3", 4)]
+    [InlineData("GTR3=4", "Porsche 911 GT3 R (992)", "GTR3", 2)]
+    [InlineData("GTR3=5", "Ferrari 296 GT3:2", "GTR3", 4)]
     public async Task The_driver_gets_the_car_that_was_asked_for(string cars, string? drive, string carClass, int number)
     {
         var options = SimulationOptions.From(["--cars", cars, "--seed", "1", "--minutes", "1", .. drive is null ? [] : (string[])["--drive", drive]]);
@@ -132,22 +132,53 @@ public sealed class SimulatedRaceSourceTests
         var car = options.Field[options.Driver];
         (car.Class.Name, car.Number).ShouldBe((carClass, number));
         var session = Of<SessionStarted>(events).Single().Session;
-        (session.CarName, session.CarClassName, session.SimCarClassId).ShouldBe((car.Model.Name, carClass, car.Class.Id));
+        (session.CarName, session.CarClassName).ShouldBe((car.Model.Name, carClass));
         var standings = Of<StandingsUpdated>(events)[0].Standings;
         standings.Drivers.Count.ShouldBe(options.Field.Count);
-        standings.Drivers.Single(driver => driver.SimDriverId == session.SimDriverId).SimCarId.ShouldBe(car.Model.Id);
+        standings.Drivers.Single(driver => driver.SimDriverId == session.SimDriverId).SimCarId.ShouldBe(session.SimCarId);
+    }
+
+    [Fact]
+    public async Task Cars_have_the_ids_of_the_game_and_the_number_that_is_painted_on_them()
+    {
+        var events = await ReadAsync(SimulationOptions.From(["--cars", "DPi=10,GTR3=4", "--drive", "Ferrari 296 GT3:2", "--seed", "1", "--minutes", "1"]));
+
+        var session = Of<SessionStarted>(events).Single().Session;
+        (session.SimCarId, session.SimCarClassId).ShouldBe(("12405", "1703"));
+        var vehicle = RaceRoomDetails.FromJson<RaceRoomSessionDetails>(session.Details)!.Vehicle!;
+        (vehicle.CarNumber, vehicle.LiveryId, vehicle.ModelId, vehicle.ClassId).ShouldBe((62, 12473, 12405, 1703));
+        var drivers = Of<StandingsUpdated>(events)[0].Standings.Drivers;
+        drivers.Single(driver => driver.SimDriverId == session.SimDriverId).CarNumber.ShouldBe(62);
+        // The game drives every tenth car, and the connector makes its id of the name and the livery.
+        var computer = drivers.Single(driver => driver.IsComputer);
+        (computer.CarNumber, computer.SimCarId, computer.SimCarClassId).ShouldBe((12, "11342", "12003"));
+        computer.SimDriverId.ShouldEndWith(":11951");
+    }
+
+    [Theory]
+    [InlineData("Hypercar=15")]
+    [InlineData("DPi=24")]
+    [InlineData("GTR3=21")]
+    [InlineData(Field.Usual)]
+    public void No_two_cars_look_the_same_as_long_as_there_are_other_liveries(string cars)
+    {
+        var field = Races.FieldOf(cars);
+
+        field.Select(car => car.Livery.Id).ShouldBeUnique();
+        field.Select(car => car.Livery.Number).ShouldBeUnique();
+        field.ShouldAllBe(car => car.Model.Liveries.Contains(car.Livery));
     }
 
     [Theory]
     [InlineData("GT4=3", null, "no class 'GT4'")]
-    [InlineData("LMP2=61", null, "1 to 60")]
-    [InlineData("LMP2=0", null, "1 to 60")]
-    [InlineData("LMP2", null, "This is not right: 'LMP2'")]
-    [InlineData("LMP2=3,LMP2=4", null, "each class once")]
-    [InlineData("LMP2=3", "LMP2:4", "LMP2:1 to LMP2:3 (Oreca 07)")]
-    [InlineData("LMP2=3", "LMP2:0", "no 'LMP2:0'")]
-    [InlineData("LMP2=3", "Ferrari 499P", "no 'Ferrari 499P'")]
-    [InlineData("LMP2=12", "LMP2:10", "the game drives 'LMP2:10'")]
+    [InlineData("DPi=61", null, "1 to 60")]
+    [InlineData("DPi=0", null, "1 to 60")]
+    [InlineData("DPi", null, "This is not right: 'DPi'")]
+    [InlineData("DPi=3,DPi=4", null, "each class once")]
+    [InlineData("DPi=3", "DPi:4", "DPi:1 to DPi:3 (Mazda RT24 P DPi)")]
+    [InlineData("DPi=3", "DPi:0", "no 'DPi:0'")]
+    [InlineData("DPi=3", "Porsche 963", "no 'Porsche 963'")]
+    [InlineData("DPi=12", "DPi:10", "the game drives 'DPi:10'")]
     public void A_field_or_a_car_that_cannot_be_says_what_is_wrong(string cars, string? drive, string message)
     {
         string[] args = ["--cars", cars, .. drive is null ? [] : (string[])["--drive", drive]];
@@ -158,10 +189,10 @@ public sealed class SimulatedRaceSourceTests
     [Fact]
     public async Task A_driver_who_is_missing_for_the_others_still_sees_itself()
     {
-        var events = await ReadAsync(Demo with { Minutes = 2, Drive = "LMP2" });
+        var events = await ReadAsync(Demo with { Minutes = 2, Drive = "DPi" });
         var me = Of<SessionStarted>(events).Single().Session.SimDriverId;
         var own = Of<StandingsUpdated>(events);
-        var other = Of<StandingsUpdated>(await ReadAsync(Demo with { Minutes = 2, Drive = "LMP2:2" }));
+        var other = Of<StandingsUpdated>(await ReadAsync(Demo with { Minutes = 2, Drive = "DPi:2" }));
 
         own.ShouldAllBe(updated => updated.Standings.Drivers.Count == 30);
         own.ShouldAllBe(updated => updated.Standings.Drivers.Any(driver => driver.SimDriverId == me));
@@ -183,7 +214,7 @@ public sealed class SimulatedRaceSourceTests
     [Fact]
     public async Task A_weekend_is_reported_as_three_sessions_and_can_be_joined_in_the_second()
     {
-        var weekend = new SimulationOptions { Seed = 5, Minutes = 4, Session = SessionChoice.Weekend, Cars = "LMP2=4" };
+        var weekend = new SimulationOptions { Seed = 5, Minutes = 4, Session = SessionChoice.Weekend, Cars = "DPi=4" };
         var all = Of<SessionStarted>(await ReadAsync(weekend)).Select(started => started.Session).ToList();
         all.Select(session => (int)session.SessionType).ShouldBe([0, 1, 2]);
 
@@ -199,12 +230,12 @@ public sealed class SimulatedRaceSourceTests
     [Fact]
     public async Task Somebody_who_joins_late_reports_the_same_as_somebody_who_was_there()
     {
-        var weekend = new SimulationOptions { Seed = 5, Minutes = 4, Session = SessionChoice.Weekend, Cars = "LMGT3=4" };
+        var weekend = new SimulationOptions { Seed = 5, Minutes = 4, Session = SessionChoice.Weekend, Cars = "GTR3=4" };
         var all = await ReadAsync(weekend);
         // In the middle of the qualifying.
         var late = Of<SessionStarted>(all)[1].Session.StartedAtUtc - Start + TimeSpan.FromSeconds(100);
         var joined = await ReadAsync(weekend with { Start = Start - late });
-        var other = await ReadAsync(weekend with { Start = Start - late, Drive = "LMGT3:3" });
+        var other = await ReadAsync(weekend with { Start = Start - late, Drive = "GTR3:3" });
 
         // The time of a place in the weekend, and what was reported about the car then.
         static List<(DateTimeOffset At, RaceRoomTelemetrySample Sample)> Samples(List<TelemetryEvent<RaceRoomReading>> events, TimeSpan shift) =>
@@ -276,14 +307,14 @@ public sealed class SimulatedRaceSourceTests
     [Fact]
     public async Task Without_an_end_everybody_drives_the_weekend_that_the_clock_says()
     {
-        var endless = new SimulationOptions { Seed = 1, Minutes = 2, Session = SessionChoice.Endless, Cars = "LMP2=3" };
+        var endless = new SimulationOptions { Seed = 1, Minutes = 2, Session = SessionChoice.Endless, Cars = "DPi=3" };
         var (number, began, _) = endless.Now(Start);
         var (next, nextBegan, _) = endless.Now(began.AddMinutes(20));
         next.ShouldBeGreaterThan(number);
 
         // One of them is there from the beginning, and the other one comes in the middle of a race.
         var there = await SessionsAsync(endless, began, 5);
-        var late = await SessionsAsync(endless with { Drive = "LMP2:3" }, there[2].StartedAtUtc.AddSeconds(30), 3);
+        var late = await SessionsAsync(endless with { Drive = "DPi:3" }, there[2].StartedAtUtc.AddSeconds(30), 3);
 
         there[0].StartedAtUtc.ShouldBe(began);
         there.Select(session => (int)session.SessionType).ShouldBe([0, 1, 2, 0, 1]);
@@ -296,7 +327,7 @@ public sealed class SimulatedRaceSourceTests
     [Fact]
     public async Task Somebody_who_comes_after_a_weekend_waits_for_the_next_one()
     {
-        var endless = new SimulationOptions { Seed = 1, Minutes = 2, Session = SessionChoice.Endless, Cars = "LMP2=3" };
+        var endless = new SimulationOptions { Seed = 1, Minutes = 2, Session = SessionChoice.Endless, Cars = "DPi=3" };
         var (number, _, _) = endless.Now(Start);
         var next = Start;
         while (endless.Now(next).Number == number)
@@ -314,7 +345,7 @@ public sealed class SimulatedRaceSourceTests
     public async Task Somebody_who_slept_leaves_the_weekend_that_is_over(int secondsInto)
     {
         var ct = TestContext.Current.CancellationToken;
-        var endless = new SimulationOptions { Seed = 1, Minutes = 2, Session = SessionChoice.Endless, Cars = "LMP2=3" };
+        var endless = new SimulationOptions { Seed = 1, Minutes = 2, Session = SessionChoice.Endless, Cars = "DPi=3" };
         var (_, began, next) = endless.Now(Start);
         var clock = new FakeTimeProvider(began);
         await using var source = new SimulatedRaceSource(endless, TimeSpan.FromMilliseconds(100), clock);
@@ -336,7 +367,7 @@ public sealed class SimulatedRaceSourceTests
         Of<SessionEnded>(events).Count.ShouldBe(1);
         // Without the rest of the weekend, which would be some twenty thousand.
         Of<TelemetrySampleReceived<RaceRoomReading>>(events).Count.ShouldBeLessThan(500);
-        var expected = await SessionsAsync(endless with { Drive = "LMP2:3" }, next.AddSeconds(secondsInto), 1);
+        var expected = await SessionsAsync(endless with { Drive = "DPi:3" }, next.AddSeconds(secondsInto), 1);
         Of<SessionStarted>(events)[1].Session.TrackName.ShouldBe(expected[0].TrackName);
         Of<SessionStarted>(events)[1].Session.StartedAtUtc.ShouldBe(expected[0].StartedAtUtc);
     }

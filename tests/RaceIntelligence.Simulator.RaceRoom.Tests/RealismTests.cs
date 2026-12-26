@@ -52,8 +52,8 @@ public sealed class RealismTests
     /// <summary>Whatever the driver does, the car obeys its tyres and its engine.</summary>
     [Theory]
     [InlineData("Hypercar=2")]
-    [InlineData("LMP2=2")]
-    [InlineData("LMGT3=2")]
+    [InlineData("DPi=2")]
+    [InlineData("GTR3=2")]
     public void No_car_brakes_turns_or_pulls_harder_than_it_can(string cars)
     {
         Field.TryParse(cars, out var field, out _).ShouldBeTrue();
@@ -79,7 +79,7 @@ public sealed class RealismTests
     /// <summary>Eight laps on the track in a row, as RaceRoom would have sampled them.</summary>
     private static List<RaceRoomTelemetrySample> Drive(int seed, int slot)
     {
-        var options = new SimulationOptions { Seed = seed, Minutes = 18, Cars = "LMGT3=20" };
+        var options = new SimulationOptions { Seed = seed, Minutes = 22, Cars = "GTR3=20", Track = "Brands Hatch" };
         var race = new Race(RacePlan.For(options, RaceRoomSession.Race, options.Minutes * 60));
         var view = new DriverView(options, race, slot, Guid.Empty, DateTimeOffset.UnixEpoch);
         var car = race.Cars[slot];

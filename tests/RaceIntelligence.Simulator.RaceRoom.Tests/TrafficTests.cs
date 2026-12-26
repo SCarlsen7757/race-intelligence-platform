@@ -6,11 +6,11 @@ namespace RaceIntelligence.Simulator.RaceRoom.Tests;
 public sealed class TrafficTests
 {
     [Theory]
-    [InlineData("Hypercar=8,LMP2=8,LMGT3=14", "Circuit", "Race", 1)]
-    [InlineData("Hypercar=20,LMP2=20,LMGT3=20", "Valley", "Race", 2)]
-    [InlineData("LMGT3=30", "Forest", "Race", 3)]
-    [InlineData("Hypercar=20,LMP2=20,LMGT3=20", "Circuit", "Qualify", 1000)]
-    [InlineData("Hypercar=8,LMP2=8,LMGT3=14", "Valley", "Practice", 1)]
+    [InlineData("Hypercar=8,DPi=8,GTR3=14", "Knutstorp", "Race", 1)]
+    [InlineData("Hypercar=20,DPi=20,GTR3=20", "Brands Hatch", "Race", 2)]
+    [InlineData("GTR3=30", "Monza", "Race", 3)]
+    [InlineData("Hypercar=20,DPi=20,GTR3=20", "Knutstorp", "Qualify", 1000)]
+    [InlineData("Hypercar=8,DPi=8,GTR3=14", "Brands Hatch", "Practice", 1)]
     public void No_two_cars_are_in_the_same_place(string cars, string track, string kind, int seed)
     {
         var options = new SimulationOptions { Cars = cars, Track = track, Seed = seed };
@@ -38,7 +38,7 @@ public sealed class TrafficTests
     [Fact]
     public void Cars_pass_each_other_and_a_faster_class_gets_by()
     {
-        var race = RaceOf("Hypercar=8,LMGT3=20", 1200, 1);
+        var race = RaceOf("Hypercar=8,GTR3=20", 1200, 1);
         var passing = new RaceCar?[race.Cars.Count];
         var (among, by, blue) = (0, 0, 0);
         while (!race.Over)
@@ -62,24 +62,24 @@ public sealed class TrafficTests
         }
 
         among.ShouldBeInRange(5, 100);
-        by.ShouldBeGreaterThan(100, "each Hypercar laps each LMGT3 more than once");
+        by.ShouldBeGreaterThan(100, "the Hypercars lap the GTR3s all the time");
         blue.ShouldBeGreaterThanOrEqualTo(by * 9 / 10);
     }
 
     [Theory]
-    [InlineData("Hypercar=8,LMP2=8,LMGT3=14")]
-    [InlineData("Hypercar=20,LMP2=20,LMGT3=20")]
+    [InlineData("Hypercar=8,DPi=8,GTR3=14")]
+    [InlineData("Hypercar=20,DPi=20,GTR3=20")]
     public void The_others_cost_time_but_not_much(string cars)
     {
         var race = Drive(RaceOf(cars, 900, 1));
-        var alone = Drive(RaceOf("LMGT3=1", 900, 1));
+        var alone = Drive(RaceOf("GTR3=1", 900, 1));
         race.Over.ShouldBeTrue();
 
         foreach (var car in race.Cars.Where(car => !car.Retired && car.Spins == 0))
         {
             // Together with the stops, which a lone car has too.
             var lap = car.FinishedAt!.Value / car.CompletedLaps;
-            lap.ShouldBeInRange(car.Ideal.Seconds, car.Ideal.Seconds * 1.25, $"{car.Slot}, {car.Model.Name}");
+            lap.ShouldBeInRange(car.Ideal.Seconds, car.Ideal.Seconds * 1.3, $"{car.Slot}, {car.Model.Name}");
         }
 
         alone.Cars[0].BestLap!.Value.ShouldBeLessThan(

@@ -33,10 +33,10 @@ public sealed class WeekendTests
     }
 
     [Theory]
-    [InlineData("Circuit", "Practice")]
-    [InlineData("Valley", "Qualify")]
-    [InlineData("Forest", "Practice")]
-    [InlineData("Forest", "Qualify")]
+    [InlineData("Knutstorp", "Practice")]
+    [InlineData("Brands Hatch", "Qualify")]
+    [InlineData("Monza", "Practice")]
+    [InlineData("Monza", "Qualify")]
     public void Without_a_race_the_fastest_lap_decides(string track, string session)
     {
         var weekend = new Weekend(new SimulationOptions { Minutes = 10, Seed = 1, Session = Enum.Parse<SessionChoice>(session), Track = track });
@@ -65,13 +65,24 @@ public sealed class WeekendTests
         race.Cars.ShouldAllBe(car => car.Fuel > 0);
     }
 
+    [Theory]
+    [InlineData("Knutstorp", "Knutstorp Ring", "GP", 2070)]
+    [InlineData("Brands Hatch", "Brands Hatch Grand Prix", "Grand Prix", 3910)]
+    [InlineData("Monza", "Autodromo di Monza", "Grand Prix", 5790)]
+    public void A_track_has_the_name_and_about_the_length_of_the_real_one(string name, string track, string layout, double length)
+    {
+        var circuit = Circuit.All.Single(one => one.Name == name);
+
+        (circuit.TrackName, circuit.LayoutName).ShouldBe((track, layout));
+        circuit.Length.ShouldBe(length, tolerance: length * 0.02);
+    }
+
     [Fact]
     public void Every_track_can_be_driven_and_the_classes_keep_their_order()
     {
         Circuit.All.Select(circuit => circuit.Length).ShouldBeInOrder();
         foreach (var circuit in Circuit.All)
         {
-            circuit.TrackName.ShouldStartWith("Simulated ");
             var laps = CarClass.All.Select(one => one.Models.Select(model => circuit.IdealLapOf(model).Seconds).ToList()).ToList();
             foreach (var (faster, slower) in laps.Zip(laps.Skip(1)))
             {
@@ -116,5 +127,5 @@ public sealed class WeekendTests
 
     [Fact]
     public void A_track_that_is_not_there_says_which_there_are() =>
-        Should.Throw<ValidationException>(() => SimulationOptions.From(["--track", "Spa"])).Message.ShouldContain("Circuit, Valley, Forest");
+        Should.Throw<ValidationException>(() => SimulationOptions.From(["--track", "Spa"])).Message.ShouldContain("Knutstorp, Brands Hatch, Monza");
 }

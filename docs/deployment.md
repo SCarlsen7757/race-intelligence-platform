@@ -203,7 +203,7 @@ old ones afterwards, so do this when nobody drives.
 ## A demo server
 
 A second server with simulated races, for showing the project to others or trying a new version. It has
-three stored weekends on three made-up tracks, and a weekend that is always running with two drivers in it.
+three stored weekends, at Knutstorp, Brands Hatch and Monza, and a weekend that is always running with two drivers in it.
 
 ```bash
 sh deploy/demo.sh
@@ -224,6 +224,8 @@ and the length of the races are in `.env.demo`.
 | Stop it | `sh deploy/demo.sh stop` |
 | Follow the simulated drivers | `sh deploy/demo.sh logs --follow raceroom-demo-driver-1 raceroom-demo-driver-2` |
 | Remove it with everything in it | `sh deploy/demo.sh down --volumes` |
+
+When a new version doesn't know a car or class in your `.env.demo`, take that line from `.env.demo.example` again.
 
 The history is made once. To make it again, for example after a change to the tables or the simulator, remove
 everything and start again.

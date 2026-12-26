@@ -82,8 +82,8 @@ public sealed class RaceTests
     public void Every_channel_is_reported_by_some_car_and_always_a_number()
     {
         var one = ChannelsOf("Hypercar=1");
-        var two = ChannelsOf("LMP2=1");
-        var three = ChannelsOf("LMGT3=1");
+        var two = ChannelsOf("DPi=1");
+        var three = ChannelsOf("GTR3=1");
 
         one.ShouldContain("BatteryStateOfChargePercent");
         one.ShouldNotContain("AbsActive");
@@ -234,7 +234,7 @@ public sealed class RaceTests
     [Fact]
     public void A_race_ends_when_nobody_is_left_in_it()
     {
-        var race = Drive(new Race(RacePlan.Demo(300, FieldOf("LMGT3=1")) with { Incidents = [new Incident(0, IncidentKind.Retirement, 60, 14)] }));
+        var race = Drive(new Race(RacePlan.Demo(300, FieldOf("GTR3=1")) with { Incidents = [new Incident(0, IncidentKind.Retirement, 60, 14)] }));
 
         race.Over.ShouldBeTrue();
         race.Time.ShouldBeLessThan(80);
@@ -308,7 +308,7 @@ public sealed class RaceTests
     [Fact]
     public void Drivers_differ_in_pace_spread_and_mistakes()
     {
-        var race = new Race(RacePlan.Random(1800, FieldOf("LMGT3=30"), 1));
+        var race = new Race(RacePlan.Random(1800, FieldOf("GTR3=30"), 1));
         var laps = LapsOf(race);
 
         var clean = laps.Where(one => one.Count > 0).Select(one => one.Where(lap => lap.Counts && !lap.WithStop).Select(lap => lap.Seconds).Order().ToList())
