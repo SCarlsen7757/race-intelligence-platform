@@ -34,7 +34,8 @@ const PAGE = [
   // Where a line or a bar is drawn is in the attribute of the element.
   "style-src-attr 'unsafe-inline'",
   "font-src 'self'",
-  "img-src 'self'",
+  // RaceRoom's own pictures of cars and tracks. The first sends the browser on to the second.
+  "img-src 'self' https://game.raceroom.com https://game.raceroomracing.com",
   // The hub's socket too.
   "connect-src 'self'",
   "form-action 'self'",
@@ -43,7 +44,8 @@ const PAGE = [
 ];
 
 /**
- * What a page may load and whom it may talk to, which is only its own address.
+ * What a page may load and whom it may talk to, which is only its own address. The pictures are the exception, and
+ * their site is not told which page they are on, because of the referrer policy above.
  *
  * @param {string} nonce A new one for each page. It is on every script that the server writes into it.
  */

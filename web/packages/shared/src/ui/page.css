@@ -26,6 +26,47 @@
   color: var(--muted);
 }
 
+/*
+ * Pictures use the space above and below the line as well, so the header is no higher with them. A layout is
+ * drawn somewhere in a square, and a car in the lower part of its picture.
+ */
+.page__layout-picture,
+.page__car-picture {
+  display: block;
+  height: calc(var(--control) + 2 * var(--space-6));
+  aspect-ratio: 1;
+  margin-block: calc(-1 * var(--space-6));
+  object-fit: contain;
+}
+
+/* Takes what is left on the line, and the picture is only there when that is enough. It never makes another line. */
+.page__car {
+  container-type: inline-size;
+  flex: 1 1 0;
+  min-width: 0;
+  margin-left: calc(-1 * var(--space-16));
+}
+
+.page__car-picture {
+  aspect-ratio: 2;
+  margin-left: var(--space-16);
+}
+
+@container (width < 8rem) {
+  .page__car-picture {
+    display: none;
+  }
+}
+
+/* The logo of who made a car, before its name. */
+.maker-logo {
+  width: 1.2em;
+  height: 1.2em;
+  margin-right: var(--space-4);
+  object-fit: contain;
+  vertical-align: -0.25em;
+}
+
 .page__end {
   display: flex;
   flex-wrap: wrap;
@@ -115,12 +156,27 @@
   }
 
   .page__title,
+  .page__layout-picture,
   .page__details {
     order: 1;
   }
 
   .page__title {
     width: 100%;
+  }
+
+  /* On the line of the track's name, at the end. */
+  .page__title:has(+ .page__layout-picture) {
+    width: calc(100% - 40px - var(--space-8));
+  }
+
+  .page__layout-picture {
+    height: 40px;
+    margin-block: calc(-1 * var(--space-8));
+  }
+
+  .page__car {
+    display: none;
   }
 
   .page__end > :not(.button) {

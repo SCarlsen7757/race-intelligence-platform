@@ -10,6 +10,13 @@ export function testSim(overrides: Partial<SimDefinition> = {}): SimDefinition {
     name: 'Test Sim',
     sessionTypeNames: ['Practice', 'Race'],
     raceSessionType: 1,
+    carClassName: () => undefined,
+    pictures: {
+      carClass: () => null,
+      layout: () => null,
+      livery: () => null,
+      recorded: () => ({ livery: null, manufacturer: null }),
+    },
     loadGuidePanel: () => Promise.resolve(GuidePanel),
     laps: {
       channels: [],

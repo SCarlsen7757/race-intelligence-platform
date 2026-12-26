@@ -363,8 +363,10 @@ describe('collector keys', () => {
     press('Create key');
     const key = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Key' });
     expect(key.value).toBe('rik_shown-once');
-    expect(document.activeElement).toBe(
-      screen.getByRole('heading', { name: 'New key for Laptop' }),
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { name: 'New key for Laptop' }),
+      ),
     );
     expect(document.title).toBe('Alex | Race Intelligence admin');
     await expectAccessible();

@@ -5,7 +5,7 @@ import type { LiveConnection } from '../live/connection';
 import type { LapRecord, TowerRow } from '../live/contracts';
 import { LiveStore } from '../live/store';
 import { LiveContext } from '../live/useLive';
-import { SimContext } from '../sim/sim';
+import { SimBaseContext, SimContext } from '../sim/sim';
 import { simulateRace } from '../testing/simulatedRace';
 import { driveTestLaps, TEST_LAPS } from '../testing/testLaps';
 import { testSim } from '../testing/testSim';
@@ -84,23 +84,25 @@ function show(
   } = {},
 ) {
   const { container } = render(
-    <SimContext value={testSim()}>
-      <LiveContext value={{ store: storeOf(selected, laps), connection }}>
-        <RaceSessionProvider
-          rows={rows.map((it) => ({ ...it, ...row }))}
-          race={{ ...race, flags }}
-          state={null}
-          end={isRace ? { laps: 10 } : null}
-          isRace={isRace}
-          selected={selected}
-          telemetry={telemetry}
-          stale={stale}
-          select={() => undefined}
-        >
-          <Alone chart={chart} {...(chosen && { chosen })} />
-        </RaceSessionProvider>
-      </LiveContext>
-    </SimContext>,
+    <SimBaseContext value={testSim()}>
+      <SimContext value={testSim()}>
+        <LiveContext value={{ store: storeOf(selected, laps), connection }}>
+          <RaceSessionProvider
+            rows={rows.map((it) => ({ ...it, ...row }))}
+            race={{ ...race, flags }}
+            state={null}
+            end={isRace ? { laps: 10 } : null}
+            isRace={isRace}
+            selected={selected}
+            telemetry={telemetry}
+            stale={stale}
+            select={() => undefined}
+          >
+            <Alone chart={chart} {...(chosen && { chosen })} />
+          </RaceSessionProvider>
+        </LiveContext>
+      </SimContext>
+    </SimBaseContext>,
   );
 
   return container.textContent;
@@ -309,23 +311,25 @@ describe('the lap in progress', () => {
     const chart = liveCharts(sim).find(({ id }) => id === 'running-lap')!;
     const names = async (chosen: readonly string[]) => {
       render(
-        <SimContext value={sim}>
-          <LiveContext value={{ store, connection }}>
-            <RaceSessionProvider
-              rows={rows}
-              race={race}
-              state={null}
-              end={null}
-              isRace={false}
-              selected="Ben Blue"
-              telemetry
-              stale={false}
-              select={() => undefined}
-            >
-              <Alone chart={chart} chosen={chosen} />
-            </RaceSessionProvider>
-          </LiveContext>
-        </SimContext>,
+        <SimBaseContext value={sim}>
+          <SimContext value={sim}>
+            <LiveContext value={{ store, connection }}>
+              <RaceSessionProvider
+                rows={rows}
+                race={race}
+                state={null}
+                end={null}
+                isRace={false}
+                selected="Ben Blue"
+                telemetry
+                stale={false}
+                select={() => undefined}
+              >
+                <Alone chart={chart} chosen={chosen} />
+              </RaceSessionProvider>
+            </LiveContext>
+          </SimContext>
+        </SimBaseContext>,
       );
       await act(async () => vi.advanceTimersByTime(200));
       const { textContent } = document.body;

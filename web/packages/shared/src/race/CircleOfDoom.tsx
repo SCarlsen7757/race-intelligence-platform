@@ -2,7 +2,8 @@ import { isShortcut } from '../ui/buttons';
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import type { ChartProps } from '../layout/catalogue';
 import type { ChartPart } from '../layout/parts';
-import { ClassShape, classColour } from './ClassMark';
+import { useSimBase } from '../sim/sim';
+import { ClassSymbol, classColour } from './ClassMark';
 import {
   labelAt,
   nearest,
@@ -171,6 +172,7 @@ export function CircleDrawing({
   stale,
   seconds,
 }: CircleDrawingProps) {
+  const { carClassName } = useSimBase();
   const { cars, byTime } = race;
   const { rejoin, lossSeconds } = stop;
   // Old timing cannot say that the track is clear.
@@ -208,6 +210,8 @@ export function CircleDrawing({
   const pitLabels = new Map(inPits.map(({ car }, i) => [car, labelAt(pitSpread[i]!, PIT_LABELS)]));
   const near = [rejoin?.ahead?.car, rejoin?.behind?.car];
   const classOf = (car: RaceCar) => classes.get(car.row.simCarClassId ?? '');
+  const classNameOf = (car: RaceCar) =>
+    classOf(car) === undefined ? undefined : carClassName(car.row.simCarClassId ?? '');
   const pace = driver?.pace ?? null;
   const texts = flagTexts(flags);
 
@@ -258,6 +262,7 @@ export function CircleDrawing({
       // What is on the screen, for somebody who chooses by saying it.
       names.get(car.row.driverKey),
       car.row.position == null ? null : `position ${car.row.position}`,
+      classNameOf(car),
       car.inPit ? 'in the pits' : null,
       car.row.tier === 'Self' ? 'with telemetry' : null,
     ]
@@ -338,7 +343,14 @@ export function CircleDrawing({
           <g key={car.row.driverKey} className="doom__mark" onClick={pick(car)}>
             <circle className="doom__reach" cx={x} cy={y} r={REACH} />
             {isDriver && <circle className="doom__halo" cx={x} cy={y} r={15} />}
-            <ClassShape index={classOf(car)} x={x} y={y} size={isDriver ? 9 : 6} />
+            <ClassSymbol
+              id={car.row.simCarClassId}
+              index={classOf(car)}
+              x={x}
+              y={y}
+              size={isDriver ? 9 : 6}
+              logoSize={isDriver ? 12 : 9}
+            />
           </g>
         );
       })}
@@ -373,7 +385,9 @@ export function CircleDrawing({
             style={{ color: classColour(index) }}
             {...option(car)}
           >
-            <title>{car.row.displayName}</title>
+            <title>
+              {[car.row.displayName, classNameOf(car)].filter((part) => part != null).join(', ')}
+            </title>
             <rect {...boxAt(x, y, ring)} />
             <text
               className={isDriver || behind === null ? 'doom__alone' : 'doom__name'}

@@ -23,6 +23,7 @@ import { leastOf, useLayout, useStacked, type Layout, type TabSearch } from '../
 import { DriverPicker } from '../race/DriverPicker';
 import { carClasses, shortNames } from '../race/names';
 import { ReplayButton } from '../replay/ReplayButton';
+import { CarName } from '../sessions/CarName';
 import { trackLabel } from '../sessions/trackLabel';
 import { sessionTypeName, useSim, type SimDefinition } from '../sim/sim';
 import { Page } from '../ui/Page';
@@ -242,14 +243,27 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
       ]
         .filter((part) => part !== undefined)
         .join(', ')}
-      details={[
-        sessionTypeName(sim, session.sessionType),
-        driver?.carName,
-        name,
-        driver?.driverMismatch ? 'account not linked to the uploader' : undefined,
-      ]
-        .filter((part) => part !== undefined)
-        .join(', ')}
+      layoutId={session.layoutId}
+      details={
+        <>
+          {sessionTypeName(sim, session.sessionType)}
+          {driver?.carName !== undefined && (
+            <>
+              {', '}
+              <CarName name={driver.carName} details={driver.details} />
+            </>
+          )}
+          {name !== undefined && `, ${name}`}
+          {driver?.driverMismatch === true && ', account not linked to the uploader'}
+        </>
+      }
+      car={{
+        src:
+          shownDriver.simLiveryId === undefined
+            ? sim.pictures.recorded(driver?.details).livery
+            : sim.pictures.livery(shownDriver.simLiveryId),
+        alt: driver?.carName === undefined ? `The car of ${shownDriver.displayName}` : '',
+      }}
       guide={guideOf(layout.tab.id, ofSim && shown.every(isOfSim))}
       links={
         <>

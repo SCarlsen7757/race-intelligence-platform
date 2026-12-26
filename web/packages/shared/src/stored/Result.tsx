@@ -52,7 +52,8 @@ export function Result() {
               <td>{i + 1}</td>
               {classes.size > 0 && (
                 <td className="timing__text">
-                  {index !== undefined && <ClassMark index={index} />} {placeInClass(cars, i)}
+                  {index !== undefined && <ClassMark index={index} id={car.simCarClassId} />}{' '}
+                  {placeInClass(cars, i)}
                 </td>
               )}
               <th scope="row" className="timing__text timing__driver">

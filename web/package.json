@@ -9,6 +9,7 @@
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "channels": "npm run channels --workspace apps/raceroom",
+    "classes": "npm run classes --workspace apps/raceroom",
     "typecheck": "npm run typecheck --workspaces --if-present && node node_modules/typescript-compiler/bin/tsc --noEmit",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",

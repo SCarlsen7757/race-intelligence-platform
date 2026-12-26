@@ -12,6 +12,8 @@ export interface StoredDriver {
   /** Not the same as somebody else's in the session, see {@link withOwnNames}. */
   readonly displayName: string;
   readonly carName: string | undefined;
+  /** See {@link StoredRecording.details}. */
+  readonly details: unknown;
   /** See {@link StoredRecording.driverMismatch}. */
   readonly driverMismatch: boolean;
   /** In the order they began. More than one when the driver left and came back. */
@@ -34,7 +36,7 @@ export function driversOf({ recordings }: StoredSession): readonly StoredDriver[
   );
 
   return drivers.map(([entryNumber, own]) => {
-    const { driverId, driverName, carName } = own[0]!;
+    const { driverId, driverName, carName, details } = own[0]!;
 
     return {
       entryNumber,
@@ -42,6 +44,7 @@ export function driversOf({ recordings }: StoredSession): readonly StoredDriver[
       name: driverName,
       displayName: names.get(entryNumber)!,
       carName,
+      details,
       driverMismatch: own.some(({ driverMismatch }) => driverMismatch),
       recordings: own,
       lapCount: sum(own.map(({ lapCount }) => lapCount)),

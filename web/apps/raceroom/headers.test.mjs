@@ -30,4 +30,12 @@ describe('headers', () => {
     expect(contentPolicy('abc')).toContain("connect-src 'self';");
     expect(contentPolicy('abc')).toContain("script-src 'self' 'nonce-abc'");
   });
+
+  it('allow the pictures of RaceRoom, and do not tell its site which page they are on', async () => {
+    expect(contentPolicy('abc')).toContain(
+      "img-src 'self' https://game.raceroom.com https://game.raceroomracing.com;",
+    );
+    const answer = await secure(null, () => Promise.resolve(new Response('a')));
+    expect(answer.headers.get('referrer-policy')).toBe('same-origin');
+  });
 });

@@ -3,15 +3,21 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { GuideContext } from '../guide/GuideContext';
 import { useGuidePanel } from '../guide/useGuidePanel';
 import { useConnected } from '../live/useLive';
+import { useSimBase } from '../sim/sim';
 import { ErrorBanner } from './ErrorBanner';
+import { Picture } from './Picture';
 import { SkipButton } from './SkipButton';
 
 interface PageProps {
   title: string;
   /** For the tab of the browser and its history, when the title alone could be several pages. */
   tab?: string;
+  /** The game's own id of the layout that the title names, for a picture of it. */
+  layoutId?: string | null | undefined;
   /** What the title alone does not say, such as the type of session. */
   details?: ReactNode;
+  /** A picture of the car it is about. Only there when the header has room left. */
+  car?: { readonly src: string | null; readonly alt: string };
   /** The page shows live data, so it must tell when that stops arriving. */
   live?: boolean;
   /** Why the live data on the page is old, although the connection works. Null while it is not. */
@@ -33,7 +39,9 @@ interface PageProps {
 export function Page({
   title,
   tab = title,
+  layoutId,
   details,
+  car,
   live,
   stopped = null,
   back = true,
@@ -60,8 +68,14 @@ export function Page({
           <h1 ref={heading} className="page__title" tabIndex={-1}>
             {title}
           </h1>
+          {layoutId != null && <LayoutPicture id={layoutId} />}
           <SkipButton to={main} />
           {details !== undefined && <p className="page__details">{details}</p>}
+          {car !== undefined && (
+            <div className="page__car">
+              <Picture src={car.src} alt={car.alt} className="page__car-picture" />
+            </div>
+          )}
           <div className="page__end">
             {live === true && <Connection stopped={stopped} />}
             {links}
@@ -88,6 +102,18 @@ export function Page({
       </main>
       {help.panel}
     </div>
+  );
+}
+
+function LayoutPicture({ id }: { id: string }) {
+  const layout = useSimBase().pictures.layout(id);
+
+  return (
+    <Picture
+      src={layout?.small ?? null}
+      large={layout?.large ?? null}
+      className="page__layout-picture"
+    />
   );
 }
 
