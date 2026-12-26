@@ -7,7 +7,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace RaceIntelligence.Persistence.RaceRoom.Migrations;
 
 /// <inheritdoc />
-public partial class _20261225213922_InitialCreate : Migration
+public partial class _20261226204243_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -16,8 +16,9 @@ public partial class _20261225213922_InitialCreate : Migration
             name: "car_classes",
             columns: table => new
             {
-                id = table.Column<Guid>(type: "uuid", nullable: false),
-                name = table.Column<string>(type: "text", nullable: false)
+                id = table.Column<int>(type: "integer", nullable: false),
+                name = table.Column<string>(type: "text", nullable: true),
+                performance_index = table.Column<int>(type: "integer", nullable: true)
             },
             constraints: table =>
             {
@@ -55,11 +56,24 @@ public partial class _20261225213922_InitialCreate : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "listed_drivers",
+            columns: table => new
+            {
+                id = table.Column<int>(type: "integer", nullable: false),
+                forename = table.Column<string>(type: "text", nullable: false),
+                surname = table.Column<string>(type: "text", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_listed_drivers", x => x.id);
+            });
+
+        migrationBuilder.CreateTable(
             name: "manufacturers",
             columns: table => new
             {
-                id = table.Column<Guid>(type: "uuid", nullable: false),
-                name = table.Column<string>(type: "text", nullable: false)
+                id = table.Column<int>(type: "integer", nullable: false),
+                name = table.Column<string>(type: "text", nullable: true)
             },
             constraints: table =>
             {
@@ -67,11 +81,24 @@ public partial class _20261225213922_InitialCreate : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "teams",
+            columns: table => new
+            {
+                id = table.Column<int>(type: "integer", nullable: false),
+                name = table.Column<string>(type: "text", nullable: false),
+                type = table.Column<string>(type: "text", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_teams", x => x.id);
+            });
+
+        migrationBuilder.CreateTable(
             name: "tracks",
             columns: table => new
             {
-                id = table.Column<Guid>(type: "uuid", nullable: false),
-                name = table.Column<string>(type: "text", nullable: false)
+                id = table.Column<int>(type: "integer", nullable: false),
+                name = table.Column<string>(type: "text", nullable: true)
             },
             constraints: table =>
             {
@@ -99,14 +126,59 @@ public partial class _20261225213922_InitialCreate : Migration
             });
 
         migrationBuilder.CreateTable(
-            name: "cars",
+            name: "track_layouts",
+            columns: table => new
+            {
+                id = table.Column<int>(type: "integer", nullable: false),
+                track_id = table.Column<int>(type: "integer", nullable: true),
+                name = table.Column<string>(type: "text", nullable: true),
+                max_vehicles = table.Column<int>(type: "integer", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_track_layouts", x => x.id);
+                table.ForeignKey(
+                    name: "FK_track_layouts_tracks_track_id",
+                    column: x => x.track_id,
+                    principalTable: "tracks",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "sessions",
             columns: table => new
             {
                 id = table.Column<Guid>(type: "uuid", nullable: false),
-                name = table.Column<string>(type: "text", nullable: false),
-                manufacturer_id = table.Column<Guid>(type: "uuid", nullable: true),
-                car_class_id = table.Column<Guid>(type: "uuid", nullable: true),
-                sim_car_id = table.Column<string>(type: "text", nullable: false)
+                track_layout_id = table.Column<int>(type: "integer", nullable: true),
+                layout_length_meters = table.Column<double>(type: "double precision", nullable: true),
+                session_type = table.Column<short>(type: "smallint", nullable: false),
+                iteration = table.Column<int>(type: "integer", nullable: true),
+                fuel_usage_rate = table.Column<short>(type: "smallint", nullable: true),
+                tyre_wear_rate = table.Column<short>(type: "smallint", nullable: true),
+                started_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_sessions", x => x.id);
+                table.ForeignKey(
+                    name: "FK_sessions_track_layouts_track_layout_id",
+                    column: x => x.track_layout_id,
+                    principalTable: "track_layouts",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "cars",
+            columns: table => new
+            {
+                id = table.Column<int>(type: "integer", nullable: false),
+                name = table.Column<string>(type: "text", nullable: true),
+                brand = table.Column<string>(type: "text", nullable: true),
+                car_class_id = table.Column<int>(type: "integer", nullable: true),
+                manufacturer_id = table.Column<int>(type: "integer", nullable: true),
+                default_livery_id = table.Column<int>(type: "integer", nullable: true)
             },
             constraints: table =>
             {
@@ -126,44 +198,52 @@ public partial class _20261225213922_InitialCreate : Migration
             });
 
         migrationBuilder.CreateTable(
-            name: "track_layouts",
+            name: "liveries",
             columns: table => new
             {
-                id = table.Column<Guid>(type: "uuid", nullable: false),
-                track_id = table.Column<Guid>(type: "uuid", nullable: false),
-                name = table.Column<string>(type: "text", nullable: false)
+                id = table.Column<int>(type: "integer", nullable: false),
+                name = table.Column<string>(type: "text", nullable: true),
+                car_id = table.Column<int>(type: "integer", nullable: true),
+                team_id = table.Column<int>(type: "integer", nullable: true),
+                team_name = table.Column<string>(type: "text", nullable: true)
             },
             constraints: table =>
             {
-                table.PrimaryKey("PK_track_layouts", x => x.id);
+                table.PrimaryKey("PK_liveries", x => x.id);
                 table.ForeignKey(
-                    name: "FK_track_layouts_tracks_track_id",
-                    column: x => x.track_id,
-                    principalTable: "tracks",
+                    name: "FK_liveries_cars_car_id",
+                    column: x => x.car_id,
+                    principalTable: "cars",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(
+                    name: "FK_liveries_teams_team_id",
+                    column: x => x.team_id,
+                    principalTable: "teams",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Restrict);
             });
 
         migrationBuilder.CreateTable(
-            name: "sessions",
+            name: "livery_drivers",
             columns: table => new
             {
-                id = table.Column<Guid>(type: "uuid", nullable: false),
-                track_layout_id = table.Column<Guid>(type: "uuid", nullable: true),
-                layout_length_meters = table.Column<double>(type: "double precision", nullable: true),
-                session_type = table.Column<short>(type: "smallint", nullable: false),
-                iteration = table.Column<int>(type: "integer", nullable: true),
-                started_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                fuel_usage_rate = table.Column<short>(type: "smallint", nullable: true),
-                tyre_wear_rate = table.Column<short>(type: "smallint", nullable: true)
+                livery_id = table.Column<int>(type: "integer", nullable: false),
+                listed_driver_id = table.Column<int>(type: "integer", nullable: false)
             },
             constraints: table =>
             {
-                table.PrimaryKey("PK_sessions", x => x.id);
+                table.PrimaryKey("PK_livery_drivers", x => new { x.livery_id, x.listed_driver_id });
                 table.ForeignKey(
-                    name: "FK_sessions_track_layouts_track_layout_id",
-                    column: x => x.track_layout_id,
-                    principalTable: "track_layouts",
+                    name: "FK_livery_drivers_listed_drivers_listed_driver_id",
+                    column: x => x.listed_driver_id,
+                    principalTable: "listed_drivers",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(
+                    name: "FK_livery_drivers_liveries_livery_id",
+                    column: x => x.livery_id,
+                    principalTable: "liveries",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Restrict);
             });
@@ -175,9 +255,8 @@ public partial class _20261225213922_InitialCreate : Migration
                 entry_number = table.Column<int>(type: "integer", nullable: false),
                 session_id = table.Column<Guid>(type: "uuid", nullable: false),
                 car_number = table.Column<int>(type: "integer", nullable: true),
-                sim_car_id = table.Column<string>(type: "text", nullable: true),
-                sim_car_class_id = table.Column<string>(type: "text", nullable: true),
-                sim_manufacturer_id = table.Column<string>(type: "text", nullable: true),
+                car_id = table.Column<int>(type: "integer", nullable: true),
+                livery_id = table.Column<int>(type: "integer", nullable: true),
                 last_seen_at_utc = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 position = table.Column<int>(type: "integer", nullable: true),
                 position_in_class = table.Column<int>(type: "integer", nullable: true),
@@ -194,9 +273,21 @@ public partial class _20261225213922_InitialCreate : Migration
             {
                 table.PrimaryKey("PK_session_entries", x => new { x.session_id, x.entry_number });
                 table.ForeignKey(
+                    name: "FK_session_entries_cars_car_id",
+                    column: x => x.car_id,
+                    principalTable: "cars",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(
                     name: "FK_session_entries_drivers_driver_id",
                     column: x => x.driver_id,
                     principalTable: "drivers",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(
+                    name: "FK_session_entries_liveries_livery_id",
+                    column: x => x.livery_id,
+                    principalTable: "liveries",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Restrict);
                 table.ForeignKey(
@@ -242,10 +333,6 @@ public partial class _20261225213922_InitialCreate : Migration
                 game_version_id = table.Column<Guid>(type: "uuid", nullable: false),
                 uploader_id = table.Column<Guid>(type: "uuid", nullable: false),
                 driver_mismatch = table.Column<bool>(type: "boolean", nullable: false),
-                car_id = table.Column<Guid>(type: "uuid", nullable: true),
-                sim_car_id = table.Column<string>(type: "text", nullable: true),
-                sim_car_class_id = table.Column<string>(type: "text", nullable: true),
-                sim_manufacturer_id = table.Column<string>(type: "text", nullable: true),
                 schema_version = table.Column<int>(type: "integer", nullable: false),
                 details = table.Column<string>(type: "jsonb", nullable: true),
                 started_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
@@ -254,12 +341,6 @@ public partial class _20261225213922_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("PK_recordings", x => x.id);
-                table.ForeignKey(
-                    name: "FK_recordings_cars_car_id",
-                    column: x => x.car_id,
-                    principalTable: "cars",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Restrict);
                 table.ForeignKey(
                     name: "FK_recordings_game_versions_game_version_id",
                     column: x => x.game_version_id,
@@ -290,12 +371,12 @@ public partial class _20261225213922_InitialCreate : Migration
                 recording_id = table.Column<Guid>(type: "uuid", nullable: true),
                 lap_time = table.Column<TimeSpan>(type: "interval", nullable: true),
                 sector_times_ms = table.Column<float?[]>(type: "real[]", nullable: false),
+                fuel_used = table.Column<float>(type: "real", nullable: true),
                 is_valid = table.Column<bool>(type: "boolean", nullable: true),
                 position = table.Column<int>(type: "integer", nullable: true),
                 crossed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 game_seconds = table.Column<double>(type: "double precision", nullable: true),
-                timed_by = table.Column<Guid>(type: "uuid", nullable: true),
-                fuel_used = table.Column<float>(type: "real", nullable: true)
+                timed_by = table.Column<Guid>(type: "uuid", nullable: true)
             },
             constraints: table =>
             {
@@ -630,26 +711,19 @@ public partial class _20261225213922_InitialCreate : Migration
             });
 
         migrationBuilder.CreateIndex(
-            name: "IX_car_classes_name",
-            table: "car_classes",
-            column: "name",
-            unique: true);
-
-        migrationBuilder.CreateIndex(
             name: "IX_cars_car_class_id",
             table: "cars",
             column: "car_class_id");
 
         migrationBuilder.CreateIndex(
+            name: "IX_cars_default_livery_id",
+            table: "cars",
+            column: "default_livery_id");
+
+        migrationBuilder.CreateIndex(
             name: "IX_cars_manufacturer_id",
             table: "cars",
             column: "manufacturer_id");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_cars_sim_car_id",
-            table: "cars",
-            column: "sim_car_id",
-            unique: true);
 
         migrationBuilder.CreateIndex(
             name: "IX_drivers_sim_driver_id",
@@ -669,10 +743,19 @@ public partial class _20261225213922_InitialCreate : Migration
             column: "recording_id");
 
         migrationBuilder.CreateIndex(
-            name: "IX_manufacturers_name",
-            table: "manufacturers",
-            column: "name",
-            unique: true);
+            name: "IX_liveries_car_id",
+            table: "liveries",
+            column: "car_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_liveries_team_id",
+            table: "liveries",
+            column: "team_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_livery_drivers_listed_driver_id",
+            table: "livery_drivers",
+            column: "listed_driver_id");
 
         migrationBuilder.CreateIndex(
             name: "ux_operating_windows_recording_corner_compound",
@@ -687,11 +770,6 @@ public partial class _20261225213922_InitialCreate : Migration
             columns: new[] { "session_id", "entry_number" });
 
         migrationBuilder.CreateIndex(
-            name: "IX_recordings_car_id",
-            table: "recordings",
-            column: "car_id");
-
-        migrationBuilder.CreateIndex(
             name: "IX_recordings_session_id_entry_number",
             table: "recordings",
             columns: new[] { "session_id", "entry_number" });
@@ -702,9 +780,19 @@ public partial class _20261225213922_InitialCreate : Migration
             column: "game_version_id");
 
         migrationBuilder.CreateIndex(
+            name: "IX_session_entries_car_id",
+            table: "session_entries",
+            column: "car_id");
+
+        migrationBuilder.CreateIndex(
             name: "IX_session_entries_driver_id",
             table: "session_entries",
             column: "driver_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_session_entries_livery_id",
+            table: "session_entries",
+            column: "livery_id");
 
         migrationBuilder.CreateIndex(
             name: "IX_sessions_track_layout_id",
@@ -733,19 +821,20 @@ public partial class _20261225213922_InitialCreate : Migration
             columns: new[] { "recording_id", "captured_at_utc" });
 
         migrationBuilder.CreateIndex(
-            name: "IX_track_layouts_track_id_name",
+            name: "IX_track_layouts_track_id",
             table: "track_layouts",
-            columns: new[] { "track_id", "name" },
-            unique: true);
+            column: "track_id");
 
-        migrationBuilder.CreateIndex(
-            name: "IX_tracks_name",
-            table: "tracks",
-            column: "name",
-            unique: true);
+        migrationBuilder.AddForeignKey(
+            name: "FK_cars_liveries_default_livery_id",
+            table: "cars",
+            column: "default_livery_id",
+            principalTable: "liveries",
+            principalColumn: "id",
+            onDelete: ReferentialAction.Restrict);
 
-        // What is left over when two sessions become one can be deleted by who writes. Only what sessions share: telemetry
-        // and recordings can not be. Here and not in deploy/create-database.sh, because that runs before there are tables
+        // What is left over when two sessions become one can be deleted by who writes, and a name that is no longer on a livery.
+        // Only what sessions share: telemetry and recordings can not be. Here and not in deploy/create-database.sh, because that runs before there are tables
         // and can only give a right on all of them. The login has a name of its own on every server, so it is found by
         // what it already may.
         migrationBuilder.Sql(
@@ -758,7 +847,7 @@ public partial class _20261225213922_InitialCreate : Migration
                     WHERE table_schema = current_schema() AND table_name = 'recordings' AND privilege_type = 'INSERT'
                         AND grantee NOT IN (current_user, 'PUBLIC')
                 LOOP
-                    EXECUTE format('GRANT DELETE ON sessions, session_entries, laps, pit_visits, timing_snapshots TO %I', writer.grantee);
+                    EXECUTE format('GRANT DELETE ON sessions, session_entries, laps, pit_visits, timing_snapshots, livery_drivers TO %I', writer.grantee);
                 END LOOP;
             END $$;
             """);
@@ -767,11 +856,22 @@ public partial class _20261225213922_InitialCreate : Migration
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
+        migrationBuilder.DropForeignKey(
+            name: "FK_cars_car_classes_car_class_id",
+            table: "cars");
+
+        migrationBuilder.DropForeignKey(
+            name: "FK_cars_liveries_default_livery_id",
+            table: "cars");
+
         migrationBuilder.DropTable(
             name: "driver_names");
 
         migrationBuilder.DropTable(
             name: "laps");
+
+        migrationBuilder.DropTable(
+            name: "livery_drivers");
 
         migrationBuilder.DropTable(
             name: "operating_windows");
@@ -786,6 +886,9 @@ public partial class _20261225213922_InitialCreate : Migration
             name: "timing_cars");
 
         migrationBuilder.DropTable(
+            name: "listed_drivers");
+
+        migrationBuilder.DropTable(
             name: "recording_entries");
 
         migrationBuilder.DropTable(
@@ -795,19 +898,10 @@ public partial class _20261225213922_InitialCreate : Migration
             name: "recordings");
 
         migrationBuilder.DropTable(
-            name: "cars");
-
-        migrationBuilder.DropTable(
             name: "game_versions");
 
         migrationBuilder.DropTable(
             name: "session_entries");
-
-        migrationBuilder.DropTable(
-            name: "car_classes");
-
-        migrationBuilder.DropTable(
-            name: "manufacturers");
 
         migrationBuilder.DropTable(
             name: "drivers");
@@ -820,5 +914,20 @@ public partial class _20261225213922_InitialCreate : Migration
 
         migrationBuilder.DropTable(
             name: "tracks");
+
+        migrationBuilder.DropTable(
+            name: "car_classes");
+
+        migrationBuilder.DropTable(
+            name: "liveries");
+
+        migrationBuilder.DropTable(
+            name: "cars");
+
+        migrationBuilder.DropTable(
+            name: "teams");
+
+        migrationBuilder.DropTable(
+            name: "manufacturers");
     }
 }

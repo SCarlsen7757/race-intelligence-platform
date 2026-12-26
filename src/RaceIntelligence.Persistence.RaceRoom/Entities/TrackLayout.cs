@@ -1,19 +1,18 @@
 namespace RaceIntelligence.Persistence.RaceRoom.Entities;
 
-/// <summary>A specific layout/configuration of a <see cref="Track"/> (e.g. "Grand Prix", "National").</summary>
+/// <summary>One way to drive a <see cref="Track"/>, such as "Grand Prix". From RaceRoom's list, see <see cref="ContentList"/>.</summary>
 public sealed class TrackLayout
 {
-    /// <summary>Primary key. Generated in application code via <see cref="Guid.CreateVersion7()"/>, never by the database.</summary>
-    public Guid Id { get; set; }
+    /// <summary>RaceRoom's own number.</summary>
+    public int Id { get; set; }
 
-    /// <summary>The track this layout belongs to.</summary>
-    public Guid TrackId { get; set; }
+    public int? TrackId { get; set; }
 
     public Track? Track { get; set; }
 
-    /// <summary>Layout name, unique within its track.</summary>
-    public required string Name { get; set; }
+    /// <summary>What the game calls it, or the list as long as nobody has driven there.</summary>
+    public string? Name { get; set; }
 
-    /// <summary>Sessions run on this layout.</summary>
-    public ICollection<Session> Sessions { get; set; } = [];
+    /// <summary>How many cars there is room for.</summary>
+    public int? MaxVehicles { get; set; }
 }

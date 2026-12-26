@@ -22,12 +22,12 @@ public static class RecordingContractMapper
         StartedAtUtc = request.StartedAtUtc,
         PlayerName = request.PlayerName,
         SimDriverId = request.SimDriverId,
-        CarName = request.CarName,
-        CarClassName = request.CarClassName,
-        ManufacturerName = request.ManufacturerName,
+        SimTrackId = request.SimTrackId,
+        SimLayoutId = request.SimLayoutId,
         SimCarId = request.SimCarId,
         SimCarClassId = request.SimCarClassId,
         SimManufacturerId = request.SimManufacturerId,
+        SimLiveryId = request.SimLiveryId,
         Details = request.Details,
     };
 

@@ -1,6 +1,7 @@
 using System.Data;
 using Microsoft.EntityFrameworkCore;
 using RaceIntelligence.Core.Storage;
+using RaceIntelligence.Persistence.RaceRoom.Converters;
 using RaceIntelligence.Persistence.RaceRoom.Entities;
 
 namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
@@ -8,11 +9,16 @@ namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 public sealed class SessionReadRepository(RaceRoomDbContext db) : ISessionReader
 {
     /// <summary>Continue in descending start time and id order, including ties across pages.</summary>
-    public async Task<IReadOnlyList<StoredSession>> ListAsync(int limit, SessionCursor? before, Guid? layoutId, CancellationToken ct)
+    public async Task<IReadOnlyList<StoredSession>> ListAsync(int limit, SessionCursor? before, string? layoutId, CancellationToken ct)
     {
         var query = db.Sessions.AsNoTracking();
-        if (layoutId is { } layout)
+        if (layoutId is not null)
         {
+            if (SimIdConverter.Parse(layoutId) is not { } layout)
+            {
+                return [];
+            }
+
             query = query.Where(session => session.TrackLayoutId == layout);
         }
 
@@ -49,7 +55,7 @@ public sealed class SessionReadRepository(RaceRoomDbContext db) : ISessionReader
                 StartedAtUtc = session.StartedAt,
                 TrackName = session.TrackLayout == null ? null : session.TrackLayout.Track!.Name,
                 LayoutName = session.TrackLayout == null ? null : session.TrackLayout.Name,
-                LayoutId = session.TrackLayoutId,
+                LayoutId = session.TrackLayoutId == null ? null : session.TrackLayoutId.Value.ToString(),
                 LayoutLengthMeters = session.LayoutLengthMeters,
                 SessionType = session.SessionType,
                 Recordings = Array.Empty<StoredRecording>(),

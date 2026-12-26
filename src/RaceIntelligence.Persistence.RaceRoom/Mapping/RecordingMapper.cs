@@ -8,8 +8,8 @@ public static class RecordingMapper
 {
     /// <summary>What is the same for everybody in the session.</summary>
     /// <param name="info">The session as the first collector reported it.</param>
-    /// <param name="trackLayoutId">The <c>track_layouts</c> row of the layout that it names.</param>
-    public static Entities.Session ToSession(CoreSessions.SessionInfo info, Guid trackLayoutId) => new()
+    /// <param name="trackLayoutId">The <c>track_layouts</c> row of the layout, if it is known.</param>
+    public static Entities.Session ToSession(CoreSessions.SessionInfo info, int? trackLayoutId) => new()
     {
         Id = info.RecordingId,
         TrackLayoutId = trackLayoutId,
@@ -29,24 +29,21 @@ public static class RecordingMapper
         SimCarId = info.SimCarId,
         SimCarClassId = info.SimCarClassId,
         SimManufacturerId = info.SimManufacturerId,
+        SimLiveryId = info.SimLiveryId,
     };
 
     /// <summary>
-    /// What one collector has to say about a session. The rows it points at must already have been resolved
-    /// via the <c>Repositories/</c> resolve-or-create helpers, because <see cref="CoreSessions.SessionInfo"/>
-    /// only carries names, not ids.
+    /// What one collector has to say about a session. The rows it points at must be there already.
     /// </summary>
     /// <param name="info">The session as this collector reported it.</param>
     /// <param name="sessionId">The session that was recorded.</param>
     /// <param name="gameVersionId">The <c>game_versions</c> row for <see cref="CoreSessions.SessionInfo.GameVersion"/>.</param>
-    /// <param name="carId">The <c>cars</c> row, if the car was known.</param>
     /// <param name="schemaVersion">The canonical telemetry model's schema version its samples conform to.</param>
     /// <param name="uploader">Whose recording it is.</param>
     public static Entities.Recording ToRecording(
         CoreSessions.SessionInfo info,
         Guid sessionId,
         Guid gameVersionId,
-        Guid? carId,
         int schemaVersion,
         RecordingUploader uploader) => new()
         {
@@ -56,10 +53,6 @@ public static class RecordingMapper
             GameVersionId = gameVersionId,
             UploaderId = uploader.PersonId,
             DriverMismatch = uploader.DriverMismatch,
-            CarId = carId,
-            SimCarId = info.SimCarId,
-            SimCarClassId = info.SimCarClassId,
-            SimManufacturerId = info.SimManufacturerId,
             SchemaVersion = schemaVersion,
             Details = info.Details,
             StartedAt = info.StartedAtUtc,

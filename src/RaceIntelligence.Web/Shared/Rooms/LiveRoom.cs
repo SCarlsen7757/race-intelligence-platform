@@ -427,6 +427,7 @@ public sealed class LiveRoom
                 Key.GameKey,
                 Key.TrackName,
                 Key.LayoutName,
+                _publishers.Values.Select(state => state.Session?.SimLayoutId).FirstOrDefault(id => id is not null),
                 Key.SessionType,
                 SelectSnapshotLocked()?.Drivers.Count ?? 0,
                 publishers,

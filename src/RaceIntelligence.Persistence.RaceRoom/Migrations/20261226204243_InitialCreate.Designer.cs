@@ -12,8 +12,8 @@ using RaceIntelligence.Persistence.RaceRoom;
 namespace RaceIntelligence.Persistence.RaceRoom.Migrations;
 
 [DbContext(typeof(RaceRoomDbContext))]
-[Migration("20261225213922_InitialCreate")]
-partial class _20261225213922_InitialCreate
+[Migration("20261226204243_InitialCreate")]
+partial class _20261226204243_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -115,17 +115,13 @@ partial class _20261225213922_InitialCreate
                     .HasColumnType("integer")
                     .HasColumnName("position_in_class");
 
-                b.Property<string>("SimCarClassId")
-                    .HasColumnType("text")
-                    .HasColumnName("sim_car_class_id");
+                b.Property<int?>("SimCarId")
+                    .HasColumnType("integer")
+                    .HasColumnName("car_id");
 
-                b.Property<string>("SimCarId")
-                    .HasColumnType("text")
-                    .HasColumnName("sim_car_id");
-
-                b.Property<string>("SimManufacturerId")
-                    .HasColumnType("text")
-                    .HasColumnName("sim_manufacturer_id");
+                b.Property<int?>("SimLiveryId")
+                    .HasColumnType("integer")
+                    .HasColumnName("livery_id");
 
                 b.Property<bool>("StartedAgain")
                     .HasColumnType("boolean")
@@ -134,6 +130,10 @@ partial class _20261225213922_InitialCreate
                 b.HasKey("SessionId", "EntryNumber");
 
                 b.HasIndex("DriverId");
+
+                b.HasIndex("SimCarId");
+
+                b.HasIndex("SimLiveryId");
 
                 b.ToTable("session_entries");
             });
@@ -294,55 +294,56 @@ partial class _20261225213922_InitialCreate
 
         modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.Car", b =>
             {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uuid")
+                b.Property<int>("Id")
+                    .HasColumnType("integer")
                     .HasColumnName("id");
 
-                b.Property<Guid?>("CarClassId")
-                    .HasColumnType("uuid")
+                b.Property<string>("Brand")
+                    .HasColumnType("text")
+                    .HasColumnName("brand");
+
+                b.Property<int?>("CarClassId")
+                    .HasColumnType("integer")
                     .HasColumnName("car_class_id");
 
-                b.Property<Guid?>("ManufacturerId")
-                    .HasColumnType("uuid")
+                b.Property<int?>("DefaultLiveryId")
+                    .HasColumnType("integer")
+                    .HasColumnName("default_livery_id");
+
+                b.Property<int?>("ManufacturerId")
+                    .HasColumnType("integer")
                     .HasColumnName("manufacturer_id");
 
                 b.Property<string>("Name")
-                    .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("name");
-
-                b.Property<string>("SimCarId")
-                    .IsRequired()
-                    .HasColumnType("text")
-                    .HasColumnName("sim_car_id");
 
                 b.HasKey("Id");
 
                 b.HasIndex("CarClassId");
 
-                b.HasIndex("ManufacturerId");
+                b.HasIndex("DefaultLiveryId");
 
-                b.HasIndex("SimCarId")
-                    .IsUnique();
+                b.HasIndex("ManufacturerId");
 
                 b.ToTable("cars");
             });
 
         modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.CarClass", b =>
             {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uuid")
+                b.Property<int>("Id")
+                    .HasColumnType("integer")
                     .HasColumnName("id");
 
                 b.Property<string>("Name")
-                    .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("name");
 
-                b.HasKey("Id");
+                b.Property<int?>("PerformanceIndex")
+                    .HasColumnType("integer")
+                    .HasColumnName("performance_index");
 
-                b.HasIndex("Name")
-                    .IsUnique();
+                b.HasKey("Id");
 
                 b.ToTable("car_classes");
             });
@@ -490,23 +491,144 @@ partial class _20261225213922_InitialCreate
                 b.ToTable("laps");
             });
 
+        modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.ListedDriver", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer")
+                    .HasColumnName("id");
+
+                b.Property<string>("Forename")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("forename");
+
+                b.Property<string>("Surname")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("surname");
+
+                b.HasKey("Id");
+
+                b.ToTable("listed_drivers");
+            });
+
+        modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.Livery", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer")
+                    .HasColumnName("id");
+
+                b.Property<int?>("CarId")
+                    .HasColumnType("integer")
+                    .HasColumnName("car_id");
+
+                b.Property<string>("Name")
+                    .HasColumnType("text")
+                    .HasColumnName("name");
+
+                b.Property<int?>("TeamId")
+                    .HasColumnType("integer")
+                    .HasColumnName("team_id");
+
+                b.Property<string>("TeamName")
+                    .HasColumnType("text")
+                    .HasColumnName("team_name");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CarId");
+
+                b.HasIndex("TeamId");
+
+                b.ToTable("liveries");
+            });
+
+        modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.LiveryDriver", b =>
+            {
+                b.Property<int>("LiveryId")
+                    .HasColumnType("integer")
+                    .HasColumnName("livery_id");
+
+                b.Property<int>("ListedDriverId")
+                    .HasColumnType("integer")
+                    .HasColumnName("listed_driver_id");
+
+                b.HasKey("LiveryId", "ListedDriverId");
+
+                b.HasIndex("ListedDriverId");
+
+                b.ToTable("livery_drivers");
+            });
+
         modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.Manufacturer", b =>
             {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uuid")
+                b.Property<int>("Id")
+                    .HasColumnType("integer")
                     .HasColumnName("id");
 
                 b.Property<string>("Name")
-                    .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("name");
 
                 b.HasKey("Id");
 
-                b.HasIndex("Name")
-                    .IsUnique();
-
                 b.ToTable("manufacturers");
+            });
+
+        modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.OperatingWindowRow", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<float?>("BrakeColdCelsius")
+                    .HasColumnType("real")
+                    .HasColumnName("brake_cold_celsius");
+
+                b.Property<float?>("BrakeHotCelsius")
+                    .HasColumnType("real")
+                    .HasColumnName("brake_hot_celsius");
+
+                b.Property<float?>("BrakeOptimalCelsius")
+                    .HasColumnType("real")
+                    .HasColumnName("brake_optimal_celsius");
+
+                b.Property<int?>("Compound")
+                    .HasColumnType("integer")
+                    .HasColumnName("compound");
+
+                b.Property<short>("Corner")
+                    .HasColumnType("smallint")
+                    .HasColumnName("corner");
+
+                b.Property<Guid>("RecordingId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("recording_id");
+
+                b.Property<float?>("TyreColdCelsius")
+                    .HasColumnType("real")
+                    .HasColumnName("tyre_cold_celsius");
+
+                b.Property<float?>("TyreHotCelsius")
+                    .HasColumnType("real")
+                    .HasColumnName("tyre_hot_celsius");
+
+                b.Property<float?>("TyreOptimalCelsius")
+                    .HasColumnType("real")
+                    .HasColumnName("tyre_optimal_celsius");
+
+                b.HasKey("Id");
+
+                var index = b.HasIndex("RecordingId", "Corner", "Compound")
+                    .IsUnique()
+                    .HasDatabaseName("ux_operating_windows_recording_corner_compound");
+
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
+
+                b.ToTable("operating_windows");
             });
 
         modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.Recording", b =>
@@ -514,10 +636,6 @@ partial class _20261225213922_InitialCreate
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
                     .HasColumnName("id");
-
-                b.Property<Guid?>("CarId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("car_id");
 
                 b.Property<TimeSpan>("ClockAhead")
                     .HasColumnType("interval")
@@ -555,18 +673,6 @@ partial class _20261225213922_InitialCreate
                     .HasColumnType("uuid")
                     .HasColumnName("session_id");
 
-                b.Property<string>("SimCarClassId")
-                    .HasColumnType("text")
-                    .HasColumnName("sim_car_class_id");
-
-                b.Property<string>("SimCarId")
-                    .HasColumnType("text")
-                    .HasColumnName("sim_car_id");
-
-                b.Property<string>("SimManufacturerId")
-                    .HasColumnType("text")
-                    .HasColumnName("sim_manufacturer_id");
-
                 b.Property<DateTimeOffset>("StartedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("started_at");
@@ -576,8 +682,6 @@ partial class _20261225213922_InitialCreate
                     .HasColumnName("uploader_id");
 
                 b.HasKey("Id");
-
-                b.HasIndex("CarId");
 
                 b.HasIndex("GameVersionId")
                     .HasDatabaseName("ix_recordings_game_version");
@@ -638,8 +742,8 @@ partial class _20261225213922_InitialCreate
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("started_at");
 
-                b.Property<Guid?>("TrackLayoutId")
-                    .HasColumnType("uuid")
+                b.Property<int?>("TrackLayoutId")
+                    .HasColumnType("integer")
                     .HasColumnName("track_layout_id");
 
                 b.Property<short?>("TyreWearRate")
@@ -653,102 +757,24 @@ partial class _20261225213922_InitialCreate
                 b.ToTable("sessions");
             });
 
-        modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.Track", b =>
+        modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.Team", b =>
             {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uuid")
-                    .HasColumnName("id");
-
-                b.Property<string>("Name")
-                    .IsRequired()
-                    .HasColumnType("text")
-                    .HasColumnName("name");
-
-                b.HasKey("Id");
-
-                b.HasIndex("Name")
-                    .IsUnique();
-
-                b.ToTable("tracks");
-            });
-
-        modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.TrackLayout", b =>
-            {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uuid")
-                    .HasColumnName("id");
-
-                b.Property<string>("Name")
-                    .IsRequired()
-                    .HasColumnType("text")
-                    .HasColumnName("name");
-
-                b.Property<Guid>("TrackId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("track_id");
-
-                b.HasKey("Id");
-
-                b.HasIndex("TrackId", "Name")
-                    .IsUnique();
-
-                b.ToTable("track_layouts");
-            });
-
-        modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.OperatingWindowRow", b =>
-            {
-                var id = b.Property<long>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("bigint")
-                    .HasColumnName("id");
-
-                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
-
-                b.Property<float?>("BrakeColdCelsius")
-                    .HasColumnType("real")
-                    .HasColumnName("brake_cold_celsius");
-
-                b.Property<float?>("BrakeHotCelsius")
-                    .HasColumnType("real")
-                    .HasColumnName("brake_hot_celsius");
-
-                b.Property<float?>("BrakeOptimalCelsius")
-                    .HasColumnType("real")
-                    .HasColumnName("brake_optimal_celsius");
-
-                b.Property<int?>("Compound")
+                b.Property<int>("Id")
                     .HasColumnType("integer")
-                    .HasColumnName("compound");
+                    .HasColumnName("id");
 
-                b.Property<short>("Corner")
-                    .HasColumnType("smallint")
-                    .HasColumnName("corner");
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("name");
 
-                b.Property<Guid>("RecordingId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("recording_id");
-
-                b.Property<float?>("TyreColdCelsius")
-                    .HasColumnType("real")
-                    .HasColumnName("tyre_cold_celsius");
-
-                b.Property<float?>("TyreHotCelsius")
-                    .HasColumnType("real")
-                    .HasColumnName("tyre_hot_celsius");
-
-                b.Property<float?>("TyreOptimalCelsius")
-                    .HasColumnType("real")
-                    .HasColumnName("tyre_optimal_celsius");
+                b.Property<string>("Type")
+                    .HasColumnType("text")
+                    .HasColumnName("type");
 
                 b.HasKey("Id");
 
-                var index = b.HasIndex("RecordingId", "Corner", "Compound")
-                    .IsUnique()
-                    .HasDatabaseName("ux_operating_windows_recording_corner_compound");
-
-                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
-
-                b.ToTable("operating_windows");
+                b.ToTable("teams");
             });
 
         modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.TelemetrySample", b =>
@@ -1466,6 +1492,46 @@ partial class _20261225213922_InitialCreate
                 b.ToTable("telemetry_samples");
             });
 
+        modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.Track", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer")
+                    .HasColumnName("id");
+
+                b.Property<string>("Name")
+                    .HasColumnType("text")
+                    .HasColumnName("name");
+
+                b.HasKey("Id");
+
+                b.ToTable("tracks");
+            });
+
+        modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.TrackLayout", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer")
+                    .HasColumnName("id");
+
+                b.Property<int?>("MaxVehicles")
+                    .HasColumnType("integer")
+                    .HasColumnName("max_vehicles");
+
+                b.Property<string>("Name")
+                    .HasColumnType("text")
+                    .HasColumnName("name");
+
+                b.Property<int?>("TrackId")
+                    .HasColumnType("integer")
+                    .HasColumnName("track_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("TrackId");
+
+                b.ToTable("track_layouts");
+            });
+
         modelBuilder.Entity("RaceIntelligence.Core.Storage.PitVisit", b =>
             {
                 b.HasOne("RaceIntelligence.Core.Storage.SessionEntry", null)
@@ -1488,6 +1554,16 @@ partial class _20261225213922_InitialCreate
                     .HasForeignKey("SessionId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
+
+                b.HasOne("RaceIntelligence.Persistence.RaceRoom.Entities.Car", null)
+                    .WithMany()
+                    .HasForeignKey("SimCarId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("RaceIntelligence.Persistence.RaceRoom.Entities.Livery", null)
+                    .WithMany()
+                    .HasForeignKey("SimLiveryId")
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
         modelBuilder.Entity("RaceIntelligence.Core.Storage.TimingCar", b =>
@@ -1516,19 +1592,20 @@ partial class _20261225213922_InitialCreate
 
         modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.Car", b =>
             {
-                b.HasOne("RaceIntelligence.Persistence.RaceRoom.Entities.CarClass", "CarClass")
-                    .WithMany("Cars")
+                b.HasOne("RaceIntelligence.Persistence.RaceRoom.Entities.CarClass", null)
+                    .WithMany()
                     .HasForeignKey("CarClassId")
                     .OnDelete(DeleteBehavior.Restrict);
 
-                b.HasOne("RaceIntelligence.Persistence.RaceRoom.Entities.Manufacturer", "Manufacturer")
-                    .WithMany("Cars")
-                    .HasForeignKey("ManufacturerId")
+                b.HasOne("RaceIntelligence.Persistence.RaceRoom.Entities.Livery", null)
+                    .WithMany()
+                    .HasForeignKey("DefaultLiveryId")
                     .OnDelete(DeleteBehavior.Restrict);
 
-                b.Navigation("CarClass");
-
-                b.Navigation("Manufacturer");
+                b.HasOne("RaceIntelligence.Persistence.RaceRoom.Entities.Manufacturer", null)
+                    .WithMany()
+                    .HasForeignKey("ManufacturerId")
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
         modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.DriverName", b =>
@@ -1556,13 +1633,45 @@ partial class _20261225213922_InitialCreate
                 b.Navigation("Recording");
             });
 
-        modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.Recording", b =>
+        modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.Livery", b =>
             {
-                b.HasOne("RaceIntelligence.Persistence.RaceRoom.Entities.Car", "Car")
-                    .WithMany("Recordings")
+                b.HasOne("RaceIntelligence.Persistence.RaceRoom.Entities.Car", null)
+                    .WithMany()
                     .HasForeignKey("CarId")
                     .OnDelete(DeleteBehavior.Restrict);
 
+                b.HasOne("RaceIntelligence.Persistence.RaceRoom.Entities.Team", null)
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+        modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.LiveryDriver", b =>
+            {
+                b.HasOne("RaceIntelligence.Persistence.RaceRoom.Entities.ListedDriver", null)
+                    .WithMany()
+                    .HasForeignKey("ListedDriverId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("RaceIntelligence.Persistence.RaceRoom.Entities.Livery", null)
+                    .WithMany()
+                    .HasForeignKey("LiveryId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.OperatingWindowRow", b =>
+            {
+                b.HasOne("RaceIntelligence.Persistence.RaceRoom.Entities.Recording", null)
+                    .WithMany()
+                    .HasForeignKey("RecordingId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.Recording", b =>
+            {
                 b.HasOne("RaceIntelligence.Persistence.RaceRoom.Entities.GameVersion", "GameVersion")
                     .WithMany("Recordings")
                     .HasForeignKey("GameVersionId")
@@ -1580,8 +1689,6 @@ partial class _20261225213922_InitialCreate
                     .HasForeignKey("SessionId", "EntryNumber")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
-
-                b.Navigation("Car");
 
                 b.Navigation("GameVersion");
 
@@ -1606,31 +1713,11 @@ partial class _20261225213922_InitialCreate
         modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.Session", b =>
             {
                 b.HasOne("RaceIntelligence.Persistence.RaceRoom.Entities.TrackLayout", "TrackLayout")
-                    .WithMany("Sessions")
+                    .WithMany()
                     .HasForeignKey("TrackLayoutId")
                     .OnDelete(DeleteBehavior.Restrict);
 
                 b.Navigation("TrackLayout");
-            });
-
-        modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.TrackLayout", b =>
-            {
-                b.HasOne("RaceIntelligence.Persistence.RaceRoom.Entities.Track", "Track")
-                    .WithMany("Layouts")
-                    .HasForeignKey("TrackId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired();
-
-                b.Navigation("Track");
-            });
-
-        modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.OperatingWindowRow", b =>
-            {
-                b.HasOne("RaceIntelligence.Persistence.RaceRoom.Entities.Recording", null)
-                    .WithMany()
-                    .HasForeignKey("RecordingId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired();
             });
 
         modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.TelemetrySample", b =>
@@ -1642,17 +1729,17 @@ partial class _20261225213922_InitialCreate
                     .IsRequired();
             });
 
+        modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.TrackLayout", b =>
+            {
+                b.HasOne("RaceIntelligence.Persistence.RaceRoom.Entities.Track", "Track")
+                    .WithMany()
+                    .HasForeignKey("TrackId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.Navigation("Track");
+            });
+
         modelBuilder.Entity("RaceIntelligence.Core.Storage.TimingSnapshot", b =>
-            {
-                b.Navigation("Cars");
-            });
-
-        modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.Car", b =>
-            {
-                b.Navigation("Recordings");
-            });
-
-        modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.CarClass", b =>
             {
                 b.Navigation("Cars");
             });
@@ -1660,11 +1747,6 @@ partial class _20261225213922_InitialCreate
         modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.GameVersion", b =>
             {
                 b.Navigation("Recordings");
-            });
-
-        modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.Manufacturer", b =>
-            {
-                b.Navigation("Cars");
             });
 
         modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.Recording", b =>
@@ -1675,16 +1757,6 @@ partial class _20261225213922_InitialCreate
         modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.Session", b =>
             {
                 b.Navigation("Recordings");
-            });
-
-        modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.Track", b =>
-            {
-                b.Navigation("Layouts");
-            });
-
-        modelBuilder.Entity("RaceIntelligence.Persistence.RaceRoom.Entities.TrackLayout", b =>
-            {
-                b.Navigation("Sessions");
             });
 #pragma warning restore 612, 618
     }

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using RaceIntelligence.Core.Storage;
+using RaceIntelligence.Persistence.RaceRoom.Converters;
 using RaceIntelligence.Persistence.RaceRoom.Entities;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
 
@@ -20,9 +21,11 @@ public sealed class SessionEntryConfiguration : IEntityTypeConfiguration<Session
         builder.Ignore(t => t.IsComputer);
         builder.Ignore(t => t.DisplayName);
         builder.Property(t => t.CarNumber).HasColumnName("car_number");
-        builder.Property(t => t.SimCarId).HasColumnName("sim_car_id");
-        builder.Property(t => t.SimCarClassId).HasColumnName("sim_car_class_id");
-        builder.Property(t => t.SimManufacturerId).HasColumnName("sim_manufacturer_id");
+        builder.Property(t => t.SimCarId).HasColumnName("car_id").HasConversion<SimIdConverter>();
+        builder.Property(t => t.SimLiveryId).HasColumnName("livery_id").HasConversion<SimIdConverter>();
+        // These belong to the car.
+        builder.Ignore(t => t.SimCarClassId);
+        builder.Ignore(t => t.SimManufacturerId);
         builder.Property(t => t.LastSeenAtUtc).HasColumnName("last_seen_at_utc");
         builder.Property(t => t.Position).HasColumnName("position");
         builder.Property(t => t.PositionInClass).HasColumnName("position_in_class");
@@ -36,6 +39,8 @@ public sealed class SessionEntryConfiguration : IEntityTypeConfiguration<Session
 
         builder.HasKey(TimingRepository.SessionId, nameof(SessionEntry.EntryNumber));
         builder.HasOne<Driver>().WithMany().HasForeignKey(t => t.DriverId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Car>().WithMany().HasForeignKey(t => t.SimCarId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Livery>().WithMany().HasForeignKey(t => t.SimLiveryId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Session>().WithMany().HasForeignKey(TimingRepository.SessionId).OnDelete(DeleteBehavior.Restrict);
     }
 }

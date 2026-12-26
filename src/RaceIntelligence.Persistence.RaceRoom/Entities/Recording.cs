@@ -4,13 +4,11 @@ using RaceIntelligence.Core.Sessions;
 namespace RaceIntelligence.Persistence.RaceRoom.Entities;
 
 /// <summary>
-/// What one driver's collector recorded of a <see cref="Entities.Session"/>: who drove, the car, and the
-/// simulator build that were in effect for every <see cref="Lap"/> and sample of it.
+/// What one driver's collector recorded of a <see cref="Entities.Session"/>, and the simulator build that was in
+/// effect for every <see cref="Lap"/> and sample of it. Who drove and in which car is in the entry that it points at.
 /// </summary>
 /// <remarks>
 /// The persisted form of what is the collector's own in <see cref="RaceIntelligence.Core.Sessions.SessionInfo"/>.
-/// Every reference (car, game version) is a foreign key rather than a name, resolved once via
-/// the <c>Repositories/</c> resolve-or-create helpers when the recording is first persisted.
 /// </remarks>
 public sealed class Recording
 {
@@ -50,24 +48,6 @@ public sealed class Recording
 
     /// <summary>The session was driven with a simulator account known not to be the uploader's.</summary>
     public bool DriverMismatch { get; set; }
-
-    /// <summary>The car driven, if known.</summary>
-    public Guid? CarId { get; set; }
-
-    public Car? Car { get; set; }
-
-    /// <summary>
-    /// The sim's own internal identifier for the car driven, if known. Populated even when
-    /// <see cref="CarId"/> isn't — some sims expose only numeric car/class/manufacturer ids with
-    /// no in-process way to resolve them to names, so this is stored raw rather than dropped.
-    /// </summary>
-    public string? SimCarId { get; set; }
-
-    /// <summary>The sim's own internal identifier for the car's class, if known. See <see cref="SimCarId"/>.</summary>
-    public string? SimCarClassId { get; set; }
-
-    /// <summary>The sim's own internal identifier for the car's manufacturer, if known. See <see cref="SimCarId"/>.</summary>
-    public string? SimManufacturerId { get; set; }
 
     /// <summary>
     /// The schema/shape version of the canonical telemetry model this recording's samples conform

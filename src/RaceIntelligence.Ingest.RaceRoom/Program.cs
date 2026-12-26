@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using RaceIntelligence.Core.Storage;
@@ -61,6 +62,15 @@ if (app.Environment.IsDevelopment())
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<RaceRoomDbContext>();
     await db.Database.MigrateAsync();
+}
+
+// What the ids of cars and tracks mean. After an update of the list this fills in what was missing.
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    await using var file = app.Environment.ContentRootFileProvider.GetFileInfo("r3e-data.json").CreateReadStream();
+    using var list = await JsonDocument.ParseAsync(file);
+    var changed = await ContentList.ImportAsync(scope.ServiceProvider.GetRequiredService<RaceRoomDbContext>(), list.RootElement);
+    app.Logger.LogInformation("RaceRoom's list of cars and tracks is in the database. {Changed} rows changed.", changed);
 }
 
 app.MapIngestFeatures<RaceRoomReading>();

@@ -1,14 +1,11 @@
 namespace RaceIntelligence.Persistence.RaceRoom.Entities;
 
-/// <summary>A car manufacturer.</summary>
+/// <summary>Who makes a car. From RaceRoom's list, see <see cref="ContentList"/>.</summary>
 public sealed class Manufacturer
 {
-    /// <summary>Primary key. Generated in application code via <see cref="Guid.CreateVersion7()"/>, never by the database.</summary>
-    public Guid Id { get; set; }
+    /// <summary>RaceRoom's own number.</summary>
+    public int Id { get; set; }
 
-    /// <summary>Manufacturer name. Unique.</summary>
-    public required string Name { get; set; }
-
-    /// <summary>Cars made by this manufacturer.</summary>
-    public ICollection<Car> Cars { get; set; } = [];
+    /// <summary>Null until a list has it.</summary>
+    public string? Name { get; set; }
 }

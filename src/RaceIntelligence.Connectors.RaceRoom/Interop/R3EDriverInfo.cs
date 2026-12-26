@@ -4,9 +4,8 @@ namespace RaceIntelligence.Connectors.RaceRoom.Interop;
 
 /// <summary>
 /// Static identity/vehicle info for a driver (<c>r3e_driver_info</c>). RaceRoom's shared memory
-/// exposes only numeric ids for car/class/manufacturer here, never human-readable names — there
-/// is no in-memory lookup table, so <see cref="RaceIntelligence.Core.Sessions.SessionInfo.CarName"/>
-/// and friends cannot be populated from this struct alone.
+/// exposes only numeric ids for car, class, livery and manufacturer here, and no names. What they are called is in
+/// the list that its developer publishes.
 /// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 internal struct R3EDriverInfo

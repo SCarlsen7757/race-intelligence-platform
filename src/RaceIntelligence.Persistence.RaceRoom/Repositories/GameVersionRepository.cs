@@ -5,7 +5,7 @@ using RaceIntelligence.Persistence.RaceRoom.Entities;
 namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 
 /// <summary>
-/// Idempotent resolve-or-create access to <c>game_versions</c> from a Core
+/// Finds or adds rows of <c>game_versions</c> from a Core
 /// <see cref="GameVersionIdentity"/>.
 /// </summary>
 /// <remarks>
@@ -36,20 +36,36 @@ public sealed class GameVersionRepository(RaceRoomDbContext db)
     /// is configured for and refuses a mismatch — so by the time a version is being resolved there
     /// is nothing left to scope it by.
     /// </remarks>
-    public Task<GameVersion> ResolveOrCreateAsync(GameVersionIdentity identity, CancellationToken ct = default) =>
-        db.RowAsync(
-            token => FindAsync(identity, token),
-            () => new GameVersion
-            {
-                Id = Guid.CreateVersion7(),
-                GameVersionText = identity.GameVersion,
-                ApiVersionMajor = identity.ApiVersionMajor,
-                ApiVersionMinor = identity.ApiVersionMinor,
-                ConnectorVersion = identity.ConnectorVersion,
-                FirstSeenAt = DateTimeOffset.UtcNow,
-            },
-            "game_versions",
-            ct);
+    public async Task<GameVersion> ResolveOrCreateAsync(GameVersionIdentity identity, CancellationToken ct = default)
+    {
+        if (await FindAsync(identity, ct).ConfigureAwait(false) is { } known)
+        {
+            return known;
+        }
+
+        var added = new GameVersion
+        {
+            Id = Guid.CreateVersion7(),
+            GameVersionText = identity.GameVersion,
+            ApiVersionMajor = identity.ApiVersionMajor,
+            ApiVersionMinor = identity.ApiVersionMinor,
+            ConnectorVersion = identity.ConnectorVersion,
+            FirstSeenAt = DateTimeOffset.UtcNow,
+        };
+        db.Add(added);
+        try
+        {
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            return added;
+        }
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
+        {
+            // Another upload was first. EF Core goes back to before the insert, so the transaction can go on.
+            db.Entry(added).State = EntityState.Detached;
+            return await FindAsync(identity, ct).ConfigureAwait(false)
+                ?? throw new InvalidOperationException("The game version could not be added because there is one, and that one can't be found.");
+        }
+    }
 
     private Task<GameVersion?> FindAsync(GameVersionIdentity identity, CancellationToken ct) =>
         db.GameVersions.FirstOrDefaultAsync(

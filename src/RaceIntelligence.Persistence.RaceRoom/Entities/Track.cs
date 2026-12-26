@@ -1,14 +1,11 @@
 namespace RaceIntelligence.Persistence.RaceRoom.Entities;
 
-/// <summary>A track.</summary>
+/// <summary>A track. From RaceRoom's list, see <see cref="ContentList"/>.</summary>
 public sealed class Track
 {
-    /// <summary>Primary key. Generated in application code via <see cref="Guid.CreateVersion7()"/>, never by the database.</summary>
-    public Guid Id { get; set; }
+    /// <summary>RaceRoom's own number.</summary>
+    public int Id { get; set; }
 
-    /// <summary>Track name, unique.</summary>
-    public required string Name { get; set; }
-
-    /// <summary>The layouts/configurations available on this track.</summary>
-    public ICollection<TrackLayout> Layouts { get; set; } = [];
+    /// <summary>What the game calls it, or the list as long as nobody has driven there.</summary>
+    public string? Name { get; set; }
 }

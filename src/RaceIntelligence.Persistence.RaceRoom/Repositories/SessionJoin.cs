@@ -119,6 +119,7 @@ public static class SessionJoin
         return last with
         {
             EntryNumber = stored.EntryNumber,
+            SimLiveryId = last.SimLiveryId ?? before.SimLiveryId,
             Position = last.Position ?? before.Position,
             PositionInClass = last.PositionInClass ?? before.PositionInClass,
             GridPosition = first.GridPosition ?? second.GridPosition,

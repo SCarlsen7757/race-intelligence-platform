@@ -22,10 +22,6 @@ public sealed class RecordingConfiguration : IEntityTypeConfiguration<Recording>
         builder.Property(r => r.GameVersionId).HasColumnName("game_version_id").IsRequired();
         builder.Property(r => r.UploaderId).HasColumnName("uploader_id").IsRequired();
         builder.Property(r => r.DriverMismatch).HasColumnName("driver_mismatch").IsRequired();
-        builder.Property(r => r.CarId).HasColumnName("car_id");
-        builder.Property(r => r.SimCarId).HasColumnName("sim_car_id");
-        builder.Property(r => r.SimCarClassId).HasColumnName("sim_car_class_id");
-        builder.Property(r => r.SimManufacturerId).HasColumnName("sim_manufacturer_id");
 
         builder.Property(r => r.SchemaVersion).HasColumnName("schema_version").IsRequired();
 

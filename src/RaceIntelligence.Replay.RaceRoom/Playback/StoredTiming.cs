@@ -92,6 +92,7 @@ internal static class StoredTiming
             SimCarId = entry.SimCarId,
             SimCarClassId = entry.SimCarClassId,
             SimManufacturerId = entry.SimManufacturerId,
+            SimLiveryId = entry.SimLiveryId,
 
             TrackPositionFraction = place,
             CompletedLaps = lap.CompletedLaps,

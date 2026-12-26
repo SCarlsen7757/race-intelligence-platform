@@ -10,25 +10,19 @@ using RaceIntelligence.RaceRoom.Telemetry;
 namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 
 /// <summary>
-/// Stores a recording and its session, resolving or creating the reference data that they point at.
+/// Stores a recording and its session, and adds what they point at and is not there yet.
 /// </summary>
 /// <param name="db">The store to write to. The repositories below share it, and so its transaction.</param>
 public sealed class RecordingWriter(RaceRoomDbContext db) : IRecordingWriter
 {
     private readonly GameVersionRepository _versions = new(db);
     private readonly DriverRepository _drivers = new(db);
-    private readonly TrackRepository _tracks = new(db);
-    private readonly CarRepository _cars = new(db);
+    private readonly ContentRepository _content = new(db);
 
     /// <inheritdoc/>
     /// <remarks>
-    /// Each resolve-or-create below runs its own <c>SaveChanges</c>, so without the explicit
-    /// transaction this method commits four to six times on the way to one logical insert. A failure
-    /// after any of them left the already-committed reference rows behind — most visibly a driver
-    /// row belonging to no session at all. Wrapping the sequence makes the whole thing land or none
-    /// of it. The repositories' unique-violation retries still work inside it: EF Core takes a
-    /// savepoint before each <c>SaveChanges</c> when a transaction is already open and rolls back to
-    /// it on failure, so a caught conflict does not leave the transaction aborted.
+    /// The repositories below write at once, so without the transaction a failure would leave rows behind, such as a driver
+    /// who was in no session.
     /// </remarks>
     public async Task<CreateRecordingResult> CreateAsync(SessionInfo session, int schemaVersion, RecordingUploader uploader, CancellationToken ct)
     {
@@ -67,17 +61,14 @@ public sealed class RecordingWriter(RaceRoomDbContext db) : IRecordingWriter
         var drivers = await _drivers.PutAsync(
             [new SeenDriver(session.SimDriverId, session.PlayerName ?? string.Empty, session.StartedAtUtc)], names: [], ct).ConfigureAwait(false);
 
-        var (_, layout) = await _tracks.ResolveOrCreateAsync(session.TrackName, session.LayoutName, ct).ConfigureAwait(false);
+        var layoutId = await _content.PutLayoutAsync(session, ct).ConfigureAwait(false);
+        var entry = ContentRepository.WithKnownIds(RecordingMapper.ToEntry(session, drivers[session.SimDriverId]));
+        await _content.PutCarsAsync([entry], ct).ConfigureAwait(false);
 
-        // SimCarId is the identity; CarName is only the label shown for it. Null when neither was reported.
-        var car = await _cars.ResolveOrCreateCarAsync(
-            session.SimCarId, session.CarName, session.ManufacturerName, session.CarClassName, ct).ConfigureAwait(false);
-
-        var stored = RecordingMapper.ToSession(session, layout.Id);
+        var stored = RecordingMapper.ToSession(session, layoutId);
         stored.FuelUsageRate = details?.FuelUsageRate;
         stored.TyreWearRate = details?.TyreWearRate;
         db.Sessions.Add(stored);
-        var entry = RecordingMapper.ToEntry(session, drivers[session.SimDriverId]);
         db.Entry(entry).Property(TimingRepository.SessionId).CurrentValue = stored.Id;
         db.SessionEntries.Add(entry);
         db.RecordingEntries.Add(new RecordingEntry
@@ -87,7 +78,7 @@ public sealed class RecordingWriter(RaceRoomDbContext db) : IRecordingWriter
             SessionId = stored.Id,
             EntryNumber = entry.EntryNumber,
         });
-        db.Recordings.Add(RecordingMapper.ToRecording(session, stored.Id, version.Id, car?.Id, schemaVersion, uploader));
+        db.Recordings.Add(RecordingMapper.ToRecording(session, stored.Id, version.Id, schemaVersion, uploader));
         try
         {
             await db.SaveChangesAsync(ct).ConfigureAwait(false);

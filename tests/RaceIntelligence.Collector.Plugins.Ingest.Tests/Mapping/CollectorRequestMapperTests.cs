@@ -53,32 +53,6 @@ public class CollectorRequestMapperTests
     }
 
     [Fact]
-    public void ToSessionCreateRequest_keeps_the_sim_identifiers_distinct_from_the_human_readable_names()
-    {
-        // Names and ids are both nullable strings on the same record. RaceRoom populates the ids
-        // and leaves the names null; a sim with names would do the opposite. Neither may leak into
-        // the other's field.
-        var session = SessionInfoFactory.Create() with
-        {
-            CarName = "name-car",
-            CarClassName = "name-class",
-            ManufacturerName = "name-manufacturer",
-            SimCarId = "id-car",
-            SimCarClassId = "id-class",
-            SimManufacturerId = "id-manufacturer",
-        };
-
-        var request = CollectorRequestMapper.ToRecordingCreateRequest(session);
-
-        request.CarName.ShouldBe("name-car");
-        request.CarClassName.ShouldBe("name-class");
-        request.ManufacturerName.ShouldBe("name-manufacturer");
-        request.SimCarId.ShouldBe("id-car");
-        request.SimCarClassId.ShouldBe("id-class");
-        request.SimManufacturerId.ShouldBe("id-manufacturer");
-    }
-
-    [Fact]
     public void ToSessionCreateRequest_maps_the_identifying_and_track_fields()
     {
         var startedAt = DateTimeOffset.UtcNow.AddMinutes(-30);
@@ -86,6 +60,9 @@ public class CollectorRequestMapperTests
         {
             TrackName = "Track Name",
             LayoutName = "Layout Name",
+            SimTrackId = "track-1840",
+            SimLayoutId = "layout-1841",
+            SimLiveryId = "livery-12472",
             LayoutLengthMeters = 4321f,
             SessionType = (SessionType)2,
             PlayerName = "Player Name",
@@ -96,6 +73,9 @@ public class CollectorRequestMapperTests
         request.RecordingId.ShouldBe(session.RecordingId);
         request.TrackName.ShouldBe("Track Name");
         request.LayoutName.ShouldBe("Layout Name");
+        request.SimTrackId.ShouldBe("track-1840");
+        request.SimLayoutId.ShouldBe("layout-1841");
+        request.SimLiveryId.ShouldBe("livery-12472");
         request.LayoutLengthMeters.ShouldBe(4321f);
         request.SessionType.ShouldBe(2);
         request.StartedAtUtc.ShouldBe(startedAt);

@@ -40,9 +40,11 @@ internal sealed class Seed(ReadAppFixture fixture)
             StartedAtUtc: startedAt ?? DateTimeOffset.UtcNow,
             SimDriverId: simDriverId ?? $"sim-{id:N}",
             PlayerName: playerName ?? "Test Driver",
-            CarName: "Test GT3 Car",
-            CarClassName: "GT3",
-            ManufacturerName: "Acme Motors",
+            SimTrackId: "1840",
+            SimLayoutId: "1841",
+            SimCarId: "12405",
+            SimCarClassId: "1703",
+            SimLiveryId: "12472",
             Details: RaceRoomDetails.ToJson(new RaceRoomSessionDetails { FuelUsageRate = 1, TyreWearRate = 3 }));
 
         var response = await PostJsonAsync("/api/v1/recordings", request);
