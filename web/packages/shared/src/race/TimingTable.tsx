@@ -65,7 +65,8 @@ const COLUMNS: readonly Column[] = [
   {
     id: 'class',
     name: 'Class',
-    about: 'Its logo, and the place in it. Not there when all cars are in the same one.',
+    about:
+      'Its logo, and the place in it. The list by the tabs has their names. Not there when all cars are in the same one.',
     width: 54,
     head: () => (
       <th scope="col" className="timing__text">

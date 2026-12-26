@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from
 import type { ChartProps } from '../layout/catalogue';
 import type { ChartPart } from '../layout/parts';
 import { useSimBase } from '../sim/sim';
-import { ClassSymbol, classColour } from './ClassMark';
+import { ClassShape, classColour } from './ClassMark';
 import {
   labelAt,
   nearest,
@@ -346,14 +346,7 @@ export function CircleDrawing({
             <title>{tooltipOf(car)}</title>
             <circle className="doom__reach" cx={x} cy={y} r={REACH} />
             {isDriver && <circle className="doom__halo" cx={x} cy={y} r={15} />}
-            <ClassSymbol
-              id={car.row.simCarClassId}
-              index={classOf(car)}
-              x={x}
-              y={y}
-              size={isDriver ? 9 : 6}
-              logoSize={isDriver ? 12 : 9}
-            />
+            <ClassShape index={classOf(car)} x={x} y={y} size={isDriver ? 9 : 6} />
           </g>
         );
       })}

@@ -20,6 +20,7 @@ import { LayoutView } from '../layout/LayoutView';
 import { TabRow } from '../layout/TabRow';
 import { LAPS_TAB } from '../stored/charts';
 import { useStoredCopy, type StoredCopy } from '../stored/useStoredCopy';
+import { ClassList } from './ClassMark';
 import { DriverPicker } from './DriverPicker';
 import { leastOf, useLayout, useStacked, type Layout } from '../layout/useLayout';
 import { trackLabel } from '../sessions/trackLabel';
@@ -32,6 +33,7 @@ import { RaceSessionProvider } from './RaceSessionProvider';
 import type { RaceState } from './RaceTracker';
 import { useRaceSession, type RaceSession } from './session';
 import { LIVE_TABS } from './tabs';
+import { useField } from './useField';
 
 const NO_DRIVERS: readonly string[] = [];
 const NO_RECORDINGS: readonly string[] = [];
@@ -266,6 +268,7 @@ function Room({
       fill={!stacked}
       row={
         <TabRow layout={layout} canEdit={!stacked}>
+          {rows !== null && <LiveClasses rows={rows} />}
           {rows !== null && rows.length > 0 && selected !== null && (
             <DriverPicker rows={rows} selected={selected} onSelect={setSelected} />
           )}
@@ -321,6 +324,10 @@ function Room({
       )}
     </Page>
   );
+}
+
+function LiveClasses({ rows }: { rows: readonly TowerRow[] }) {
+  return <ClassList classes={useField(rows).classes} />;
 }
 
 function Charts({

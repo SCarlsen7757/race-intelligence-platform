@@ -107,6 +107,14 @@ const figure = (name: string) =>
 const select = (name: string) =>
   act(async () => screen.getByRole('button', { name: new RegExp(name) }).click());
 
+const classList = () => screen.queryByRole('list', { name: 'Classes' });
+
+const warnings = () =>
+  screen
+    .queryAllByRole('listitem')
+    .filter((item) => classList()?.contains(item) !== true)
+    .map((item) => item.textContent);
+
 const cells = (name: RegExp) =>
   [...screen.getByRole('row', { name }).querySelectorAll('td, th')].map((cell) => cell.textContent);
 
@@ -387,9 +395,8 @@ describe('the Race screen', () => {
   it('only mentions what is out of the ordinary', async () => {
     await open();
     await race(100);
-    const said = () => screen.getAllByRole('listitem').map((item) => item.textContent);
     await deliver(slow({ sample: { flagYellow: 0, damageEngine: 1 } }));
-    expect(screen.queryAllByRole('listitem')).toEqual([]);
+    expect(warnings()).toEqual([]);
 
     await deliver(
       slow({
@@ -406,13 +413,40 @@ describe('the Race screen', () => {
         pitWindow: { status: 'Open', start: 12, end: 20, unit: 'Laps' },
       },
     );
-    expect(said()).toEqual([
+    expect(warnings()).toEqual([
       'Pit window open, lap 12 to lap 20',
       'Stop requested',
       'Yellow flag',
       'Suspension 63 %',
       'Incidents 30 of 40',
     ]);
+  });
+
+  it('has the same shape for a class in the circle as in the list by the tabs', async () => {
+    await open();
+    await race(100);
+    const marks = (parent: Element) =>
+      [...parent.querySelectorAll(':is(circle, rect, path)[fill^="var(--class-"]')].map(
+        (mark) => `${mark.tagName} ${mark.getAttribute('fill')}`,
+      );
+    const listed = (name: string) =>
+      marks(screen.getAllByRole('listitem').find((item) => item.textContent === name)!);
+    const onCircle = (driver: string) =>
+      [...document.querySelectorAll('.doom__circle g')]
+        .filter((car) => car.querySelector('title')?.textContent?.startsWith(driver))
+        .flatMap(marks);
+
+    expect(listed('Class fast')).toHaveLength(1);
+    expect(listed('Class fast')).not.toEqual(listed('Class slow'));
+    expect(onCircle('Ben Blue')).toEqual(listed('Class fast'));
+    expect(onCircle('Cleo Cole')).toEqual(listed('Class slow'));
+    expect(document.querySelector('.doom__circle image')).toBeNull();
+  });
+
+  it('has no list of classes when all cars are in the same one', async () => {
+    await open();
+    await race(100, (row) => ({ ...row, simCarClassId: 'fast' }));
+    expect(classList()).toBeNull();
   });
 
   it('says only of a car that has stopped that it has', async () => {
@@ -746,6 +780,6 @@ describe('the Race screen', () => {
     expect(screen.getByText('Race, lap 1')).toBeDefined();
     expect(figure('Laps left')).toBe('—');
     expect(screen.queryByRole('columnheader', { name: 'Time' })).toBeNull();
-    expect(screen.queryAllByRole('listitem')).toEqual([]);
+    expect(warnings()).toEqual([]);
   });
 });
