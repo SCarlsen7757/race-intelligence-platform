@@ -112,7 +112,7 @@ describe('a layout from somebody else', () => {
     ],
     [
       row(),
-      'tabs[0].pane.parts: this has to be a list of what is in the row, with 1 to 100 parts.',
+      'tabs[0].pane.parts: this has to be a list of what is beside or above each other, with 1 to 100 parts.',
     ],
     [
       row(half(A), { size: 0, pane: B }),
@@ -134,6 +134,8 @@ describe('a layout from somebody else', () => {
   });
 
   it('says everything that is wrong at once', () => {
+    const inside = [half({ chart: 'x' }), { size: 0, pane: B }];
+    expect(paneOf({ split: 'grid', parts: inside }).problems).toHaveLength(3);
     const { problems } = paneOf(row(half({ chart: 'x' }), half({ chart: 'engine', show: ['y'] })));
     expect(problems).toHaveLength(2);
     expect(problemsText(problems)).toContain(`- ${problems[1]}`);

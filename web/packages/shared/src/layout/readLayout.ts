@@ -334,14 +334,15 @@ class Reader {
   private split(value: Fields, path: string, depth: number, more: readonly string[]): Pane | null {
     const { split: direction, parts } = value;
     this.others(value, path, ['split', 'parts', ...more]);
-    if (direction !== 'row' && direction !== 'column') {
+    const isKnown = direction === 'row' || direction === 'column';
+    if (!isKnown) {
+      // What is in it is still read, so that everything that is wrong is said at once.
       this.problems.push(`${path}.split: this has to be "row" or "column".`);
-      return null;
     }
 
     if (!Array.isArray(parts) || parts.length === 0 || parts.length > LONGEST_LIST) {
       this.problems.push(
-        `${path}.parts: this has to be a list of what is in the ${direction}, with 1 to ${LONGEST_LIST} parts.`,
+        `${path}.parts: this has to be a list of what is beside or above each other, with 1 to ${LONGEST_LIST} parts.`,
       );
       return null;
     }
@@ -376,7 +377,7 @@ class Reader {
       return pane === null ? null : { size: share, pane };
     });
 
-    return inside.every((part) => part !== null)
+    return isKnown && inside.every((part) => part !== null)
       ? inside.length === 1
         ? inside[0]!.pane
         : splitOf(direction, inside)
