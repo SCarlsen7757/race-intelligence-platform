@@ -37,6 +37,16 @@ describe.each([
     }
   });
 
+  it('can all be reached from the first one', () => {
+    const reached = new Set([START]);
+    for (const id of reached) {
+      const { sections, see = [] } = pages.find((page) => page.id === id)!;
+      const terms = sections.flatMap((section) => section.terms ?? []);
+      [...see, ...terms.flatMap(({ page }) => page ?? [])].forEach((next) => reached.add(next));
+    }
+    expect(ids.filter((id) => !reached.has(id))).toEqual([]);
+  });
+
   it('are there for every chart', () => {
     const wanted = [
       ...liveCharts(sim).map((chart) => pageOf('live', chart)),
@@ -73,6 +83,13 @@ describe('the search in the guide', () => {
     expect(titles('FUEL')[0]).toBe('Fuel');
     expect(titles('nothing like it')).toEqual([]);
     expect(titles('  ')).toEqual([]);
+  });
+
+  it('finds the page with that very name first, and what is measured in a unit', () => {
+    for (const title of pages.map((page) => page.title)) {
+      expect(titles(title)[0]).toBe(title);
+    }
+    expect(titles('rpm')).toContain('Traces');
   });
 
   it('finds a part of a chart, and says which', () => {
@@ -112,6 +129,8 @@ describe('the guide', () => {
       '/guide/sessions',
     );
 
+    // With a key held down the browser may follow the link, which then must not be here.
+    expect(inside.getByRole('link', { name: 'Live now' }).getAttribute('target')).toBe('_blank');
     await act(async () => fireEvent.click(inside.getByRole('link', { name: 'Live now' })));
     expect(document.activeElement?.textContent).toBe('Watch a session live');
     expect(router.state.location.pathname).toBe('/');
@@ -122,6 +141,26 @@ describe('the guide', () => {
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     expect(panel()).toBeNull();
     expect(document.activeElement).toBe(opener);
+  });
+
+  it('covers a phone, so that nothing behind it can be reached', async () => {
+    const showModal = vi.fn(function (this: HTMLDialogElement) {
+      this.open = true;
+    });
+    HTMLDialogElement.prototype.showModal = showModal;
+    const close = vi.fn();
+    HTMLDialogElement.prototype.close = close;
+    vi.stubGlobal('innerWidth', 390);
+    await renderApp('/');
+    await click('Guide');
+    expect(showModal).toHaveBeenCalledOnce();
+    // Escape and the gesture for going back close a dialog without a key being pressed.
+    const panel = screen.getByRole<HTMLDialogElement>('dialog');
+    panel.open = false;
+    fireEvent(panel, new Event('close'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // Without it the keyboard would not go back to the button.
+    expect(close).toHaveBeenCalledOnce();
   });
 
   it('has an address for each page, and says when there is none', async () => {
@@ -138,8 +177,13 @@ describe('the guide', () => {
 
     await act(async () => router.history.push('/guide/gone'));
     expect(title()).toBe('There is no such page');
-    await click('start here', 'link');
+    await act(async () =>
+      within(screen.getByRole('navigation', { name: 'See also' }))
+        .getByRole('link', { name: 'Start here' })
+        .click(),
+    );
     expect(router.state.location.pathname).toBe(`/guide/${START}`);
+    expect(document.activeElement?.textContent).toBe('Start here');
   });
 
   it('goes to the first page that was found with Enter', async () => {

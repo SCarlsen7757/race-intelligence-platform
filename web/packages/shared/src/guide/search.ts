@@ -6,7 +6,7 @@ export interface Found {
   readonly term: GuideTerm | null;
 }
 
-const textOf = ({ name, about }: GuideTerm) => `${name} ${about}`;
+const textOf = ({ name, unit = '', about }: GuideTerm) => `${name} ${unit} ${about}`;
 
 /** The pages with all of these words, those that are about them first. */
 export function searchPages(pages: readonly GuidePage[], text: string): readonly Found[] {
@@ -24,7 +24,9 @@ export function searchPages(pages: readonly GuidePage[], text: string): readonly
     .flatMap((page): (Found & { rank: number })[] => {
       const { title, about, group, sections } = page;
       if (has(title)) {
-        return [{ page, term: null, rank: 0 }];
+        // Lap time comes before Lap times.
+        const isAll = title.toLowerCase() === words.join(' ');
+        return [{ page, term: null, rank: isAll ? -1 : 0 }];
       }
 
       const terms = sections.flatMap((section) => section.terms ?? []);

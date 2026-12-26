@@ -22,6 +22,8 @@ export function GuideLink({
       {...others}
       to="/guide/{-$page}"
       params={{ page }}
+      // Whatever a key with the click means in this browser, the race stays where it is.
+      {...(turn !== null && { target: '_blank' })}
       onClick={(event) => {
         // With Ctrl and the like it is still a link, to open in a new tab.
         if (turn !== null && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {

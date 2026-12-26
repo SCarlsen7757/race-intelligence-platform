@@ -4,6 +4,9 @@ import { GuideArticle } from './GuideArticle';
 import { PanelContext } from './GuideLink';
 import { guidePages, START } from './pages';
 
+/** As in guide.css. */
+const PHONE = 760;
+
 /**
  * One page of the guide over the screen. What is behind it goes on, and can be used.
  *
@@ -28,7 +31,11 @@ export const GuidePanel = memo(function GuidePanel({
   useLayoutEffect(() => {
     const box = panel.current!;
     const opener = document.activeElement;
-    if (typeof box.showPopover === 'function') {
+    const covers = window.innerWidth < PHONE && typeof box.showModal === 'function';
+    if (covers) {
+      // It covers everything there, so nothing behind it may be reached.
+      box.showModal();
+    } else if (typeof box.showPopover === 'function') {
       box.showPopover();
     } else {
       // A browser that does not know the attribute shows it as an ordinary dialog.
@@ -37,6 +44,12 @@ export const GuidePanel = memo(function GuidePanel({
     box.querySelector('h2')!.focus();
 
     return () => {
+      if (covers) {
+        // It gives the keyboard back itself. Until it is closed, nothing else can have it.
+        box.close();
+        return;
+      }
+
       // The keyboard goes back, unless it has gone somewhere else in the meantime.
       if (box.contains(document.activeElement) && opener instanceof HTMLElement) {
         opener.focus();
@@ -51,6 +64,12 @@ export const GuidePanel = memo(function GuidePanel({
       className="guide-panel"
       data-side={side}
       aria-label="Guide"
+      onClose={({ currentTarget }) => {
+        // The word of it comes later, and React opens it twice in development.
+        if (!currentTarget.open) {
+          onClose();
+        }
+      }}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.stopPropagation();

@@ -4,6 +4,7 @@ import { useSim } from '../sim/sim';
 import { Page } from '../ui/Page';
 import { GuideArticle } from './GuideArticle';
 import { GuideLink } from './GuideLink';
+import type { GuidePage } from './page';
 import { guidePages, START } from './pages';
 import { searchPages } from './search';
 
@@ -14,6 +15,14 @@ export function GuideView() {
     page?: string;
   };
   const page = pages.find(({ id }) => id === wanted);
+  const missing: GuidePage = {
+    id: wanted,
+    title: 'There is no such page',
+    group: '',
+    about: 'Search for it, or go on from here.',
+    sections: [],
+    see: [START],
+  };
 
   return (
     <Page title="Guide">
@@ -21,16 +30,7 @@ export function GuideView() {
         <a className="guide__jump" href="#pages">
           All pages
         </a>
-        {page === undefined ? (
-          <article className="guide__page">
-            <h2>There is no such page</h2>
-            <p>
-              Search for it, or <GuideLink page={START}>start here</GuideLink>.
-            </p>
-          </article>
-        ) : (
-          <GuideArticle page={page} pages={pages} />
-        )}
+        <GuideArticle page={page ?? missing} pages={pages} />
         <Contents current={page?.id} />
       </div>
     </Page>

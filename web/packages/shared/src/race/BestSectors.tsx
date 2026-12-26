@@ -20,7 +20,7 @@ interface Driver {
 const sector = (number: number): ChartPart => ({
   id: `s${number}`,
   name: `Sector ${number}`,
-  about: 'The best one of all valid laps.',
+  about: 'The best one the driver has done.',
   width: 54,
 });
 
