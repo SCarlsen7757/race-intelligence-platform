@@ -4,7 +4,7 @@ import { ApiError } from './api';
 /** Called when the server says the login has ended. Null while nobody is signed in. */
 export const SignedOutContext = createContext<(() => void) | null>(null);
 
-/** Runs one request at a time, and keeps what went wrong until the next try. */
+/** Runs one request at a time, and keeps what went wrong until the next try. What is asked while it is busy is left. */
 export function useAction() {
   const signedOut = useContext(SignedOutContext);
   const [busy, setBusy] = useState(false);
@@ -30,5 +30,13 @@ export function useAction() {
     }
   }
 
-  return { busy, error, run: (work: () => Promise<void>) => void perform(work) };
+  return {
+    busy,
+    error,
+    run: (work: () => Promise<void>) => {
+      if (!busy) {
+        void perform(work);
+      }
+    },
+  };
 }

@@ -210,6 +210,15 @@ message.
 - **Example:** `web/packages/shared/src/ui/ErrorBanner.tsx`, and `[role='status']` in `web/packages/shared/src/ui/base.css`
 - **Checked by:** Review
 
+### A field says itself what is wrong with it
+Below the box, when somebody leaves it or sends the form, and not while they are typing for the first time. The form then
+goes to the first field that is wrong. What the field needs is above the box, so that it is read before typing. What
+the server answers is an `ErrorText` at the end of the form. The browser's own bubbles are off, because they are gone after a
+few seconds.
+- **Why:** The words are beside what has to be changed, and a screen reader reads them with the field
+- **Example:** `Field` and `Form` in `web/apps/admin/app/Form.tsx`
+- **Checked by:** `web/apps/admin/app/app.test.tsx`
+
 ### What can be clicked is a button or a link
 A whole row may be clickable for the mouse, but then there is a button in it that does the same.
 - **Example:** `SectorTable` in `web/packages/shared/src/race/BestSectors.tsx`

@@ -2,7 +2,7 @@
 
 /* Selected and most important both mean inverted, as everywhere else. */
 .button--primary,
-.button--primary:hover:not(:disabled) {
+.button--primary:hover:not([aria-disabled='true']) {
   border-color: var(--ink);
   background: var(--ink);
   color: var(--ground);
@@ -14,8 +14,25 @@
 }
 
 .link-button {
+  min-height: var(--control);
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+/* It cannot be used just now. */
+.link-button[aria-disabled='true'],
+.choice:has([aria-disabled='true']) {
+  opacity: 0.6;
+}
+
+/* As `.page__title` in page.css: nobody chose these, so there is nothing to show. */
+:is(.gate, .gate h1, .driver h2, .driver__section, .rows__row):focus-visible {
+  outline: 0;
+}
+
+/* Edge has a button of its own for showing a password. */
+::-ms-reveal {
+  display: none;
 }
 
 .field {
@@ -31,8 +48,19 @@
   font-size: var(--small);
 }
 
-.field input:user-invalid {
+.field [aria-invalid='true'] {
   border-color: var(--error);
+}
+
+.field__box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.field__box input {
+  flex: 1 1 8rem;
+  min-width: 0;
 }
 
 .field__hint {
@@ -69,6 +97,20 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-16);
+}
+
+.gate details {
+  margin-top: var(--space-12);
+  overflow-wrap: anywhere;
+}
+
+.gate summary {
+  padding: var(--space-8) 0;
+  cursor: pointer;
+}
+
+.gate details p {
+  margin: 0 0 var(--space-8);
 }
 
 /* The list of drivers, and the one that is open */
@@ -132,7 +174,7 @@
   line-height: 1.5;
 }
 
-.driver__section > p {
+.driver__section > p:not(.error) {
   margin: 0 0 var(--space-8);
   max-width: 65ch;
   color: var(--muted);
@@ -187,16 +229,12 @@
 .inline-form {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: start;
   gap: var(--space-8);
 }
 
 .inline-form .field {
   flex: 1 1 10rem;
-}
-
-.inline-form > .link-button {
-  min-height: var(--control);
 }
 
 .inline-form > .error {
@@ -205,6 +243,7 @@
 
 .new-key {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-8);
   justify-items: start;
   margin: var(--space-12) 0 var(--space-16);
@@ -214,18 +253,15 @@
 
 .new-key p {
   margin: 0;
-}
-
-.new-key__value {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-8);
-  width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .new-key input {
-  flex: 1 1 17.5rem;
-  min-width: 0;
+  width: 100%;
+}
+
+.new-key .copy {
+  margin: 0;
 }
 
 @media (width < 47.5em) {

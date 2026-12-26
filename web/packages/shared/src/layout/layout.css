@@ -677,18 +677,6 @@
   font-weight: var(--strong);
 }
 
-.copy {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4) var(--space-12);
-  align-items: center;
-  margin-top: var(--space-6);
-}
-
-.copy textarea {
-  flex: 1 0 100%;
-}
-
 /* A small picture of a tab. */
 
 .share figure > * {

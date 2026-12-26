@@ -1,38 +1,49 @@
 import type { ReactNode } from 'react';
 import { api, type Account } from './api';
-import { ErrorText, Field, Form } from './Form';
+import { ErrorText, Field, Form, PasswordField, Submit } from './Form';
 import { useAction } from './useAction';
+import { useArrival } from './useArrival';
 
 interface Props {
   readonly onDone: (account: Account) => void;
+  /** Whether somebody came here from another page, which had the focus. */
+  readonly isNext: boolean;
 }
 
-export function SignIn({ onDone }: Props) {
+export function SignIn({ onDone, isNext }: Props) {
   const { busy, error, run } = useAction();
 
   return (
-    <Gate title="Sign in">
+    <Gate title="Sign in" isNext={isNext}>
       <Form
         onSubmit={(field) =>
           run(async () => onDone(await api.signIn(field('userName'), field('password'))))
         }
       >
         <NameField />
-        <Field label="Password" name="password" type="password" autoComplete="current-password" />
+        <PasswordField autoComplete="current-password" />
         <ErrorText>{error}</ErrorText>
-        <button type="submit" className="button button--primary" disabled={busy}>
+        <Submit busy={busy} className="button button--primary">
           Sign in
-        </button>
+        </Submit>
       </Form>
+      <details>
+        <summary>I forgot the password</summary>
+        <p>Whoever runs the server can make a new one there:</p>
+        <code>
+          docker compose exec identity dotnet RaceIntelligence.Identity.Api.dll reset-password{' '}
+          &lt;name&gt;
+        </code>
+      </details>
     </Gate>
   );
 }
 
-export function SetUp({ onDone }: Props) {
+export function SetUp({ onDone, isNext }: Props) {
   const { busy, error, run } = useAction();
 
   return (
-    <Gate title="Create the first admin">
+    <Gate title="Create the first admin" isNext={isNext}>
       <p>
         The setup code is in the log of the identity service. It shows that you are the one running
         this server.
@@ -49,21 +60,19 @@ export function SetUp({ onDone }: Props) {
           name="code"
           autoComplete="off"
           autoCapitalize="characters"
+          autoCorrect="off"
           spellCheck={false}
         />
         <NameField />
-        <Field
-          label="Password"
-          name="password"
-          type="password"
+        <PasswordField
           autoComplete="new-password"
           minLength={12}
           hint="At least 12 characters. A few words in a row work well."
         />
         <ErrorText>{error}</ErrorText>
-        <button type="submit" className="button button--primary" disabled={busy}>
+        <Submit busy={busy} className="button button--primary">
           Create admin
-        </button>
+        </Submit>
       </Form>
     </Gate>
   );
@@ -76,17 +85,28 @@ function NameField() {
       name="userName"
       autoComplete="username"
       autoCapitalize="none"
+      autoCorrect="off"
       spellCheck={false}
     />
   );
 }
 
-function Gate({ title, children }: { title: string; children: ReactNode }) {
+function Gate({
+  title,
+  isNext,
+  children,
+}: {
+  title: string;
+  isNext: boolean;
+  children: ReactNode;
+}) {
   return (
     <main className="gate">
       <title>{`${title} | Race Intelligence admin`}</title>
       <p className="gate__product">Race Intelligence admin</p>
-      <h1>{title}</h1>
+      <h1 ref={useArrival(isNext)} tabIndex={-1}>
+        {title}
+      </h1>
       {children}
     </main>
   );

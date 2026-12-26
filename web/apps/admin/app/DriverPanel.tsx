@@ -1,13 +1,19 @@
-import { useId, useState, type ReactNode } from 'react';
+import { isStillAt, passFocusOn } from '@race-intelligence/shared/ui/buttons.ts';
+import { CopyButton } from '@race-intelligence/shared/ui/CopyButton.tsx';
+import { MaybeButton } from '@race-intelligence/shared/ui/MaybeButton.tsx';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { api, type CollectorKey, type Driver, type IssuedKey, type Sim } from './api';
 import { simName } from './Drivers';
-import { ErrorText, Field, Form } from './Form';
+import { ErrorText, Field, Form, Submit } from './Form';
 import { useAction } from './useAction';
+import { useArrival } from './useArrival';
 
 interface Props {
   readonly driver: Driver;
   readonly sims: readonly Sim[];
   readonly onChanged: () => Promise<void>;
+  /** How often somebody went from the list to a driver. */
+  readonly chosen: number;
 }
 
 export function DriverPanel(props: Props) {
@@ -21,15 +27,24 @@ export function DriverPanel(props: Props) {
   );
 }
 
-function DriverName({ driver, onChanged }: Props) {
-  const [editing, setEditing] = useState(false);
+function DriverName({ driver, onChanged, chosen }: Props) {
+  /** Null when it has not just been closed. After that the keyboard goes back to the button. */
+  const [editing, setEditing] = useState<boolean | null>(null);
   const { busy, error, run } = useAction();
+  const heading = useArrival(chosen);
 
-  if (!editing) {
+  if (editing !== true) {
     return (
       <div className="driver__name">
-        <h2>{driver.displayName}</h2>
-        <button type="button" className="link-button" onClick={() => setEditing(true)}>
+        <h2 ref={heading} tabIndex={-1}>
+          {driver.displayName}
+        </h2>
+        <button
+          type="button"
+          className="link-button"
+          autoFocus={editing === false}
+          onClick={() => setEditing(true)}
+        >
           Rename
         </button>
       </div>
@@ -39,11 +54,11 @@ function DriverName({ driver, onChanged }: Props) {
   return (
     <Form
       className="inline-form"
-      onSubmit={(field) =>
+      onSubmit={(field, form) =>
         run(async () => {
           await api.rename(driver.id, field('displayName'));
           await onChanged();
-          setEditing(false);
+          setEditing(isStillAt(form) ? false : null);
         })
       }
     >
@@ -53,13 +68,12 @@ function DriverName({ driver, onChanged }: Props) {
         defaultValue={driver.displayName}
         autoComplete="off"
         autoFocus
-      />
-      <button type="submit" className="button" disabled={busy}>
-        Save name
-      </button>
-      <button type="button" className="link-button" onClick={() => setEditing(false)}>
-        Cancel
-      </button>
+      >
+        <Submit busy={busy}>Save name</Submit>
+        <button type="button" className="link-button" onClick={() => setEditing(false)}>
+          Cancel
+        </button>
+      </Field>
       <ErrorText>{error}</ErrorText>
     </Form>
   );
@@ -79,23 +93,25 @@ function Uploads({ driver, sims, onChanged }: Props) {
           <code>Identity__Sims__raceroom=RaceRoom</code>.
         </p>
       )}
-      {keys.map((key) => (
-        <label key={key} className="choice">
-          <input
-            type="checkbox"
-            checked={driver.uploadSims.includes(key)}
-            disabled={busy}
-            onChange={(event) => {
-              const allowed = event.currentTarget.checked;
-              run(async () => {
-                await api.setUpload(driver.id, key, allowed);
-                await onChanged();
-              });
-            }}
-          />
-          {simName(key, sims)}
-        </label>
-      ))}
+      <div role="group" aria-label="May upload">
+        {keys.map((key) => (
+          <label key={key} className="choice">
+            <input
+              type="checkbox"
+              checked={driver.uploadSims.includes(key)}
+              aria-disabled={busy}
+              onChange={(event) => {
+                const allowed = event.currentTarget.checked;
+                run(async () => {
+                  await api.setUpload(driver.id, key, allowed);
+                  await onChanged();
+                });
+              }}
+            />
+            {simName(key, sims)}
+          </label>
+        ))}
+      </div>
       <ErrorText>{error}</ErrorText>
     </Section>
   );
@@ -123,7 +139,9 @@ function Keys({ driver, onChanged }: Props) {
           ))}
         </ul>
       )}
-      {issued !== null && <NewKey issued={issued} onDone={() => setIssued(null)} />}
+      {issued !== null && (
+        <NewKey key={issued.key.id} issued={issued} onDone={() => setIssued(null)} />
+      )}
       <Form
         className="inline-form"
         onSubmit={(field, form) =>
@@ -134,10 +152,9 @@ function Keys({ driver, onChanged }: Props) {
           })
         }
       >
-        <Field label="Computer" name="label" autoComplete="off" />
-        <button type="submit" className="button" disabled={busy}>
-          Create key
-        </button>
+        <Field label="Computer" name="label" autoComplete="off">
+          <Submit busy={busy}>Create key</Submit>
+        </Field>
         <ErrorText>{error}</ErrorText>
       </Form>
     </Section>
@@ -145,29 +162,35 @@ function Keys({ driver, onChanged }: Props) {
 }
 
 function NewKey({ issued, onDone }: { issued: IssuedKey; onDone: () => void }) {
-  const [copied, setCopied] = useState(false);
   const id = useId();
+  const field = useRef<HTMLInputElement>(null);
 
   return (
-    <div className="new-key" role="status">
-      <label htmlFor={id}>Key for {issued.key.label}</label>
-      <div className="new-key__value">
-        <input id={id} readOnly value={issued.secret} onFocus={(event) => event.target.select()} />
-        <button
-          type="button"
-          className="button button--primary"
-          onClick={() =>
-            void navigator.clipboard.writeText(issued.secret).then(() => setCopied(true))
-          }
-        >
-          {copied ? 'Copied' : 'Copy key'}
-        </button>
-      </div>
+    // The keyboard goes to the button for copying it, and that says what it is in.
+    <div className="new-key" role="group" aria-labelledby={`${id}-label`}>
+      <label id={`${id}-label`} htmlFor={id}>
+        Key for {issued.key.label}
+      </label>
+      <input
+        ref={field}
+        id={id}
+        readOnly
+        value={issued.secret}
+        onFocus={(event) => event.target.select()}
+      />
+      <CopyButton label="Copy key" text={issued.secret} field={field} autoFocus />
       <p>
         Copy it now, because it cannot be shown again. The collector needs it in two settings:{' '}
         <code>Collector__Ingest__ApiKey</code> and <code>Collector__Live__ApiKey</code>.
       </p>
-      <button type="button" className="link-button" onClick={onDone}>
+      <button
+        type="button"
+        className="link-button"
+        onClick={({ currentTarget }) => {
+          passFocusOn(currentTarget);
+          onDone();
+        }}
+      >
         Hide key
       </button>
     </div>
@@ -183,12 +206,14 @@ function KeyRow({
   collectorKey: CollectorKey;
   onRevoked: () => Promise<void>;
 }) {
-  const [asking, setAsking] = useState(false);
+  /** Null until it has been asked. After that the keyboard goes back to the button. */
+  const [asking, setAsking] = useState<boolean | null>(null);
   const { busy, error, run } = useAction();
+  const row = useRef<HTMLLIElement>(null);
 
   if (key.revokedAt !== null) {
     return (
-      <li className="rows__row rows__row--ended">
+      <li ref={row} className="rows__row rows__row--ended" tabIndex={-1}>
         <span>{key.label}</span>
         <span>Revoked {date(key.revokedAt)}</span>
       </li>
@@ -196,25 +221,29 @@ function KeyRow({
   }
 
   return (
-    <li className="rows__row">
+    <li ref={row} className="rows__row" tabIndex={-1}>
       <span>{key.label}</span>
       <span className="rows__detail">Created {date(key.createdAt)}</span>
       {asking ? (
         <div className="rows__confirm">
           <span>The collector on {key.label} stops within a minute. This cannot be undone.</span>
-          <button
-            type="button"
+          <MaybeButton
             className="button button--danger"
-            disabled={busy}
+            isPossible={!busy}
             onClick={() =>
               run(async () => {
                 await api.revokeKey(driverId, key.id);
+                // The buttons go, and the row says from now on that it is revoked. It is not there when
+                // another driver has been chosen in the meantime.
+                if (row.current !== null && isStillAt(row.current)) {
+                  row.current.focus();
+                }
                 await onRevoked();
               })
             }
           >
             Revoke key
-          </button>
+          </MaybeButton>
           <button type="button" className="link-button" autoFocus onClick={() => setAsking(false)}>
             Keep key
           </button>
@@ -224,6 +253,7 @@ function KeyRow({
           type="button"
           className="link-button"
           aria-label={`Revoke ${key.label}`}
+          autoFocus={asking === false}
           onClick={() => setAsking(true)}
         >
           Revoke
@@ -250,20 +280,22 @@ function Accounts({ driver, sims, onChanged }: Props) {
             <li key={`${account.simKey}/${account.simDriverId}`} className="rows__row">
               <span>{account.simDriverId}</span>
               <span className="rows__detail">{simName(account.simKey, sims)}</span>
-              <button
-                type="button"
+              <MaybeButton
                 className="link-button"
                 aria-label={`Unlink ${account.simDriverId}`}
-                disabled={busy}
-                onClick={() =>
+                isPossible={!busy}
+                onClick={({ currentTarget }) =>
                   run(async () => {
                     await api.unlinkAccount(driver.id, account);
+                    if (isStillAt(currentTarget)) {
+                      passFocusOn(currentTarget);
+                    }
                     await onChanged();
                   })
                 }
               >
                 Unlink
-              </button>
+              </MaybeButton>
             </li>
           ))}
         </ul>
@@ -289,10 +321,16 @@ function Accounts({ driver, sims, onChanged }: Props) {
               ))}
             </select>
           </div>
-          <Field label="Driver id" name="simDriverId" autoComplete="off" spellCheck={false} />
-          <button type="submit" className="button" disabled={busy}>
-            Link account
-          </button>
+          <Field
+            label="Driver id"
+            name="simDriverId"
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+          >
+            <Submit busy={busy}>Link account</Submit>
+          </Field>
         </Form>
       )}
       <ErrorText>{error}</ErrorText>
@@ -304,7 +342,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
 
   return (
-    <section className="driver__section" aria-labelledby={id}>
+    // It takes the focus when what had it in there is gone.
+    <section className="driver__section" aria-labelledby={id} tabIndex={-1}>
       <h3 id={id}>{title}</h3>
       {children}
     </section>
