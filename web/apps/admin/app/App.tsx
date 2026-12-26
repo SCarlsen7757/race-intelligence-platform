@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { SkipButton } from '@race-intelligence/shared/ui/SkipButton.tsx';
+import { useEffect, useRef, useState } from 'react';
 import { api, type Account } from './api';
 import { Drivers } from './Drivers';
 import { ErrorText } from './Form';
@@ -11,6 +12,7 @@ export function App() {
   const [account, setAccount] = useState<Account | null>(null);
   const loading = useAction();
   const signingOut = useAction();
+  const main = useRef<HTMLElement>(null);
   const load = () => loading.run(async () => setAccount(await api.account()));
 
   // Once, when the page opens.
@@ -43,6 +45,7 @@ export function App() {
     <SignedOutContext value={() => setAccount(NOBODY)}>
       <div className="page">
         <title>Drivers | Race Intelligence admin</title>
+        <SkipButton to={main} />
         <header className="page__header">
           <h1 className="page__title">Race Intelligence admin</h1>
           <div className="page__end">
@@ -62,7 +65,7 @@ export function App() {
             </button>
           </div>
         </header>
-        <main className="page__main">
+        <main ref={main} className="page__main" tabIndex={-1}>
           <ErrorText>{signingOut.error}</ErrorText>
           <Drivers />
         </main>

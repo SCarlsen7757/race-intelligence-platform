@@ -1,3 +1,4 @@
+import { expectAccessible } from '@race-intelligence/shared/testing/accessible.ts';
 import { liveCharts } from '@race-intelligence/shared/race/charts.tsx';
 import { sampledCharts } from '@race-intelligence/shared/compare/sampledCharts.tsx';
 import { guidePages, START } from '@race-intelligence/shared/guide/pages.tsx';
@@ -123,6 +124,7 @@ describe('the guide', () => {
     opener.focus();
     await click('Guide');
     const panel = () => screen.queryByRole('dialog', { name: 'Guide' });
+    await expectAccessible();
     const inside = within(panel()!);
     expect(document.activeElement?.textContent).toBe('Sessions and replay');
     expect(inside.getByRole('link', { name: 'Open the guide' }).getAttribute('href')).toBe(
@@ -166,6 +168,7 @@ describe('the guide', () => {
   it('has an address for each page, and says when there is none', async () => {
     const { router } = await renderApp('/guide');
     expect(title()).toBe('Start here');
+    await expectAccessible();
     await click('Watch a race', 'link');
     expect(router.state.location.pathname).toBe('/guide/live');
     expect(document.activeElement?.textContent).toBe('Watch a session live');

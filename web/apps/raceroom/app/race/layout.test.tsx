@@ -1,3 +1,4 @@
+import { expectAccessible } from '@race-intelligence/shared/testing/accessible.ts';
 import { chartsOf, readPane } from '@race-intelligence/shared/layout/pane.ts';
 import { simulateRace } from '@race-intelligence/shared/testing/simulatedRace.ts';
 import { stubFetch, type FetchStub } from '@race-intelligence/shared/testing/stubFetch.ts';
@@ -102,9 +103,18 @@ describe('the layout of the live screen', () => {
 
     await click('Edit');
     expect(screen.getAllByRole('separator')).toHaveLength(6);
+    await expectAccessible();
     await click('Done');
     expect(screen.queryAllByRole('separator')).toEqual([]);
     expect(localStorage).toHaveLength(0);
+  });
+
+  it('has nothing wrong for a screen reader on any tab', async () => {
+    await open();
+    for (const name of tabs()) {
+      await click(name, 'link');
+      await expectAccessible();
+    }
   });
 
   it('says in a pane why there is nothing to show', async () => {
@@ -120,6 +130,7 @@ describe('the layout of the live screen', () => {
     await click('Add a chart below: Gaps');
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'brake, last' } });
     expect(screen.getByRole('dialog').querySelectorAll('section button')).toHaveLength(1);
+    await expectAccessible();
     await click(/^Brake, last/);
     expect(charts()).toEqual(['Timing', 'Gaps', 'Brake, last 10 s']);
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Move Brake, last 10 s');

@@ -4,6 +4,7 @@ import { GuideContext, type OpenGuide } from '../guide/GuideContext';
 import { GuidePanel } from '../guide/GuidePanel';
 import { useConnected } from '../live/useLive';
 import { ErrorBanner } from './ErrorBanner';
+import { SkipButton } from './SkipButton';
 
 interface PageProps {
   title: string;
@@ -64,33 +65,30 @@ export function Page({
   return (
     <div className={fill === true ? 'page page--fill' : 'page'}>
       <title>{`${tab} | Race Intelligence`}</title>
-      {row !== undefined && (
-        <button type="button" className="button page__skip" onClick={() => main.current!.focus()}>
-          Skip to the content
-        </button>
-      )}
-      <header className="page__header">
-        {back && (
-          <Link to="/" className="button">
-            Sessions
-          </Link>
-        )}
-        <h1 ref={heading} className="page__title" tabIndex={-1}>
-          {title}
-        </h1>
-        {details !== undefined && <p className="page__details">{details}</p>}
-        <div className="page__end">
-          {live === true && <Connection stopped={stopped} />}
-          {links}
-          {guide !== undefined && (
-            <button type="button" className="button" onClick={() => openGuide(guide)}>
-              Guide
-            </button>
+      <SkipButton to={main} />
+      <header>
+        <div className="page__header">
+          {back && (
+            <Link to="/" className="button">
+              Sessions
+            </Link>
           )}
+          <h1 ref={heading} className="page__title" tabIndex={-1}>
+            {title}
+          </h1>
+          {details !== undefined && <p className="page__details">{details}</p>}
+          <div className="page__end">
+            {live === true && <Connection stopped={stopped} />}
+            {links}
+            {guide !== undefined && (
+              <button type="button" className="button" onClick={() => openGuide(guide)}>
+                Guide
+              </button>
+            )}
+          </div>
         </div>
+        {row}
       </header>
-
-      {row}
       {live === true && <ErrorBanner onDismiss={() => heading.current!.focus()} />}
 
       <main ref={main} className="page__main" tabIndex={-1}>

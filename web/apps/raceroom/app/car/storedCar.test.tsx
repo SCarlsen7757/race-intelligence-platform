@@ -1,3 +1,4 @@
+import { expectAccessible } from '@race-intelligence/shared/testing/accessible.ts';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chartsOf } from '@race-intelligence/shared/layout/pane.ts';
@@ -104,12 +105,11 @@ describe('the car in a stored session', () => {
       '1:33.000Not valid',
     );
     expect(pane('Fuel used').getByText('2.00')).toBeDefined();
-    expect(pane('Brake temperature').getByRole('region', { name: 'FL' }).textContent).toBe('FL520');
-    expect(pane('Tyre wear').getByRole('region', { name: 'FL' }).textContent).toBe('FL18');
-    expect(pane('Tyre wear').getByRole('region', { name: 'RR' }).textContent).toBe(
-      'RRNot recorded',
-    );
+    expect(pane('Brake temperature').getByRole('group', { name: 'FL' }).textContent).toBe('FL520');
+    expect(pane('Tyre wear').getByRole('group', { name: 'FL' }).textContent).toBe('FL18');
+    expect(pane('Tyre wear').getByRole('group', { name: 'RR' }).textContent).toBe('RRNot recorded');
     expect(screen.getByRole('region', { name: 'Tyre grip' }).textContent).toContain('Not recorded');
+    await expectAccessible();
   });
 
   it('shows the lap that is chosen, which is in the address', async () => {

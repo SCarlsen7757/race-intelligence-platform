@@ -440,7 +440,7 @@
   background: none;
 }
 
-.parts :is(header, footer) {
+.parts__bar {
   display: flex;
   flex: none;
   gap: var(--space-8);
@@ -547,7 +547,7 @@
   background: color-mix(in srgb, var(--ground) 70%, transparent);
 }
 
-.share header {
+.share__head {
   display: flex;
   flex: none;
   align-items: center;

@@ -85,7 +85,7 @@ body {
 }
 
 /* A message that is not there yet takes no room, but a screen reader still has to know of its place. */
-:is([role='status'], [aria-live]):empty {
+:where([role='status'], [aria-live]):empty {
   position: absolute;
 }
 

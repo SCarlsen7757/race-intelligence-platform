@@ -86,12 +86,12 @@ export function PartsDialog({
       {...{ closedby: 'any' }}
       onClose={onClose}
     >
-      <header>
+      <div className="parts__bar">
         <h2 id={heading}>What to show in {name}</h2>
         <button type="button" className="button" onClick={() => dialog.current!.close()}>
           Close
         </button>
-      </header>
+      </div>
       <ul>
         {list.map((part) => (
           <PartRow
@@ -107,7 +107,7 @@ export function PartsDialog({
           />
         ))}
       </ul>
-      <footer>
+      <div className="parts__bar">
         <button
           type="button"
           className="button"
@@ -125,7 +125,7 @@ export function PartsDialog({
         <span className="visually-hidden" role="status">
           {said}
         </span>
-      </footer>
+      </div>
     </dialog>
   );
 }

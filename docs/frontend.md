@@ -117,7 +117,7 @@ wide. Tables use the narrow font.
 | State | Looks like |
 |---|---|
 | Under the mouse | `--surface` |
-| Focus from the keyboard | A 2 px line 2 px away, or inside where there is no room around it. Only a heading that the page itself moved the focus to has none, because it cannot be pressed |
+| Focus from the keyboard | A 2 px line 2 px away, or inside where there is no room around it. Only a place that the page itself moved the focus to has none, such as the heading, because it cannot be pressed |
 | Chosen or pressed | Inverted. A tab has a 2 px line below it |
 | Cannot be used now | 60 % |
 | Went wrong | The words say what and what to do. In a form the border and the text are `--error` |
@@ -166,3 +166,33 @@ A hover, a size or a place is CSS. A number that is only known while running goe
 `style`, and CSS decides what it does.
 - **Example:** `--from` and `--to` in `web/packages/shared/src/compare/LapTable.tsx`
 - **Checked by:** `web/look.test.ts` for sizes, spaces and fonts in the code
+
+## For those who cannot see the page, or use no mouse
+
+### Everything has a name
+A page has a title of its own, which begins with what it is about. A table has a `<caption>`, a column has a heading even
+when that is only read out, and the row begins with a `<th scope="row">`. A part of a chart that has a name is a
+`role="group"`, because only a pane is a region of the page.
+- **Why:** The tabs of a browser, its history and the list of tables in a screen reader show nothing but these names
+- **Example:** `web/packages/shared/src/race/TimingTable.tsx`, and `tab` in `web/packages/shared/src/ui/Page.tsx`
+- **Checked by:** `expectAccessible()` in `web/packages/shared/src/testing/accessible.ts`, which also runs `axe-core`. A
+  new screen or tab calls it in one of its tests
+
+### The place of a message is there before the message
+A `role="status"` is always on the page, and only its words come and go. While it is empty it takes no room, but it is
+never `display: none`. A list that grows is `aria-live="polite"` and stays a list, so that only the new line is read
+out. "Loading…" is not a message.
+- **Why:** A screen reader only notices words that come into a place it knows
+- **Example:** `web/packages/shared/src/ui/ErrorBanner.tsx`, and `[role='status']` in `web/packages/shared/src/ui/base.css`
+- **Checked by:** Review
+
+### What can be clicked is a button or a link
+A whole row may be clickable for the mouse, but then there is a button in it that does the same.
+- **Example:** `SectorTable` in `web/packages/shared/src/race/BestSectors.tsx`
+- **Checked by:** Review
+
+### The keyboard always has a place to go on from
+On another page that is its heading, and after a button that is gone it is the thing next to it. The first Tab on a page
+leads past the header.
+- **Example:** `useFocusOnArrival` in `web/packages/shared/src/ui/Page.tsx`
+- **Checked by:** `web/apps/raceroom/app/arrival.test.tsx`

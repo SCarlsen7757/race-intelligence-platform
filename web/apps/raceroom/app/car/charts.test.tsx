@@ -53,7 +53,7 @@ function show(
   ).container;
 }
 
-const wheel = (name: string) => screen.getByRole('region', { name }).textContent;
+const wheel = (name: string) => screen.getByRole('group', { name }).textContent;
 
 afterEach(cleanup);
 

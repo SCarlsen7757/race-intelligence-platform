@@ -146,7 +146,8 @@ describe('StoredSessions', () => {
       session({ recordingId: 'c', startedAtUtc: '2026-08-22T12:00:00Z' }),
     );
 
-    expect(await screen.findAllByRole('rowheader')).toHaveLength(2);
+    // Two days, and the track of each session.
+    expect(await screen.findAllByRole('rowheader')).toHaveLength(2 + 3);
     expect(screen.getByText(/^Monday,? 24 August 2026$/)).toBeDefined();
     expect(screen.getByText(/^Saturday,? 22 August 2026$/)).toBeDefined();
   });

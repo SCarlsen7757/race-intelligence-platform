@@ -63,7 +63,7 @@ export function TrackMap(props: TrackMapProps) {
 
   if (circuit.missing || circuit.failed) {
     return (
-      <div className="track-map" role="status">
+      <div className="track-map">
         <p className="pane__missing">
           <b>Track map</b> {circuit.failed ? 'Could not be loaded' : 'Not recorded'}
         </p>

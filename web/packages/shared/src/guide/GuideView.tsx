@@ -49,34 +49,35 @@ function Contents({ current }: { current: string | undefined }) {
 
   return (
     <nav id="pages" className="guide__contents" aria-label="Pages">
-      <form
-        role="search"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (found[0] !== undefined) {
-            void navigate({
-              to: '/guide/{-$page}',
-              params: { page: found[0].page.id },
-            } as never);
-          }
-        }}
-      >
-        <input
-          type="search"
-          aria-label="Search the guide"
-          aria-describedby={status}
-          placeholder="Search"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-        />
-        <p id={status} role="status">
-          {text.trim() === ''
-            ? ''
-            : found.length === 0
-              ? 'No page has these words'
-              : `${found.length} ${found.length === 1 ? 'page' : 'pages'}`}
-        </p>
-      </form>
+      <search>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (found[0] !== undefined) {
+              void navigate({
+                to: '/guide/{-$page}',
+                params: { page: found[0].page.id },
+              } as never);
+            }
+          }}
+        >
+          <input
+            type="search"
+            aria-label="Search the guide"
+            aria-describedby={status}
+            placeholder="Search"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
+          <p id={status} role="status">
+            {text.trim() === ''
+              ? ''
+              : found.length === 0
+                ? 'No page has these words'
+                : `${found.length} ${found.length === 1 ? 'page' : 'pages'}`}
+          </p>
+        </form>
+      </search>
       {text.trim() !== '' ? (
         <ul>
           {found.map(({ page: { id, title, group }, term }) => (

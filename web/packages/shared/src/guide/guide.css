@@ -109,6 +109,8 @@
 }
 
 .guide__contents form p {
+  /* Its room is there from the start, so that the list does not move while somebody types. */
+  position: static;
   min-height: 24px;
   color: var(--muted);
   font-size: var(--small);
@@ -209,7 +211,7 @@
   border-width: 0 2px 0 0;
 }
 
-.guide-panel header {
+.guide-panel__head {
   position: sticky;
   z-index: 1;
   top: 0;
@@ -219,7 +221,7 @@
   background: var(--ground);
 }
 
-.guide-panel header > :last-child {
+.guide-panel__head > :last-child {
   margin-left: auto;
 }
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, type ReactNode } from 'react';
 import { CompareView } from '../compare/CompareView';
 import type { CompareChange, CompareSearch } from '../compare/comparison';
 import { CornerView } from '../compare/CornerView';
@@ -391,17 +391,19 @@ function LapChooser({
   lap: number;
   onLap: (lap: number) => void;
 }) {
+  const id = useId();
+
   return (
-    <label className="driver-picker">
-      <span>Lap</span>
-      <select value={lap} onChange={(event) => onLap(Number(event.target.value))}>
+    <div className="driver-picker">
+      <label htmlFor={id}>Lap</label>
+      <select id={id} value={lap} onChange={(event) => onLap(Number(event.target.value))}>
         {laps.map((number) => (
           <option key={number} value={number}>
             {number}
           </option>
         ))}
       </select>
-    </label>
+    </div>
   );
 }
 

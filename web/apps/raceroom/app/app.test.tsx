@@ -1,3 +1,4 @@
+import { expectAccessible } from '@race-intelligence/shared/testing/accessible.ts';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
@@ -105,6 +106,7 @@ describe('the dashboard', () => {
     });
 
     expect(screen.getByText('Spa, Grand Prix')).toBeDefined();
+    await expectAccessible();
   });
 
   /** Watching a race must not depend on the service that keeps the old ones. */
@@ -229,6 +231,7 @@ describe('the dashboard', () => {
   it('has a way back from an address that leads nowhere', async () => {
     const app = await renderApp('/rooms/room-1/nothing');
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeDefined();
+    await expectAccessible();
 
     await act(async () => screen.getByRole('link', { name: 'Sessions' }).click());
     expect(app.currentPath()).toBe('/');
