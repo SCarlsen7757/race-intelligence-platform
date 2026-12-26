@@ -575,7 +575,8 @@ Under AppHost (Option A) nothing needs setting. Without it, it is three terminal
 # Terminal 1: the hub
 dotnet run --project src/RaceIntelligence.Web --launch-profile http
 
-# Terminal 2: the read API, for stored sessions
+# Terminal 2: the read API, for stored sessions. The database is the one of Option C
+$env:ConnectionStrings__raceintel = "Host=localhost;Port=55432;Database=raceintel;Username=postgres;Password=<postgres-password from the secrets file>"
 dotnet run --project src/RaceIntelligence.Read.RaceRoom --launch-profile http
 
 # Terminal 3: the dashboard, with hot reload

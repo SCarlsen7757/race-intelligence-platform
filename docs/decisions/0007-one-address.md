@@ -35,15 +35,23 @@ but it can't remove the first part of the path, and such rules would not exist a
 
 **No service knows an address of its own.** A page talks to the address it came from. The hub accepts a page when its
 `Origin` is the address that the request was sent to, and a program, which sends none. The read API needs nothing,
-because a browser does not give its answers to other sites unless told to.
+because a browser does not give its answers to other sites unless told to. The scheme is not compared, because an HTTPS proxy
+of one's own in front changes it. No setting says which names the server has either, so a site that points its own name at
+the server at home can read what is open to everybody there. It can't use the portal, because the login belongs to the name
+it was made on.
 
 **The gateway says who is asking, and has a port for each way in.** Services limit how often one address may try a login or a
 key. Port 8080 is for home: the address is that of the connection, whatever the request claims. Port 8081 is for the
 tunnel: the address is in `CF-Connecting-IP`. Anybody who reaches 8081 could write that header, so it is not published.
 This is what 0003 found no safe way to do.
 
-**`/admin` has one spelling on port 8081.** Cloudflare Access protects a path as it is written, and `/ADMIN` and
-`/%61dmin` are the same page to the services. Anything but the exact spelling is refused.
+**A path means the same everywhere, or is refused.** Three programs read it: Cloudflare, the gateway and the service. With
+`..` together with an encoded slash the last two disagree, and `/service/v1` could be reached through `/admin/`. Cloudflare
+Access protects `/admin` but maybe not `/ADMIN`, which is the same page to the services. So the gateway refuses encoded dots
+and slashes, `..`, `//` and every other spelling of `/admin`.
+
+**The login cookie of the portal goes to nobody else.** A browser sends it with every request to the address, and the gateway
+takes it out for everything but `/admin/`.
 
 ## Consequences
 

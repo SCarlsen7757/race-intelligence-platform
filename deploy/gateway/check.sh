@@ -40,7 +40,9 @@ expect 'an unknown key can not upload' 401 \
 # What the services ask each other stays inside, however it is written.
 for path in /service/v1/keys/resolve /admin/../service/v1/keys/resolve /admin/%2e%2e/service/v1/keys/resolve \
   /admin/..%2fservice/v1/keys/resolve /admin//../service/v1/keys/resolve /live/../service/v1/keys/resolve \
-  /raceroom/ingest/service/v1/keys/resolve /admin/service/v1/keys/resolve; do
+  /raceroom/ingest/service/v1/keys/resolve /admin/service/v1/keys/resolve \
+  /admin/a%2fb/../../service/v1/keys/resolve /admin/a%2Fb/%2e%2E/../service/v1/keys/resolve \
+  '/admin/a%5cb/../../service/v1/keys/resolve' '/admin/a\b/../../service/v1/keys/resolve'; do
   expect "$path is closed" 404 "$(from_home -X POST -H 'Content-Type: application/json' -d '{}' "$home$path")"
 done
 
@@ -51,14 +53,14 @@ socket() { # the page's address
 expect 'our own page can watch live' 101 "$(socket "$home")"
 expect 'the page of another site can not' 403 "$(socket https://another-site.example)"
 
-# Through the tunnel, the portal has one spelling.
+# The portal has one spelling, which Cloudflare's login is for.
 expect 'the tunnel: /admin/' 200 "$(from_tunnel http://gateway:8081/admin/)"
 for path in /ADMIN/ /%61dmin/ /admin%2Fapi/v1/account //admin/ /raceroom/../admin/ /./admin/; do
   expect "the tunnel: $path is closed" 404 "$(from_tunnel "http://gateway:8081$path")"
 done
 
-# Ten wrong logins a minute from one address. Claiming to be somebody else helps at home but not one bit, and through
-# the tunnel it is Cloudflare that says it.
+# Ten wrong logins a minute from one address. Claiming to be somebody else does not help at home, and through the tunnel
+# it is Cloudflare that says who it is, whatever else is claimed.
 login='-X POST -H Content-Type:application/json -H Sec-Fetch-Site:same-origin -d {"userName":"nobody","password":"wrong"}'
 got=
 for i in $(seq 12); do
@@ -66,8 +68,13 @@ for i in $(seq 12); do
   got=$(from_home $login -H "CF-Connecting-IP: 192.0.2.$i" -H "X-Forwarded-For: 192.0.2.$i" "$home/admin/api/v1/sign-in")
 done
 expect 'the twelfth wrong login from home, each under another name' 429 "$got"
-# shellcheck disable=SC2086
-expect 'somebody else can still try' 401 \
-  "$(from_tunnel $login -H 'CF-Connecting-IP: 192.0.2.99' http://gateway:8081/admin/api/v1/sign-in)"
+
+wrong_login() { # what Cloudflare says, and how often
+  # shellcheck disable=SC2046,SC2086
+  from_tunnel $login -H "CF-Connecting-IP: $1" -H 'X-Forwarded-For: 192.0.2.77' \
+    $(for _ in $(seq "$2"); do echo '-o /dev/null http://gateway:8081/admin/api/v1/sign-in'; done) | tail -n 1
+}
+expect 'the twelfth wrong login through the tunnel' 429 "$(wrong_login 192.0.2.98 12)"
+expect 'somebody else through the tunnel can still try' 401 "$(wrong_login 192.0.2.99 1)"
 
 exit $failed

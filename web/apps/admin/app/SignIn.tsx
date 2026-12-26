@@ -39,6 +39,16 @@ export function SignIn({ onDone, isNext }: Props) {
   );
 }
 
+/** The browser keeps the login only over HTTPS. Without it, nobody should send a password only to learn that. */
+export const NotSecure = () => (
+  <Gate title="Signing in needs HTTPS" isNext={false}>
+    <p>
+      Open this page at an address that begins with https, or at localhost on the server itself. The
+      deployment guide says how to reach it from another computer.
+    </p>
+  </Gate>
+);
+
 export function SetUp({ onDone, isNext }: Props) {
   const { busy, error, run } = useAction();
 
