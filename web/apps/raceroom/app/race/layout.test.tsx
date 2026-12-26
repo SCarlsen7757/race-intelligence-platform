@@ -322,8 +322,23 @@ describe('the layout of the live screen', () => {
       );
       const add = await screen.findByRole('button', { name: 'Add as a new tab' });
       // The way on is above the button that opened it.
-      expect(document.activeElement!.contains(add)).toBe(true);
-      expect(document.activeElement!.textContent).toContain('One tab is ready to be used.');
+      const result = document.querySelector('.share__result')!;
+      expect(result.contains(add)).toBe(true);
+      expect(document.activeElement).toBe(result);
+      expect(result.querySelector('[role=status]')!.textContent).toContain(
+        'One tab is ready to be used.',
+      );
+
+      // The same one again, and one that says nothing.
+      const open = (files: readonly File[]) => {
+        screen.getByLabelText('Open a file').focus();
+        fireEvent.change(screen.getByLabelText('Open a file'), { target: { files } });
+      };
+      open([file]);
+      await vi.waitFor(() => expect(document.activeElement).toBe(result));
+      open([new File([''], 'empty.json')]);
+      await screen.findByText('There is nothing in this file.');
+      expect(document.activeElement).toBe(result);
     });
 
     it('is undone at once when it is several tabs, and leads back to the one before', async () => {

@@ -119,10 +119,6 @@ describe('a layout from somebody else', () => {
       'tabs[0].pane.parts[1].size: this has to be a number above 0.',
     ],
     [row(half(A), { pane: B }), 'tabs[0].pane.parts[1].size: this has to be a number above 0.'],
-    [
-      row(half(A), { size: 1e-9, pane: B }),
-      'tabs[0].pane.parts[1].size: this is far too small beside the others.',
-    ],
     [{ chart: [[['timing']]] }, 'tabs[0].pane: there is no chart a list.'],
     [
       { chart: 'engine', show: ['x'.repeat(5000)] },
@@ -168,11 +164,24 @@ describe('a layout from somebody else', () => {
 
   it('is not half used when its end is missing', () => {
     const whole = '{ "tabs": [{ "name": "T", "pane": { "chart": "timing" } }, ';
-    for (const text of [whole, `Here it is:\n${whole}`, `[{ "name": "T", "pane": {} }, {`]) {
+    for (const text of [
+      whole,
+      `Here it is:\n${whole}`,
+      `[{ "name": "T", "pane": {} }, {`,
+      `Here: [null, ${whole}`,
+    ]) {
       const { tabs, problems } = read(text);
       expect([tabs, problems.length]).toEqual([[], 1]);
       expect(problems[0]).toMatch(/not complete/);
     }
+  });
+
+  it('is judged as a whole, also when it begins with something odd', () => {
+    const tab = '{ "name": "T", "pane": { "chart": "timing" } }';
+    expect(read(`Here: [null, ${tab}]`).problems).toEqual([
+      'tabs[0]: a tab has a "name" and a "pane".',
+    ]);
+    expect(read(`Here: { "\\u0076ersion": 2, "tabs": [${tab}] }`).problems[0]).toMatch(/^version/);
   });
 
   it('is found as a list with words around it', () => {
@@ -206,7 +215,12 @@ describe('a layout from somebody else', () => {
   });
 
   it('keeps a very small share when it is saved', () => {
-    const pane = paneOf(row({ size: 1, pane: A }, { size: 3000, pane: B })).tabs[0]!.pane;
+    const inner = row({ size: 1, pane: A }, { size: 3000, pane: B });
+    const twice = paneOf(row({ size: 1, pane: inner }, { size: 3000, pane: B })).tabs[0]!.pane;
+    expect(read(layoutText('game/live', [{ name: 'T', pane: twice }])).problems).toEqual([]);
+    expect(paneOf(row(half(A), { size: 1e-300, pane: B })).problems).toEqual([]);
+
+    const pane = paneOf(inner).tabs[0]!.pane;
     const again = read(layoutText('game/live', [{ name: 'T', pane }]));
     expect(again.problems).toEqual([]);
     const { parts } = again.tabs[0]!.pane as SplitPane;
@@ -221,6 +235,9 @@ describe('a layout from somebody else', () => {
     expect(paneOf({ chart: 'x'.repeat(400_000) }).problems).toHaveLength(1);
     expect(read('['.repeat(400_000)).problems).toHaveLength(1);
     expect(read('{"a":'.repeat(90_000)).problems).toHaveLength(1);
+    const wrong = { chart: 'engine', show: Array.from({ length: 100 }, () => 'x') };
+    const full = row(...Array.from({ length: 100 }, () => half(wrong)));
+    expect(read(Array.from({ length: 8 }, () => ({ pane: full }))).problems).toHaveLength(31);
     expect(read('x'.repeat(500_001)).problems[0]).toMatch(/too long/);
     expect(performance.now() - began).toBeLessThan(2000);
   });
