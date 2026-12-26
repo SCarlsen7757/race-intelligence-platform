@@ -21,6 +21,7 @@ function room(overrides: Partial<LiveRoomSummary> = {}): LiveRoomSummary {
     sessionType: 1,
     driverCount: 12,
     isReplay: false,
+    recordingIds: [],
     publishers: [
       {
         clientId: 'client-1',

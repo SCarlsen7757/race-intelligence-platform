@@ -343,10 +343,9 @@ public sealed class LiveRoomRegistry(
 
         _rooms.TryRemove(goes.RoomId, out _);
 
-        IReadOnlyList<LivePublisherState> publishers = [];
-        LapHistoryAccumulator laps = new();
-        goes.InOrder(() => (publishers, laps) = goes.TakeAll());
-        Update(stays, at => stays.Join(publishers, laps, at));
+        LiveRoomContents? contents = null;
+        goes.InOrder(() => contents = goes.TakeAll());
+        Update(stays, at => stays.Join(contents!, at));
 
         foreach (var (client, placement) in _placements.Where(placed => placed.Value.Room == goes).ToArray())
         {

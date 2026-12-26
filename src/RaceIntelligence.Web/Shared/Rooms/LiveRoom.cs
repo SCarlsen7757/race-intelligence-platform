@@ -45,6 +45,9 @@ public sealed class LiveRoom
     private readonly Lock _sending = new();
     private readonly Dictionary<Guid, LivePublisherState> _publishers = [];
     private readonly LapHistoryAccumulator _lapHistory = new();
+
+    /// <summary>Kept when a collector leaves, because the stored session is looked for when everybody has.</summary>
+    private readonly List<Guid> _recordingIds = [];
     private readonly SessionClock _clock;
 
     /// <summary>The publisher viewers are getting the timing from.</summary>
@@ -191,6 +194,7 @@ public sealed class LiveRoom
 
             state.Session = frame;
             _lastUpdatedAtUtc = nowUtc;
+            AddRecordingsLocked([frame.RecordingId]);
 
             // Kept only when the frame actually carries one. A publisher whose simulator does not
             // report lap length must not erase a length another publisher already supplied, and
@@ -314,23 +318,25 @@ public sealed class LiveRoom
         }
     }
 
-    /// <summary>Takes everybody out, for another room, with the laps that were recorded here.</summary>
-    internal (IReadOnlyList<LivePublisherState> Publishers, LapHistoryAccumulator Laps) TakeAll()
+    private void AddRecordingsLocked(IEnumerable<Guid> recordingIds) => _recordingIds.AddRange(recordingIds.Except(_recordingIds));
+
+    /// <summary>Takes everybody out, for another room, with what was recorded here.</summary>
+    internal LiveRoomContents TakeAll()
     {
         lock (_gate)
         {
             LivePublisherState[] all = [.. _publishers.Values];
             _publishers.Clear();
-            return (all, _lapHistory);
+            return new LiveRoomContents(all, _lapHistory, [.. _recordingIds]);
         }
     }
 
     /// <summary>Lets in everybody from another room that turned out to be the same session.</summary>
-    internal LiveRoomUpdate Join(IReadOnlyList<LivePublisherState> publishers, LapHistoryAccumulator laps, DateTimeOffset nowUtc)
+    internal LiveRoomUpdate Join(LiveRoomContents other, DateTimeOffset nowUtc)
     {
         lock (_gate)
         {
-            foreach (var state in publishers)
+            foreach (var state in other.Publishers)
             {
                 _publishers[state.Identity.ClientId] = state;
                 _layoutLengthMeters ??= state.Session?.LayoutLengthMeters is > 0f and var length ? length : null;
@@ -338,7 +344,8 @@ public sealed class LiveRoom
             }
 
             _lastUpdatedAtUtc = nowUtc;
-            return ObserveAndProjectLocked(nowUtc, _lapHistory.Add(laps));
+            AddRecordingsLocked(other.RecordingIds);
+            return ObserveAndProjectLocked(nowUtc, _lapHistory.Add(other.Laps));
         }
     }
 
@@ -424,6 +431,7 @@ public sealed class LiveRoom
                 SelectSnapshotLocked()?.Drivers.Count ?? 0,
                 publishers,
                 _lastUpdatedAtUtc,
+                Key.ReplayId is null ? [.. _recordingIds] : [],
                 Key.ReplayId is not null);
         }
     }
@@ -809,6 +817,12 @@ public sealed record LivePublisherIdentity(
     string ClientVersion,
     DateTimeOffset ConnectedAtUtc,
     Guid? ReplayId = null);
+
+/// <summary>What a room hands over to the one that it becomes part of.</summary>
+internal sealed record LiveRoomContents(
+    IReadOnlyList<LivePublisherState> Publishers,
+    LapHistoryAccumulator Laps,
+    IReadOnlyList<Guid> RecordingIds);
 
 /// <summary>What a room holds for one publisher. Guarded by the owning room's lock.</summary>
 internal sealed class LivePublisherState(LivePublisherIdentity identity)

@@ -39,6 +39,11 @@ export interface LiveRoomSummary {
   driverCount: number;
   /** A stored session that is being played again, and not one that somebody is driving. */
   isReplay: boolean;
+  /**
+   * What the collectors call their recordings of it, also those that have left. Each of them finds the stored
+   * session, if it was stored. Empty for a replay.
+   */
+  recordingIds: string[];
   publishers: LivePublisherSummary[];
   lastUpdatedAtUtc: string;
 }
