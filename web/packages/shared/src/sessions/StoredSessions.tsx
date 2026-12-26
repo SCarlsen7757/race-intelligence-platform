@@ -9,6 +9,8 @@ import { driversOf, type StoredDriver } from '../history/drivers';
 import { least } from '../race/least';
 import type { RaceSearch } from '../race/raceRoute';
 import { sessionTypeName, useSimBase } from '../sim/sim';
+import { CarName } from './CarName';
+import { TrackPicture } from './TrackPicture';
 import { defaultDriver } from '../stored/lastDriver';
 import { trackLabel } from './trackLabel';
 
@@ -201,7 +203,7 @@ function StoredTables({ sessions }: { sessions: readonly StoredSession[] }) {
 function StoredRow({ session }: { session: StoredSession }) {
   const sim = useSimBase();
   const drivers = driversOf(session);
-  const cars = new Set(drivers.map(({ carName }) => carName).filter((name) => name !== undefined));
+  const cars = new Map(drivers.map(({ carName, details }) => [carName, details]));
   const laps = Math.max(...drivers.map(({ lapCount }) => lapCount));
   const bestLapMs = least(...drivers.map((driver) => driver.bestLapMs));
   const fastest = drivers.find((driver) => driver.bestLapMs === bestLapMs);
@@ -210,6 +212,7 @@ function StoredRow({ session }: { session: StoredSession }) {
     <tr className="sessions__row">
       <td>{timeOf(session)}</td>
       <th scope="row" className="sessions__track">
+        <TrackPicture layoutId={session.layoutId} />
         <SessionLink session={session} />
       </th>
       <td>
@@ -219,12 +222,14 @@ function StoredRow({ session }: { session: StoredSession }) {
         )}
       </td>
       <td>
-        {[...cars].map((name, i) => (
-          <Fragment key={name}>
-            {i > 0 && ', '}
-            <span className="sessions__name">{name}</span>
-          </Fragment>
-        ))}
+        {[...cars]
+          .filter(([name]) => name !== undefined)
+          .map(([name, details], i) => (
+            <Fragment key={name}>
+              {i > 0 && ', '}
+              <CarName name={name!} details={details} />
+            </Fragment>
+          ))}
       </td>
       <td>
         <DriverNames drivers={drivers} />
@@ -252,6 +257,7 @@ function EmptyRow({ session }: { session: StoredSession }) {
         {dayOf(session)}, {timeOf(session)}
       </td>
       <th scope="row" className="sessions__track">
+        <TrackPicture layoutId={session.layoutId} />
         <SessionLink session={session} />
       </th>
       <td>{sessionTypeName(sim, session.sessionType)}</td>

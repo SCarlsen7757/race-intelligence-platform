@@ -11,10 +11,15 @@ chart.
 ## The interface
 
 - **No colour of its own.** Colour is for racing and for data. Selected means inverted.
-- **No decoration.** No cards, shadows, gradients, pills, icons, all-caps labels, carbon fibre,
-  chequered flags, slanted fonts or fake gauges. A line separates things, and space groups them. The only
-  icons are in the bar on a chart in Edit, where a small picture of the split is clearer than words, and the
-  question mark that opens the guide.
+- **No decoration.** No cards, shadows, gradients, pills, all-caps labels, carbon fibre,
+  chequered flags, slanted fonts or fake gauges. A line separates things, and space groups them.
+- **An icon or a picture is there when it makes the page quicker to read**, and never when somebody has to guess what
+  it means. What it shows is also in words, beside it or when the mouse is on it, and always for a screen reader. It never
+  takes the place of a number, and is never the only sign of a warning. One that only repeats the word beside it is
+  decoration.
+- **The game's own pictures are small.** The logo of a class, the maker of a car, the car as it is painted and the shape of
+  the track are what a driver knows by sight. They use space that was there already. When one is missing, the page is
+  as it would have been without it.
 - **Raw, with sharp edges.** No rounded corners. The space goes to the charts.
 - **Every page looks the same.** Which space, line, fill and size goes where is in [frontend.md](frontend.md).
   `web/look.test.ts` holds every page to it and to the rules here.
@@ -68,7 +73,8 @@ chart.
   range and not a point. Without a stop to go by there is no place after it, never a guess.
 - **The circle is by time**, because a gap in metres looks smaller in a slow corner. Labels never
   overlap and never change order.
-- A class has a shape as well as a colour.
+- A class has a logo or a shape as well as a colour. The logo is in a ring of the colour, so the timing and the circle
+  say the same.
 - A filled label on the circle is a driver who sends telemetry, and the others only have a border. The chosen
   one is always white, as in the list. What flashes is the part of the track, and never the words.
 - **A car can be chosen wherever it is drawn**, and not only in the list.

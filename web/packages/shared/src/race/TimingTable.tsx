@@ -65,8 +65,8 @@ const COLUMNS: readonly Column[] = [
   {
     id: 'class',
     name: 'Class',
-    about: 'Its mark, and the place in it. Not there when all cars are in the same one.',
-    width: 50,
+    about: 'Its logo, and the place in it. Not there when all cars are in the same one.',
+    width: 54,
     head: () => (
       <th scope="col" className="timing__text">
         Class
@@ -76,7 +76,8 @@ const COLUMNS: readonly Column[] = [
       const index = classes.get(row.simCarClassId ?? '');
       return (
         <td className="timing__text timing__class">
-          {index !== undefined && <ClassMark index={index} />} {row.positionInClass}
+          {index !== undefined && <ClassMark index={index} id={row.simCarClassId} />}{' '}
+          {row.positionInClass}
         </td>
       );
     },

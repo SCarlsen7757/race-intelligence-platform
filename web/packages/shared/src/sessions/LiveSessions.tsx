@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useAge } from '../format/useAge';
 import type { LiveRoomSummary } from '../live/contracts';
 import { sessionTypeName, useSimBase } from '../sim/sim';
+import { TrackPicture } from './TrackPicture';
 import { trackLabel } from './trackLabel';
 
 interface LiveSessionsProps {
@@ -44,6 +45,7 @@ export function LiveSessions({ rooms, connected }: LiveSessionsProps) {
                 className={`sessions__row ${room.publishers.length === 0 ? 'sessions__row--idle' : ''}`}
               >
                 <th scope="row" className="sessions__track">
+                  <TrackPicture layoutId={room.simLayoutId} />
                   <Link
                     className="sessions__link"
                     to="/rooms/$roomId"

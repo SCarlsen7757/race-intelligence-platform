@@ -277,7 +277,9 @@ describe('a session that several drivers recorded', () => {
     const rendered = renderApp(`/sessions/${BO}?tab=race`);
 
     // The number that was Bo's is Anna's in the timing.
-    await screen.findByText(/^Race, Car of Bo, Bo/);
+    await waitFor(() =>
+      expect(document.querySelector('.page__details')?.textContent).toMatch(/^Race, Car of Bo, Bo/),
+    );
     await waitFor(() => expect(session).toBe(SESSION));
     expect(screen.queryByText('Anna')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Result' })).toBeNull();

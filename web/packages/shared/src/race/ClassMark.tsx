@@ -1,3 +1,6 @@
+import { useSimBase } from '../sim/sim';
+import { forget, useLoaded } from '../ui/useLoaded';
+
 /** Classes beyond these look the same as each other, which is better than a class that looks like another. */
 const SHAPES = ['circle', 'square', 'diamond', 'triangle'] as const;
 
@@ -10,7 +13,7 @@ export const classColour = (index: number | undefined): string =>
       : 'var(--muted)';
 
 /** The shape of a class, about as large to the eye in each of them. */
-export function ClassShape({
+function ClassShape({
   index,
   x = 0,
   y = 0,
@@ -52,10 +55,55 @@ export function ClassShape({
   }
 }
 
-export function ClassMark({ index }: { index: number }) {
+interface ClassSymbolProps {
+  /** The game's own id of the class. */
+  id: string | null | undefined;
+  /** Undefined when all cars are in the same one, and then it is not said which. */
+  index: number | undefined;
+  x?: number;
+  y?: number;
+  size: number;
+  /** A logo has more in it than a shape, so it is larger. */
+  logoSize: number;
+}
+
+/** The logo of a class in a ring of its colour. Until it is there, or when there is none, a shape in that colour. */
+export function ClassSymbol({ id, index, x = 0, y = 0, size, logoSize }: ClassSymbolProps) {
+  const { pictures } = useSimBase();
+  const logo = id == null || index === undefined ? null : pictures.carClass(id);
+  const isLoaded = useLoaded(logo);
+  if (logo === null || !isLoaded) {
+    return <ClassShape index={index} x={x} y={y} size={size} />;
+  }
+
+  const inner = logoSize * 0.86;
   return (
-    <svg className="class-mark" viewBox="-7 -7 14 14" aria-hidden="true">
-      <ClassShape index={index} size={5} />
+    <>
+      <circle cx={x} cy={y} r={logoSize} fill={classColour(index)} />
+      <image
+        href={logo}
+        x={x - inner}
+        y={y - inner}
+        width={inner * 2}
+        height={inner * 2}
+        onError={() => forget(logo)}
+      />
+    </>
+  );
+}
+
+/** In a line of text. Its name is said when the mouse is on it, and by a screen reader. */
+export function ClassMark({ index, id = null }: { index: number; id?: string | null | undefined }) {
+  const name = useSimBase().carClassName(id ?? '');
+
+  return (
+    <svg
+      className="class-mark"
+      viewBox="-8.75 -8.75 17.5 17.5"
+      {...(name === undefined ? { 'aria-hidden': true } : { role: 'img', 'aria-label': name })}
+    >
+      {name !== undefined && <title>{name}</title>}
+      <ClassSymbol id={id} index={index} size={5} logoSize={8.75} />
     </svg>
   );
 }

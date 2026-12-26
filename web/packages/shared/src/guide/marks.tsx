@@ -17,7 +17,7 @@ export const COMPUTER: GuideTerm = {
 };
 
 export const CLASSES: GuideTerm = {
-  name: 'Coloured shapes',
+  name: 'Logos in a ring, or coloured shapes',
   mark: (
     <>
       <ClassMark index={0} />
@@ -26,7 +26,8 @@ export const CLASSES: GuideTerm = {
       <ClassMark index={3} />
     </>
   ),
-  about: 'The class of the car. Not there when all cars are in the same one.',
+  about:
+    'The class of the car. It is a shape when there is no logo. Point at a logo for its name. Not there when all cars are in the same one.',
 };
 
 export const NOT_VALID: GuideTerm = {

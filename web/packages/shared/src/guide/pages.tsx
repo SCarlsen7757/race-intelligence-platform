@@ -108,6 +108,11 @@ function makePages(sim: SimDefinition): readonly GuidePage[] {
                 'Click on one in the timing or the Circle of Doom, or use the list beside the tabs. All charts then show that driver, on every tab.',
             },
             {
+              name: 'Pictures at the top',
+              about:
+                'The layout of the track, and the car of the driver that is chosen. The car is only there when there is room for it.',
+            },
+            {
               name: 'Tabs',
               page: 'layout',
               about: 'Each has charts of its own. You can change them and make new ones.',
@@ -165,6 +170,11 @@ function makePages(sim: SimDefinition): readonly GuidePage[] {
               name: 'Choose a driver',
               about:
                 'Click on one in a table, or use the list beside the tabs. The address then says who it is, so you can send it to somebody.',
+            },
+            {
+              name: 'Pictures at the top',
+              about:
+                'The layout of the track, who made the car, and the car of the driver that is chosen. The car is only there when there is room for it.',
             },
             {
               name: 'Laps and Corners',

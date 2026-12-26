@@ -4,6 +4,21 @@ import type { SimLaps } from '../compare/simLaps';
 import type { SimRace } from '../race/simRace';
 import type { SimStored } from '../stored/simStored';
 
+/** Addresses of the game's own pictures, by its own ids. Null when it cannot have one of it. */
+export interface SimPictures {
+  /** Drawn as high as a line of text, in a ring. So it has to be round. */
+  carClass: (id: string) => string | null;
+  /** Small for a list, and large for a screen with twice as many pixels. */
+  layout: (id: string) => { readonly small: string; readonly large: string } | null;
+  /** A car as it is painted, twice as wide as it is high. */
+  livery: (id: string) => string | null;
+  /** Of the car that a recording is from. Only the game's own code can read those details. */
+  recorded: (details: unknown) => {
+    readonly livery: string | null;
+    readonly manufacturer: { readonly logo: string | null; readonly name: string | undefined };
+  };
+}
+
 /** What every page needs to know of the simulator, also the list of sessions, which has none of its charts. */
 export interface SimBase {
   /** The key the collector and the hub use for this simulator. */
@@ -14,6 +29,9 @@ export interface SimBase {
   sessionTypeNames: readonly string[];
   /** The raw session type that is a race. */
   raceSessionType: number;
+  /** What a class of cars is called. Undefined for one that is not known. */
+  carClassName: (id: string) => string | undefined;
+  pictures: SimPictures;
   /** `GuidePanel` with the whole {@link SimDefinition}. When it cannot be loaded, the next call tries again. */
   loadGuidePanel: () => Promise<ComponentType<GuidePanelProps>>;
 }

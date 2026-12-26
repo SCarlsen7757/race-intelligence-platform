@@ -6,6 +6,10 @@ import type { Account, Driver } from './api';
 import { App } from './App';
 import { addressFor, serverOf } from './settingsText';
 
+/** It moves just after the page has changed. */
+const focusIsOn = (element: Element | null) =>
+  waitFor(() => expect(document.activeElement).toBe(element));
+
 /** Just enough of the service to use the portal against. */
 class FakeService {
   account: Account = { userName: 'admin', needsSetup: false };
@@ -162,7 +166,7 @@ describe('signing in', () => {
     press('Create admin');
 
     const code = screen.getByLabelText('Setup code');
-    expect(document.activeElement).toBe(code);
+    await focusIsOn(code);
     expect(code.getAttribute('aria-invalid')).toBe('true');
     const problem = document.getElementById(code.getAttribute('aria-describedby')!)!;
     expect(problem.textContent).toBe('This cannot be empty');
@@ -217,11 +221,11 @@ describe('signing in', () => {
     fill('Password', 'secret');
     press('Sign in');
     const portal = await screen.findByRole('heading', { name: 'Race Intelligence admin' });
-    expect(document.activeElement).toBe(portal);
+    await focusIsOn(portal);
 
     press('Sign out');
     const signIn = await screen.findByRole('heading', { name: 'Sign in' });
-    expect(document.activeElement).toBe(signIn);
+    await focusIsOn(signIn);
   });
 
   it('says why a login was refused and keeps the name', async () => {
@@ -299,15 +303,15 @@ describe('drivers', () => {
     await open('a');
 
     press('Rename');
-    expect(document.activeElement).toBe(screen.getByLabelText('Name'));
+    await focusIsOn(screen.getByLabelText('Name'));
     press('Cancel');
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rename' }));
+    await focusIsOn(screen.getByRole('button', { name: 'Rename' }));
 
     press('Rename');
     fill('Name', 'Sam');
     press('Save name');
     await screen.findByRole('heading', { name: 'Sam' });
-    expect(document.activeElement).toBe(await screen.findByRole('button', { name: 'Rename' }));
+    await focusIsOn(await screen.findByRole('button', { name: 'Rename' }));
   });
 
   it('leaves the keyboard where somebody has gone meanwhile', async () => {
@@ -320,7 +324,7 @@ describe('drivers', () => {
     const name = screen.getByLabelText('Name on the dashboard');
     name.focus();
     await screen.findByRole('button', { name: 'Rename' });
-    expect(document.activeElement).toBe(name);
+    await focusIsOn(name);
   });
 
   it('goes to the driver on a phone, and back to the list', async () => {
@@ -332,10 +336,10 @@ describe('drivers', () => {
     fireEvent.click(link);
     window.location.hash = 'a';
     const heading = await screen.findByRole('heading', { name: 'Alex' });
-    expect(document.activeElement).toBe(heading);
+    await focusIsOn(heading);
 
     window.location.hash = '';
-    await waitFor(() => expect(document.activeElement).toBe(link));
+    await focusIsOn(link);
     vi.unstubAllGlobals();
   });
 
@@ -363,9 +367,7 @@ describe('collector keys', () => {
     press('Create key');
     const key = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Key' });
     expect(key.value).toBe('rik_shown-once');
-    expect(document.activeElement).toBe(
-      screen.getByRole('heading', { name: 'New key for Laptop' }),
-    );
+    await focusIsOn(screen.getByRole('heading', { name: 'New key for Laptop' }));
     expect(document.title).toBe('Alex | Race Intelligence admin');
     await expectAccessible();
 
@@ -382,15 +384,13 @@ describe('collector keys', () => {
 
     press('Revoke Kevin Magnussen');
     press('Keep key');
-    expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: 'Revoke Kevin Magnussen' }),
-    );
+    await focusIsOn(screen.getByRole('button', { name: 'Revoke Kevin Magnussen' }));
     press('Revoke Kevin Magnussen');
     expect(service.calls.some((call) => call.startsWith('DELETE'))).toBe(false);
 
     press('Revoke key');
     const revoked = await screen.findByText(/^Revoked /);
-    expect(document.activeElement).toBe(revoked.closest('li'));
+    await focusIsOn(revoked.closest('li'));
     expect(service.calls).toContain('DELETE /people/a/keys/k1');
   });
 
@@ -440,11 +440,11 @@ describe('collector keys', () => {
 
     await screen.findByText(/The text is selected/);
     const key = screen.getByRole<HTMLInputElement>('textbox', { name: 'Key' });
-    expect(document.activeElement).toBe(key);
+    await focusIsOn(key);
     expect([key.selectionStart, key.selectionEnd]).toEqual([0, key.value.length]);
 
     press('Done');
-    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Collector keys' }));
+    await focusIsOn(screen.getByRole('region', { name: 'Collector keys' }));
   });
 
   it('makes the file that the collector reads', async () => {
@@ -525,7 +525,7 @@ describe('collector keys', () => {
     fireEvent.click(raceroom);
 
     await screen.findByRole('button', { name: 'Download appsettings.json for RaceRoom' });
-    expect(document.activeElement).toBe(raceroom);
+    await focusIsOn(raceroom);
   });
 });
 

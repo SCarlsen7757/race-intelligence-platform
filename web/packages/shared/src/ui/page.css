@@ -14,6 +14,10 @@
   border-bottom: 2px solid var(--ink);
 }
 
+.page__name {
+  display: contents;
+}
+
 .page__title {
   margin: 0;
   font-size: var(--page);
@@ -24,6 +28,54 @@
 .page__details {
   margin: 0;
   color: var(--muted);
+}
+
+/*
+ * A picture in the header takes what is left on the line, and also the space above and below it. So the header is
+ * no higher with it, and has no more lines. Where it does not fit it goes below the line, which is cut off.
+ */
+.page__layout,
+.page__car {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  min-width: 0;
+  height: calc(var(--control) + 2 * var(--space-6));
+  margin-block: calc(-1 * var(--space-6));
+  margin-left: calc(-1 * var(--space-16));
+  overflow: hidden;
+}
+
+.page__layout {
+  max-width: calc(var(--control) + 2 * var(--space-6) + var(--space-16));
+}
+
+/* The first on the line, so that the picture can be below it. */
+.page__layout::before,
+.page__car::before {
+  content: '';
+  height: 100%;
+}
+
+.page__layout img,
+.page__car img {
+  height: 100%;
+  aspect-ratio: 1;
+  margin-left: var(--space-16);
+  object-fit: contain;
+}
+
+.page__car img {
+  aspect-ratio: 2;
+}
+
+/* The logo of who made a car, before its name. */
+.maker-logo {
+  width: 1.2em;
+  height: 1.2em;
+  margin-right: var(--space-4);
+  object-fit: contain;
+  vertical-align: -0.25em;
 }
 
 .page__end {
@@ -114,13 +166,29 @@
     padding-inline: var(--space-12);
   }
 
-  .page__title,
+  .page__name,
   .page__details {
     order: 1;
   }
 
-  .page__title {
+  .page__name {
+    display: flex;
+    align-items: center;
     width: 100%;
+  }
+
+  .page__layout {
+    height: 40px;
+    margin-block: calc(-1 * var(--space-8));
+    margin-left: 0;
+  }
+
+  .page__layout img {
+    margin-left: var(--space-8);
+  }
+
+  .page__car {
+    display: none;
   }
 
   .page__end > :not(.button) {

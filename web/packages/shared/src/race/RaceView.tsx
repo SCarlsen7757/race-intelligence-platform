@@ -226,6 +226,7 @@ function Room({
     );
   }
 
+  const shownCar = rows?.find((row) => row.driverKey === selected);
   const shown = selected === null || replay === null ? undefined : entryNumberOf(replay, selected);
   const closedText =
     room?.isReplay === true
@@ -236,6 +237,13 @@ function Room({
   return (
     <Page
       title={room === null ? 'Session' : trackLabel(room.trackName, room.layoutName)}
+      layoutId={room?.simLayoutId}
+      {...(shownCar !== undefined && {
+        car: {
+          src: shownCar.simLiveryId == null ? null : sim.pictures.livery(shownCar.simLiveryId),
+          alt: `The car of ${shownCar.displayName}`,
+        },
+      })}
       {...(room !== null && {
         tab: [
           trackLabel(room.trackName, room.layoutName),
