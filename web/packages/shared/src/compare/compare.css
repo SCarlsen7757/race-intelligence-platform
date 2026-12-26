@@ -201,7 +201,7 @@
   inset-block: 0;
   left: var(--from);
   right: calc(100% - var(--to));
-  border-inline: 2px solid var(--ink);
+  border-inline: 1px solid var(--ink);
 }
 
 .traces {

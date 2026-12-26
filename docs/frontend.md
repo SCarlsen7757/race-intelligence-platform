@@ -1,0 +1,165 @@
+# How pages are built
+
+Space, lines, fills, text and states, for both frontends: the dashboard and the admin portal. Read the
+part you are about to change. If you want to do it differently, change this page in the same pull request.
+
+What the pages should be like, what the colours mean and how charts are drawn is in
+[design.md](design.md). How the code is written is in [patterns.md](patterns.md#web). This page has the
+building blocks, and says nothing about a single chart or widget.
+
+The names are in [`tokens.css`](../web/packages/shared/src/ui/tokens.css). What every heading, table, field
+and button looks like is in [`base.css`](../web/packages/shared/src/ui/base.css), and the frame of a page in
+[`page.css`](../web/packages/shared/src/ui/page.css). A stylesheet beside a component only says how it differs.
+
+**Checked by** says what finds a mistake. "Review" means that only a person does.
+
+---
+
+## Space
+
+### Every space is a step on one scale
+Before there was a scale, there were 20 different paddings, and things that belong together were never quite in
+line. If no step seems right, take the nearest.
+
+| Step | Goes |
+|---|---|
+| `--space-2` | Between a name and the value right below it |
+| `--space-4` | Above and below the text in a button or field. Between a label and its field |
+| `--space-6` | Left and right in the cells of a narrow table. Between two things on a line that are one thing |
+| `--space-8` | Left and right in cells and fields. Between buttons and fields on a line. Around a chart, above and below |
+| `--space-12` | Left and right in a button and a pane. Between groups on a line. The edge of a page on a phone |
+| `--space-16` | The edge of a page, and inside a dialog. Between the parts of the page header |
+| `--space-24` | Between sections, and between columns of text |
+| `--space-48` | Between things that have nothing to do with each other |
+
+- **Example:** `.page__header` in `web/packages/shared/src/ui/page.css`
+- **Not for:** what is drawn on a canvas or placed over one, because charts below each other have to line up.
+  `em` and `cqh` are right for text that follows its pane, such as on the pit board
+- **Checked by:** `web/look.test.ts`
+
+### The parent decides the distance
+`gap` is between things in a row, column or grid. `padding` is between an edge and what is inside it. `margin` is
+only between blocks of text, and to push something to the other end of a line (`margin-left: auto`). A component
+has no margin around itself, or it only fits in the place it was made for.
+- **Example:** `.parts :is(header, footer)` in `web/packages/shared/src/layout/layout.css`
+- **Checked by:** Review
+
+### Everything on a page starts at the same line
+The header, the tabs and the content have the same distance to the edge of the window. Only panes go closer,
+since they have padding of their own.
+- **Example:** `.page__main` in `web/packages/shared/src/ui/page.css`
+- **Checked by:** Review
+
+## Lines
+
+### A line has one of four jobs
+
+| Line | Between or around |
+|---|---|
+| `1px solid var(--grid)` | Rows of a table or a list |
+| `1px solid var(--rule)` | Areas: panes, the parts of a dialog, a plot and what is beside it |
+| `1px solid var(--muted)` | What can be pressed or typed in |
+| `2px solid var(--ink)` | What stands out: the focus, the chosen tab, the line below the page header, and what lies on top of the page |
+
+Space separates things first, and a line only where space is not enough. A box around something that cannot be
+pressed looks like a button, so there are none. Rows have a line above them and not below, so that a list does not
+end with one.
+- **Example:** `:where(tbody tr)` and `.button` in `web/packages/shared/src/ui/base.css`
+- **Not for:** the marks and lines of a chart, such as the stop between two stints
+- **Checked by:** `web/look.test.ts` for the width, and that no corner is round
+
+### Edges that touch are one edge
+Buttons that are one control share the line between them, with `margin-left: -1px`.
+- **Example:** `.replay .button + .button` in `web/packages/shared/src/ui/page.css`
+- **Checked by:** Review
+
+## Fills
+
+### Only three, and each means something
+
+| Fill | Means |
+|---|---|
+| `--ground` | The page, and everything that lies on it. A dialog has it too, and a 2 px line around it |
+| `--surface` | The mouse is here, or a bar that is only there in Edit |
+| `--ink`, with `--ground` for the text | Chosen, or the one thing that has to be seen now |
+
+What already has a fill, and small buttons with only an icon, are inverted under the mouse. Any other fill is data, and
+then [design.md](design.md#colour) says what it means. Behind a dialog, the page is covered with 70 % of the ground.
+- **Example:** `tbody tr[data-selected='true']` and `.button:hover` in `web/packages/shared/src/ui/base.css`
+- **Checked by:** `web/look.test.ts` for colours without a name, shadows and gradients. Review for the rest
+
+## Text
+
+### Seven sizes and three weights
+
+| Size | For |
+|---|---|
+| `--small` | Units, details below a number, axes |
+| `--normal` | Everything else |
+| `--title` | The name of a chart or a section |
+| `--section` | A heading on a page of text, such as the guide |
+| `--page` | The heading of the page |
+| `--figure` | A number that is read at a glance |
+| `--board-…` | The pit board, which is read from across the room |
+
+`normal` is for text and numbers, `--strong` for names and headings and what is chosen, and `--heavy` for the one that
+matters most among many. What matters less is `--muted` and not smaller. The height of a line is 1.2 for headings,
+tables and numbers, 1.35 for the rest, and 1.5 for text that is read from start to end, which is at most 65 characters
+wide. Tables use the narrow font.
+- **Example:** `web/packages/shared/src/ui/base.css`
+- **Checked by:** `web/look.test.ts`
+
+## States
+
+### Every state looks the same everywhere
+
+| State | Looks like |
+|---|---|
+| Under the mouse | `--surface` |
+| Focus from the keyboard | A 2 px line 2 px away, or inside where there is no room around it. Never `outline: 0` without something else in its place |
+| Chosen or pressed | Inverted. A tab has a 2 px line below it |
+| Cannot be used now | 60 % |
+| Went wrong | The words say what and what to do. In a form the border and the text are `--error` |
+| Loading, empty or not there | Words in `--muted`, in the place where the thing would have been |
+
+Chosen is also in the HTML, as `aria-pressed`, `aria-current` or `aria-selected`, and the style follows from that. There is
+no class called `active`, so what is seen and what is read out cannot disagree.
+- **Example:** `.button` in `web/packages/shared/src/ui/base.css`, and `.tabs a[aria-current]` in
+  `web/packages/shared/src/layout/layout.css`
+- **Checked by:** Review
+
+## Size
+
+### Rows and buttons have one height each
+`--row` for a row that can be chosen, and `--control` for buttons and fields. Both are larger where there is a finger and
+not a mouse. A text in a button may take two lines, so it is `min-height` and never `height`.
+- **Example:** `:where(th, td)` in `web/packages/shared/src/ui/base.css`
+- **Not for:** the bar on a pane in Edit, which must not take the room of the chart
+- **Checked by:** Review
+
+### A thing fits the room it has, and not the window
+A chart asks for the size of its pane with a container query. A media query is for the page itself: one column on a
+phone, below 760 px, and everything larger on a large screen.
+- **Example:** `@container` in `web/packages/shared/src/compare/compare.css`
+- **More:** [design.md](design.md#tabs-and-panes)
+- **Checked by:** Review, on a phone and at 1366 and 1920 px
+
+## The web itself
+
+### The guide comes before the code
+Before building or changing something in a page, look up how it is done now, with the Modern Web Guidance
+(`npx modern-web-guidance search "<what it does>"`). The browser can often do it already, and does it better for the
+keyboard and for people who listen to the page.
+- **Example:** `<dialog>` with `showModal()` in `web/packages/shared/src/layout/PartsDialog.tsx`
+- **Checked by:** Review
+
+### Only what works in every current browser
+The newest Chrome, Edge, Firefox and Safari can all do it, or the page also works without it. Nothing is added to make
+old browsers work.
+- **Checked by:** Review
+
+### CSS first, then the browser, then our own code
+A hover, a size or a place is CSS. A number that is only known while running goes to CSS as a custom property in
+`style`, and CSS decides what it does.
+- **Example:** `--from` and `--to` in `web/packages/shared/src/compare/LapTable.tsx`
+- **Checked by:** `web/look.test.ts` for sizes, spaces and fonts in the code

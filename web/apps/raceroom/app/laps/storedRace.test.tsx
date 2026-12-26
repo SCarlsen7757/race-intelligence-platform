@@ -306,7 +306,7 @@ describe('a stored race', () => {
       // It is not one that an AI could change.
       expect(text).not.toContain('The tab I have now');
       expect(text).not.toContain('Ada Ash');
-      expect(text).toContain(`988 x ${window.innerHeight - 106} pixels together`);
+      expect(text).toContain(`992 x ${window.innerHeight - 104} pixels together`);
       expect(
         screen.getByRole<HTMLButtonElement>('button', { name: 'Save this tab' }).disabled,
       ).toBe(true);

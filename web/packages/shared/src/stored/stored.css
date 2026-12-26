@@ -96,7 +96,7 @@
 
 @container (width < 420px) {
   .lap-sectors :is(th, td) {
-    padding: 0 var(--space-2);
+    padding: 0 var(--space-4);
   }
 
   /* Two of them, such as not valid and in, do not fit in one line on a phone. */

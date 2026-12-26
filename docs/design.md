@@ -16,9 +16,8 @@ chart.
   icons are in the bar on a chart in Edit, where a small picture of the split is clearer than words, and the
   question mark that opens the guide.
 - **Raw, with sharp edges.** No rounded corners. The space goes to the charts.
-- **Every page looks the same.** What headings, tables, fields and buttons look like is in
-  [`base.css`](../web/packages/shared/src/ui/base.css), and the few sizes of text are in `tokens.css`. A page's
-  own stylesheet only says how it differs. `web/look.test.ts` holds every page to this and to the rule above.
+- **Every page looks the same.** Which space, line, fill and size goes where is in [frontend.md](frontend.md).
+  `web/look.test.ts` holds every page to it and to the rules here.
 - **One font, Archivo**, narrower in tables. Its digits are equally wide, so numbers that change do
   not move. It is served by the app itself.
 - **Dark only.** One set of colours to keep right, and one to extend.

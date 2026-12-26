@@ -175,6 +175,7 @@ charts — see [web/README.md](web/README.md).
 - **[docs/architecture.md](docs/architecture.md)** — design rationale, data model, roadmap
 - **[docs/patterns.md](docs/patterns.md)** — how the code is written here, and why
 - **[docs/design.md](docs/design.md)** — how the pages look
+- **[docs/frontend.md](docs/frontend.md)** — how pages are built: space, lines, fills, text and states
 - **[web/README.md](web/README.md)** — the
   dashboard's own commands, and where it expects the hub to be
 
