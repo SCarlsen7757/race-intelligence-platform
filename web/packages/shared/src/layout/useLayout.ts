@@ -37,11 +37,22 @@ export interface Layout extends TabState {
   readonly arrange: (change: (pane: Pane | null) => Pane | null, what?: string) => void;
 }
 
-/** `ready` are the tabs that come with the dashboard, always the same ones. */
-export function useLayout(kind: 'live' | 'stored', ready: readonly ReadyTab[]): Layout {
+const NONE: readonly string[] = [];
+
+/**
+ * `ready` are the tabs that come with the dashboard, always the same ones. Those that mean nothing in
+ * this session are `hidden`, and stay saved for the ones where they do.
+ */
+export function useLayout(
+  kind: 'live' | 'stored',
+  ready: readonly ReadyTab[],
+  hidden: readonly string[] = NONE,
+): Layout {
   const { gameKey } = useSim();
   const [store] = useState(() => new TabStore(`layout:${gameKey}:${kind}:`, ready));
   const state = useSyncExternalStore(store.subscribe, store.get);
+  const isShown = ({ id }: { readonly id: string }) => !hidden.includes(id);
+  const all = state.tabs.filter(isShown);
   const [editing, setEditing] = useState(false);
   /** The tab that Edit was pressed on. */
   const [began, setBegan] = useState<string>();
@@ -59,13 +70,15 @@ export function useLayout(kind: 'live' | 'stored', ready: readonly ReadyTab[]): 
   );
 
   // Without a tab in the address it stays on the one it began with, also when that is moved.
-  const [first] = useState(() => state.tabs[0]!.id);
-  const withId = (id: string | undefined) => state.tabs.find((tab) => tab.id === id);
+  const [first] = useState(() => all[0]!.id);
+  const withId = (id: string | undefined) => all.find((tab) => tab.id === id);
   // An address from somebody else can be about a tab that is only in their browser.
-  const tab = withId(wanted) ?? withId(first) ?? state.tabs[0]!;
+  const tab = withId(wanted) ?? withId(first) ?? all[0]!;
 
   return {
     ...state,
+    tabs: all,
+    deleted: state.deleted.filter(isShown),
     screen: `${gameKey}/${kind}`,
     tab,
     store,
@@ -87,7 +100,7 @@ export function useLayout(kind: 'live' | 'stored', ready: readonly ReadyTab[]): 
       store.cancel();
       setEditing(false);
       // The one in the address may have been made since.
-      const { tabs } = store.get();
+      const tabs = store.get().tabs.filter(isShown);
       const has = (id: string | undefined) => tabs.some((it) => it.id === id);
       if (wanted !== undefined && !has(wanted)) {
         show(has(began) ? began! : tabs[0]!.id);

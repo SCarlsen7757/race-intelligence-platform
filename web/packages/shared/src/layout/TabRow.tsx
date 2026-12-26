@@ -31,7 +31,7 @@ export function TabRow({
       {(canEdit || tabs.length > 1) && (
         <nav aria-label="Tabs">
           {tabs.map(({ id, name }) =>
-            id === tab.id && editing ? (
+            id === tab.id && editing && !tab.fixed ? (
               <Rename key={id} name={name} onRename={(next) => store.change(id, { name: next })} />
             ) : (
               <Current key={id} current={id === tab.id}>
@@ -62,25 +62,31 @@ export function TabRow({
       )}
       {editing && (
         <div className="tabs__edit" role="group" aria-label={`The tab ${tab.name}`}>
-          <button type="button" disabled={at === 0} onClick={() => store.shift(tab.id, -1)}>
+          <button type="button" disabled={at === 0} onClick={() => store.shift(tab.id, -1, tabs)}>
             Move left
           </button>
           <button
             type="button"
             disabled={at === tabs.length - 1}
-            onClick={() => store.shift(tab.id, 1)}
+            onClick={() => store.shift(tab.id, 1, tabs)}
           >
             Move right
           </button>
-          <button
-            type="button"
-            onClick={() => show(store.add(`${tab.name} copy`.slice(0, LONGEST_NAME), tab.pane))}
-          >
-            Copy
-          </button>
-          <button type="button" disabled={tabs.length === 1} onClick={remove}>
-            Delete
-          </button>
+          {tab.fixed ? (
+            <span>This tab can only be moved</span>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => show(store.add(`${tab.name} copy`.slice(0, LONGEST_NAME), tab.pane))}
+              >
+                Copy
+              </button>
+              <button type="button" disabled={tabs.length === 1} onClick={remove}>
+                Delete
+              </button>
+            </>
+          )}
           {tab.ready !== null && tab.changed && (
             <button type="button" onClick={() => store.reset(tab.id)}>
               Back to the original

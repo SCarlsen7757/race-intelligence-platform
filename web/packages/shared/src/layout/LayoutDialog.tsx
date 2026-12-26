@@ -5,6 +5,7 @@ import { fileName, layoutText, problemsText, textForAi } from './layoutText';
 import type { Pane } from './pane';
 import { pick } from './parts';
 import { readLayout, type KnownChart, type LayoutPlace, type LayoutTab } from './readLayout';
+import type { Tab } from './TabStore';
 import type { Layout } from './useLayout';
 
 /** Far more than any layout has. */
@@ -35,8 +36,9 @@ export function LayoutDialog({
   const answer = useId();
   useLayoutEffect(() => dialog.current!.showModal(), []);
 
-  const inIt = tabs.flatMap(({ name, pane }) => (pane === null ? [] : [{ name, pane }]));
-  const own = tab.pane === null ? null : { name: tab.name, pane: tab.pane };
+  const inIt = (all: readonly Tab[]): readonly LayoutTab[] =>
+    all.flatMap(({ name, pane, fixed }) => (pane === null || fixed ? [] : [{ name, pane }]));
+  const own = inIt([tab])[0] ?? null;
   const save = (name: string, saved: readonly LayoutTab[]) =>
     download(fileName(screen, name), 'application/json', layoutText(screen, saved));
   const openFile = async ({ target }: ChangeEvent<HTMLInputElement>) => {
@@ -128,7 +130,7 @@ export function LayoutDialog({
               >
                 {read.tabs.length === 1 ? 'Add as a new tab' : `Add ${read.tabs.length} new tabs`}
               </button>
-              {read.tabs.length === 1 && (
+              {read.tabs.length === 1 && !tab.fixed && (
                 <button
                   type="button"
                   className="button"
@@ -157,8 +159,9 @@ export function LayoutDialog({
             <button
               type="button"
               className="button"
-              disabled={inIt.length === 0}
-              onClick={() => save('all tabs', inIt)}
+              disabled={inIt(tabs).length === 0}
+              // Also those that this session does not show.
+              onClick={() => save('all tabs', inIt(store.get().tabs))}
             >
               Save all tabs
             </button>

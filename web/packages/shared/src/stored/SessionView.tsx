@@ -13,19 +13,21 @@ import {
 } from '../compare/useComparedLaps';
 import type { CarTiming } from '../history/contracts';
 import { driversOf, withOwnNames } from '../history/drivers';
-import { chartsFor } from '../layout/catalogue';
+import { chartsFor, type ShownCharts, type Without } from '../layout/catalogue';
+import { EditButtons } from '../layout/EditButtons';
 import { LayoutView } from '../layout/LayoutView';
 import { chartsOf } from '../layout/pane';
 import type { ReadyTab } from '../layout/TabStore';
 import { TabRow } from '../layout/TabRow';
-import { leastOf, useLayout, useStacked, type TabSearch } from '../layout/useLayout';
+import { leastOf, useLayout, useStacked, type Layout, type TabSearch } from '../layout/useLayout';
 import { DriverPicker } from '../race/DriverPicker';
 import { carClasses, shortNames } from '../race/names';
 import { ReplayButton } from '../replay/ReplayButton';
 import { trackLabel } from '../sessions/trackLabel';
 import { sessionTypeName, useSim, type SimDefinition } from '../sim/sim';
 import { Page } from '../ui/Page';
-import { NOT_SAVED, PACE_TAB, RACE_TAB, STORED_CHARTS } from './charts';
+import { TryAgain } from '../ui/TryAgain';
+import { PACE_TAB, RACE_TAB, STORED_CHARTS } from './charts';
 import { hasTelemetry, ownTiming, raceReport, withTelemetry } from './raceReport';
 import { rememberDriver } from './lastDriver';
 import { StoredRaceContext, type StoredRace } from './session';
@@ -55,13 +57,20 @@ interface SessionViewProps {
 }
 
 /** The comparison of laps. Each is a page of its own, and not made of charts that can be moved. */
-const LAPS_TAB: ReadyTab = { id: 'laps', name: 'Laps', pane: { chart: 'laps' } };
-const CORNERS_TAB: ReadyTab = { id: 'corners', name: 'Corners', pane: { chart: 'corners' } };
+const LAPS_TAB: ReadyTab = { id: 'laps', name: 'Laps', pane: { chart: 'laps' }, fixed: true };
+const CORNERS_TAB: ReadyTab = {
+  id: 'corners',
+  name: 'Corners',
+  pane: { chart: 'corners' },
+  fixed: true,
+};
 const HISTOGRAMS = 'histograms';
 const SCATTER = 'scatter';
 
-/** The tabs that come with the dashboard, for a race or for anything else. */
-function readyTabs({ laps, stored }: SimDefinition, isRace: boolean): readonly ReadyTab[] {
+const ONLY_IN_A_RACE = [RACE_TAB.id];
+
+/** The tabs that come with the dashboard. */
+function readyTabs({ laps, stored }: SimDefinition): readonly ReadyTab[] {
   const { distributions, relations } = laps;
 
   return [
@@ -69,11 +78,11 @@ function readyTabs({ laps, stored }: SimDefinition, isRace: boolean): readonly R
     CORNERS_TAB,
     ...(distributions.charts.length === 0
       ? []
-      : [{ id: HISTOGRAMS, name: 'Histograms', pane: distributions.pane }]),
+      : [{ id: HISTOGRAMS, name: 'Histograms', pane: distributions.pane, fixed: true as const }]),
     ...(relations.charts.length === 0
       ? []
-      : [{ id: SCATTER, name: 'Scatter', pane: relations.pane }]),
-    ...(isRace ? [RACE_TAB] : []),
+      : [{ id: SCATTER, name: 'Scatter', pane: relations.pane, fixed: true as const }]),
+    RACE_TAB,
     PACE_TAB,
     ...stored.tabs,
   ];
@@ -84,21 +93,16 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
   const sim = useSim();
   const { session, entryNumber, driver, laps, sampledLapNumbers } = data;
   const isRace = session.sessionType === sim.raceSessionType;
-  const layout = useLayout('stored', readyTabs(sim, isRace));
+  const layout = useLayout('stored', readyTabs(sim), isRace ? undefined : ONLY_IN_A_RACE);
+  const charts = useMemo(() => [...STORED_CHARTS, ...sim.stored.charts], [sim]);
   const least = useMemo(
-    () =>
-      leastOf(
-        new Map(
-          [...STORED_CHARTS, ...sampledCharts(sim), ...sim.stored.charts].map((chart) => [
-            chart.id,
-            chart,
-          ]),
-        ),
-      ),
-    [sim],
+    () => leastOf(new Map([...charts, ...sampledCharts(sim)].map((chart) => [chart.id, chart]))),
+    [sim, charts],
   );
   const stacked = useStacked(layout, least);
-  const ofSim = sim.stored.tabs.some(({ id }) => id === layout.tab.id);
+  const shown = chartsOf(layout.tab.pane).map(({ chart }) => chart);
+  const isOfSim = (chart: string) => sim.stored.charts.some(({ id }) => id === chart);
+  const ofSim = !layout.tab.fixed && shown.some(isOfSim);
   const corners = layout.tab.id === CORNERS_TAB.id;
   const sampled = [HISTOGRAMS, SCATTER].includes(layout.tab.id);
   const comparing = corners || sampled || layout.tab.id === LAPS_TAB.id;
@@ -201,6 +205,12 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
     driver: known.cars.find(({ key }) => key === selected) ?? known.cars[0]!,
     select,
   };
+  const withoutTiming: Without | null =
+    race !== null
+      ? null
+      : cars === 'failed'
+        ? { reason: 'The timing could not be loaded.', retry: reload }
+        : { reason: 'Loading…' };
   const canReplay = session.recordings.some((recording) => recording.hasTelemetry);
 
   return (
@@ -214,11 +224,16 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
       ]
         .filter((part) => part !== undefined)
         .join(', ')}
-      guide={guideOf(layout.tab.id, ofSim)}
-      links={canReplay && <ReplayButton sessionId={session.sessionId} driver={entryNumber} />}
+      guide={guideOf(layout.tab.id, ofSim && shown.every(isOfSim))}
+      links={
+        <>
+          {canReplay && <ReplayButton sessionId={session.sessionId} driver={entryNumber} />}
+          {!stacked && <EditButtons layout={layout} charts={charts} />}
+        </>
+      }
       fill={(!comparing || sampled) && !stacked}
       row={
-        <TabRow layout={layout} canEdit={false}>
+        <TabRow layout={layout} canEdit={!stacked}>
           {(rows.length > 1 || name === undefined) && (
             <DriverPicker
               rows={rows}
@@ -231,8 +246,8 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
         </TabRow>
       }
     >
-      {(comparing || ofSim) && lap === null ? (
-        <p className="compare__state">No telemetry stored</p>
+      {comparing && lap === null ? (
+        <p className="compare__state">{NO_TELEMETRY.reason}</p>
       ) : comparing ? (
         <Compared key={selected} data={data} search={search} own={own} onlyCorners={sampled}>
           {(compared) =>
@@ -246,7 +261,7 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
                 data={data}
                 compared={compared}
                 search={search}
-                shown={chartsOf(layout.tab.pane).map(({ chart }) => chart)}
+                shown={shown}
                 onSearch={onSearch}
               >
                 <LayoutView
@@ -260,45 +275,61 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
             )
           }
         </Compared>
-      ) : ofSim ? (
-        <sim.stored.Frame data={data} lap={lap!} onLap={onLap}>
-          <LayoutView
-            layout={layout}
-            charts={chartsFor(sim.stored.charts, data, 'stored')}
-            stacked={stacked}
-          />
-        </sim.stored.Frame>
-      ) : race?.timing === false && layout.tab.id === RACE_TAB.id ? (
-        // Once, and not in every pane.
-        <p className="race__state">{NOT_SAVED}</p>
-      ) : race !== null ? (
-        <StoredRaceContext value={race}>
-          <LayoutView
-            layout={layout}
-            charts={chartsFor(STORED_CHARTS, race, 'stored')}
-            stacked={stacked}
-          />
-        </StoredRaceContext>
       ) : (
-        <div className="race__state" role="status">
-          {cars === 'failed' ? (
-            <>
-              <p>The timing could not be loaded.</p>
-              <button type="button" className="button" onClick={reload}>
-                Try again
-              </button>
-            </>
-          ) : (
-            <p>Loading…</p>
+        <sim.stored.Frame data={data} lap={lap} onLap={onLap} needed={ofSim}>
+          {(withoutCar) => (
+            <StoredRaceContext value={race}>
+              <Charts
+                layout={layout}
+                charts={
+                  new Map([
+                    ...chartsFor(STORED_CHARTS, race, 'stored', withoutTiming),
+                    ...chartsFor(
+                      sim.stored.charts,
+                      data,
+                      'stored',
+                      lap === null ? NO_TELEMETRY : withoutCar,
+                    ),
+                  ])
+                }
+                stacked={stacked}
+              />
+            </StoredRaceContext>
           )}
-        </div>
+        </sim.stored.Frame>
       )}
     </Page>
   );
 }
 
+const NO_TELEMETRY: Without = { reason: 'No telemetry stored' };
+
+/** The charts of a tab. When all of them are without data for the same reason, it is said once. */
+function Charts({
+  layout,
+  charts,
+  stacked,
+}: {
+  layout: Layout;
+  charts: ShownCharts;
+  stacked: boolean;
+}) {
+  const [first, ...others] = chartsOf(layout.tab.pane).map(({ chart }) => charts.get(chart));
+  const missing = first?.missing ?? null;
+  if (layout.editing || missing === null || others.some((chart) => chart?.missing !== missing)) {
+    return <LayoutView layout={layout} charts={charts} stacked={stacked} />;
+  }
+
+  return (
+    <div className="race__state" role="status">
+      <p>{missing}</p>
+      {first?.retry !== undefined && <TryAgain retry={first.retry} />}
+    </div>
+  );
+}
+
 /** The page of the guide about each tab. */
-function guideOf(tab: string, ofSim: boolean): string {
+function guideOf(tab: string, isCar: boolean): string {
   switch (tab) {
     case LAPS_TAB.id:
       return 'compare';
@@ -307,7 +338,7 @@ function guideOf(tab: string, ofSim: boolean): string {
     case SCATTER:
       return tab;
     default:
-      return ofSim ? 'stored-car' : 'stored';
+      return isCar ? 'stored-car' : 'stored';
   }
 }
 

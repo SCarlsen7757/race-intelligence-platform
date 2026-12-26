@@ -6,6 +6,8 @@ export interface ReadyTab {
   readonly id: string;
   readonly name: string;
   readonly pane: Pane;
+  /** A page of its own. It can be moved in the row, and nothing else. */
+  readonly fixed?: true;
   /** How a phone shows it, as long as nobody has changed it: what is always there, and then one of these. */
   readonly phone?: {
     readonly always: readonly string[];
@@ -23,6 +25,8 @@ export interface Tab {
   readonly ready: ReadyTab | null;
   /** Whether it differs from the one it began as. */
   readonly changed: boolean;
+  /** Whether only its place in the row can be changed. */
+  readonly fixed: boolean;
 }
 
 export interface TabState {
@@ -198,9 +202,8 @@ export class TabStore {
     this.write(id, order === undefined ? null : { version: LAYOUT_VERSION, order });
   }
 
-  /** Moves a tab past its neighbour. */
-  shift(id: string, by: -1 | 1): void {
-    const { tabs } = this.state;
+  /** Moves a tab past its neighbour among these, which are the ones that can be seen. */
+  shift(id: string, by: -1 | 1, tabs: readonly Tab[] = this.state.tabs): void {
     const at = tabs.findIndex((tab) => tab.id === id);
     const next = tabs[at + by];
     if (at < 0 || next === undefined) {
@@ -396,14 +399,16 @@ export class TabStore {
   private work(): TabState {
     const all = [
       ...this.ready.map((ready, i): Tab => {
-        const { name, order, pane } = this.saved.get(ready.id) ?? {};
+        const fixed = ready.fixed === true;
+        const { name, order, pane }: TabChange = this.saved.get(ready.id) ?? {};
         return {
           id: ready.id,
-          name: name ?? ready.name,
+          name: fixed ? ready.name : (name ?? ready.name),
           order: order ?? i,
-          pane: pane === undefined ? ready.pane : pane,
+          pane: fixed || pane === undefined ? ready.pane : pane,
           ready,
-          changed: name !== undefined || pane !== undefined,
+          changed: !fixed && (name !== undefined || pane !== undefined),
+          fixed,
         };
       }),
       ...[...this.saved]
@@ -415,15 +420,18 @@ export class TabStore {
           pane,
           ready: null,
           changed: true,
+          fixed: false,
         })),
     ].sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1));
-    const tabs = all.filter(({ id }) => this.saved.get(id)?.deleted !== true);
+    const isDeleted = ({ id, fixed = false }: Pick<ReadyTab, 'id'> & { fixed?: boolean }) =>
+      !fixed && this.saved.get(id)?.deleted === true;
+    const tabs = all.filter((tab) => !isDeleted(tab));
     const unreadable = this.unreadable.size;
 
     return {
       // Two windows can each have deleted all but one.
       tabs: tabs.length > 0 ? tabs : all.slice(0, 1),
-      deleted: this.ready.filter(({ id }) => this.saved.get(id)?.deleted === true),
+      deleted: this.ready.filter(isDeleted),
       problem:
         this.failure ??
         (unreadable > 0

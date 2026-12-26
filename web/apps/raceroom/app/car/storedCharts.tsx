@@ -152,7 +152,7 @@ function CarStints() {
     [samples, laps],
   );
   if (stints.length === 0) {
-    return <Missing name="Stints" />;
+    return <Missing name="Tyre stints" />;
   }
 
   return (
@@ -207,7 +207,10 @@ function CarStints() {
 /** What the car did not report in this session. */
 const absentStored = (rows: Parameters<typeof absentIn>[1]) =>
   function useAbsent() {
-    return absentIn(useCarView().samples, rows);
+    const { samples } = useCarView();
+    // Nothing is known to be absent before it is loaded.
+    const absent = samples.count === 0 ? [] : [...absentIn(samples, rows).keys()];
+    return new Map(absent.map((id) => [id, 'Not recorded']));
   };
 
 const CAR = { subject: 'Car', needs: 'Telemetry of the driver in that session.' };
@@ -232,7 +235,7 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
   {
     ...CAR,
     id: 'car-stints',
-    name: 'Stints',
+    name: 'Tyre stints',
     least: { width: 430, height: 110 },
     about: 'How each set of tyres did.',
     terms: STINT_TERMS,

@@ -203,6 +203,10 @@
   color: var(--ink);
 }
 
+.pane__missing .button {
+  margin-left: 10px;
+}
+
 .pane__bar {
   display: flex;
   /* A narrow chart has no room for all of the buttons beside its name. */
