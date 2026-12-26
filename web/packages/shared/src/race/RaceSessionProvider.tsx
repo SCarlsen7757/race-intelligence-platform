@@ -4,16 +4,18 @@ import type { SessionStateMessage, TowerRow } from '../live/contracts';
 import { useLapHistory, useLive } from '../live/useLive';
 import { useSim } from '../sim/sim';
 import { lapsToGo, lapsToLine, type RaceEnd } from './lapsToGo';
-import { carClasses, shortNames } from './names';
 import type { RaceState } from './RaceTracker';
 import { rejoin } from './rejoin';
 import { followRunningLap } from './runningLap';
 import { RaceSessionContext } from './session';
 import { standings } from './standings';
 import { usualLoss } from './stopLoss';
+import type { Field } from './useField';
 
 interface RaceSessionProviderProps {
   rows: readonly TowerRow[];
+  /** Of the same rows. */
+  field: Field;
   race: RaceState;
   state: SessionStateMessage | null;
   end: RaceEnd | null;
@@ -27,10 +29,10 @@ interface RaceSessionProviderProps {
 
 /** Works out what the charts of a live session share. */
 export function RaceSessionProvider(props: RaceSessionProviderProps) {
-  const { rows, race, state, end, isRace, selected, telemetry, stale, select, children } = props;
+  const { rows, field, race, state, end, isRace, selected, telemetry, stale, select, children } =
+    props;
   const table = standings(rows, race);
   const driver = table.find(({ row }) => row.driverKey === selected);
-  const { names, classes } = useField(rows);
   const laps = useLapHistory(selected)?.laps ?? [];
   const runningLap = useRunningLap(selected, telemetry, state?.layoutLengthMeters ?? undefined);
 
@@ -48,8 +50,7 @@ export function RaceSessionProvider(props: RaceSessionProviderProps) {
         isRace,
         stale,
         standings: table,
-        names,
-        classes,
+        ...field,
         selected,
         select,
         driver,
@@ -76,23 +77,6 @@ export function RaceSessionProvider(props: RaceSessionProviderProps) {
       {children}
     </RaceSessionContext>
   );
-}
-
-/** Names and classes. Only who is in the session decides these, and not how they are doing. */
-function useField(rows: readonly TowerRow[]) {
-  const field = rows
-    .map((row) => `${row.driverKey}\t${row.displayName}\t${row.simCarClassId ?? ''}`)
-    .sort()
-    .join('\n');
-
-  return useMemo(() => {
-    const cars = field.split('\n').map((line) => {
-      const [driverKey = '', displayName = '', classId = ''] = line.split('\t');
-      return { driverKey, displayName, simCarClassId: classId === '' ? null : classId };
-    });
-
-    return { names: shortNames(cars), classes: carClasses(cars) };
-  }, [field]);
 }
 
 function useRunningLap(driverKey: string, telemetry: boolean, lengthMeters: number | undefined) {

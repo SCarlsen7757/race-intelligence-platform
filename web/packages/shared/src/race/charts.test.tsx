@@ -11,6 +11,7 @@ import { driveTestLaps, TEST_LAPS } from '../testing/testLaps';
 import { testSim } from '../testing/testSim';
 import { chosenParts } from '../layout/parts';
 import { liveCharts } from './charts';
+import { carClasses, shortNames } from './names';
 import { RaceSessionProvider } from './RaceSessionProvider';
 import { RaceTracker, type RaceState } from './RaceTracker';
 import { useRaceSession, type RaceSession } from './session';
@@ -61,6 +62,8 @@ function Alone({ chart, chosen }: { chart: Chart<RaceSession>; chosen?: readonly
   );
 }
 
+const field = { names: shortNames(rows), classes: carClasses(rows) };
+
 function show(
   chart: Chart<RaceSession>,
   {
@@ -89,6 +92,7 @@ function show(
         <LiveContext value={{ store: storeOf(selected, laps), connection }}>
           <RaceSessionProvider
             rows={rows.map((it) => ({ ...it, ...row }))}
+            field={field}
             race={{ ...race, flags }}
             state={null}
             end={isRace ? { laps: 10 } : null}
@@ -316,6 +320,7 @@ describe('the lap in progress', () => {
             <LiveContext value={{ store, connection }}>
               <RaceSessionProvider
                 rows={rows}
+                field={field}
                 race={race}
                 state={null}
                 end={null}

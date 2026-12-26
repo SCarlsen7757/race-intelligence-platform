@@ -138,7 +138,7 @@ It comes after the data, from the game's own site. So the stylesheet gives it a 
 high as what is beside it. `Picture` is for a page: it goes away when it cannot be loaded. `useLoaded` is for a chart, which
 draws something else until the picture is there. In a list, the place for it stays when there is none, so that the
 names are in line. The browser keeps the pictures for as long as the site allows.
-- **Example:** `web/packages/shared/src/ui/Picture.tsx`, and `ClassSymbol` in
+- **Example:** `web/packages/shared/src/ui/Picture.tsx`, and `ClassMark` in
   `web/packages/shared/src/race/ClassMark.tsx`
 - **Not for:** an address in shared code. The app gives it through `pictures` in `SimBase`, and allows the site in
   `headers.mjs`

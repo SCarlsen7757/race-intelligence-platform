@@ -13,7 +13,7 @@ export const classColour = (index: number | undefined): string =>
       : 'var(--muted)';
 
 /** The shape of a class, about as large to the eye in each of them. */
-function ClassShape({
+export function ClassShape({
   index,
   x = 0,
   y = 0,
@@ -55,55 +55,90 @@ function ClassShape({
   }
 }
 
-interface ClassSymbolProps {
-  /** The game's own id of the class. */
-  id: string | null | undefined;
-  /** Undefined when all cars are in the same one, and then it is not said which. */
-  index: number | undefined;
-  x?: number;
-  y?: number;
-  size: number;
-  /** A logo has more in it than a shape, so it is larger. */
-  logoSize: number;
+/** How large they are in a line of text. A logo has more in it than a shape, so it is larger. */
+const SHAPE = 5;
+const LOGO = 8.75;
+const BOX = `${-LOGO} ${-LOGO} ${2 * LOGO} ${2 * LOGO}`;
+
+/** The address of the logo of a class once it is there to be drawn, and null until then. */
+function useLogo(id: string | null): string | null {
+  const { pictures } = useSimBase();
+  const logo = id === null ? null : pictures.carClass(id);
+
+  return useLoaded(logo) ? logo : null;
 }
 
-/** The logo of a class in a ring of its colour. Until it is there, or when there is none, a shape in that colour. */
-export function ClassSymbol({ id, index, x = 0, y = 0, size, logoSize }: ClassSymbolProps) {
-  const { pictures } = useSimBase();
-  const logo = id == null || index === undefined ? null : pictures.carClass(id);
-  const isLoaded = useLoaded(logo);
-  if (logo === null || !isLoaded) {
-    return <ClassShape index={index} x={x} y={y} size={size} />;
-  }
-
-  const inner = logoSize * 0.86;
+/** A logo in a ring of the colour of its class. */
+function RingedLogo({ src, index }: { src: string; index: number }) {
+  const inner = LOGO * 0.86;
   return (
     <>
-      <circle cx={x} cy={y} r={logoSize} fill={classColour(index)} />
+      <circle r={LOGO} fill={classColour(index)} />
       <image
-        href={logo}
-        x={x - inner}
-        y={y - inner}
+        href={src}
+        x={-inner}
+        y={-inner}
         width={inner * 2}
         height={inner * 2}
-        onError={() => forget(logo)}
+        onError={() => forget(src)}
       />
     </>
   );
 }
 
-/** In a line of text. Its name is said when the mouse is on it, and by a screen reader. */
+/**
+ * The class of a car in a line of text: its logo, or until that is there, a shape. Its name is said when the mouse is
+ * on it, and by a screen reader.
+ */
 export function ClassMark({ index, id = null }: { index: number; id?: string | null | undefined }) {
   const name = useSimBase().carClassName(id ?? '');
+  const logo = useLogo(id);
 
   return (
     <svg
       className="class-mark"
-      viewBox="-8.75 -8.75 17.5 17.5"
+      viewBox={BOX}
       {...(name === undefined ? { 'aria-hidden': true } : { role: 'img', 'aria-label': name })}
     >
       {name !== undefined && <title>{name}</title>}
-      <ClassSymbol id={id} index={index} size={5} logoSize={8.75} />
+      <circle className="class-mark__ground" r={LOGO * 1.12} />
+      {logo === null ? (
+        <ClassShape index={index} size={SHAPE} />
+      ) : (
+        <RingedLogo src={logo} index={index} />
+      )}
+    </svg>
+  );
+}
+
+/** What the shapes and the logos of a session mean, for the line with the tabs. */
+export function ClassList({ classes }: { classes: ReadonlyMap<string, number> }) {
+  const { carClassName } = useSimBase();
+  if (classes.size === 0) {
+    return null;
+  }
+
+  return (
+    <ul className="class-list" aria-label="Classes">
+      {[...classes].map(([id, index]) => (
+        <li key={id}>
+          <svg className="class-list__mark" viewBox={BOX} aria-hidden="true">
+            <ClassShape index={index} size={SHAPE} />
+          </svg>
+          <ListedLogo id={id} index={index} />
+          {carClassName(id) ?? `Class ${id}`}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Empty until the logo is there, because the shape is beside it already. */
+function ListedLogo({ id, index }: { id: string; index: number }) {
+  const logo = useLogo(id);
+  return (
+    <svg className="class-list__mark" viewBox={BOX} aria-hidden="true">
+      {logo !== null && <RingedLogo src={logo} index={index} />}
     </svg>
   );
 }

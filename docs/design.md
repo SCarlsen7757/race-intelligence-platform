@@ -73,8 +73,9 @@ chart.
   range and not a point. Without a stop to go by there is no place after it, never a guess.
 - **The circle is by time**, because a gap in metres looks smaller in a slow corner. Labels never
   overlap and never change order.
-- A class has a logo or a shape as well as a colour. The logo is in a ring of the colour, so the timing and the circle
-  say the same.
+- **A class has a shape and a colour, and in the timing its logo in a ring of that colour.** On the circle the cars are too
+  small for logos. The line with the tabs has the shape, the logo and the name of every class together, so both can be
+  read from there. Four classes have a colour. More than that share a grey shape.
 - A filled label on the circle is a driver who sends telemetry, and the others only have a border. The chosen
   one is always white, as in the list. What flashes is the part of the track, and never the words.
 - **A car can be chosen wherever it is drawn**, and not only in the list.

@@ -21,6 +21,7 @@ import type { ReadyTab } from '../layout/TabStore';
 import { TabRow } from '../layout/TabRow';
 import { leastOf, useLayout, useStacked, type Layout, type TabSearch } from '../layout/useLayout';
 import { DriverPicker } from '../race/DriverPicker';
+import { ClassList } from '../race/ClassMark';
 import { carClasses, shortNames } from '../race/names';
 import { ReplayButton } from '../replay/ReplayButton';
 import { CarName } from '../sessions/CarName';
@@ -274,6 +275,7 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
       fill={(!comparing || sampled) && !stacked}
       row={
         <TabRow layout={layout} canEdit={!stacked}>
+          {known !== null && <ClassList classes={known.classes} />}
           {(rows.length > 1 || name === undefined) && (
             <DriverPicker
               rows={rows}

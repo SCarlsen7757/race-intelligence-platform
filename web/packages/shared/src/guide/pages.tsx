@@ -110,7 +110,7 @@ function makePages(sim: SimDefinition): readonly GuidePage[] {
             {
               name: 'Pictures at the top',
               about:
-                'The layout of the track, and the car of the driver that is chosen. The car is only there when there is room for it.',
+                'The layout of the track, and the car of the driver that is chosen. They are only there when there is room for them.',
             },
             {
               name: 'Tabs',
@@ -174,7 +174,7 @@ function makePages(sim: SimDefinition): readonly GuidePage[] {
             {
               name: 'Pictures at the top',
               about:
-                'The layout of the track, who made the car, and the car of the driver that is chosen. The car is only there when there is room for it.',
+                'The layout of the track, who made the car, and the car of the driver that is chosen. The layout and the car are only there when there is room for them.',
             },
             {
               name: 'Laps and Corners',
