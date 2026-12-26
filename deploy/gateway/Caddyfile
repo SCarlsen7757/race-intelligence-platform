@@ -16,6 +16,18 @@
 }
 
 (site) {
+	# A path with one of these can be one thing to the gateway and another to the service behind it, and so reach what
+	# is not open. No page or collector writes them.
+	@ambiguous vars_regexp {uri} (?i)^[^?]*(%2e|%2f|%5c|\\|//|/\.\.?([/?]|$))
+	respond @ambiguous 404
+
+	# Cloudflare asks for a login on /admin, and /ADMIN or /%61dmin may get past that. They would be the same page here.
+	@misspelled {
+		path /admin /admin/*
+		not vars_regexp {uri} ^/admin([/?]|$)
+	}
+	respond @misspelled 404
+
 	redir / /raceroom/
 
 	# The admin portal. What the services ask the identity service, /service, is not below it.
@@ -23,6 +35,9 @@
 	handle /admin/* {
 		import proxy identity:8080
 	}
+
+	# Nothing else has a use for the login of an administrator.
+	request_header -Cookie
 
 	# The live view of every game, and where collectors send it.
 	handle /live/* {
@@ -52,15 +67,7 @@
 		client {header.CF-Connecting-IP}
 		scheme {header.X-Forwarded-Proto}
 	}
-
-	# Cloudflare asks for a login by the path as it was written. /ADMIN or /%61dmin may get past that, and would be the
-	# same page here.
-	@disguised {
-		path /admin /admin/*
-		not vars_regexp {uri} ^/admin([/?]|$)
-	}
 	route {
-		respond @disguised 404
 		import site
 	}
 }

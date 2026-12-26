@@ -97,6 +97,7 @@ const realFetch = globalThis.fetch;
 
 beforeEach(() => {
   vi.stubEnv('BASE_URL', '/admin/');
+  vi.stubGlobal('isSecureContext', true);
   service = new FakeService();
   globalThis.fetch = service.fetch;
   window.location.hash = '';
@@ -104,6 +105,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   cleanup();
   globalThis.fetch = realFetch;
 });
@@ -133,6 +135,16 @@ describe('signing in', () => {
 
     await screen.findByRole('heading', { name: 'Drivers' });
     expect(service.calls).toContain('POST /setup');
+  });
+
+  it('asks for no password where the login would not be kept', async () => {
+    vi.stubGlobal('isSecureContext', false);
+    service.account = { userName: null, needsSetup: false };
+    render(<App />);
+
+    await screen.findByRole('heading', { name: 'Signing in needs HTTPS' });
+    expect(screen.queryByLabelText('Password')).toBeNull();
+    await expectAccessible();
   });
 
   it('says below a field what is wrong with it', async () => {
