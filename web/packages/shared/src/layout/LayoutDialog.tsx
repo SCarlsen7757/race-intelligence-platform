@@ -6,21 +6,23 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type CSSProperties,
 } from 'react';
 import { CopyButton } from '../ui/CopyButton';
 import { download } from '../ui/download';
 import { fileName, layoutText, problemsText, textForAi } from './layoutText';
 import type { Size } from './catalogue';
-import type { Pane } from './pane';
+import { leastSize, type Pane } from './pane';
 import { chosenParts, pick } from './parts';
 import {
+  LONGEST_TEXT,
   MOST_TABS,
   readLayout,
   type KnownChart,
   type LayoutPlace,
   type LayoutTab,
 } from './readLayout';
-import type { Layout } from './useLayout';
+import { leastOf, type Layout } from './useLayout';
 
 /** Far more than any layout has. */
 const LARGEST_FILE = 1_000_000;
@@ -58,14 +60,13 @@ export function LayoutDialog({
 
   const dialog = useRef<HTMLDialogElement>(null);
   const result = useRef<HTMLDivElement>(null);
-  /** Whether what came in is from a file, whose button is below the result. */
-  const isFromFile = useRef(false);
+  /** How many files have been opened. The button for it is below what comes of it. */
+  const [opened, setOpened] = useState(0);
   useEffect(() => {
-    if (isFromFile.current) {
-      isFromFile.current = false;
+    if (opened > 0) {
       result.current!.focus();
     }
-  }, [text, failure]);
+  }, [opened]);
   const heading = useId();
   const answer = useId();
   useLayoutEffect(() => dialog.current!.showModal(), []);
@@ -73,8 +74,15 @@ export function LayoutDialog({
   const inIt = tabs.flatMap(({ name, pane }) => (pane === null ? [] : [{ name, pane }]));
   const isLeftOut = inIt.length < tabs.length;
   const own = tab.pane === null ? null : { name: tab.name, pane: tab.pane };
-  const save = (name: string, saved: readonly LayoutTab[]) =>
-    download(fileName(screen, name), 'application/json', layoutText(screen, saved));
+  const save = (name: string, saved: readonly LayoutTab[]) => {
+    const file = layoutText(screen, saved);
+    if (saved.length > MOST_TABS || file.length > LONGEST_TEXT) {
+      // It could not be opened again.
+      setFailure('This is too much for one file. Save the tabs one by one.');
+    } else {
+      download(fileName(screen, name), 'application/json', file);
+    }
+  };
   const openFile = async ({ target }: ChangeEvent<HTMLInputElement>) => {
     const file = target.files?.[0];
     // The same one can be chosen again, when it has been changed.
@@ -85,17 +93,16 @@ export function LayoutDialog({
 
     if (file.size > LARGEST_FILE) {
       setFailure('This file is too large to be a layout.');
-      return;
+    } else {
+      try {
+        const next = await file.text();
+        setText(next);
+        setFailure(next.trim() === '' ? 'There is nothing in this file.' : null);
+      } catch {
+        setFailure('The browser cannot read this file.');
+      }
     }
-
-    try {
-      const next = await file.text();
-      isFromFile.current = true;
-      setText(next);
-      setFailure(null);
-    } catch {
-      setFailure('The browser cannot read this file.');
-    }
+    setOpened((before) => before + 1);
   };
 
   return (
@@ -151,7 +158,7 @@ export function LayoutDialog({
                 {read.tabs.map(({ name, pane }, i) => (
                   <figure key={i}>
                     <figcaption>{name}</figcaption>
-                    <Drawing pane={pane} charts={charts} />
+                    <Preview pane={pane} place={place} />
                   </figure>
                 ))}
               </div>
@@ -196,7 +203,7 @@ export function LayoutDialog({
             <button
               type="button"
               className="button"
-              disabled={inIt.length === 0 || inIt.length > MOST_TABS}
+              disabled={inIt.length === 0}
               onClick={() => save('all tabs', inIt)}
             >
               Save all tabs
@@ -256,20 +263,51 @@ function Messages({
   );
 }
 
-/** Where everything will be. */
-function Drawing({ pane, charts }: { pane: Pane; charts: readonly KnownChart[] }) {
+/** Where everything will be, as large as it will be beside the others. */
+function Preview({ pane, place: { charts, room } }: { pane: Pane; place: LayoutPlace }) {
+  const of = leastOf(new Map(charts.map((chart) => [chart.id, chart])));
+  const least = leastSize(pane, of);
+  // When there is no room for all of it, the charts scroll and this shows the whole.
+  const width = Math.max(room.width, least.width);
+  const height = Math.max(room.height, least.height);
+
+  return (
+    <div className="drawing-room">
+      <Drawing
+        pane={pane}
+        charts={charts}
+        leastOfPane={(part) => {
+          const size = leastSize(part, of);
+          return {
+            minWidth: `${(size.width / width) * 100}cqw`,
+            minHeight: `${(size.height / height) * 100}cqh`,
+          };
+        }}
+      />
+    </div>
+  );
+}
+
+function Drawing({
+  pane,
+  charts,
+  leastOfPane,
+}: {
+  pane: Pane;
+  charts: readonly KnownChart[];
+  leastOfPane: (pane: Pane) => CSSProperties;
+}) {
   if ('split' in pane) {
-    const shares = pane.parts.map(({ size }) => `${Math.round(size * 100)}%`).join(', ');
     return (
       <div
         className="drawing"
         data-split={pane.split}
         role="group"
-        aria-label={`${pane.split === 'row' ? 'Beside' : 'Above'} each other: ${shares}`}
+        aria-label={`${pane.parts.length} ${pane.split === 'row' ? 'beside' : 'above'} each other`}
       >
         {pane.parts.map((part, i) => (
-          <div key={i} style={{ flexGrow: part.size }}>
-            <Drawing pane={part.pane} charts={charts} />
+          <div key={i} style={{ flexGrow: part.size, ...leastOfPane(part.pane) }}>
+            <Drawing pane={part.pane} charts={charts} leastOfPane={leastOfPane} />
           </div>
         ))}
       </div>

@@ -35,7 +35,7 @@ export interface ReadLayout {
 
 export const MOST_TABS = 100;
 /** In letters, for all of it. Far more than any layout has. */
-const LONGEST_TEXT = 500_000;
+export const LONGEST_TEXT = 500_000;
 /** In one chart, or in one row or column. */
 const LONGEST_LIST = 100;
 /** Of what can be the beginning of the JSON in a text. */
@@ -44,7 +44,7 @@ const MOST_TRIES = 200;
 const MOST_SAID = 30;
 /** Longer than any name, so nothing was meant by it. */
 const LONGEST_WORD = 40;
-/** Of what the largest in a row or column gets. Anything smaller could not be told from nothing. */
+/** Of what the largest in a row or column gets. Anything smaller is made this large, and is still too small to see. */
 const LEAST_SHARE = 1e-6;
 
 /**
@@ -103,8 +103,8 @@ function findJson(text: string): { readonly value: unknown } | { readonly proble
   }
 }
 
-/** An object with a name in it, or a list of such. Words in brackets are not meant to be JSON. */
-const BEGINNING = /(?:\[\s*)?\{\s*"[^"\\]{0,40}"\s*:/g;
+/** An object with a name in it, or a list. Words in brackets are not meant to be JSON. */
+const BEGINNING = /\{\s*"(?:[^"\\]|\\.){0,60}"\s*:|\[\s*(?:[[{"\d-]|true|false|null)/g;
 /** What a whole layout has at least one of. A single chart that is talked about has none. */
 const LAYOUT_WORD = /"(tabs|pane|split)"/;
 
@@ -300,7 +300,9 @@ class Reader {
     const { chart: id, show } = value;
     const chart = this.place.charts.find((each) => each.id === id);
     if (chart === undefined) {
-      this.problems.push(`${path}: there is no chart ${say(id)}.${meant(id, this.place.charts)}`);
+      this.problems.push(
+        `${path}: there is no chart ${say(id)}.${this.meant(id, this.place.charts)}`,
+      );
       return null;
     }
 
@@ -325,7 +327,7 @@ class Reader {
     const unknown = show.filter((part) => !parts.some(({ id }) => id === part));
     for (const part of unknown) {
       this.problems.push(
-        `${path}.show: "${chart.id}" has no part ${say(part)}.${meant(part, parts)}`,
+        `${path}.show: "${chart.id}" has no part ${say(part)}.${this.meant(part, parts)}`,
       );
     }
     return unknown.length > 0 ? null : { chart: chart.id, show: [...new Set(show as string[])] };
@@ -368,13 +370,9 @@ class Reader {
         return null;
       }
 
-      const share = isEven ? 1 : size / largest;
-      if (share < LEAST_SHARE) {
-        this.problems.push(`${at}.size: this is far too small beside the others.`);
-        return null;
-      }
-
-      return pane === null ? null : { size: share, pane };
+      return pane === null
+        ? null
+        : { size: isEven ? 1 : Math.max(size / largest, LEAST_SHARE), pane };
     });
 
     return isKnown && inside.every((part) => part !== null)
@@ -382,6 +380,11 @@ class Reader {
         ? inside[0]!.pane
         : splitOf(direction, inside)
       : null;
+  }
+
+  /** What can have been meant. Not worked out for what nobody gets to read. */
+  private meant(wrong: unknown, all: Parameters<typeof meant>[1]): string {
+    return this.problems.length < MOST_SAID ? meant(wrong, all) : '';
   }
 
   /** What is written there and means nothing. */
