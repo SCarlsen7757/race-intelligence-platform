@@ -12,7 +12,7 @@ modified, so any future algorithm can be re-run against the complete history.
 ## Status
 
 **Telemetry collection works end to end** — simulator to database — and a live view of the session
-runs alongside it. RaceRoom is the only connector so far, and analysis has just started. The roadmap
+runs alongside it. RaceRoom is the only connector so far, and analysis has not started. The roadmap
 beyond that is in [docs/architecture.md](docs/architecture.md).
 
 | Area | State |
@@ -27,8 +27,7 @@ beyond that is in [docs/architecture.md](docs/architecture.md).
 | Live hub | Working — rooms, viewer fan-out, timing tower and lap history projection |
 | Dashboard | Working — session list, timing tower, driver focus, comparison, track map |
 | PostgreSQL persistence | Working — EF Core + bulk binary-copy writer |
-| Analysis | Started — one deterministic model implemented and covered by tests |
-| Strategy / ML / AI race engineer | Interfaces only — no implementation behind them yet |
+| Analysis, strategy, ML, AI race engineer | Not started. See the [roadmap](docs/architecture.md#development-roadmap) |
 
 With Docker running, all [tests](docs/development.md#tests) should come back green. The Aspire
 and PostgreSQL integration suites need a container runtime and skip themselves when one isn't
@@ -98,7 +97,7 @@ dotnet test --solution RaceIntelligence.slnx --max-parallel-test-modules 1
 
 ```
 src/
-  RaceIntelligence.Core                  Sessions, laps, capabilities, analysis abstractions
+  RaceIntelligence.Core                  Sessions, laps, timing, and the storage interfaces
   RaceIntelligence.RaceRoom.Telemetry    RaceRoom's telemetry sample, generated from the manifest
   RaceIntelligence.RaceRoom.Channels.Generator  The generator that reads channels/*.channels
   RaceIntelligence.Connectors.RaceRoom   RaceRoom shared-memory connector
@@ -121,10 +120,6 @@ src/
   RaceIntelligence.Web                   Live hub — rooms, viewer fan-out, tower projection
   RaceIntelligence.Persistence.Core      Shared EF Core entities and repositories (no schema)
   RaceIntelligence.Persistence.RaceRoom  RaceRoom's tables, migrations and bulk writer
-  RaceIntelligence.Analysis              Analysis engine          (started)
-  RaceIntelligence.Strategy              Strategy engine          (interfaces only)
-  RaceIntelligence.ML                    Model training           (interfaces only)
-  RaceIntelligence.AI.RaceEngineer       AI race engineer         (interfaces only)
   RaceIntelligence.AppHost               Aspire orchestration for local development only
   RaceIntelligence.ServiceDefaults       Shared telemetry, health checks, resilience
 web/

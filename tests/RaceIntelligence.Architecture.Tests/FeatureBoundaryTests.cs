@@ -137,7 +137,6 @@ public sealed class FeatureBoundaryTests
     [Theory]
     [InlineData("Read.Api", "Persistence.Core")]
     [InlineData("Ingest.Api", "Persistence.Core")]
-    [InlineData("Strategy", "Analysis")]
     public void Consumers_depend_on_contracts_instead_of_implementations(string consumer, string implementation) =>
         ReferencesOf($"RaceIntelligence.{consumer}").ShouldNotContain($"RaceIntelligence.{implementation}");
 

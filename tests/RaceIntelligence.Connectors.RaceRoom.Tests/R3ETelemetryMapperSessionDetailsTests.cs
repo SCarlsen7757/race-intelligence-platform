@@ -1,7 +1,6 @@
 using System.Text.Json;
 using RaceIntelligence.Connectors.RaceRoom.Interop;
 using RaceIntelligence.Connectors.RaceRoom.Tests.Support;
-using RaceIntelligence.Core.Capabilities;
 using RaceIntelligence.Core.Games;
 using RaceIntelligence.RaceRoom.Telemetry;
 using Shouldly;
@@ -25,7 +24,7 @@ public class R3ETelemetryMapperSessionDetailsTests
             ConnectorVersion = "test",
         };
 
-        return R3ETelemetryMapper.ToSessionInfo(in raw, Guid.NewGuid(), "4242", gameVersion, SimCapabilities.None, DateTimeOffset.UtcNow).Details.ShouldNotBeNull();
+        return R3ETelemetryMapper.ToSessionInfo(in raw, Guid.NewGuid(), "4242", gameVersion, DateTimeOffset.UtcNow).Details.ShouldNotBeNull();
     }
 
     [Fact]

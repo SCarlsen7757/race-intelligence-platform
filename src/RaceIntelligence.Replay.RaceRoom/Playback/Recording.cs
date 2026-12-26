@@ -52,7 +52,6 @@ internal sealed class Recording
                 ApiVersionMinor = 0,
                 ConnectorVersion = "replay",
             },
-            Capabilities = RaceRoomGame.Capabilities,
             TrackName = session.TrackName ?? string.Empty,
             LayoutName = session.LayoutName ?? string.Empty,
             LayoutLengthMeters = (float?)session.LayoutLengthMeters,

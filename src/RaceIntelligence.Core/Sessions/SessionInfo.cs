@@ -1,13 +1,11 @@
 using System.Text.Json;
-using RaceIntelligence.Core.Capabilities;
 using RaceIntelligence.Core.Games;
 
 namespace RaceIntelligence.Core.Sessions;
 
 /// <summary>
-/// Describes a single telemetry-collection session: the car, track, simulator build, and
-/// capabilities that were in effect for every telemetry sample and
-/// <see cref="LapInfo"/> that references it.
+/// Describes a single telemetry-collection session: the car, track and simulator build that
+/// were in effect for every telemetry sample and <see cref="LapInfo"/> that references it.
 /// </summary>
 public sealed record SessionInfo
 {
@@ -22,12 +20,6 @@ public sealed record SessionInfo
     /// session's data. See <see cref="GameVersionIdentity"/> for why this is recorded per session.
     /// </summary>
     public required GameVersionIdentity GameVersion { get; init; }
-
-    /// <summary>
-    /// What this session's source can report, stored with the recording. Meant for analysis, which would check
-    /// this and never <see cref="GameVersion"/>.
-    /// </summary>
-    public required SimCapabilities Capabilities { get; init; }
 
     public required string TrackName { get; init; }
 

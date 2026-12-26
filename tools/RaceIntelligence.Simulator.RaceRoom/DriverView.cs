@@ -92,7 +92,6 @@ internal sealed class DriverView
     {
         RecordingId = recordingId,
         GameVersion = Version,
-        Capabilities = RaceRoomGame.Capabilities,
         TrackName = me.Circuit.TrackName,
         LayoutName = "Grand Prix",
         LayoutLengthMeters = (float)me.Circuit.Length,

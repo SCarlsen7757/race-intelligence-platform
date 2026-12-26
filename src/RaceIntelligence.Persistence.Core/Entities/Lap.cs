@@ -28,13 +28,6 @@ public sealed class Lap
     /// <summary>See <see cref="RaceIntelligence.Core.Storage.TimedLap.SectorTimesMs"/>.</summary>
     public float?[] SectorTimesMs { get; set; } = [];
 
-    /// <summary>
-    /// A 0..1 score describing how representative this lap is for modelling purposes, computed
-    /// later by the Analysis Engine. Always <see langword="null"/> when first written by the
-    /// collector, which performs no analysis.
-    /// </summary>
-    public float? QualityScore { get; set; }
-
     /// <summary>Whether the simulator considered this a valid lap (e.g. not cut, not aborted).</summary>
     public bool? IsValid { get; set; }
 

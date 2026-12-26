@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using RaceIntelligence.Core.Capabilities;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Persistence.Core.Repositories;
@@ -140,7 +139,6 @@ public sealed class DriverResolutionTests(PostgresFixture fixture)
             {
                 RecordingId = id,
                 GameVersion = SampleFactory.UniqueGameVersion(),
-                Capabilities = SimCapabilities.None,
                 TrackName = SampleFactory.Unique("track"),
                 LayoutName = "Grand Prix",
                 SessionType = SessionType.Race,

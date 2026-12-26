@@ -40,7 +40,6 @@ public sealed class RecordingReadRepository(RaceRoomDbContext db) : IRecordingRe
                 RecordingId = recordingId,
                 LapNumber = row.Lap.LapNumber,
                 LapTime = row.Lap.LapTime,
-                QualityScore = row.Lap.QualityScore,
                 IsValid = row.Lap.IsValid == true,
                 Details = row.FuelUsed is null ? null : RaceRoomDetails.ToJson(new RaceRoomLapDetails(row.FuelUsed)),
             }),

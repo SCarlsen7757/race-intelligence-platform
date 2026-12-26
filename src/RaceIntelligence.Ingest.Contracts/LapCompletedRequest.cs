@@ -9,9 +9,7 @@ namespace RaceIntelligence.Ingest.Contracts;
 /// <remarks>
 /// Upserted by <c>(recording id, LapNumber)</c> — re-submitting the same lap number (e.g. the
 /// collector correcting an earlier estimate once the lap is fully known) overwrites the previous
-/// values rather than creating a second row. <see cref="RaceIntelligence.Core.Sessions.LapInfo.QualityScore"/>
-/// is never accepted from the wire: it is computed later by the Analysis Engine, never by the
-/// collector.
+/// values rather than creating a second row.
 /// </remarks>
 /// <param name="SchemaVersion">The wire schema version this body was written against. See <see cref="SchemaVersion"/>.</param>
 /// <param name="LapNumber">The lap number within the recording.</param>

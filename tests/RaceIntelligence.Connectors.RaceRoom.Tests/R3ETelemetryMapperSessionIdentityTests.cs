@@ -1,6 +1,5 @@
 using RaceIntelligence.Connectors.RaceRoom.Interop;
 using RaceIntelligence.Connectors.RaceRoom.Tests.Support;
-using RaceIntelligence.Core.Capabilities;
 using RaceIntelligence.Core.Games;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.RaceRoom.Telemetry;
@@ -33,7 +32,6 @@ public class R3ETelemetryMapperSessionIdentityTests
             Guid.NewGuid(),
             "1234567",
             TestGameVersion,
-            SimCapabilities.TyreWear | SimCapabilities.FuelFlow,
             DateTimeOffset.UtcNow);
     }
 

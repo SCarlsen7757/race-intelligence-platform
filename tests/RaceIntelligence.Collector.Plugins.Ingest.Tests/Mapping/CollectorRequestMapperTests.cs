@@ -100,7 +100,6 @@ public class CollectorRequestMapperTests
         request.SessionType.ShouldBe(2);
         request.StartedAtUtc.ShouldBe(startedAt);
         request.PlayerName.ShouldBe("Player Name");
-        request.Capabilities.ShouldBe((ulong)session.Capabilities);
     }
 
     [Fact]

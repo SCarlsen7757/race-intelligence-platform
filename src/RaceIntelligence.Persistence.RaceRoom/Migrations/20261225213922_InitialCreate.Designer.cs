@@ -470,10 +470,6 @@ partial class _20261225213922_InitialCreate
                     .HasColumnType("integer")
                     .HasColumnName("position");
 
-                b.Property<float?>("QualityScore")
-                    .HasColumnType("real")
-                    .HasColumnName("quality_score");
-
                 b.Property<Guid?>("RecordingId")
                     .HasColumnType("uuid")
                     .HasColumnName("recording_id");
@@ -518,10 +514,6 @@ partial class _20261225213922_InitialCreate
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
                     .HasColumnName("id");
-
-                b.Property<long>("Capabilities")
-                    .HasColumnType("bigint")
-                    .HasColumnName("capabilities");
 
                 b.Property<Guid?>("CarId")
                     .HasColumnType("uuid")

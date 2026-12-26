@@ -27,7 +27,7 @@ public sealed class LapWriter(RaceRoomDbContext db) : ILapWriter
             return new LapRecordingMissing();
         }
 
-        // The analysis engine owns quality_score, and the timing of all cars the position, the sectors and when
+        // The timing of all cars owns the position, the sectors and when
         // the lap ended. A time that only the timing has is kept.
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO laps (session_id, entry_number, lap_number, recording_id, lap_time, sector_times_ms, fuel_used, is_valid)

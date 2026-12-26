@@ -39,8 +39,8 @@ export interface FuelModel {
 /**
  * The burn rate, from the laps that can speak to it.
  *
- * Exported because it is the whole model: everything else in this file is presentation, and when a
- * real fuel model arrives in `RaceIntelligence.Strategy` this is the function it replaces.
+ * Exported because it is the whole model: everything else in this file is presentation, and a better
+ * fuel model replaces this function.
  */
 export function modelFrom(laps: readonly LapSummary[]): FuelModel {
   const burns: number[] = [];

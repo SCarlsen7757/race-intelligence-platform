@@ -15,7 +15,6 @@ namespace RaceIntelligence.Ingest.Contracts;
 /// <param name="SchemaVersion">The wire schema version this body was written against. See <see cref="SchemaVersion"/>.</param>
 /// <param name="RecordingId">Unique identifier for this recording, assigned by the collector. Also referenced by every lap and telemetry sample of it.</param>
 /// <param name="GameVersion">The exact simulator build, telemetry API version, and connector version that will produce this session's data.</param>
-/// <param name="Capabilities">The <see cref="RaceIntelligence.Core.Capabilities.SimCapabilities"/> flag set available from this session's source, as its raw bit pattern.</param>
 /// <param name="TrackName">Name of the track.</param>
 /// <param name="LayoutName">Name of the specific layout/configuration of the track used.</param>
 /// <param name="LayoutLengthMeters">Length of the layout, in meters, if known.</param>
@@ -35,7 +34,6 @@ public sealed record RecordingCreateRequest(
     int SchemaVersion,
     Guid RecordingId,
     GameVersionDto GameVersion,
-    ulong Capabilities,
     string TrackName,
     string LayoutName,
     float? LayoutLengthMeters,

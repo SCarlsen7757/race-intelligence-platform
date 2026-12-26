@@ -1,5 +1,4 @@
 using System.Text.Json;
-using RaceIntelligence.Core.Capabilities;
 using RaceIntelligence.Core.Games;
 using RaceIntelligence.Core.Sessions;
 
@@ -19,7 +18,6 @@ public static class SessionInfoFactory
             ApiVersionMinor = 5,
             ConnectorVersion = "0.1.0",
         },
-        Capabilities = SimCapabilities.TyreWear | SimCapabilities.TyrePressure,
         TrackName = "Test Track",
         LayoutName = "Test Layout",
         LayoutLengthMeters = 4000f,

@@ -83,15 +83,6 @@ public class R3ETelemetryMapperLapInfoTests
     }
 
     [Fact]
-    public void AnalysisOnlyFields_AreNeverPopulatedByTheConnector()
-    {
-        var lap = MapLap(b => b.WithPreviousLap(90f, prevLapValid: 1));
-
-        // The collector performs no analysis.
-        lap.QualityScore.ShouldBeNull();
-    }
-
-    [Fact]
     public void ALapTheSnapshotDoesNotDescribe_ReportsUnknownTimingsRatherThanTheNewestLaps()
     {
         // lap_time_previous_self and prev_lap_valid always describe the most recently completed

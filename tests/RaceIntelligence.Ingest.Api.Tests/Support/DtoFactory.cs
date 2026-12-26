@@ -31,7 +31,6 @@ internal static class DtoFactory
         SchemaVersion: schemaVersion ?? RaceIntelligence.Ingest.Contracts.SchemaVersion.Current,
         RecordingId: recordingId ?? Guid.CreateVersion7(),
         GameVersion: UniqueGameVersion(),
-        Capabilities: 0,
         TrackName: "Suzuka",
         LayoutName: "Grand Prix",
         LayoutLengthMeters: 5807f,
