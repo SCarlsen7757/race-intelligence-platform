@@ -80,9 +80,9 @@ export function StoredSessions() {
   }, []);
 
   const section = useRef<HTMLElement>(null);
-  /** How many links there were when older ones were asked for. */
-  const linksBefore = useRef<number>(null);
-  const links = () => section.current!.querySelectorAll('a');
+  /** The links that were there when older ones were asked for. */
+  const linksBefore = useRef<ReadonlySet<Element>>(null);
+  const links = () => [...section.current!.querySelectorAll('a')];
   useEffect(() => {
     if (state === 'loading' || linksBefore.current === null) {
       return;
@@ -90,13 +90,18 @@ export function StoredSessions() {
 
     // Those were the last, and the button is gone.
     if (document.activeElement === document.body) {
-      links()[linksBefore.current]?.focus({ preventScroll: true });
+      const before = linksBefore.current;
+      const next =
+        links().find((link) => !before.has(link) && link.closest('details:not([open])') === null) ??
+        section.current!.querySelector('summary') ??
+        links().at(-1);
+      next?.focus({ preventScroll: true });
     }
     linksBefore.current = null;
   }, [state]);
 
   const loadMore = () => {
-    linksBefore.current = links().length;
+    linksBefore.current = new Set(links());
     setState('loading');
     void show(readPage(loaded));
   };

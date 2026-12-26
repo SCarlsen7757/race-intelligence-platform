@@ -77,6 +77,8 @@ describe('panes', () => {
     expect(text(step(root, b, 'right', a))).toBe('(a 50 | c 25 | b 25)');
     expect(text(step(root, c, 'bottom', null))).toBe('((a 50 | b 50) 50 / c 50)');
     expect(step(a, a, 'left', null)).toBe(a);
+    const pair = row([1, a], [1, b]);
+    expect(step(pair, a, 'left', null)).toBe(pair);
   });
 
   it('stay the same ones when the same tree is read again', () => {

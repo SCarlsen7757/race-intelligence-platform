@@ -105,6 +105,11 @@ export function Page({
 let first: string | null = null;
 let hasMoved = false;
 
+/** For a page that takes the place of the first one, at the same address. */
+export const takeFocusNext = (): void => {
+  hasMoved = true;
+};
+
 /**
  * The link that led here is gone, and the focus with it. Without this, the keyboard would begin at the top of
  * the document again, and nobody would hear that there is another page. An address that is corrected to the

@@ -524,6 +524,15 @@ describe('the layout of the live screen', () => {
     expect(screen.queryByRole('button', { name: /^Change places/ })).toBeNull();
     expect(document.activeElement).toBe(grip());
 
+    // Once, and not as often as the key repeats.
+    fireEvent.keyDown(grip(), { key: 'Enter' });
+    fireEvent.keyDown(grip(), { key: 'Enter', repeat: true });
+    expect(grip().getAttribute('aria-pressed')).toBe('true');
+    // It is let go when Edit ends.
+    await click('Done');
+    await click('Edit');
+    expect(grip().getAttribute('aria-pressed')).toBe('false');
+
     // With a finger there is no way to drag for everybody, but there is always a press.
     fireEvent.click(grip());
     fireEvent.click(screen.getByRole('button', { name: 'Change places with Laps' }));
@@ -559,9 +568,12 @@ describe('the layout of the live screen', () => {
     expect(await press('Undo')).toBe('Undo');
     expect(screen.getByRole('button', { name: 'Undo' }).getAttribute('aria-disabled')).toBe('true');
     expect(await press('Copy')).toBe('Copy');
-    expect(await press('Delete')).toMatch(/^The tab /);
+    const shown = () =>
+      `The tab ${screen.getByRole<HTMLInputElement>('textbox', { name: 'Name of the tab' }).value}`;
+    expect(await press('Delete')).toBe(shown());
     await click('Car', 'link');
-    expect(await press('Delete')).toMatch(/^The tab /);
+    expect(await press('Delete')).toBe(shown());
+    expect(shown()).not.toBe('The tab Car');
     expect(await press('Bring back Car')).toBe('The tab Car');
     expect(await press('Cancel')).toBe('Edit');
   });

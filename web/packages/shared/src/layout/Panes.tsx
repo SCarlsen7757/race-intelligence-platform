@@ -107,22 +107,34 @@ export function Panes({ layout, charts }: { layout: Layout; charts: ShownCharts 
     hold(null);
     setTarget(null);
   };
+  if (holding !== null && held === null) {
+    // Or it would be held again in the next Edit, without a word.
+    letGo();
+  }
   const put = (pane: ChartPane, { pane: other, to }: Target) => {
     letGo();
     focusRef.current = pane;
-    arrange((root) =>
-      to === 'middle' ? swap(root, pane, other) : moveBeside(root, pane, other, to),
-    );
-    say(
-      to === 'middle'
-        ? `${nameOf(pane)} and ${nameOf(other)} have changed places`
-        : `${nameOf(pane)} is ${BESIDE[to]} ${nameOf(other)}`,
-    );
+    arrange((now) => {
+      const next = to === 'middle' ? swap(now, pane, other) : moveBeside(now, pane, other, to);
+      if (next !== now) {
+        say(
+          to === 'middle'
+            ? `${nameOf(pane)} and ${nameOf(other)} have changed places`
+            : `${nameOf(pane)} is ${BESIDE[to]} ${nameOf(other)}`,
+        );
+      }
+      return next;
+    });
   };
+  /** As it is now. Another window can change it while a chart is on its way. */
+  const latest = useRef(root);
+  useEffect(() => {
+    latest.current = root;
+  }, [root]);
   const targetAt = (x: number, y: number, pane: ChartPane): Target | null => {
     const under = document.elementFromPoint(x, y)?.closest('.pane');
     const at = under == null ? -1 : [...box.current!.querySelectorAll('.pane')].indexOf(under);
-    const found = chartsOf(root)[at];
+    const found = chartsOf(latest.current)[at];
     // So that a pane at the edge can be reached when there is no room for all of them.
     under?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     return found === undefined || found === pane ? null : { pane: found, to: dropAt(under!, x, y) };
@@ -378,6 +390,7 @@ function ChartFrame({ pane }: { pane: ChartPane }) {
     <section
       ref={frame}
       className="pane"
+      {...(editing && { tabIndex: -1 })}
       aria-label={name}
       data-drop={target?.pane === pane ? target.to : undefined}
     >
@@ -457,8 +470,8 @@ export function ChartBody({
     <div
       ref={box}
       className="pane__chart"
-      // Always a place for the focus to go when a button in it is gone.
-      tabIndex={isStop ? 0 : -1}
+      // A place for the focus to go when a button in it is gone. In Edit that is the pane, because this is inert.
+      {...(!still && { tabIndex: isStop ? 0 : -1 })}
       {...(isStop && { role: 'group', 'aria-label': chart?.name })}
       data-narrow={chart !== undefined && chart.least.width <= NARROW}
       data-chosen={chosen !== null}
@@ -537,8 +550,8 @@ function Bar({
     }
   });
   /** Ends the drag without moving anything. */
-  const drag = useRef<AbortController>(null);
-  useEffect(() => () => drag.current?.abort(), []);
+  const stopDrag = useRef<() => void>(null);
+  useEffect(() => () => stopDrag.current?.(), []);
   /** The browser tells of a press after a drag too. */
   const wasDragged = useRef(false);
   const isHeld = held?.pane === pane;
@@ -552,7 +565,6 @@ function Bar({
     const element = down.currentTarget;
     const { pointerId, clientX, clientY } = down;
     const end = new AbortController();
-    drag.current = end;
     let target: Target | null = null;
     const on = (type: string, act: (at: globalThis.PointerEvent) => void) =>
       element.addEventListener(
@@ -568,11 +580,13 @@ function Bar({
       );
     const stop = () => {
       end.abort();
+      stopDrag.current = null;
       if (wasDragged.current) {
         hold(null);
         aim(null);
       }
     };
+    stopDrag.current = stop;
     element.setPointerCapture(pointerId);
     on('pointermove', (at) => {
       if (!wasDragged.current) {
@@ -597,6 +611,7 @@ function Bar({
   };
 
   const press = () => {
+    aim(null);
     if (isHeld) {
       hold(null);
       say(`${name} stays where it is`);
@@ -655,10 +670,13 @@ function Bar({
           }
 
           if (event.key === 'Escape') {
-            drag.current?.abort();
+            stopDrag.current?.();
           } else if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
-            press();
+            // Not again and again while the key is down.
+            if (!event.repeat) {
+              press();
+            }
           } else if (event.key in ARROWS) {
             event.preventDefault();
             move(event.key, event.shiftKey);
