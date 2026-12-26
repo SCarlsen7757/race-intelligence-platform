@@ -39,8 +39,8 @@ chart.
 - **A channel's colour appears only in its own labelled row.** Channels belong to one game, so their
   colours do too.
 - **Never colour alone.** Every meaning also has a word, a sign, a shape or a place.
-- Text has a contrast of at least 4.5, also when it is old. Colours that share a plot must stay apart for
-  red-green colour-blind readers.
+- Text has a contrast of at least 4.5. Old data is dimmed, but never so far that it cannot be read.
+- Colours that share a plot must stay apart for red-green colour-blind readers.
 
 ## Charts
 

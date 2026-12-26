@@ -213,7 +213,7 @@
   }
 
   /* The question mark is always there, so the names of the columns go below it. */
-  .layout:not([data-stacked='true']) .pane__chart thead th {
+  .layout:not([data-stacked='true']) .pane__chart thead tr:first-child th {
     height: 44px;
     vertical-align: bottom;
   }
@@ -254,7 +254,7 @@
 }
 
 .pane__bar button {
-  width: max(32px, var(--low-control));
+  width: 32px;
   color: var(--muted);
 }
 

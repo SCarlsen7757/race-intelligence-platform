@@ -340,8 +340,8 @@ function Sectors({ row, best }: { row: TowerRow; best: readonly (number | null)[
     const isBest = time !== null && fastest !== null && time <= fastest + BEST_TOLERANCE_MS;
 
     return (
-      <td key={i} className={isBest ? 'timing__more best' : 'timing__more'}>
-        {time === null ? '' : formatSector(time)}
+      <td key={i} className="timing__more">
+        <Best when={isBest}>{time === null ? '' : formatSector(time)}</Best>
       </td>
     );
   });

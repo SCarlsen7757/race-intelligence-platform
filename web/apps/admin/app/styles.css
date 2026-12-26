@@ -230,3 +230,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* As in base.css of the shared styles. */
+@media (forced-colors: active) {
+  :is(.button--primary, .roster__driver[aria-current]) {
+    forced-color-adjust: none;
+  }
+}

@@ -80,7 +80,7 @@ export function lapPages({
               name: 'Coloured strip',
               mark: <Strip />,
               about:
-                'A lap from start to finish against the reference. Yellow is where it lost time and blue where it won. The stronger the colour, the more.',
+                'A lap from start to finish against the reference. Yellow is where it lost time, and blue, at half the height, where it won. The stronger the colour, the more.',
             },
             {
               name: 'Yellow bar',
