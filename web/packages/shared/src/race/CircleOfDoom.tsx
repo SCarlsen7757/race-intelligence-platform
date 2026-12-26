@@ -255,11 +255,13 @@ export function CircleDrawing({
     'aria-selected': car === driver,
     'aria-label': [
       car.row.displayName,
+      // What is on the screen, for somebody who chooses by saying it.
+      names.get(car.row.driverKey),
       car.row.position == null ? null : `position ${car.row.position}`,
       car.inPit ? 'in the pits' : null,
       car.row.tier === 'Self' ? 'with telemetry' : null,
     ]
-      .filter((part) => part !== null)
+      .filter((part) => part != null)
       .join(', '),
     'data-car': car.row.driverKey,
     'data-telemetry': car.row.tier === 'Self',

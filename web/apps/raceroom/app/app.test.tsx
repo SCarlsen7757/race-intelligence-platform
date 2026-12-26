@@ -6,6 +6,7 @@ import type {
   TowerSnapshotMessage,
 } from '@race-intelligence/shared/live/contracts.ts';
 import { stubFetch, type FetchStub } from '@race-intelligence/shared/testing/stubFetch.ts';
+import { Route as room } from './routes/rooms.$roomId';
 import { allSent, FakeWebSocket, socket } from './testing/fakeWebSocket';
 import { renderApp } from './testing/renderApp';
 
@@ -235,6 +236,25 @@ describe('the dashboard', () => {
 
     await act(async () => screen.getByRole('link', { name: 'Sessions' }).click());
     expect(app.currentPath()).toBe('/');
+  });
+
+  it('has a way back from a page that breaks, and can try it again', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const route = room.options as unknown as { component: () => null };
+    const broken = vi.spyOn(route, 'component').mockImplementation(() => {
+      throw new Error('broken');
+    });
+    await renderApp('/rooms/room-1');
+    expect(screen.getByRole('heading', { name: 'The page could not be shown' })).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Sessions' })).toBeDefined();
+    await expectAccessible();
+
+    broken.mockRestore();
+    await act(async () => screen.getByRole('button', { name: 'Try again' }).click());
+    expect(screen.getByRole('heading', { name: 'Session' })).toBeDefined();
+    log.mockRestore();
+    vi.restoreAllMocks();
   });
 
   it('reports a lost connection rather than looking live', async () => {
