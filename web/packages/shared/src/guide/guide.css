@@ -299,6 +299,14 @@
   }
 }
 
+/* A phone with very large text has no room for it over anything. */
+@media (width < 17em) {
+  .help {
+    position: relative;
+    float: right;
+  }
+}
+
 /* Things from the screens, to be explained. */
 
 .guide__strip {

@@ -131,6 +131,11 @@ describe('the look of every page', () => {
     expect(badSpaces(example('margin: 0px -1px; gap: 0.2em var(--space-4)'))).toEqual([]);
   });
 
+  it('measures the window by the text of the reader, as the code does', () => {
+    expect(breaks(stylesheets, /@media[^{]*\dpx[^{]*/g)).toEqual([]);
+    expect(breaks(code, /matchMedia\([^)]*\dpx|innerWidth\s*[<>]/g)).toEqual([]);
+  });
+
   it('has lines of one pixel, or two for what stands out', () => {
     expect(badLines(declarations(...stylesheets))).toEqual([]);
     expect(

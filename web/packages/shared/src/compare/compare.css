@@ -32,6 +32,7 @@
 .compare__details {
   --name: 92px;
 
+  container-type: inline-size;
   grid-area: details;
   display: grid;
   grid-template-columns: 300px minmax(0, 760px);
@@ -504,8 +505,16 @@
 
 /* With very large text. */
 @container (width < 260px) {
+  .measures {
+    font-size: var(--small);
+  }
+
   .measures td {
     white-space: normal;
+  }
+
+  .measures :is(th, td) {
+    padding-right: 0;
   }
 }
 
