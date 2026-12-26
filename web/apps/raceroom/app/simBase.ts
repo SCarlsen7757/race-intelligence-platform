@@ -1,5 +1,5 @@
 import type { SimBase, SimPictures } from '@race-intelligence/shared/sim/sim.ts';
-import { CAR_CLASSES } from './carClasses.gen';
+import { CAR_CLASSES, MANUFACTURERS } from './names.gen';
 
 /**
  * What RaceRoom's developer gives as the address of a picture. An id is enough, because no two things have the same
@@ -27,7 +27,10 @@ const pictures: SimPictures = {
     const { vehicle } = (details ?? {}) as Details;
     return {
       livery: pictureOf(vehicle?.liveryId, 'small'),
-      manufacturer: pictureOf(vehicle?.manufacturerId, 'thumb'),
+      manufacturer: {
+        logo: pictureOf(vehicle?.manufacturerId, 'thumb'),
+        name: MANUFACTURERS.get(String(vehicle?.manufacturerId)),
+      },
     };
   },
 };
@@ -39,7 +42,7 @@ export const RACEROOM_BASE: SimBase = {
   // RaceRoom's own `session_type` codes, where 0 is practice.
   sessionTypeNames: ['Practice', 'Qualifying', 'Race', 'Warmup'],
   raceSessionType: 2,
-  carClassName: (id) => CAR_CLASSES[id],
+  carClassName: (id) => CAR_CLASSES.get(id),
   pictures,
   loadGuidePanel: async () => (await import('./RaceRoomGuide')).RaceRoomGuide,
 };

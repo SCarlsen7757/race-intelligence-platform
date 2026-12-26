@@ -23,8 +23,8 @@ collector --- upload ------->  /raceroom/ingest/  raceroom-ingest
 
 Everything is on one address, and only the `gateway` can be reached from outside. A Cloudflare tunnel is included, for
 when anyone outside your network drives or watches. The pictures of cars and tracks are the only thing that is not from
-your server: the browser of whoever watches gets them from RaceRoom's site, `game.raceroom.com`, and nothing is missing but the
-pictures when it can't.
+your server. The browser of whoever watches gets them from RaceRoom, at `game.raceroom.com` and
+`game.raceroomracing.com`. When it can't reach them, only the pictures are missing.
 
 - `compose.yml` holds what every game shares: `gateway`, `postgres`, `identity` and `hub`.
 - `compose.raceroom.yml` holds the services that are RaceRoom's own.

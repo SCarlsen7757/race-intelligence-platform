@@ -15,7 +15,7 @@ export function testSim(overrides: Partial<SimDefinition> = {}): SimDefinition {
       carClass: () => null,
       layout: () => null,
       livery: () => null,
-      recorded: () => ({ livery: null, manufacturer: null }),
+      recorded: () => ({ livery: null, manufacturer: { logo: null, name: undefined } }),
     },
     loadGuidePanel: () => Promise.resolve(GuidePanel),
     laps: {

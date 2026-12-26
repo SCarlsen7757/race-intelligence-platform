@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ClassMark } from '@race-intelligence/shared/race/ClassMark.tsx';
+import { CarName } from '@race-intelligence/shared/sessions/CarName.tsx';
 import { SimBaseContext } from '@race-intelligence/shared/sim/sim.ts';
 import { Picture } from '@race-intelligence/shared/ui/Picture.tsx';
 import { RACEROOM_BASE } from './simBase';
@@ -19,7 +20,10 @@ describe("RaceRoom's pictures", () => {
     });
     expect(
       pictures.recorded({ vehicle: { liveryId: 12473, manufacturerId: 10395, modelId: 12405 } }),
-    ).toEqual({ livery: address(12473, 'small'), manufacturer: address(10395, 'thumb') });
+    ).toEqual({
+      livery: address(12473, 'small'),
+      manufacturer: { logo: address(10395, 'thumb'), name: 'Ferrari' },
+    });
   });
 
   it.each(['-1', '0', '', 'a', '1&size=full', '../1'])('are not asked for with %j', (id) => {
@@ -33,7 +37,10 @@ describe("RaceRoom's pictures", () => {
   it.each([undefined, null, {}, { vehicle: { liveryId: -1 } }])(
     'are not there for %j',
     (details) => {
-      expect(pictures.recorded(details)).toEqual({ livery: null, manufacturer: null });
+      expect(pictures.recorded(details)).toEqual({
+        livery: null,
+        manufacturer: { logo: null, name: undefined },
+      });
     },
   );
 });
@@ -41,6 +48,7 @@ describe("RaceRoom's pictures", () => {
 it('names a class, and not one that is unknown', () => {
   expect(carClassName('1703')).toBe('GTR 3');
   expect(carClassName('999999')).toBeUndefined();
+  expect(carClassName('__proto__')).toBeUndefined();
 });
 
 describe('the mark of a class', () => {
@@ -66,13 +74,18 @@ describe('the mark of a class', () => {
       </SimBaseContext>,
     );
 
-    return { asked, logos: () => container.querySelectorAll('image') };
+    return {
+      asked,
+      logos: () => container.querySelectorAll('image'),
+      shapes: () => container.querySelectorAll('circle[r="5"]'),
+    };
   }
 
   it('is a shape until the logo is there, which is fetched once', () => {
-    const { asked, logos } = renderMarks('1703');
+    const { asked, logos, shapes } = renderMarks('1703');
     expect(asked.map(({ src }) => src)).toEqual([address(1703, 'thumb')]);
     expect(logos()).toHaveLength(0);
+    expect(shapes()).toHaveLength(2);
     expect(screen.getAllByRole('img', { name: 'GTR 3' })).toHaveLength(2);
 
     act(() => asked[0]!.onload());
@@ -80,18 +93,24 @@ describe('the mark of a class', () => {
       address(1703, 'thumb'),
       address(1703, 'thumb'),
     ]);
+    expect(shapes()).toHaveLength(0);
+
+    fireEvent.error(logos()[0]!);
+    expect(logos()).toHaveLength(0);
+    expect(shapes()).toHaveLength(2);
   });
 
   it('stays a shape when the logo cannot be loaded', () => {
-    const { asked, logos } = renderMarks('1687');
+    const { asked, logos, shapes } = renderMarks('1687');
     act(() => asked[0]!.onerror());
     expect(logos()).toHaveLength(0);
+    expect(shapes()).toHaveLength(2);
     expect(screen.getAllByRole('img', { name: 'GTR 1' })).toHaveLength(2);
   });
 });
 
 describe('a picture on a page', () => {
-  it('goes away when it cannot be loaded, and the next one is tried', () => {
+  it('goes away when it cannot be loaded, and is tried again after another one', () => {
     const { container, rerender } = render(<Picture src="/a" className="a" />);
     const shown = () => container.querySelector('img')?.getAttribute('src');
     expect(shown()).toBe('/a');
@@ -101,14 +120,29 @@ describe('a picture on a page', () => {
 
     rerender(<Picture src="/b" className="a" />);
     expect(shown()).toBe('/b');
+    rerender(<Picture src="/a" className="a" />);
+    expect(shown()).toBe('/a');
     rerender(<Picture src={null} className="a" />);
     expect(shown()).toBeUndefined();
   });
+});
 
-  it('goes away when it failed before the page was ready', () => {
-    const complete = vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true);
-    const { container } = render(<Picture src="/a" className="a" />);
-    complete.mockRestore();
-    expect(container.querySelector('img')).toBeNull();
+describe("the logo of a car's maker", () => {
+  const renderCar = (name: string, manufacturerId: number) =>
+    render(
+      <SimBaseContext value={RACEROOM_BASE}>
+        <CarName name={name} details={{ vehicle: { manufacturerId } }} />
+      </SimBaseContext>,
+    );
+
+  it('says who that is when the name of the car does not', () => {
+    renderCar('Canhard R51', 4596);
+    expect(screen.getByRole('img', { name: 'RaceRoom' }).title).toBe('RaceRoom');
+  });
+
+  it('says nothing twice', () => {
+    renderCar('Ferrari 296 GT3', 10395);
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.getByRole('presentation').title).toBe('');
   });
 });

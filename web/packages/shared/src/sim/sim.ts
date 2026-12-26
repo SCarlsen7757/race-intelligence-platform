@@ -15,7 +15,7 @@ export interface SimPictures {
   /** Of the car that a recording is from. Only the game's own code can read those details. */
   recorded: (details: unknown) => {
     readonly livery: string | null;
-    readonly manufacturer: string | null;
+    readonly manufacturer: { readonly logo: string | null; readonly name: string | undefined };
   };
 }
 

@@ -65,10 +65,12 @@ export function Page({
               Sessions
             </Link>
           )}
-          <h1 ref={heading} className="page__title" tabIndex={-1}>
-            {title}
-          </h1>
-          {layoutId != null && <LayoutPicture id={layoutId} />}
+          <div className="page__name">
+            <h1 ref={heading} className="page__title" tabIndex={-1}>
+              {title}
+            </h1>
+            {layoutId != null && <LayoutPicture id={layoutId} />}
+          </div>
           <SkipButton to={main} />
           {details !== undefined && <p className="page__details">{details}</p>}
           {car !== undefined && (

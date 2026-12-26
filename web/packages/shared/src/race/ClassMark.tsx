@@ -1,5 +1,5 @@
 import { useSimBase } from '../sim/sim';
-import { useLoaded } from '../ui/useLoaded';
+import { forget, useLoaded } from '../ui/useLoaded';
 
 /** Classes beyond these look the same as each other, which is better than a class that looks like another. */
 const SHAPES = ['circle', 'square', 'diamond', 'triangle'] as const;
@@ -80,7 +80,14 @@ export function ClassSymbol({ id, index, x = 0, y = 0, size, logoSize }: ClassSy
   return (
     <>
       <circle cx={x} cy={y} r={logoSize} fill={classColour(index)} />
-      <image href={logo} x={x - inner} y={y - inner} width={inner * 2} height={inner * 2} />
+      <image
+        href={logo}
+        x={x - inner}
+        y={y - inner}
+        width={inner * 2}
+        height={inner * 2}
+        onError={() => forget(logo)}
+      />
     </>
   );
 }

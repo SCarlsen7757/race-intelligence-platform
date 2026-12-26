@@ -254,6 +254,8 @@ export function CircleDrawing({
       ?.querySelector<SVGGElement>(`[data-car="${CSS.escape(next.row.driverKey)}"]`)
       ?.focus();
   };
+  const tooltipOf = (car: RaceCar) =>
+    [car.row.displayName, classNameOf(car)].filter((part) => part != null).join(', ');
   const option = (car: RaceCar) => ({
     role: 'option',
     'aria-selected': car === driver,
@@ -341,6 +343,7 @@ export function CircleDrawing({
         const [x, y] = placeOf(car);
         return (
           <g key={car.row.driverKey} className="doom__mark" onClick={pick(car)}>
+            <title>{tooltipOf(car)}</title>
             <circle className="doom__reach" cx={x} cy={y} r={REACH} />
             {isDriver && <circle className="doom__halo" cx={x} cy={y} r={15} />}
             <ClassSymbol
@@ -361,6 +364,7 @@ export function CircleDrawing({
           const { width, height } = PIT_LABELS;
           return (
             <g key={car.row.driverKey} className="doom__pit" {...option(car)}>
+              <title>{tooltipOf(car)}</title>
               <rect x={x - width / 2} y={y - height / 2} width={width} height={height} />
               <text x={x} y={y + 4}>
                 {names.get(car.row.driverKey)}
@@ -385,9 +389,7 @@ export function CircleDrawing({
             style={{ color: classColour(index) }}
             {...option(car)}
           >
-            <title>
-              {[car.row.displayName, classNameOf(car)].filter((part) => part != null).join(', ')}
-            </title>
+            <title>{tooltipOf(car)}</title>
             <rect {...boxAt(x, y, ring)} />
             <text
               className={isDriver || behind === null ? 'doom__alone' : 'doom__name'}

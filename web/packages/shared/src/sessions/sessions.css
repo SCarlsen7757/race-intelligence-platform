@@ -78,7 +78,7 @@
 }
 
 /* One of several, that only breaks between them. */
-.car-name,
+.sessions__table .car-name,
 .sessions__name {
   white-space: nowrap;
 }
@@ -128,6 +128,12 @@
 
   .sessions__table td:empty {
     display: none;
+  }
+
+  /* Large text can make one longer than the screen. */
+  .sessions__table .car-name,
+  .sessions__name {
+    white-space: normal;
   }
 
   /* The names alone fit on one line more often. */

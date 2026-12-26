@@ -633,10 +633,10 @@ is in the repository unchanged, as `src/RaceIntelligence.Ingest.RaceRoom/r3e-dat
 python tools/update-raceroom-data.py
 ```
 
-It says what is new. The dashboard has the names of the classes in a file of its own, so run this too, in `web/`:
+It says what is new. The dashboard has the names of the classes and makers in a file of its own, so run this too, in `web/`:
 
 ```powershell
-npm run classes
+npm run names
 ```
 
 Commit both files, and the ingest API puts the changes in the database when it starts. Until then, a new

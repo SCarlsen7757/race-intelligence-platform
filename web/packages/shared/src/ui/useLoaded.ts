@@ -24,6 +24,12 @@ function load(src: string) {
   picture.src = src;
 }
 
+/** For one that was there, but could not be drawn after all. */
+export function forget(src: string) {
+  loaded.delete(src);
+  listeners.forEach((listener) => listener());
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => {
