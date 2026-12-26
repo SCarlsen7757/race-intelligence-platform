@@ -61,16 +61,19 @@ it('gives every page a title, and the keyboard goes on from its heading', async 
 
   // Another tab is the same page.
   const tab = screen.getByRole('link', { name: 'Car' });
-  tab.focus();
+  act(() => (document.activeElement as HTMLElement).blur());
   await act(async () => fireEvent.click(tab));
-  expect(document.activeElement).toBe(tab);
+  expect(tab.getAttribute('aria-current')).toBe('page');
+  expect(document.activeElement).toBe(document.body);
 
   fireEvent.click(screen.getByRole('button', { name: 'Skip to the content' }));
   expect(document.activeElement).toBe(screen.getByRole('main'));
 
   await go('/sessions/019b0000-0000-7000-8000-000000000000', push);
-  expect(document.title).toMatch(/^Session.* \| Race Intelligence$/);
+  expect(document.title).toBe('The session could not be shown | Race Intelligence');
+  expect(focused()).toBe('The session could not be shown');
   await go('/nowhere', push);
   expect(document.title).toBe('Page not found | Race Intelligence');
+  expect(focused()).toBe('Page not found');
   expect(document.querySelectorAll('head title')).toHaveLength(1);
 });

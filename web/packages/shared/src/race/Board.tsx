@@ -34,7 +34,7 @@ export function BoardWarnings({ show }: ChartProps) {
       <ul ref={list} className="race__warnings" aria-live="polite">
         {show.includes(SECTORS.id) &&
           flags.map(({ number, flag }) => (
-            <li key={number} data-flag={flag}>
+            <li key={number} data-flag={flag} aria-atomic="true">
               {flag === 'yellow' ? 'Yellow' : 'Green'} S{number}
             </li>
           ))}

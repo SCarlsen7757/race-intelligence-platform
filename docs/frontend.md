@@ -171,7 +171,7 @@ A hover, a size or a place is CSS. A number that is only known while running goe
 
 ### Everything has a name
 A page has a title of its own, which begins with what it is about. A table has a `<caption>`, a column has a heading even
-when that is only read out, and the row begins with a `<th scope="row">`. A part of a chart that has a name is a
+when that is only read out, and a row has a `<th scope="row">`. A part of a chart that has a name is a
 `role="group"`, because only a pane is a region of the page.
 - **Why:** The tabs of a browser, its history and the list of tables in a screen reader show nothing but these names
 - **Example:** `web/packages/shared/src/race/TimingTable.tsx`, and `tab` in `web/packages/shared/src/ui/Page.tsx`
@@ -181,7 +181,8 @@ when that is only read out, and the row begins with a `<th scope="row">`. A part
 ### The place of a message is there before the message
 A `role="status"` is always on the page, and only its words come and go. While it is empty it takes no room, but it is
 never `display: none`. A list that grows is `aria-live="polite"` and stays a list, so that only the new line is read
-out. "Loading…" is not a message.
+out. A line with a number that changes is `aria-atomic`, or the number would be read out alone. "Loading…" is not a
+message.
 - **Why:** A screen reader only notices words that come into a place it knows
 - **Example:** `web/packages/shared/src/ui/ErrorBanner.tsx`, and `[role='status']` in `web/packages/shared/src/ui/base.css`
 - **Checked by:** Review
@@ -192,7 +193,6 @@ A whole row may be clickable for the mouse, but then there is a button in it tha
 - **Checked by:** Review
 
 ### The keyboard always has a place to go on from
-On another page that is its heading, and after a button that is gone it is the thing next to it. The first Tab on a page
-leads past the header.
+On another page that is its heading, and the next Tab leads past the rest of the header and the tabs.
 - **Example:** `useFocusOnArrival` in `web/packages/shared/src/ui/Page.tsx`
 - **Checked by:** `web/apps/raceroom/app/arrival.test.tsx`

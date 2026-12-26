@@ -1158,6 +1158,7 @@ describe('comparing the laps of a stored session', () => {
       ]);
       expect(screen.getByRole('button', { name: 'Lap 3, corner 2, +0.30' })).toBeDefined();
       expect(screen.getByRole('button', { name: 'Lap 2, whole lap, Best' })).toBeDefined();
+      await expectAccessible();
     });
 
     it('opens the lap there, against the one that was best', async () => {
@@ -1328,7 +1329,9 @@ describe('a stored session that cannot be shown', () => {
     serve({ [HERE]: SESSION });
     const restore = breakDown(() => true);
     await renderApp(`/sessions/${HERE}`);
-    expect(await screen.findByText('The session could not be shown.')).toBeDefined();
+    expect(
+      await screen.findByRole('heading', { name: 'The session could not be shown' }),
+    ).toBeDefined();
     expect(screen.getByRole('link', { name: 'Sessions' })).toBeDefined();
 
     restore();

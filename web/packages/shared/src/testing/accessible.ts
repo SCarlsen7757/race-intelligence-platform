@@ -2,7 +2,7 @@ import axe from 'axe-core';
 import { expect } from 'vitest';
 
 /**
- * Finds nothing wrong with what is on screen, and every table has a name. Nothing has a size or a colour in
+ * Finds nothing wrong with what is on screen, and every table has a name and names its rows. Nothing has a size or a colour in
  * a test, so those rules are only checked in a real browser.
  */
 export async function expectAccessible(): Promise<void> {
@@ -22,5 +22,10 @@ export async function expectAccessible(): Promise<void> {
     [...document.querySelectorAll('table')]
       .filter(({ caption }) => !caption?.textContent)
       .map(({ className }) => className),
+  ).toEqual([]);
+  expect(
+    [...document.querySelectorAll('tbody tr:not(:has(> th[scope="row"]))')].map(({ outerHTML }) =>
+      outerHTML.slice(0, 200),
+    ),
   ).toEqual([]);
 }

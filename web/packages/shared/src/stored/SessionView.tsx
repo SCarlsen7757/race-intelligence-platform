@@ -346,10 +346,11 @@ function Charts({
     return <LayoutView layout={layout} charts={charts} stacked={stacked} />;
   }
 
+  const failed = first?.retry !== undefined;
   return (
     <div className="race__state">
-      <p>{missing}</p>
-      {first?.retry !== undefined && <TryAgain retry={first.retry} />}
+      <p role="status">{failed && missing}</p>
+      {failed ? <TryAgain retry={first.retry} /> : <p>{missing}</p>}
     </div>
   );
 }

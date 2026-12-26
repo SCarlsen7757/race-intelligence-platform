@@ -93,7 +93,8 @@ function CornerTable({
 
   return (
     <div className="corners">
-      <table ref={table} aria-label="Corners" onKeyDown={move}>
+      <table ref={table} onKeyDown={move}>
+        <caption className="visually-hidden">Corners</caption>
         <thead>
           <tr>
             <th scope="col">Corner</th>
