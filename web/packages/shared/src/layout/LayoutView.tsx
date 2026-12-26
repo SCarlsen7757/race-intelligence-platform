@@ -33,7 +33,7 @@ function Stack({ layout: { tab }, charts }: { layout: Layout; charts: ShownChart
   const phone = tab.pane === tab.ready?.pane ? tab.ready?.phone : undefined;
   const [open, setOpen] = useState(0);
   const list = (panes: readonly ChartPane[]) =>
-    panes.map((pane, i) => <ChartBody key={i} pane={pane} charts={charts} />);
+    panes.map((pane, i) => <ChartBody key={i} pane={pane} charts={charts} help />);
   const as = (chart: string) => ({ chart });
 
   return (

@@ -12,8 +12,9 @@ chart.
 
 - **No colour of its own.** Colour is for racing and for data. Selected means inverted.
 - **No decoration.** No cards, shadows, gradients, pills, icons, all-caps labels, carbon fibre,
-  chequered flags, slanted fonts or fake gauges. A line separates things, and space groups them. The one
-  place with icons is the bar on a chart in Edit, where a small picture of the split is clearer than words.
+  chequered flags, slanted fonts or fake gauges. A line separates things, and space groups them. The only
+  icons are in the bar on a chart in Edit, where a small picture of the split is clearer than words, and the
+  question mark that opens the guide.
 - **Raw, with sharp edges.** No rounded corners. The space goes to the charts.
 - **Every page looks the same.** What headings, tables, fields and buttons look like is in
   [`base.css`](../web/packages/shared/src/ui/base.css), and the few sizes of text are in `tokens.css`. A page's
@@ -22,7 +23,9 @@ chart.
   not move. It is served by the app itself.
 - **Dark only.** One set of colours to keep right, and one to extend.
 - **No helper text.** The screens are for a trained race engineer, so they show data and nothing else.
-  What needs explaining is explained on the guide page, which every screen links to. A game's own rows,
+  What needs explaining is explained in the guide, which has a page for every chart and every screen. The
+  question mark in the corner of a chart opens it beside the chart, and what is behind goes on. It is only
+  there when the mouse or the keyboard is on the chart, and always on a phone. A game's own rows,
   measurements and panels bring their explanation with them as `about`. What went wrong and what is
   missing still belong on the screen, in as few words as possible.
 - **It says what is wrong, not that all is well.** A lost connection is written on the page. A working

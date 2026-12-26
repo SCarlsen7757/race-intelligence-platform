@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import { pageOf, type GuideTerm, type Screen } from '../guide/page';
 import type { ChartPart } from './parts';
 
 export interface Size {
@@ -21,8 +22,16 @@ export interface Chart<Session> {
   readonly subject: string;
   /** What it shows, in a sentence. */
   readonly about: string;
-  /** What is in it, for the guide. The chart itself has no explanations. */
-  readonly Terms?: ComponentType;
+  /** How to read it, for the guide. The chart itself has no explanations. */
+  readonly terms?: readonly GuideTerm[];
+  /** One to look at in the guide. */
+  readonly Example?: ComponentType;
+  /** What there has to be for it to show anything, for the guide. The same as {@link missing} says. */
+  readonly needs?: string;
+  /** The page of the guide that explains it, when that is not one of its own. */
+  readonly guide?: string;
+  /** Pages of the guide to go on with. */
+  readonly see?: readonly string[];
   /** It cannot be read in any less, in pixels. It is given more, and has to fill it. */
   readonly least: Size;
   /** What is in it that a person can choose from. Without any, there is nothing to choose. */
@@ -43,6 +52,8 @@ export interface ShownChart extends Pick<
   Chart<never>,
   'id' | 'name' | 'subject' | 'about' | 'least' | 'leastWith' | 'Component'
 > {
+  /** Its page of the guide. */
+  readonly guide: string;
   readonly parts: readonly ChartPart[];
   readonly usual: readonly string[];
   readonly useAbsent: () => ReadonlyMap<string, string>;
@@ -58,6 +69,7 @@ const useNothing = () => NOTHING;
 export function chartsFor<Session>(
   charts: readonly Chart<Session>[],
   session: Session,
+  screen: Screen,
 ): ShownCharts {
   return new Map(
     charts.map((chart) => {
@@ -66,6 +78,7 @@ export function chartsFor<Session>(
         chart.id,
         {
           ...chart,
+          guide: pageOf(screen, chart),
           parts,
           useAbsent,
           usual: chart.usual?.(session) ?? parts.map(({ id }) => id),

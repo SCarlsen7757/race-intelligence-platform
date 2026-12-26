@@ -1339,22 +1339,3 @@ describe('a stored session that cannot be shown', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 });
-
-describe('the guide', () => {
-  afterEach(() => vi.restoreAllMocks());
-
-  it('is one click away, and explains every row and measurement', async () => {
-    serve({ [HERE]: SESSION });
-    const { router } = await renderApp(`/sessions/${HERE}`);
-    await act(async () => fireEvent.click(screen.getByRole('link', { name: 'Guide' })));
-
-    expect(await screen.findByRole('heading', { name: 'Guide' })).toBeDefined();
-    expect(router.state.location.hash).toBe('compare');
-    const links = within(screen.getByRole('navigation', { name: 'Sections' })).getAllByRole('link');
-    const sections = [...document.querySelectorAll('.guide > section[id]')].map(({ id }) => id);
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(sections.map((id) => `#${id}`));
-    for (const term of ['Time lost', 'Brake', 'Gear', 'Braking starts at', 'Timing', 'Stored']) {
-      expect(screen.getAllByText(term, { exact: false }).length).toBeGreaterThan(0);
-    }
-  });
-});

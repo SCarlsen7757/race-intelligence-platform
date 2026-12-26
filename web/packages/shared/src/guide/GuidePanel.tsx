@@ -1,0 +1,86 @@
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useSim } from '../sim/sim';
+import { GuideArticle } from './GuideArticle';
+import { PanelContext } from './GuideLink';
+import { guidePages, START } from './pages';
+
+/**
+ * One page of the guide over the screen. What is behind it goes on, and can be used.
+ *
+ * Remembered, because the screen behind it is drawn again ten times a second.
+ */
+export const GuidePanel = memo(function GuidePanel({
+  first,
+  side,
+  onClose,
+}: {
+  first: string;
+  side: 'left' | 'right';
+  onClose: () => void;
+}) {
+  const pages = guidePages(useSim());
+  const [trail, setTrail] = useState<readonly string[]>([first]);
+  const id = trail.at(-1)!;
+  const page = pages.find((each) => each.id === id) ?? pages.find((each) => each.id === START)!;
+  const turn = useMemo(() => (next: string) => setTrail((before) => [...before, next]), []);
+
+  const panel = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const box = panel.current!;
+    const opener = document.activeElement;
+    if (typeof box.showPopover === 'function') {
+      box.showPopover();
+    } else {
+      // A browser that does not know the attribute shows it as an ordinary dialog.
+      box.open = true;
+    }
+    box.querySelector('h2')!.focus();
+
+    return () => {
+      // The keyboard goes back, unless it has gone somewhere else in the meantime.
+      if (box.contains(document.activeElement) && opener instanceof HTMLElement) {
+        opener.focus();
+      }
+    };
+  }, []);
+
+  return (
+    <dialog
+      ref={panel}
+      popover="manual"
+      className="guide-panel"
+      data-side={side}
+      aria-label="Guide"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation();
+          onClose();
+        }
+      }}
+    >
+      <header>
+        {trail.length > 1 && (
+          <button
+            type="button"
+            className="button"
+            onClick={() => setTrail((before) => before.slice(0, -1))}
+          >
+            Back
+          </button>
+        )}
+        {/* Not a link of the guide: it is the one that does leave the panel. */}
+        <a className="button" href={`/guide/${page.id}`} target="_blank" rel="noreferrer">
+          Open the guide
+        </a>
+        <button type="button" className="button" onClick={onClose}>
+          Close
+        </button>
+      </header>
+      <div className="guide">
+        <PanelContext value={turn}>
+          <GuideArticle page={page} pages={pages} />
+        </PanelContext>
+      </div>
+    </dialog>
+  );
+});

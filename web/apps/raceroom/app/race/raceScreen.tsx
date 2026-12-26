@@ -8,7 +8,7 @@ import { useStoreSlice } from '@race-intelligence/shared/live/useLive.ts';
 import { Board } from '@race-intelligence/shared/race/Board.tsx';
 import { BOARD } from '@race-intelligence/shared/race/charts.tsx';
 import { Figure } from '@race-intelligence/shared/race/Figure.tsx';
-import { needsCollector } from '@race-intelligence/shared/race/needsCollector.ts';
+import { ofTelemetry } from '@race-intelligence/shared/race/needsCollector.ts';
 import { useRaceSession, type RaceSession } from '@race-intelligence/shared/race/session.ts';
 import type { SimRace } from '@race-intelligence/shared/race/simRace.ts';
 import type { Chart } from '@race-intelligence/shared/layout/catalogue.ts';
@@ -64,7 +64,7 @@ const BOARD_FUEL: Chart<RaceSession> = {
   id: 'board-fuel',
   name: 'Spare fuel',
   about: 'How many laps the fuel lasts beyond the end, as large as there is room for.',
-  missing: needsCollector,
+  ...ofTelemetry,
   Component: function BoardFuel() {
     const { selected, lapsToGo } = useRaceSession();
     return useFuel(selected) === null ? (

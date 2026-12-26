@@ -293,6 +293,7 @@
 /* Then the height comes from the chart. */
 .layout[data-stacked='true'] > .pane__chart {
   --pane-space: 0px;
+  position: relative;
   container-type: inline-size;
   padding: 0;
 }
