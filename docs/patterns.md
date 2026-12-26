@@ -372,6 +372,13 @@ Everything that calculates is a function or small class without React.
 Every change gives a new tree. Only what differs from the ready-made tabs is saved.
 - **Example:** `web/packages/shared/src/layout/pane.ts`
 
+### What is saved is read with patience, and what somebody brings is read strictly
+A layout in the browser can be from a newer version, so what is unknown in it stays and is not drawn. One that is
+imported has somebody who can put it right, so everything unknown is a problem, with its place and what was
+perhaps meant.
+- **Example:** `readPane` in `web/packages/shared/src/layout/pane.ts`, and
+  `web/packages/shared/src/layout/readLayout.ts`
+
 ### One look, held by tests
 Colours and text sizes have names in `tokens.css`, and stylesheets and canvases use the names. A chart whose text
 follows its pane has the class `fits` and says at which width it is full size (`--wide`), so that the names mean the

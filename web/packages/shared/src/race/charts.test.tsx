@@ -152,12 +152,14 @@ describe('the charts', () => {
   });
 
   it('have parts with an id each', () => {
-    for (const { parts = [], usual } of RACE_CHARTS) {
+    for (const { parts = [], usual = [] } of RACE_CHARTS) {
       const ids = parts.map(({ id }) => id);
       expect(new Set(ids).size).toBe(ids.length);
       for (const isRace of [true, false]) {
         expect(ids).toEqual(
-          expect.arrayContaining([...(usual?.({ isRace } as RaceSession) ?? [])]),
+          expect.arrayContaining([
+            ...(typeof usual === 'function' ? usual({ isRace } as RaceSession) : usual),
+          ]),
         );
       }
     }

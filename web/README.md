@@ -138,6 +138,28 @@ saved in layouts, so it never changes.
 The ready-made tabs have the same form as those an engineer makes. `TabStore` keeps the changed ones in
 `localStorage`, one key per tab, so that two windows can change different ones.
 
+A layout file is what an AI is asked to write too. `layout/layoutText.ts` makes both from the list of charts,
+and `layout/readLayout.ts` reads them:
+
+```json
+{
+  "version": 1,
+  "screen": "raceroom/live",
+  "tabs": [
+    {
+      "name": "Fuel",
+      "pane": {
+        "split": "row",
+        "parts": [
+          { "size": 1, "pane": { "chart": "timing" } },
+          { "size": 2, "pane": { "chart": "engine", "show": ["water", "turbo"] } }
+        ]
+      }
+    }
+  ]
+}
+```
+
 How a chart draws depends on how fast its data moves:
 
 | The data                       | How it draws                                         |

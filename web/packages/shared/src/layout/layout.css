@@ -496,6 +496,172 @@
   cursor: default;
 }
 
+/* Layouts to and from an AI, a file or a friend. */
+
+.share {
+  width: min(660px, 100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 2px solid var(--ink);
+  background: var(--ground);
+  color: var(--ink);
+}
+
+.share[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.share::backdrop {
+  background: var(--ground);
+  opacity: 0.6;
+}
+
+.share header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.share :is(h2, p, figure) {
+  margin: 0;
+}
+
+.share__body {
+  display: grid;
+  gap: 22px;
+  padding: 16px 18px 20px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.share :is(ol, ul) {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding-left: 22px;
+}
+
+.share ul {
+  gap: 5px;
+}
+
+.share textarea {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  resize: vertical;
+}
+
+.share__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.share__result {
+  display: grid;
+  gap: 22px;
+}
+
+.share__left-out {
+  margin-top: 8px;
+  color: var(--muted);
+}
+
+.share__file:focus-within {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.share__problem {
+  margin-bottom: 6px;
+  color: var(--error);
+}
+
+.share__notes {
+  color: var(--muted);
+}
+
+.share__tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.share figcaption {
+  margin-bottom: 4px;
+  font-weight: 650;
+}
+
+.copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.copy textarea {
+  flex: 1 0 100%;
+}
+
+/* A small picture of a tab. */
+
+.share figure > * {
+  height: 240px;
+  border: 1px solid var(--rule);
+}
+
+.share figure > figcaption {
+  height: auto;
+  border: 0;
+}
+
+.drawing-room {
+  container-type: size;
+}
+
+.drawing {
+  display: flex;
+  height: 100%;
+}
+
+.drawing[data-split='column'] {
+  flex-direction: column;
+}
+
+.drawing > div {
+  flex-basis: 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.drawing > div + div {
+  border-left: 1px solid var(--rule);
+}
+
+.drawing[data-split='column'] > div + div {
+  border-top: 1px solid var(--rule);
+  border-left: 0;
+}
+
+.drawing__chart {
+  padding: 4px 6px;
+  font-size: var(--small);
+  line-height: 1.2;
+}
+
+.drawing__chart small {
+  display: block;
+  color: var(--muted);
+}
+
 @media (width < 760px) {
   .tabs {
     margin-inline: 12px;

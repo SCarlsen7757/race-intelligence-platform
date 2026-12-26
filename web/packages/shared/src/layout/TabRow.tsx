@@ -1,8 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { LONGEST_NAME } from './TabStore';
 import type { TabSearch, Layout } from './useLayout';
-
-const LONGEST_NAME = 40;
 
 /** The tabs of a screen, and in Edit what can be done with the one that is shown. */
 export function TabRow({
@@ -20,7 +19,7 @@ export function TabRow({
   const at = tabs.indexOf(tab);
   const add = () => {
     edit(true);
-    show(store.add('New tab', null));
+    show(store.add('New tab', null, tab.id));
   };
   const remove = () => {
     show((tabs[at + 1] ?? tabs[at - 1])!.id);
@@ -75,7 +74,9 @@ export function TabRow({
           </button>
           <button
             type="button"
-            onClick={() => show(store.add(`${tab.name} copy`.slice(0, LONGEST_NAME), tab.pane))}
+            onClick={() =>
+              show(store.add(`${tab.name} copy`.slice(0, LONGEST_NAME), tab.pane, tab.id))
+            }
           >
             Copy
           </button>

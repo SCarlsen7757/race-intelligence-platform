@@ -214,6 +214,7 @@ function makePages(sim: SimDefinition): readonly GuidePage[] {
           ...sim.stored.charts.map((chart) => chartPage('stored', chart, STORED_CAR)),
         ]),
     LAYOUT,
+    LAYOUT_AI,
     WIDGETS,
   ];
 
@@ -425,6 +426,26 @@ const LAYOUT: GuidePage = {
       ],
     },
     {
+      heading: 'Share or import',
+      text: 'With the button of that name in Edit. What comes in is shown first, and Cancel takes it back.',
+      terms: [
+        {
+          name: 'Make it with an AI',
+          page: 'layout-ai',
+          about: 'Say what you want to see, and paste the answer.',
+        },
+        {
+          name: 'Save as a file',
+          about: 'One tab or all of them, to keep or to send to a friend.',
+        },
+        {
+          name: 'Open a file',
+          about:
+            'Every tab in it becomes a new one. When there is only one, its charts can also take the place of those on screen.',
+        },
+      ],
+    },
+    {
       heading: 'Tabs',
       terms: [
         {
@@ -455,7 +476,58 @@ const LAYOUT: GuidePage = {
       ],
     },
   ],
-  see: ['widgets', 'live', 'pit-board'],
+  see: ['widgets', 'layout-ai', 'live', 'pit-board'],
+};
+
+const LAYOUT_AI: GuidePage = {
+  id: 'layout-ai',
+  title: 'Make a layout with an AI',
+  group: OWN,
+  about: 'Any AI that you can chat with can arrange the charts for you.',
+  sections: [
+    {
+      heading: 'How to do it',
+      terms: [
+        {
+          name: 'Copy for an AI',
+          about:
+            'Press Edit, and then Share or import. The text that is copied says everything the dashboard can show, how large your window is, and what the tab has now. Paste it into the chat.',
+        },
+        {
+          name: 'Say what you want',
+          about:
+            'For example: I want a large Circle of Doom, the timing to the left, and only fuel and tyre wear.',
+        },
+        {
+          name: 'Paste the answer',
+          about:
+            'All of it, also the words around it. You see where everything goes, and choose a new tab or the one on screen, which then keeps its name. Several tabs always become new ones.',
+        },
+        {
+          name: 'Change it again',
+          about: 'Go on in the same chat, and paste the new answer.',
+        },
+      ],
+    },
+    {
+      heading: 'When something is wrong',
+      terms: [
+        {
+          name: 'This layout cannot be used',
+          about: 'It says what is wrong and where. Copy that for the AI, and it corrects it.',
+        },
+        {
+          name: 'You have to scroll',
+          about: 'The charts need more room than your window has. Ask for fewer of them.',
+        },
+      ],
+    },
+    {
+      heading: 'What the AI gets',
+      text: 'What the dashboard can show, the size of your window, and the charts and the name of the tab on screen. So do not put anything private in that name. The session, the drivers and your server are not in it, and the dashboard itself never talks to an AI.',
+    },
+  ],
+  see: ['layout', 'widgets'],
 };
 
 const WIDGETS: GuidePage = {

@@ -31,8 +31,17 @@ export type Side = 'left' | 'right' | 'top' | 'bottom';
 
 const isSplit = (pane: Pane): pane is SplitPane => 'split' in pane;
 
-/** Divides the room between the parts by their sizes, which can be in anything. */
-function split(direction: SplitPane['split'], parts: readonly Part[]): SplitPane {
+/**
+ * Divides the room between two or more parts by their sizes, which can be in anything.
+ *
+ * What is already split in the same direction becomes parts of this one.
+ */
+export function splitOf(direction: SplitPane['split'], all: readonly Part[]): SplitPane {
+  const parts = all.flatMap(({ size, pane }): readonly Part[] =>
+    isSplit(pane) && pane.split === direction
+      ? pane.parts.map((inner) => ({ size: size * inner.size, pane: inner.pane }))
+      : [{ size, pane }],
+  );
   const total = parts.reduce((sum, { size }) => sum + size, 0);
   return { split: direction, parts: parts.map((part) => ({ ...part, size: part.size / total })) };
 }
@@ -50,16 +59,14 @@ function rebuild(pane: Pane, change: (pane: Pane) => Pane | null): Pane | null {
       return [];
     }
 
-    return next !== part.pane && isSplit(next) && next.split === pane.split
-      ? next.parts.map((inner) => ({ size: part.size * inner.size, pane: inner.pane }))
-      : [next === part.pane ? part : { size: part.size, pane: next }];
+    return [next === part.pane ? part : { size: part.size, pane: next }];
   });
 
   if (parts.length === pane.parts.length && parts.every((part, i) => part === pane.parts[i])) {
     return pane;
   }
 
-  return parts.length < 2 ? (parts[0]?.pane ?? null) : split(pane.split, parts);
+  return parts.length < 2 ? (parts[0]?.pane ?? null) : splitOf(pane.split, parts);
 }
 
 export function replace(root: Pane, target: Pane, pane: Pane): Pane {
@@ -79,7 +86,7 @@ export function placeBeside(root: Pane, target: Pane, side: Side, pane: Pane): P
   return replace(
     root,
     target,
-    split(
+    splitOf(
       side === 'left' || side === 'right' ? 'row' : 'column',
       both.map((each) => ({ size: 0.5, pane: each })),
     ),
@@ -160,7 +167,7 @@ export function resize(root: Pane, target: SplitPane, sizes: readonly number[]):
   return replace(
     root,
     target,
-    split(
+    splitOf(
       target.split,
       target.parts.map(({ pane }, i) => ({ size: sizes[i]!, pane })),
     ),
@@ -192,8 +199,8 @@ export function leastSize(pane: Pane, of: (pane: ChartPane) => Size): Size {
     : { width: Math.max(...widths), height: sum(heights) };
 }
 
-const MOST_DEEP = 20;
-const MOST_CHARTS = 100;
+export const MOST_DEEP = 20;
+export const MOST_CHARTS = 100;
 const MOST_PARTS = 100;
 
 /**
@@ -237,5 +244,5 @@ function read(value: unknown, depth: number): Pane | null {
       : null;
   });
 
-  return inside.every((part) => part !== null) ? split(direction, inside) : null;
+  return inside.every((part) => part !== null) ? splitOf(direction, inside) : null;
 }

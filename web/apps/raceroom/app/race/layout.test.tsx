@@ -236,6 +236,142 @@ describe('the layout of the live screen', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  describe('that comes from somewhere else', () => {
+    const answer = (pane: object) =>
+      `Here it is:\n\`\`\`json\n${JSON.stringify({ tabs: [{ name: 'From an AI', pane }] })}\n\`\`\``;
+    const paste = (value: string) =>
+      act(async () =>
+        fireEvent.change(screen.getByRole('textbox', { name: /^Paste/ }), { target: { value } }),
+      );
+    const dialog = () => screen.queryByRole('dialog', { name: 'Share or import' });
+    const tabName = () =>
+      screen.getByRole<HTMLInputElement>('textbox', { name: 'Name of the tab' }).value;
+
+    beforeEach(() => {
+      HTMLDialogElement.prototype.close = function () {
+        this.dispatchEvent(new Event('close'));
+      };
+    });
+
+    it('is copied for an AI, and its answer becomes a tab that Cancel takes back', async () => {
+      const writeText = vi.fn(async (_text: string) => undefined);
+      vi.stubGlobal(
+        'navigator',
+        Object.assign(Object.create(navigator), { clipboard: { writeText } }),
+      );
+      const { router } = await mine('timing', 'gaps');
+      await click('Edit');
+      await click('Share or import');
+      await click('Copy for an AI');
+      expect(screen.getByText('Copied')).toBeTruthy();
+      const [text] = writeText.mock.calls[0]!;
+      expect(text).toContain('`circle-of-doom`');
+      expect(text).toContain('"name": "Mine"');
+      expect(text).not.toContain('Ada Ash');
+
+      await paste(answer({ chart: 'engine', show: ['turbo'] }));
+      expect(within(dialog()!).getByRole('figure').textContent).toBe('From an AIEngineTurbo');
+      await click('Add as a new tab');
+      expect(dialog()).toBeNull();
+      expect(tabName()).toBe('From an AI');
+      expect(charts()).toEqual(['Engine']);
+      expect(router.state.location.search).not.toEqual({ tab: 'mine' });
+
+      await click('Cancel');
+      expect(tabs()).not.toContain('From an AI');
+      expect(charts()).toEqual(['Timing', 'Gaps']);
+    });
+
+    it('can take the place of the one on screen, which keeps its name', async () => {
+      await mine('timing', 'gaps');
+      await click('Edit');
+      await click('Share or import');
+      await paste(answer({ chart: 'fuel' }));
+      await click('Replace the charts in Mine');
+      expect(charts()).toEqual(['Fuel']);
+      expect(tabName()).toBe('Mine');
+      await click('Undo');
+      expect(charts()).toEqual(['Timing', 'Gaps']);
+    });
+
+    it('is not used when it is wrong, and says why in words for the AI', async () => {
+      await mine('timing', 'gaps');
+      await click('Edit');
+      await click('Share or import');
+      await paste(answer({ chart: 'engin' }));
+      expect(dialog()!.textContent).toContain(
+        'tabs[0].pane: there is no chart "engin". Did you mean "engine"?',
+      );
+      expect(screen.queryByRole('button', { name: /^(Add as|Replace the charts)/ })).toBeNull();
+
+      // Over plain HTTP there is no clipboard, so the text can be copied by hand.
+      await click('Copy this for the AI');
+      const [byHand] = screen.getAllByRole<HTMLTextAreaElement>('textbox', { name: /Ctrl\+C/ });
+      expect(byHand!.value).toContain('Did you mean "engine"?');
+      expect(document.activeElement).toBe(byHand);
+      expect(byHand!.selectionEnd).toBe(byHand!.value.length);
+    });
+
+    it('can be opened from a file', async () => {
+      await mine('timing', 'gaps');
+      await click('Edit');
+      await click('Share or import');
+      const file = new File([answer({ chart: 'fuel' })], 'layout.json');
+      await act(async () =>
+        fireEvent.change(screen.getByLabelText('Open a file'), { target: { files: [file] } }),
+      );
+      const add = await screen.findByRole('button', { name: 'Add as a new tab' });
+      // The way on is above the button that opened it.
+      const result = document.querySelector('.share__result')!;
+      expect(result.contains(add)).toBe(true);
+      expect(document.activeElement).toBe(result);
+      expect(result.querySelector('[role=status]')!.textContent).toContain(
+        'One tab is ready to be used.',
+      );
+
+      // The same one again, and one that says nothing.
+      const open = (files: readonly File[]) => {
+        screen.getByLabelText('Open a file').focus();
+        fireEvent.change(screen.getByLabelText('Open a file'), { target: { files } });
+      };
+      open([file]);
+      await vi.waitFor(() => expect(document.activeElement).toBe(result));
+      open([new File([''], 'empty.json')]);
+      await screen.findByText('There is nothing in this file.');
+      expect(document.activeElement).toBe(result);
+    });
+
+    it('is undone at once when it is several tabs, and leads back to the one before', async () => {
+      const { router } = await mine('timing', 'gaps');
+      await click('Edit');
+      await click('Share or import');
+      const both = [
+        { name: 'One', pane: { chart: 'fuel' } },
+        { name: 'Two', pane: { chart: 'engine' } },
+      ];
+      await paste(JSON.stringify({ tabs: both }));
+      expect(screen.queryByRole('button', { name: /^Replace the charts/ })).toBeNull();
+      await click('Add 2 new tabs');
+      expect(charts()).toEqual(['Fuel']);
+
+      await click('Undo');
+      expect(tabs()).toEqual(['Race', 'Progress', 'Car', 'Pit board']);
+      expect(tabName()).toBe('Mine');
+      expect(router.state.location.search).toEqual({ tab: 'mine' });
+      expect(charts()).toEqual(['Timing', 'Gaps']);
+    });
+
+    it('is shown first as it will be, with the parts that are always there', async () => {
+      await mine('timing', 'gaps');
+      await click('Edit');
+      await click('Share or import');
+      await paste(answer({ chart: 'timing', show: ['interval'] }));
+      expect(within(dialog()!).getByRole('figure').textContent).toBe(
+        'From an AITimingDriver, Interval',
+      );
+    });
+  });
+
   it('always leaves something in a chart', async () => {
     await mine('board-warnings', 'gaps');
     await click('Edit');

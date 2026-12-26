@@ -44,7 +44,7 @@ export type TabChange = Partial<Pick<Tab, 'name' | 'order' | 'pane'>>;
  * version when somebody has only moved it.
  */
 interface SavedTab extends TabChange {
-  readonly version: typeof VERSION;
+  readonly version: typeof LAYOUT_VERSION;
   readonly deleted?: true;
 }
 
@@ -54,6 +54,10 @@ interface Step {
   readonly before: SavedTab | null;
   readonly what: string;
   readonly at: number;
+  /** What was added together has the same, and is undone together. */
+  readonly together?: string;
+  /** The tab that was on screen when this one was added. */
+  readonly from?: string | undefined;
 }
 
 /** What it was like when Edit was pressed. */
@@ -63,7 +67,10 @@ interface Beginning {
   steps: readonly Step[];
 }
 
-const VERSION = 1;
+/** Of a pane, in this browser and in files. */
+export const LAYOUT_VERSION = 1;
+/** Of a tab, in letters. */
+export const LONGEST_NAME = 40;
 /** Changes of one kind that come this close are undone together, such as a held arrow key. */
 const TOGETHER_MS = 1000;
 
@@ -72,7 +79,7 @@ function readSaved(text: string): SavedTab | null {
     const { version, name, order, pane, deleted } = JSON.parse(text) as Record<string, unknown>;
     const inside = pane == null ? null : readPane(pane);
     if (
-      version !== VERSION ||
+      version !== LAYOUT_VERSION ||
       (name !== undefined && typeof name !== 'string') ||
       (order !== undefined && !Number.isFinite(order)) ||
       (pane != null && inside === null)
@@ -158,16 +165,24 @@ export class TabStore {
       return;
     }
 
-    this.write(id, { ...this.saved.get(id), ...change, version: VERSION }, what);
+    this.write(id, { ...this.saved.get(id), ...change, version: LAYOUT_VERSION }, what);
   }
 
-  /** Puts a tab last in the row. */
-  add(name: string, pane: Pane | null): string {
-    const id = newId();
-    // Two windows can add one at the same moment, and two in the same place could not be moved.
-    const order = Math.max(...this.state.tabs.map((tab) => tab.order)) + 1 + Math.random() / 2;
-    this.write(id, { version: VERSION, name, order, pane });
-    return id;
+  /** Puts a tab last in the row. `from` is the one on screen, to go back to when this is undone. */
+  add(name: string, pane: Pane | null, from?: string): string {
+    return this.addAll([{ name, pane }], from)[0]!;
+  }
+
+  /** As one change. */
+  addAll(tabs: readonly Pick<Tab, 'name' | 'pane'>[], from?: string): readonly string[] {
+    const together = newId();
+    return tabs.map(({ name, pane }) => {
+      const id = newId();
+      // Two windows can add one at the same moment, and two in the same place could not be moved.
+      const order = Math.max(...this.state.tabs.map((tab) => tab.order)) + 1 + Math.random() / 2;
+      this.write(id, { version: LAYOUT_VERSION, name, order, pane }, '', { together, from });
+      return id;
+    });
   }
 
   /** One that comes with the dashboard is only hidden, with its changes. */
@@ -176,14 +191,14 @@ export class TabStore {
       id,
       this.readyTab(id) === null
         ? null
-        : { ...this.saved.get(id), version: VERSION, deleted: true },
+        : { ...this.saved.get(id), version: LAYOUT_VERSION, deleted: true },
     );
   }
 
   restore(id: string): void {
     const saved: { -readonly [Key in keyof SavedTab]: SavedTab[Key] } = {
       ...this.saved.get(id),
-      version: VERSION,
+      version: LAYOUT_VERSION,
     };
     delete saved.deleted;
     this.write(id, Object.keys(saved).length > 1 ? saved : null);
@@ -192,7 +207,7 @@ export class TabStore {
   /** Back to how it came with the dashboard, but in the same place. */
   reset(id: string): void {
     const order = this.saved.get(id)?.order;
-    this.write(id, order === undefined ? null : { version: VERSION, order });
+    this.write(id, order === undefined ? null : { version: LAYOUT_VERSION, order });
   }
 
   /** Moves a tab past its neighbour. */
@@ -208,7 +223,7 @@ export class TabStore {
     this.change(id, { order: (next.order + beyond) / 2 }, 'shift');
   }
 
-  /** Takes back the last change made in this window, and says which tab it was in. */
+  /** Takes back the last change made in this window, and says which tab to look at. */
   undo(): string | null {
     const step = this.steps.pop();
     if (step === undefined) {
@@ -216,7 +231,9 @@ export class TabStore {
     }
 
     this.put(step.id, step.before);
-    return step.id;
+    return step.together !== undefined && this.steps.at(-1)?.together === step.together
+      ? this.undo()
+      : (step.from ?? step.id);
   }
 
   /** From here on, everything can be taken back at once. Does nothing when it can already. */
@@ -251,13 +268,18 @@ export class TabStore {
     return this.ready.find((tab) => tab.id === id) ?? null;
   }
 
-  private write(id: string, saved: SavedTab | null, what = ''): void {
+  private write(
+    id: string,
+    saved: SavedTab | null,
+    what = '',
+    added: Pick<Step, 'together' | 'from'> = {},
+  ): void {
     const last = this.steps.at(-1);
     const now = Date.now();
     if (what !== '' && last?.id === id && last.what === what && now - last.at < TOGETHER_MS) {
       this.steps[this.steps.length - 1] = { ...last, at: now };
     } else {
-      this.steps.push({ id, before: this.saved.get(id) ?? null, what, at: now });
+      this.steps.push({ id, before: this.saved.get(id) ?? null, what, at: now, ...added });
     }
 
     this.put(id, saved);
