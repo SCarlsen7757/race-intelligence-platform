@@ -22,7 +22,6 @@ export function CopyButton({
   text,
   field: shown,
   isPossible = true,
-  autoFocus = false,
 }: {
   label: string;
   text: string;
@@ -30,7 +29,6 @@ export function CopyButton({
   field?: RefObject<TextField | null>;
   /** False for as long as there is no text yet. */
   isPossible?: boolean;
-  autoFocus?: boolean;
 }) {
   const [state, setState] = useState<'copied' | 'failed' | null>(null);
   const own = useRef<HTMLTextAreaElement>(null);
@@ -63,12 +61,7 @@ export function CopyButton({
 
   return (
     <div className="copy">
-      <MaybeButton
-        className="button"
-        isPossible={isPossible}
-        autoFocus={autoFocus}
-        onClick={() => void copy()}
-      >
+      <MaybeButton className="button" isPossible={isPossible} onClick={() => void copy()}>
         {label}
       </MaybeButton>
       <span id={name} role="status">

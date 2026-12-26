@@ -6,8 +6,8 @@ export const addressFor = ({ hostname, origin }: Pick<Location, 'hostname' | 'or
 
 /** The address without a path, so that it does not matter which page of the server it was copied from. */
 export function serverOf(address: string): string | null {
-  const url = URL.parse(address.trim());
-  return url !== null && ['http:', 'https:'].includes(url.protocol) ? url.origin : null;
+  // `http:8080` is an address too, but not the one that somebody meant.
+  return /^\s*https?:\/\//.test(address) ? (URL.parse(address)?.origin ?? null) : null;
 }
 
 /**

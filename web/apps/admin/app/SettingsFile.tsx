@@ -74,7 +74,7 @@ function SettingsFile({
       >
         Download {file}
       </MaybeButton>
-      <CopyButton label="Copy its text" text={text} isPossible={server !== null} />
+      <CopyButton key={text} label="Copy its text" text={text} isPossible={server !== null} />
     </div>
   );
 }

@@ -268,7 +268,7 @@ Each driver then puts one more file in the folder, `appsettings.raceroom.json`, 
 1. Open the driver, or add them, and choose RaceRoom under **May upload**.
 2. Under **Collector keys**, write what the computer is called and press **Create key**.
 3. The **Server address** is the one that you have the portal open at. Change it if that computer uses another one, such as
-   the address on your own network. Then press **Download appsettings.raceroom.json**.
+   the address on your own network. On localhost, also through an SSH tunnel, it is empty and you have to fill it in. Then press **Download appsettings.raceroom.json**.
 
 The file can only be made together with a new key, because the server does not keep the key itself. This is what is in it:
 

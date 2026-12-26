@@ -251,6 +251,12 @@
   border: 2px solid var(--ink);
 }
 
+.new-key h4,
+.settings-file .button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .new-key h4 {
   margin: 0;
   font-size: var(--title);

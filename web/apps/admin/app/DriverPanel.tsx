@@ -133,8 +133,8 @@ function Keys({ driver, sims, onChanged }: Props) {
               driverId={driver.id}
               collectorKey={key}
               onRevoked={async () => {
-                await onChanged();
                 setIssued((shown) => (shown?.key.id === key.id ? null : shown));
+                await onChanged();
               }}
             />
           ))}

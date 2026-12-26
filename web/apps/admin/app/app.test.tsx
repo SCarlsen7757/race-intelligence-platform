@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Account, Driver } from './api';
 import { App } from './App';
-import { addressFor } from './settingsText';
+import { addressFor, serverOf } from './settingsText';
 
 /** Just enough of the service to use the portal against. */
 class FakeService {
@@ -261,8 +261,11 @@ describe('signing in', () => {
 
 describe('drivers', () => {
   it('says so when a login in front of the server has ended', async () => {
-    globalThis.fetch = () =>
-      Promise.resolve({ type: 'opaqueredirect', ok: false, status: 0 } as Response);
+    // The browser only says it to those who ask not to be sent on. For the others the request fails.
+    globalThis.fetch = (_, init) =>
+      init?.redirect === 'manual'
+        ? Promise.resolve({ type: 'opaqueredirect', ok: false, status: 0 } as Response)
+        : Promise.reject(new TypeError('Failed to fetch'));
     render(<App />);
 
     await screen.findByText('Your login has ended. Reload the page to sign in again.');
@@ -485,6 +488,27 @@ describe('collector keys', () => {
     expect(await saved[0]!.text()).toBe(example);
     expect(writeText).toHaveBeenCalledExactlyOnceWith(example);
     await screen.findByText('Copied');
+    write('Server address', 'https://other.example.com');
+    expect(screen.queryByText('Copied')).toBeNull();
+  });
+
+  it('takes a revoked key off the page, also when the list does not answer', async () => {
+    service.drivers = [driver({})];
+    await open('a');
+    fill('Computer', 'Laptop');
+    press('Create key');
+    await screen.findByRole('heading', { name: 'New key for Laptop' });
+
+    press('Revoke Laptop');
+    globalThis.fetch = (input, init) =>
+      init?.method === 'DELETE'
+        ? service.fetch(input, init)
+        : Promise.reject(new TypeError('Failed to fetch'));
+    press('Revoke key');
+
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'New key for Laptop' })).toBeNull(),
+    );
   });
 
   it('says how to get the file when the driver may not upload yet', async () => {
@@ -513,5 +537,17 @@ describe('the address of the server', () => {
     ['http://[::1]:8080/admin/', ''],
   ])('at %s starts as "%s"', (page, address) => {
     expect(addressFor(new URL(page))).toBe(address);
+  });
+
+  it.each([
+    ['https://rip.example.com/admin/#a', 'https://rip.example.com'],
+    ['http://192.168.1.20:8080', 'http://192.168.1.20:8080'],
+    ['http:8080', null],
+    ['localhost:8080', null],
+    ['ftp://rip.example.com', null],
+    ['https://', null],
+    ['', null],
+  ])('"%s" is %s', (address, server) => {
+    expect(serverOf(address)).toBe(server);
   });
 });
