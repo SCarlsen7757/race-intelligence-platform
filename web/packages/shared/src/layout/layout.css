@@ -73,6 +73,12 @@
 .tabs__edit {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+}
+
+.tabs__edit > span {
+  margin-left: 10px;
+  color: var(--muted);
 }
 
 .tabs__problem {
