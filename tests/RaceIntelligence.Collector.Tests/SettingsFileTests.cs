@@ -34,6 +34,15 @@ public sealed class SettingsFileTests : IDisposable
     }
 
     [Fact]
+    public void A_host_reads_it_by_itself()
+    {
+        Write(Name, """{ "Something": "from the file" }""");
+
+        Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { ContentRootPath = _folder })
+            .Configuration["Something"].ShouldBe("from the file");
+    }
+
+    [Fact]
     public void A_mistake_in_it_is_explained_with_its_line()
     {
         var path = Write(Name, "{\n  \"Collector\": {\n    \"Live\": oops\n  }\n}");

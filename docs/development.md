@@ -361,8 +361,6 @@ Where a setting comes from, and each of these goes before the ones above it:
 2. Environment variables, such as `Collector__Live__ApiKey`.
 3. The command line, such as `--Collector:Live:StandingsInterval 00:00:00.2`.
 
-In Development, the user secrets come after the first.
-
 The file and the logs are beside the program, wherever it is started from. The simulator tool has a file of its own, without
 an address, so that made-up races don't end up on a real server by accident.
 

@@ -241,7 +241,7 @@ function KeyRow({
       <span className="rows__detail">Created {date(key.createdAt)}</span>
       {asking ? (
         <div className="rows__confirm">
-          <span>Its collector stops within a minute. This cannot be undone.</span>
+          <span>It stops working within a minute. This cannot be undone.</span>
           <MaybeButton
             className="button button--danger"
             isPossible={!busy}
