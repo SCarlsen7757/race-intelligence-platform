@@ -4,8 +4,8 @@ using System.Globalization;
 namespace RaceIntelligence.Simulator.RaceRoom;
 
 /// <param name="Slot">Counted through all classes.</param>
-/// <param name="Number">Counted from 1 in its class.</param>
-internal sealed record FieldCar(int Slot, CarClass Class, int Number, CarModel Model)
+/// <param name="Number">Counted from 1 in its class. The number on the car is that of its livery.</param>
+internal sealed record FieldCar(int Slot, CarClass Class, int Number, CarModel Model, Livery Livery)
 {
     /// <summary>The game drives it, unless somebody is chosen to record there.</summary>
     public bool IsComputer => Slot % 10 == 9;
@@ -14,10 +14,10 @@ internal sealed record FieldCar(int Slot, CarClass Class, int Number, CarModel M
 /// <summary>Which cars are in the race: class after class, and in a class each type in turn.</summary>
 internal static class Field
 {
-    public const string Usual = "Hypercar=8,LMP2=8,LMGT3=14";
+    public const string Usual = "Hypercar=8,DPi=8,GTR3=14";
     public const int MostCars = 60;
 
-    /// <param name="text">Such as <c>Hypercar=8,LMGT3=20</c>.</param>
+    /// <param name="text">Such as <c>Hypercar=8,GTR3=20</c>.</param>
     public static bool TryParse(string text, [NotNullWhen(true)] out IReadOnlyList<FieldCar>? cars, [NotNullWhen(false)] out string? error)
     {
         cars = null;
@@ -44,17 +44,22 @@ internal static class Field
             return false;
         }
 
-        var slot = 0;
-        cars =
-        [
-            .. CarClass.All.SelectMany(carClass => Enumerable.Range(0, counts.GetValueOrDefault(carClass))
-                .Select(i => new FieldCar(slot++, carClass, i + 1, carClass.Models[i % carClass.Models.Count]))),
-        ];
+        var field = new List<FieldCar>();
+        foreach (var carClass in CarClass.All)
+        {
+            for (var number = 1; number <= counts.GetValueOrDefault(carClass); number++)
+            {
+                var model = carClass.Models[(number - 1) % carClass.Models.Count];
+                field.Add(new FieldCar(field.Count, carClass, number, model, LiveryFor(model, field)));
+            }
+        }
+
+        cars = field;
         error = null;
         return true;
     }
 
-    /// <param name="text"><c>LMP2</c> for the first car of a class, <c>LMP2:3</c> for the third, or the name of a car.
+    /// <param name="text"><c>GTR3</c> for the first car of a class, <c>GTR3:3</c> for the third, or the name of a car.
     /// Null is the car in the middle, or the one before it if the game drives that.</param>
     public static FieldCar? Find(IReadOnlyList<FieldCar> cars, string? text)
     {
@@ -69,6 +74,12 @@ internal static class Field
             : int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var nth) && nth >= 1 ? fitting.ElementAtOrDefault(nth - 1)
             : null;
     }
+
+    /// <summary>With a number that nobody has, as long as there is one. A large field has more cars than liveries.</summary>
+    private static Livery LiveryFor(CarModel model, List<FieldCar> others) => model.Liveries
+        .OrderBy(livery => others.Count(car => car.Livery == livery))
+        .ThenBy(livery => others.Count(car => car.Livery.Number == livery.Number))
+        .First();
 
     private static bool Same(string one, string other) => string.Equals(one, other, StringComparison.OrdinalIgnoreCase);
 }

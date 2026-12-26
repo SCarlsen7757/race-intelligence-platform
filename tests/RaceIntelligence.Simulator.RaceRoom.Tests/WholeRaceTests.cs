@@ -39,7 +39,7 @@ public sealed class WholeRaceTests
     {
         for (var seed = 1; seed <= 2; seed++)
         {
-            var plan = RacePlan.Random(90, FieldOf("LMP2=60"), seed);
+            var plan = RacePlan.Random(90, FieldOf("DPi=60"), seed);
             var seen = new Race(plan);
             while (!seen.Over)
             {
@@ -55,7 +55,7 @@ public sealed class WholeRaceTests
     [Fact]
     public void Nobody_runs_dry_or_carries_much_too_much()
     {
-        var race = new Race(RacePlan.Random(1800, FieldOf("Hypercar=9,LMP2=9,LMGT3=9"), 1));
+        var race = new Race(RacePlan.Random(1800, FieldOf("Hypercar=9,DPi=9,GTR3=9"), 1));
         var burnt = new double[race.Cars.Count];
         while (!race.Over)
         {
@@ -79,7 +79,7 @@ public sealed class WholeRaceTests
     [InlineData(2)]
     public void Everybody_comes_out_of_the_pits_again(int seed)
     {
-        var race = new Race(RacePlan.Random(1200, FieldOf("LMGT3=30"), seed));
+        var race = new Race(RacePlan.Random(1200, FieldOf("GTR3=30"), seed));
         while (!race.Over && race.Time < 1500)
         {
             race.Advance();
@@ -90,10 +90,10 @@ public sealed class WholeRaceTests
     }
 
     [Theory]
-    [InlineData("LMGT3=1")]
-    [InlineData("hypercar = 3, lmgt3 = 5")]
-    [InlineData("Hypercar=20,LMP2=20,LMGT3=20")]
-    [InlineData("LMP2=60")]
+    [InlineData("GTR3=1")]
+    [InlineData("hypercar = 3, gtr3 = 5")]
+    [InlineData("Hypercar=20,DPi=20,GTR3=20")]
+    [InlineData("DPi=60")]
     public void A_race_of_any_field_ends_with_everyone_in_the_right_order(string cars)
     {
         var field = FieldOf(cars);
@@ -109,8 +109,8 @@ public sealed class WholeRaceTests
     }
 
     [Theory]
-    [InlineData("LMGT3=1")]
-    [InlineData("LMGT3=4")]
+    [InlineData("GTR3=1")]
+    [InlineData("GTR3=4")]
     public void A_race_of_one_lap_has_no_stops(string cars)
     {
         var race = Drive(new Race(RacePlan.Random(60, FieldOf(cars), 1)));

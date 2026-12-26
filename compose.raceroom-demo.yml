@@ -18,7 +18,7 @@ x-live-driver: &live-driver
     - --session=Endless
     - --seed=1
     - --minutes=${RACEROOM_DEMO_MINUTES:-20}
-    - --cars=${RACEROOM_DEMO_CARS:-Hypercar=8,LMP2=8,LMGT3=14}
+    - --cars=${RACEROOM_DEMO_CARS:-Hypercar=8,DPi=8,GTR3=14}
     # Only shown. Stored as well, it would fill the disk.
     - --no-ingest
   environment:
@@ -63,7 +63,7 @@ services:
     environment:
       WEEKENDS: ${RACEROOM_DEMO_WEEKENDS:-3}
       MINUTES: ${RACEROOM_DEMO_MINUTES:-20}
-      CARS: ${RACEROOM_DEMO_CARS:-Hypercar=8,LMP2=8,LMGT3=14}
+      CARS: ${RACEROOM_DEMO_CARS:-Hypercar=8,DPi=8,GTR3=14}
       Collector__Ingest__BaseUrl: http://raceroom-ingest:8080/
       Collector__Ingest__ApiKey: ${RACEROOM_DEMO_KEY}
     volumes:
@@ -80,7 +80,7 @@ services:
 
   raceroom-demo-driver-2:
     <<: *live-driver
-    command: ['--drive=${RACEROOM_DEMO_DRIVER_2:-LMGT3}']
+    command: ['--drive=${RACEROOM_DEMO_DRIVER_2:-GTR3}']
 
   # --- Changed in the services of the other two files ---
 

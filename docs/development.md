@@ -141,15 +141,15 @@ collector. A menu or a pause only suspends it, for up to 10 minutes. The laps af
 
 ## A race without RaceRoom
 
-`tools/RaceIntelligence.Simulator.RaceRoom` stands in for the game. It drives a race of Hypercar, LMP2 and LMGT3
-cars on a made-up circuit and sends it through the real collector: a grid, pit stops, spins with yellow sectors, a
+`tools/RaceIntelligence.Simulator.RaceRoom` stands in for the game. It drives a race of three of
+RaceRoom's classes on one of its tracks and sends it through the real collector: a grid, pit stops, spins with yellow sectors, a
 retirement, a lost connection and a finish, with a value in every telemetry channel. Every race is another one, and
 the number that it prints drives it again. It needs neither Windows nor the game.
 
 ```powershell
 $env:Collector__Live__BaseUrl = "http://home-server:8080/"
 $env:Collector__Live__ApiKey  = "<your key from the admin portal>"
-dotnet run --project tools/RaceIntelligence.Simulator.RaceRoom -- --minutes 15 --cars "Hypercar=8,LMGT3=20" --drive LMGT3
+dotnet run --project tools/RaceIntelligence.Simulator.RaceRoom -- --minutes 15 --cars "Hypercar=8,GTR3=20" --drive GTR3
 ```
 
 | Setting | Default | |
@@ -158,10 +158,10 @@ dotnet run --project tools/RaceIntelligence.Simulator.RaceRoom -- --minutes 15 -
 | `--speed` | 1 | 4 drives it in a quarter of the time, with just as many samples |
 | `--seed` | random | The same number gives the same race again |
 | `--scenario` | `Random` | `Demo` is always the same race, in which everything happens that a screen has to cope with |
-| `--cars` | `Hypercar=8,LMP2=8,LMGT3=14` | The classes that take part, and how many cars of each. 1 to 60 in all |
-| `--drive` | the middle of the field | Which car sends its telemetry: a class (`LMP2`), a certain car of it (`LMP2:3`) or a type of car (`"Ferrari 499P"`) |
+| `--cars` | `Hypercar=8,DPi=8,GTR3=14` | The classes that take part, and how many cars of each. 1 to 60 in all. `DPi` is the class of the Mazda DPi |
+| `--drive` | the middle of the field | Which car sends its telemetry: a class (`DPi`), a certain car of it (`DPi:3`) or a type of car (`"Porsche 963"`) |
 | `--session` | `Race` | `Practice`, `Qualify`, `Warmup`, `Weekend` for practice, qualifying and race after each other, or `Endless` for one weekend after another. Which of those is on follows from the clock, so everybody with the same settings is in the same one |
-| `--track` | `Circuit` | Three made-up ones: `Circuit` (2.5 km, slow corners), `Valley` (4.2 km, flowing) and `Forest` (6 km, fast) |
+| `--track` | `Knutstorp` | `Knutstorp` (2.1 km, slow corners), `Brands Hatch` (3.9 km, flowing) or `Monza` (5.8 km, fast) |
 | `--start` | now | Give two simulators the same time, like `2026-12-24T20:00:00Z`, and the same seed to have two drivers in one race. The one that starts later joins where the race is by then |
 | `--server` | 1 | 1 to 9. Another server on the same track, with other people and another race, to see that the live view keeps them apart |
 | `--clock` | 60 | What the game's clock shows at the start. Two real games never agree about it |
@@ -200,9 +200,13 @@ Each car has a driver who works the pedals: the race goes where they take it, wi
 throttle is all the way down and how much the suspension moves between two samples. The limits are wide, because the real
 race was on another track.
 
+The cars, classes, liveries and tracks have RaceRoom's own ids, and a car has the number that is painted on its livery. When a
+class has more cars than there are liveries, some have the same. The tracks are drawn from RaceRoom's pictures of them, so
+they are like the real ones but don't fit exactly.
+
 The cars are only roughly like the real ones, and a class is about as fast as it should be against the others. As
 in RaceRoom, the live view gets a number for each class and car, and no name. A car reports nothing for what it does
-not have, such as the battery of an LMGT3.
+not have, such as the battery of a GTR3.
 
 The drivers are the same people in every race. Each has a pace, better and worse corners, and is more or less steady
 and careful. Their form comes and goes over several laps, so mistakes come in clusters: braking too late, leaving the

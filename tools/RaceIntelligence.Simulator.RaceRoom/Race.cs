@@ -9,6 +9,7 @@ internal sealed class RaceCar
     public required string Name { get; init; }
     public required CarClass Class { get; init; }
     public required CarModel Model { get; init; }
+    public required Livery Livery { get; init; }
 
     /// <summary>What it could do.</summary>
     public required IdealLap Ideal { get; init; }
@@ -191,6 +192,7 @@ internal sealed class Race
                 Name = entry.Name,
                 Class = entry.Car.Class,
                 Model = entry.Car.Model,
+                Livery = entry.Car.Livery,
                 Ideal = _circuit.IdealLapOf(entry.Car.Model),
                 Style = entry.Style,
                 Box = _circuit.BoxOf(entry.Car.Slot, plan.Entries.Count),

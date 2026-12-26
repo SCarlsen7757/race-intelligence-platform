@@ -33,10 +33,10 @@ public sealed class WeekendTests
     }
 
     [Theory]
-    [InlineData("Circuit", "Practice")]
-    [InlineData("Valley", "Qualify")]
-    [InlineData("Forest", "Practice")]
-    [InlineData("Forest", "Qualify")]
+    [InlineData("Knutstorp", "Practice")]
+    [InlineData("Brands Hatch", "Qualify")]
+    [InlineData("Monza", "Practice")]
+    [InlineData("Monza", "Qualify")]
     public void Without_a_race_the_fastest_lap_decides(string track, string session)
     {
         var weekend = new Weekend(new SimulationOptions { Minutes = 10, Seed = 1, Session = Enum.Parse<SessionChoice>(session), Track = track });
@@ -71,7 +71,6 @@ public sealed class WeekendTests
         Circuit.All.Select(circuit => circuit.Length).ShouldBeInOrder();
         foreach (var circuit in Circuit.All)
         {
-            circuit.TrackName.ShouldStartWith("Simulated ");
             var laps = CarClass.All.Select(one => one.Models.Select(model => circuit.IdealLapOf(model).Seconds).ToList()).ToList();
             foreach (var (faster, slower) in laps.Zip(laps.Skip(1)))
             {
@@ -116,5 +115,5 @@ public sealed class WeekendTests
 
     [Fact]
     public void A_track_that_is_not_there_says_which_there_are() =>
-        Should.Throw<ValidationException>(() => SimulationOptions.From(["--track", "Spa"])).Message.ShouldContain("Circuit, Valley, Forest");
+        Should.Throw<ValidationException>(() => SimulationOptions.From(["--track", "Spa"])).Message.ShouldContain("Knutstorp, Brands Hatch, Monza");
 }

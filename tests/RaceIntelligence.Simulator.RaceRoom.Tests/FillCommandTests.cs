@@ -19,7 +19,7 @@ namespace RaceIntelligence.Simulator.RaceRoom.Tests;
 
 public sealed class FillCommandTests
 {
-    private static readonly FillOptions Two = new() { Weekends = 2, Drivers = 2, Minutes = 2, Session = SessionChoice.Race, Cars = "LMP2=3,LMGT3=4" };
+    private static readonly FillOptions Two = new() { Weekends = 2, Drivers = 2, Minutes = 2, Session = SessionChoice.Race, Cars = "DPi=3,GTR3=4" };
 
     [Fact]
     public async Task A_second_run_sends_the_same_again()
@@ -44,7 +44,7 @@ public sealed class FillCommandTests
     [Fact]
     public async Task Somebody_has_a_new_name_in_the_second_half_and_the_game_drives_some_cars()
     {
-        var server = await StoreAsync(Two with { Cars = "LMGT3=12" });
+        var server = await StoreAsync(Two with { Cars = "GTR3=12" });
 
         var names = server.Sessions.Values.OrderBy(session => session.Start)
             .GroupBy(session => session.Driver, session => session.Entries[SessionEntry.Own].DisplayName)
@@ -59,7 +59,7 @@ public sealed class FillCommandTests
     [Fact]
     public async Task More_who_send_data_are_added_and_other_computer_drivers_give_other_sessions()
     {
-        var options = Two with { Cars = "LMP2=12", Drive = "LMP2:4", Drivers = 1 };
+        var options = Two with { Cars = "DPi=12", Drive = "DPi:4", Drivers = 1 };
         var one = await StoreAsync(options);
         // The second is in the car that a computer drove.
         var two = await StoreAsync(options with { Drivers = 2 });
@@ -199,8 +199,8 @@ public sealed class FillCommandTests
     public void The_command_line_has_its_own_defaults()
     {
         FillOptions.From([]).ShouldBe(new FillOptions());
-        FillOptions.From(["--weekends", "2", "--drivers", "4", "--cars", "LMP2=4"]).Slots.Order().ShouldBe([0, 1, 2, 3]);
-        Should.Throw<ValidationException>(() => FillOptions.From(["--drivers", "5", "--cars", "LMP2=4"])).Message.ShouldContain("4 cars");
+        FillOptions.From(["--weekends", "2", "--drivers", "4", "--cars", "DPi=4"]).Slots.Order().ShouldBe([0, 1, 2, 3]);
+        Should.Throw<ValidationException>(() => FillOptions.From(["--drivers", "5", "--cars", "DPi=4"])).Message.ShouldContain("4 cars");
         Should.Throw<ValidationException>(() => FillOptions.From(["--weekends", "0"]));
         Should.Throw<ValidationException>(() => FillOptions.From(["--start", "18:00"])).Message.ShouldContain("date");
         FillOptions.From(["--start", "2025-06-01T12:00:00Z"]).Start.ShouldBe(new DateTimeOffset(2025, 6, 1, 12, 0, 0, TimeSpan.Zero));

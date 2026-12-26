@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using RaceIntelligence.Core.Games;
 using RaceIntelligence.Core.Sessions;
@@ -93,7 +94,7 @@ internal sealed class DriverView
         RecordingId = recordingId,
         GameVersion = Version,
         TrackName = me.Circuit.TrackName,
-        LayoutName = "Grand Prix",
+        LayoutName = me.Circuit.LayoutName,
         LayoutLengthMeters = (float)me.Circuit.Length,
         // The game's own number, as the connector passes it on.
         SessionType = (SessionType)race.Kind,
@@ -114,7 +115,7 @@ internal sealed class DriverView
             SessionTimeDurationSeconds = (float)race.Seconds,
             MaxIncidentPoints = CarTelemetry.IncidentPointsAllowed,
             ControlType = 0,
-            Vehicle = new RaceRoomVehicleDetails { CarNumber = me.Slot + 1, SlotId = me.Slot, EngineType = me.Model.Battery is null ? 0 : 2 },
+            Vehicle = new RaceRoomVehicleDetails { CarNumber = me.Livery.Number, SlotId = me.Slot, EngineType = me.Model.Battery is null ? 0 : 2 },
         }, JsonSerializerOptions.Web),
     };
 
@@ -152,10 +153,10 @@ internal sealed class DriverView
     private DriverStanding Standing(IReadOnlyList<RaceCar> order, RaceCar car, int place) => new()
     {
         // A computer driver has no account, so it gets the id that the connector would give it.
-        SimDriverId = IsComputer(car) ? RaceRoomComputerDriver.IdOf(car.Name, liveryId: car.Slot + 1) : AccountOf(car, _options.Server),
+        SimDriverId = IsComputer(car) ? RaceRoomComputerDriver.IdOf(car.Name, int.Parse(car.Livery.Id, CultureInfo.InvariantCulture)) : AccountOf(car, _options.Server),
         IsComputer = IsComputer(car),
         DisplayName = car.Name,
-        CarNumber = car.Slot + 1,
+        CarNumber = car.Livery.Number,
         SimCarId = car.Model.Id,
         SimCarClassId = car.Class.Id,
         Position = place + 1,
