@@ -6,6 +6,12 @@ namespace RaceIntelligence.Identity.Api;
 /// <remarks>From the API's own address, so the login cookie never has to leave it.</remarks>
 internal static class Portal
 {
+    /// <summary>
+    /// Where the portal and its API are. What other services ask is not below it, so a gateway can let this through
+    /// without opening that.
+    /// </summary>
+    public const string Path = "/admin";
+
     // Only what the build produces: its own scripts, styles and requests. Nothing may frame it.
     private const string ContentSecurityPolicy =
         "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; " +
@@ -34,12 +40,25 @@ internal static class Portal
             return next(context);
         });
 
-        app.UseDefaultFiles();
+        app.Use((context, next) =>
+        {
+            // Not the redirect of the static files, which names a scheme and is wrong behind a proxy.
+            if (context.Request.Path.Value is "" or "/" or Path)
+            {
+                context.Response.Redirect(Path + "/");
+                return Task.CompletedTask;
+            }
+
+            return next(context);
+        });
+
+        app.UseDefaultFiles(Path);
         app.UseStaticFiles(new StaticFileOptions
         {
+            RequestPath = Path,
             // The build puts a hash in these names, so a changed file is a new name.
             OnPrepareResponse = file => file.Context.Response.Headers[HeaderNames.CacheControl] =
-                file.Context.Request.Path.StartsWithSegments("/assets") ? "public, max-age=31536000, immutable" : "no-cache",
+                file.Context.Request.Path.StartsWithSegments(Path + "/assets") ? "public, max-age=31536000, immutable" : "no-cache",
         });
     }
 }

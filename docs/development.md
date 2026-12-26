@@ -603,7 +603,7 @@ dotnet run --project src/RaceIntelligence.Web --launch-profile http
 cd web
 npm install
 cd apps/raceroom
-npm run dev      # http://localhost:3000
+npm run dev      # http://localhost:3000/raceroom/
 ```
 
 Both defaults line up on purpose: the dashboard falls back to `http://localhost:5044`, which is the

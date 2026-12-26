@@ -24,8 +24,8 @@ public sealed class ResolveKeyTests(IdentityPostgresFixture fixture)
         var account = AdminClient.Unique();
         var id = await admin.CreatePersonAsync("Resolved");
         var issued = await admin.IssueKeyAsync(id, "Laptop");
-        await admin.SendAsync(HttpMethod.Put, $"/api/v1/people/{id}/uploads/raceroom", new { allowed = true });
-        await admin.SendAsync(HttpMethod.Post, $"/api/v1/people/{id}/aliases", new { simKey = "raceroom", simDriverId = account });
+        await admin.SendAsync(HttpMethod.Put, $"/admin/api/v1/people/{id}/uploads/raceroom", new { allowed = true });
+        await admin.SendAsync(HttpMethod.Post, $"/admin/api/v1/people/{id}/aliases", new { simKey = "raceroom", simDriverId = account });
 
         var answer = await ResolveAsync(issued.Secret);
 
@@ -42,7 +42,7 @@ public sealed class ResolveKeyTests(IdentityPostgresFixture fixture)
         var admin = fixture.Admin();
         var id = await admin.CreatePersonAsync("Cut off");
         var issued = await admin.IssueKeyAsync(id);
-        await admin.SendAsync(HttpMethod.Delete, $"/api/v1/people/{id}/keys/{issued.Key.Id}");
+        await admin.SendAsync(HttpMethod.Delete, $"/admin/api/v1/people/{id}/keys/{issued.Key.Id}");
 
         var refused = new ResolveKeyResponse { Accepted = false };
         (await ResolveAsync(issued.Secret)).ShouldBe(refused);

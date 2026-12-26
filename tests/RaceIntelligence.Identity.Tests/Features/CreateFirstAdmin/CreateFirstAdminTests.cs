@@ -17,7 +17,7 @@ public sealed class CreateFirstAdminTests(IdentityPostgresFixture fixture)
 
         var browser = await app.CreateFirstAdminAsync();
 
-        (await browser.GetFromJsonAsync<AccountPayload>("/api/v1/account"))
+        (await browser.GetFromJsonAsync<AccountPayload>("/admin/api/v1/account"))
             .ShouldBe(new AccountPayload(IdentityApp.AdminName, NeedsSetup: false));
     }
 
@@ -29,7 +29,7 @@ public sealed class CreateFirstAdminTests(IdentityPostgresFixture fixture)
     {
         await using var app = await fixture.StartAppAsync();
 
-        using var response = await app.CreateBrowser().PostAsJsonAsync("/api/v1/setup", Setup(app, code));
+        using var response = await app.CreateBrowser().PostAsJsonAsync("/admin/api/v1/setup", Setup(app, code));
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
@@ -39,7 +39,7 @@ public sealed class CreateFirstAdminTests(IdentityPostgresFixture fixture)
     {
         await using var app = await fixture.StartAppAsync();
 
-        using var response = await app.CreateBrowser().PostAsJsonAsync("/api/v1/setup", Setup(app, app.SetupCode, "short"));
+        using var response = await app.CreateBrowser().PostAsJsonAsync("/admin/api/v1/setup", Setup(app, app.SetupCode, "short"));
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 
         await app.CreateFirstAdminAsync();
@@ -52,7 +52,7 @@ public sealed class CreateFirstAdminTests(IdentityPostgresFixture fixture)
         var code = app.SetupCode;
 
         var responses = await Task.WhenAll(Enumerable.Range(0, 4).Select(i => app.CreateBrowser().PostAsJsonAsync(
-            "/api/v1/setup", new { code, userName = $"admin{i}", password = app.AdminPassword })));
+            "/admin/api/v1/setup", new { code, userName = $"admin{i}", password = app.AdminPassword })));
 
         responses.Count(response => response.StatusCode == HttpStatusCode.OK).ShouldBe(1);
         responses.Count(response => response.StatusCode == HttpStatusCode.Conflict).ShouldBe(3);

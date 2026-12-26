@@ -17,7 +17,7 @@ public sealed class CreateAliasTests(IdentityPostgresFixture fixture)
 
         using var response = await client.SendAsync(
             HttpMethod.Post,
-            $"/api/v1/people/{id}/aliases",
+            $"/admin/api/v1/people/{id}/aliases",
             new { simKey = $"raceroom-{suffix}", simDriverId = "4242" });
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -44,10 +44,10 @@ public sealed class CreateAliasTests(IdentityPostgresFixture fixture)
 
         var claim = new { simKey = sim, simDriverId = "4242" };
 
-        (await client.SendAsync(HttpMethod.Post, $"/api/v1/people/{first}/aliases", claim))
+        (await client.SendAsync(HttpMethod.Post, $"/admin/api/v1/people/{first}/aliases", claim))
             .StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        using var conflict = await client.SendAsync(HttpMethod.Post, $"/api/v1/people/{second}/aliases", claim);
+        using var conflict = await client.SendAsync(HttpMethod.Post, $"/admin/api/v1/people/{second}/aliases", claim);
 
         conflict.StatusCode.ShouldBe(HttpStatusCode.Conflict);
     }
@@ -59,7 +59,7 @@ public sealed class CreateAliasTests(IdentityPostgresFixture fixture)
 
         using var response = await client.SendAsync(
             HttpMethod.Post,
-            $"/api/v1/people/{Guid.CreateVersion7()}/aliases",
+            $"/admin/api/v1/people/{Guid.CreateVersion7()}/aliases",
             new { simKey = $"raceroom-{AdminClient.Unique()}", simDriverId = "4242" });
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
@@ -73,11 +73,11 @@ public sealed class CreateAliasTests(IdentityPostgresFixture fixture)
         var id = await client.CreatePersonAsync($"Incomplete {AdminClient.Unique()}");
 
         (await client.SendAsync(
-            HttpMethod.Post, $"/api/v1/people/{id}/aliases", new { simKey = "", simDriverId = "4242" }))
+            HttpMethod.Post, $"/admin/api/v1/people/{id}/aliases", new { simKey = "", simDriverId = "4242" }))
             .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 
         (await client.SendAsync(
-            HttpMethod.Post, $"/api/v1/people/{id}/aliases", new { simKey = "raceroom", simDriverId = "" }))
+            HttpMethod.Post, $"/admin/api/v1/people/{id}/aliases", new { simKey = "raceroom", simDriverId = "" }))
             .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 }

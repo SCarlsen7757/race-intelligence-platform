@@ -13,7 +13,7 @@ public sealed class UpdatePersonTests(IdentityPostgresFixture fixture)
         var admin = fixture.Admin();
         var id = await admin.CreatePersonAsync("Before");
 
-        using var response = await admin.SendAsync(HttpMethod.Patch, $"/api/v1/people/{id}", new { displayName = " After " });
+        using var response = await admin.SendAsync(HttpMethod.Patch, $"/admin/api/v1/people/{id}", new { displayName = " After " });
 
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await admin.GetPersonAsync(id)).DisplayName.ShouldBe("After");
@@ -25,9 +25,9 @@ public sealed class UpdatePersonTests(IdentityPostgresFixture fixture)
         var admin = fixture.Admin();
         var id = await admin.CreatePersonAsync("Kept");
 
-        (await admin.SendAsync(HttpMethod.Patch, $"/api/v1/people/{id}", new { displayName = " " }))
+        (await admin.SendAsync(HttpMethod.Patch, $"/admin/api/v1/people/{id}", new { displayName = " " }))
             .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await admin.SendAsync(HttpMethod.Patch, $"/api/v1/people/{Guid.NewGuid()}", new { displayName = "Nobody" }))
+        (await admin.SendAsync(HttpMethod.Patch, $"/admin/api/v1/people/{Guid.NewGuid()}", new { displayName = "Nobody" }))
             .StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 }

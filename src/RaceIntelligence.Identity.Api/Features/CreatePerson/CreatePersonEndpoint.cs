@@ -24,7 +24,7 @@ internal static class CreatePersonEndpoint
         var person = people.Add(displayName, clock.GetUtcNow());
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
 
-        return Results.Created($"/api/v1/people/{person.Id}", PersonMapping.ToResponse(person));
+        return Results.Created($"{Portal.Path}/api/v1/people/{person.Id}", PersonMapping.ToResponse(person));
     }
 }
 

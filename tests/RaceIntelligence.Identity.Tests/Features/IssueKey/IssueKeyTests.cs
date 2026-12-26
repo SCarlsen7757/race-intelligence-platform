@@ -18,7 +18,7 @@ public sealed class IssueKeyTests(IdentityPostgresFixture fixture)
         issued.Secret.ShouldStartWith("rik_");
         issued.Secret.Length.ShouldBeGreaterThan(40);
 
-        using var listed = await admin.SendAsync(HttpMethod.Get, $"/api/v1/people/{id}");
+        using var listed = await admin.SendAsync(HttpMethod.Get, $"/admin/api/v1/people/{id}");
         var body = await listed.Content.ReadAsStringAsync();
         body.ShouldContain("Gaming PC");
         body.ShouldNotContain(issued.Secret);
@@ -31,9 +31,9 @@ public sealed class IssueKeyTests(IdentityPostgresFixture fixture)
         var admin = fixture.Admin();
         var id = await admin.CreatePersonAsync("Unlabelled");
 
-        (await admin.SendAsync(HttpMethod.Post, $"/api/v1/people/{id}/keys", new { label = " " }))
+        (await admin.SendAsync(HttpMethod.Post, $"/admin/api/v1/people/{id}/keys", new { label = " " }))
             .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await admin.SendAsync(HttpMethod.Post, $"/api/v1/people/{Guid.NewGuid()}/keys", new { label = "PC" }))
+        (await admin.SendAsync(HttpMethod.Post, $"/admin/api/v1/people/{Guid.NewGuid()}/keys", new { label = "PC" }))
             .StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 }

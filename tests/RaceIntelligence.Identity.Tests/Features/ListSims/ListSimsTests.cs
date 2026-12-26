@@ -9,7 +9,7 @@ public sealed class ListSimsTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task The_configured_simulators_are_offered()
     {
-        using var response = await fixture.Admin().SendAsync(HttpMethod.Get, "/api/v1/sims");
+        using var response = await fixture.Admin().SendAsync(HttpMethod.Get, "/admin/api/v1/sims");
 
         (await response.Content.ReadFromJsonAsync<List<Sim>>()).ShouldBe([new Sim("raceroom", "RaceRoom")]);
     }

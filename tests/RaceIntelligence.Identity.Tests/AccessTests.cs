@@ -12,7 +12,7 @@ namespace RaceIntelligence.Identity.Tests;
 [Collection(IdentityPostgresCollection.Name)]
 public sealed class AccessTests(IdentityPostgresFixture fixture)
 {
-    private static readonly string[] OpenToAnyone = ["/api/v1/account", "/api/v1/setup", "/api/v1/sign-in", "/api/v1/sign-out"];
+    private static readonly string[] OpenToAnyone = ["/admin/api/v1/account", "/admin/api/v1/setup", "/admin/api/v1/sign-in", "/admin/api/v1/sign-out"];
 
     private List<(string Path, string Method, bool NeedsLogin)> Endpoints() =>
     [
@@ -47,7 +47,7 @@ public sealed class AccessTests(IdentityPostgresFixture fixture)
         var endpoints = Endpoints();
         endpoints.Count.ShouldBeGreaterThan(10);
 
-        foreach (var (path, method, needsLogin) in endpoints.Where(endpoint => endpoint.Path.StartsWith("/api/", StringComparison.Ordinal)))
+        foreach (var (path, method, needsLogin) in endpoints.Where(endpoint => endpoint.Path.StartsWith("/admin/", StringComparison.Ordinal)))
         {
             needsLogin.ShouldBe(!OpenToAnyone.Contains(path), $"{method} {path}");
             if (needsLogin)
@@ -61,7 +61,7 @@ public sealed class AccessTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task Only_the_service_key_opens_the_service_endpoints()
     {
-        var endpoints = Endpoints().Where(endpoint => !endpoint.Path.StartsWith("/api/", StringComparison.Ordinal)).ToList();
+        var endpoints = Endpoints().Where(endpoint => !endpoint.Path.StartsWith("/admin/", StringComparison.Ordinal)).ToList();
         endpoints.ShouldNotBeEmpty();
 
         foreach (var (path, method, _) in endpoints)
@@ -94,7 +94,7 @@ public sealed class AccessTests(IdentityPostgresFixture fixture)
             client.DefaultRequestHeaders.Add(header, value);
 
             // Signing in, so that a refusal is about the origin and not about a missing login.
-            using var response = await client.PostAsJsonAsync("/api/v1/sign-in", new { userName = "nobody", password = "wrong" });
+            using var response = await client.PostAsJsonAsync("/admin/api/v1/sign-in", new { userName = "nobody", password = "wrong" });
 
             response.StatusCode.ShouldBe(refused ? HttpStatusCode.Forbidden : HttpStatusCode.Unauthorized, $"{header}: {value}");
         }

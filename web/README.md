@@ -18,7 +18,7 @@ sixty times a second.
 ```powershell
 npm install          # in web/
 cd apps/raceroom
-npm run dev          # http://localhost:3000
+npm run dev          # http://localhost:3000/raceroom/
 ```
 
 All commands, and in which folder they work, are in
@@ -28,6 +28,13 @@ Use `npm run typecheck` or `npm run build` to run TypeScript 7. Both use the `ty
 alias explicitly because both installed versions provide a `tsc` binary. The `typescript` package
 stays on version 6 for type-aware linting until `typescript-eslint` supports version 7. At that
 point, upgrade `typescript`, remove the alias and switch the typecheck script to `tsc --noEmit`.
+
+## Its place on the server
+
+A dashboard is always below the key of its game, `/raceroom/`, and the admin portal is below `/admin/`, so that they can
+share one address. It is set in `apps/raceroom/base.ts`. The router and the files follow it by themselves. An address
+that goes round the router, such as one for `fetch` or a new tab, is made with `here` in
+`packages/shared/src/config/here.ts`.
 
 ## Where the hub is
 
@@ -55,7 +62,7 @@ packages/shared/src/
   guide/       what every chart and word on the screens means
   sim/         SimBase and SimDefinition, what an app tells the shared code about its game
 apps/raceroom/app/
-  routes/      the URL surface: /, /rooms/$roomId (Race), /sessions/$sessionId (stored) and /guide/$page
+  routes/      the URL surface below /raceroom: /, /rooms/$roomId (Race), /sessions/$sessionId (stored) and /guide/$page
   sim.ts       RaceRoom's SimDefinition, and simBase.ts what the list of sessions needs of it
   race/ car/   its own charts for a live session
   laps/        the laps it records and reads, and their channels

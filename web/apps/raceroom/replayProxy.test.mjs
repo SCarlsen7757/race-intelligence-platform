@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { replayProxy } from './replayProxy.mjs';
 
 const ID = '0198b1f0-0000-7000-8000-000000000001';
-const proxy = replayProxy('http://replay:8080');
+const proxy = replayProxy('/raceroom/', 'http://replay:8080');
 const next = () => new Response('the page');
 
 /** As the server gets it, which is without the limits that a browser sets for a page. */
@@ -27,11 +27,11 @@ describe('replayProxy', () => {
   it('passes reads and changes on to the service', async () => {
     const fetch = service();
 
-    expect(await (await proxy(request('GET', `/replays/${ID}`), next)).json()).toEqual({
+    expect(await (await proxy(request('GET', `/raceroom/replays/${ID}`), next)).json()).toEqual({
       state: 'Paused',
     });
-    await proxy(request('PATCH', `/replays/${ID}`, own), next);
-    await proxy(request('POST', '/replays', own), next);
+    await proxy(request('PATCH', `/raceroom/replays/${ID}`, own), next);
+    await proxy(request('POST', '/raceroom/replays', own), next);
 
     expect(fetch.mock.calls.map(([url, { method, body }]) => [url.href, method, body])).toEqual([
       [`http://replay:8080/api/replays/${ID}`, 'GET', undefined],
@@ -49,23 +49,26 @@ describe('replayProxy', () => {
   ])('refuses %s', async (_, method, headers, status) => {
     const fetch = service();
 
-    expect((await proxy(request(method, '/replays', headers), next)).status).toBe(status);
+    expect((await proxy(request(method, '/raceroom/replays', headers), next)).status).toBe(status);
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it.each(['/', '/replays/../health', '/replays/x', '/replaysx', '/rooms/1'])(
-    'leaves %s to the pages',
-    async (path) => {
-      const fetch = service();
+  it.each([
+    '/',
+    '/raceroom/replays/../health',
+    '/raceroom/replays/x',
+    '/raceroom/replaysx',
+    '/rooms/1',
+  ])('leaves %s to the pages', async (path) => {
+    const fetch = service();
 
-      expect(await (await proxy(request('GET', path), next)).text()).toBe('the page');
-      expect(fetch).not.toHaveBeenCalled();
-    },
-  );
+    expect(await (await proxy(request('GET', path), next)).text()).toBe('the page');
+    expect(fetch).not.toHaveBeenCalled();
+  });
 
   it('says so when the service does not answer', async () => {
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('fetch failed')));
 
-    expect((await proxy(request('GET', `/replays/${ID}`), next)).status).toBe(502);
+    expect((await proxy(request('GET', `/raceroom/replays/${ID}`), next)).status).toBe(502);
   });
 });
