@@ -351,7 +351,7 @@ current. One interface spanning both would force one path into the other's failu
 | `Live:BaseUrl` | *(empty)* | Required, and ends with a slash. A real `http`/`https` address. Not `ws`, as the scheme is switched when the socket opens, and not a service-discovery name |
 | `Live:ApiKey` | *(empty)* | Required. The same key. Viewing the dashboard is open; publishing is not |
 | `Live:ClientId` | *(generated)* | Set once per machine so a restart isn't a new client |
-| `Live:ClientName` | *(machine name)* | Label shown in the dashboard's client list |
+| `Live:ClientName` | *(machine name)* | What the dashboard calls this collector until it knows the driver, such as `Tom Kristensen's PC` |
 | `Live:StandingsInterval` | `00:00:00.100` | 10 Hz timing tower. Must not be shorter than `PollInterval` |
 | `Live:SlowInterval` | `00:00:01` | Everything else about the car, such as tyres and damage. Must not be shorter than `PollInterval` |
 | `Live:ReconnectDelay` | `00:00:01` | First backoff after the socket drops. It doubles until a connection has held for 5 seconds, as the hub refuses a collector only after it has accepted the socket |

@@ -30,7 +30,7 @@ public sealed class LiveWireRoundTripTests
         var hello = new LiveHello(
             LiveSchemaVersion.Current,
             Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"),
-            ClientName: "Mark's rig",
+            ClientName: "Marco Sørensen's PC",
             ClientVersion: "0.1.0",
             GameKey: "raceroom",
             ReplayId: Guid.Parse("11111111-2222-3333-4444-555555555555"));
@@ -50,7 +50,7 @@ public sealed class LiveWireRoundTripTests
             SessionType: 3,
             SessionIteration: 2,
             StartedAtUtc: new DateTimeOffset(2026, 8, 16, 12, 0, 0, TimeSpan.Zero),
-            PlayerName: "Mark",
+            PlayerName: "Marco Sørensen",
             SimDriverId: "4242");
 
         RoundTrip(frame).ShouldBe(frame);

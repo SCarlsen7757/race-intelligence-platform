@@ -457,7 +457,7 @@ describe('collector keys', () => {
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     service.drivers = [driver({ uploadSims: ['a-game'] })];
     await open('a');
-    fill('Computer', 'Gaming PC');
+    fill('Computer', "Kevin Magnussen's PC");
     press('Create key');
     await screen.findByRole('group', { name: 'Settings file for a-game' });
     await expectAccessible();

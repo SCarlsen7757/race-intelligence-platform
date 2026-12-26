@@ -25,7 +25,7 @@ function room(overrides: Partial<LiveRoomSummary> = {}): LiveRoomSummary {
     publishers: [
       {
         clientId: 'client-1',
-        clientName: 'Gaming PC',
+        clientName: "Christina Nielsen's PC",
         driverName: 'Mark',
         simDriverId: '4242',
         connectedAtUtc: new Date().toISOString(),
@@ -81,13 +81,13 @@ describe('LiveSessions', () => {
     await renderList([room()]);
 
     expect(screen.getByText('Mark')).toBeDefined();
-    expect(screen.queryByText('Gaming PC')).toBeNull();
+    expect(screen.queryByText("Christina Nielsen's PC")).toBeNull();
   });
 
   it('falls back to the machine name when the driver is unknown', async () => {
     await renderList([room({ publishers: [{ ...room().publishers[0]!, driverName: null }] })]);
 
-    expect(screen.getByText('Gaming PC')).toBeDefined();
+    expect(screen.getByText("Christina Nielsen's PC")).toBeDefined();
   });
 
   it('links each session to its own URL, so it can be opened or shared', async () => {
