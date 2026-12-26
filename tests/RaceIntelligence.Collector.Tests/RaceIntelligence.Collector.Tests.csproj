@@ -22,10 +22,7 @@
     <ProjectReference Include="..\RaceIntelligence.Collector.TestSupport\RaceIntelligence.Collector.TestSupport.csproj" />
   </ItemGroup>
 
-  <!-- The configuration a collector ships with. The file rather than the project, because these are
-       tests of shared code. -->
   <ItemGroup>
-    <None Include="..\..\src\RaceIntelligence.Collector.RaceRoom\appsettings.json" Link="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="collector-settings.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

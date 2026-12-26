@@ -262,13 +262,14 @@ dotnet publish src/RaceIntelligence.Collector.RaceRoom -p:PublishProfile=ForDriv
 That folder is all that a driver needs, on a 64-bit Windows computer. Nothing has to be installed. It holds no key and no address, so the
 same one can be sent to everybody.
 
-Each driver then puts one more file in the folder, `appsettings.raceroom.json`, and starts
+Each driver then puts one more file in the folder, `appsettings.json`, and starts
 `RaceIntelligence.Collector.RaceRoom.exe`. The admin portal makes that file:
 
 1. Open the driver, or add them, and choose RaceRoom under **May upload**.
-2. Under **Collector keys**, write what the computer is called, such as `Kevin Magnussen's PC`, and press **Create key**.
+2. Under **Collector keys**, write a **Name on the dashboard**, such as `Kevin Magnussen`, and press **Create key**. Everybody
+   who can open the dashboard can see this name, so don't write anything private or personal in it.
 3. The **Server address** is the one that you have the portal open at. Change it if that computer uses another one, such as
-   the address on your own network. On localhost, also through an SSH tunnel, it is empty and you have to fill it in. Then press **Download appsettings.raceroom.json**.
+   the address on your own network. On localhost, also through an SSH tunnel, it is empty and you have to fill it in. Then press **Download appsettings.json for RaceRoom**.
 
 The file can only be made together with a new key, because the server does not keep the key itself. This is what is in it:
 
@@ -283,12 +284,15 @@ The file can only be made together with a new key, because the server does not k
       "BaseUrl": "https://rip.<domain>/",
       "ApiKey": "<the same key>",
       "ClientId": "<any UUID>",
-      "ClientName": "Kevin Magnussen's PC"
+      "ClientName": "Kevin Magnussen"
     }
   }
 }
 ```
 
+- **`ClientName` is public.** It is the name from step 2, which the dashboard shows until it knows the driver. Whoever writes
+  the file by hand must not put anything private or personal there either.
+- **A new version doesn't touch the file**, because the program comes without one. Put the new program over the old one.
 - **Each driver gets their own key**, for storing and for the live view alike. Revoking it stops
   that driver within a minute and leaves everyone else uploading.
 - **`https://`, not `http://`.** The key is sent on every request, and `http://` lets everybody on the way read it. At home

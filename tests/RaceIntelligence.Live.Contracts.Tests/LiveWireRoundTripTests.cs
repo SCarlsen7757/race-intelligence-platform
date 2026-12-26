@@ -30,7 +30,7 @@ public sealed class LiveWireRoundTripTests
         var hello = new LiveHello(
             LiveSchemaVersion.Current,
             Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"),
-            ClientName: "Marco Sørensen's PC",
+            ClientName: "Marco Sørensen",
             ClientVersion: "0.1.0",
             GameKey: "raceroom",
             ReplayId: Guid.Parse("11111111-2222-3333-4444-555555555555"));

@@ -43,8 +43,8 @@ public sealed class LiveOptions
     public Guid? ClientId { get; init; }
 
     /// <summary>
-    /// Human-readable label for this machine, shown in the dashboard's client list. Defaults to the
-    /// machine name.
+    /// What the dashboard calls this collector until it knows the driver. Everybody can see it, so without one it is
+    /// "Collector", and not the name of the computer, which can be somebody's own.
     /// </summary>
     public string? ClientName { get; init; }
 

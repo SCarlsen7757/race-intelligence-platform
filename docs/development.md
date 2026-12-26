@@ -69,7 +69,7 @@ open another major version's data.
 Once the ingest API and PostgreSQL live on the home server, this is the normal day-to-day mode on
 the gaming PC. No Docker needed here.
 
-Put `appsettings.raceroom.json` in `src/RaceIntelligence.Collector.RaceRoom`, with what is in
+Put `appsettings.json` in `src/RaceIntelligence.Collector.RaceRoom`, with what is in
 [deployment.md](deployment.md#gaming-pc-the-collector). Git ignores it, and it is not published with the program. Then:
 
 ```powershell
@@ -107,17 +107,15 @@ dotnet run --project src/RaceIntelligence.Identity.Api
 
 Any other PostgreSQL works too — adjust host, port and password to match it.
 
-Then run the collector as in Option B with the key `dev-local-only-collector-key`, which the identity
-service creates in Development. The base URL does not line up by itself. Under Aspire the collector resolves the API through
-service discovery (`https+http://ingest-api/`, injected by AppHost), so no port is baked into
-`appsettings.Development.json`. Running without Aspire there is nothing to resolve, so point the
-collector at the API's `https` launch profile URL yourself — see
-`src/RaceIntelligence.Ingest.RaceRoom/Properties/launchSettings.json` for the port. The hub needs an address too, but
-doesn't have to run:
+Then run the collector as in Option B, with these instead of the file. The identity service creates the key in
+Development. The port is in `src/RaceIntelligence.Ingest.RaceRoom/Properties/launchSettings.json`. The hub needs an address
+too, but doesn't have to run:
 
 ```powershell
 $env:Collector__Ingest__BaseUrl = "https://localhost:<https-port-from-launchSettings>/"
 $env:Collector__Live__BaseUrl   = "https://localhost:<the same for RaceIntelligence.Web>/"
+$env:Collector__Ingest__ApiKey  = "dev-local-only-collector-key"
+$env:Collector__Live__ApiKey    = "dev-local-only-collector-key"
 ```
 
 ---
@@ -351,7 +349,7 @@ current. One interface spanning both would force one path into the other's failu
 | `Live:BaseUrl` | *(empty)* | Required, and ends with a slash. A real `http`/`https` address. Not `ws`, as the scheme is switched when the socket opens, and not a service-discovery name |
 | `Live:ApiKey` | *(empty)* | Required. The same key. Viewing the dashboard is open; publishing is not |
 | `Live:ClientId` | *(generated)* | Set once per machine so a restart isn't a new client |
-| `Live:ClientName` | *(machine name)* | What the dashboard calls this collector until it knows the driver, such as `Tom Kristensen's PC` |
+| `Live:ClientName` | `Collector` | What the dashboard calls this collector until it knows the driver, such as `Tom Kristensen`. Everybody can see it, so nothing private or personal |
 | `Live:StandingsInterval` | `00:00:00.100` | 10 Hz timing tower. Must not be shorter than `PollInterval` |
 | `Live:SlowInterval` | `00:00:01` | Everything else about the car, such as tyres and damage. Must not be shorter than `PollInterval` |
 | `Live:ReconnectDelay` | `00:00:01` | First backoff after the socket drops. It doubles until a connection has held for 5 seconds, as the hub refuses a collector only after it has accepted the socket |
@@ -359,16 +357,12 @@ current. One interface spanning both would force one path into the other's failu
 
 Where a setting comes from, and each of these goes before the ones above it:
 
-1. `appsettings.json`, which belongs to the program and holds no address and no key.
-2. `appsettings.raceroom.json`, which belongs to the driver.
-3. Environment variables, such as `Collector__Live__ApiKey`.
-4. The command line, such as `--Collector:Live:StandingsInterval 00:00:00.2`.
+1. `appsettings.json`, which belongs to the driver. The program comes without one.
+2. Environment variables, such as `Collector__Live__ApiKey`.
+3. The command line, such as `--Collector:Live:StandingsInterval 00:00:00.2`.
 
-In Development, `appsettings.Development.json` and the user secrets come after the first.
-
-Both files, and the logs, are beside the program, wherever it is started from. **Don't put a real key in
-`appsettings.json`.** The simulator tool never reads `appsettings.raceroom.json`, so that made-up races can't end up on a
-real server.
+The file and the logs are beside the program, wherever it is started from. The simulator tool has a file of its own, without
+an address, so that made-up races don't end up on a real server by accident.
 
 ### Collector keys
 

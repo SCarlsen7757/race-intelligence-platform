@@ -1,18 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk.Worker">
 
-  <PropertyGroup>
-    <UserSecretsId>dotnet-RaceIntelligence.Collector-75b1646c-6f95-416a-8b71-ab37234ee54a</UserSecretsId>
-  </PropertyGroup>
-
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Hosting" />
   </ItemGroup>
 
-  <!-- The keys of whoever builds the program must not be sent to others together with it. They can be in any file
-       that Git ignores, so only the one without a key is published. -->
+  <!-- The settings here are those of whoever builds the program, with a key in them. They must not be sent to others,
+       and a new version must not replace the ones that a driver has. -->
   <ItemGroup>
     <Content Update="**/*.json" CopyToPublishDirectory="Never" />
-    <Content Update="appsettings.json" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- The program a RaceRoom driver runs. The set of plugins is fixed here and chosen by

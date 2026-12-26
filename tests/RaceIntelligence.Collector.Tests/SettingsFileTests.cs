@@ -12,10 +12,8 @@ namespace RaceIntelligence.Collector.Tests;
 
 public sealed class SettingsFileTests : IDisposable
 {
-    private const string Name = "appsettings.a-game.json";
-    private const string Address = "Collector:Live:BaseUrl";
+    private const string Name = SettingsFile.Name;
 
-    private readonly string _environment = $"TEST_{Guid.NewGuid():N}_";
     private readonly string _folder = Directory.CreateTempSubdirectory().FullName;
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
@@ -27,39 +25,21 @@ public sealed class SettingsFileTests : IDisposable
         return path;
     }
 
-    private static string Json(string address) => $$"""{ "Collector": { "Live": { "BaseUrl": "{{address}}" } } }""";
-
-    /// <summary>What a collector reads, apart from the environment: only what this test has put there.</summary>
-    private HostApplicationBuilder Start(params string[] args)
+    /// <summary>What a collector reads, without what is on this computer.</summary>
+    private HostApplicationBuilder Start()
     {
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
-        builder.Configuration
-            .SetBasePath(_folder)
-            .AddJsonFile("appsettings.json", optional: true)
-            .AddEnvironmentVariables(_environment)
-            .AddCommandLine(args);
-        SettingsFile.Add(builder.Configuration, Name);
+        builder.Configuration.SetBasePath(_folder).AddJsonFile(Name, optional: true);
         return builder;
     }
 
     [Fact]
-    public void It_is_stronger_than_the_programs_own_settings_and_weaker_than_the_command_line()
+    public void A_host_reads_it_by_itself()
     {
-        Write("appsettings.json", Json("the program"));
-        Start().Configuration[Address].ShouldBe("the program");
+        Write(Name, """{ "Something": "from the file" }""");
 
-        Write(Name, Json("the file"));
-        Start().Configuration[Address].ShouldBe("the file");
-        Start($"--{Address}", "the command line").Configuration[Address].ShouldBe("the command line");
-    }
-
-    [Fact]
-    public void It_is_weaker_than_an_environment_variable()
-    {
-        Write(Name, Json("the file"));
-        Environment.SetEnvironmentVariable($"{_environment}{Address.Replace(":", "__", StringComparison.Ordinal)}", "the environment");
-
-        Start().Configuration[Address].ShouldBe("the environment");
+        Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { ContentRootPath = _folder })
+            .Configuration["Something"].ShouldBe("from the file");
     }
 
     [Fact]
@@ -67,7 +47,7 @@ public sealed class SettingsFileTests : IDisposable
     {
         var path = Write(Name, "{\n  \"Collector\": {\n    \"Live\": oops\n  }\n}");
 
-        var explanation = SettingsFile.Explain(Should.Throw<InvalidDataException>(() => Start()), path);
+        var explanation = SettingsFile.Explain(Should.Throw<InvalidDataException>(Start), path);
 
         explanation.ShouldNotBeNull();
         explanation.ShouldContain(path);
@@ -81,7 +61,7 @@ public sealed class SettingsFileTests : IDisposable
     {
         var path = Write(Name, text);
 
-        var explanation = SettingsFile.Explain(Should.Throw<InvalidDataException>(() => Start()), path);
+        var explanation = SettingsFile.Explain(Should.Throw<InvalidDataException>(Start), path);
 
         explanation.ShouldNotBeNull();
         explanation.ShouldContain(path);
@@ -133,7 +113,7 @@ public sealed class SettingsFileTests : IDisposable
         ingest.ApiKey.ShouldBe("rik_shown-once");
         live.ApiKey.ShouldBe(ingest.ApiKey);
         live.ClientId.ShouldBe(Guid.Parse("0b6f3c1e-52a7-4f0e-9d53-6d1d8a3f7c42"));
-        live.ClientName.ShouldBe("Kevin Magnussen's PC");
+        live.ClientName.ShouldBe("Kevin Magnussen");
     }
 
     [Fact]

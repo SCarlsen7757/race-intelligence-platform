@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -6,6 +7,8 @@ using RaceIntelligence.Collector.Abstractions;
 using RaceIntelligence.Collector.Abstractions.Telemetry;
 using RaceIntelligence.Collector.Plugins;
 using RaceIntelligence.Core.Telemetry;
+using Serilog;
+using Serilog.Core;
 
 namespace RaceIntelligence.Collector;
 
@@ -13,9 +16,9 @@ namespace RaceIntelligence.Collector;
 public static class CollectorHost
 {
     /// <param name="args">Command-line arguments. See <see cref="CollectorCommandLine"/>.</param>
-    /// <param name="settingsFile">
-    /// The name of the file from the admin portal, which is read from beside the program. Null for a program that must
-    /// not find a server that way.
+    /// <param name="logFile">
+    /// Where the log is kept, besides the console. The date is added to its name. Null for a program that somebody
+    /// watches.
     /// </param>
     /// <param name="plugins">Every plugin this collector can run.</param>
     /// <param name="createSource">
@@ -26,7 +29,7 @@ public static class CollectorHost
     /// <returns>The exit code of the program: 1 when it could not start with its settings.</returns>
     public static async Task<int> RunAsync<TSample>(
         string[] args,
-        string? settingsFile,
+        string? logFile,
         IReadOnlyList<PluginCandidate> plugins,
         Func<CollectorOptions, TimeSpan, ILoggerFactory, ITelemetrySource<TSample>> createSource)
         where TSample : class, ITelemetrySample
@@ -38,11 +41,11 @@ public static class CollectorHost
         IReadOnlyList<ITelemetryPlugin> used;
         try
         {
-            (host, used) = Build(args, settingsFile, plugins, createSource);
+            (host, used) = Build(args, logFile, plugins, createSource);
             // The host does it too, but logs a stack trace that hides what is wrong.
             await host.Services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync();
         }
-        catch (Exception problem) when (SettingsFile.Explain(problem, settingsFile is null ? null : Path.GetFullPath(settingsFile)) is { } explanation)
+        catch (Exception problem) when (SettingsFile.Explain(problem, Path.GetFullPath(SettingsFile.Name)) is { } explanation)
         {
             Console.Error.WriteLine(explanation);
             // Started with a double click, the window would be gone before anybody has read it.
@@ -65,15 +68,16 @@ public static class CollectorHost
 
     private static (IHost Host, IReadOnlyList<ITelemetryPlugin> Plugins) Build<TSample>(
         string[] args,
-        string? settingsFile,
+        string? logFile,
         IReadOnlyList<PluginCandidate> plugins,
         Func<CollectorOptions, TimeSpan, ILoggerFactory, ITelemetrySource<TSample>> createSource)
         where TSample : class, ITelemetrySample
     {
         var builder = Host.CreateApplicationBuilder(CollectorCommandLine.Expand(args));
-        if (settingsFile is not null)
+        if (logFile is not null)
         {
-            SettingsFile.Add(builder.Configuration, settingsFile);
+            // The service defaults log to every sink that is registered.
+            builder.Services.AddSingleton<ILogEventSink>(_ => LogTo(logFile));
         }
 
         builder.AddServiceDefaults();
@@ -102,4 +106,18 @@ public static class CollectorHost
 
         return (builder.Build(), used);
     }
+
+    /// <summary>A driver starts the collector before a race and doesn't watch it, and the window is gone afterwards.</summary>
+    private static Logger LogTo(string path) => new LoggerConfiguration()
+        // What is logged at all is decided before it comes here.
+        .MinimumLevel.Verbose()
+        .WriteTo.File(
+            path,
+            formatProvider: CultureInfo.InvariantCulture,
+            outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext} {Message:lj}{NewLine}{Exception}",
+            rollingInterval: RollingInterval.Day,
+            retainedFileCountLimit: 14,
+            // A second collector, started by accident, can log too.
+            shared: true)
+        .CreateLogger();
 }

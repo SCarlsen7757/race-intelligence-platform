@@ -37,7 +37,7 @@ graphify-out/
 .env.*
 **/appsettings.Local.json
 **/appsettings.*.Local.json
-**/appsettings.raceroom.json
+src/RaceIntelligence.Collector.*/appsettings.json
 **/secrets.json
 
 # Nothing in the test tree is needed to build a runtime image.

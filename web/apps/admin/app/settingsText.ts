@@ -11,7 +11,7 @@ export function serverOf(address: string): string | null {
 }
 
 /**
- * `appsettings.<simulator>.json`, which the collector reads from beside itself. The tests of both sides read
+ * `appsettings.json`, which the collector of that simulator reads from beside itself. The tests of both sides read
  * `tests/RaceIntelligence.Collector.Tests/collector-settings.json`, so that they stay the same.
  */
 export function settingsText({

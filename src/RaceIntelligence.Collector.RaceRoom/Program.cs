@@ -11,8 +11,7 @@ using RaceIntelligence.RaceRoom.Telemetry;
 #pragma warning disable CA1416
 return await CollectorHost.RunAsync<RaceRoomReading>(
     args,
-    // The admin portal gives the file this name.
-    $"appsettings.{RaceRoomGame.Identity.Key}.json",
+    logFile: "logs/collector-.log",
     [
         new PluginCandidate(IngestOptions.PluginId, PluginUse.UnlessTurnedOff, () => new IngestPlugin<RaceRoomReading>()),
         new PluginCandidate(LiveOptions.PluginId, PluginUse.Always, () => new LivePlugin<RaceRoomReading>
