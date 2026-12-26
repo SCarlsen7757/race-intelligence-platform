@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { MaybeButton } from '../ui/MaybeButton';
 import { LayoutDialog } from './LayoutDialog';
 import type { KnownChart } from './readLayout';
 import type { Layout } from './useLayout';
@@ -13,6 +14,7 @@ export function EditButtons({
   charts: readonly KnownChart[];
 }) {
   const { editing, edit, cancel, canUndo, store, show } = layout;
+  const edits = useRef<HTMLButtonElement>(null);
   const [isSharing, setIsSharing] = useState(false);
 
   return (
@@ -25,10 +27,9 @@ export function EditButtons({
           {isSharing && (
             <LayoutDialog layout={layout} charts={charts} onClose={() => setIsSharing(false)} />
           )}
-          <button
-            type="button"
+          <MaybeButton
             className="button"
-            disabled={!canUndo}
+            isPossible={canUndo}
             onClick={() => {
               const id = store.undo();
               if (id !== null) {
@@ -37,13 +38,21 @@ export function EditButtons({
             }}
           >
             Undo
-          </button>
-          <button type="button" className="button" onClick={cancel}>
+          </MaybeButton>
+          <button
+            type="button"
+            className="button"
+            onClick={() => {
+              cancel();
+              // This one is gone then.
+              edits.current!.focus();
+            }}
+          >
             Cancel
           </button>
         </>
       )}
-      <button type="button" className="button" onClick={() => edit(!editing)}>
+      <button ref={edits} type="button" className="button" onClick={() => edit(!editing)}>
         {editing ? 'Done' : 'Edit'}
       </button>
     </>

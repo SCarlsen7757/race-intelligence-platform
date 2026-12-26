@@ -132,7 +132,10 @@ export function step(root: Pane, pane: ChartPane, side: Side, neighbour: ChartPa
     return moveBeside(root, pane, around.parts[at === 0 ? 1 : at - 1]!.pane, side);
   }
 
-  return moveBeside(root, pane, neighbour ?? root, side);
+  // It is at the edge of everything already.
+  return neighbour === null && around === root
+    ? root
+    : moveBeside(root, pane, neighbour ?? root, side);
 }
 
 function splitAround(root: Pane, pane: Pane): SplitPane | null {

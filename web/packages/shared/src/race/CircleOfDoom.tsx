@@ -1,3 +1,4 @@
+import { isShortcut } from '../ui/buttons';
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import type { ChartProps } from '../layout/catalogue';
 import type { ChartPart } from '../layout/parts';
@@ -238,7 +239,7 @@ export function CircleDrawing({
     }
 
     const by = NEXT[event.key];
-    if (by === undefined || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) {
+    if (by === undefined || isShortcut(event) || event.shiftKey) {
       return;
     }
 

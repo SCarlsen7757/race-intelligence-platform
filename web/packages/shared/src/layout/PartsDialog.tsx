@@ -1,3 +1,4 @@
+import { MaybeButton } from '../ui/MaybeButton';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { ShownChart } from './catalogue';
 import { chosenParts, withHidden, type ChartPart } from './parts';
@@ -108,20 +109,16 @@ export function PartsDialog({
         ))}
       </ul>
       <div className="parts__bar">
-        <button
-          type="button"
+        <MaybeButton
           className="button"
-          // Not disabled, which would take the keyboard away when it is used.
-          aria-disabled={show === undefined}
+          isPossible={show !== undefined}
           onClick={() => {
-            if (show !== undefined) {
-              onShow(undefined);
-              setSaid('As it was made');
-            }
+            onShow(undefined);
+            setSaid('As it was made');
           }}
         >
           Back to the original
-        </button>
+        </MaybeButton>
         <span className="visually-hidden" role="status">
           {said}
         </span>
@@ -170,20 +167,19 @@ function PartRow({
         ([-1, 1] as const).map((by) => {
           const label = `Move ${by < 0 ? 'up' : 'down'}`;
           return (
-            <button
+            <MaybeButton
               key={by}
-              type="button"
+
               data-move={`${id} ${by}`}
               aria-label={`${label}: ${name}`}
               title={label}
-              // Not disabled, which would take the keyboard away at the top and the bottom.
-              aria-disabled={at + by < 0 || at + by >= of}
+              isPossible={at + by >= 0 && at + by < of}
               onClick={() => onMove(by)}
             >
               <svg viewBox="0 0 16 16" aria-hidden="true">
                 <path d={by < 0 ? 'M3 10.5l5-5 5 5' : 'M3 5.5l5 5 5-5'} />
               </svg>
-            </button>
+            </MaybeButton>
           );
         })}
     </li>

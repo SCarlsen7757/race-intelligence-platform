@@ -1,11 +1,12 @@
 import { memo, useCallback, type CSSProperties } from 'react';
 import { formatLapTime, formatSigned } from '../format/format';
 import type { LoadedLaps } from './LapLoader';
-import { fastestLap, type LapEntry, type Part } from './comparison';
+import { useSim } from '../sim/sim';
+import { fastestLap, findLosses, type LapEntry, type Part } from './comparison';
 import { drawStrip } from './drawTrace';
 import { timeLost } from './lapTrace';
 import type { LapTrace } from './simLaps';
-import type { Track } from './track';
+import { formatStretch, type Track } from './track';
 import { colours, useCanvas } from './useCanvas';
 
 interface LapTableProps {
@@ -30,7 +31,7 @@ export function LapTable({
 
   return (
     <div className="lap-list">
-      <Rows {...table} />
+      <Rows track={track} {...table} />
       {place !== undefined && table.referenceTrace !== null && (
         <div
           className="lap-list__part"
@@ -43,7 +44,9 @@ export function LapTable({
   );
 }
 
-const Rows = memo(function Rows(props: LapTableProps) {
+type RowsProps = LapTableProps & { track: Track };
+
+const Rows = memo(function Rows(props: RowsProps) {
   const { laps, selected, reference, referenceName, onSelect } = props;
   const fastest = fastestLap(laps);
 
@@ -114,7 +117,7 @@ function toFastest(lap: LapEntry, fastest: LapEntry | null): string {
     : formatSigned((lap.timeMs - fastest.timeMs!) / 1000, 3);
 }
 
-function Against({ lap, loaded, refused, referenceTrace }: { lap: LapEntry } & LapTableProps) {
+function Against({ lap, track, loaded, refused, referenceTrace }: { lap: LapEntry } & RowsProps) {
   const trace = loaded.get(lap.number);
   if (!lap.recorded) {
     return 'No telemetry';
@@ -126,11 +129,21 @@ function Against({ lap, loaded, refused, referenceTrace }: { lap: LapEntry } & L
 
   return (
     trace !== undefined &&
-    referenceTrace !== null && <Strip lap={trace} reference={referenceTrace} />
+    referenceTrace !== null && <Strip track={track} lap={trace} reference={referenceTrace} />
   );
 }
 
-const Strip = memo(function Strip({ lap, reference }: { lap: LapTrace; reference: LapTrace }) {
+const Strip = memo(function Strip({
+  track,
+  lap,
+  reference,
+}: {
+  track: Track;
+  lap: LapTrace;
+  reference: LapTrace;
+}) {
+  const { laps } = useSim();
+  const [most] = findLosses(laps, track, timeLost(lap, reference), reference);
   const canvas = useCanvas(
     useCallback(
       (g, width, height) =>
@@ -139,5 +152,14 @@ const Strip = memo(function Strip({ lap, reference }: { lap: LapTrace; reference
     ),
   );
 
-  return <canvas ref={canvas} aria-hidden="true" />;
+  return (
+    <>
+      <canvas ref={canvas} aria-hidden="true" />
+      <span className="visually-hidden">
+        {most === undefined
+          ? 'No large loss'
+          : `Most lost at ${formatStretch(track, [most.from, most.to])}, ${formatSigned(most.seconds, 3)}`}
+      </span>
+    </>
+  );
 });

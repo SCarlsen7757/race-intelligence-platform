@@ -45,7 +45,7 @@
   font-weight: var(--strong);
 }
 
-.tabs :is(a, button):hover:not(:disabled) {
+.tabs :is(a, button):hover:not([aria-disabled='true']) {
   background: var(--surface);
   color: var(--ink);
 }
@@ -55,7 +55,7 @@
   outline-offset: -2px;
 }
 
-.tabs button:disabled {
+.tabs button[aria-disabled='true'] {
   opacity: 0.6;
   cursor: default;
 }
@@ -188,6 +188,10 @@
   zoom: var(--zoom);
 }
 
+:is(.pane, .pane__chart):focus-visible {
+  outline-offset: -2px;
+}
+
 /*
  * Text gets smaller with the pane, down to a size that can still be read. A chart says at which width, and if
  * it matters which height, it is as large as everywhere else.
@@ -278,13 +282,31 @@
   white-space: nowrap;
   cursor: grab;
   user-select: none;
+  /* A finger moves the chart, and not the page. */
+  touch-action: none;
+}
+
+.pane__grip[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+/* All of a chart that another one can go to. */
+.pane__target {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+}
+
+.pane__target:focus-visible {
+  outline-offset: -2px;
 }
 
 :is(.pane__grip, .pane__bar button):focus-visible {
   outline-offset: -2px;
 }
 
-/* Where the chart goes that is being dragged. */
+/* Where the chart goes that is on its way. */
 .pane[data-drop]::after {
   content: '';
   position: absolute;

@@ -1,5 +1,7 @@
+import { MaybeButton } from '../ui/MaybeButton';
+import { TryAgain } from '../ui/TryAgain';
 import { Link } from '@tanstack/react-router';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { formatLapTime } from '../format/format';
 import { fetchSessions, type FetchSessionsOptions } from '../history/client';
 import type { StoredSession } from '../history/contracts';
@@ -77,27 +79,46 @@ export function StoredSessions() {
     return () => controller.abort();
   }, []);
 
+  const section = useRef<HTMLElement>(null);
+  /** The links that were there when older ones were asked for. */
+  const linksBefore = useRef<ReadonlySet<Element>>(null);
+  const links = () => [...section.current!.querySelectorAll('a')];
+  useEffect(() => {
+    if (state === 'loading' || linksBefore.current === null) {
+      return;
+    }
+
+    // Those were the last, and the button is gone.
+    if (document.activeElement === document.body) {
+      const before = linksBefore.current;
+      const next =
+        links().find((link) => !before.has(link) && link.closest('details:not([open])') === null) ??
+        section.current!.querySelector('summary') ??
+        links().at(-1);
+      next?.focus({ preventScroll: true });
+    }
+    linksBefore.current = null;
+  }, [state]);
+
   const loadMore = () => {
+    linksBefore.current = new Set(links());
     setState('loading');
     void show(readPage(loaded));
   };
 
   return (
-    <section aria-labelledby="stored-sessions">
+    <section ref={section} aria-labelledby="stored-sessions">
       <h2 id="stored-sessions">Stored</h2>
       {loaded !== null && <StoredTables sessions={loaded.sessions} />}
       {state === 'loading' && <p>Loading sessions…</p>}
       <p role="status">{state === 'failed' && 'The stored sessions could not be loaded.'}</p>
-      {state === 'failed' && (
-        <button type="button" className="button" onClick={loadMore}>
-          Try again
-        </button>
-      )}
-      {state === 'ready' && loaded !== null && loaded.next !== null && (
-        <button type="button" className="button" onClick={loadMore}>
-          Show older sessions
-        </button>
-      )}
+      {loaded === null
+        ? state === 'failed' && <TryAgain retry={loadMore} />
+        : loaded.next !== null && (
+            <MaybeButton className="button" isPossible={state !== 'loading'} onClick={loadMore}>
+              {state === 'failed' ? 'Try again' : 'Show older sessions'}
+            </MaybeButton>
+          )}
     </section>
   );
 }

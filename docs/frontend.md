@@ -203,6 +203,26 @@ A whole row may be clickable for the mouse, but then there is a button in it tha
 - **Checked by:** Review
 
 ### The keyboard always has a place to go on from
-On another page that is its heading, and the next Tab leads past the rest of the header and the tabs.
-- **Example:** `useFocusOnArrival` in `web/packages/shared/src/ui/Page.tsx`
-- **Checked by:** `web/apps/raceroom/app/arrival.test.tsx`
+On another page that is its heading, and the next Tab leads past the rest of the header and the tabs. A button that
+cannot be used just now is a `MaybeButton` and never `disabled`, because that throws the focus away. When a button is
+gone once it is pressed, the focus goes to what it was in (`passFocusOn`), or to the button that comes in its place. A
+chart with a scroll bar and nothing to press in it can be reached with Tab, so that the arrow keys scroll it.
+- **Example:** `useFocusOnArrival` in `web/packages/shared/src/ui/Page.tsx`, and `TabRow` in
+  `web/packages/shared/src/layout/TabRow.tsx`
+- **Not for:** a choice in a list or a box that this session never has. There `disabled` is right
+- **Checked by:** `arrival.test.tsx` and `race/layout.test.tsx` in `web/apps/raceroom/app`, and `StoredSessions.test.tsx`.
+  What scrolls is only known in a browser, so look there
+
+### What is dragged can also be pressed, and moved with the keyboard
+Dragging is made of pointer events, which are the same for a mouse, a finger and a pen. Whoever cannot drag presses the
+thing and then its place. The arrow keys do it too, and what happened is read out with `useSaid`. A key together with
+Alt, Ctrl or Meta belongs to the browser (`isShortcut`), but for Ctrl where a longer step is needed.
+- **Example:** `Bar` in `web/packages/shared/src/layout/Panes.tsx`
+- **Checked by:** `web/apps/raceroom/app/race/layout.test.tsx`
+
+### A drawing also says it in words
+A canvas is `aria-hidden`. Beside it is a hidden sentence with what somebody would read from it at a glance: where each
+line begins and ends, or where most time was lost. It is not read out by itself when it changes. When the numbers are
+also in a table or beside the drawing, that is enough.
+- **Example:** `lapLinesInWords` in `web/packages/shared/src/race/lapLinesInWords.ts`
+- **Checked by:** Review

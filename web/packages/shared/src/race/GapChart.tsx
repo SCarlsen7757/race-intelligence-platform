@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { canvasFont, colours, useCanvas } from '../compare/useCanvas';
 import { ticks } from '../compare/scale';
 import type { PlaceLog } from './CarTracker';
-import { gapHistory, type GapPoint } from './gaps';
+import { gapHistory, gapInWords, type GapPoint } from './gaps';
 import { useRaceSession } from './session';
 
 /** This many cars on each side of the driver. */
@@ -78,6 +78,14 @@ export function GapChart() {
     <div className="gaps">
       <h2>Gaps</h2>
       <canvas ref={canvas} aria-hidden="true" />
+      <p className="visually-hidden">
+        {lines
+          .flatMap((line) => {
+            const seconds = last(line)?.seconds;
+            return seconds === undefined ? [] : [`${line.name}: ${gapInWords(seconds)}`];
+          })
+          .join(', ')}
+      </p>
     </div>
   );
 }

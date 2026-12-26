@@ -1,3 +1,4 @@
+import { TryAgain } from '../ui/TryAgain';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { Loss } from '../lap/losses';
 import { useSim } from '../sim/sim';
@@ -197,9 +198,7 @@ export function CompareView({ data, compared, search, onSearch }: CompareViewPro
         {loading && <p>Loading laps…</p>}
         <p role="status">{problem}</p>
         {(own.failed || source.failed || compared.otherFailed) && (
-          <button type="button" className="button" onClick={compared.retry}>
-            Try again
-          </button>
+          <TryAgain retry={compared.retry} />
         )}
       </div>
 
@@ -229,11 +228,7 @@ export function CompareView({ data, compared, search, onSearch }: CompareViewPro
             />
             <div className="compare__state">
               <p role="status">{shown.problem}</p>
-              {shown.failed && (
-                <button type="button" className="button" onClick={shown.retry}>
-                  Try again
-                </button>
-              )}
+              {shown.failed && <TryAgain retry={shown.retry} />}
             </div>
           </div>
           <div className="compare__details">

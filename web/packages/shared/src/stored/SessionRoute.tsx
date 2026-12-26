@@ -5,7 +5,8 @@ import { loadDriver, recorderOf, type StoredSessionData } from '../compare/store
 import { fetchSession } from '../history/client';
 import { driversOf } from '../history/drivers';
 import { parseTabSearch } from '../layout/useLayout';
-import { Page } from '../ui/Page';
+import { Page, takeFocusNext } from '../ui/Page';
+import { TryAgain } from '../ui/TryAgain';
 import { defaultDriver } from './lastDriver';
 import { SessionView, type SessionChange, type SessionSearch } from './SessionView';
 
@@ -61,9 +62,12 @@ function SessionProblem() {
   return (
     <Page title="The session could not be shown">
       <div className="compare__state">
-        <button type="button" className="button" onClick={() => void router.invalidate()}>
-          Try again
-        </button>
+        <TryAgain
+          retry={() => {
+            takeFocusNext();
+            void router.invalidate();
+          }}
+        />
       </div>
     </Page>
   );

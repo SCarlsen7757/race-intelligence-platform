@@ -404,9 +404,12 @@ const LAYOUT: GuidePage = {
         {
           name: 'Move a chart',
           about:
-            'Drag it by its name. Near the edge of another chart it goes beside that one, and in the middle the two change places.',
+            'Drag it by its name, or press the name and then the place. Near the edge of another chart it goes beside that one, and in the middle the two change places. The arrow keys move it too, with Shift one step at a time.',
         },
-        { name: 'Change the size', about: 'Drag the line between two charts.' },
+        {
+          name: 'Change the size',
+          about: 'Drag the line between two charts, or go to it and use the arrow keys.',
+        },
         {
           name: 'Add, change or remove',
           about: 'With the buttons to the right of its name.',

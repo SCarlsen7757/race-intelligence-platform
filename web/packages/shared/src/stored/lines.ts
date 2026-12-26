@@ -1,3 +1,4 @@
+import { gapInWords } from '../race/gaps';
 import { ticks } from '../compare/scale';
 import type { LapRecord } from '../live/contracts';
 import type { LapLines } from '../race/drawLapLines';
@@ -58,6 +59,7 @@ export function gapLines(
     range: [-room, room],
     levels: ticks(-room, room, room / 3),
     label: (value) => `${Math.abs(value)}${value === 0 ? '' : ' s'}`,
+    words: gapInWords,
     crowd: true,
   };
 }

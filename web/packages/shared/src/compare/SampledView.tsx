@@ -1,3 +1,4 @@
+import { TryAgain } from '../ui/TryAgain';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { StoredLapSamples } from '../history/contracts';
 import { useSim } from '../sim/sim';
@@ -186,9 +187,7 @@ export function SampledView({
         {isLoading && <p>Loading laps…</p>}
         <p role="status">{problem}</p>
         {(own.failed || others.failed || cornersFailed || compared.otherFailed) && (
-          <button type="button" className="button" onClick={retry}>
-            Try again
-          </button>
+          <TryAgain retry={retry} />
         )}
       </div>
       {value !== null && (

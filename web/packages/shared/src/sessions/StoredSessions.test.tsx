@@ -4,7 +4,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { StoredRecording, StoredSession } from '../history/contracts';
 import { SimContext } from '../sim/sim';
@@ -215,6 +215,34 @@ describe('StoredSessions', () => {
     expect(await screen.findByText('Second')).toBeDefined();
     expect(screen.getByText('First')).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Show older sessions' })).toBeNull();
+  });
+
+  it('goes on with the keyboard at the first of the older ones', async () => {
+    const next = { nextBefore: '2026-08-24T12:00:00Z', nextBeforeId: 'a' };
+    const older = '/api/v1/sessions?before=2026-08-24T12%3A00%3A00Z&beforeId=a';
+    const first = [
+      session({ recordingId: 'a', driverName: 'First' }),
+      session({ recordingId: 'e', driverName: 'Empty', lapCount: 0 }),
+    ];
+    const showOlder = async (sessions: StoredSession[]) => {
+      await renderRoutes({
+        '/api/v1/sessions': { body: { sessions: first, ...next } },
+        [older]: { body: { sessions } },
+      });
+      const button = await screen.findByRole('button', { name: 'Show older sessions' });
+      button.focus();
+      await act(async () => fireEvent.click(button));
+      expect(button.isConnected).toBe(false);
+      return document.activeElement!;
+    };
+
+    // Before the empty one, which is in a list of its own below them.
+    const focused = await showOlder([session({ recordingId: 'b', driverName: 'Second' })]);
+    expect(focused.closest('tr')!.textContent).toContain('Second');
+    cleanup();
+    // A link in a list that is closed cannot have it.
+    const other = await showOlder([session({ recordingId: 'c', lapCount: 0 })]);
+    expect(other.textContent).toBe('2 sessions without a finished lap');
   });
 
   it('can be tried again after a failure', async () => {

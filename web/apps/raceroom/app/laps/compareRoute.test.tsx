@@ -1143,7 +1143,7 @@ describe('comparing the laps of a stored session', () => {
     const braking = (place: number) => ({
       brake: (place > 0.25 && place < 0.3) || (place > 0.4 && place < 0.43) ? 1 : 0,
     });
-    const table = () => screen.findByRole('table', { name: 'Corners' });
+    const table = () => screen.findByRole('grid', { name: 'Corners' });
 
     it('shows every lap against the best in each corner', async () => {
       serve({ [HERE]: { ...SESSION, channels: braking } });
@@ -1159,6 +1159,24 @@ describe('comparing the laps of a stored session', () => {
       expect(screen.getByRole('button', { name: 'Lap 3, corner 2, +0.30' })).toBeDefined();
       expect(screen.getByRole('button', { name: 'Lap 2, whole lap, Best' })).toBeDefined();
       await expectAccessible();
+    });
+
+    it('is one stop for Tab, and the arrows, Home and End go on from there', async () => {
+      serve({ [HERE]: { ...SESSION, channels: braking } });
+      await renderApp(`/sessions/${HERE}?tab=corners`);
+      const cells = within(await table()).getAllByRole('button');
+      expect(cells.filter(({ tabIndex }) => tabIndex === 0)).toHaveLength(1);
+      const press = (key: string, more = {}) => {
+        const isLeftAlone = fireEvent.keyDown(document.activeElement!, { key, ...more });
+        return [document.activeElement!.getAttribute('aria-label'), isLeftAlone];
+      };
+
+      act(() => screen.getByRole('button', { name: 'Lap 2, corner 2, Best' }).focus());
+      expect(press('End')).toEqual(['Lap 3, corner 2, +0.30', false]);
+      expect(press('Home')[0]).toBe('Lap 2, corner 2, Best');
+      expect(press('ArrowUp')[0]).toMatch(/^Lap 2, corner 1/);
+      // Back to the page before.
+      expect(press('ArrowRight', { altKey: true })[1]).toBe(true);
     });
 
     it('opens the lap there, against the one that was best', async () => {

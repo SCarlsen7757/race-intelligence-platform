@@ -2,12 +2,13 @@ import { expectAccessible } from '@race-intelligence/shared/testing/accessible.t
 import { chartsOf, readPane } from '@race-intelligence/shared/layout/pane.ts';
 import { simulateRace } from '@race-intelligence/shared/testing/simulatedRace.ts';
 import { stubFetch, type FetchStub } from '@race-intelligence/shared/testing/stubFetch.ts';
-import { act, cleanup, createEvent, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeWebSocket, socket } from '../testing/fakeWebSocket';
 import { renderApp } from '../testing/renderApp';
 
 const KEY = 'layout:raceroom:live:';
+const FINGER = { pointerId: 1, isPrimary: true, button: 0 };
 const CARS = [{ key: 'Ada Ash', classId: 'fast', pace: 60, grid: 1 }];
 
 const click = (name: string | RegExp, role = 'button') =>
@@ -36,6 +37,7 @@ describe('the layout of the live screen', () => {
     FakeWebSocket.instances = [];
     vi.stubGlobal('WebSocket', FakeWebSocket);
     vi.stubGlobal('innerWidth', 1920);
+    HTMLElement.prototype.setPointerCapture = () => undefined;
     HTMLDialogElement.prototype.showModal = function () {
       this.open = true;
     };
@@ -151,7 +153,7 @@ describe('the layout of the live screen', () => {
     await click('Undo');
     await click('Undo');
     expect(charts()).toEqual(['Laps', 'Brake, last 10 s']);
-    expect(screen.getByRole('button', { name: 'Undo' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: 'Undo' }).getAttribute('aria-disabled')).toBe('true');
   });
 
   it('shows what was chosen in each chart, also after the page was opened again', async () => {
@@ -350,7 +352,7 @@ describe('the layout of the live screen', () => {
       await vi.waitFor(() => expect(document.activeElement).toBe(result));
       open([new File([''], 'empty.json')]);
       await screen.findByText('There is nothing in this file.');
-      expect(document.activeElement).toBe(result);
+      await vi.waitFor(() => expect(document.activeElement).toBe(result));
     });
 
     it('is undone at once when it is several tabs, and leads back to the one before', async () => {
@@ -486,15 +488,15 @@ describe('the layout of the live screen', () => {
     place([0, 0, 100, 100], [100, 0, 100, 100], [200, 0, 100, 100]);
     const drop = (from: string, to: string, clientX: number, clientY: number) => {
       const target = screen.getByRole('region', { name: to });
-      const dataTransfer = { setData: () => undefined };
-      const at = (event: Event) =>
-        Object.defineProperties(event, {
-          clientX: { value: clientX },
-          clientY: { value: clientY },
-        });
-      fireEvent.dragStart(screen.getByRole('button', { name: `Move ${from}` }), { dataTransfer });
-      fireEvent(target, at(createEvent.dragOver(target)));
-      fireEvent(target, at(createEvent.drop(target)));
+      document.elementFromPoint = () => target;
+      const grip = screen.getByRole('button', { name: `Move ${from}` });
+      fireEvent.pointerDown(grip, { ...FINGER, clientX: 50, clientY: 5 });
+      fireEvent.pointerMove(grip, { ...FINGER, clientX, clientY });
+      expect(target.dataset.drop).toBeDefined();
+      fireEvent.pointerUp(grip, { ...FINGER, clientX, clientY });
+      // The browser says that it was pressed too.
+      fireEvent.click(grip);
+      expect(screen.queryByRole('button', { name: /^Change places/ })).toBeNull();
     };
 
     drop('Timing', 'Laps', 250, 50);
@@ -506,6 +508,74 @@ describe('the layout of the live screen', () => {
       split: 'row',
       parts: [{}, { pane: { split: 'column' } }],
     });
+  });
+
+  it('is arranged by pressing a chart and then its place', async () => {
+    await mine('timing', 'gaps', 'laps-driven');
+    await click('Edit');
+    place([0, 0, 100, 100], [100, 0, 100, 100], [200, 0, 100, 100]);
+    const grip = () => screen.getByRole('button', { name: 'Move Timing' });
+    fireEvent.keyDown(grip(), { key: 'Enter' });
+    expect(grip().getAttribute('aria-pressed')).toBe('true');
+    await expectAccessible();
+
+    fireEvent.keyDown(grip(), { key: 'Escape' });
+    expect(grip().getAttribute('aria-pressed')).toBe('false');
+    expect(screen.queryByRole('button', { name: /^Change places/ })).toBeNull();
+    expect(document.activeElement).toBe(grip());
+
+    // Once, and not as often as the key repeats.
+    fireEvent.keyDown(grip(), { key: 'Enter' });
+    fireEvent.keyDown(grip(), { key: 'Enter', repeat: true });
+    expect(grip().getAttribute('aria-pressed')).toBe('true');
+    // It is let go when Edit ends.
+    await click('Done');
+    await click('Edit');
+    expect(grip().getAttribute('aria-pressed')).toBe('false');
+
+    // With a finger there is no way to drag for everybody, but there is always a press.
+    fireEvent.click(grip());
+    fireEvent.click(screen.getByRole('button', { name: 'Change places with Laps' }));
+    expect(charts()).toEqual(['Laps', 'Gaps', 'Timing']);
+    expect(document.activeElement).toBe(grip());
+    expect(await screen.findByText('Timing and Laps have changed places')).toBeDefined();
+  });
+
+  it('leaves the shortcuts of the browser alone', async () => {
+    await mine('timing', 'gaps');
+    await click('Edit');
+    place([0, 0, 100, 100], [100, 0, 100, 100]);
+    const grip = screen.getByRole('button', { name: 'Move Timing' });
+    expect(fireEvent.keyDown(grip, { key: 'ArrowRight', altKey: true })).toBe(true);
+    const line = screen.getByRole('separator');
+    expect(fireEvent.keyDown(line, { key: 'ArrowRight', altKey: true })).toBe(true);
+    expect(charts()).toEqual(['Timing', 'Gaps']);
+  });
+
+  it('never leaves the keyboard without a place to go on from', async () => {
+    await mine('timing', 'gaps');
+    const focused = () =>
+      document.activeElement!.getAttribute('aria-label') ?? document.activeElement!.textContent;
+    const press = async (name: string) => {
+      screen.getByRole('button', { name }).focus();
+      await click(name);
+      return focused();
+    };
+    expect(await press('Edit')).toBe('Done');
+    expect(await press('Remove: Timing')).toBe('Move Gaps');
+    expect(await press('Remove: Gaps')).toBe('Add a chart');
+    await click('Undo');
+    expect(await press('Undo')).toBe('Undo');
+    expect(screen.getByRole('button', { name: 'Undo' }).getAttribute('aria-disabled')).toBe('true');
+    expect(await press('Copy')).toBe('Copy');
+    const shown = () =>
+      `The tab ${screen.getByRole<HTMLInputElement>('textbox', { name: 'Name of the tab' }).value}`;
+    expect(await press('Delete')).toBe(shown());
+    await click('Car', 'link');
+    expect(await press('Delete')).toBe(shown());
+    expect(shown()).not.toBe('The tab Car');
+    expect(await press('Bring back Car')).toBe('The tab Car');
+    expect(await press('Cancel')).toBe('Edit');
   });
 
   it('has tabs, and the address says which one', async () => {
@@ -540,7 +610,9 @@ describe('the layout of the live screen', () => {
     await click('Delete');
     await click('Delete');
     expect(screen.getByRole('textbox')).toHaveProperty('value', 'Fuel');
-    expect(screen.getByRole('button', { name: 'Delete' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: 'Delete' }).getAttribute('aria-disabled')).toBe(
+      'true',
+    );
     await click('Bring back Race');
     await click('Done');
     expect(tabs()).toEqual(['Race', 'Fuel']);

@@ -74,3 +74,7 @@ export function gapHistory(
 
   return points;
 }
+
+/** Below zero is ahead of the driver. */
+export const gapInWords = (seconds: number): string =>
+  `${Math.abs(seconds).toFixed(1)} s ${seconds < 0 ? 'ahead' : 'behind'}`;

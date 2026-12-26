@@ -5,7 +5,6 @@ import {
   useEffect,
   useRef,
   useState,
-  type DragEvent,
   type KeyboardEvent,
   type PointerEvent,
 } from 'react';
@@ -13,7 +12,9 @@ import { HELP_ICON, HelpButton, useGuide } from '../guide/GuideContext';
 import type { ShownCharts } from './catalogue';
 import { ChartList } from './ChartList';
 import { PartsDialog } from './PartsDialog';
+import { isShortcut } from '../ui/buttons';
 import { TryAgain } from '../ui/TryAgain';
+import { useSaid } from '../ui/useSaid';
 import {
   chartsOf,
   leastSize,
@@ -31,11 +32,29 @@ import {
 } from './pane';
 import { chosenParts } from './parts';
 import { leastOf, type Layout } from './useLayout';
+import { useScrollStop } from './useScrollStop';
 
 /** A chart dropped nearer to an edge than this goes beside it, and otherwise they change places. */
 const EDGE = 0.25;
 /** How far an arrow key moves a line. */
 const STEP_PX = 24;
+/** Less than this is a press with an unsteady hand, in pixels. */
+const DRAG_PX = 6;
+
+/** A chart on its way to another place. */
+interface Held {
+  readonly pane: ChartPane;
+  readonly name: string;
+  /** Otherwise it was pressed, and the next press says where it goes. */
+  readonly isDragged: boolean;
+}
+
+type Drop = Side | 'middle';
+
+interface Target {
+  readonly pane: ChartPane;
+  readonly to: Drop;
+}
 
 interface Arranging {
   readonly charts: ShownCharts;
@@ -43,8 +62,16 @@ interface Arranging {
   readonly arrange: (change: (root: Pane) => Pane | null, what?: string) => void;
   /** Opens the list of charts, and does this with the one chosen. */
   readonly choose: (title: string, use: (pane: ChartPane) => void) => void;
-  /** The chart that the mouse has hold of. */
-  readonly draggedRef: { current: ChartPane | null };
+  readonly held: Held | null;
+  readonly hold: (held: Held | null) => void;
+  /** Where what is held would go. */
+  readonly target: Target | null;
+  readonly aim: (target: Target | null) => void;
+  readonly put: (pane: ChartPane, target: Target) => void;
+  /** The place at this point of the window, unless it is where this chart is already. */
+  readonly targetAt: (x: number, y: number, held: ChartPane) => Target | null;
+  /** Reads out what was done. */
+  readonly say: (words: string) => void;
   /** The chart to give the keyboard back to when it is drawn in its new place. */
   readonly focusRef: { current: ChartPane | null };
 }
@@ -58,20 +85,78 @@ export function Panes({ layout, charts }: { layout: Layout; charts: ShownCharts 
   const editing = layout.editing && !tab.fixed;
   const arrange: Arranging['arrange'] = (change, what) =>
     layout.arrange((now) => (now === null ? null : change(now)), what);
-  const draggedRef = useRef<ChartPane>(null);
   const focusRef = useRef<ChartPane>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const [said, say] = useSaid();
+  const [holding, hold] = useState<Held | null>(null);
+  const [target, setTarget] = useState<Target | null>(null);
   const [choosing, setChoosing] = useState<{
     title: string;
     use: (pane: ChartPane) => void;
   } | null>(null);
   const choose: Arranging['choose'] = (title, use) => setChoosing({ title, use });
   const root = tab.pane;
+  // Another window can have taken it away, and Edit can have ended.
+  const held =
+    editing && holding !== null && chartsOf(root).includes(holding.pane) ? holding : null;
+  const nameOf = ({ chart }: ChartPane) => charts.get(chart)?.name ?? chart;
+  const aim = (next: Target | null) =>
+    setTarget((now) => (now?.pane === next?.pane && now?.to === next?.to ? now : next));
+  const letGo = () => {
+    hold(null);
+    setTarget(null);
+  };
+  if (holding !== null && held === null) {
+    // Or it would be held again in the next Edit, without a word.
+    letGo();
+  }
+  const put = (pane: ChartPane, { pane: other, to }: Target) => {
+    letGo();
+    focusRef.current = pane;
+    arrange((now) => {
+      const next = to === 'middle' ? swap(now, pane, other) : moveBeside(now, pane, other, to);
+      if (next !== now) {
+        say(
+          to === 'middle'
+            ? `${nameOf(pane)} and ${nameOf(other)} have changed places`
+            : `${nameOf(pane)} is ${BESIDE[to]} ${nameOf(other)}`,
+        );
+      }
+      return next;
+    });
+  };
+  /** As it is now. Another window can change it while a chart is on its way. */
+  const latest = useRef(root);
+  useEffect(() => {
+    latest.current = root;
+  }, [root]);
+  const targetAt = (x: number, y: number, pane: ChartPane): Target | null => {
+    const under = document.elementFromPoint(x, y)?.closest('.pane');
+    const at = under == null ? -1 : [...box.current!.querySelectorAll('.pane')].indexOf(under);
+    const found = chartsOf(latest.current)[at];
+    // So that a pane at the edge can be reached when there is no room for all of them.
+    under?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    return found === undefined || found === pane ? null : { pane: found, to: dropAt(under!, x, y) };
+  };
+
+  // The last chart was removed, and the button for that with it.
+  const isEmpty = root === null;
+  useEffect(() => {
+    if (isEmpty && layout.editing && document.activeElement === document.body) {
+      addButton.current!.focus();
+    }
+  }, [isEmpty, layout.editing]);
 
   return (
     <>
+      <p className="visually-hidden" role="status">
+        {said}
+      </p>
       {root === null ? (
         <div className="panes__empty">
           <button
+            ref={addButton}
             type="button"
             className="button"
             onClick={() => {
@@ -87,8 +172,35 @@ export function Panes({ layout, charts }: { layout: Layout; charts: ShownCharts 
           </button>
         </div>
       ) : (
-        <ArrangingContext value={{ charts, editing, arrange, choose, draggedRef, focusRef }}>
-          <div className="panes" data-editing={editing} style={least(root, charts)}>
+        <ArrangingContext
+          value={{
+            charts,
+            editing,
+            arrange,
+            choose,
+            held,
+            hold,
+            target,
+            aim,
+            put,
+            targetAt,
+            say,
+            focusRef,
+          }}
+        >
+          <div
+            ref={box}
+            className="panes"
+            data-editing={editing}
+            style={least(root, charts)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && held !== null) {
+                focusRef.current = held.pane;
+                letGo();
+                say(`${held.name} stays where it is`);
+              }
+            }}
+          >
             <Tree pane={root} />
           </div>
         </ArrangingContext>
@@ -186,6 +298,10 @@ function Split({ pane }: { pane: SplitPane }) {
     line.addEventListener('pointercancel', end);
   };
   const press = (i: number) => (event: KeyboardEvent) => {
+    if (isShortcut(event)) {
+      return;
+    }
+
     const by = (isRow ? { ArrowLeft: -1, ArrowRight: 1 } : { ArrowUp: -1, ArrowDown: 1 })[
       event.key as 'ArrowLeft'
     ];
@@ -242,13 +358,18 @@ interface Measured {
   readonly least: number;
 }
 
-type Drop = Side | 'middle';
+const BESIDE: Readonly<Record<Side, string>> = {
+  left: 'to the left of',
+  right: 'to the right of',
+  top: 'above',
+  bottom: 'below',
+};
 
-/** Where in a pane the mouse is. */
-function dropAt(event: DragEvent<HTMLElement>): Drop {
-  const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
-  const x = (event.clientX - left) / width;
-  const y = (event.clientY - top) / height;
+/** Where in a pane this point of the window is. */
+function dropAt(pane: Element, clientX: number, clientY: number): Drop {
+  const { left, top, width, height } = pane.getBoundingClientRect();
+  const x = (clientX - left) / width;
+  const y = (clientY - top) / height;
   const near = Math.min(x, 1 - x, y, 1 - y);
   if (!(near < EDGE)) {
     return 'middle';
@@ -258,10 +379,9 @@ function dropAt(event: DragEvent<HTMLElement>): Drop {
 }
 
 function ChartFrame({ pane }: { pane: ChartPane }) {
-  const { charts, editing, arrange, draggedRef } = useArranging();
+  const { charts, editing, arrange, held, target, aim, put } = useArranging();
   const chart = charts.get(pane.chart);
   const name = chart?.name ?? pane.chart;
-  const [drop, setDrop] = useState<Drop | null>(null);
   const frame = useRef<HTMLElement>(null);
   /** The one whose parts are being chosen. Another window can put another one here, also of the same chart. */
   const [choosing, setChoosing] = useState<ChartPane | null>(null);
@@ -270,32 +390,9 @@ function ChartFrame({ pane }: { pane: ChartPane }) {
     <section
       ref={frame}
       className="pane"
+      {...(editing && { tabIndex: -1 })}
       aria-label={name}
-      data-drop={drop}
-      onDragOver={(event) => {
-        if (draggedRef.current !== null && draggedRef.current !== pane) {
-          event.preventDefault();
-          setDrop(dropAt(event));
-        }
-      }}
-      onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-          setDrop(null);
-        }
-      }}
-      onDrop={(event) => {
-        event.preventDefault();
-        setDrop(null);
-        const from = draggedRef.current;
-        // The end of the drag is told to where it began, and that may be gone by then.
-        draggedRef.current = null;
-        if (from !== null && from !== pane) {
-          const to = dropAt(event);
-          arrange((root) =>
-            to === 'middle' ? swap(root, from, pane) : moveBeside(root, from, pane, to),
-          );
-        }
-      }}
+      data-drop={target?.pane === pane ? target.to : undefined}
     >
       {!editing && chart !== undefined && <HelpButton name={name} page={chart.guide} />}
       {editing && (
@@ -309,6 +406,26 @@ function ChartFrame({ pane }: { pane: ChartPane }) {
         />
       )}
       <ChartBody pane={pane} charts={charts} still={editing} />
+      {held !== null && !held.isDragged && held.pane !== pane && (
+        <button
+          type="button"
+          className="pane__target"
+          aria-label={`Change places with ${name}`}
+          onFocus={() => aim({ pane, to: 'middle' })}
+          onBlur={() => aim(null)}
+          onPointerMove={({ currentTarget, clientX, clientY }) =>
+            aim({ pane, to: dropAt(currentTarget, clientX, clientY) })
+          }
+          onPointerLeave={() => aim(null)}
+          onClick={({ currentTarget, clientX, clientY, detail }) =>
+            // From the keyboard it was not pressed at a place.
+            put(held.pane, {
+              pane,
+              to: detail === 0 ? 'middle' : dropAt(currentTarget, clientX, clientY),
+            })
+          }
+        />
+      )}
       {editing && chart !== undefined && choosing === pane && (
         <PartsDialog
           chart={chart}
@@ -346,10 +463,16 @@ export function ChartBody({
   const chart = charts.get(id);
   const missing = chart === undefined ? 'This version has no such chart' : chart.missing;
   const chosen = chart === undefined ? null : chosenParts(chart, show);
+  const box = useRef<HTMLDivElement>(null);
+  const isStop = useScrollStop(box);
 
   return (
     <div
+      ref={box}
       className="pane__chart"
+      // A place for the focus to go when a button in it is gone. In Edit that is the pane, because this is inert.
+      {...(!still && { tabIndex: isStop ? 0 : -1 })}
+      {...(isStop && { role: 'group', 'aria-label': chart?.name })}
       data-narrow={chart !== undefined && chart.least.width <= NARROW}
       data-chosen={chosen !== null}
       // The way to try again is still there.
@@ -373,11 +496,11 @@ export function ChartBody({
   );
 }
 
-const ARROWS: Readonly<Record<string, readonly [x: number, y: number, Side]>> = {
-  ArrowLeft: [-1, 0, 'left'],
-  ArrowRight: [1, 0, 'right'],
-  ArrowUp: [0, -1, 'top'],
-  ArrowDown: [0, 1, 'bottom'],
+const ARROWS: Readonly<Record<string, readonly [x: number, y: number, Side, words: string]>> = {
+  ArrowLeft: [-1, 0, 'left', 'to the left'],
+  ArrowRight: [1, 0, 'right', 'to the right'],
+  ArrowUp: [0, -1, 'top', 'up'],
+  ArrowDown: [0, 1, 'bottom', 'down'],
 };
 
 /** The nearest chart in this direction, by where the panes are on the screen. */
@@ -417,7 +540,7 @@ function Bar({
   /** Absent when there is nothing to choose in it. */
   onParts: (() => void) | undefined;
 }) {
-  const { arrange, choose, draggedRef, focusRef } = useArranging();
+  const { charts, arrange, choose, held, hold, aim, put, targetAt, say, focusRef } = useArranging();
   const openGuide = useGuide();
   const grip = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -425,46 +548,139 @@ function Bar({
       focusRef.current = null;
       grip.current!.focus();
     }
-  }, [focusRef, pane]);
+  });
+  /** Ends the drag without moving anything. */
+  const stopDrag = useRef<() => void>(null);
+  useEffect(() => () => stopDrag.current?.(), []);
+  /** The browser tells of a press after a drag too. */
+  const wasDragged = useRef(false);
+  const isHeld = held?.pane === pane;
+
+  const grab = (down: PointerEvent<HTMLElement>) => {
+    wasDragged.current = false;
+    if (down.button !== 0 || !down.isPrimary) {
+      return;
+    }
+
+    const element = down.currentTarget;
+    const { pointerId, clientX, clientY } = down;
+    const end = new AbortController();
+    let target: Target | null = null;
+    const on = (type: string, act: (at: globalThis.PointerEvent) => void) =>
+      element.addEventListener(
+        type,
+        (event) => {
+          const at = event as globalThis.PointerEvent;
+          // A second finger takes no part in it.
+          if (at.pointerId === pointerId) {
+            act(at);
+          }
+        },
+        { signal: end.signal },
+      );
+    const stop = () => {
+      end.abort();
+      stopDrag.current = null;
+      if (wasDragged.current) {
+        hold(null);
+        aim(null);
+      }
+    };
+    stopDrag.current = stop;
+    element.setPointerCapture(pointerId);
+    on('pointermove', (at) => {
+      if (!wasDragged.current) {
+        if (Math.hypot(at.clientX - clientX, at.clientY - clientY) < DRAG_PX) {
+          return;
+        }
+
+        wasDragged.current = true;
+        hold({ pane, name, isDragged: true });
+      }
+
+      target = targetAt(at.clientX, at.clientY, pane);
+      aim(target);
+    });
+    on('pointerup', () => {
+      stop();
+      if (target !== null) {
+        put(pane, target);
+      }
+    });
+    on('pointercancel', stop);
+  };
+
+  const press = () => {
+    aim(null);
+    if (isHeld) {
+      hold(null);
+      say(`${name} stays where it is`);
+    } else {
+      hold({ pane, name, isDragged: false });
+      say(
+        `${name} is held. Go to the chart to change places with, or move it with the arrow keys.`,
+      );
+    }
+  };
+
+  const move = (key: string, isStep: boolean) => {
+    const [, , side, words] = ARROWS[key]!;
+    const next = neighbour(grip.current!, key);
+    arrange((root) => {
+      const beside = next === null ? null : (chartsOf(root)[next] ?? null);
+      const moved = isStep
+        ? step(root, pane, side, beside)
+        : beside === null
+          ? root
+          : swap(root, pane, beside);
+      if (moved === root) {
+        say(`${name} cannot go further ${words}`);
+      } else {
+        focusRef.current = pane;
+        say(
+          isStep || beside === null
+            ? `${name} has moved ${words}`
+            : `${name} and ${charts.get(beside.chart)?.name ?? beside.chart} have changed places`,
+        );
+      }
+      return moved;
+    });
+  };
 
   return (
     <div className="pane__bar">
-      {/* Firefox cannot drag a button. */}
       <div
         ref={grip}
         role="button"
         tabIndex={0}
         className="pane__grip"
         aria-label={`Move ${name}`}
-        title="Drag to move, or use the arrow keys with or without Shift"
-        draggable
-        onDragStart={(event) => {
-          draggedRef.current = pane;
-          event.dataTransfer.effectAllowed = 'move';
-          event.dataTransfer.setData('text/plain', name);
-        }}
-        onDragEnd={() => {
-          draggedRef.current = null;
+        aria-pressed={isHeld}
+        title="Drag it, or press it and then where it goes. The arrow keys move it too, with or without Shift."
+        onPointerDown={grab}
+        onClick={() => {
+          if (!wasDragged.current) {
+            press();
+          }
+          wasDragged.current = false;
         }}
         onKeyDown={(event) => {
-          const side = ARROWS[event.key]?.[2];
-          if (side === undefined) {
+          if (isShortcut(event)) {
             return;
           }
 
-          event.preventDefault();
-          const next = neighbour(event.currentTarget, event.key);
-          const { shiftKey } = event;
-          arrange((root) => {
-            const beside = next === null ? null : (chartsOf(root)[next] ?? null);
-            const moved = shiftKey
-              ? step(root, pane, side, beside)
-              : beside === null
-                ? root
-                : swap(root, pane, beside);
-            focusRef.current = moved === root ? null : pane;
-            return moved;
-          });
+          if (event.key === 'Escape') {
+            stopDrag.current?.();
+          } else if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            // Not again and again while the key is down.
+            if (!event.repeat) {
+              press();
+            }
+          } else if (event.key in ARROWS) {
+            event.preventDefault();
+            move(event.key, event.shiftKey);
+          }
         }}
       >
         {name}
