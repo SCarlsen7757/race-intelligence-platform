@@ -34,9 +34,7 @@ Get-Content ~/.aspire/secrets/0c7d49b7-54f9-428f-a25c-80816c22e7df/Development.j
 ```
 
 The Aspire dashboard opens in a browser with every resource, the race-engineer dashboard among
-them. The collector publishes live as well as archiving here — AppHost sets
-`Collector__Live__Enabled`, unlike the shipped default — because the point of the full graph is to
-exercise the whole pipeline.
+them.
 
 AppHost also tells the dashboard's dev server where the hub and the read API are. It passes requests on to them, as the
 gateway does on a server, so the browser sees one address. Node must be on `PATH`; Aspire runs `npm install` and
@@ -71,31 +69,15 @@ open another major version's data.
 Once the ingest API and PostgreSQL live on the home server, this is the normal day-to-day mode on
 the gaming PC. No Docker needed here.
 
+Put `appsettings.raceroom.json` in `src/RaceIntelligence.Collector.RaceRoom`, with what is in
+[deployment.md](deployment.md#gaming-pc-the-collector). Git ignores it, and it is not published with the program. Then:
+
 ```powershell
 dotnet run --project src/RaceIntelligence.Collector.RaceRoom
 ```
 
-Point it at the server by overriding two settings — environment variables are easiest:
-
-```powershell
-$env:Collector__Ingest__BaseUrl = "http://home-server:8080/raceroom/ingest/"
-$env:Collector__Ingest__ApiKey  = "<your key from the admin portal>"
-dotnet run --project src/RaceIntelligence.Collector.RaceRoom
-```
-
-`Ingest:BaseUrl` **must end in a trailing slash** or the relative request paths won't combine
-correctly with `HttpClient.BaseAddress`.
-
-That is the port that Compose publishes on the network at home. From somewhere else it is the `https` address of the
-tunnel, see [deployment.md](deployment.md).
-
-To also publish a live view for a race engineer to watch, add the hub and pass `--live`:
-
-```powershell
-$env:Collector__Live__BaseUrl = "http://home-server:8080/"
-$env:Collector__Live__ApiKey  = "<the same key>"
-dotnet run --project src/RaceIntelligence.Collector.RaceRoom -- --live
-```
+The address is the port that Compose publishes on the network at home. From somewhere else it is the `https` address of
+the tunnel.
 
 ## Option C — API and collector separately, no Aspire
 
@@ -130,10 +112,12 @@ service creates in Development. The base URL does not line up by itself. Under A
 service discovery (`https+http://ingest-api/`, injected by AppHost), so no port is baked into
 `appsettings.Development.json`. Running without Aspire there is nothing to resolve, so point the
 collector at the API's `https` launch profile URL yourself — see
-`src/RaceIntelligence.Ingest.RaceRoom/Properties/launchSettings.json` for the port:
+`src/RaceIntelligence.Ingest.RaceRoom/Properties/launchSettings.json` for the port. The hub needs an address too, but
+doesn't have to run:
 
 ```powershell
 $env:Collector__Ingest__BaseUrl = "https://localhost:<https-port-from-launchSettings>/"
+$env:Collector__Live__BaseUrl   = "https://localhost:<the same for RaceIntelligence.Web>/"
 ```
 
 ---
@@ -339,16 +323,14 @@ Collector settings bind from the `Collector` section. They're validated on start
 fails immediately rather than silently dropping telemetry mid-race.
 
 The collector itself only reads the simulator. Everything that *sends* that data anywhere is a
-**plugin**, configured in its own block under `Collector` and switched on independently:
+**plugin**, configured in its own block under `Collector`:
 
-- **Ingest** — archives telemetry to the ingest API for permanent storage. On by default.
-- **Live** — publishes a live view to the dashboard hub for a race engineer to watch. Off by
-  default, because it sends this machine's session somewhere other people can see it.
+- **Live** — sends the live view to the hub, for a race engineer to watch. Always on.
+- **Ingest** — sends telemetry to the ingest API, which stores it. On unless `Ingest:Enabled` is `false`. In the simulator
+  tool it is off unless that is `true`. `--no-ingest` and `--ingest` are short for the two.
 
-Enabling neither fails at startup: the collector would read the simulator and do nothing with it.
-
-Each plugin validates only its own block, and only when it is switched on — so a publish-only
-collector is never asked for an ingest API key it will never send. Plugins are also isolated from
+Each plugin checks only its own block, and only when it is on — so a collector that stores nothing
+is never asked for the address and key it would store with. Plugins are also isolated from
 each other at run time: an ingest API outage cannot stop the live view, and an unreachable hub
 cannot stop archiving.
 
@@ -360,15 +342,14 @@ current. One interface spanning both would force one path into the other's failu
 | Setting | Default | Notes |
 |---|---|---|
 | `PollInterval` | `00:00:00.0166667` | 60 Hz. Feeds both jobs |
-| `Ingest:Enabled` | `true` | Archive to the ingest API |
-| `Ingest:BaseUrl` | `https://localhost:5443/` | Trailing slash required |
-| `Ingest:ApiKey` | *(empty)* | Required when enabled. The driver's key from the admin portal |
+| `Ingest:Enabled` | `true` | Store at the ingest API |
+| `Ingest:BaseUrl` | *(empty)* | Required. Ends with a slash |
+| `Ingest:ApiKey` | *(empty)* | Required. The driver's key from the admin portal |
 | `Ingest:BufferCapacity` | `20000` | Queued items before new samples are dropped and counted |
 | `Ingest:MaxBatchSize` | `500` | Flush trigger by size |
 | `Ingest:MaxBatchAge` | `00:00:02` | Flush trigger by age |
-| `Live:Enabled` | `false` | Publish to the dashboard hub |
-| `Live:BaseUrl` | `https://localhost:5444/` | A real `http`/`https` address. Not `ws`, as the scheme is switched when the socket opens, and not a service-discovery name |
-| `Live:ApiKey` | *(empty)* | Required when enabled. The same key. Viewing the dashboard is open; publishing is not |
+| `Live:BaseUrl` | *(empty)* | Required, and ends with a slash. A real `http`/`https` address. Not `ws`, as the scheme is switched when the socket opens, and not a service-discovery name |
+| `Live:ApiKey` | *(empty)* | Required. The same key. Viewing the dashboard is open; publishing is not |
 | `Live:ClientId` | *(generated)* | Set once per machine so a restart isn't a new client |
 | `Live:ClientName` | *(machine name)* | Label shown in the dashboard's client list |
 | `Live:StandingsInterval` | `00:00:00.100` | 10 Hz timing tower. Must not be shorter than `PollInterval` |
@@ -376,9 +357,18 @@ current. One interface spanning both would force one path into the other's failu
 | `Live:ReconnectDelay` | `00:00:01` | First backoff after the socket drops. It doubles until a connection has held for 5 seconds, as the hub refuses a collector only after it has accepted the socket |
 | `Live:MaxReconnectDelay` | `00:00:30` | Backoff ceiling |
 
-Override any of them with `Collector__<Block>__<Name>` as an environment variable (e.g.
-`Collector__Live__ApiKey`), or via user secrets on the gaming PC. **Don't put a real API key in
-`appsettings.json`.**
+Where a setting comes from, and each of these goes before the ones above it:
+
+1. `appsettings.json`, which belongs to the program and holds no address and no key.
+2. `appsettings.raceroom.json`, which belongs to the driver.
+3. Environment variables, such as `Collector__Live__ApiKey`.
+4. The command line, such as `--Collector:Live:StandingsInterval 00:00:00.2`.
+
+In Development, `appsettings.Development.json` and the user secrets come after the first.
+
+Both files, and the logs, are beside the program, wherever it is started from. **Don't put a real key in
+`appsettings.json`.** The simulator tool never reads `appsettings.raceroom.json`, so that made-up races can't end up on a
+real server.
 
 ### Collector keys
 
@@ -393,31 +383,6 @@ from a simulator, and issues the key. It is shown once, and goes in both `Ingest
   account linked to the driver in the portal. Without one there is nothing to compare.
 - **If the identity service is down**, keys used since the ingest API or the hub last started keep
   working. Other collectors are told to try again, and keep their data meanwhile.
-
-### Command line switches
-
-Either job can also be switched from the command line, which is the quickest way to change your
-mind for one run:
-
-```powershell
-dotnet run --project src/RaceIntelligence.Collector.RaceRoom -- --live             # archive and publish
-dotnet run --project src/RaceIntelligence.Collector.RaceRoom -- --live --no-ingest # publish only
-```
-
-`--live`, `--no-live`, `--ingest` and `--no-ingest` are shorthands for the corresponding
-`Collector:<Plugin>:Enabled` key. `--plugin <id>` and `--no-plugin <id>` do the same for any plugin
-by name, including ones added later that never get a shorthand of their own:
-
-```powershell
-dotnet run --project src/RaceIntelligence.Collector.RaceRoom -- --plugin Live --no-plugin Ingest
-```
-
-Anything without a shorthand still takes the long form —
-`--Collector:Live:StandingsInterval 00:00:00.2`.
-
-With `Live:Enabled` off, nothing consumes standings, and the connector is told not to read the
-simulator's driver array. That decision is made from the registered plugins rather than by naming
-the live plugin, so a future plugin that wants standings gets them without a change to the collector.
 
 Every value a driver uses through a corner is sent at the poll rate, and the rest at
 `Live:SlowInterval`. What goes at which rate is the simulator's choice, made in its
@@ -643,7 +608,7 @@ contact, not per frame.
 ### Testing without RaceRoom
 
 The dashboard needs a publisher, not a simulator. Anything that speaks the live contracts works —
-the collector itself with `--live`, or a small harness posting synthetic frames. That is how the
+the [simulator](#a-race-without-raceroom), or a small harness posting synthetic frames. That is how the
 tower and focus panel were exercised on a machine with no game installed.
 
 ---

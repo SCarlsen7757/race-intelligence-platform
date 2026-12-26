@@ -108,7 +108,7 @@ public sealed class SimulatedRaceSourceTests
     [Fact]
     public void The_command_line_mixes_with_the_collectors_own()
     {
-        var options = SimulationOptions.From(CollectorCommandLine.Expand(["--live", "--minutes", "2.5", "--speed", "4", "--session", "Practice", "--seed", "3", "--ingest"]));
+        var options = SimulationOptions.From(CollectorCommandLine.Expand(["--minutes", "2.5", "--speed", "4", "--session", "Practice", "--seed", "3", "--ingest"]));
 
         options.ShouldBe(new SimulationOptions { Minutes = 2.5, Speed = 4, Session = SessionChoice.Practice, Seed = 3 });
         SimulationOptions.From(["--scenario", "demo", "--seed", "0"]).ShouldBe(Demo with { Seed = 0 });

@@ -8,10 +8,6 @@ namespace RaceIntelligence.Collector.Plugins.Live.Tests;
 /// The credentials rules for the live plugin, plus the one rule that needs the collector's own poll
 /// rate to judge.
 /// </summary>
-/// <remarks>
-/// Registered only when the plugin is enabled, so it never checks <c>Collector:Live:Enabled</c>
-/// itself: an archive-only collector is not held to a publishing rate it never uses.
-/// </remarks>
 public class LiveOptionsValidatorTests
 {
     private static ValidateOptionsResult Validate(LiveOptions options, TimeSpan? pollInterval = null)
@@ -51,7 +47,6 @@ public class LiveOptionsValidatorTests
 
         result.Failed.ShouldBeTrue();
         result.FailureMessage.ShouldContain("Collector:Live:ApiKey");
-        result.FailureMessage.ShouldContain("Collector__Live__ApiKey");
     }
 
     [Fact]

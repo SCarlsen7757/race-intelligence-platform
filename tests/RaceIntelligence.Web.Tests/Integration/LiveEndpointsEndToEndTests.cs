@@ -143,6 +143,24 @@ public sealed class LiveEndpointsEndToEndTests
         failure.Message.ShouldContain("401");
     }
 
+    /// <summary>A driver reads this, so it is a sentence rather than a failed handshake.</summary>
+    [Fact]
+    public async Task A_collector_with_a_wrong_key_says_so()
+    {
+        await using var server = await LiveHubServer.StartAsync();
+        var factory = new LiveWebSocketConnectionFactory(
+            Options.Create(new LiveOptions { BaseUrl = server.BaseAddress.ToString(), ApiKey = "wrong-key" }),
+            NullLogger<LiveWebSocketConnectionFactory>.Instance)
+        {
+            GameKey = "a-game",
+        };
+
+        var refusal = await Should.ThrowAsync<LiveConnectionClosedException>(
+            factory.ConnectAsync(TestContext.Current.CancellationToken));
+
+        refusal.Message.ShouldEndWith("It does not accept this key.");
+    }
+
     /// <summary>Not a 401, which would tell the collector that its key is wrong.</summary>
     [Fact]
     public async Task Publishing_while_keys_cannot_be_checked_asks_the_collector_to_come_back()

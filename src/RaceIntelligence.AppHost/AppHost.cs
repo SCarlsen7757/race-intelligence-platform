@@ -160,10 +160,6 @@ if (!isIntegrationTest)
 // loopback on one machine, so there is nothing on the wire to protect; the hop that crosses a
 // network in production is the tunnel, which terminates its own TLS.
 //
-// Live publishing is switched on here, unlike the shipped default: the whole point of running the
-// AppHost graph is to exercise the full pipeline, and a collector that archived but never published
-// would leave the dashboard permanently empty in the one environment built to demonstrate it.
-//
 // The trailing slash on the endpoint is not decoration. An endpoint reference resolves to a bare
 // origin with no trailing slash, and the collector combines this base with a relative publish path
 // via Uri(Uri, string) — which replaces the last segment of a base that does not end in one. The
@@ -174,7 +170,6 @@ builder.AddDotnetProject("collector", "../RaceIntelligence.Collector.RaceRoom/Ra
     .WaitFor(web)
     .WithEnvironment("Collector__Ingest__ApiKey", collectorKey)
     .WithEnvironment("Collector__Ingest__BaseUrl", "https+http://ingest-api/")
-    .WithEnvironment("Collector__Live__Enabled", "true")
     .WithEnvironment("Collector__Live__ApiKey", collectorKey)
     .WithEnvironment(
         "Collector__Live__BaseUrl",

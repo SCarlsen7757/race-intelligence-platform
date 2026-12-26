@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.WebSockets;
 using System.Reflection;
 using MessagePack;
@@ -129,6 +130,7 @@ public sealed class LiveWebSocketConnectionFactory(
         var socket = new ClientWebSocket();
         try
         {
+            socket.Options.CollectHttpResponseDetails = true;
             socket.Options.SetRequestHeader("X-Api-Key", _live.ApiKey);
 
             // Dangerous only for secrets, and the key is not sent on the socket itself.
@@ -154,6 +156,11 @@ public sealed class LiveWebSocketConnectionFactory(
 
             logger.LogInformation("Publishing live telemetry to {Uri} as client {ClientId}.", BuildUri(), _clientId);
             return connection;
+        }
+        catch (WebSocketException) when (socket.HttpStatusCode is HttpStatusCode.Unauthorized)
+        {
+            socket.Dispose();
+            throw new LiveConnectionClosedException("It does not accept this key.");
         }
         catch
         {

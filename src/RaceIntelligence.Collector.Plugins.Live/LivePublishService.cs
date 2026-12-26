@@ -69,8 +69,8 @@ public sealed class LivePublishService(
             {
                 logger.LogWarning(
                     ex is LiveConnectionClosedException ? null : ex,
-                    "{Failure} Reconnecting in {Backoff}. Archiving is unaffected.",
-                    ex is LiveConnectionClosedException ? ex.Message : "The live publishing connection failed.",
+                    "{Failure} Reconnecting in {Backoff}.",
+                    ex is LiveConnectionClosedException ? ex.Message : "The live publishing connection failed. Archiving is unaffected.",
                     backoff);
             }
 
