@@ -28,27 +28,23 @@ export async function secure(_request, next) {
   });
 }
 
-/**
- * What the page may load and whom it may talk to: its own files, the hub over HTTP and over a socket,
- * and the read service.
- *
- * @param {{ hubUrl: string, readUrl: string }} config Both origins, as the browser sees them.
- */
-export function contentPolicy({ hubUrl, readUrl }) {
-  const socket = hubUrl.replace(/^http/, 'ws');
-  const fixed = [
-    "default-src 'none'",
-    "style-src 'self'",
-    // Where a line or a bar is drawn is in the attribute of the element.
-    "style-src-attr 'unsafe-inline'",
-    "font-src 'self'",
-    "img-src 'self'",
-    `connect-src 'self' ${hubUrl} ${socket} ${readUrl}`,
-    "form-action 'self'",
-    "base-uri 'none'",
-    "frame-ancestors 'none'",
-  ];
+const PAGE = [
+  "default-src 'none'",
+  "style-src 'self'",
+  // Where a line or a bar is drawn is in the attribute of the element.
+  "style-src-attr 'unsafe-inline'",
+  "font-src 'self'",
+  "img-src 'self'",
+  // The hub's socket too.
+  "connect-src 'self'",
+  "form-action 'self'",
+  "base-uri 'none'",
+  "frame-ancestors 'none'",
+];
 
-  /** `nonce` is a new one for each page, and is on every script that the server writes into it. */
-  return (nonce) => [...fixed, `script-src 'self' 'nonce-${nonce}'`].join('; ');
-}
+/**
+ * What a page may load and whom it may talk to, which is only its own address.
+ *
+ * @param {string} nonce A new one for each page. It is on every script that the server writes into it.
+ */
+export const contentPolicy = (nonce) => [...PAGE, `script-src 'self' 'nonce-${nonce}'`].join('; ');

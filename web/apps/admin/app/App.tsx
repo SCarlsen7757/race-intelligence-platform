@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, type Account } from './api';
 import { Drivers } from './Drivers';
 import { ErrorText } from './Form';
-import { SetUp, SignIn } from './SignIn';
+import { NotSecure, SetUp, SignIn } from './SignIn';
 import { SignedOutContext, useAction } from './useAction';
 import { useArrival } from './useArrival';
 
@@ -40,6 +40,10 @@ export function App() {
   }
 
   if (account.userName === null) {
+    if (!window.isSecureContext) {
+      return <NotSecure />;
+    }
+
     const Gate = account.needsSetup ? SetUp : SignIn;
     return <Gate onDone={go} isNext={isNext} />;
   }

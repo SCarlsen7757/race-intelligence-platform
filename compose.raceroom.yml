@@ -1,6 +1,7 @@
 # Everything that belongs to RaceRoom alone. Used together with compose.yml.
 #
-# Another game gets a file like this one, with its own service names, database, passwords and ports.
+# Another game gets a file like this one, with its own service names, database and passwords,
+# and its routes in deploy/gateway/games.
 # Nothing in compose.yml changes for it.
 
 services:
@@ -48,9 +49,8 @@ services:
       ConnectionStrings__raceintel: Host=postgres;Database=raceroom;Username=raceroom_writer;Password=${RACEROOM_WRITER_PASSWORD}
       Identity__BaseUrl: http://identity:8080
       Identity__ServiceKey: ${IDENTITY_SERVICE_KEY}
-    ports:
-      # For collectors on the same network. Everyone else comes through the tunnel.
-      - '5443:8080'
+      # Behind the gateway, which says who asked.
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: 'true'
     depends_on:
       raceroom-migrate:
         condition: service_completed_successfully
@@ -66,15 +66,11 @@ services:
     restart: unless-stopped
     environment:
       ConnectionStrings__raceintel: Host=postgres;Database=raceroom;Username=raceroom_reader;Password=${RACEROOM_READER_PASSWORD}
-      Read__AllowedOrigins__0: ${RACEROOM_DASHBOARD_ORIGIN:?set RACEROOM_DASHBOARD_ORIGIN in .env}
-    ports:
-      - '5049:8080'
     depends_on:
       raceroom-migrate:
         condition: service_completed_successfully
 
-  # Plays stored sessions again on the live screens. It has no address of its own: the dashboard
-  # passes requests on to it.
+  # Plays stored sessions again on the live screens. The dashboard passes requests on to it.
   raceroom-replay:
     build:
       context: .
@@ -94,13 +90,8 @@ services:
       dockerfile: web/apps/raceroom/Dockerfile
     restart: unless-stopped
     environment:
-      # Public addresses, because it is the browser that connects to them.
-      HUB_URL: ${HUB_ORIGIN:?set HUB_ORIGIN in .env}
-      READ_URL: ${RACEROOM_READ_ORIGIN:?set RACEROOM_READ_ORIGIN in .env}
       # Without a key there are no replays, so the dashboard does not offer them.
       REPLAY_URL: ${RACEROOM_REPLAY_KEY:+http://raceroom-replay:8080}
-    ports:
-      - '3000:3000'
 
   # --- Added to the services in compose.yml ---
 
@@ -109,8 +100,7 @@ services:
     environment:
       Identity__Sims__raceroom: RaceRoom
 
-  # Lets RaceRoom's dashboard read the live view, and its replays appear in it.
+  # Lets RaceRoom's replays appear in the live view.
   hub:
     environment:
       Live__ReplayKeys__raceroom: ${RACEROOM_REPLAY_KEY:-}
-      Live__AllowedOrigins__raceroom: ${RACEROOM_DASHBOARD_ORIGIN}

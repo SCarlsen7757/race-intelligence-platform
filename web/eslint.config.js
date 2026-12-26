@@ -47,7 +47,7 @@ export default tseslint.config(
       // of every formatter in `format/`. Stringifying each by hand would be noise.
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
-      // Vite substitutes __HUB_URL__ at build time; nothing declares it as a runtime global.
+      // Vite substitutes __REPLAYS__ at build time; nothing declares it as a runtime global.
       'no-undef': 'off',
     },
   },

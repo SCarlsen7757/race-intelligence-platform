@@ -236,35 +236,22 @@ jobs:
       - name: Start
         run: docker compose up --detach --build --quiet-pull
 
+      # What is open, what is refused, and whom the server believes. The dashboard's answer needs the read API's
+      # database login, and the refusal of a key needs the identity service.
       - name: Check every service
+        run: sh deploy/gateway/check.sh http://localhost:8080 race-intelligence
+
+      - name: Check the replays
         run: |
-          check() {
-            for _ in $(seq 30); do
-              if [ "$(curl -s -o /dev/null -w '%{http_code}' "$1")" = "$2" ]; then echo "ok $1"; return; fi
-              sleep 2
-            done
-            echo "::error::$1 did not answer $2"
-            return 1
-          }
-          check http://localhost:5051/admin/ 200              # admin portal
-          check http://localhost:5044/api/v1/live/rooms 200   # hub
-          check http://localhost:5049/api/v1/sessions 200     # read API, and its database login
-          check http://localhost:3000/raceroom/ 200           # dashboard
-          # The image has no address of its own, so this one can only come from .env.
-          curl -s http://localhost:3000/raceroom/ | grep -q 'https://race-api.example.com' || { echo "::error file=web/apps/raceroom/server.mjs::The page does not have the address of the hub"; exit 1; }
-          curl -sI http://localhost:3000/raceroom/ | grep -qi "content-security-policy: .*wss://race-api.example.com" || { echo "::error file=web/apps/raceroom/headers.mjs::The page may not connect to the hub"; exit 1; }
-          # A dashboard without a replay service is a server without replays, not one that doesn't start.
-          docker run --detach --name dashboard-alone --publish 3001:3000 \
-            --env HUB_URL=https://hub.example.com --env READ_URL=https://read.example.com race-intelligence-raceroom-dashboard
-          check http://localhost:3001/raceroom/ 200
-          docker rm --force dashboard-alone
-          # Refuses an unknown key, which it only can after asking the identity service.
-          status=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'X-Api-Key: unknown' http://localhost:5443/api/v1/recordings)
-          [ "$status" = 401 ] || { echo "::error::the ingest API answered $status"; exit 1; }
           # Through the dashboard, with the replay key, and with the read-only database login.
-          answer=$(curl -s -X POST -H 'Origin: http://localhost:3000' -H 'Content-Type: application/json' \
-            -d '{"sessionId":"00000000-0000-0000-0000-000000000000"}' http://localhost:3000/raceroom/replays)
+          answer=$(curl -s -X POST -H 'Origin: http://localhost:8080' -H 'Content-Type: application/json' \
+            -d '{"sessionId":"00000000-0000-0000-0000-000000000000"}' http://localhost:8080/raceroom/replays)
           echo "$answer" | grep -q 'Session not found' || { echo "::error::the replay service answered $answer"; exit 1; }
+          # A dashboard without a replay service is a server without replays, not one that doesn't start.
+          docker run --detach --name dashboard-alone --publish 3001:3000 race-intelligence-raceroom-dashboard
+          for _ in $(seq 15); do page=$(curl -s http://localhost:3001/raceroom/ || true); [ -n "$page" ] && break; sleep 2; done
+          echo "$page" | grep -q '"replays":false' || { echo "::error file=web/apps/raceroom/server.mjs::The page does not say that there are no replays"; exit 1; }
+          docker rm --force dashboard-alone
 
       # Next to the server above, because it must not touch it. Short races, so that it is soon done.
       - name: Start the demo server
@@ -272,10 +259,10 @@ jobs:
           sh deploy/new-env.sh .env.demo
           sed -i 's/^\(RACEROOM_DEMO_MINUTES\)=.*/\1=4/; s/^\(RACEROOM_DEMO_WEEKENDS\)=.*/\1=1/' .env.demo
           # The settings of a real server in the shell are not used.
-          if POSTGRES_PASSWORD=not-the-demo HUB_ORIGIN=http://not-the-demo sh deploy/demo.sh config | grep not-the-demo; then exit 1; fi
+          if POSTGRES_PASSWORD=not-the-demo RACEROOM_DEMO_MINUTES=not-the-demo sh deploy/demo.sh config | grep not-the-demo; then exit 1; fi
 
           demo() { sh deploy/demo.sh "$@"; }
-          stored() { curl -s "http://localhost:$1/api/v1/sessions" | grep -o '"recordingId"' | wc -l; }
+          stored() { curl -s "http://localhost:$1/raceroom/api/v1/sessions" | grep -o '"recordingId"' | wc -l; }
           # Up to four minutes, for the containers, the history and the pause between two weekends.
           until_is() {
             for _ in $(seq 120); do
@@ -286,20 +273,20 @@ jobs:
             return 1
           }
           history() { docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' race-intelligence-demo-raceroom-demo-history-1; }
-          drivers() { curl -s http://localhost:5344/api/v1/live/rooms | grep -o '"driverName"' | wc -l; }
+          drivers() { curl -s http://localhost:3300/live/rooms | grep -o '"driverName"' | wc -l; }
           page() { curl -s -o /dev/null -w '%{http_code}' http://localhost:3300/raceroom/; }
 
           demo up --detach --build --quiet-pull
           until_is 'exited 0' history
           until_is 200 page
           until_is 2 drivers
-          [ "$(stored 5349)" = 9 ] || { echo "::error::the history has $(stored 5349) recordings instead of 3 drivers in 3 sessions"; exit 1; }
+          [ "$(stored 3300)" = 9 ] || { echo "::error::the history has $(stored 3300) recordings instead of 3 drivers in 3 sessions"; exit 1; }
 
           # The history is made once.
           demo up --detach
           until_is 'exited 0' history
           [ "$(docker logs race-intelligence-demo-raceroom-demo-history-1 2>&1 | grep -c 'Everything is stored')" = 1 ] || { echo "::error::the history was made again"; exit 1; }
-          [ "$(stored 5049)" = 0 ] || { echo "::error::the real server has simulated sessions"; exit 1; }
+          [ "$(stored 8080)" = 0 ] || { echo "::error::the real server has simulated sessions"; exit 1; }
 
       - name: Show the logs
         if: failure()

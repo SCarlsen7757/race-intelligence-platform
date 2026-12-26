@@ -62,8 +62,8 @@ sample to the plugins that are enabled: the ingest plugin buffers and uploads fo
 the live plugin publishes the same samples straight to the hub. Neither path can stall the other —
 losing the network does not stop recording, and a full buffer does not stop the live view.
 
-The ingest API, hub and database run on the home server; the dashboard is a separate Node app on its
-own origin, and the browser opens its WebSocket directly at the hub. Each simulator has its own
+The ingest API, hub, database and dashboard run on the home server, behind a gateway that gives them one
+address. Each simulator has its own
 telemetry, database and dashboard, and the shared services never look inside them. See
 [ADR 0004](docs/decisions/0004-shared-code-and-per-game-services.md). To run it on your own server,
 follow [docs/deployment.md](docs/deployment.md).

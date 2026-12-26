@@ -19,7 +19,7 @@ import type {
   StoredSessionPage,
   StoredSession,
 } from './contracts';
-import { readUrl } from './readUrl';
+import { here } from '../config/here';
 
 /**
  * A read that failed, carrying the status so a caller can tell "no such session" from "the service
@@ -48,7 +48,7 @@ export class ReadApiError extends Error {
 const TOO_LONG_MS = 60_000;
 
 /**
- * One GET against the read API.
+ * One GET against the read API, which is below the dashboard of its game.
  *
  * The error path reads the body before throwing because the API answers failures with RFC 7807
  * problem documents, and their `detail` is written to be shown — "That lap holds 41000 samples;
@@ -61,7 +61,7 @@ export async function getJson<T>(
   priority: RequestPriority = 'auto',
 ): Promise<T> {
   const tooLong = AbortSignal.timeout(TOO_LONG_MS);
-  const response = await fetch(readUrl(path), {
+  const response = await fetch(here(path), {
     signal: signal === undefined ? tooLong : AbortSignal.any([signal, tooLong]),
     priority,
     headers: { accept: 'application/json' },
@@ -122,22 +122,22 @@ export function fetchSessions(options: FetchSessionsOptions = {}): Promise<Store
   }
 
   const suffix = query.size > 0 ? `?${query.toString()}` : '';
-  return getJson<StoredSessionPage>(`/api/v1/sessions${suffix}`, options.signal);
+  return getJson<StoredSessionPage>(`api/v1/sessions${suffix}`, options.signal);
 }
 
 /** One session, by its own id or that of a recording of it. Throws a {@link ReadApiError} with `isNotFound` when there is none. */
 export function fetchSession(id: string, signal?: AbortSignal): Promise<StoredSession> {
-  return getJson<StoredSession>(`/api/v1/sessions/${id}`, signal);
+  return getJson<StoredSession>(`api/v1/sessions/${id}`, signal);
 }
 
 /** Every lap of its driver, in lap order. */
 export function fetchLaps(recordingId: string, signal?: AbortSignal): Promise<StoredLap[]> {
-  return getJson<StoredLap[]>(`/api/v1/recordings/${recordingId}/laps`, signal);
+  return getJson<StoredLap[]>(`api/v1/recordings/${recordingId}/laps`, signal);
 }
 
 /** The laps of everybody in the session. Empty when the timing was not saved. */
 export function fetchTiming(sessionId: string, signal?: AbortSignal): Promise<CarTiming[]> {
-  return getJson<CarTiming[]>(`/api/v1/sessions/${sessionId}/timing`, signal);
+  return getJson<CarTiming[]>(`api/v1/sessions/${sessionId}/timing`, signal);
 }
 
 /**
@@ -150,7 +150,7 @@ export function fetchSampledLapNumbers(
   recordingId: string,
   signal?: AbortSignal,
 ): Promise<number[]> {
-  return getJson<number[]>(`/api/v1/recordings/${recordingId}/telemetry/laps`, signal);
+  return getJson<number[]>(`api/v1/recordings/${recordingId}/telemetry/laps`, signal);
 }
 
 /**
@@ -164,7 +164,7 @@ export function fetchTrend(
   signal?: AbortSignal,
 ): Promise<StoredTrend> {
   return getJson<StoredTrend>(
-    `/api/v1/recordings/${recordingId}/telemetry/trend?channels=${channels.join(',')}&highest=${highest.join(',')}`,
+    `api/v1/recordings/${recordingId}/telemetry/trend?channels=${channels.join(',')}&highest=${highest.join(',')}`,
     signal,
   );
 }
@@ -178,7 +178,7 @@ export function fetchLapsTelemetry(
   priority?: RequestPriority,
 ): Promise<StoredTelemetry> {
   return getJson<StoredTelemetry>(
-    `/api/v1/recordings/${recordingId}/telemetry?lap=${lapNumbers.join(',')}&channels=${channels.join(',')}`,
+    `api/v1/recordings/${recordingId}/telemetry?lap=${lapNumbers.join(',')}&channels=${channels.join(',')}`,
     signal,
     priority,
   );

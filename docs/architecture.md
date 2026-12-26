@@ -703,7 +703,7 @@ work can start before multi-simulator support is finished, and probably will.
 - Server-side lap history, so a race engineer sees a whole stint rather than the last lap *(built)*
 - A low-rate channel for slow-moving values such as car damage *(built)*
 - Live hub: publisher and viewer sockets, room registry, timing tower *(built)*
-- Dashboard: TanStack Start on its own origin, the room in the URL, timing tower with expandable
+- Dashboard: TanStack Start, the room in the URL, timing tower with expandable
   per-lap rows *(built)*
 - Tabs of charts that the engineer arranges, out of a catalogue of ready-made ones *(built; sharing
   them as a file is not)*
@@ -767,10 +767,11 @@ in silently:
 |---|---|
 | [0001](decisions/0001-per-sim-storage.md) | Storage becomes one database per simulator |
 | [0002](decisions/0002-cross-sim-translator.md) | The translator that restores cross-simulator comparison |
-| [0003](decisions/0003-deployment-topology.md) | Containers, their addresses and one tunnel |
+| [0003](decisions/0003-deployment-topology.md) | Containers and one tunnel |
 | [0004](decisions/0004-shared-code-and-per-game-services.md) | What games share, and what each game owns |
 | [0005](decisions/0005-sessions-and-recordings.md) | A session that several drivers record |
 | [0006](decisions/0006-everybody-has-an-id.md) | Everybody in a race is known by their id |
+| [0007](decisions/0007-one-address.md) | One address, with a gateway in front |
 
 ---
 

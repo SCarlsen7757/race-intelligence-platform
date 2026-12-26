@@ -2,9 +2,6 @@ import type { LiveViewCommand, LiveViewMessage } from './contracts';
 import { hubSocketUrl } from './hubUrl';
 import type { LiveStore } from './store';
 
-/** Where the hub's viewing socket lives. Must match `WatchSessionEndpoint`. */
-const VIEW_PATH = '/live/view';
-
 const FIRST_RECONNECT_DELAY_MS = 500;
 const MAX_RECONNECT_DELAY_MS = 10_000;
 
@@ -15,10 +12,6 @@ const MAX_RECONNECT_DELAY_MS = 10_000;
  * watching once it is back. That last part is what makes a dropped connection invisible: the hub
  * keeps a room alive for thirty seconds after its last frame, so a socket that drops and returns
  * inside that window resumes the same room rather than sending the user back to the list.
- *
- * The socket is opened against the **hub's** origin, not the page's. The dashboard is served by a
- * Node process on its own origin now, so there is nothing to infer from `window.location` — see
- * `hubUrl.ts`.
  */
 export class LiveConnection {
   private socket: WebSocket | null = null;
@@ -165,7 +158,7 @@ export class LiveConnection {
   }
 
   private open(): void {
-    const socket = new WebSocket(hubSocketUrl(VIEW_PATH));
+    const socket = new WebSocket(hubSocketUrl());
     this.socket = socket;
 
     socket.onopen = () => {

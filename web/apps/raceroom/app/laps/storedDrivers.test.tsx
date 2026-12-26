@@ -123,7 +123,7 @@ describe('a session that several drivers recorded', () => {
     session = SESSION;
     everybody = TIMING;
     vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
-      const url = new URL(input as string);
+      const url = new URL(input as string, location.href);
       requests.push(url.pathname + url.search);
       return Promise.resolve(Response.json(answer(url.pathname, url.searchParams)));
     });
@@ -265,7 +265,7 @@ describe('a session that several drivers recorded', () => {
     session = { ...SESSION, sessionId: BO, recordings: [recording(BO, 0, 'Bo')] };
     const { promise: arrived, resolve: arrive } = Promise.withResolvers<void>();
     vi.mocked(fetch).mockImplementation(async (input) => {
-      const url = new URL(input as string);
+      const url = new URL(input as string, location.href);
       const body = answer(url.pathname, url.searchParams);
       if (url.pathname.endsWith('/timing')) {
         session = SESSION;
@@ -311,7 +311,7 @@ describe('a session that several drivers recorded', () => {
   it('loads the timing again when that is older than the session', async () => {
     everybody = [timing(0, 'Bo', [BO, BO_AGAIN]), timing(1, 'Anna', [ANNA])];
     vi.mocked(fetch).mockImplementation((input) => {
-      const url = new URL(input as string);
+      const url = new URL(input as string, location.href);
       requests.push(url.pathname);
       const body = answer(url.pathname, url.searchParams);
       if (url.pathname.endsWith('/timing')) {

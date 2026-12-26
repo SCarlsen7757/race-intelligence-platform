@@ -268,54 +268,34 @@ public sealed class LiveEndpointsEndToEndTests
     }
 
     /// <summary>
-    /// The viewing socket is open — no key — so the origin check is the only thing standing between
-    /// a session's live timing and any page that cares to open a socket at it. Before the dashboard
-    /// moved to its own origin this was unset, which means every origin was accepted.
+    /// The viewing socket has no key, so nothing else keeps the page of another site from watching through the
+    /// browser of somebody at home.
     /// </summary>
-    [Fact]
-    public async Task A_browser_on_an_unlisted_origin_is_refused_the_upgrade()
+    [Theory]
+    [InlineData("http://another-site.test")]
+    [InlineData("http://127.0.0.1:1")]
+    [InlineData("null")]
+    public async Task A_page_of_another_site_can_not_watch(string origin)
     {
         await using var server = await LiveHubServer.StartAsync();
 
-        var refused = await Should.ThrowAsync<WebSocketException>(
-            () => server.ConnectViewerAsync("http://not-the-dashboard.test"));
+        var refused = await Should.ThrowAsync<WebSocketException>(() => server.ConnectViewerAsync(origin));
 
         refused.Message.ShouldContain("403");
     }
 
-    /// <summary>
-    /// The configured origin still gets in, and a client that sends no <c>Origin</c> at all — a
-    /// collector, curl, a test harness — is unaffected. Origin is a browser's self-report about
-    /// which page opened the connection; it says nothing about a program, and treating its absence
-    /// as a rejection would break every non-browser client for no gain.
-    /// </summary>
-    [Fact]
-    public async Task The_configured_origin_and_clients_that_send_none_are_both_accepted()
+    /// <summary>A program sends no <c>Origin</c>. A proxy in front may have taken the encryption off.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("http")]
+    [InlineData("https")]
+    public async Task A_page_on_the_same_address_and_a_program_can_watch(string? scheme)
     {
         await using var server = await LiveHubServer.StartAsync();
 
-        using var dashboard = await server.ConnectViewerAsync(LiveHubServer.AllowedOrigin);
-        dashboard.State.ShouldBe(WebSocketState.Open);
+        using var viewer = await server.ConnectViewerAsync(scheme is null ? null : $"{scheme}://{server.BaseAddress.Authority}");
 
-        using var collector = await server.ConnectViewerAsync();
-        collector.State.ShouldBe(WebSocketState.Open);
-    }
-
-    /// <summary>
-    /// An empty origin list means "accept every origin" as far as ASP.NET Core is concerned, so a
-    /// hub that forgot the setting would look configured and be open to every page on the internet.
-    /// Refusing to start is the honest outcome.
-    /// </summary>
-    [Fact]
-    public async Task The_hub_refuses_to_start_with_no_allowed_origins()
-    {
-        var failure = await Should.ThrowAsync<OptionsValidationException>(
-            () => LiveHubServer.StartAsync(new Dictionary<string, string?>
-            {
-                ["Live:AllowedOrigins:0"] = null,
-            }));
-
-        failure.Message.ShouldContain("Live:AllowedOrigins");
+        viewer.State.ShouldBe(WebSocketState.Open);
     }
 
     /// <summary>

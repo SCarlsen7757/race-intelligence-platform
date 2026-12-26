@@ -11,7 +11,6 @@ using Microsoft.Extensions.DependencyInjection;
 using RaceIntelligence.Identity.Client;
 using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
-using RaceIntelligence.Web.Shared;
 using RaceIntelligence.Web.Shared.Transport;
 using Shouldly;
 
@@ -46,9 +45,6 @@ public sealed class LiveHubServer : IAsyncDisposable
     /// <summary>The address the server bound to, including the port the OS chose.</summary>
     public Uri BaseAddress { get; }
 
-    /// <summary>The only browser origin this server accepts.</summary>
-    public const string AllowedOrigin = "http://dashboard.test";
-
     /// <summary>Starts the hub on a free loopback port.</summary>
     /// <param name="settings">
     /// Overrides for the configuration. A null value removes a setting entirely, which is how
@@ -61,16 +57,13 @@ public sealed class LiveHubServer : IAsyncDisposable
 
         var configuration = new Dictionary<string, string?>
         {
-            ["Live:AllowedOrigins:0"] = AllowedOrigin,
             ["Identity:BaseUrl"] = "http://identity.test",
             ["Identity:ServiceKey"] = "test-service-key",
         };
 
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
         {
-            // Removed rather than set to null: a key present with a null value still binds — an
-            // origin list of one null entry, which passes a length check and then crashes the
-            // WebSocket middleware. Absence is what a forgotten setting actually looks like.
+            // Removed rather than set to null, because that is what a forgotten setting looks like.
             if (value is null)
             {
                 configuration.Remove(key);
@@ -116,9 +109,8 @@ public sealed class LiveHubServer : IAsyncDisposable
 
     /// <summary>Opens a viewing socket. No key — the endpoint is open.</summary>
     /// <param name="origin">
-    /// The <c>Origin</c> header to send, or null to send none. Null is what a collector or any
-    /// other non-browser client does, and is deliberately still accepted; a browser always sends
-    /// one, and it is checked against <see cref="LiveHubOptions.AllowedOrigins"/>.
+    /// The <c>Origin</c> header to send, or null to send none, as a collector or any other program does. A
+    /// browser always sends one.
     /// </param>
     public async Task<ClientWebSocket> ConnectViewerAsync(string? origin = null)
     {
@@ -206,7 +198,7 @@ public sealed class LiveHubServer : IAsyncDisposable
     public async Task<string> GetRoomListJsonAsync()
     {
         using var client = new HttpClient { BaseAddress = BaseAddress };
-        return await client.GetStringAsync("api/v1/live/rooms", TestContext.Current.CancellationToken);
+        return await client.GetStringAsync("live/rooms", TestContext.Current.CancellationToken);
     }
 
     private Uri SocketUri(string path) =>

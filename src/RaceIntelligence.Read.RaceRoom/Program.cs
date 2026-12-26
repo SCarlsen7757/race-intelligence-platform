@@ -46,32 +46,12 @@ builder.Services.AddScoped<ITimingReader>(services =>
 // no answer holds a secret or repeats what the request said.
 builder.Services.AddResponseCompression(options => options.EnableForHttps = true);
 
-// Which origins may read this, validated at startup rather than on the first request — a misconfigured
-// allowlist should stop the container, not surface as a dashboard that loads and then cannot fetch.
-builder.Services.AddOptions<ReadApiOptions>()
-    .Bind(builder.Configuration.GetSection(ReadApiOptions.SectionName))
-    .ValidateDataAnnotations()
-    .ValidateOnStart();
-
-// Same shape as the hub's dashboard policy, and the same reasoning: an explicit origin list, GET
-// only, and no credentials — the reading side carries none, and AllowCredentials would additionally
-// forbid the list from ever being relaxed for a quick diagnosis.
-builder.Services.AddCors();
-builder.Services.AddOptions<Microsoft.AspNetCore.Cors.Infrastructure.CorsOptions>()
-    .Configure<Microsoft.Extensions.Options.IOptions<ReadApiOptions>>((cors, read) =>
-        cors.AddDefaultPolicy(policy => policy
-            .WithOrigins(read.Value.AllowedOrigins)
-            .WithMethods("GET")
-            .AllowAnyHeader()));
-
 var app = builder.Build();
 
 app.UseSerilogRequestLogging();
 app.UseProblemAnswers();
 
 app.UseResponseCompression();
-
-app.UseCors();
 
 app.MapDefaultEndpoints();
 

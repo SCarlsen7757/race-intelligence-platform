@@ -28,7 +28,6 @@ public sealed class LiveHubFixture
     {
         Options = Microsoft.Extensions.Options.Options.Create(new LiveHubOptions
         {
-            AllowedOrigins = ["http://dashboard.test"],
             RoomExpiry = roomExpiry ?? TimeSpan.FromSeconds(30),
         });
 

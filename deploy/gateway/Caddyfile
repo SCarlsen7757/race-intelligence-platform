@@ -1,0 +1,73 @@
+# The one entrance of the server. Every service is behind it, and none has a port of its own.
+#
+# Each game has its own routes, in a file in games/. Without its services they lead nowhere.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+# Sends a request on to a service, together with who asked and how. What a client says about that itself is replaced.
+(proxy) {
+	reverse_proxy {args[0]} {
+		header_up X-Forwarded-For {vars.client}
+		header_up X-Forwarded-Proto {vars.scheme}
+	}
+}
+
+(site) {
+	# A path with one of these can be one thing to the gateway and another to the service behind it, and so reach what
+	# is not open. No page or collector writes them.
+	@ambiguous vars_regexp {uri} (?i)^[^?]*(%2e|%2f|%5c|\\|//|/\.\.?([/?]|$))
+	respond @ambiguous 404
+
+	# Cloudflare asks for a login on /admin, and /ADMIN or /%61dmin may get past that. They would be the same page here.
+	@misspelled {
+		path /admin /admin/*
+		not vars_regexp {uri} ^/admin([/?]|$)
+	}
+	respond @misspelled 404
+
+	redir / /raceroom/
+
+	# The admin portal. What the services ask the identity service, /service, is not below it.
+	redir /admin /admin/
+	handle /admin/* {
+		import proxy identity:8080
+	}
+
+	# Nothing else has a use for the login of an administrator.
+	request_header -Cookie
+
+	# The live view of every game, and where collectors send it.
+	handle /live/* {
+		import proxy hub:8080
+	}
+
+	import games/*.caddy
+
+	respond 404
+}
+
+# For the network at home.
+:8080 {
+	vars {
+		client {remote_host}
+		scheme http
+	}
+	route {
+		import site
+	}
+}
+
+# For the Cloudflare tunnel alone, which is why compose.yml does not publish it. Cloudflare says who asked, and anybody
+# else who reaches this port could say the same.
+:8081 {
+	vars {
+		client {header.CF-Connecting-IP}
+		scheme {header.X-Forwarded-Proto}
+	}
+	route {
+		import site
+	}
+}
