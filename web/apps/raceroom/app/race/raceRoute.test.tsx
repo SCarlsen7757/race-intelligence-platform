@@ -11,7 +11,7 @@ import {
   type FetchStub,
   type StubResponse,
 } from '@race-intelligence/shared/testing/stubFetch.ts';
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SlowFrame } from '../telemetry/contracts';
 import { carFrame } from '../testing/carFrame';
@@ -422,24 +422,45 @@ describe('the Race screen', () => {
     ]);
   });
 
-  it('has the same shape for a class in the circle as in the list by the tabs', async () => {
+  it('has the same shape for a class in the circle as in the list by the tabs, and no logos', async () => {
+    vi.stubGlobal(
+      'Image',
+      class {
+        onload = () => {};
+        set src(_address: string) {
+          setTimeout(() => this.onload());
+        }
+      },
+    );
     await open();
-    await race(100);
+    // The game's own, of which there are logos.
+    await race(100, (row) => ({
+      ...row,
+      simCarClassId: row.simCarClassId === 'fast' ? '13129' : '1703',
+    }));
+    await waitFor(() => expect(classList()!.querySelectorAll('image')).toHaveLength(2));
+    expect(document.querySelectorAll('.timing image').length).toBeGreaterThan(0);
+
     const marks = (parent: Element) =>
       [...parent.querySelectorAll(':is(circle, rect, path)[fill^="var(--class-"]')].map(
         (mark) => `${mark.tagName} ${mark.getAttribute('fill')}`,
       );
     const listed = (name: string) =>
-      marks(screen.getAllByRole('listitem').find((item) => item.textContent === name)!);
+      marks(
+        screen
+          .getAllByRole('listitem')
+          .find((item) => item.textContent === name)!
+          .querySelector('svg')!,
+      );
     const onCircle = (driver: string) =>
       [...document.querySelectorAll('.doom__circle g')]
         .filter((car) => car.querySelector('title')?.textContent?.startsWith(driver))
         .flatMap(marks);
 
-    expect(listed('Class fast')).toHaveLength(1);
-    expect(listed('Class fast')).not.toEqual(listed('Class slow'));
-    expect(onCircle('Ben Blue')).toEqual(listed('Class fast'));
-    expect(onCircle('Cleo Cole')).toEqual(listed('Class slow'));
+    expect(listed('Hypercars')).toHaveLength(1);
+    expect(listed('Hypercars')).not.toEqual(listed('GTR 3'));
+    expect(onCircle('Ben Blue')).toEqual(listed('Hypercars'));
+    expect(onCircle('Cleo Cole')).toEqual(listed('GTR 3'));
     expect(document.querySelector('.doom__circle image')).toBeNull();
   });
 

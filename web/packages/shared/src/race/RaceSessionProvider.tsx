@@ -10,10 +10,12 @@ import { followRunningLap } from './runningLap';
 import { RaceSessionContext } from './session';
 import { standings } from './standings';
 import { usualLoss } from './stopLoss';
-import { useField } from './useField';
+import type { Field } from './useField';
 
 interface RaceSessionProviderProps {
   rows: readonly TowerRow[];
+  /** Of the same rows. */
+  field: Field;
   race: RaceState;
   state: SessionStateMessage | null;
   end: RaceEnd | null;
@@ -27,10 +29,10 @@ interface RaceSessionProviderProps {
 
 /** Works out what the charts of a live session share. */
 export function RaceSessionProvider(props: RaceSessionProviderProps) {
-  const { rows, race, state, end, isRace, selected, telemetry, stale, select, children } = props;
+  const { rows, field, race, state, end, isRace, selected, telemetry, stale, select, children } =
+    props;
   const table = standings(rows, race);
   const driver = table.find(({ row }) => row.driverKey === selected);
-  const { names, classes } = useField(rows);
   const laps = useLapHistory(selected)?.laps ?? [];
   const runningLap = useRunningLap(selected, telemetry, state?.layoutLengthMeters ?? undefined);
 
@@ -48,8 +50,7 @@ export function RaceSessionProvider(props: RaceSessionProviderProps) {
         isRace,
         stale,
         standings: table,
-        names,
-        classes,
+        ...field,
         selected,
         select,
         driver,
