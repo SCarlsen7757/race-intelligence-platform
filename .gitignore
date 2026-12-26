@@ -45,6 +45,8 @@ TestResults/
 !.env.demo.example
 appsettings.Local.json
 appsettings.*.Local.json
+# What the admin portal makes for a collector, with a key in it.
+appsettings.raceroom.json
 secrets.json
 
 ## Aspire

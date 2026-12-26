@@ -21,17 +21,14 @@ public sealed class IngestOptions
     /// (<c>api/v1/recordings</c>, ...) combine correctly with <see cref="HttpClient.BaseAddress"/>.
     /// </summary>
     /// <remarks>
-    /// Accepts either a concrete address (<c>https://home-server:5443/</c>) for a standalone
-    /// deployment, or a service-discovery name (<c>https+http://ingest-api/</c>) when something —
+    /// Accepts either a concrete address (<c>http://home-server:8080/raceroom/ingest/</c>) for a server, or a service-discovery name (<c>https+http://ingest-api/</c>) when something —
     /// Aspire's AppHost in the local dev loop — resolves logical service names for us.
     /// </remarks>
     [ServiceUrl]
-    public string BaseUrl { get; init; } = "https://localhost:5443/";
+    public string BaseUrl { get; init; } = string.Empty;
 
     /// <summary>
-    /// Shared secret sent as the <c>X-Api-Key</c> header on every ingest API request. Never commit
-    /// a real value to <c>appsettings.json</c> — supply it via user secrets or an environment
-    /// variable on the collecting machine.
+    /// The driver's collector key, sent as the <c>X-Api-Key</c> header on every request. Never commit a real one.
     /// </summary>
     public string ApiKey { get; init; } = string.Empty;
 
@@ -76,14 +73,12 @@ public sealed class IngestOptionsValidator : IValidateOptions<IngestOptions>
 
         if (string.IsNullOrWhiteSpace(options.BaseUrl))
         {
-            failures.Add("'Collector:Ingest:BaseUrl' is required when 'Collector:Ingest:Enabled' is true.");
+            failures.Add("'Collector:Ingest:BaseUrl', the address that laps are sent to.");
         }
 
         if (string.IsNullOrWhiteSpace(options.ApiKey))
         {
-            failures.Add(
-                "'Collector:Ingest:ApiKey' is required when 'Collector:Ingest:Enabled' is true. "
-                + "Supply it via user secrets or the Collector__Ingest__ApiKey environment variable.");
+            failures.Add("'Collector:Ingest:ApiKey', the driver's key.");
         }
 
         return failures.Count > 0

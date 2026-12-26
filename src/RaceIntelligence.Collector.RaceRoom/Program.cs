@@ -9,13 +9,13 @@ using RaceIntelligence.RaceRoom.Telemetry;
 // The connector reads a Windows shared-memory block. The projects themselves stay platform-neutral
 // so the tests can run on Linux, which is why the warning is suppressed here and nowhere else.
 #pragma warning disable CA1416
-CollectorHost.Run<RaceRoomReading>(
+return await CollectorHost.RunAsync<RaceRoomReading>(
     args,
+    // The admin portal gives the file this name.
+    $"appsettings.{RaceRoomGame.Identity.Key}.json",
     [
-        // Storing is what the platform is for.
-        new PluginCandidate(IngestOptions.PluginId, EnabledByDefault: true, () => new IngestPlugin<RaceRoomReading>()),
-        // It shows this session to other people, which nobody should start doing because they updated.
-        new PluginCandidate(LiveOptions.PluginId, EnabledByDefault: false, () => new LivePlugin<RaceRoomReading>
+        new PluginCandidate(IngestOptions.PluginId, PluginUse.UnlessTurnedOff, () => new IngestPlugin<RaceRoomReading>()),
+        new PluginCandidate(LiveOptions.PluginId, PluginUse.Always, () => new LivePlugin<RaceRoomReading>
         {
             GameKey = RaceRoomGame.Identity.Key,
             Projection = new RaceRoomLiveProjection(),

@@ -17,16 +17,17 @@ Console.WriteLine(options.Session is SessionChoice.Endless
     : options.Scenario is Scenario.Random
     ? $"This race is number {options.Seed}. --seed {options.Seed} drives it again."
     : $"This is the {options.Scenario} race.");
-CollectorHost.Run<RaceRoomReading>(
+return await CollectorHost.RunAsync<RaceRoomReading>(
     args,
+    // A file from an admin portal is for real races.
+    settingsFile: null,
     [
         // Off unless asked for, so that a simulated race does not end up among real sessions by accident.
-        new PluginCandidate(IngestOptions.PluginId, EnabledByDefault: false, () => new SimulatedIngestPlugin()),
-        new PluginCandidate(LiveOptions.PluginId, EnabledByDefault: true, () => new LivePlugin<RaceRoomReading>
+        new PluginCandidate(IngestOptions.PluginId, PluginUse.WhenTurnedOn, () => new SimulatedIngestPlugin()),
+        new PluginCandidate(LiveOptions.PluginId, PluginUse.Always, () => new LivePlugin<RaceRoomReading>
         {
             GameKey = RaceRoomGame.Identity.Key,
             Projection = new RaceRoomLiveProjection(),
         }),
     ],
     (_, standingsInterval, _) => new SimulatedRaceSource(options, standingsInterval, TimeProvider.System));
-return 0;

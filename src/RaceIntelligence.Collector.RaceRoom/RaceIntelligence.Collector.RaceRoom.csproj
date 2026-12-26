@@ -8,6 +8,11 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" />
   </ItemGroup>
 
+  <!-- The keys of whoever builds the program must not be sent to others together with it. -->
+  <ItemGroup>
+    <Content Update="appsettings.Development.json;appsettings.raceroom.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
   <!-- The program a RaceRoom driver runs. The set of plugins is fixed here and chosen by
        configuration; another simulator is another project like this one. -->
   <ItemGroup>

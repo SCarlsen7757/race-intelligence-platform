@@ -32,13 +32,12 @@ namespace RaceIntelligence.Collector.Abstractions;
 public interface ITelemetryPlugin
 {
     /// <summary>
-    /// Stable identifier, used as the configuration sub-section under <c>Collector</c> and as the
-    /// name on the command line (<c>--plugin ingest</c>). Lowercase, no spaces.
+    /// Stable identifier, and the name of its block of settings under <c>Collector</c>.
     /// </summary>
     string Id { get; }
 
     /// <summary>
-    /// Adds this plugin's services to the host. Called only when the plugin is enabled, so an
+    /// Adds this plugin's services to the host. Called only when the plugin runs, so an
     /// implementation never needs to check.
     /// </summary>
     /// <remarks>

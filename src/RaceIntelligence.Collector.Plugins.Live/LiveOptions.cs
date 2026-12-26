@@ -22,7 +22,7 @@ public sealed class LiveOptions
     /// </summary>
     /// <remarks>An <c>http</c>/<c>https</c> address like every other one. It becomes <c>ws</c>/<c>wss</c> when the socket is opened.</remarks>
     [ServiceUrl]
-    public string BaseUrl { get; init; } = "https://localhost:5444/";
+    public string BaseUrl { get; init; } = string.Empty;
 
     /// <summary>The driver's collector key, the same one as for the ingest API.</summary>
     /// <remarks>
@@ -88,8 +88,7 @@ public sealed class LiveOptions
 }
 
 /// <summary>
-/// Validates the rules that depend on the plugin being switched on, and the one that depends on the
-/// collector's own poll rate.
+/// Validates what an attribute can't: that there is an address and a key, and that nothing is sent faster than it is read.
 /// </summary>
 public sealed class LiveOptionsValidator(IOptions<CollectorOptions> collectorOptions) : IValidateOptions<LiveOptions>
 {
@@ -102,7 +101,7 @@ public sealed class LiveOptionsValidator(IOptions<CollectorOptions> collectorOpt
 
         if (string.IsNullOrWhiteSpace(options.BaseUrl))
         {
-            failures.Add("'Collector:Live:BaseUrl' is required when 'Collector:Live:Enabled' is true.");
+            failures.Add("'Collector:Live:BaseUrl', the address of the server.");
         }
         else if (!Uri.TryCreate(options.BaseUrl, UriKind.Absolute, out var url) || url.Scheme is not ("http" or "https"))
         {
@@ -112,9 +111,7 @@ public sealed class LiveOptionsValidator(IOptions<CollectorOptions> collectorOpt
 
         if (string.IsNullOrWhiteSpace(options.ApiKey))
         {
-            failures.Add(
-                "'Collector:Live:ApiKey' is required when 'Collector:Live:Enabled' is true. "
-                + "Supply it via user secrets or the Collector__Live__ApiKey environment variable.");
+            failures.Add("'Collector:Live:ApiKey', the driver's key.");
         }
 
         var pollInterval = collectorOptions.Value.PollInterval;

@@ -26,13 +26,12 @@ public class IngestOptionsValidatorTests
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
-    public void A_missing_api_key_is_rejected_with_a_message_naming_how_to_supply_it(string apiKey)
+    public void A_missing_api_key_is_rejected(string apiKey)
     {
         var result = Validate(new IngestOptions { BaseUrl = "https://home-server:5443/", ApiKey = apiKey });
 
         result.Failed.ShouldBeTrue();
         result.FailureMessage.ShouldContain("Collector:Ingest:ApiKey");
-        result.FailureMessage.ShouldContain("Collector__Ingest__ApiKey", customMessage: "the message should say how to set it without committing it.");
     }
 
     [Fact]
@@ -42,11 +41,5 @@ public class IngestOptionsValidatorTests
 
         result.Failed.ShouldBeTrue();
         result.FailureMessage.ShouldContain("Collector:Ingest:BaseUrl");
-    }
-
-    [Fact]
-    public void The_defaults_need_only_an_api_key_to_be_valid()
-    {
-        Validate(new IngestOptions { ApiKey = "key" }).Succeeded.ShouldBeTrue();
     }
 }

@@ -524,8 +524,8 @@ Process failure, permanent rejections or a shutdown that exceeds the drain deadl
 
 ### Composition is config-driven, not dynamic
 
-The set of plugins the collector *can* run is fixed when it is built; configuration chooses which of
-them actually run. That keeps the build trimmable and AOT-safe, avoids a public plugin API to keep
+The set of plugins the collector *can* run is fixed when it is built. The live view always runs, and
+configuration chooses the others. That keeps the build trimmable and AOT-safe, avoids a public plugin API to keep
 compatible across versions, and makes a misconfigured plugin a startup failure rather than a
 load-time surprise mid-race. A genuinely new destination needs a rebuild — which, for a platform
 deployed by the person developing it, is not a cost.
@@ -699,7 +699,7 @@ work can start before multi-simulator support is finished, and probably will.
 ### In progress — the live dashboard
 
 - Whole-field standings from the connector, and the live wire contracts *(built)*
-- Collector live publishing, independently switchable from archiving *(built)*
+- Collector live publishing, independent of archiving *(built)*
 - Server-side lap history, so a race engineer sees a whole stint rather than the last lap *(built)*
 - A low-rate channel for slow-moving values such as car damage *(built)*
 - Live hub: publisher and viewer sockets, room registry, timing tower *(built)*

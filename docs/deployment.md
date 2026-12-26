@@ -197,7 +197,8 @@ old ones afterwards, so do this when nobody drives.
 2. On the server: `git pull`, then `docker compose up -d --build`. `HUB_ORIGIN`, `RACEROOM_DASHBOARD_ORIGIN` and
    `RACEROOM_READ_ORIGIN` in `.env` are not used any more and can be removed.
 3. In Cloudflare: do the steps [above](#cloudflare-tunnel), and delete the four old hostnames of the tunnel.
-4. On each gaming PC: the new [collector](#gaming-pc-the-collector) with the new addresses.
+4. On each gaming PC: the new [collector](#gaming-pc-the-collector) with its settings file. Environment variables from before
+   (`Collector__…`) go before the file, so remove them.
 
 ## A demo server
 
@@ -251,57 +252,35 @@ docker compose exec postgres psql -U postgres raceroom
 
 ## Gaming PC: the collector
 
-Publish it once:
+Make the program once, on a computer with the .NET SDK:
 
 ```powershell
-dotnet publish src/RaceIntelligence.Collector.RaceRoom -c Release -o C:\race-collector
+dotnet publish src/RaceIntelligence.Collector.RaceRoom -p:PublishProfile=ForDrivers -o C:\race-collector
 ```
 
-Then run it with the server's addresses. Use the **published exe**, not `dotnet run`:
-`Properties/launchSettings.json` forces `DOTNET_ENVIRONMENT=Development`, which would load the
-committed development settings instead of the server's real ones.
+That folder is all that a driver needs, on a 64-bit Windows computer. Nothing has to be installed. It holds no key and no address, so the
+same one can be sent to everybody.
 
-On the same LAN as the server:
+Each driver then puts one more file in the folder, `appsettings.raceroom.json`, and starts
+`RaceIntelligence.Collector.RaceRoom.exe`:
 
-```powershell
-$env:Collector__Ingest__BaseUrl = "http://<server-lan-ip>:8080/raceroom/ingest/"
-$env:Collector__Ingest__ApiKey  = "<your key from the admin portal>"
-$env:Collector__Live__BaseUrl   = "http://<server-lan-ip>:8080/"
-$env:Collector__Live__ApiKey    = "<the same key>"
-
-C:\race-collector\RaceIntelligence.Collector.RaceRoom.exe --live
+```json
+{
+  "Collector": {
+    "Ingest": { "BaseUrl": "https://rip.<domain>/raceroom/ingest/", "ApiKey": "<the driver's key>" },
+    "Live": { "BaseUrl": "https://rip.<domain>/", "ApiKey": "<the same key>", "ClientName": "Gaming PC" }
+  }
+}
 ```
 
-### A collector on another network
-
-Same executable, public addresses instead of LAN ones:
-
-```powershell
-$env:Collector__Ingest__BaseUrl = "https://rip.<domain>/raceroom/ingest/"
-$env:Collector__Ingest__ApiKey  = "<this driver's own key>"
-$env:Collector__Live__BaseUrl   = "https://rip.<domain>/"
-$env:Collector__Live__ApiKey    = "<the same key>"
-
-C:\race-collector\RaceIntelligence.Collector.RaceRoom.exe --live
-```
-
-Three things differ, and each has bitten somebody:
-
-- **Each driver gets their own key**, for uploading and publishing alike. Revoking it in the portal stops
+- **Each driver gets their own key** from the admin portal, for storing and for the live view alike. Revoking it stops
   that driver within a minute and leaves everyone else uploading.
-- **`Collector__Live__BaseUrl` must be a real, reachable address.** The socket scheme is derived
-  from it, so `https://` gives `wss://` and `http://` silently gives `ws://`. Unlike the ingest URL
-  it cannot be a service-discovery name: the collector dials the hub with a `ClientWebSocket`,
-  which never passes through the `HttpClient` that resolves those names.
-- **`https://`, not `http://`.** The key is sent on every request, so its confidentiality is
-  the transport's. Over plaintext across the internet it is worth nothing.
+- **`https://`, not `http://`.** The key is sent on every request, and `http://` lets everybody on the way read it. At home
+  the addresses can be `http://<server-lan-ip>:8080/raceroom/ingest/` and `http://<server-lan-ip>:8080/`.
+- **Both addresses end with a slash.** The collector doesn't start without it.
 
-Both base URLs **must end in a trailing slash**. They are `[ServiceUrl]`-validated and the collector
-refuses to start without it, because the relative request paths would otherwise replace the last
-segment rather than append to it.
-
-`--live` is required: live publishing is off in the shipped defaults, so without it the collector
-archives but the dashboard stays empty.
+A collector always sends the live view. To not store anything, start it with `--no-ingest`. All settings are in
+[development.md](development.md#configuration-reference).
 
 ### What it does when things go wrong
 
@@ -315,6 +294,8 @@ Worth knowing before a race rather than during one.
 | **Key revoked** | Uploading and the live view stop within a minute. What the collector still had queued for that session is dropped. |
 | **Live hub down** | Reconnects with 1s to 30s backoff, logging "Archiving is unaffected." |
 | **Buffer full** | Keeps polling. At 20,000 queued items it no longer stores new samples and the timing of the other cars, counts what is lost and logs warnings. The live view goes on. It reserves 64 more slots for session and lap events. |
+| **A setting is missing or wrong** | It says which one, and the window stays open until a key is pressed. |
+| **Key wrong or not known** | The live view logs that the hub does not accept the key, and tries again every 30 seconds at most. |
 | **The collector itself crashes** | It prints a stack trace and exits. There is no supervision and no auto-restart, deliberately: a wedged process retrying during a race is worse than a stopped one you debug afterwards. |
 
 **It cannot steal focus from the game.** It is a console worker with no UI framework of any kind — no
