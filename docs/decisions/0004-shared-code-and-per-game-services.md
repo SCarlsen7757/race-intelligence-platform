@@ -2,7 +2,8 @@
 
 **Status:** Accepted and built.
 **Changed later by:** [0005](0005-sessions-and-recordings.md). A recording has an owner and a session does not, and the
-writer may delete the rows that joining two sessions replaces.
+writer may delete the rows that joining two sessions replaces. [0008](0008-a-game-owns-its-storage-code.md) moves all
+storage code into the game's project.
 **Builds on:** [0001 — per-simulator storage](0001-per-sim-storage.md) and
 [0003 — deployment topology](0003-deployment-topology.md). Where 0003 says that the dashboard is
 shared, or that collector keys are configured on the server, this decision replaces it.

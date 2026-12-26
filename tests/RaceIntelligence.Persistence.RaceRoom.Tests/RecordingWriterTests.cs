@@ -60,8 +60,8 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
         var endedAt = session.StartedAtUtc.AddMinutes(20);
 
         await using var db = fixture.CreateContext();
-        (await new RaceRoomRecordingWriter(db).UpdateAsync(session.RecordingId, new RecordingUpdate(endedAt), ct)).ShouldBeTrue();
-        (await new RaceRoomRecordingWriter(db).UpdateAsync(Guid.CreateVersion7(), new RecordingUpdate(endedAt), ct)).ShouldBeFalse();
+        (await new RecordingWriter(db).UpdateAsync(session.RecordingId, new RecordingUpdate(endedAt), ct)).ShouldBeTrue();
+        (await new RecordingWriter(db).UpdateAsync(Guid.CreateVersion7(), new RecordingUpdate(endedAt), ct)).ShouldBeFalse();
 
         await using var check = fixture.CreateContext();
         var stored = await Ef.SingleAsync(check.Recordings, r => r.Id == session.RecordingId, ct);
@@ -189,8 +189,8 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
         (await CreateAsync(session, ct, other)).ShouldBeOfType<RecordingOfAnotherUploader>();
 
         await using var db = fixture.CreateContext();
-        (await new RaceRoomRecordingWriter(db).FindUploaderAsync(session.RecordingId, ct)).ShouldBe(Uploader.PersonId);
-        (await new RaceRoomRecordingWriter(db).FindUploaderAsync(Guid.CreateVersion7(), ct)).ShouldBeNull();
+        (await new RecordingWriter(db).FindUploaderAsync(session.RecordingId, ct)).ShouldBe(Uploader.PersonId);
+        (await new RecordingWriter(db).FindUploaderAsync(Guid.CreateVersion7(), ct)).ShouldBeNull();
     }
 
     /// <summary>Two people cannot both get a session by sending the same id at the same moment.</summary>
@@ -224,7 +224,7 @@ public sealed class RecordingWriterTests(PostgresFixture fixture)
     private async Task<object?> CreateAsync(SessionInfo session, CancellationToken ct, RecordingUploader? uploader = null)
     {
         await using var db = fixture.CreateContext();
-        return (await new RaceRoomRecordingWriter(db).CreateAsync(session, schemaVersion: 1, uploader ?? Uploader, ct)).Value;
+        return (await new RecordingWriter(db).CreateAsync(session, schemaVersion: 1, uploader ?? Uploader, ct)).Value;
     }
 
     private static SessionInfo NewSession() => new()

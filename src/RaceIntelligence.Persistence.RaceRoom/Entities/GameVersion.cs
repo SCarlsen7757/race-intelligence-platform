@@ -1,4 +1,4 @@
-namespace RaceIntelligence.Persistence.Core.Entities;
+namespace RaceIntelligence.Persistence.RaceRoom.Entities;
 
 /// <summary>
 /// A distinct combination of simulator build, telemetry API version, and connector version — the

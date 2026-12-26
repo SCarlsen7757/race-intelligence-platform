@@ -1,5 +1,5 @@
-using RaceIntelligence.Persistence.Core.Entities;
 using RaceIntelligence.Persistence.RaceRoom.Bulk;
+using RaceIntelligence.Persistence.RaceRoom.Entities;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
 using RaceIntelligence.Persistence.RaceRoom.Tests.Support;
 using RaceIntelligence.RaceRoom.Telemetry;

@@ -1,8 +1,7 @@
 using System.Data;
 using Microsoft.EntityFrameworkCore;
 using RaceIntelligence.Core.Storage;
-using RaceIntelligence.Persistence.Core.Entities;
-using RaceIntelligence.Persistence.Core.Repositories;
+using RaceIntelligence.Persistence.RaceRoom.Entities;
 
 namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 

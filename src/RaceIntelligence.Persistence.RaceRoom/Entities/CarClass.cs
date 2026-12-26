@@ -1,4 +1,4 @@
-namespace RaceIntelligence.Persistence.Core.Entities;
+namespace RaceIntelligence.Persistence.RaceRoom.Entities;
 
 /// <summary>A car class/category (e.g. "GT3", "LMP2"), shared reference data across all games.</summary>
 public sealed class CarClass

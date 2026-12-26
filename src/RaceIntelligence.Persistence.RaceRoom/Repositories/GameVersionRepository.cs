@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using RaceIntelligence.Core.Games;
-using RaceIntelligence.Persistence.Core.Entities;
+using RaceIntelligence.Persistence.RaceRoom.Entities;
 
-namespace RaceIntelligence.Persistence.Core.Repositories;
+namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 
 /// <summary>
 /// Idempotent resolve-or-create access to <c>game_versions</c> from a Core
@@ -24,7 +24,7 @@ namespace RaceIntelligence.Persistence.Core.Repositories;
 /// </para>
 /// </remarks>
 /// <param name="db">The context to resolve/create through.</param>
-public sealed class GameVersionRepository(TelemetryDbContext db)
+public sealed class GameVersionRepository(RaceRoomDbContext db)
 {
     /// <summary>
     /// Resolves the <see cref="GameVersion"/> row for <paramref name="identity"/>, creating it if

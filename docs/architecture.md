@@ -758,6 +758,7 @@ in silently:
 | [0005](decisions/0005-sessions-and-recordings.md) | A session that several drivers record |
 | [0006](decisions/0006-everybody-has-an-id.md) | Everybody in a race is known by their id |
 | [0007](decisions/0007-one-address.md) | One address, with a gateway in front |
+| [0008](decisions/0008-a-game-owns-its-storage-code.md) | A game owns its storage code |
 
 ---
 

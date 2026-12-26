@@ -2,9 +2,10 @@ using System.Security.Cryptography;
 using System.Text;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
+using RaceIntelligence.Persistence.RaceRoom.Repositories;
 using Shouldly;
 
-namespace RaceIntelligence.Core.Tests.Storage;
+namespace RaceIntelligence.Persistence.RaceRoom.Tests;
 
 public sealed class SessionJoinTests
 {

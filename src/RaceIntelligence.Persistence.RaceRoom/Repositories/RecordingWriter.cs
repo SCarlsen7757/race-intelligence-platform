@@ -1,31 +1,26 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.ChangeTracking;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
-using RaceIntelligence.Persistence.Core.Converters;
-using RaceIntelligence.Persistence.Core.Entities;
-using RaceIntelligence.Persistence.Core.Mapping;
+using RaceIntelligence.Persistence.RaceRoom.Converters;
+using RaceIntelligence.Persistence.RaceRoom.Entities;
+using RaceIntelligence.Persistence.RaceRoom.Mapping;
+using RaceIntelligence.RaceRoom.Telemetry;
 
-namespace RaceIntelligence.Persistence.Core.Repositories;
+namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 
 /// <summary>
-/// Stores what every simulator's sessions have in common, resolving or creating the reference data
-/// each one points at. A simulator's own <see cref="IRecordingWriter"/> wraps this and adds its columns.
+/// Stores a recording and its session, resolving or creating the reference data that they point at.
 /// </summary>
 /// <param name="db">The store to write to. The repositories below share it, and so its transaction.</param>
-public sealed class RecordingWriter(TelemetryDbContext db)
+public sealed class RecordingWriter(RaceRoomDbContext db) : IRecordingWriter
 {
     private readonly GameVersionRepository _versions = new(db);
     private readonly DriverRepository _drivers = new(db);
     private readonly TrackRepository _tracks = new(db);
     private readonly CarRepository _cars = new(db);
 
-    /// <inheritdoc cref="IRecordingWriter.CreateAsync"/>
-    /// <param name="session">What was recorded.</param>
-    /// <param name="schemaVersion">The telemetry schema version its samples conform to.</param>
-    /// <param name="uploader">Who the recording belongs to from now on.</param>
-    /// <param name="setSimColumns">Sets the simulator's own columns on the session before it is inserted.</param>
-    /// <param name="ct">Cancellation token.</param>
+    /// <inheritdoc/>
     /// <remarks>
     /// Each resolve-or-create below runs its own <c>SaveChanges</c>, so without the explicit
     /// transaction this method commits four to six times on the way to one logical insert. A failure
@@ -35,19 +30,30 @@ public sealed class RecordingWriter(TelemetryDbContext db)
     /// savepoint before each <c>SaveChanges</c> when a transaction is already open and rolls back to
     /// it on failure, so a caught conflict does not leave the transaction aborted.
     /// </remarks>
-    public async Task<CreateRecordingResult> CreateAsync(
-        SessionInfo session,
-        int schemaVersion,
-        RecordingUploader uploader,
-        Action<EntityEntry<Session>> setSimColumns,
-        CancellationToken ct)
+    public async Task<CreateRecordingResult> CreateAsync(SessionInfo session, int schemaVersion, RecordingUploader uploader, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(session);
 
-        if (CheckedSmallIntConverter.FindOutOfRange(nameof(session.SessionType), (int)session.SessionType) is { } outOfRange)
+        RaceRoomSessionDetails? details;
+        try
         {
-            return outOfRange;
+            details = RaceRoomDetails.FromJson<RaceRoomSessionDetails>(session.Details);
         }
+        catch (JsonException ex)
+        {
+            return new InvalidDetails(ex.Message);
+        }
+
+        var refused = CheckedSmallIntConverter.FindOutOfRange(nameof(details.FuelUsageRate), details?.FuelUsageRate)
+            ?? CheckedSmallIntConverter.FindOutOfRange(nameof(details.TyreWearRate), details?.TyreWearRate)
+            ?? CheckedSmallIntConverter.FindOutOfRange(nameof(session.SessionType), (int)session.SessionType);
+        if (refused is not null)
+        {
+            return refused;
+        }
+
+        // Everybody who can open the session can read this, so only what is known here is stored. An account id is not.
+        session = session with { Details = details is null ? null : RaceRoomDetails.ToJson(details) };
 
         if (await FindUploaderAsync(session.RecordingId, ct).ConfigureAwait(false) is { } earlier)
         {
@@ -68,7 +74,9 @@ public sealed class RecordingWriter(TelemetryDbContext db)
             session.SimCarId, session.CarName, session.ManufacturerName, session.CarClassName, ct).ConfigureAwait(false);
 
         var stored = RecordingMapper.ToSession(session, layout.Id);
-        setSimColumns(db.Sessions.Add(stored));
+        stored.FuelUsageRate = details?.FuelUsageRate;
+        stored.TyreWearRate = details?.TyreWearRate;
+        db.Sessions.Add(stored);
         var entry = RecordingMapper.ToEntry(session, drivers[session.SimDriverId]);
         db.Entry(entry).Property(TimingRepository.SessionId).CurrentValue = stored.Id;
         db.SessionEntries.Add(entry);
@@ -100,7 +108,7 @@ public sealed class RecordingWriter(TelemetryDbContext db)
         }
     }
 
-    /// <inheritdoc cref="IRecordingWriter.FindUploaderAsync"/>
+    /// <inheritdoc/>
     public Task<Guid?> FindUploaderAsync(Guid recordingId, CancellationToken ct) =>
         db.Recordings.AsNoTracking()
             .Where(r => r.Id == recordingId)
@@ -110,7 +118,7 @@ public sealed class RecordingWriter(TelemetryDbContext db)
     private static CreateRecordingResult AlreadyStored(Guid storedBy, RecordingUploader uploader) =>
         storedBy == uploader.PersonId ? new RecordingAlreadyExists() : new RecordingOfAnotherUploader();
 
-    /// <inheritdoc cref="IRecordingWriter.UpdateAsync"/>
+    /// <inheritdoc/>
     public async Task<bool> UpdateAsync(Guid recordingId, RecordingUpdate update, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(update);

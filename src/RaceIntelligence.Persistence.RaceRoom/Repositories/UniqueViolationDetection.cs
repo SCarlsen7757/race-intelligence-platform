@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
-namespace RaceIntelligence.Persistence.Core.Repositories;
+namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 
 /// <summary>
 /// Shared helper for the resolve-or-create pattern: attempt an insert, and if a concurrent caller

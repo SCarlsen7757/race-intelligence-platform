@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 
-namespace RaceIntelligence.Persistence.Core.Repositories;
+namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 
 /// <summary>
 /// The resolve-or-create body every reference-data repository in this namespace shares: look the row
@@ -27,7 +27,7 @@ internal static class ResolveOrCreate
     /// <param name="table">Table name, used only in the diagnostic thrown if a reported conflict cannot be re-selected.</param>
     /// <param name="ct">Cancellation token.</param>
     public static async Task<TEntity> RowAsync<TEntity>(
-        this TelemetryDbContext db,
+        this RaceRoomDbContext db,
         Func<CancellationToken, Task<TEntity?>> find,
         Func<TEntity> create,
         string table,
@@ -49,7 +49,7 @@ internal static class ResolveOrCreate
     /// <param name="table">Table name, used only in the diagnostic thrown if a reported conflict cannot be re-selected.</param>
     /// <param name="ct">Cancellation token.</param>
     public static async Task<TEntity> InsertRowAsync<TEntity>(
-        this TelemetryDbContext db,
+        this RaceRoomDbContext db,
         TEntity entity,
         Func<CancellationToken, Task<TEntity?>> find,
         string table,

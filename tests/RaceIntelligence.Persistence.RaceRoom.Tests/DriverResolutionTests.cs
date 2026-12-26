@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
-using RaceIntelligence.Persistence.Core.Repositories;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
 using RaceIntelligence.Persistence.RaceRoom.Tests.Support;
 using Shouldly;
@@ -134,7 +133,7 @@ public sealed class DriverResolutionTests(PostgresFixture fixture)
     {
         await using var db = fixture.CreateContext();
         var id = Guid.CreateVersion7();
-        var created = await new RaceRoomRecordingWriter(db).CreateAsync(
+        var created = await new RecordingWriter(db).CreateAsync(
             new SessionInfo
             {
                 RecordingId = id,

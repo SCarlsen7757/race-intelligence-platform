@@ -2,8 +2,7 @@ using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
-using RaceIntelligence.Persistence.Core.Entities;
-using RaceIntelligence.Persistence.RaceRoom.Configurations;
+using RaceIntelligence.Persistence.RaceRoom.Entities;
 using RaceIntelligence.RaceRoom.Telemetry;
 
 namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
@@ -29,19 +28,18 @@ public sealed class RecordingReadRepository(RaceRoomDbContext db) : IRecordingRe
             .AsNoTracking()
             .Where(l => l.RecordingId == recordingId)
             .OrderBy(l => l.LapNumber)
-            .Select(l => new { Lap = l, FuelUsed = EF.Property<float?>(l, LapConfiguration.FuelUsed) })
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
         return
         [
-            .. rows.Select(row => new LapInfo
+            .. rows.Select(lap => new LapInfo
             {
                 RecordingId = recordingId,
-                LapNumber = row.Lap.LapNumber,
-                LapTime = row.Lap.LapTime,
-                IsValid = row.Lap.IsValid == true,
-                Details = row.FuelUsed is null ? null : RaceRoomDetails.ToJson(new RaceRoomLapDetails(row.FuelUsed)),
+                LapNumber = lap.LapNumber,
+                LapTime = lap.LapTime,
+                IsValid = lap.IsValid == true,
+                Details = lap.FuelUsed is null ? null : RaceRoomDetails.ToJson(new RaceRoomLapDetails(lap.FuelUsed)),
             }),
         ];
     }

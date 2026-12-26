@@ -18,7 +18,7 @@ public sealed class TelemetrySampleConfiguration : IEntityTypeConfiguration<Tele
         // same order the bulk writer writes them. Nothing is named twice.
         TelemetrySample.ConfigureChannels(builder);
 
-        builder.HasOne<Core.Entities.Recording>()
+        builder.HasOne<Entities.Recording>()
             .WithMany()
             .HasForeignKey(t => t.RecordingId)
             .OnDelete(DeleteBehavior.Restrict);

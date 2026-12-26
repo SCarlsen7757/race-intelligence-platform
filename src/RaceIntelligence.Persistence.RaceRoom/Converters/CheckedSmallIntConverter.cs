@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
 
-namespace RaceIntelligence.Persistence.Core.Converters;
+namespace RaceIntelligence.Persistence.RaceRoom.Converters;
 
 /// <summary>
 /// EF Core value conversions narrowing a Core <see cref="int"/> to the <c>smallint</c> columns that

@@ -75,13 +75,11 @@ Rules:
   `tools/update-graph.py` knows about both — see `STORES` there — so a second simulator means
   adding its project and dump to that list rather than teaching the script a special case.
 - **Every project's namespace matches its assembly name**, with no `RootNamespace` overrides. A
-  `using` should say which assembly a type came from; the split briefly had `Persistence.Core`
-  shipping code that called itself `RaceIntelligence.Persistence`, which named a project that no
-  longer exists.
-- **`src/RaceIntelligence.Persistence.Core` declares no schema, and must not start.** It owns the
-  shared entity types, converters and repositories; a simulator owns the `ToTable` calls and the
-  migrations. `SchemaOwnershipTests` asserts this rather than trusting it, because a configuration
-  put in the obvious-looking project compiles and passes everything else.
+  `using` should say which assembly a type came from.
+- **A simulator owns all of its storage code** (ADR 0008): entities, tables, migrations and
+  repositories are in its `Persistence` project. Shared code reaches them through the interfaces in
+  `Core.Storage`, and never uses Entity Framework or Npgsql. `Shared_projects_know_no_database`
+  checks this. Don't make a shared storage project before there is a second simulator to compare with.
 - **The telemetry sample is RaceRoom's, and its channels are declared once.**
   `channels/raceroom-telemetry.channels` is the single declaration; a Roslyn source generator
   (`src/RaceIntelligence.RaceRoom.Channels.Generator`) emits the MessagePack DTO, the storage entity,

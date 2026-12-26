@@ -1,4 +1,4 @@
-namespace RaceIntelligence.Persistence.Core.Entities;
+namespace RaceIntelligence.Persistence.RaceRoom.Entities;
 
 /// <summary>One completed lap of any car in a session, whoever recorded it. What is not known of it is null.</summary>
 /// <remarks>
@@ -27,6 +27,9 @@ public sealed class Lap
 
     /// <summary>See <see cref="RaceIntelligence.Core.Storage.TimedLap.SectorTimesMs"/>.</summary>
     public float?[] SectorTimesMs { get; set; } = [];
+
+    /// <summary>The fuel used in it, in liters. Only the driver's own collector knows it.</summary>
+    public float? FuelUsed { get; set; }
 
     /// <summary>Whether the simulator considered this a valid lap (e.g. not cut, not aborted).</summary>
     public bool? IsValid { get; set; }

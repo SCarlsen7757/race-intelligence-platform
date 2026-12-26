@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using RaceIntelligence.Containers.TestSupport;
 using RaceIntelligence.Core.Storage;
-using RaceIntelligence.Persistence.Core.Repositories;
 using RaceIntelligence.Persistence.RaceRoom.Bulk;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
 using RaceIntelligence.Persistence.RaceRoom.Tests.Support;
@@ -67,7 +66,7 @@ public sealed class DatabaseLoginTests : IAsyncLifetime
         var telemetry = new NpgsqlTelemetryWriter(source);
         var written = await telemetry.WriteAsync(recordingId, SampleFactory.TelemetryBatch(recordingId, 5), CancellationToken.None);
         written.Inserted.ShouldBe(5);
-        (await new RaceRoomRecordingWriter(writer).UpdateAsync(recordingId, new RecordingUpdate(DateTimeOffset.UtcNow), CancellationToken.None))
+        (await new RecordingWriter(writer).UpdateAsync(recordingId, new RecordingUpdate(DateTimeOffset.UtcNow), CancellationToken.None))
             .ShouldBeTrue();
         foreach (var table in new[] { "recordings", "recording_entries", "telemetry_samples", "timing_cars", "drivers", "driver_names", "tracks" })
         {
