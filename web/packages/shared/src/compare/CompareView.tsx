@@ -193,9 +193,9 @@ export function CompareView({ data, compared, search, onSearch }: CompareViewPro
         />
       </ComparedPicker>
 
-      <div className="compare__state" role="status">
+      <div className="compare__state">
         {loading && <p>Loading laps…</p>}
-        {problem !== null && <p>{problem}</p>}
+        <p role="status">{problem}</p>
         {(own.failed || source.failed || compared.otherFailed) && (
           <button type="button" className="button" onClick={compared.retry}>
             Try again
@@ -227,16 +227,14 @@ export function CompareView({ data, compared, search, onSearch }: CompareViewPro
               onZoom={toggleZoom}
               onEscape={() => setZoom(null)}
             />
-            {shown.problem !== null && (
-              <div className="compare__state" role="status">
-                <p>{shown.problem}</p>
-                {shown.failed && (
-                  <button type="button" className="button" onClick={shown.retry}>
-                    Try again
-                  </button>
-                )}
-              </div>
-            )}
+            <div className="compare__state">
+              <p role="status">{shown.problem}</p>
+              {shown.failed && (
+                <button type="button" className="button" onClick={shown.retry}>
+                  Try again
+                </button>
+              )}
+            </div>
           </div>
           <div className="compare__details">
             <div>

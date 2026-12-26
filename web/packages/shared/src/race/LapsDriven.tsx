@@ -71,6 +71,7 @@ export function LapsDriven({ show }: ChartProps) {
       style={{ '--chosen-wide': widthOf(columns, show) } as CSSProperties}
     >
       <table>
+        <caption className="visually-hidden">Laps, newest first</caption>
         <thead>
           <tr>
             {columns.map(({ id, name }) => (

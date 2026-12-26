@@ -86,10 +86,8 @@ export function StoredSessions() {
     <section aria-labelledby="stored-sessions">
       <h2 id="stored-sessions">Stored</h2>
       {loaded !== null && <StoredTables sessions={loaded.sessions} />}
-      <div role="status">
-        {state === 'loading' && <p>Loading sessions…</p>}
-        {state === 'failed' && <p>The stored sessions could not be loaded.</p>}
-      </div>
+      {state === 'loading' && <p>Loading sessions…</p>}
+      <p role="status">{state === 'failed' && 'The stored sessions could not be loaded.'}</p>
       {state === 'failed' && (
         <button type="button" className="button" onClick={loadMore}>
           Try again
@@ -119,6 +117,7 @@ function StoredTables({ sessions }: { sessions: readonly StoredSession[] }) {
     <>
       {driven.length > 0 && (
         <table className="sessions__table">
+          <caption className="visually-hidden">Stored sessions</caption>
           <thead>
             <tr>
               <th scope="col">Start</th>
@@ -155,6 +154,7 @@ function StoredTables({ sessions }: { sessions: readonly StoredSession[] }) {
             {empty.length} {empty.length === 1 ? 'session' : 'sessions'} without a finished lap
           </summary>
           <table className="sessions__table">
+            <caption className="visually-hidden">Sessions without a finished lap</caption>
             <thead className="visually-hidden">
               <tr>
                 <th scope="col">Start</th>
@@ -186,9 +186,9 @@ function StoredRow({ session }: { session: StoredSession }) {
   return (
     <tr className="sessions__row">
       <td>{timeOf(session)}</td>
-      <td className="sessions__track">
+      <th scope="row" className="sessions__track">
         <SessionLink session={session} />
-      </td>
+      </th>
       <td>
         {sessionTypeName(sim, session.sessionType)}
         {!drivers.some(({ hasTelemetry }) => hasTelemetry) && (
@@ -228,9 +228,9 @@ function EmptyRow({ session }: { session: StoredSession }) {
       <td>
         {dayOf(session)}, {timeOf(session)}
       </td>
-      <td className="sessions__track">
+      <th scope="row" className="sessions__track">
         <SessionLink session={session} />
-      </td>
+      </th>
       <td>{sessionTypeName(sim, session.sessionType)}</td>
       <td>
         <DriverNames drivers={driversOf(session)} />

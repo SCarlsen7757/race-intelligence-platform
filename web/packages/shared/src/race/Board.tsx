@@ -31,7 +31,7 @@ export function BoardWarnings({ show }: ChartProps) {
   return (
     <section className="board board--warnings" aria-label="Flags and warnings">
       <h2>Flags and warnings</h2>
-      <ul ref={list} className="race__warnings" role="status">
+      <ul ref={list} className="race__warnings" aria-live="polite">
         {show.includes(SECTORS.id) &&
           flags.map(({ number, flag }) => (
             <li key={number} data-flag={flag}>

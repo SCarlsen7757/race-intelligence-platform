@@ -25,6 +25,7 @@ export function LiveSessions({ rooms, connected }: LiveSessionsProps) {
         <p>{connected ? 'Nobody is driving' : 'Waiting for the live service'}</p>
       ) : (
         <table className="sessions__table">
+          <caption className="visually-hidden">Live sessions</caption>
           <thead>
             <tr>
               <th scope="col">Track</th>
@@ -42,7 +43,7 @@ export function LiveSessions({ rooms, connected }: LiveSessionsProps) {
                 key={room.roomId}
                 className={`sessions__row ${room.publishers.length === 0 ? 'sessions__row--idle' : ''}`}
               >
-                <td className="sessions__track">
+                <th scope="row" className="sessions__track">
                   <Link
                     className="sessions__link"
                     to="/rooms/$roomId"
@@ -50,7 +51,7 @@ export function LiveSessions({ rooms, connected }: LiveSessionsProps) {
                   >
                     {trackLabel(room.trackName, room.layoutName)}
                   </Link>
-                </td>
+                </th>
                 <td>
                   {sessionTypeName(sim, room.sessionType)}
                   {room.isReplay && ', replay'}

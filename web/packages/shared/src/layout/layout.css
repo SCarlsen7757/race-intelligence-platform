@@ -86,10 +86,6 @@
   font-weight: var(--strong);
 }
 
-.tabs__problem:empty {
-  display: none;
-}
-
 /* Panes */
 
 .layout {

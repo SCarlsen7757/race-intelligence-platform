@@ -235,6 +235,13 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
   return (
     <Page
       title={trackLabel(session.trackName, session.layoutName)}
+      tab={[
+        trackLabel(session.trackName, session.layoutName),
+        sessionTypeName(sim, session.sessionType),
+        name,
+      ]
+        .filter((part) => part !== undefined)
+        .join(', ')}
       details={[
         sessionTypeName(sim, session.sessionType),
         driver?.carName,
@@ -340,7 +347,7 @@ function Charts({
   }
 
   return (
-    <div className="race__state" role="status">
+    <div className="race__state">
       <p>{missing}</p>
       {first?.retry !== undefined && <TryAgain retry={first.retry} />}
     </div>

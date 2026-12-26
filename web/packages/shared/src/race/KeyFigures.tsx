@@ -131,8 +131,9 @@ export function KeyFigures({ show }: ChartProps) {
 
 function WarningStrip() {
   const list = useFit<HTMLUListElement>();
+  // Only what is new is read out, and it stays a list of several things.
   return (
-    <ul ref={list} className="race__warnings" role="status">
+    <ul ref={list} className="race__warnings" aria-live="polite">
       <Warnings />
     </ul>
   );

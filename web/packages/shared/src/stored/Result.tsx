@@ -13,6 +13,7 @@ export function Result() {
 
   return (
     <table className="timing fits">
+      <caption className="visually-hidden">Result</caption>
       <thead>
         <tr>
           <th scope="col">Pos</th>

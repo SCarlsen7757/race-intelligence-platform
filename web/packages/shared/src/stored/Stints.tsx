@@ -11,6 +11,7 @@ export function Stints() {
 
   return (
     <table className="stints fits">
+      <caption className="visually-hidden">Stints</caption>
       <thead>
         <tr>
           <th scope="col">Driver</th>

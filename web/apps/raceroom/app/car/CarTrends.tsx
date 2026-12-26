@@ -208,7 +208,9 @@ export function Engine({ show }: ChartProps) {
               <dd>
                 <b>{formatNumber(value, digits)}</b>
               </dd>
-              <TrendCanvas drawing={drawing} onLap={onLap} />
+              <dd>
+                <TrendCanvas drawing={drawing} onLap={onLap} />
+              </dd>
             </div>
           );
         })}

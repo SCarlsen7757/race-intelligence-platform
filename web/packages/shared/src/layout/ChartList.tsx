@@ -53,6 +53,13 @@ export function ChartList({
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
+        <p className="visually-hidden" role="status">
+          {words.length === 0
+            ? ''
+            : found.length === 0
+              ? 'No chart has these words'
+              : `${found.length} ${found.length === 1 ? 'chart' : 'charts'}`}
+        </p>
       </form>
       <div className="chart-list__found">
         {subjects.map((subject) => (

@@ -46,6 +46,7 @@ export function Happenings({ show }: ChartProps) {
   const { names } = story;
   return (
     <table className="happenings fits">
+      <caption className="visually-hidden">What has happened, newest first</caption>
       <thead>
         <tr>
           <th scope="col" className="happenings__lap">

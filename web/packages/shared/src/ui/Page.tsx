@@ -1,5 +1,5 @@
-import { Link } from '@tanstack/react-router';
-import { useCallback, useState, type ReactNode } from 'react';
+import { Link, useLocation } from '@tanstack/react-router';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { GuideContext, type OpenGuide } from '../guide/GuideContext';
 import { GuidePanel } from '../guide/GuidePanel';
 import { useConnected } from '../live/useLive';
@@ -7,6 +7,8 @@ import { ErrorBanner } from './ErrorBanner';
 
 interface PageProps {
   title: string;
+  /** For the tab of the browser and its history, when the title alone could be several pages. */
+  tab?: string;
   /** What the title alone does not say, such as the type of session. */
   details?: ReactNode;
   /** The page shows live data, so it must tell when that stops arriving. */
@@ -38,6 +40,7 @@ interface Help {
 /** The frame around every screen: what it is about, the way back, and what is wrong if anything is. */
 export function Page({
   title,
+  tab = title,
   details,
   live,
   stopped = null,
@@ -55,16 +58,26 @@ export function Page({
     setHelp((now) => ({ page, side: isRight ? 'left' : 'right', opened: (now?.opened ?? 0) + 1 }));
   }, []);
   const closeGuide = useCallback(() => setHelp(null), []);
+  const heading = useFocusOnArrival();
+  const main = useRef<HTMLElement>(null);
 
   return (
     <div className={fill === true ? 'page page--fill' : 'page'}>
+      <title>{`${tab} | Race Intelligence`}</title>
+      {row !== undefined && (
+        <button type="button" className="button page__skip" onClick={() => main.current!.focus()}>
+          Skip to the content
+        </button>
+      )}
       <header className="page__header">
         {back && (
           <Link to="/" className="button">
             Sessions
           </Link>
         )}
-        <h1 className="page__title">{title}</h1>
+        <h1 ref={heading} className="page__title" tabIndex={-1}>
+          {title}
+        </h1>
         {details !== undefined && <p className="page__details">{details}</p>}
         <div className="page__end">
           {live === true && <Connection stopped={stopped} />}
@@ -78,9 +91,9 @@ export function Page({
       </header>
 
       {row}
-      {live === true && <ErrorBanner />}
+      {live === true && <ErrorBanner onDismiss={() => heading.current!.focus()} />}
 
-      <main className="page__main">
+      <main ref={main} className="page__main" tabIndex={-1}>
         <GuideContext value={guide === undefined ? null : openGuide}>{children}</GuideContext>
       </main>
       {help !== null && (
@@ -88,6 +101,28 @@ export function Page({
       )}
     </div>
   );
+}
+
+/** Where the first page was. Until somebody goes on from there, the browser takes care of the focus. */
+let first: string | null = null;
+let hasMoved = false;
+
+/**
+ * The link that led here is gone, and the focus with it. Without this, the keyboard would begin at the top of
+ * the document again, and nobody would hear that there is another page.
+ */
+function useFocusOnArrival() {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const path = useLocation({ select: ({ pathname }) => pathname });
+  useEffect(() => {
+    first ??= path;
+    hasMoved ||= path !== first;
+    if (hasMoved && document.activeElement === document.body) {
+      heading.current!.focus({ preventScroll: true });
+    }
+  }, [path]);
+
+  return heading;
 }
 
 /**

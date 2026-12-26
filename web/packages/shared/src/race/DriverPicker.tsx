@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { TowerRow } from '../live/contracts';
 
 type Row = Pick<TowerRow, 'driverKey' | 'displayName' | 'tier'>;
@@ -15,6 +16,7 @@ export function DriverPicker({
   /** Instead of the name of somebody who is not in the rows. */
   missing?: string;
 }) {
+  const id = useId();
   const own = rows.filter(({ tier }) => tier === 'Self');
   const others = rows.filter(({ tier }) => tier !== 'Self');
   const options = (group: readonly Row[]) =>
@@ -25,15 +27,15 @@ export function DriverPicker({
     ));
 
   return (
-    <label className="driver-picker">
-      <span>Driver</span>
-      <select value={selected} onChange={(event) => onSelect(event.target.value)}>
+    <div className="driver-picker">
+      <label htmlFor={id}>Driver</label>
+      <select id={id} value={selected} onChange={(event) => onSelect(event.target.value)}>
         {!rows.some(({ driverKey }) => driverKey === selected) && (
           <option value={selected}>{missing}</option>
         )}
         {own.length > 0 && <optgroup label="With telemetry">{options(own)}</optgroup>}
         {others.length > 0 && <optgroup label="Timing only">{options(others)}</optgroup>}
       </select>
-    </label>
+    </div>
   );
 }

@@ -20,6 +20,7 @@ export function App() {
   if (account === null) {
     return (
       <main className="gate">
+        <title>Race Intelligence admin</title>
         {loading.error === null ? (
           <p>Loading…</p>
         ) : (
@@ -41,6 +42,7 @@ export function App() {
   return (
     <SignedOutContext value={() => setAccount(NOBODY)}>
       <div className="page">
+        <title>Drivers | Race Intelligence admin</title>
         <header className="page__header">
           <h1 className="page__title">Race Intelligence admin</h1>
           <div className="page__end">

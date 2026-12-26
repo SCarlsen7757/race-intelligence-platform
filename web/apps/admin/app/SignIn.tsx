@@ -84,6 +84,7 @@ function NameField() {
 function Gate({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="gate">
+      <title>{`${title} | Race Intelligence admin`}</title>
       <p className="gate__product">Race Intelligence admin</p>
       <h1>{title}</h1>
       {children}

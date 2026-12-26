@@ -60,7 +60,7 @@ function SessionProblem() {
 
   return (
     <Page title="Session">
-      <div className="compare__state" role="status">
+      <div className="compare__state">
         <p>The session could not be shown.</p>
         <button type="button" className="button" onClick={() => void router.invalidate()}>
           Try again

@@ -25,7 +25,7 @@ export function GuideView() {
   };
 
   return (
-    <Page title="Guide">
+    <Page title="Guide" tab={`${(page ?? missing).title}, Guide`}>
       <div className="guide guide--whole">
         <a className="guide__jump" href="#pages">
           All pages
