@@ -95,6 +95,19 @@ export interface SlowFrame {
  *
  * `corner` is `0..3` — FL, FR, RL, RR, the same order as every per-wheel array on this wire.
  */
+/** How many samples of a lap were what, from the read service. */
+export interface LapDriving {
+  readonly lapNumber: number;
+  /** Those with a value for both pedals. The next four are some of them. */
+  readonly withPedals: number;
+  readonly fullThrottle: number;
+  readonly braking: number;
+  readonly noPedals: number;
+  readonly bothPedals: number;
+  /** In each gear, from the first one. */
+  readonly gears: readonly number[];
+}
+
 export interface OperatingWindowRow {
   corner: number;
   compound?: number;

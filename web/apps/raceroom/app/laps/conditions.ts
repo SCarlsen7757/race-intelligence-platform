@@ -47,5 +47,11 @@ export function conditionsOf({ read }: Pick<TraceReader, 'read'>): readonly Cond
       `No more than ${PRESSED} % of either.`,
       (brake, throttle) => brake <= PRESSED && throttle <= PRESSED,
     ),
+    pedals(
+      'both-pedals',
+      'Both pedals',
+      `More than ${PRESSED} % of each.`,
+      (brake, throttle) => brake > PRESSED && throttle > PRESSED,
+    ),
   ];
 }

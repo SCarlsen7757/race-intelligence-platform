@@ -93,6 +93,16 @@ function answer(path: string, query: URLSearchParams): unknown {
       return {};
     case 'operating-windows':
       return [];
+    case 'pedals-and-gears':
+      return sampled.map((lapNumber) => ({
+        lapNumber,
+        withPedals: 100,
+        fullThrottle: id === BO ? 10 : 20,
+        braking: 0,
+        noPedals: 0,
+        bothPedals: 0,
+        gears: [100],
+      }));
     case 'telemetry/trend':
       return {
         lapNumbers: sampled.flatMap((lap) => [lap, lap]),
@@ -250,6 +260,19 @@ describe('a session that several drivers recorded', () => {
     await choose('3');
     await waitFor(() => expect(screen.getByLabelText<HTMLSelectElement>('Lap').value).toBe('3'));
     expect((await fuel()).getByText('26.5')).toBeDefined();
+    // Lap 2 is in both, and the second one has all of it.
+    const rows = [...document.querySelectorAll('.pedals-gears tbody tr')];
+    expect(
+      rows.map((row) => [
+        row.querySelector('th')!.textContent,
+        row.querySelector('td')!.textContent,
+      ]),
+    ).toEqual([
+      ['1', '10'],
+      ['2', '20'],
+      ['3', '20'],
+      ['4', '20'],
+    ]);
     await act(async () =>
       fireEvent.change(screen.getByLabelText('Lap'), { target: { value: '1' } }),
     );

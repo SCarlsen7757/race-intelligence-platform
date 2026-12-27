@@ -1,5 +1,6 @@
 using RaceIntelligence.Read.RaceRoom.Features.FindMapLap;
 using RaceIntelligence.Read.RaceRoom.Features.ListOperatingWindows;
+using RaceIntelligence.Read.RaceRoom.Features.ListPedalsAndGears;
 
 namespace RaceIntelligence.Read.RaceRoom;
 
@@ -10,5 +11,6 @@ internal static class RaceRoomReadFeatures
     {
         app.MapListOperatingWindows();
         app.MapFindMapLap();
+        app.MapListPedalsAndGears();
     }
 }

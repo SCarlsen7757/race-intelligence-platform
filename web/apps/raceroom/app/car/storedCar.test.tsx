@@ -8,6 +8,7 @@ import {
   type StubResponse,
 } from '@race-intelligence/shared/testing/stubFetch.ts';
 import { renderApp } from '../testing/renderApp';
+import { FULL_THROTTLE, PRESSED } from '../laps/conditions';
 import { HIGHEST } from './CarHistory';
 import { STORED_CAR } from './storedCharts';
 import { TREND_CHANNELS } from './storedSamples';
@@ -27,6 +28,27 @@ const BODY = {
     brakeTempFl: steps.map((at) => (at % 1 < 0.5 ? 500 + 10 * Math.floor(at) : 200)),
   },
 };
+
+const DRIVING = [
+  {
+    lapNumber: 1,
+    withPedals: 200,
+    fullThrottle: 120,
+    braking: 30,
+    noPedals: 6,
+    bothPedals: 0,
+    gears: [0, 100, 300],
+  },
+  {
+    lapNumber: 2,
+    withPedals: 0,
+    fullThrottle: 0,
+    braking: 0,
+    noPedals: 0,
+    bothPedals: 0,
+    gears: [10],
+  },
+];
 
 let reads: FetchStub;
 const serve = (trend: StubResponse, sampled = [1, 2, 3]) => {
@@ -58,6 +80,7 @@ const serve = (trend: StubResponse, sampled = [1, 2, 3]) => {
     },
     [`${PATH}/telemetry/laps`]: { body: sampled },
     [`${PATH}/operating-windows`]: { body: [] },
+    [`${PATH}/pedals-and-gears?pressed=${PRESSED}&full=${FULL_THROTTLE}`]: { body: DRIVING },
     [TREND]: trend,
   });
 };
@@ -128,6 +151,60 @@ describe('the car in a stored session', () => {
     await act(async () => fireEvent.click(canvas, { clientX: 380 }));
     expect(router.state.location.search).toMatchObject({ lap: 3 });
     expect(reads.requested.filter((url) => url === TREND)).toHaveLength(1);
+  });
+
+  it('has the share of the pedals and gears on every lap, which can be chosen there', async () => {
+    serve({ body: BODY });
+    const { router } = await renderApp(`/sessions/${ID}?tab=car`);
+    await screen.findByRole('region', { name: 'Fuel' });
+    const table = pane('Pedals and gears');
+    const row = (lap: string) => table.getByRole('button', { name: lap }).closest('tr')!;
+    const values = (lap: string) =>
+      [...row(lap).querySelectorAll('td')].map((cell) => cell.textContent);
+
+    expect(values('1')).toEqual(['60', '15', '3', '0', '0', '25', '75']);
+    // Neither pedal was recorded on this one.
+    expect(values('2')).toEqual(['—', '—', '—', '—', '100', '0', '0']);
+    expect(row('2').dataset.selected).toBe('true');
+    expect(table.getByRole('button', { pressed: true }).textContent).toBe('2');
+
+    await act(async () => fireEvent.click(table.getByRole('button', { name: '1' })));
+    expect(router.state.location.search).toMatchObject({ lap: 1 });
+    expect(row('1').dataset.selected).toBe('true');
+    expect(table.getByRole('button', { pressed: true }).textContent).toBe('1');
+  });
+
+  it('has only the columns that are wanted, in that order', async () => {
+    const show = async (...columns: string[]) => {
+      localStorage.setItem(
+        'layout:raceroom:stored:mine',
+        JSON.stringify({
+          version: 1,
+          name: 'Mine',
+          order: 9,
+          pane: { chart: 'pedals-gears', show: columns },
+        }),
+      );
+      serve({ body: BODY });
+      const { unmount } = await renderApp(`/sessions/${ID}?tab=mine`);
+      await vi.waitFor(() => expect(document.querySelector('.pedals-gears')).not.toBeNull());
+      const rows = [...document.querySelectorAll('.pedals-gears tr')].map((row) =>
+        [...row.children].map((cell) => cell.textContent),
+      );
+      unmount();
+      reads.restore();
+      return rows;
+    };
+
+    expect((await show('braking', 'fullThrottle')).slice(0, 2)).toEqual([
+      ['Lap', 'Braking, %', 'Full throttle, %'],
+      ['1', '15', '60'],
+    ]);
+    expect((await show('gears', 'noPedals')).slice(0, 3)).toEqual([
+      ['Lap', 'Gear, %', 'No pedals, %'],
+      ['1', '2', '3'],
+      ['1', '0', '25', '75', '3'],
+    ]);
   });
 
   it('is loaded once for all visits to its tabs, and again with the page', async () => {
