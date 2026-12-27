@@ -423,28 +423,29 @@ public sealed class SeveralHubsTests
         Drive([bo, anna], seconds: 2, announce: false);
         var only = _rooms.BuildRooms(_time.GetUtcNow()).All.ShouldHaveSingleItem().RoomId;
 
+        _rooms.Save();
         ReplaceKeeper();
-        _bus.Deliver();
+        bo.Disconnect();
+        anna.Disconnect();
+        Report();
         page.Read();
         page.Follow("bo");
         page.RoomId.ShouldBe(only);
 
-        // The collectors of the hub that was the keeper come back later than after a short hiccup.
+        // All collectors have lost their connection, and come back later than after a short hiccup.
         for (var i = 0; i < 12; i++)
         {
             _time.Advance(TimeSpan.FromSeconds(5));
             _keeper.Sweep();
-            _b.Reports.Report();
-            _bus.Deliver();
+            Report();
         }
 
-        anna.Laps = 3;
-        bo = bo.ConnectTo(_b);
-        bo.Laps = 3;
-        Drive([bo.Announce(), anna], seconds: 1, announce: false);
+        (bo, anna) = (bo.ConnectTo(_b), anna.ConnectTo(_a));
+        bo.Laps = anna.Laps = 3;
+        Drive([bo, anna], seconds: 1);
         page.Read();
         page.RoomId.ShouldBe(only);
-        page.Laps["bo"].Laps.Select(lap => lap.LapNumber).ShouldBe([2, 3]);
+        page.Laps["bo"].Laps.Select(lap => lap.LapTimeMs).ShouldBe([82_000, 83_000]);
         page.ShouldShowWhatThereIs(_rooms, _time);
     }
 
