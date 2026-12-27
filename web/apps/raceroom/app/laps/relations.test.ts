@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Relation } from '@race-intelligence/shared/compare/simLaps.ts';
 import { pointsOf } from '@race-intelligence/shared/compare/relation.ts';
 import { STORED_LAPS } from './storedLaps';
 
@@ -41,6 +42,42 @@ describe('one value against another', () => {
     );
     expect(lines.heightFront![0]).toBeCloseTo(60);
     expect(lines.heightRear![0]).toBeCloseTo(80);
+  });
+
+  it('has the grip of each tyre in percent, by its own temperature and load', () => {
+    const columns: Record<string, readonly number[]> = {
+      simulationTime: [0],
+      trackPositionFraction: [0],
+    };
+    WHEELS.forEach((wheel, i) => {
+      columns[`tyreGrip${wheel}`] = [0.9 + i / 100];
+      columns[`tyreLoadNewtons${wheel}`] = [1000 * (i + 1)];
+      for (const part of ['Inner', 'Middle', 'Outer']) {
+        columns[`tyreTemp${wheel}${part}`] = [80 + i];
+      }
+    });
+    const places = ({ reader, plots }: Pick<Relation, 'reader' | 'plots'>) =>
+      plots.map((plot) => {
+        const { x, y } = pointsOf(reader.read(columns, 1), plot, () => true);
+        return [Math.round(x[0]!), Math.round(y[0]!)];
+      });
+
+    expect(places(relation('grip-temperature'))).toEqual([
+      [80, 90],
+      [81, 91],
+      [82, 92],
+      [83, 93],
+    ]);
+    expect(places(relation('grip-load'))).toEqual([
+      [1, 90],
+      [2, 91],
+      [3, 92],
+      [4, 93],
+    ]);
+  });
+
+  it('draws no line across the gears', () => {
+    expect(relation('engine-speed').line).toBe('none');
   });
 
   it('finds every series it is drawn from, and says what was calculated', () => {

@@ -341,7 +341,7 @@ describe('the scatter charts of a stored session', () => {
     await expectAccessible();
     const loaded = requests.filter((url) => url.includes('wheelSpeedFl'));
     expect(loaded).toHaveLength(2);
-    expect(loaded[0]).not.toContain('tyreTemp');
+    expect(loaded[0]).not.toContain('suspensionTravel');
   });
 });
 

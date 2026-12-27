@@ -370,7 +370,7 @@ export function lapPages({
                   {
                     name: 'Lines',
                     about:
-                      'The middle value along the way. The lap is solid, and the reference is dashed. They are broken where there are too few samples.',
+                      'The middle value along the way. The lap is solid, and the reference is dashed. They are broken where there are too few samples, and a chart that has more than one value for each place has none.',
                   },
                   ...(scatters.some(({ line }) => line === 'reach')
                     ? [

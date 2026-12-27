@@ -47,7 +47,11 @@ function useScatter({ plots, reader, x, y, line, when }: Relation) {
     }
 
     const lineOf = (points: Points) =>
-      line === 'middle' ? middleLine(points, across) : reachLine(points);
+      ({
+        middle: () => middleLine(points, across),
+        reach: () => reachLine(points),
+        none: () => [],
+      })[line]();
     const lines = all.map((plot) => ({
       lap: lineOf(plot.lap),
       reference: plot.reference && lineOf(plot.reference),

@@ -23,7 +23,7 @@ All commands, and in which folder they work, are in
 Use `npm run typecheck` or `npm run build` to run TypeScript 7. Both use the `typescript-compiler`
 alias explicitly because both installed versions provide a `tsc` binary. The `typescript` package
 stays on version 6 for type-aware linting until `typescript-eslint` supports version 7. At that
-point, upgrade `typescript`, remove the alias and switch the typecheck script to `tsc --noEmit`.
+point, upgrade `typescript`, remove the alias and switch the typecheck script of every workspace to `tsc --noEmit`.
 
 ## Its place on the server
 

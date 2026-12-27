@@ -337,6 +337,16 @@ export const tyreLoad = wheelChannel(
   { name: 'Load', unit: 'kN', decimals: 1, about: 'How hard the tyre is pressed on the road.' },
   1 / 1000,
 );
+export const tyreGrip = wheelChannel(
+  'tyreGrip',
+  'Tyre grip',
+  {
+    name: 'Grip',
+    unit: '%',
+    about: 'How much of its grip the tyre has at that moment, as RaceRoom says.',
+  },
+  100,
+);
 export const camber = wheelChannel(
   'camber',
   'Camber',

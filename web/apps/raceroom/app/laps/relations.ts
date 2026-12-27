@@ -18,7 +18,9 @@ import {
   roll,
   sidewaysG,
   slip,
+  tyreGrip,
   tyreLoad,
+  tyreTemperature,
   WHEEL_HEIGHT,
   type Quantity,
 } from './quantities';
@@ -182,6 +184,37 @@ export function relationsOf(
       about: 'How the wheel leans when the tyre has the most to carry.',
     },
     {
+      id: 'scatter-grip-temperature',
+      name: 'Tyre grip by temperature',
+      x: axis(tyreTemperature.rows[0]!, 'Tyre temperature'),
+      y: axis(tyreGrip.rows[0]!, 'Grip'),
+      plots: wheels((wheel) => ({ x: `tyreTemperature${wheel}`, y: `tyreGrip${wheel}` })),
+      reader: readerOf([tyreTemperature, tyreGrip]),
+      line: 'middle',
+      about: 'At which temperature of the tread the tyre has the most grip.',
+    },
+    {
+      id: 'scatter-grip-load',
+      name: 'Tyre grip by load',
+      x: axis(tyreLoad.rows[0]!, 'Load'),
+      y: axis(tyreGrip.rows[0]!, 'Grip'),
+      plots: wheels((wheel) => ({ x: `tyreLoadNewtons${wheel}`, y: `tyreGrip${wheel}` })),
+      reader: readerOf([tyreLoad, tyreGrip]),
+      line: 'middle',
+      about: 'Whether the tyre loses grip when it has more to carry.',
+    },
+    {
+      id: 'scatter-engine-speed',
+      name: 'Engine speed by speed',
+      x: base('speed'),
+      y: base('engineSpeed'),
+      plots: [{ name: 'Car', x: 'speed', y: 'engineSpeed' }],
+      reader: together(readerOfRow('speed'), readerOfRow('engineSpeed')),
+      line: 'none',
+      about:
+        'The dots of each gear are on a line of their own. The end of it is where the driver changes gear. Only the lap is drawn, and not the reference.',
+    },
+    {
       id: 'scatter-power',
       name: 'Power by engine speed',
       x: base('engineSpeed'),
@@ -199,9 +232,21 @@ export function relationsOf(
     pane: {
       split: 'row',
       parts: [
-        column(0.28, { 'scatter-traction': 0.55, 'scatter-steering': 0.45 }),
-        column(0.24, { 'scatter-slip-braking': 0.5, 'scatter-slip-accelerating': 0.5 }),
-        column(0.24, { 'scatter-camber': 0.5, 'scatter-tyre-load': 0.5 }),
+        column(0.28, {
+          'scatter-traction': 0.5,
+          'scatter-steering': 0.25,
+          'scatter-engine-speed': 0.25,
+        }),
+        column(0.24, {
+          'scatter-slip-braking': 1 / 3,
+          'scatter-slip-accelerating': 1 / 3,
+          'scatter-grip-load': 1 / 3,
+        }),
+        column(0.24, {
+          'scatter-camber': 1 / 3,
+          'scatter-tyre-load': 1 / 3,
+          'scatter-grip-temperature': 1 / 3,
+        }),
         column(0.24, {
           'scatter-ride-height': 0.25,
           'scatter-downforce': 0.25,
