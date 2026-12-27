@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.Extensions.Options;
 using RaceIntelligence.Web.Shared.Bus;
 
@@ -96,12 +95,7 @@ public sealed class KeeperService(
             return null;
         }
 
-        var rooms = new LiveRoomRegistry(new KeeperLink(bus, taken.Keeper), options, timeProvider, loggers.CreateLogger<LiveRoomRegistry>());
-        if (Read(taken.SavedRaces) is { } saved)
-        {
-            rooms.Restore(saved);
-        }
-
+        var rooms = Restore(taken);
         _logger.LogInformation("This hub is now the keeper of the races, with number {Keeper}. {Rooms} were saved.", taken.Keeper, rooms.Count);
         var turn = new Turn(taken.Keeper, rooms, new LiveKeeper(rooms, bus, timeProvider, loggers.CreateLogger<LiveKeeper>()))
         {
@@ -114,17 +108,28 @@ public sealed class KeeperService(
         return turn;
     }
 
-    private SavedRaces? Read(byte[]? saved)
+    private LiveRoomRegistry Restore(KeeperTurn turn)
     {
+        var rooms = Create();
+        if (turn.SavedRaces is null)
+        {
+            return rooms;
+        }
+
         try
         {
-            return saved is null ? null : SavedRaces.FromBytes(saved);
+            rooms.Restore(SavedRaces.FromBytes(turn.SavedRaces));
+            return rooms;
         }
-        catch (JsonException ex)
+        catch (Exception ex)
         {
+            // Whatever is wrong with it, it must not keep every hub from being the keeper.
             _logger.LogWarning(ex, "What the last keeper saved can not be read, probably because it was another build. The races begin again.");
-            return null;
+            return Create();
         }
+
+        LiveRoomRegistry Create() =>
+            new(new KeeperLink(bus, turn.Keeper), options, timeProvider, loggers.CreateLogger<LiveRoomRegistry>());
     }
 
     /// <summary>What the keeper does every second.</summary>

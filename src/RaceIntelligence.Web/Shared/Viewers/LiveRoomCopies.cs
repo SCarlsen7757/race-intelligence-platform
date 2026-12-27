@@ -89,7 +89,7 @@ public sealed class LiveRoomCopies
         }
     }
 
-    /// <summary>How long nothing has come from the keeper.</summary>
+    /// <summary>How long nothing has come from the keeper that this hub could use.</summary>
     public TimeSpan SilentFor => _timeProvider.GetElapsedTime(Volatile.Read(ref _heardAt));
 
     /// <summary>The sessions that viewers can choose from, or null while this hub doesn't know them yet.</summary>
@@ -312,9 +312,9 @@ public sealed class LiveRoomCopies
             return;
         }
 
-        Volatile.Write(ref _heardAt, _timeProvider.GetTimestamp());
         if (envelope.Message is Everything everything)
         {
+            Volatile.Write(ref _heardAt, _timeProvider.GetTimestamp());
             var isForOthers = !_missesSomething && Follows(envelope);
             (_keeper, _number) = (envelope.Keeper, envelope.Number);
             if (!isForOthers)
@@ -339,6 +339,7 @@ public sealed class LiveRoomCopies
             return;
         }
 
+        Volatile.Write(ref _heardAt, _timeProvider.GetTimestamp());
         _number = envelope.Number;
         switch (envelope.Message)
         {

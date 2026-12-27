@@ -169,7 +169,7 @@ export class LiveConnection {
   private open(): void {
     const socket = new WebSocket(hubSocketUrl());
     this.socket = socket;
-    this.heardAt = Date.now();
+    this.heardAt = performance.now();
     this.listenForSilence();
 
     socket.onopen = () => {
@@ -185,7 +185,7 @@ export class LiveConnection {
     };
 
     socket.onmessage = (event: MessageEvent<string>) => {
-      this.heardAt = Date.now();
+      this.heardAt = performance.now();
       let message: LiveViewMessage;
       try {
         message = JSON.parse(event.data) as LiveViewMessage;
@@ -223,7 +223,7 @@ export class LiveConnection {
     this.stopListeningForSilence();
     this.silenceTimer = window.setTimeout(
       () => {
-        if (Date.now() - this.heardAt < SILENCE_MS) {
+        if (performance.now() - this.heardAt < SILENCE_MS) {
           this.listenForSilence();
           return;
         }
@@ -237,7 +237,7 @@ export class LiveConnection {
 
         this.lost();
       },
-      this.heardAt + SILENCE_MS - Date.now(),
+      this.heardAt + SILENCE_MS - performance.now(),
     );
   }
 

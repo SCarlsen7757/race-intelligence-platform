@@ -20,8 +20,8 @@ of what the keeper knows, and answers its viewers from that.
 
 - **It says who the keeper is.** A hub takes the claim for five seconds and renews it each second. Redis refuses what
   anybody else sends or saves as the keeper, so one that was frozen and wakes up changes nothing.
-- **It has the races, so that the next keeper goes on with them.** They are saved once a second, and before anybody hears of a
-  new race or of two that became one. The collectors get two minutes to come back.
+- **It has the races, so that the next keeper goes on with them.** They are saved once a second, and together with
+  every list of races that is sent. So a hub never hears of a race that the next keeper doesn't know. The collectors get two minutes to come back.
 
 **Without the address of a Redis a hub works alone,** over the same interface inside the program (`ILiveBus`). Tests use that.
 
@@ -41,4 +41,6 @@ of what the keeper knows, and answers its viewers from that.
   stored sessions don't use it.
 - One keeper handles all races. More hubs help with more viewers, and when one stops. They don't help with more drivers.
 - All hubs have to be of the same build. A keeper that can't read what another build has saved starts without it.
+- When only one of the hubs can't reach Redis, its collectors stay connected to it and what they send is lost. On one server that
+  hardly happens. On several, whatever starts the hubs should stop one that says it is unhealthy.
 - Settings that count something count it for each hub, such as how many connections one address may open.

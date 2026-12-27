@@ -47,7 +47,7 @@ public sealed class SeveralHubsOverRedisTests(RedisFixture fixture) : IClassFixt
         using var viewer = await _other.ConnectViewerAsync();
         var roomId = await WatchAsync(viewer);
         await LiveHubServer.SendAsync(viewer, new SubscribeLapHistoryCommand("1"));
-        (await LiveHubServer.ReceiveUntilAsync<LapHistoryMessage>(viewer)).Laps.Count.ShouldBe(1);
+        await LiveHubServer.ReceiveUntilAsync<LapHistoryMessage>(viewer, laps => laps.Laps.Count == 1);
 
         var stopping = Stopwatch.StartNew();
         await _keeper.StopAsync();

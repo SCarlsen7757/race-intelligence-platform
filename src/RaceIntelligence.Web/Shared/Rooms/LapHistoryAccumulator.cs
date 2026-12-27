@@ -192,9 +192,10 @@ internal sealed class LapHistoryAccumulator
             _highestRecorded = saved.HighestRecorded ?? 0;
             _truncated = saved.Truncated;
             _lapInProgressValid = saved.LapInProgressValid;
+            _hadLapsAtUtc = saved.HadLapsAtUtc;
         }
 
-        public SavedLaps ToSaved() => new([.. _laps], _seeded ? _highestRecorded : null, _truncated, _lapInProgressValid);
+        public SavedLaps ToSaved() => new([.. _laps], _seeded ? _highestRecorded : null, _truncated, _lapInProgressValid, _hadLapsAtUtc);
 
         public int TimedLaps => _laps.Count(lap => lap.LapTimeMs is not null);
 

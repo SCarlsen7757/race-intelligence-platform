@@ -102,6 +102,8 @@ public sealed class LiveRoom
         CreatedAtUtc = saved.CreatedAtUtc;
         KeptUntilUtc = keptUntilUtc;
         _lastUpdatedAtUtc = saved.LastUpdatedAtUtc;
+        _newestStandingsAtUtc = saved.NewestStandingsAtUtc;
+        _shownAtUtc = saved.ShownAtUtc;
         _layoutLengthMeters = saved.LayoutLengthMeters;
         _recordingIds.AddRange(saved.RecordingIds);
         _sessionState = saved.SessionState;
@@ -111,7 +113,7 @@ public sealed class LiveRoom
 
     /// <param name="sessions">Who was here with which session.</param>
     internal SavedRoom ToSaved(IReadOnlyList<SavedSession> sessions) => new(
-        RoomId, Key, CreatedAtUtc, _lastUpdatedAtUtc, _layoutLengthMeters, [.. _recordingIds], sessions, _sessionState, _clock.ToSaved(), _lapHistory.ToSaved());
+        RoomId, Key, CreatedAtUtc, _lastUpdatedAtUtc, _newestStandingsAtUtc, _shownAtUtc, _layoutLengthMeters, [.. _recordingIds], sessions, _sessionState, _clock.ToSaved(), _lapHistory.ToSaved());
 
     /// <summary>
     /// Until when the room is kept, also when nobody is in it. After a change of keeper, collectors of the hub that is gone
@@ -150,8 +152,8 @@ public sealed class LiveRoom
     /// <summary>Whether any publisher is currently connected.</summary>
     public bool HasPublishers => _publishers.Count > 0;
 
-    /// <summary>Whether anybody has ever sent timing.</summary>
-    public bool HasTiming => _newestStandingsAtUtc != default;
+    /// <summary>Whether any timing has been shown since this hub is the keeper.</summary>
+    public bool HasTiming => _shown is not null;
 
     /// <summary>
     /// Adds or updates a publisher's session announcement.

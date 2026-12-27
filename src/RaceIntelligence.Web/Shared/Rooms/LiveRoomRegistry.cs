@@ -159,9 +159,15 @@ public sealed class LiveRoomRegistry(
         lock (_gate)
         {
             var now = timeProvider.GetUtcNow();
-            hubs.Send(new Everything(BuildRooms(now) with { Answers = answers }, [.. _rooms.Values.Select(room => room.Contents(now))]));
+            SendAndSave(new Everything(BuildRooms(now) with { Answers = answers }, [.. _rooms.Values.Select(room => room.Contents(now))]));
         }
     }
+
+    /// <summary>
+    /// For all that says which rooms there are. Otherwise the next keeper could know nothing of a room that viewers have open,
+    /// or bring back one that was closed.
+    /// </summary>
+    private void SendAndSave(KeeperMessage message) => hubs.Send(message, ToSaved());
 
     /// <summary>Which rooms there are, most recently updated first.</summary>
     internal LiveRooms BuildRooms(DateTimeOffset now)
@@ -184,7 +190,7 @@ public sealed class LiveRoomRegistry(
     {
         lock (_gate)
         {
-            hubs.Send(BuildRooms(timeProvider.GetUtcNow()) with { Answers = answers });
+            SendAndSave(BuildRooms(timeProvider.GetUtcNow()) with { Answers = answers });
         }
     }
 
@@ -230,7 +236,7 @@ public sealed class LiveRoomRegistry(
             // room it was in, or it would go on counting as a publisher of a session it no longer sees.
             var previous = _placements.GetValueOrDefault(identity.ClientId)?.Room;
 
-            var isNew = _rooms.TryAdd(room.RoomId, room);
+            _rooms.TryAdd(room.RoomId, room);
             _knownSessions[(identity.ClientId, frame.RecordingId)] = room;
             _placements[identity.ClientId] = new Placement(identity, frame.RecordingId, room);
             _newestConnections[identity.ClientId] = new NewestConnection(identity.Connection);
@@ -241,7 +247,7 @@ public sealed class LiveRoomRegistry(
                 ComeOrGo(previous, at => previous.RemovePublisher(identity.ClientId, at));
             }
 
-            ComeOrGo(room, at => room.Announce(identity, frame, at), save: isNew);
+            ComeOrGo(room, at => room.Announce(identity, frame, at));
 
             logger.LogInformation(
                 "Publisher {ClientName} ({ClientId}) is publishing {Track} {Layout} as room {RoomId}.",
@@ -483,7 +489,7 @@ public sealed class LiveRoomRegistry(
             _knownSessions[known] = stays;
         }
 
-        ComeOrGo(stays, at => stays.Join(goes.TakeAll(), at), save: true);
+        ComeOrGo(stays, at => stays.Join(goes.TakeAll(), at));
         logger.LogInformation("Room {RoomId} is the same session as room {MovedTo} and is now part of it.", goes.RoomId, stays.RoomId);
     }
 
@@ -552,20 +558,11 @@ public sealed class LiveRoomRegistry(
     /// </summary>
     /// <param name="room">The room.</param>
     /// <param name="change">Changes it.</param>
-    /// <param name="save">
-    /// Whether to save it before anybody hears of it. Otherwise the next keeper could know nothing of a room that viewers
-    /// have open.
-    /// </param>
-    private void ComeOrGo(LiveRoom room, Func<DateTimeOffset, LiveRoomUpdate> change, bool save = false)
+    private void ComeOrGo(LiveRoom room, Func<DateTimeOffset, LiveRoomUpdate> change)
     {
         var now = timeProvider.GetUtcNow();
         var update = change(now);
-        if (save)
-        {
-            Save();
-        }
-
-        hubs.Send(BuildRooms(now) with { Changed = room.Contents(now) });
+        SendAndSave(BuildRooms(now) with { Changed = room.Contents(now) });
         Send(update);
     }
 

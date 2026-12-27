@@ -88,14 +88,27 @@ public sealed class KeeperServiceTests : IAsyncDisposable
     /// <summary>From another build, for example.</summary>
     [Theory]
     [InlineData("{}")]
-    [InlineData("""{"Rooms":[],"MovedTo":{},"NewestConnections":{},"Another":1}""")]
+    [InlineData("""{"Rooms":[],"MovedTo":{"a-room":"another"},"NewestConnections":{},"Another":1}""")]
+    [InlineData("""{"Rooms":[null],"MovedTo":{"a-room":"another"},"NewestConnections":{}}""")]
     [InlineData("not even json")]
     public async Task What_can_not_be_read_is_left_out(string saved)
     {
         _claim.Saved = System.Text.Encoding.UTF8.GetBytes(saved);
         await StartAsync();
 
-        _bus.SentToHubs.ShouldBe(1);
+        _bus.SentRooms.ShouldBe(1);
+        SavedRaces.FromBytes(_bus.Saved).ShouldSatisfyAllConditions(
+            races => races.Rooms.ShouldBeEmpty(),
+            races => races.MovedTo.ShouldBeEmpty());
+    }
+
+    [Fact]
+    public async Task What_can_be_read_is_gone_on_with()
+    {
+        _claim.Saved = """{"Rooms":[],"MovedTo":{"a-room":"another"},"NewestConnections":{}}"""u8.ToArray();
+        await StartAsync();
+
+        SavedRaces.FromBytes(_bus.Saved).MovedTo.ShouldHaveSingleItem();
     }
 
     private Task StartAsync() => _service.StartAsync(TestContext.Current.CancellationToken);

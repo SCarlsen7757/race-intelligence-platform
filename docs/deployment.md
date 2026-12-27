@@ -129,7 +129,7 @@ was downloaded first, without security fixes.
 database doesn't answer. `docker compose logs <service>` says more, and this shows what the last checks were answered:
 
 ```bash
-docker inspect --format '{{range .State.Health.Log}}{{.Output}}{{end}}' "$(docker compose ps --quiet <service>)"
+docker inspect --format '{{range .State.Health.Log}}{{.Output}}{{end}}' $(docker compose ps --quiet <service>)
 ```
 
 Collectors have to be updated too. Until there is a release, server and collectors must come from the
@@ -158,11 +158,12 @@ Two hubs run at the same time, and share the races through Redis. There is nothi
 
 | What happens | For those who watch |
 |---|---|
-| **A hub stops** | The page connects to the other one by itself, and the race goes on with all its laps. The timing stands still for about 5 seconds at most |
+| **A hub is stopped** | The page connects to the other one by itself, and the race goes on with all its laps. The timing stands still for a second or two |
+| **A hub crashes** | The same, but the timing stands still for about 5 seconds. A lap that ended in the last second before it can lack its time |
 | **A hub hangs** | The same, but it takes about 20 seconds before anybody can be sure of it |
-| **You update** | The same, for as long as both hubs take to start. The next version may not be able to read what the old one saved. Then the race begins again |
-| **Redis stops** | The live view stands still until it is back, and then goes on |
-| **Redis is killed, or the power goes** | The same, but up to 10 seconds of the race can be missing |
+| **You update** | As when a hub is stopped, for as long as both take to start. The next version may not be able to read what the old one saved. Then the race begins again |
+| **Redis is stopped** | The live view stands still until it is back, and then goes on. After more than an hour the races begin again |
+| **Redis crashes, or the power goes** | The same, but it goes on from what was on the disk, which is usually 10 seconds old. A race that began after that gets a new address |
 
 Uploads and stored sessions are not affected by any of it.
 

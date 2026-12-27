@@ -7,9 +7,8 @@ namespace RaceIntelligence.Web.Shared.Bus;
 /// <summary>The bus between several hubs, over Redis.</summary>
 /// <remarks>
 /// <para>
-/// All that the keeper sends goes through one channel, so every hub gets it in its order. What it saves goes the same way,
-/// and so is there before the hubs hear of it. A script takes both only while the keeper has the claim, so one that was
-/// frozen and wakes up changes nothing.
+/// All that the keeper sends goes through one channel, so every hub gets it in its order. What it saves goes the same way.
+/// A script takes both only while the keeper has the claim, so one that was frozen and wakes up changes nothing.
 /// </para>
 /// <para>
 /// Nobody waits for Redis. While it is away, everything is thrown away. The hubs and the keeper see that something is
@@ -43,8 +42,6 @@ public sealed class RedisLiveBus : ILiveBus, IAsyncDisposable
     private readonly Channel<FromKeeper> _toHubs = CreateWaiting<FromKeeper>();
     private readonly Task _sending;
 
-    /// <summary>What was saved last, and by whom. The same is not saved again.</summary>
-    private (long Keeper, byte[] Races)? _saved;
     private int _fails;
 
     /// <summary>Begins to send.</summary>
@@ -59,10 +56,11 @@ public sealed class RedisLiveBus : ILiveBus, IAsyncDisposable
     public void SendToKeeper(ReadOnlyMemory<byte> message) => _toKeeper.Writer.TryWrite(message);
 
     /// <inheritdoc/>
-    public void SendToHubs(long keeper, ReadOnlyMemory<byte> message) => _toHubs.Writer.TryWrite(new FromKeeper(keeper, message, null));
+    public void SendToHubs(long keeper, ReadOnlyMemory<byte> message, SavedRaces? races = null) =>
+        _toHubs.Writer.TryWrite(new FromKeeper(keeper, message, races));
 
     /// <inheritdoc/>
-    public void Save(long keeper, SavedRaces races) => _toHubs.Writer.TryWrite(new FromKeeper(keeper, default, races));
+    public void Save(long keeper, SavedRaces races) => _toHubs.Writer.TryWrite(new FromKeeper(keeper, null, races));
 
     /// <inheritdoc/>
     public IDisposable ListenAsKeeper(Action<ReadOnlyMemory<byte>> receive) => Listen(LiveRedis.ToKeeper, receive);
@@ -82,7 +80,16 @@ public sealed class RedisLiveBus : ILiveBus, IAsyncDisposable
     {
         // Doesn't wait for Redis, and goes on listening by itself when that comes or comes back.
         var messages = _redis.GetSubscriber().Subscribe(channel, CommandFlags.FireAndForget);
-        messages.OnMessage(message => receive(message.Message));
+        var skips = false;
+        messages.OnMessage(message =>
+        {
+            // Whoever can't keep up skips all that has piled up, sees that something is missing, and gets it as it is by then.
+            skips = messages.TryGetCount(out var waiting) && waiting > (skips ? 0 : MostWaiting);
+            if (!skips)
+            {
+                receive(message.Message);
+            }
+        });
         return new Listener(messages);
     }
 
@@ -138,42 +145,28 @@ public sealed class RedisLiveBus : ILiveBus, IAsyncDisposable
     private async Task SendToHubsAsync(long keeper, IEnumerable<FromKeeper> items)
     {
         List<RedisValue> values = [keeper, (string)LiveRedis.ToHubs!, (long)LiveRedis.RacesLast.TotalSeconds];
-        var saved = _saved;
         foreach (var (_, message, races) in items)
         {
-            if (races is null)
+            if (races is not null)
             {
-                values.AddRange(["send", message]);
-                continue;
+                values.AddRange(["save", races.ToBytes()]);
             }
 
-            var bytes = races.ToBytes();
-            if (saved?.Keeper != keeper || !bytes.AsSpan().SequenceEqual(saved.Value.Races))
+            if (message is { } bytes)
             {
-                values.AddRange(["save", bytes]);
-                saved = (keeper, bytes);
+                values.AddRange(["send", bytes]);
             }
         }
 
-        // Nothing else than what is saved already.
-        if (values.Count == 3)
-        {
-            return;
-        }
-
-        var isKeeper = (bool)await _redis.GetDatabase()
+        await _redis.GetDatabase()
             .ScriptEvaluateAsync(SendAsKeeper, [LiveRedis.KeeperKey, LiveRedis.RacesKey], [.. values])
             .ConfigureAwait(false);
-        if (isKeeper)
-        {
-            _saved = saved;
-        }
     }
 
     private static Channel<T> CreateWaiting<T>() => Channel.CreateBounded<T>(new BoundedChannelOptions(MostWaiting) { SingleReader = true });
 
-    /// <summary>A message for the hubs, or races to save.</summary>
-    private readonly record struct FromKeeper(long Keeper, ReadOnlyMemory<byte> Message, SavedRaces? Races);
+    /// <summary>A message for the hubs, races to save, or both.</summary>
+    private readonly record struct FromKeeper(long Keeper, ReadOnlyMemory<byte>? Message, SavedRaces? Races);
 
     private sealed class Listener(ChannelMessageQueue messages) : IDisposable
     {

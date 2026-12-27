@@ -85,17 +85,43 @@ public sealed class RedisTests(RedisFixture fixture) : IClassFixture<RedisFixtur
         var keeper = (await _claim.TryTakeAsync()).ShouldNotBeNull().Keeper;
         for (var i = 0; i < 1000; i++)
         {
-            if (i % 100 == 0)
-            {
-                bus.Save(keeper, Nothing with { MovedTo = new Dictionary<string, string> { ["at"] = $"{i}" } });
-            }
-
-            bus.SendToHubs(keeper, BitConverter.GetBytes(i));
+            var races = i % 100 == 0 ? Nothing with { MovedTo = new Dictionary<string, string> { ["at"] = $"{i}" } } : null;
+            bus.SendToHubs(keeper, BitConverter.GetBytes(i), races);
         }
 
         var saved = await savedWhenLastArrived.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         received.ShouldBe(Enumerable.Range(0, 1000));
         SavedRaces.FromBytes(saved).MovedTo["at"].ShouldBe("900");
+    }
+
+    /// <summary>Otherwise it would fall further and further behind, and need more and more memory.</summary>
+    [Fact]
+    public async Task Who_can_not_keep_up_skips_what_has_piled_up()
+    {
+        await using var bus = new RedisLiveBus(_redis, NullLogger<RedisLiveBus>.Instance);
+        var received = new BlockingCollection<int>();
+        using var goesOn = new ManualResetEventSlim();
+        bus.ListenAsHub(message =>
+        {
+            received.Add(BitConverter.ToInt32(message.Span));
+            goesOn.Wait(TimeSpan.FromSeconds(30));
+        });
+        await ListenedToAsync(LiveRedis.ToHubs);
+
+        for (var i = 0; i < 6000; i++)
+        {
+            await _redis.GetSubscriber().PublishAsync(LiveRedis.ToHubs, BitConverter.GetBytes(i), CommandFlags.FireAndForget);
+        }
+
+        // Answered on another connection than the messages come on, so the last of them may still be on its way.
+        await _redis.GetDatabase().PingAsync();
+        await Task.Delay(500, TestContext.Current.CancellationToken);
+        goesOn.Set();
+        received.TryTake(out var first, TimeSpan.FromSeconds(10)).ShouldBeTrue();
+        first.ShouldBe(0);
+
+        received.TryTake(out var second, TimeSpan.FromSeconds(10)).ShouldBeTrue();
+        second.ShouldBe(5999);
     }
 
     [Fact]

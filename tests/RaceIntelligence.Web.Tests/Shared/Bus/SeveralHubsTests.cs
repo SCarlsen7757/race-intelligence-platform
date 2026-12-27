@@ -449,6 +449,54 @@ public sealed class SeveralHubsTests
         page.ShouldShowWhatThereIs(_rooms, _time);
     }
 
+    /// <summary>It dies before it has saved the races again by itself.</summary>
+    [Fact]
+    public void The_next_keeper_knows_where_a_room_has_gone()
+    {
+        var bo = new Collector(_a, _time, "bo", "anna").Announce();
+        var anna = new Collector(_b, _time, "anna", "bo").Announce();
+        _bus.Deliver();
+        var before = _rooms.BuildRooms(_time.GetUtcNow()).All.Select(room => room.RoomId).ToArray();
+        before.Length.ShouldBe(2);
+        Drive([bo, anna], seconds: 2, announce: false);
+
+        ReplaceKeeper();
+
+        var known = _rooms.BuildRooms(_time.GetUtcNow());
+        var only = known.All.ShouldHaveSingleItem().RoomId;
+        known.MovedTo.ShouldBe(new Dictionary<string, string> { [before.Single(room => room != only)] = only });
+    }
+
+    /// <summary>The first that the next keeper hears can be from the collector that is behind, and from a while ago.</summary>
+    [Fact]
+    public void The_next_keeper_does_not_take_what_is_older_for_news()
+    {
+        var bo = new Collector(_a, _time, "bo", "anna") { Yellow = false }.Announce();
+        var anna = new Collector(_b, _time, "anna", "bo") { Yellow = false }.Announce();
+        Drive([bo, anna], seconds: 2, announce: false);
+        var page = new Page(_a);
+        page.OpenOnlyRoom();
+        page.Follow("anna");
+        anna.Laps = 1;
+        anna.Yellow = true;
+        Drive([anna], seconds: 4, announce: false);
+        page.Read();
+        page.Tower!.Sectors.ShouldHaveSingleItem().Yellow.ShouldBe(true);
+
+        _rooms.Save();
+        ReplaceKeeper();
+        anna.Disconnect();
+        Report();
+        page.Read();
+        page.Tower!.Sectors.ShouldHaveSingleItem().Yellow.ShouldBe(true);
+
+        _time.Advance(TimeSpan.FromSeconds(0.5));
+        bo.See();
+        _bus.Deliver();
+        page.Read();
+        page.Laps["anna"].Laps.ShouldHaveSingleItem();
+    }
+
     /// <summary>It was frozen, and doesn't know yet that there is another one.</summary>
     [Fact]
     public void A_keeper_that_wakes_up_changes_nothing()
@@ -677,6 +725,9 @@ public sealed class SeveralHubsTests
 
         public int Laps { get; set; }
 
+        /// <summary>Whether it sees a yellow flag, or null when it says nothing about that.</summary>
+        public bool? Yellow { get; set; }
+
         /// <summary>What is left of the race, instead of what is right. No place is right then either.</summary>
         public double? Remaining { get; init; }
 
@@ -704,7 +755,10 @@ public sealed class SeveralHubsTests
                         id, id, place + 1, Laps, Laps > 0 ? TimeSpan.FromSeconds(80 + Laps) : null) with
                     { TrackPositionFraction = (float)((Remaining ?? seconds / 80 + place * 0.1) % 1) }),
                 ],
-                SecondsRemaining: Remaining ?? 3600 - seconds));
+                SecondsRemaining: Remaining ?? 3600 - seconds)
+            {
+                Sectors = Yellow is { } yellow ? [new LiveTrackSectorDto(0, yellow)] : [],
+            });
             return this;
         }
 

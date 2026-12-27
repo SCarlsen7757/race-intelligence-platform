@@ -37,6 +37,8 @@ public sealed record SavedRaces(
 /// <param name="Key">What it is about.</param>
 /// <param name="CreatedAtUtc">When it began.</param>
 /// <param name="LastUpdatedAtUtc">When the hub last received something for it.</param>
+/// <param name="NewestStandingsAtUtc">When the newest timing came.</param>
+/// <param name="ShownAtUtc">When the timing that viewers were shown last came. An older one is not news.</param>
 /// <param name="LayoutLengthMeters">The length of a lap, when somebody has said it.</param>
 /// <param name="RecordingIds">The recordings of everybody who has been in it.</param>
 /// <param name="Sessions">Who was in it with which session, so that they come back to it.</param>
@@ -48,6 +50,8 @@ public sealed record SavedRoom(
     RoomKey Key,
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset LastUpdatedAtUtc,
+    DateTimeOffset NewestStandingsAtUtc,
+    DateTimeOffset ShownAtUtc,
     float? LayoutLengthMeters,
     IReadOnlyList<Guid> RecordingIds,
     IReadOnlyList<SavedSession> Sessions,
@@ -69,4 +73,6 @@ public sealed record ClockReading(Guid RecordingId, double? SimulationTime, IRea
 /// <param name="HighestRecorded">How many laps the driver had completed at the last look, or null when that was never reported.</param>
 /// <param name="Truncated">Whether older laps have been dropped.</param>
 /// <param name="LapInProgressValid">Whether the lap that has begun is valid so far.</param>
-public sealed record SavedLaps(IReadOnlyList<LapRecord> Laps, int? HighestRecorded, bool Truncated, bool? LapInProgressValid);
+/// <param name="HadLapsAtUtc">When the newest timing with completed laps came.</param>
+public sealed record SavedLaps(
+    IReadOnlyList<LapRecord> Laps, int? HighestRecorded, bool Truncated, bool? LapInProgressValid, DateTimeOffset HadLapsAtUtc);

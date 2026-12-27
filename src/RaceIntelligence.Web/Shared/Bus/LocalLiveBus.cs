@@ -14,7 +14,7 @@ public sealed class LocalLiveBus : ILiveBus
     public void SendToKeeper(ReadOnlyMemory<byte> message) => _toKeeper.Send(message);
 
     /// <inheritdoc/>
-    public void SendToHubs(long keeper, ReadOnlyMemory<byte> message) => _toHubs.Send(message);
+    public void SendToHubs(long keeper, ReadOnlyMemory<byte> message, SavedRaces? races = null) => _toHubs.Send(message);
 
     /// <inheritdoc/>
     public void Save(long keeper, SavedRaces races)

@@ -18,12 +18,13 @@ public interface ILiveBus
     /// <summary>Sends something to every hub, unless there is another keeper by now.</summary>
     /// <param name="keeper">The number of the keeper that sends it.</param>
     /// <param name="message">What it says.</param>
-    void SendToHubs(long keeper, ReadOnlyMemory<byte> message);
+    /// <param name="races">
+    /// The races as they are with it. They are saved first, and the message only arrives when they have been. So whatever a hub
+    /// hears of, the next keeper knows too.
+    /// </param>
+    void SendToHubs(long keeper, ReadOnlyMemory<byte> message, SavedRaces? races = null);
 
-    /// <summary>
-    /// Saves the races for the next keeper, unless there is another one by now. What is sent to the hubs after this only
-    /// arrives when the races have been saved.
-    /// </summary>
+    /// <summary>Saves the races for the next keeper, unless there is another one by now.</summary>
     void Save(long keeper, SavedRaces races);
 
     /// <summary>Says who gets what is sent to the keeper, until the answer is disposed. It gets one message at a time.</summary>

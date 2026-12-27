@@ -1,5 +1,6 @@
 using RaceIntelligence.Web.Shared.Bus;
 using RaceIntelligence.Web.Shared.Rooms;
+using Shouldly;
 
 namespace RaceIntelligence.Web.Tests.Support;
 
@@ -24,16 +25,30 @@ public sealed class TestLiveBus : ILiveBus
     /// <summary>What the keeper has saved last.</summary>
     public byte[]? Saved { get; private set; }
 
+    /// <summary>How many of them say which rooms there are.</summary>
+    public int SentRooms { get; private set; }
+
     /// <summary>How many messages the keeper has sent.</summary>
     public int SentToHubs { get; private set; }
 
     public void SendToKeeper(ReadOnlyMemory<byte> message) => _toKeeper.Send(message, Fates);
 
-    public void SendToHubs(long keeper, ReadOnlyMemory<byte> message)
+    public void SendToHubs(long keeper, ReadOnlyMemory<byte> message, SavedRaces? races = null)
     {
         if (Keeper != 0 && keeper != Keeper)
         {
             return;
+        }
+
+        if (races is not null)
+        {
+            Save(keeper, races);
+        }
+
+        if (message.Span.IndexOf("\"All\":"u8) >= 0 || message.Span.IndexOf("\"all\":"u8) >= 0)
+        {
+            SentRooms++;
+            (races is not null).ShouldBeTrue("The next keeper has to know every room that a hub hears of.");
         }
 
         SentToHubs++;

@@ -21,6 +21,7 @@ public sealed class LiveKeeper : IDisposable
 
     private readonly Dictionary<Guid, Hub> _hubs = [];
     private readonly IDisposable _listening;
+    private bool _hasEnded;
 
     /// <summary>Begins to listen to the hubs.</summary>
     public LiveKeeper(LiveRoomRegistry rooms, ILiveBus bus, TimeProvider timeProvider, ILogger<LiveKeeper> logger)
@@ -33,8 +34,15 @@ public sealed class LiveKeeper : IDisposable
         _listening = bus.ListenAsKeeper(Receive);
     }
 
-    /// <summary>Stops listening, because another hub is the keeper from now on.</summary>
-    public void Dispose() => _listening.Dispose();
+    /// <summary>Stops listening, because another hub is the keeper from now on. Nothing changes the rooms after this.</summary>
+    public void Dispose()
+    {
+        _listening.Dispose();
+        lock (_gate)
+        {
+            _hasEnded = true;
+        }
+    }
 
     /// <summary>Removes the collectors of hubs that are gone, and the rooms that have ended.</summary>
     public void Sweep()
@@ -59,6 +67,12 @@ public sealed class LiveKeeper : IDisposable
     {
         lock (_gate)
         {
+            // It was on its way already.
+            if (_hasEnded)
+            {
+                return;
+            }
+
             try
             {
                 Take(MessagePackSerializer.Deserialize<HubEnvelope>(bytes.Span, LiveMessagePackOptions.Default));
