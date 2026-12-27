@@ -220,6 +220,13 @@ describe('the car in a stored session', () => {
     await act(async () => fireEvent.blur(cost));
     expect(cost.value).toBe('0.2');
 
+    // Left with something that is no number, which has no value.
+    cost.value = '';
+    await act(async () => fireEvent.blur(cost));
+    expect(router.state.location.search).not.toHaveProperty('settings');
+    expect(cost.value).toBe('0.15');
+    await choose('0.2');
+
     // The usual one does not have to be in the address, and what is no cost counts as it.
     await choose('');
     expect(cost.value).toBe('');
