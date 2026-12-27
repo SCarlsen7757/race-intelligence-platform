@@ -40,8 +40,8 @@ public sealed class ViewerQueue
     /// </remarks>
     private const int ErrorCapacity = 8;
 
-    private readonly Channel<LiveViewMessage> _errors =
-        Channel.CreateBounded<LiveViewMessage>(new BoundedChannelOptions(ErrorCapacity)
+    private readonly Channel<LiveErrorMessage> _errors =
+        Channel.CreateBounded<LiveErrorMessage>(new BoundedChannelOptions(ErrorCapacity)
         {
             FullMode = BoundedChannelFullMode.DropOldest,
             SingleReader = true,
@@ -83,6 +83,7 @@ public sealed class ViewerQueue
     /// </summary>
     private readonly ConcurrentDictionary<string, CarFrameMessage> _slow = new(StringComparer.Ordinal);
 
+    private RoomMovedMessage? _latestRoomMoved;
     private RoomListMessage? _latestRoomList;
     private SessionStateMessage? _latestSessionState;
     private TowerSnapshotMessage? _latestTower;
@@ -210,12 +211,7 @@ public sealed class ViewerQueue
     /// Queues an error. Unlike the data streams these accumulate, because each one answers a
     /// different command and a later error does not restate an earlier one.
     /// </summary>
-    public void OfferError(LiveErrorMessage message) => OfferAnswer(message);
-
-    /// <summary>Queues where the viewer's room has gone. It is not repeated either.</summary>
-    public void OfferRoomMoved(RoomMovedMessage message) => OfferAnswer(message);
-
-    private void OfferAnswer(LiveViewMessage message)
+    public void OfferError(LiveErrorMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);
 
@@ -223,6 +219,18 @@ public sealed class ViewerQueue
         {
             Wake();
         }
+    }
+
+    /// <summary>
+    /// Queues where the viewer's room has gone. It is not repeated, so it has a place of its own, where errors can't push
+    /// it out. A viewer watches one room, so only the last one counts.
+    /// </summary>
+    public void OfferRoomMoved(RoomMovedMessage message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        Volatile.Write(ref _latestRoomMoved, message);
+        Wake();
     }
 
     /// <summary>
@@ -279,6 +287,11 @@ public sealed class ViewerQueue
         if (_errors.Reader.TryRead(out var error))
         {
             return error;
+        }
+
+        if (Interlocked.Exchange(ref _latestRoomMoved, null) is { } moved)
+        {
+            return moved;
         }
 
         if (Interlocked.Exchange(ref _latestRoomList, null) is { } roomList)

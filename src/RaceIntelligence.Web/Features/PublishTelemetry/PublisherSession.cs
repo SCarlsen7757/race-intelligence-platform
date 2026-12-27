@@ -6,7 +6,7 @@ using RaceIntelligence.Identity.Client;
 using RaceIntelligence.Live.Contracts;
 using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Web.Shared;
-using RaceIntelligence.Web.Shared.Rooms;
+using RaceIntelligence.Web.Shared.Publishers;
 using RaceIntelligence.Web.Shared.Transport;
 
 namespace RaceIntelligence.Web.Features.PublishTelemetry;
@@ -21,15 +21,15 @@ namespace RaceIntelligence.Web.Features.PublishTelemetry;
 /// hub-to-client path to delay reading the next frame.
 /// </para>
 /// <para>
-/// <b>Nothing in the dispatch blocks.</b> Every registry call fans out through per-viewer
-/// conflating queues that drop rather than wait, so a viewer on a bad connection cannot slow this
+/// <b>Nothing in the dispatch blocks.</b> The bus to the keeper doesn't wait, and neither do the
+/// conflating queues of the viewers, so one on a bad connection cannot slow this
 /// loop down. If it could, the collector's socket buffer would fill, and the collector would start
 /// dropping frames it could otherwise have sent — one stalled browser degrading the live view for
 /// everyone.
 /// </para>
 /// </remarks>
 public sealed class PublisherSession(
-    LiveRoomRegistry rooms,
+    LiveCollectors collectors,
     ICollectorKeys keys,
     IOptions<LiveHubOptions> options,
     TimeProvider timeProvider,
@@ -57,11 +57,10 @@ public sealed class PublisherSession(
                 return;
             }
 
-            identity = new LivePublisherIdentity(
+            identity = collectors.Connect(
                 PublisherId(pass is CollectorPass { Owner.PersonId: var personId } ? personId : Guid.Empty, hello.ClientId),
                 hello.ClientName,
                 hello.ClientVersion,
-                timeProvider.GetUtcNow(),
                 hello.ReplayId);
 
             logger.LogInformation(
@@ -99,7 +98,7 @@ public sealed class PublisherSession(
 
             if (identity is not null)
             {
-                rooms.RemovePublisher(identity);
+                collectors.Disconnect(identity);
                 logger.LogInformation(
                     "Publisher {ClientName} ({ClientId}) disconnected.", identity.ClientName, identity.ClientId);
             }
@@ -243,26 +242,26 @@ public sealed class PublisherSession(
                 throw new InvalidDataException("The session does not say who is driving.");
 
             case LiveSessionFrame session:
-                rooms.Announce(identity, session);
+                collectors.Say(identity, session);
                 break;
 
             case LiveStandingsFrame standings when !HasEverybodyOnce(standings.Drivers):
                 throw new InvalidDataException("The timing has a car without a driver, or a driver twice.");
 
             case LiveStandingsFrame standings:
-                rooms.ApplyStandings(identity, standings);
+                collectors.Say(identity, standings);
                 break;
 
             case LiveCarFrame car:
                 LiveCarPayload.ThrowIfInvalid(car);
-                rooms.ApplyCar(identity, car);
+                collectors.Say(identity, car);
                 break;
 
             case LiveGoodbye goodbye:
                 // The publisher is leaving the session, not the connection: it stays connected and
                 // will announce the next session on the same socket.
                 logger.LogInformation("Publisher {ClientId} ended session {RecordingId}.", identity.ClientId, goodbye.RecordingId);
-                rooms.LeaveSession(identity, goodbye.RecordingId);
+                collectors.Say(identity, goodbye);
                 break;
 
             case LiveHello:

@@ -31,7 +31,7 @@ public sealed class PublisherSessionTests
 
         // The publisher has disconnected, so the room has no publishers — but it survives its
         // publisher leaving, which is what a reconnect depends on.
-        var room = hub.Rooms.BuildRoomList().Rooms.ShouldHaveSingleItem();
+        var room = hub.Copies.List!.Rooms.ShouldHaveSingleItem();
         room.TrackName.ShouldBe("Monza");
     }
 
@@ -180,7 +180,7 @@ public sealed class PublisherSessionTests
         await PublishAsync(LiveDtoFactory.Hello(replayId: one), new ReplayPass("raceroom"));
         await PublishAsync(LiveDtoFactory.Hello(replayId: two), new ReplayPass("raceroom"));
 
-        var rooms = hub.Rooms.BuildRoomList().Rooms;
+        var rooms = hub.Copies.List!.Rooms;
         rooms.Count.ShouldBe(3);
         rooms.Where(room => room.IsReplay).Select(room => room.RoomId).ShouldBe([$"replay-{one:n}", $"replay-{two:n}"], ignoreOrder: true);
 
@@ -219,11 +219,11 @@ public sealed class PublisherSessionTests
     {
         var hub = new LiveHubFixture();
         await PublishAsync(LiveDtoFactory.Hello(), new CollectorPass(FakeCollectorKeys.Key, FakeCollectorKeys.Owner));
-        var race = hub.Rooms.BuildRoomList().Rooms.ShouldHaveSingleItem();
+        var race = hub.Copies.List!.Rooms.ShouldHaveSingleItem();
 
         await PublishAsync(LiveDtoFactory.Hello(replayId: Guid.Parse(race.RoomId)), new ReplayPass("raceroom"));
 
-        hub.Rooms.BuildRoomList().Rooms.Select(room => room.RoomId).ShouldBeUnique();
+        hub.Copies.List!.Rooms.Select(room => room.RoomId).ShouldBeUnique();
         hub.Rooms.FindByRoomId(race.RoomId)!.Summarize().IsReplay.ShouldBeFalse();
 
         Task PublishAsync(LiveHello hello, PublisherPass pass)
@@ -315,7 +315,8 @@ public sealed class PublisherSessionTests
         await hub.PublishAsync(intruder, FakeCollectorKeys.Owner with { PersonId = Guid.NewGuid() });
 
         hub.Time.Advance(TimeSpan.FromSeconds(3));
-        hub.Rooms.BuildRoomList().Rooms.Select(room => room.Publishers.Count).ShouldBe([1, 0], ignoreOrder: true);
+        hub.Rooms.RemoveExpiredRooms();
+        hub.Copies.List!.Rooms.Select(room => room.Publishers.Count).ShouldBe([1, 0], ignoreOrder: true);
         victim.PushClose();
         await publishing;
     }
@@ -337,7 +338,7 @@ public sealed class PublisherSessionTests
         hub.Time.Advance(hub.Options.Value.KeyCheckInterval);
 
         await publishing.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
-        hub.Rooms.BuildRoomList().Rooms.ShouldHaveSingleItem().Publishers.ShouldBeEmpty();
+        hub.Copies.List!.Rooms.ShouldHaveSingleItem().Publishers.ShouldBeEmpty();
     }
 
     [Fact]
@@ -407,7 +408,7 @@ public sealed class PublisherSessionTests
         await hub.PublishAsync(socket);
 
         // Both sessions were seen on the one connection.
-        hub.Rooms.BuildRoomList().Rooms.Select(room => room.SessionType).ShouldBe([2, 3], ignoreOrder: true);
+        hub.Copies.List!.Rooms.Select(room => room.SessionType).ShouldBe([2, 3], ignoreOrder: true);
     }
 
     /// <summary>
@@ -443,7 +444,7 @@ public sealed class PublisherSessionTests
 
         await hub.PublishAsync(socket);
 
-        hub.Rooms.BuildRoomList().Rooms.ShouldHaveSingleItem().Publishers.ShouldBeEmpty();
+        hub.Copies.List!.Rooms.ShouldHaveSingleItem().Publishers.ShouldBeEmpty();
     }
 
     /// <summary>
@@ -469,7 +470,7 @@ public sealed class PublisherSessionTests
         }
 
         hub.Rooms.Count.ShouldBe(1, "the session announcement should have opened a room.");
-        var viewer = hub.AddViewer(hub.Rooms.BuildRoomList().Rooms.Single().RoomId);
+        var viewer = hub.AddViewer(hub.Copies.List!.Rooms.Single().RoomId);
 
         socket.Push(LiveDtoFactory.StandingsFrame(driverCount: 3));
         socket.Push(LiveDtoFactory.CarFrame());

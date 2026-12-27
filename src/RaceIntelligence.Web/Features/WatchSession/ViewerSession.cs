@@ -3,7 +3,6 @@ using System.Net.WebSockets;
 using System.Text.Json;
 using RaceIntelligence.Live.Contracts.View;
 using RaceIntelligence.Web.Shared;
-using RaceIntelligence.Web.Shared.Rooms;
 using RaceIntelligence.Web.Shared.Transport;
 using RaceIntelligence.Web.Shared.Viewers;
 
@@ -29,9 +28,8 @@ namespace RaceIntelligence.Web.Features.WatchSession;
 /// </para>
 /// </remarks>
 public sealed class ViewerSession(
-    LiveRoomRegistry rooms,
+    LiveRoomCopies copies,
     LiveViewerRegistry viewers,
-    TimeProvider timeProvider,
     ILogger<ViewerSession> logger)
 {
     /// <summary>Runs the connection until the browser disconnects or the host shuts down.</summary>
@@ -40,11 +38,9 @@ public sealed class ViewerSession(
         ArgumentNullException.ThrowIfNull(socket);
 
         var viewer = new LiveViewer();
-        viewers.Add(viewer);
-
         // The room list is sent unprompted, before any command: it is the dashboard's landing view,
         // and a viewer that had to ask for it would render empty until its first request completed.
-        viewer.Queue.OfferRoomList(rooms.BuildRoomList());
+        copies.Add(viewer);
 
         // Linked so that whichever loop ends first — a browser tab closing, a send failing — takes
         // the other with it instead of leaving it parked on a dead socket.
@@ -142,11 +138,11 @@ public sealed class ViewerSession(
                 break;
 
             case WatchRoomCommand watch:
-                WatchRoom(viewer, watch.RoomId);
+                copies.Watch(viewer, watch.RoomId);
                 break;
 
             case FocusDriverCommand { DriverKey: { } driverKey }:
-                FocusDriver(viewer, driverKey);
+                copies.Focus(viewer, driverKey);
                 break;
 
             case UnfocusDriverCommand { DriverKey: { } driverKey }:
@@ -154,7 +150,7 @@ public sealed class ViewerSession(
                 break;
 
             case SubscribeLapHistoryCommand { DriverKey: { } driverKey }:
-                SubscribeLapHistory(viewer, driverKey);
+                copies.SubscribeLapHistory(viewer, driverKey);
                 break;
 
             case UnsubscribeLapHistoryCommand { DriverKey: { } driverKey }:
@@ -166,154 +162,6 @@ public sealed class ViewerSession(
                     LiveErrorCodes.MalformedCommand, "Unsupported command."));
                 break;
         }
-    }
-
-    private void WatchRoom(LiveViewer viewer, string roomId)
-    {
-        if (rooms.FindByRoomId(roomId) is not { } room)
-        {
-            SayUnknown();
-            return;
-        }
-
-        room.InOrder(() =>
-        {
-            // It may have been removed while waiting for its turn, and then nobody would say that it ended.
-            if (rooms.FindByRoomId(roomId) is null)
-            {
-                SayUnknown();
-                return;
-            }
-
-            // In here, or a tower that is being sent to the others could come before the session state.
-            viewer.WatchRoom(roomId);
-
-            // Before the tower, and unconditionally. The change-detecting broadcast only fires when
-            // something moves, so a viewer joining a race whose pit window opened ten minutes ago would
-            // otherwise never be told it is open — and every average speed in the tower would stay blank
-            // until some publisher happened to re-announce the session.
-            viewer.OfferSessionState(room.SessionState());
-
-            // Sent immediately rather than waiting for the next publisher frame. At the tower's rate
-            // that wait is only ~100 ms, but a viewer switching rooms would see an empty table for it,
-            // and a room whose publisher has gone quiet would show nothing at all.
-            if (room.Snapshot(timeProvider.GetUtcNow()) is { } snapshot)
-            {
-                viewer.OfferTower(snapshot);
-            }
-        });
-
-        void SayUnknown()
-        {
-            if (rooms.MovedTo(roomId) is { } movedTo)
-            {
-                viewer.SendOn(roomId, movedTo);
-                return;
-            }
-
-            viewer.Queue.OfferError(new LiveErrorMessage(
-                LiveErrorCodes.UnknownRoom, "That session is no longer live.", RoomId: roomId));
-        }
-    }
-
-    /// <summary>
-    /// The room that a viewer watches. When there is none it is told so, but not while it is on its way to the
-    /// room that the last one became part of.
-    /// </summary>
-    private LiveRoom? WatchedRoom(LiveViewer viewer, string pickFirst)
-    {
-        if (viewer.RoomId is not { } roomId)
-        {
-            if (!viewer.WasSentOn)
-            {
-                viewer.Queue.OfferError(new LiveErrorMessage(LiveErrorCodes.NotWatchingRoom, pickFirst));
-            }
-
-            return null;
-        }
-
-        var room = rooms.FindByRoomId(roomId);
-        if (room is null && rooms.MovedTo(roomId) is null)
-        {
-            viewer.Queue.OfferError(new LiveErrorMessage(
-                LiveErrorCodes.UnknownRoom, "That session is no longer live.", RoomId: roomId));
-        }
-
-        return room;
-    }
-
-    private void FocusDriver(LiveViewer viewer, string driverKey)
-    {
-        if (WatchedRoom(viewer, "Pick a session before following a driver in it.") is not { } room)
-        {
-            return;
-        }
-
-        // Answered explicitly rather than by silence. A driver with no client running looks
-        // identical in the tower to one whose telemetry simply has not arrived yet, and a viewer
-        // that clicked a row deserves to be told which it is instead of watching an empty panel.
-        var availability = room.GetFocusAvailability(driverKey);
-        if (availability is not DriverFocusAvailability.Available && rooms.MovedTo(room.RoomId) is not null)
-        {
-            // Everybody has just gone to another room, and so will the viewer.
-            return;
-        }
-
-        if (availability is DriverFocusAvailability.UnknownDriver)
-        {
-            viewer.Queue.OfferError(new LiveErrorMessage(
-                LiveErrorCodes.UnknownDriver, "That driver is not in this session."));
-            return;
-        }
-
-        // Also without a collector. It may be on its way back, after the same hiccup as this viewer, and nobody
-        // asks again when it is.
-        viewer.Focus(driverKey, () => room.LatestSlowFrameFor(driverKey));
-
-        // Asked again, because it can have come back just before the viewer began to follow it.
-        if (room.GetFocusAvailability(driverKey) is DriverFocusAvailability.ObservedOnly)
-        {
-            viewer.Queue.OfferError(new LiveErrorMessage(
-                LiveErrorCodes.NoTelemetryForDriver,
-                "That driver is not running a collector, so only timing is available for them.", driverKey));
-        }
-    }
-
-    /// <summary>
-    /// Subscribes a viewer to one driver's completed laps and answers with what the hub already has.
-    /// </summary>
-    /// <remarks>
-    /// Deliberately not gated on <see cref="DriverFocusAvailability"/> the way focus is. Lap history
-    /// is read out of the standings snapshot, which describes every car in the session, so an
-    /// <see cref="LiveDataTier.Observed"/> driver — one whose machine is not publishing — has a full
-    /// history like anyone else. The only refusal is a driver the room has never seen.
-    /// </remarks>
-    private void SubscribeLapHistory(LiveViewer viewer, string driverKey)
-    {
-        if (WatchedRoom(viewer, "Pick a session before following a driver's laps in it.") is not { } room)
-        {
-            return;
-        }
-
-        if (room.LapHistoryFor(driverKey) is null)
-        {
-            viewer.Queue.OfferError(new LiveErrorMessage(
-                LiveErrorCodes.UnknownDriver, "That driver is not in this session."));
-            return;
-        }
-
-        viewer.SubscribeLapHistory(driverKey);
-
-        // Sent straight away rather than waiting for the driver's next lap, which on a long circuit
-        // is minutes of an empty panel — and would be forever for a driver who has finished. Read after
-        // subscribing, or a lap that ends in between would be missing until the next one.
-        room.InOrder(() =>
-        {
-            if (room.LapHistoryFor(driverKey) is { } history)
-            {
-                viewer.OfferLapHistory(history);
-            }
-        });
     }
 
     /// <summary>

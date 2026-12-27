@@ -137,11 +137,10 @@ public sealed class LiveViewer
     /// subscriptions after a reconnect must not be refused for asking for what it already has.
     /// </remarks>
     /// <param name="driverKey">Whom to follow.</param>
-    /// <param name="latest">Reads what was last sent of them. Called when newer frames can already be offered, so that none is missed.</param>
-    public void Focus(string driverKey, Func<CarFrameMessage?> latest)
+    /// <param name="latest">What was last sent of them, or null when that is not known.</param>
+    public void Focus(string driverKey, CarFrameMessage? latest)
     {
         ArgumentNullException.ThrowIfNull(driverKey);
-        ArgumentNullException.ThrowIfNull(latest);
 
         lock (_switching)
         {
@@ -151,7 +150,7 @@ public sealed class LiveViewer
                 return;
             }
 
-            if (latest() is { } frame)
+            if (latest is { } frame)
             {
                 OfferCar(frame);
             }

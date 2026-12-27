@@ -2,6 +2,8 @@ using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Live.Contracts.Mapping;
 using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
+using RaceIntelligence.Web.Shared.Bus;
+using RaceIntelligence.Web.Shared.Publishers;
 
 namespace RaceIntelligence.Web.Shared.Rooms;
 
@@ -9,17 +11,8 @@ namespace RaceIntelligence.Web.Shared.Rooms;
 /// One live session, and everyone publishing into it.
 /// </summary>
 /// <remarks>
-/// <para>
-/// All mutation happens under one lock. The room is written by each publisher's receive loop and
-/// read by viewer commands, and the work done inside is a projection over at most a full grid —
-/// microseconds. A finer-grained scheme would buy nothing and would make "the tower is internally
-/// consistent" much harder to be sure of, which is the property that matters: positions and gaps
-/// only mean anything as a set.
-/// </para>
-/// <para>
-/// Nothing is sent from inside the lock. Projections are built under it and handed to the caller
-/// to broadcast, so a viewer's queue is never touched while a publisher's frame is being applied.
-/// </para>
+/// Only <see cref="LiveRoomRegistry"/> uses a room, one thing at a time, so it needs no lock of its own. A room says
+/// what has changed and sends nothing itself.
 /// </remarks>
 public sealed class LiveRoom
 {
@@ -39,10 +32,6 @@ public sealed class LiveRoom
     /// <summary>How long a publisher keeps the timing without an update, while another sees as much.</summary>
     private static readonly TimeSpan SourceKeptFor = TimeSpan.FromMilliseconds(500);
 
-    private readonly Lock _gate = new();
-
-    /// <summary>Taken before <see cref="_gate"/>, never while holding it.</summary>
-    private readonly Lock _sending = new();
     private readonly Dictionary<Guid, LivePublisherState> _publishers = [];
     private readonly LapHistoryAccumulator _lapHistory = new();
 
@@ -122,55 +111,19 @@ public sealed class LiveRoom
     /// keep a dead room alive for an hour, and one an hour slow would have its live room swept out
     /// from under it immediately.
     /// </remarks>
-    public DateTimeOffset LastUpdatedAtUtc
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return _lastUpdatedAtUtc;
-            }
-        }
-    }
+    public DateTimeOffset LastUpdatedAtUtc => _lastUpdatedAtUtc;
 
     /// <summary>
     /// Since when nothing has come in and nobody was connected. Not the last update alone: a collector sends nothing
     /// while its driver is in a menu, and when it then loses its connection it needs time to come back.
     /// </summary>
-    public DateTimeOffset AbandonedSinceUtc
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return _publisherLeftAtUtc > _lastUpdatedAtUtc ? _publisherLeftAtUtc : _lastUpdatedAtUtc;
-            }
-        }
-    }
+    public DateTimeOffset AbandonedSinceUtc => Later(_publisherLeftAtUtc, _lastUpdatedAtUtc);
 
     /// <summary>Whether any publisher is currently connected.</summary>
-    public bool HasPublishers
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return _publishers.Count > 0;
-            }
-        }
-    }
+    public bool HasPublishers => _publishers.Count > 0;
 
     /// <summary>Whether anybody has ever sent timing.</summary>
-    public bool HasTiming
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return _newestStandingsAtUtc != default;
-            }
-        }
-    }
+    public bool HasTiming => _newestStandingsAtUtc != default;
 
     /// <summary>
     /// Adds or updates a publisher's session announcement.
@@ -181,121 +134,93 @@ public sealed class LiveRoom
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(frame);
 
-        lock (_gate)
+        // What it saw of another session, or before it was away, says nothing about this one.
+        if (!_publishers.TryGetValue(identity.ClientId, out var state)
+            || state.Identity.Connection != identity.Connection
+            || state.Session?.RecordingId != frame.RecordingId)
         {
-            // What it saw of another session, or before it was away, says nothing about this one.
-            if (!_publishers.TryGetValue(identity.ClientId, out var state)
-                || !ReferenceEquals(state.Identity, identity)
-                || state.Session?.RecordingId != frame.RecordingId)
-            {
-                state = new LivePublisherState(identity);
-                _publishers[identity.ClientId] = state;
-            }
-
-            state.Session = frame;
-            _lastUpdatedAtUtc = nowUtc;
-            AddRecordingsLocked([frame.RecordingId]);
-
-            // Kept only when the frame actually carries one. A publisher whose simulator does not
-            // report lap length must not erase a length another publisher already supplied, and
-            // RaceRoom's own "unknown" is a non-positive value rather than an absent one.
-            if (frame.LayoutLengthMeters is { } length && length > 0f)
-            {
-                _layoutLengthMeters = length;
-            }
-
-            return ObserveAndProjectLocked(nowUtc);
+            state = new LivePublisherState(identity);
+            _publishers[identity.ClientId] = state;
         }
+
+        state.Session = frame;
+        _lastUpdatedAtUtc = nowUtc;
+        AddRecordings([frame.RecordingId]);
+
+        // Kept only when the frame actually carries one. A publisher whose simulator does not
+        // report lap length must not erase a length another publisher already supplied, and
+        // RaceRoom's own "unknown" is a non-positive value rather than an absent one.
+        if (frame.LayoutLengthMeters is { } length && length > 0f)
+        {
+            _layoutLengthMeters = length;
+        }
+
+        return ObserveAndProject(nowUtc);
     }
 
     /// <summary>
     /// Applies a standings snapshot from a publisher.
     /// </summary>
-    /// <returns>What viewers should now be sent. Null if it is not for this room, see <see cref="PublisherOfLocked"/>.</returns>
-    public LiveRoomUpdate? ApplyStandings(LivePublisherIdentity identity, LiveStandingsFrame frame, DateTimeOffset nowUtc)
+    /// <returns>What viewers should now be sent. Null if it is not for this room, see <see cref="PublisherOf"/>.</returns>
+    public LiveRoomUpdate? ApplyStandings(LivePublisherIdentity identity, LiveStandingsFrame frame, DateTimeOffset receivedAtUtc)
     {
         ArgumentNullException.ThrowIfNull(frame);
 
-        lock (_gate)
+        if (PublisherOf(identity, frame.RecordingId) is not { } state)
         {
-            if (PublisherOfLocked(identity, frame.RecordingId) is not { } state)
-            {
-                return null;
-            }
-
-            state.Standings = LiveStandingsContractMapper.ToCore(frame);
-            state.StandingsReceivedAtUtc = nowUtc;
-            _newestStandingsAtUtc = nowUtc;
-            _lastUpdatedAtUtc = nowUtc;
-
-            // Each collector sends the timing ten times a second, and viewers get that of one of them.
-            return ObserveAndProjectLocked(nowUtc, onlyNew: true);
+            return null;
         }
+
+        state.Standings = LiveStandingsContractMapper.ToCore(frame);
+        state.StandingsReceivedAtUtc = receivedAtUtc;
+        _newestStandingsAtUtc = Later(receivedAtUtc, _newestStandingsAtUtc);
+        _lastUpdatedAtUtc = Later(receivedAtUtc, _lastUpdatedAtUtc);
+
+        // Each collector sends the timing ten times a second, and viewers get that of one of them.
+        return ObserveAndProject(receivedAtUtc, onlyNew: true);
     }
 
     /// <summary>
     /// Turns a publisher's car frame into the message for the row it belongs to.
     /// </summary>
-    /// <param name="identity">The connection that it came from.</param>
-    /// <param name="frame">The frame.</param>
-    /// <param name="nowUtc">When it came.</param>
-    /// <param name="message">The message to broadcast, or <see langword="null"/> if the frame is not for this room.</param>
-    /// <returns>False if it is not for this room, see <see cref="PublisherOfLocked"/>.</returns>
-    public bool ApplyCar(LivePublisherIdentity identity, LiveCarFrame frame, DateTimeOffset nowUtc, out CarFrameMessage? message)
+    /// <returns>What viewers of the car should be sent. Null if it is not for this room, see <see cref="PublisherOf"/>.</returns>
+    public CarFrameMessage? ApplyCar(LivePublisherIdentity identity, LiveCarFrame frame, DateTimeOffset nowUtc)
     {
         ArgumentNullException.ThrowIfNull(frame);
 
-        message = null;
-
-        lock (_gate)
+        if (PublisherOf(identity, frame.RecordingId) is not { } state)
         {
-            if (PublisherOfLocked(identity, frame.RecordingId) is not { } state)
-            {
-                return false;
-            }
-
-            // Fast frames are not kept: the next one arrives before anybody could ask for it.
-            if (frame.Rate is LiveRate.Slow)
-            {
-                state.LatestSlow = frame;
-            }
-
-            _lastUpdatedAtUtc = nowUtc;
-
-            message = ToMessage(state.Session!.SimDriverId, frame);
-            return true;
+            return null;
         }
+
+        // Fast frames are not kept: the next one arrives before anybody could ask for it.
+        if (frame.Rate is LiveRate.Slow)
+        {
+            state.LatestSlow = frame;
+        }
+
+        _lastUpdatedAtUtc = nowUtc;
+        return ToMessage(state.Session!.SimDriverId, frame);
     }
+
+    /// <summary>Whether a publisher in this room has sent this, and nothing newer has come from it. For what is sent a second time.</summary>
+    internal bool IsNews(LivePublisherIdentity identity, LiveStandingsFrame frame) =>
+        PublisherOf(identity, frame.RecordingId) is { } state && !(state.Standings?.CapturedAtUtc >= frame.CapturedAtUtc);
+
+    /// <inheritdoc cref="IsNews(LivePublisherIdentity, LiveStandingsFrame)"/>
+    internal bool IsNews(LivePublisherIdentity identity, LiveCarFrame frame) =>
+        PublisherOf(identity, frame.RecordingId) is { } state && !(state.LatestSlow?.CapturedAtUtc >= frame.CapturedAtUtc);
 
     /// <summary>
     /// Who a frame is from. Null for one from a connection that was replaced or of the session before, which can
     /// both still be on their way, and for somebody who has gone to another room.
     /// </summary>
-    private LivePublisherState? PublisherOfLocked(LivePublisherIdentity identity, Guid recordingId) =>
+    private LivePublisherState? PublisherOf(LivePublisherIdentity identity, Guid recordingId) =>
         _publishers.TryGetValue(identity.ClientId, out var state)
-        && ReferenceEquals(state.Identity, identity)
+        && state.Identity.Connection == identity.Connection
         && state.Session?.RecordingId == recordingId
             ? state
             : null;
-
-    /// <summary>
-    /// The last slow frame of a driver, for a viewer that has just focused them.
-    /// </summary>
-    /// <remarks>
-    /// They are sent about once a second. Without this, a viewer would look at empty panels for
-    /// that long and read them as "no damage" or "no tyre data" rather than "not known yet".
-    /// </remarks>
-    public CarFrameMessage? LatestSlowFrameFor(string driverKey)
-    {
-        ArgumentNullException.ThrowIfNull(driverKey);
-
-        lock (_gate)
-        {
-            return _publishers.Values.FirstOrDefault(state => state.Session?.SimDriverId == driverKey && state.LatestSlow is not null)?.LatestSlow is { } frame
-                ? ToMessage(driverKey, frame)
-                : null;
-        }
-    }
 
     /// <summary>Removes a publisher, returning the tower without it.</summary>
     /// <remarks>
@@ -306,69 +231,50 @@ public sealed class LiveRoom
     /// </remarks>
     public LiveRoomUpdate RemovePublisher(Guid clientId, DateTimeOffset nowUtc)
     {
-        lock (_gate)
+        if (!_publishers.Remove(clientId))
         {
-            if (!_publishers.Remove(clientId))
-            {
-                return LiveRoomUpdate.None;
-            }
-
-            _publisherLeftAtUtc = nowUtc;
-            return ObserveAndProjectLocked(nowUtc);
+            return LiveRoomUpdate.None;
         }
+
+        _publisherLeftAtUtc = nowUtc;
+        return ObserveAndProject(nowUtc);
     }
 
-    private void AddRecordingsLocked(IEnumerable<Guid> recordingIds) => _recordingIds.AddRange(recordingIds.Except(_recordingIds));
+    private static DateTimeOffset Later(DateTimeOffset one, DateTimeOffset other) => one > other ? one : other;
+
+    private void AddRecordings(IEnumerable<Guid> recordingIds) => _recordingIds.AddRange(recordingIds.Except(_recordingIds));
 
     /// <summary>Takes everybody out, for another room, with what was recorded here.</summary>
     internal LiveRoomContents TakeAll()
     {
-        lock (_gate)
-        {
-            LivePublisherState[] all = [.. _publishers.Values];
-            _publishers.Clear();
-            return new LiveRoomContents(all, _lapHistory, [.. _recordingIds]);
-        }
+        LivePublisherState[] all = [.. _publishers.Values];
+        _publishers.Clear();
+        return new LiveRoomContents(all, _lapHistory, [.. _recordingIds]);
     }
 
     /// <summary>Lets in everybody from another room that turned out to be the same session.</summary>
     internal LiveRoomUpdate Join(LiveRoomContents other, DateTimeOffset nowUtc)
     {
-        lock (_gate)
+        foreach (var state in other.Publishers)
         {
-            foreach (var state in other.Publishers)
-            {
-                _publishers[state.Identity.ClientId] = state;
-                _layoutLengthMeters ??= state.Session?.LayoutLengthMeters is > 0f and var length ? length : null;
-                _newestStandingsAtUtc = state.StandingsReceivedAtUtc > _newestStandingsAtUtc ? state.StandingsReceivedAtUtc : _newestStandingsAtUtc;
-            }
-
-            _lastUpdatedAtUtc = nowUtc;
-            AddRecordingsLocked(other.RecordingIds);
-            return ObserveAndProjectLocked(nowUtc, _lapHistory.Add(other.Laps));
+            _publishers[state.Identity.ClientId] = state;
+            _layoutLengthMeters ??= state.Session?.LayoutLengthMeters is > 0f and var length ? length : null;
+            _newestStandingsAtUtc = Later(state.StandingsReceivedAtUtc, _newestStandingsAtUtc);
         }
+
+        _lastUpdatedAtUtc = nowUtc;
+        AddRecordings(other.RecordingIds);
+        return ObserveAndProject(nowUtc, _lapHistory.Add(other.Laps));
     }
 
     /// <summary>What each publisher sees, for those that have sent timing.</summary>
     internal IReadOnlyList<(LivePublisherIdentity Identity, SessionView View)> Views(DateTimeOffset nowUtc)
     {
-        lock (_gate)
-        {
-            return [.. _publishers.Values.Where(state => state.Standings is not null).Select(state => (state.Identity, ViewOf(state, nowUtc)))];
-        }
+        return [.. _publishers.Values.Where(state => state.Standings is not null).Select(state => (state.Identity, ViewOf(state, nowUtc)))];
     }
 
     /// <summary>How many laps this room has the times of.</summary>
-    internal int LapsRecorded
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return _lapHistory.TimedLaps;
-            }
-        }
-    }
+    internal int LapsRecorded => _lapHistory.TimedLaps;
 
     private static SessionView ViewOf(LivePublisherState state, DateTimeOffset nowUtc)
     {
@@ -391,50 +297,31 @@ public sealed class LiveRoom
         };
     }
 
-    /// <summary>Whether a driver key exists in this room and has a publisher supplying full-rate telemetry.</summary>
-    public DriverFocusAvailability GetFocusAvailability(string driverKey)
-    {
-        ArgumentNullException.ThrowIfNull(driverKey);
-
-        lock (_gate)
-        {
-            if (SelfDriverKeysLocked().Contains(driverKey))
-            {
-                return DriverFocusAvailability.Available;
-            }
-
-            return KnowsLocked(driverKey) ? DriverFocusAvailability.ObservedOnly : DriverFocusAvailability.UnknownDriver;
-        }
-    }
-
     /// <summary>Builds this room's entry in the room list.</summary>
     public LiveRoomSummary Summarize()
     {
-        lock (_gate)
-        {
-            var publishers = _publishers.Values
-                .Select(state => new LivePublisherSummary(
-                    state.Identity.ClientId,
-                    state.Identity.ClientName,
-                    state.Session?.PlayerName,
-                    state.Session?.SimDriverId,
-                    state.Identity.ConnectedAtUtc))
-                .OrderBy(publisher => publisher.ConnectedAtUtc)
-                .ToArray();
+        var publishers = _publishers.Values
+            .Select(state => new LivePublisherSummary(
+                state.Identity.ClientId,
+                state.Identity.ClientName,
+                state.Session?.PlayerName,
+                state.Session?.SimDriverId,
+                state.Identity.ConnectedAtUtc))
+            .OrderBy(publisher => publisher.ConnectedAtUtc)
+            .ToArray();
 
-            return new LiveRoomSummary(
-                RoomId,
-                Key.GameKey,
-                Key.TrackName,
-                Key.LayoutName,
-                _publishers.Values.Select(state => state.Session?.SimLayoutId).FirstOrDefault(id => id is not null),
-                Key.SessionType,
-                SelectSnapshotLocked()?.Drivers.Count ?? 0,
-                publishers,
-                _lastUpdatedAtUtc,
-                Key.ReplayId is null ? [.. _recordingIds] : [],
-                Key.ReplayId is not null);
-        }
+        return new LiveRoomSummary(
+            RoomId,
+            Key.GameKey,
+            Key.TrackName,
+            Key.LayoutName,
+            _publishers.Values.Select(state => state.Session?.SimLayoutId).FirstOrDefault(id => id is not null),
+            Key.SessionType,
+            SelectSnapshot()?.Drivers.Count ?? 0,
+            publishers,
+            _lastUpdatedAtUtc,
+            Key.ReplayId is null ? [.. _recordingIds] : [],
+            Key.ReplayId is not null);
     }
 
     /// <summary>Builds the current tower, for a viewer that has just subscribed.</summary>
@@ -446,10 +333,7 @@ public sealed class LiveRoom
     /// </remarks>
     public TowerSnapshotMessage? Snapshot(DateTimeOffset nowUtc)
     {
-        lock (_gate)
-        {
-            return ProjectLocked(nowUtc);
-        }
+        return Project(nowUtc);
     }
 
     /// <summary>
@@ -462,83 +346,45 @@ public sealed class LiveRoom
     /// </remarks>
     public SessionStateMessage SessionState()
     {
-        lock (_gate)
-        {
-            return BuildSessionStateLocked(SelectSourceLocked());
-        }
+        return BuildSessionState(SelectSource());
     }
 
-    /// <summary>Changes or reads the room and hands the result to viewers, one at a time.</summary>
-    /// <remarks>
-    /// Collectors and viewers are served at the same time. Without this an older message could be handed over
-    /// after a newer one, and a session state would then stay, because a change is sent only once.
-    /// <paramref name="send"/> must not wait, and not do the same for another room.
-    /// </remarks>
-    public void InOrder(Action send)
+    /// <summary>All that a hub has to know about this room.</summary>
+    internal RoomContents Contents(DateTimeOffset nowUtc) => new(
+        SessionState(),
+        Snapshot(nowUtc),
+        [.. SelfDriverKeys()],
+        [.. _lapHistory.Drivers.Select(ToLapHistory)],
+        [
+            .. _publishers.Values.Where(state => state.LatestSlow is not null)
+                .Select(state => ToMessage(state.Session!.SimDriverId, state.LatestSlow!)).DistinctBy(car => car.DriverKey),
+        ]);
+
+    private LapHistoryMessage ToLapHistory(string driverKey)
     {
-        ArgumentNullException.ThrowIfNull(send);
-
-        lock (_sending)
-        {
-            send();
-        }
+        var (laps, truncated) = _lapHistory.SnapshotFor(driverKey);
+        return new LapHistoryMessage(RoomId, driverKey, laps, truncated);
     }
-
-    /// <summary>
-    /// The completed laps this room has recorded for one driver, or <see langword="null"/> when it
-    /// has never heard of them.
-    /// </summary>
-    /// <remarks>
-    /// Answers a subscription immediately rather than leaving the viewer to wait for the next lap,
-    /// which on a long circuit is minutes of an empty panel. A driver the room knows but who has
-    /// completed nothing yields an empty history — that is a real answer, and distinct from the null
-    /// that means "no such driver here".
-    /// </remarks>
-    public LapHistoryMessage? LapHistoryFor(string driverKey)
-    {
-        ArgumentNullException.ThrowIfNull(driverKey);
-
-        lock (_gate)
-        {
-            if (!KnowsLocked(driverKey))
-            {
-                return null;
-            }
-
-            var (laps, truncated) = _lapHistory.SnapshotFor(driverKey);
-            return new LapHistoryMessage(RoomId, driverKey, laps, truncated);
-        }
-    }
-
-    /// <summary>
-    /// Whether a driver is or was in the session. The laps remember one who is no longer in the timing, also when
-    /// nobody sends any, and the timing names one who has not completed a lap yet.
-    /// </summary>
-    private bool KnowsLocked(string driverKey) =>
-        _lapHistory.Knows(driverKey)
-        || (SelectSnapshotLocked() is { } standings
-            && standings.Drivers.Any(driver => driver.SimDriverId == driverKey));
 
     /// <summary>
     /// Feeds the lap accumulator from the selected snapshot, then projects the tower.
     /// </summary>
     /// <remarks>
     /// The selected snapshot rather than the frame that just arrived, deliberately: that is what
-    /// makes the accumulator correct when <see cref="SelectSnapshotLocked"/> switches publishers
+    /// makes the accumulator correct when <see cref="SelectSnapshot"/> switches publishers
     /// mid-race, since both publishers describe the same drivers and recording is idempotent by lap
-    /// number. Everything is built here, under the lock, and returned for the caller to broadcast
-    /// outside it.
+    /// number. Everything is built here, and returned for the caller to send.
     /// </remarks>
-    private LiveRoomUpdate ObserveAndProjectLocked(DateTimeOffset nowUtc, IReadOnlyList<string>? gainedLaps = null, bool onlyNew = false)
+    private LiveRoomUpdate ObserveAndProject(DateTimeOffset nowUtc, IReadOnlyList<string>? gainedLaps = null, bool onlyNew = false)
     {
-        var source = SelectSourceLocked();
+        var source = SelectSource();
         var standings = source?.Standings;
 
         // Computed before the standings check, not after. A session announcement carries the lap
         // length and arrives before any standings frame does, so returning early on "no standings
         // yet" would hold the length back until the first snapshot — and, on a room whose publisher
         // went quiet before sending one, forever.
-        var sessionState = TakeChangedSessionStateLocked(source);
+        var sessionState = TakeChangedSessionState(source);
 
         if (standings is null)
         {
@@ -572,17 +418,16 @@ public sealed class LiveRoom
             histories = new LapHistoryMessage[changedDrivers.Count];
             for (int i = 0; i < changedDrivers.Count; i++)
             {
-                var (laps, truncated) = _lapHistory.SnapshotFor(changedDrivers[i]);
-                histories[i] = new LapHistoryMessage(RoomId, changedDrivers[i], laps, truncated);
+                histories[i] = ToLapHistory(changedDrivers[i]);
             }
         }
 
-        return new LiveRoomUpdate(ProjectLocked(nowUtc), histories, sessionState);
+        return new LiveRoomUpdate(Project(nowUtc), histories, sessionState);
     }
 
-    private TowerSnapshotMessage? ProjectLocked(DateTimeOffset nowUtc)
+    private TowerSnapshotMessage? Project(DateTimeOffset nowUtc)
     {
-        var standings = SelectSnapshotLocked();
+        var standings = SelectSnapshot();
         if (standings is null)
         {
             return null;
@@ -594,7 +439,7 @@ public sealed class LiveRoom
             _clock.Seconds,
             LiveTowerProjector.Project(
                 standings,
-                SelfDriverKeysLocked(),
+                SelfDriverKeys(),
                 _lapHistory.LastCompletedLapValidFor),
             // An older view may be from before a yellow, and would say that the track is clear again.
             _outdated || standings.Sectors.Count == 0
@@ -611,9 +456,9 @@ public sealed class LiveRoom
     /// registry to broadcast, and a viewer that joins later is answered from
     /// <see cref="SessionState"/> rather than from this.
     /// </remarks>
-    private SessionStateMessage? TakeChangedSessionStateLocked(LivePublisherState? source)
+    private SessionStateMessage? TakeChangedSessionState(LivePublisherState? source)
     {
-        var current = BuildSessionStateLocked(source);
+        var current = BuildSessionState(source);
 
         if (current == _sessionState)
         {
@@ -624,7 +469,7 @@ public sealed class LiveRoom
         return current;
     }
 
-    private SessionStateMessage BuildSessionStateLocked(LivePublisherState? source)
+    private SessionStateMessage BuildSessionState(LivePublisherState? source)
     {
         // While the only collector is away, and until it has sent its first timing again, it is still the same race.
         if (source is null && _sessionState is { } last)
@@ -635,7 +480,7 @@ public sealed class LiveRoom
         return new SessionStateMessage(
             RoomId,
             _layoutLengthMeters,
-            PitWindowLocked(source),
+            PitWindow(source),
             source?.Standings?.RaceLength is { Exists: true } length ? ToRaceLengthState(length) : null);
     }
 
@@ -643,7 +488,7 @@ public sealed class LiveRoom
     /// The window, and whether it is open from a publisher that can tell. The simulator says it about its own
     /// car until that has made its stop, and after that only that it has.
     /// </summary>
-    private PitWindowState? PitWindowLocked(LivePublisherState? source)
+    private PitWindowState? PitWindow(LivePublisherState? source)
     {
         var reports = _publishers.Values
             .Where(state => state.Standings?.PitWindow is { Exists: true })
@@ -719,9 +564,9 @@ public sealed class LiveRoom
     /// without sending standings, and its old view would otherwise win as soon as a car left. With
     /// nothing newer, the last standings stay. Timing is not combined from several publishers.
     /// </remarks>
-    private SessionStandings? SelectSnapshotLocked() => SelectSourceLocked()?.Standings;
+    private SessionStandings? SelectSnapshot() => SelectSource()?.Standings;
 
-    private LivePublisherState? SelectSourceLocked()
+    private LivePublisherState? SelectSource()
     {
         var reporting = _publishers.Values.Where(state => state.Standings is not null).ToArray();
         if (reporting.Length == 0)
@@ -746,7 +591,7 @@ public sealed class LiveRoom
     /// The driver keys whose own machine is publishing here — the rows that get a
     /// <see cref="LiveDataTier.Self"/> marking and a focus stream.
     /// </summary>
-    private HashSet<string> SelfDriverKeysLocked()
+    private HashSet<string> SelfDriverKeys()
     {
         HashSet<string> keys = [with(StringComparer.Ordinal)];
         foreach (var state in _publishers.Values)
@@ -793,39 +638,13 @@ public readonly record struct LiveRoomUpdate(
     public static LiveRoomUpdate None => new(null, []);
 }
 
-/// <summary>Whether a driver can be focused, and if not, why.</summary>
-public enum DriverFocusAvailability
-{
-    /// <summary>No such driver in this room.</summary>
-    UnknownDriver,
-
-    /// <summary>The driver is in the room, but nobody is publishing their machine's telemetry.</summary>
-    ObservedOnly,
-
-    /// <summary>Full-rate telemetry is being published for this driver.</summary>
-    Available,
-}
-
-/// <summary>Who a publisher is, fixed for the life of its connection.</summary>
-/// <param name="ClientId">Stable per installation, so a reconnect is recognised as the same publisher.</param>
-/// <param name="ClientName">The human-readable label shown in the dashboard's client list.</param>
-/// <param name="ClientVersion">The collector's version, for diagnosing a mixed-version fleet.</param>
-/// <param name="ConnectedAtUtc">Server time the connection was established.</param>
-/// <param name="ReplayId">Which replay it sends, or null for a session being driven now.</param>
-public sealed record LivePublisherIdentity(
-    Guid ClientId,
-    string ClientName,
-    string ClientVersion,
-    DateTimeOffset ConnectedAtUtc,
-    Guid? ReplayId = null);
-
 /// <summary>What a room hands over to the one that it becomes part of.</summary>
 internal sealed record LiveRoomContents(
     IReadOnlyList<LivePublisherState> Publishers,
     LapHistoryAccumulator Laps,
     IReadOnlyList<Guid> RecordingIds);
 
-/// <summary>What a room holds for one publisher. Guarded by the owning room's lock.</summary>
+/// <summary>What a room holds for one publisher.</summary>
 internal sealed class LivePublisherState(LivePublisherIdentity identity)
 {
     public LivePublisherIdentity Identity { get; } = identity;
@@ -838,7 +657,7 @@ internal sealed class LivePublisherState(LivePublisherIdentity identity)
 
     /// <summary>
     /// The last slow frame this publisher sent, for a viewer that focuses mid-session.
-    /// See <see cref="LiveRoom.LatestSlowFrameFor"/>.
+    /// See <see cref="RoomContents.Slow"/>.
     /// </summary>
     public LiveCarFrame? LatestSlow { get; set; }
 

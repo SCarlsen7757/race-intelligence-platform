@@ -1,5 +1,6 @@
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Live.Contracts.View;
+using RaceIntelligence.Web.Shared.Publishers;
 using RaceIntelligence.Web.Shared.Rooms;
 using RaceIntelligence.Web.Tests.Support;
 using Shouldly;
