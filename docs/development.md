@@ -534,7 +534,7 @@ TypeScript 7, and `npm run typecheck` runs it. Tracking issue:
 [typescript-eslint#10940](https://github.com/typescript-eslint/typescript-eslint/issues/10940).
 
 When typescript-eslint supports it, raise `typescript`, remove `typescript-compiler` and the `ignore` in
-`.github/dependabot.yml`, and let the typecheck script run
+`.github/dependabot.yml`, and let the typecheck scripts of the root and of each workspace run
 `tsc --noEmit`. Check `npm run lint` and not just `npm run typecheck`.
 
 ### Working on it

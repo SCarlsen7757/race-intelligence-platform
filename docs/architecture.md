@@ -52,8 +52,8 @@ Each game has its own column of services. What they share never looks inside a g
 rule for what goes where, and why, is in
 [ADR 0004](decisions/0004-shared-code-and-per-game-services.md).
 
-The dashboard compares laps, stints and drivers in what is stored. Analysis that draws conclusions, strategy, machine learning
-and the AI engineer will build on the same data, and have not been started. What depends on tyres, fuel or another channel belongs to one game, like the channel itself.
+The dashboard works out what it shows, such as where a lap lost time. Analysis that runs by itself and keeps its results, a
+strategy engine, machine learning and the AI engineer will build on the same data, and have not been started. What depends on tyres, fuel or another channel belongs to one game, like the channel itself.
 
 ### The live path
 
@@ -693,14 +693,17 @@ work can start before multi-simulator support is finished, and probably will.
 **Live**
 
 - The timing of every car, with everybody's laps, gaps, positions and stops
-- The car of whoever sends data, in two rates: pedals and speed at the full rate, and everything else once a second
+- The car of whoever sends data, in two rates: what changes quickly, such as pedals and speed, at the full rate, and
+  everything once a second
+- What the fuel and the tyres have left, and where the car would be after a stop
 - Several collectors in one session, shown as one race
 - Tabs of ready-made charts that anybody can arrange, save and share as a file
 - Replays of stored sessions, watched like a live one
 
 **Stored sessions**
 
-- Any two laps on top of each other: time lost, traces, corners and a track map, also from different sessions and drivers
+- Two recorded laps of the same layout on top of each other, also from different sessions and drivers: where the time was
+  lost, traces, corners and a track map
 - Histograms and scatter charts of what the car did
 - The race and the pace of everybody, and the car over the laps, with its stints
 

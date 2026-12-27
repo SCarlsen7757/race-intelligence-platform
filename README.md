@@ -12,8 +12,8 @@ modified, so any future algorithm can be re-run against the complete history.
 ## Status
 
 **Telemetry collection works end to end** — simulator to database — and a live view of the session
-runs alongside it. Stored laps, stints and races can be compared on the dashboard. RaceRoom is the only
-connector so far. The roadmap beyond that is in [docs/architecture.md](docs/architecture.md).
+runs alongside it. Stored laps can be compared across sessions, and drivers and stints within one. RaceRoom is
+the only connector so far. The roadmap beyond that is in [docs/architecture.md](docs/architecture.md).
 
 | Area | State |
 |---|---|
@@ -27,7 +27,7 @@ connector so far. The roadmap beyond that is in [docs/architecture.md](docs/arch
 | Live hub | Working — two at once, and a race goes on when one of them stops |
 | Dashboard | Working — live timing and telemetry, replays, and stored sessions with laps on top of each other |
 | PostgreSQL persistence | Working — EF Core + bulk binary-copy writer |
-| Automatic analysis, strategy, ML, AI race engineer | Not started. See the [roadmap](docs/architecture.md#development-roadmap) |
+| Analysis and strategy that run by themselves, ML, AI race engineer | Not started. See the [roadmap](docs/architecture.md#development-roadmap) |
 
 With Docker running, all [tests](docs/development.md#tests) should come back green. The Aspire
 and PostgreSQL integration suites need a container runtime and skip themselves when one isn't
