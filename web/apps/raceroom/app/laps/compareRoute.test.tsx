@@ -28,7 +28,7 @@ interface FakeSession {
   driverName?: string;
   startedAtUtc?: string;
   /** What its samples have besides the usual. */
-  channels?: (place: number) => Record<string, number | null>;
+  channels?: (place: number, lap: DrivenLap) => Record<string, number | null>;
   /** The session with a lap to draw the circuit from. Its second lap is the one. */
   mapFrom?: string;
   /** On which laps the driver was in the pits. Without it the timing was not stored. */
@@ -134,7 +134,7 @@ function serve(
     } else {
       const asked = url.searchParams.get('lap')!.split(',').map(Number);
       const refusal = refuse(asked, url.searchParams.get('channels')!, id!);
-      const samples = drive(session.laps, (time, place) => ({
+      const samples = drive(session.laps, (time, place, lap) => ({
         simulationTime: time,
         trackPositionFraction: place,
         speed: 50,
@@ -143,7 +143,7 @@ function serve(
         steering: 0,
         gear: 4,
         sector: 1,
-        ...session.channels?.(place),
+        ...session.channels?.(place, lap),
       }));
       [status, body] =
         refusal === null
@@ -425,6 +425,8 @@ describe('the charts over many laps', () => {
     laps: Array.from({ length: 8 }, (_, i) => ({ seconds: 40 + i })),
     finished: 8,
     sampled: [1, 2, 3, 4, 5, 6, 7, 8],
+    // Another speed on each lap: 144 km/h on the first, and 3.6 more on every next one.
+    channels: (_, { seconds }) => ({ speed: seconds }),
   };
   /** Two stints: laps 1 to 4, and 5 to 8. */
   const LONG = { ...NOT_TIMED, pitVisits: [{ inLap: 4, outLap: 5, stopped: true }] };
@@ -445,7 +447,10 @@ describe('the charts over many laps', () => {
     await screen.findByText('Laps 2 to 3 against laps 6 to 8');
     await waitFor(() => expect(lapsIn(requests)).toEqual(['2,3', '6,7,8']));
     expect(router.state.location.search).toMatchObject({ over: 'stint' });
-    expect((await screen.findByRole('region', { name: 'Speed' })).textContent).toContain('180');
+    // The middle of all samples together, and not of one of the laps: 147.6 and 151.2, and up to 169.2.
+    const speed = await screen.findByRole('region', { name: 'Speed' });
+    expect(speed.querySelector('b')!.textContent).toBe('151');
+    expect(speed.querySelector('small.reference, p small')!.textContent).toContain('166');
     expect(screen.queryByRole('button', { name: 'Export CSV' })).toBeNull();
     await expectAccessible();
   });
@@ -468,6 +473,38 @@ describe('the charts over many laps', () => {
 
     await screen.findByText('Laps 6 to 8 against laps 2 to 5');
     await waitFor(() => expect(lapsIn(requests)).toEqual(['6,7,8', '2,3,4,5']));
+  });
+
+  it('do not wait for a reference that has no lap to compare with', async () => {
+    serve({ [HERE]: LONG, [THERE]: { ...LONG, sampled: [] } });
+    await renderApp(`/sessions/${HERE}?tab=histograms&lap=2&ref=3&refSession=${THERE}&over=stint`);
+
+    await screen.findByRole('region', { name: 'Speed' });
+    expect(screen.queryByText('Loading laps…')).toBeNull();
+  });
+
+  it('take their own session for what it is, however the address writes it', async () => {
+    const id = 'aaaaaaaa-1111-1111-1111-111111111111';
+    const requests = serve({ [id]: LONG, [id.toUpperCase()]: LONG });
+    await renderApp(
+      `/sessions/${id}?tab=scatter&lap=2&ref=3&refSession=${id.toUpperCase()}&over=all`,
+    );
+
+    await screen.findByText(/^Laps 2 to 8/);
+    expect(lapsIn(requests)[0]).toBe('2,3,6,7,8');
+  });
+
+  it('ask for fewer samples when there are more than expected', async () => {
+    const requests = serve({ [HERE]: LONG }, (_, __) =>
+      requests.some((url) => url.includes('every=2')) || !requests.at(-1)!.includes('every=')
+        ? null
+        : { status: 400, detail: 'Too many.' },
+    );
+    await renderApp(`/sessions/${HERE}?tab=histograms&lap=2&over=stint`);
+
+    await screen.findByRole('region', { name: 'Speed' });
+    expect(requests.some((url) => url.includes('lap=2,3') && url.includes('every=2'))).toBe(true);
+    expect(screen.queryByText('Too many.')).toBeNull();
   });
 
   it('mark nothing, and keep what is marked on the lap', async () => {

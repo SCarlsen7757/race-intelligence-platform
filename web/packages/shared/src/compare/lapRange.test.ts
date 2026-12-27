@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CarTiming, StoredLap, StoredRecording } from '../history/contracts';
-import { lapsOver, rangeInWords, stintsOf, wantedLaps } from './lapRange';
+import { lapsOver, rangeInWords, timingOf, wantedLaps } from './lapRange';
 import type { StoredSessionData } from './storedSession';
 
 /** Twelve laps of 100 s with a stop at the end of lap 5, and no telemetry of lap 9. */
@@ -9,38 +9,54 @@ const laps = numbers.map((lapNumber) => ({ lapNumber, lapTimeMs: 100_000 }) as S
 const recording = (recordingId: string) => ({ recordingId }) as StoredRecording;
 const data = {
   entryNumber: 3,
+  parts: [{ recording: recording('a') }, { recording: recording('b') }],
   laps,
   sampledLapNumbers: [...numbers, 13].filter((lap) => lap !== 9),
   recordingOf: new Map([...numbers, 13].map((lap) => [lap, recording(lap < 8 ? 'a' : 'b')])),
 } as unknown as StoredSessionData;
 const car = {
-  entryNumber: 3,
+  // It was another one when the page was opened.
+  entryNumber: 5,
+  recordingIds: ['b'],
   laps: numbers.map((lapNumber) => ({ lapNumber, lapTimeMs: 100_000, sectorMs: [] })),
   pitVisits: [{ inLap: 5, outLap: 6, stopped: true }],
 } as unknown as CarTiming;
-const stints = stintsOf(data, [car]);
+const timing = timingOf(data, [{ ...car, recordingIds: ['c'], pitVisits: [] }, car]);
 
 describe('the laps to count', () => {
   it('are those of the stint, without the ones from the grid and through the pits', () => {
-    expect(lapsOver('stint', data, stints, 2)).toEqual([2, 3, 4]);
-    expect(lapsOver('stint', data, stints, 5)).toEqual([2, 3, 4]);
-    expect(lapsOver('stint', data, stints, 6)).toEqual([7, 8, 10, 11, 12]);
-    expect(lapsOver('all', data, stints, 6)).toEqual([2, 3, 4, 7, 8, 10, 11, 12]);
+    expect(lapsOver('stint', data, timing, 2)).toEqual([2, 3, 4]);
+    expect(lapsOver('stint', data, timing, 5)).toEqual([2, 3, 4]);
+    expect(lapsOver('stint', data, timing, 6)).toEqual([7, 8, 10, 11, 12]);
+    expect(lapsOver('all', data, timing, 6)).toEqual([2, 3, 4, 7, 8, 10, 11, 12]);
   });
 
   it('are those of the last stint for a lap that was not finished', () => {
-    expect(lapsOver('stint', data, stints, 13)).toEqual([7, 8, 10, 11, 12]);
+    expect(lapsOver('stint', data, timing, 13)).toEqual([7, 8, 10, 11, 12]);
+
+    // Unless they stopped just before it.
+    const pitVisits = [{ inLap: 12, outLap: 13, stopped: true, seconds: 30 }];
+    expect(lapsOver('stint', data, { ...car, pitVisits }, 13)).toEqual([]);
+    expect(lapsOver('stint', data, { ...car, pitVisits }, 12)).toEqual([
+      2, 3, 4, 5, 6, 7, 8, 10, 11,
+    ]);
   });
 
   it('can be none', () => {
     const pitVisits = [{ inLap: 1, outLap: 2, stopped: true, seconds: 30 }];
-    const short = stintsOf(data, [{ ...car, pitVisits }]);
-    expect(lapsOver('stint', data, short, 1)).toEqual([]);
+    expect(lapsOver('stint', data, { ...car, pitVisits }, 1)).toEqual([]);
+  });
+
+  it('are also those without a time', () => {
+    const untimed = car.laps.map((lap) =>
+      lap.lapNumber === 3 ? { ...lap, lapTimeMs: undefined } : lap,
+    ) as CarTiming['laps'];
+    expect(lapsOver('stint', data, { ...car, laps: untimed }, 2)).toEqual([2, 3, 4]);
   });
 
   it('are not guessed without the timing, but all of them can still be counted', () => {
-    expect(stintsOf(data, [])).toBeNull();
-    expect(stintsOf(data, [{ ...car, entryNumber: 4 }])).toBeNull();
+    expect(timingOf(data, [])).toBeNull();
+    expect(timingOf(data, [{ ...car, recordingIds: ['c'] }])).toBeNull();
     expect(lapsOver('stint', data, null, 2)).toBeNull();
     expect(lapsOver('all', data, null, 2)).toEqual([2, 3, 4, 5, 6, 7, 8, 10, 11, 12]);
   });

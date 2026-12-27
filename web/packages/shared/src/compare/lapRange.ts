@@ -1,5 +1,5 @@
 import type { CarTiming } from '../history/contracts';
-import { ownTiming, stints, type Stint } from '../stored/raceReport';
+import { ownTiming, stints } from '../stored/raceReport';
 import type { StoredSessionData } from './storedSession';
 import type { WantedLaps } from './useLapSamples';
 
@@ -9,14 +9,19 @@ export type Over = 'stint' | 'all';
 export const readOver = (text: string | undefined): Over | null =>
   text === 'stint' || text === 'all' ? text : null;
 
-/** The stints of a driver. Null when nobody knows when they were in the pits. */
-export function stintsOf(
-  { entryNumber }: Pick<StoredSessionData, 'entryNumber'>,
+/**
+ * When a driver was in the pits. Null when nobody knows. Found by what they recorded, because the number of
+ * an entry can change when two sessions turn out to be the same one.
+ */
+export const timingOf = (
+  { parts }: Pick<StoredSessionData, 'parts'>,
   cars: readonly CarTiming[],
-): readonly Stint[] | null {
-  const car = cars.find((one) => one.entryNumber === entryNumber);
-  return car === undefined || car.laps.length === 0 ? null : stints(car);
-}
+): CarTiming | null =>
+  cars.find(
+    ({ laps, recordingIds }) =>
+      laps.length > 0 &&
+      parts.some(({ recording }) => recordingIds.includes(recording.recordingId)),
+  ) ?? null;
 
 /**
  * The laps to count, and only those with telemetry. Without those from the grid, into the pits and out of
@@ -25,18 +30,22 @@ export function stintsOf(
 export function lapsOver(
   over: Over,
   { entryNumber, laps, sampledLapNumbers }: StoredSessionData,
-  known: readonly Stint[] | null,
+  timing: CarTiming | null,
   lap: number,
 ): readonly number[] | null {
-  if (over === 'stint' && known === null) {
+  if (over === 'stint' && timing === null) {
     return null;
   }
 
-  const every =
-    known ??
-    stints(ownTiming({ entryNumber, recordingIds: [], driverId: '', displayName: '' }, laps));
-  // The lap that was not finished comes after the last stint.
-  const own = every.findLast(({ from }) => from <= lap) ?? every[0];
+  const car =
+    timing ?? ownTiming({ entryNumber, recordingIds: [], driverId: '', displayName: '' }, laps);
+  const every = stints(car);
+  // The lap that was not finished comes after the last stint, or it is the only one of another.
+  const last = every.at(-1)?.to ?? 0;
+  const isAlone = car.pitVisits.some(
+    ({ stopped, inLap }) => stopped && inLap >= last && inLap < lap,
+  );
+  const own = isAlone ? undefined : (every.findLast(({ from }) => from <= lap) ?? every[0]);
   const chosen = over === 'all' ? every : own === undefined ? [] : [own];
 
   return chosen

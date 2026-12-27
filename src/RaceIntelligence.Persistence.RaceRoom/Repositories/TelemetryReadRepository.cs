@@ -13,6 +13,10 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
     /// So many samples that follow each other are read or left out together. At 60 a second it is long enough to work
     /// out an acceleration, and short enough that every corner is still seen on some of the laps.
     /// </summary>
+    /// <remarks>
+    /// Each lap begins with another run, by the square of its number. Otherwise laps that take equally long would all
+    /// miss the same places. With only its number it would still happen, to laps that differ by one run.
+    /// </remarks>
     public const int RunLength = 8;
 
     public IReadOnlyList<string>? ResolveChannelNames(string name) =>
@@ -89,7 +93,7 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
             .AsNoTracking()
             .Where(t => t.RecordingId == recordingId && lapNumbers.Contains(t.LapNumber))
             .GroupBy(t => t.LapNumber)
-            .Select(g => new { LapNumber = g.Key, Count = g.Count(t => t.SequenceNumber / RunLength % every == 0) })
+            .Select(g => new { LapNumber = g.Key, Count = g.Count(t => (t.SequenceNumber / RunLength + t.LapNumber * t.LapNumber) % every == 0) })
             .ToDictionaryAsync(row => row.LapNumber, row => row.Count, ct);
 
     private static LapsNotSampled? NotSampled(IReadOnlyList<int> lapNumbers, Dictionary<int, int> counts)
@@ -123,7 +127,7 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
             SELECT lap_number{columns}
             FROM telemetry_samples
             WHERE recording_id = @recording_id AND lap_number = ANY(@lap_numbers)
-                AND sequence_number / @run_length % @every = 0
+                AND (sequence_number / @run_length + lap_number * lap_number) % @every = 0
             ORDER BY lap_number, sequence_number
             """;
         command.Parameters.Add(Parameter(command, "recording_id", recordingId));

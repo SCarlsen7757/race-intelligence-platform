@@ -11,9 +11,9 @@ export interface Stint {
   readonly from: number;
   /** With the lap on which it came in. */
   readonly to: number;
-  /** Those that say how fast the car was: without the laps from the grid, into the pits and out of them. */
+  /** Those that say how the car was: without the laps from the grid, into the pits and out of them. */
   readonly laps: readonly number[];
-  /** The middle time of those laps, in milliseconds. */
+  /** The middle time of those laps in milliseconds, if it is known of any. */
   readonly paceMs: number | null;
 }
 
@@ -98,13 +98,9 @@ export function stints({ laps, pitVisits }: CarTiming): readonly Stint[] {
 
   return [...ends, last].flatMap((to, i) => {
     const from = i === 0 ? first : ends[i - 1]! + 1;
-    const counted = laps.flatMap(({ lapNumber, lapTimeMs }) =>
-      lapTimeMs !== undefined &&
-      lapNumber >= Math.max(from, 2) &&
-      lapNumber <= to &&
-      !inPits.includes(lapNumber)
-        ? [{ lapNumber, lapTimeMs }]
-        : [],
+    const counted = laps.filter(
+      ({ lapNumber }) =>
+        lapNumber >= Math.max(from, 2) && lapNumber <= to && !inPits.includes(lapNumber),
     );
     return to < from
       ? []
@@ -113,7 +109,7 @@ export function stints({ laps, pitVisits }: CarTiming): readonly Stint[] {
             from,
             to,
             laps: counted.map(({ lapNumber }) => lapNumber),
-            paceMs: median(counted.map(({ lapTimeMs }) => lapTimeMs)),
+            paceMs: median(counted.flatMap(({ lapTimeMs }) => lapTimeMs ?? [])),
           },
         ];
   });

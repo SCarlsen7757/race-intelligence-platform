@@ -431,7 +431,7 @@ export function lapPages({
               },
               {
                 heading: 'Which laps count',
-                text: 'Those with telemetry, also when they are not valid. The first lap, and those into and out of the pits, do not.',
+                text: 'Those with telemetry, also when they are not valid. The first lap, and those into and out of the pits, do not. When the timing of the session was not stored, nobody knows which those are, so All laps has them too.',
               },
               {
                 heading: 'What is different',
@@ -439,7 +439,7 @@ export function lapPages({
                   {
                     name: 'Fewer samples',
                     about:
-                      'About 20,000 for each side, as many from every lap. How often a value came stays the same, but the very highest one can be missing.',
+                      'One part in so many from every lap, so that there are about 20,000 for each side. How often a value came is an estimate then, usually within one percentage point, and the very highest value can be missing.',
                   },
                   {
                     name: 'No marks and no export',

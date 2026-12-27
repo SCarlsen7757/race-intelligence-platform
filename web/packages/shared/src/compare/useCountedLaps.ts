@@ -1,6 +1,6 @@
 import type { StoredTiming } from '../stored/useStoredTiming';
 import { useStoredTiming } from '../stored/useStoredTiming';
-import { lapsOver, rangeInWords, stintsOf, wantedLaps, type Over } from './lapRange';
+import { lapsOver, rangeInWords, timingOf, wantedLaps, type Over } from './lapRange';
 import type { StoredSessionData } from './storedSession';
 import type { ComparedLaps } from './useComparedLaps';
 import { oneLap, type WantedLaps } from './useLapSamples';
@@ -69,7 +69,7 @@ export function useCountedLaps(
       };
     }
 
-    const laps = lapsOver(over, whose, stintsOf(whose, cars), number);
+    const laps = lapsOver(over, whose, timingOf(whose, cars), number);
     return laps === null
       ? {
           instead: {
@@ -95,7 +95,12 @@ export function useCountedLaps(
 
   const ownWanted = wantedLaps(data, own);
   if (reference === null) {
-    return { ...NOTHING, lap: ownWanted, words: rangeInWords(own, null), isLoading: isOther };
+    return {
+      ...NOTHING,
+      lap: ownWanted,
+      words: rangeInWords(own, null),
+      isLoading: isOther && other === null,
+    };
   }
 
   const whose = other?.data ?? data;
@@ -105,7 +110,11 @@ export function useCountedLaps(
   }
 
   const others = foundOthers.laps;
-  const isSame = !isOther && others[0] === own[0];
+  // Also when the address calls their own session another one.
+  const isSame =
+    whose.session.sessionId === sessionId &&
+    whose.entryNumber === data.entryNumber &&
+    others[0] === own[0];
   return {
     ...NOTHING,
     lap: ownWanted,

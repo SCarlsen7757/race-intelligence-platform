@@ -59,14 +59,31 @@ interface Request extends WantedLaps {
   readonly channels: readonly string[];
 }
 
-async function load({ from, every, channels }: Request, signal: AbortSignal) {
-  const answers = await Promise.all(
-    from.map(({ recordingId, laps }) =>
-      fetchLapsTelemetry(recordingId, laps, channels, signal, undefined, every ?? undefined),
-    ),
-  );
+/** A collector can be set to read the game four times as often as usual. */
+const RETRIES = 2;
 
-  return answers.flatMap(({ laps }) => laps);
+async function load(
+  request: Request,
+  signal: AbortSignal,
+  retries = RETRIES,
+): Promise<readonly StoredLapSamples[]> {
+  const { from, every, channels } = request;
+  try {
+    const answers = await Promise.all(
+      from.map(({ recordingId, laps }) =>
+        fetchLapsTelemetry(recordingId, laps, channels, signal, undefined, every ?? undefined),
+      ),
+    );
+
+    return answers.flatMap(({ laps }) => laps);
+  } catch (cause) {
+    // There are more samples than was expected of so many laps.
+    if (every !== null && retries > 0 && cause instanceof ReadApiError && cause.status === 400) {
+      return load({ ...request, every: every * 2 }, signal, retries - 1);
+    }
+
+    throw cause;
+  }
 }
 
 /** Laps as they were recorded. */

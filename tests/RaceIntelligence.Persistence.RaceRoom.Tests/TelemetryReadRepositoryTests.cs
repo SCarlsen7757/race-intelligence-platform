@@ -62,13 +62,13 @@ public sealed class TelemetryReadRepositoryTests(PostgresFixture fixture)
 
         var laps = (await ReadSomeAsync(3)).ShouldBeOfType<LapsRead>().Laps;
 
-        laps.Select(lap => (lap.LapNumber, lap.SampleCount)).ShouldBe([(3, 12), (1, 24), (2, 0)]);
+        laps.Select(lap => (lap.LapNumber, lap.SampleCount)).ShouldBe([(3, 12), (1, 16), (2, 0)]);
         laps[0].Channels["camberFl"].ShouldBe([.. Run(72), .. Run(96, 4)]);
-        laps[1].Channels["camberFl"].ShouldBe([.. Run(0), .. Run(24), .. Run(48)]);
+        laps[1].Channels["camberFl"].ShouldBe([.. Run(16), .. Run(40)], "it does not begin where the other lap does");
         laps[2].Channels.ShouldBeEmpty("a short lap can fall between two runs, and is not a missing one");
 
         (await ReadSomeAsync(1)).ShouldBeOfType<LapsRead>().Laps.Sum(lap => lap.SampleCount).ShouldBe(100);
-        (await ReadAtMostAsync(3, 35, [])).ShouldBe(new TooManySamples(36));
+        (await ReadAtMostAsync(3, 27, [])).ShouldBe(new TooManySamples(28));
         (await ReadSomeAsync(3, 1, 4)).ShouldBeOfType<LapsNotSampled>().LapNumbers.ShouldBe([4]);
 
         static IEnumerable<object?> Run(int first, int count = 8) => Enumerable.Range(first, count).Select(value => (object?)(float)value);
