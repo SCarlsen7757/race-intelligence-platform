@@ -101,7 +101,6 @@ function FuelCost({ cost, onCost }: { cost: number; onCost: (cost: string | unde
   // What is being typed, which does not have to be a number yet. Then the last one that was is still used.
   const [typed, setTyped] = useState<string | null>(null);
   const isWrong = typed !== null && typed !== '' && fuelCostOf(typed) === null;
-  const isUsed = typed !== null && readFuelCost(typed) === cost;
 
   return (
     <label className="stint-pace__cost">
@@ -111,11 +110,12 @@ function FuelCost({ cost, onCost }: { cost: number; onCost: (cost: string | unde
         min={0}
         max={HIGHEST_FUEL_COST}
         step={0.01}
-        value={isWrong || isUsed ? typed : cost}
+        value={typed ?? cost}
         aria-invalid={isWrong}
-        onChange={({ target: { value } }) => {
+        onChange={({ target: { value, validity } }) => {
           setTyped(value);
-          if (value === '' || fuelCostOf(value) !== null) {
+          // While a number is not finished, such as after its point, there is no value either.
+          if (value === '' ? !validity.badInput : fuelCostOf(value) !== null) {
             onCost(readFuelCost(value) === USUAL_FUEL_COST ? undefined : value);
           }
         }}
