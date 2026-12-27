@@ -314,6 +314,46 @@ public sealed class TelemetryReadEndpointsTests(ReadAppFixture fixture)
         (await response.Content.ReadAsStringAsync()).ShouldContain($"Lap 2 holds {limit + 1} samples");
     }
 
+    [Fact]
+    public async Task a_part_of_the_samples_can_be_read_of_more_laps_than_whole_ones()
+    {
+        var seed = new Seed(fixture);
+        var id = await seed.SessionAsync();
+        for (int lap = 1; lap <= 9; lap++)
+        {
+            await seed.TelemetryAsync(id, lap, 16, (lap - 1) * 16);
+        }
+
+        var url = $"/api/v1/recordings/{id}/telemetry?lap=1,2,3,4,5,6,7,8,9&channels=sequenceNumber";
+        var response = await fixture.ReadClient.GetFromJsonAsync<TelemetryResponse>($"{url}&every=2");
+
+        response.ShouldNotBeNull().Laps.Select(lap => lap.SampleCount).ShouldAllBe(count => count == 8);
+        Numbers(response.Laps[1], "sequenceNumber").ShouldBe([16, 17, 18, 19, 20, 21, 22, 23]);
+
+        using var whole = await fixture.ReadClient.GetAsync(url);
+        whole.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await whole.Content.ReadAsStringAsync()).ShouldContain("names 9 laps");
+        using var none = await fixture.ReadClient.GetAsync($"{url}&every=0");
+        none.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await none.Content.ReadAsStringAsync()).ShouldContain("every");
+    }
+
+    [Fact]
+    public async Task many_laps_with_too_many_samples_are_refused_with_the_number()
+    {
+        var seed = new Seed(fixture);
+        var id = await seed.SessionAsync();
+        const int limit = TelemetryLimits.MaxSamplesOfManyLaps;
+        await SeedRowsAsync(seed, id, 1, limit / 2, 0);
+        await SeedRowsAsync(seed, id, 2, limit / 2 + 1, limit / 2);
+
+        using var refused = await fixture.ReadClient.GetAsync($"/api/v1/recordings/{id}/telemetry?lap=1,2&every=1");
+        refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await refused.Content.ReadAsStringAsync()).ShouldContain($"{limit + 1} samples");
+        using var half = await fixture.ReadClient.GetAsync($"/api/v1/recordings/{id}/telemetry?lap=1,2&every=2");
+        half.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
     private static async Task SeedRowsAsync(Seed seed, Guid id, int lap, int count, int start)
     {
         const int batchSize = 2_000;

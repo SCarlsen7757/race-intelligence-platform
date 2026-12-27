@@ -13,7 +13,13 @@ public static class TelemetryLimits
     public const int MaxSamplesPerLap = 36_000;
 
     /// <summary>
-    /// The most laps that are read in one request.
+    /// The most samples that are returned of many laps together, when only a part of them is asked for.
+    /// </summary>
+    /// <remarks>The dashboard asks for about 20,000. It has to guess how many there are, so there is room for more.</remarks>
+    public const int MaxSamplesOfManyLaps = 36_000;
+
+    /// <summary>
+    /// The most laps that are read in one request with all of their samples.
     /// </summary>
     /// <remarks>
     /// An overlay is two to four laps; this is deliberately roomier than that and still nowhere
