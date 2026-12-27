@@ -165,7 +165,7 @@ charts — see [web/README.md](web/README.md).
 ## Documentation
 
 - **[docs/development.md](docs/development.md)** — running it, configuration, tests, migrations
-- **[docs/deployment.md](docs/deployment.md)** — a server of your own, updates and backups
+- **[docs/deployment.md](docs/deployment.md)** — a server of your own, and updating it
 - **[docs/architecture.md](docs/architecture.md)** — design rationale, data model, roadmap
 - **[docs/patterns.md](docs/patterns.md)** — how the code is written here, and why
 - **[docs/design.md](docs/design.md)** — how the pages look

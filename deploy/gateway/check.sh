@@ -46,6 +46,12 @@ for path in /service/v1/keys/resolve /admin/../service/v1/keys/resolve /admin/%2
   expect "$path is closed" 404 "$(from_home -X POST -H 'Content-Type: application/json' -d '{}' "$home$path")"
 done
 
+# Neither does how the services are.
+for path in /health /alive /admin/health /live/health /raceroom/api/health /raceroom/ingest/health /raceroom/ingest/alive \
+  /raceroom/ingest/api/../health /raceroom/ingest/api/%2e%2e/health /raceroom/ingest/api/..%2fhealth; do
+  expect "$path is closed" 404 "$(from_home "$home$path")"
+done
+
 socket() { # the page's address
   from_home --http1.1 --max-time 3 -H "Origin: $1" -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
     -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==' "$home/live/view"

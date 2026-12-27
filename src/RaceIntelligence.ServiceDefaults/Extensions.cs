@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
@@ -7,6 +9,7 @@ using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 using Serilog;
+using Serilog.AspNetCore;
 using Serilog.Events;
 
 namespace Microsoft.Extensions.Hosting;
@@ -18,6 +21,9 @@ public static class Extensions
 {
     private const string HealthEndpointPath = "/health";
     private const string AlivenessEndpointPath = "/alive";
+
+    /// <summary>Shorter than Docker waits, so that the log says what is wrong.</summary>
+    private static readonly TimeSpan HealthCheckTimeout = TimeSpan.FromSeconds(2);
 
     public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
     {
@@ -69,7 +75,17 @@ public static class Extensions
                 .WriteTo.Console(),
             // For OpenTelemetry.
             writeToProviders: true);
+
+        // Docker asks every few seconds. When something is wrong, the health check itself logs what.
+        builder.Services.Configure<RequestLoggingOptions>(options =>
+        {
+            var usual = options.GetLevel;
+            options.GetLevel = (context, elapsed, exception) =>
+                IsHealthCheck(context.Request.Path) ? LogEventLevel.Verbose : usual(context, elapsed, exception);
+        });
     }
+
+    private static bool IsHealthCheck(PathString path) => path == HealthEndpointPath || path == AlivenessEndpointPath;
 
     public static TBuilder ConfigureOpenTelemetry<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
     {
@@ -91,9 +107,7 @@ public static class Extensions
                 tracing.AddSource(builder.Environment.ApplicationName)
                     .AddAspNetCoreInstrumentation(tracing =>
                         // Exclude health check requests from tracing
-                        tracing.Filter = context =>
-                            !context.Request.Path.StartsWithSegments(HealthEndpointPath)
-                            && !context.Request.Path.StartsWithSegments(AlivenessEndpointPath)
+                        tracing.Filter = context => !IsHealthCheck(context.Request.Path)
                     )
                     // Uncomment the following line to enable gRPC instrumentation (requires the OpenTelemetry.Instrumentation.GrpcNetClient package)
                     //.AddGrpcClientInstrumentation()
@@ -130,24 +144,30 @@ public static class Extensions
             // Add a default liveness check to ensure app is responsive
             .AddCheck("self", () => HealthCheckResult.Healthy(), ["live"]);
 
+        // Each service adds what it can't work without, such as its database.
+        builder.Services.PostConfigure<HealthCheckServiceOptions>(options =>
+        {
+            foreach (var check in options.Registrations)
+            {
+                check.Timeout = HealthCheckTimeout;
+            }
+        });
+
         return builder;
     }
 
+    /// <summary>
+    /// Whether the service can do its work, at <c>/health</c>, and whether it runs at all, at <c>/alive</c>.
+    /// </summary>
+    /// <remarks>
+    /// The answer is one word without a reason, and the gateway passes neither path on. They are for Docker, and for
+    /// whatever else runs the containers.
+    /// </remarks>
     public static WebApplication MapDefaultEndpoints(this WebApplication app)
     {
-        // Adding health checks endpoints to applications in non-development environments has security implications.
-        // See https://aka.ms/aspire/healthchecks for details before enabling these endpoints in non-development environments.
-        if (app.Environment.IsDevelopment())
-        {
-            // All health checks must pass for app to be considered ready to accept traffic after starting
-            app.MapHealthChecks(HealthEndpointPath);
-
-            // Only health checks tagged with the "live" tag must pass for app to be considered alive
-            app.MapHealthChecks(AlivenessEndpointPath, new HealthCheckOptions
-            {
-                Predicate = r => r.Tags.Contains("live")
-            });
-        }
+        var onlyGet = new HttpMethodMetadata([HttpMethods.Get]);
+        app.MapHealthChecks(HealthEndpointPath).WithMetadata(onlyGet);
+        app.MapHealthChecks(AlivenessEndpointPath, new HealthCheckOptions { Predicate = check => check.Tags.Contains("live") }).WithMetadata(onlyGet);
 
         return app;
     }

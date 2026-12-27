@@ -10,6 +10,21 @@
 
 name: race-intelligence
 
+# Whether a service can do its work. The .NET images have no curl. Docker only shows it, and waits for it when
+# something starts. It restarts nothing for it.
+x-healthy: &healthy
+  test:
+    - CMD
+    - bash
+    - -c
+    - >-
+      exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.0\r\n\r\n' >&3
+      && read -r status <&3 && [[ $$status == *' 200 '* ]]
+  interval: 5s
+  timeout: 5s
+  retries: 3
+  start_period: 60s
+
 services:
   # The one address of everything, and the only service that can be reached from outside.
   gateway:
@@ -20,6 +35,10 @@ services:
     ports:
       # Never 8081. It is for the tunnel, and believes what the tunnel says about who is asking.
       - '8080:8080'
+    # It waits for nobody, so that one service that doesn't start leaves the others open.
+    healthcheck:
+      <<: *healthy
+      test: ['CMD', 'wget', '--quiet', '--spider', 'http://127.0.0.1:8080/']
 
   postgres:
     image: postgres:19
@@ -82,6 +101,7 @@ services:
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: 'true'
     volumes:
       - login-keys:/login-keys
+    healthcheck: *healthy
     depends_on:
       identity-migrate:
         condition: service_completed_successfully
@@ -97,8 +117,10 @@ services:
       Identity__ServiceKey: ${IDENTITY_SERVICE_KEY}
       # Behind the gateway, which says who asked.
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: 'true'
+    healthcheck: *healthy
     depends_on:
-      - identity
+      identity:
+        condition: service_healthy
 
   cloudflared:
     image: cloudflare/cloudflared:latest

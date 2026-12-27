@@ -694,6 +694,14 @@ git config --get core.hooksPath      # expect: .githooks
 
 ## Health endpoints
 
-`/health` and `/alive` are mapped **only in Development** — the stock Aspire guard, since exposing
-check details publicly has security implications. Don't expect them to answer on a production
-deployment until that's deliberately changed.
+Every .NET service answers at two addresses, in every environment:
+
+- `/alive`: the program runs.
+- `/health`: it can do its work. The services with a database ask it. They give up after 2 seconds, or 4 when its name is not found.
+
+The answer is `Healthy` or `Unhealthy`, and the log of the service says why. Successful requests to them are not logged.
+Compose uses `/health`, so `docker compose ps` shows how each service is. The gateway passes neither on, so from
+outside they can't be reached.
+
+A service that can't work without something else adds a check for it, as
+`AddHealthChecks().AddDbContextCheck<RaceRoomDbContext>()` does for the database.

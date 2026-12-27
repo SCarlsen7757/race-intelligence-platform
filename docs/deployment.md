@@ -124,6 +124,9 @@ docker compose up -d
 The first `pull` is for PostgreSQL and `cloudflared`, which are not built here. Without it they stay at the version that
 was downloaded first, without security fixes.
 
+`docker compose ps` shows how each service is. `unhealthy` means that it runs but can't do its work, for most because the
+database doesn't answer. `docker compose logs <service>` says why.
+
 Collectors have to be updated too. Until there is a release, server and collectors must come from the
 same commit.
 

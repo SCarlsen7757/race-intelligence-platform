@@ -15,6 +15,7 @@ public static class ReadOnlyDatabase
     {
         var database = new NpgsqlConnectionStringBuilder(connectionString);
         database.Options = $"{database.Options} -c default_transaction_read_only=on".TrimStart();
+        services.AddHealthChecks().AddDbContextCheck<RaceRoomDbContext>();
         return services.AddDbContext<RaceRoomDbContext>(options => options
             .UseNpgsql(database.ConnectionString)
             .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));

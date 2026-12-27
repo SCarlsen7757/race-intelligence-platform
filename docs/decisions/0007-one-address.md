@@ -23,7 +23,7 @@ but it can't remove the first part of the path, and such rules would not exist a
 | `/sims` | `identity`: the names of the simulators, for the landing page |
 | `/admin/` | `identity`: the admin portal and its API |
 | `/live/` | `hub`: the live view, and where collectors send it |
-| `/raceroom/ingest/` | `raceroom-ingest`, with `/raceroom/ingest` removed |
+| `/raceroom/ingest/api/` | `raceroom-ingest`, with `/raceroom/ingest` removed |
 | `/raceroom/api/` | `raceroom-read`, with `/raceroom` removed |
 | `/raceroom/` | `raceroom-dashboard`, unchanged |
 
@@ -31,7 +31,7 @@ but it can't remove the first part of the path, and such rules would not exist a
   nothing shared changes for a new one ([0004](0004-shared-code-and-per-game-services.md)).
 - A page and a portal have to know their own path, because it is in the addresses of their files and links. An API does
   not, so the gateway removes it.
-- `/service/v1`, where services ask the identity service about keys, has no route.
+- `/service/v1`, where services ask the identity service about keys, has no route. Neither have `/health` and `/alive`.
 
 **No service knows an address of its own.** A page talks to the address it came from. The hub accepts a page when its
 `Origin` is the address that the request was sent to, and a program, which sends none. The read API needs nothing,
