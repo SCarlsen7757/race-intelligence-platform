@@ -697,7 +697,7 @@ git config --get core.hooksPath      # expect: .githooks
 Every .NET service answers at two addresses, in every environment:
 
 - `/alive`: the program runs.
-- `/health`: it can do its work. The services with a database ask it. They give up after 2 seconds, or 4 when its name is not found.
+- `/health`: it can do its work. The services with a database ask it. Each check is cancelled after 2 seconds.
 
 The answer is `Healthy` or `Unhealthy`, and the log of the service says why. Successful requests to them are not logged.
 Compose uses `/health`, so `docker compose ps` shows how each service is. The gateway passes neither on, so from

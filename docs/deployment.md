@@ -125,7 +125,11 @@ The first `pull` is for PostgreSQL and `cloudflared`, which are not built here. 
 was downloaded first, without security fixes.
 
 `docker compose ps` shows how each service is. `unhealthy` means that it runs but can't do its work, for most because the
-database doesn't answer. `docker compose logs <service>` says why.
+database doesn't answer. `docker compose logs <service>` says more, and this shows what the last checks were answered:
+
+```bash
+docker inspect --format '{{range .State.Health.Log}}{{.Output}}{{end}}' "$(docker compose ps --quiet <service>)"
+```
 
 Collectors have to be updated too. Until there is a release, server and collectors must come from the
 same commit.

@@ -12,7 +12,7 @@ x-healthy: &healthy
     - -c
     - >-
       exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.0\r\n\r\n' >&3
-      && read -r status <&3 && [[ $$status == *' 200 '* ]]
+      && read -r status <&3 && echo "$$status" && [[ $$status == *' 200 '* ]]
   interval: 5s
   timeout: 5s
   retries: 3
@@ -100,6 +100,8 @@ services:
     depends_on:
       raceroom-migrate:
         condition: service_completed_successfully
+      hub:
+        condition: service_healthy
 
   raceroom-dashboard:
     build:
@@ -114,7 +116,7 @@ services:
       - ./settings/raceroom:/settings:ro
     healthcheck:
       <<: *healthy
-      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/raceroom/').then((page) => process.exit(page.ok ? 0 : 1), () => process.exit(1))"]
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/raceroom/').then((page) => { console.log(page.status); process.exit(page.ok ? 0 : 1); })"]
 
   # --- Added to the services in compose.yml ---
 
