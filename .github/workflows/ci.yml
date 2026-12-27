@@ -281,6 +281,29 @@ jobs:
           until_is 2 drivers
           [ "$(stored 3300)" = 9 ] || { echo "::error::the history has $(stored 3300) recordings instead of 3 drivers in 3 sessions"; exit 1; }
 
+          # The live view goes on when either hub stops, in the same race. One of them is the keeper. The weekend can go on
+          # to its next session meanwhile, so there is more than one try.
+          room() { curl -s http://localhost:3300/live/rooms | grep -o '"roomId":"[^"]*"'; }
+          goes_on_without() {
+            for _ in 1 2 3; do
+              until_is 2 drivers
+              before=$(room)
+              docker stop "race-intelligence-demo-hub-$1"
+              # Until the other hub has noticed who is gone.
+              sleep 20
+              until_is 2 drivers
+              after=$(room)
+              docker start "race-intelligence-demo-hub-$1"
+              until_is healthy "health $1"
+              if [ "$before" = "$after" ]; then echo "ok without hub $1"; return; fi
+            done
+            echo "::error::without hub $1 the race $before became $after"
+            return 1
+          }
+          health() { docker inspect -f '{{.State.Health.Status}}' "race-intelligence-demo-hub-$1"; }
+          goes_on_without 1
+          goes_on_without 2
+
           # The history is made once.
           demo up --detach
           until_is 'exited 0' history

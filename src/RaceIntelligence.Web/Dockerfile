@@ -6,8 +6,8 @@
 #   docker build -f src/RaceIntelligence.Web/Dockerfile .
 #
 # No migration stage here, unlike the ingest API: the hub holds no database credentials by design.
-# Everything it serves is in memory and arrives over the publishing socket, so there is no schema
-# for it to own.
+# Everything it serves arrives over the publishing socket, and what several hubs share is in Redis for as long as a race
+# lasts, so there is no schema for it to own.
 
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src

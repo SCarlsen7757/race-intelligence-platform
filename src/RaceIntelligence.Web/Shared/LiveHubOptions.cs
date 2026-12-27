@@ -29,8 +29,11 @@ public sealed class LiveHubOptions
     [Range(typeof(TimeSpan), "00:00:05", "00:10:00")]
     public TimeSpan RoomExpiry { get; init; } = TimeSpan.FromSeconds(30);
 
-    /// <summary>How often expired rooms are swept.</summary>
-    [Range(typeof(TimeSpan), "00:00:01", "00:05:00")]
+    /// <summary>
+    /// How often expired rooms are swept and everybody is sent the list of them. A page that hears nothing for 15 seconds goes
+    /// to another hub, so it can't be much longer.
+    /// </summary>
+    [Range(typeof(TimeSpan), "00:00:01", "00:00:05")]
     public TimeSpan RoomSweepInterval { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <summary>

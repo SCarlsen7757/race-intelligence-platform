@@ -106,6 +106,15 @@ describe('LiveStore', () => {
     expect(first['id:1']?.laps).toHaveLength(1);
   });
 
+  /** Following each other round and round would hang the page. */
+  it('keeps no way back between two rooms', () => {
+    const store = new LiveStore();
+    store.apply({ type: 'roomMoved', roomId: 'a', movedTo: 'b' });
+    store.apply({ type: 'roomMoved', roomId: 'b', movedTo: 'a' });
+
+    expect(store.getMoved()).toEqual({ b: 'a' });
+  });
+
   it('forgets one driver on collapse and all of them on leaving the room', () => {
     const store = new LiveStore();
     store.apply(lapHistory('id:1', [1]));

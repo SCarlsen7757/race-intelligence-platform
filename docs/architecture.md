@@ -94,14 +94,16 @@ properties define the live one, and each is the opposite of what the archive pat
 - **Conflating, not buffered.** Every hop keeps the newest frame and drops the rest. A live value
   is worthless the moment a fresher one exists, so a recovering socket must deliver the current
   race rather than a replay of where the cars used to be.
-- **In memory, and mostly momentary.** No tables, no migrations, and a hub restart mid-race costs a
-  reconnect rather than data — the archive path already keeps what is worth keeping forever. One
+- **In memory, and mostly momentary.** No tables and no migrations — the archive path already keeps what
+  is worth keeping forever. One
   thing does accumulate: `LapHistoryAccumulator` retains every completed lap per driver for the life
   of the room, because a stint only means anything as a sequence and a race engineer reading tyre
   degradation off five laps needs all five. It is bounded (512 laps per driver, drop-oldest, with a
   `truncated` flag on the wire) and forgotten when the room expires, so it is retention, not storage.
 - **In two halves.** The connections pass on what collectors send, and answer viewers from a copy of every race. The keeper
-  decides who is in which race and counts the laps. They only meet on a bus (`ILiveBus`), which today is inside the one hub.
+  decides who is in which race and counts the laps. They only meet on a bus (`ILiveBus`).
+- **Several hubs, one keeper.** Any hub takes any connection, and one of them is the keeper too. The bus between them is Redis,
+  which also has the races, so another hub can go on as the keeper ([ADR 0009](decisions/0009-several-hubs.md)).
 - **Open to read, keyed to write.** Anyone with the link can watch. Publishing needs a key, because
   a fabricated timing tower is indistinguishable from a real one to the person making a pit call
   from it.
@@ -778,6 +780,7 @@ in silently:
 | [0006](decisions/0006-everybody-has-an-id.md) | Everybody in a race is known by their id |
 | [0007](decisions/0007-one-address.md) | One address, with a gateway in front |
 | [0008](decisions/0008-a-game-owns-its-storage-code.md) | A game owns its storage code |
+| [0009](decisions/0009-several-hubs.md) | Several hubs, one keeper, and Redis between them |
 
 ---
 

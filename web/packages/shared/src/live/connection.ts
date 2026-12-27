@@ -6,6 +6,12 @@ const FIRST_RECONNECT_DELAY_MS = 500;
 const MAX_RECONNECT_DELAY_MS = 10_000;
 
 /**
+ * The hub sends the list of sessions every five seconds. After this long without anything it has stopped answering, and
+ * there may be another one that does. A connection to a program that hangs gives no error by itself.
+ */
+export const SILENCE_MS = 15_000;
+
+/**
  * The dashboard's connection to the hub.
  *
  * Reconnects on its own, with capped exponential backoff, and re-sends whatever the viewer was
@@ -17,6 +23,8 @@ export class LiveConnection {
   private socket: WebSocket | null = null;
   private reconnectDelay = FIRST_RECONNECT_DELAY_MS;
   private reconnectTimer: number | null = null;
+  private silenceTimer: number | null = null;
+  private heardAt = 0;
   private closed = false;
 
   private watchedRoomId: string | null = null;
@@ -48,6 +56,7 @@ export class LiveConnection {
   /** Closes for good. Cancels any pending reconnect rather than letting it fire after teardown. */
   dispose(): void {
     this.closed = true;
+    this.stopListeningForSilence();
 
     if (this.reconnectTimer !== null) {
       window.clearTimeout(this.reconnectTimer);
@@ -160,6 +169,8 @@ export class LiveConnection {
   private open(): void {
     const socket = new WebSocket(hubSocketUrl());
     this.socket = socket;
+    this.heardAt = Date.now();
+    this.listenForSilence();
 
     socket.onopen = () => {
       this.reconnectDelay = FIRST_RECONNECT_DELAY_MS;
@@ -174,6 +185,7 @@ export class LiveConnection {
     };
 
     socket.onmessage = (event: MessageEvent<string>) => {
+      this.heardAt = Date.now();
       let message: LiveViewMessage;
       try {
         message = JSON.parse(event.data) as LiveViewMessage;
@@ -188,20 +200,52 @@ export class LiveConnection {
       }
     };
 
-    socket.onclose = () => {
-      this.store.setConnected(false);
-
-      // Interrupted, not reset. The hub holds the room for thirty seconds after its last frame so
-      // this socket can come back to it, and throwing the rings away here would mean a two-second
-      // hiccup costs a minute of pedal trace. The gap is recorded instead, and drawn as a gap.
-      this.store.interruptFocus();
-
-      this.scheduleReconnect();
-    };
+    socket.onclose = () => this.lost();
 
     // A failed connection fires error then close; the reconnect is scheduled from close alone so
     // it is not scheduled twice.
     socket.onerror = () => socket.close();
+  }
+
+  private lost(): void {
+    this.stopListeningForSilence();
+    this.store.setConnected(false);
+
+    // Interrupted, not reset. The hub holds the room for thirty seconds after its last frame so
+    // this socket can come back to it, and throwing the rings away here would mean a two-second
+    // hiccup costs a minute of pedal trace. The gap is recorded instead, and drawn as a gap.
+    this.store.interruptFocus();
+
+    this.scheduleReconnect();
+  }
+
+  private listenForSilence(): void {
+    this.stopListeningForSilence();
+    this.silenceTimer = window.setTimeout(
+      () => {
+        if (Date.now() - this.heardAt < SILENCE_MS) {
+          this.listenForSilence();
+          return;
+        }
+
+        // Not left to its close event, which waits for an answer that doesn't come.
+        const socket = this.socket;
+        if (socket !== null) {
+          socket.onopen = socket.onmessage = socket.onclose = socket.onerror = null;
+          socket.close();
+        }
+
+        this.lost();
+      },
+      this.heardAt + SILENCE_MS - Date.now(),
+    );
+  }
+
+  private stopListeningForSilence(): void {
+    if (this.silenceTimer !== null) {
+      window.clearTimeout(this.silenceTimer);
+      this.silenceTimer = null;
+    }
   }
 
   /** Asks for the room, the cars and the laps that are wanted, from a hub that knows of none of them. */

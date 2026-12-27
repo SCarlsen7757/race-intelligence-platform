@@ -116,6 +116,9 @@ public sealed class LiveWebSocketConnectionFactory(
     /// <summary>The hub path a collector publishes to. The viewing endpoint is separate and open.</summary>
     private const string PublishPath = "live/publish";
 
+    /// <summary>Longer than the gateway needs to try another hub.</summary>
+    private static readonly TimeSpan AnswersWithin = TimeSpan.FromSeconds(15);
+
     private readonly LiveOptions _live = options.Value;
 
     /// <summary>
@@ -136,11 +139,12 @@ public sealed class LiveWebSocketConnectionFactory(
             // Dangerous only for secrets, and the key is not sent on the socket itself.
             socket.Options.DangerousDeflateOptions = new WebSocketDeflateOptions();
 
-            // A hub that has gone without a word would otherwise look connected until there is something to send.
-            socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(15);
-            socket.Options.KeepAliveTimeout = TimeSpan.FromSeconds(20);
+            // A hub that has gone without a word would otherwise look connected until there is something to send. This has to
+            // be well below the 30 seconds that a race waits for a collector that is away.
+            socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(5);
+            socket.Options.KeepAliveTimeout = TimeSpan.FromSeconds(10);
 
-            await socket.ConnectAsync(BuildUri(), cancellationToken).ConfigureAwait(false);
+            await OpenAsync(socket, cancellationToken).ConfigureAwait(false);
 
             var connection = new LiveWebSocketConnection(socket, logger);
 
@@ -166,6 +170,21 @@ public sealed class LiveWebSocketConnectionFactory(
         {
             socket.Dispose();
             throw;
+        }
+    }
+
+    /// <summary>A hub that hangs accepts the connection, and never answers.</summary>
+    private async Task OpenAsync(ClientWebSocket socket, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(AnswersWithin);
+        try
+        {
+            await socket.ConnectAsync(BuildUri(), timeout.Token).ConfigureAwait(false);
+        }
+        catch (Exception) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            throw new LiveConnectionClosedException($"It did not answer within {AnswersWithin.TotalSeconds:0} seconds.");
         }
     }
 

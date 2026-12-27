@@ -424,13 +424,9 @@ public sealed class LiveRoomCopies
             });
         }
 
-        var list = new RoomListMessage([.. rooms.All.Where(room => !rooms.Hidden.Contains(room.RoomId))]);
-        if (_list is not { Rooms.Count: 0 } || list.Rooms.Count > 0)
-        {
-            _viewers.BroadcastRoomList(list);
-        }
-
-        _list = list;
+        // Also when it is the same as before, and when it is empty. A page that hears nothing for a while goes to another hub.
+        _list = new RoomListMessage([.. rooms.All.Where(room => !rooms.Hidden.Contains(room.RoomId))]);
+        _viewers.BroadcastRoomList(_list);
         foreach (var roomId in gone)
         {
             if (rooms.MovedTo.TryGetValue(roomId, out var movedTo))

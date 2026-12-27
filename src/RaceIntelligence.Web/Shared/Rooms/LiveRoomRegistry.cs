@@ -16,9 +16,8 @@ namespace RaceIntelligence.Web.Shared.Rooms;
 /// (<see cref="Viewers.LiveRoomCopies"/>).
 /// </para>
 /// <para>
-/// Everything here is in memory and nothing is persisted, by explicit decision: a live frame is
-/// superseded within milliseconds, the archive path already stores what is worth keeping forever,
-/// and a hub restart during a race costs a reconnect rather than any data.
+/// Everything here is in memory. What another keeper needs to go on with the same races is saved (<see cref="Save"/>), and
+/// forgotten with the race. The archive path already stores what is worth keeping forever.
 /// </para>
 /// </remarks>
 public sealed class LiveRoomRegistry(

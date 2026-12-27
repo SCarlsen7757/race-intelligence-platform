@@ -106,13 +106,17 @@ services:
       identity-migrate:
         condition: service_completed_successfully
 
-  # The live view of every game. Holds nothing but the sessions being driven right now.
+  # The live view of every game. There are two, so that it goes on when one of them stops. They share the races through Redis.
   hub:
     build:
       context: .
       dockerfile: src/RaceIntelligence.Web/Dockerfile
     restart: unless-stopped
+    deploy:
+      replicas: ${HUB_COPIES:-2}
+    networks: [default, live]
     environment:
+      ConnectionStrings__redis: redis:6379
       Identity__BaseUrl: http://identity:8080
       Identity__ServiceKey: ${IDENTITY_SERVICE_KEY}
       # Behind the gateway, which says who asked.
@@ -121,6 +125,22 @@ services:
     depends_on:
       identity:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # The races that are driven right now, and what the hubs tell each other about them. It has no password, because only the
+  # hubs are on its network.
+  redis:
+    image: redis:8
+    restart: unless-stopped
+    # Saved every 10 seconds, and when it is stopped. With a full disk the live view goes on without.
+    command: ['redis-server', '--save', '10 1', '--stop-writes-on-bgsave-error', 'no']
+    volumes:
+      - live-races:/data
+    networks: [live]
+    healthcheck:
+      <<: *healthy
+      test: ['CMD-SHELL', 'redis-cli ping | grep PONG']
 
   cloudflared:
     image: cloudflare/cloudflared:latest
@@ -130,6 +150,11 @@ services:
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN-}
 
+networks:
+  live:
+    internal: true
+
 volumes:
   postgres-data:
   login-keys:
+  live-races:

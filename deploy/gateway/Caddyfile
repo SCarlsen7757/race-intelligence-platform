@@ -7,11 +7,16 @@
 	persist_config off
 }
 
-# Sends a request on to a service, together with who asked and how. What a client says about that itself is replaced.
+# Who asked and how. What a client says about that itself is replaced.
+(who) {
+	header_up X-Forwarded-For {vars.client}
+	header_up X-Forwarded-Proto {vars.scheme}
+}
+
+# Sends a request on to a service.
 (proxy) {
 	reverse_proxy {args[0]} {
-		header_up X-Forwarded-For {vars.client}
-		header_up X-Forwarded-Proto {vars.scheme}
+		import who
 	}
 }
 
@@ -37,9 +42,22 @@
 	# Nothing else has a use for the login of an administrator.
 	request_header -Cookie
 
-	# The live view of every game, and where collectors send it.
+	# The live view of every game, and where collectors send it. There can be several hubs, and any of them will do. One that
+	# doesn't answer is left out for a while, and the request goes to another.
 	handle /live/* {
-		import proxy hub:8080
+		reverse_proxy {
+			import who
+			dynamic a hub 8080 {
+				refresh 2s
+				versions ipv4
+			}
+			lb_try_duration 12s
+			fail_duration 15s
+			transport http {
+				dial_timeout 2s
+				response_header_timeout 5s
+			}
+		}
 	}
 
 	import games/*.caddy
