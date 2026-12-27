@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Persistence.RaceRoom.Converters;
@@ -13,7 +14,8 @@ namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 /// Stores a recording and its session, and adds what they point at and is not there yet.
 /// </summary>
 /// <param name="db">The store to write to. The repositories below share it, and so its transaction.</param>
-public sealed class RecordingWriter(RaceRoomDbContext db) : IRecordingWriter
+/// <param name="logger">For the search for others in the same race.</param>
+public sealed class RecordingWriter(RaceRoomDbContext db, ILogger<TimingRepository>? logger = null) : IRecordingWriter
 {
     private readonly GameVersionRepository _versions = new(db);
     private readonly DriverRepository _drivers = new(db);
@@ -117,6 +119,12 @@ public sealed class RecordingWriter(RaceRoomDbContext db) : IRecordingWriter
 
         recording.EndedAt = update.EndedAtUtc ?? recording.EndedAt;
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        if (update.EndedAtUtc is not null)
+        {
+            // Usually done with the last lap. This is for when that failed.
+            await new TimingRepository(db, logger).TryJoinOthersAsync(recordingId, ct).ConfigureAwait(false);
+        }
+
         return true;
     }
 }
