@@ -264,6 +264,29 @@ public sealed class SeveralHubsTests
         page.Slow.ShouldContainKey("anna");
     }
 
+    /// <summary>The hub had asked for the first time, before the driver came.</summary>
+    [Fact]
+    public void Who_asks_again_is_not_refused_by_the_answer_from_before()
+    {
+        var eva = new Collector(_b, _time, "eva", "finn").Announce();
+        _bus.Deliver();
+        var page = new Page(_a);
+        page.OpenOnlyRoom();
+        page.Ask("finn");
+        _a.Reports.Report();
+        _bus.DeliverToKeeper();
+
+        page.Forget("finn");
+        page.Read();
+        page.Follow("finn");
+        _bus.Between = page.Read;
+        eva.See();
+
+        Report();
+        page.Read();
+        page.ShouldShowWhatThereIs(_rooms, _time);
+    }
+
     /// <summary>Its clock may be behind that of the other hub.</summary>
     [Fact]
     public void A_connection_has_a_higher_number_than_any_that_the_hub_has_heard_of()
@@ -753,6 +776,12 @@ public sealed class SeveralHubsTests
         {
             _hub.Copies.Focus(_viewer, driver);
             _hub.Copies.SubscribeLapHistory(_viewer, driver);
+        }
+
+        public void Forget(string driver)
+        {
+            _viewer.Unfocus(driver);
+            _viewer.UnsubscribeLapHistory(driver);
         }
 
         public void Read()

@@ -127,12 +127,17 @@ public sealed class LiveRoomCopies
         lock (_gate)
         {
             _viewers.Remove(viewer);
-            foreach (var request in _waiting.Keys)
+            ForgetRequests(viewer);
+        }
+    }
+
+    private void ForgetRequests(LiveViewer viewer)
+    {
+        foreach (var request in _waiting.Keys)
+        {
+            if (request.Viewer == viewer)
             {
-                if (request.Viewer == viewer)
-                {
-                    _waiting.Remove(request);
-                }
+                _waiting.Remove(request);
             }
         }
     }
@@ -145,6 +150,8 @@ public sealed class LiveRoomCopies
 
         lock (_gate)
         {
+            // What it asked for in the room before, which may be this one.
+            ForgetRequests(viewer);
             if (_rooms.TryGetValue(roomId, out var room))
             {
                 viewer.WatchRoom(roomId);
@@ -157,7 +164,7 @@ public sealed class LiveRoomCopies
             else
             {
                 viewer.WatchRoom(roomId);
-                AskKeeperFor(new Request(viewer, roomId));
+                AskKeeperFor(new Request(viewer, roomId), isNew: true);
             }
         }
     }
@@ -177,10 +184,11 @@ public sealed class LiveRoomCopies
 
             // Also without a collector. It may be on its way back, after the same hiccup as this viewer, and nobody
             // asks again when it is.
+            var isNew = !Follows(viewer, driverKey);
             viewer.Focus(driverKey);
             if (room is null || !room.Knows(driverKey))
             {
-                AskKeeperFor(new Request(viewer, viewer.RoomId!, driverKey));
+                AskKeeperFor(new Request(viewer, viewer.RoomId!, driverKey), isNew);
                 return;
             }
 
@@ -204,10 +212,11 @@ public sealed class LiveRoomCopies
                 return;
             }
 
+            var isNew = !Follows(viewer, driverKey);
             viewer.SubscribeLapHistory(driverKey);
             if (room is null || !room.Knows(driverKey))
             {
-                AskKeeperFor(new Request(viewer, viewer.RoomId!, driverKey));
+                AskKeeperFor(new Request(viewer, viewer.RoomId!, driverKey), isNew);
                 return;
             }
 
@@ -355,8 +364,15 @@ public sealed class LiveRoomCopies
     }
 
     /// <summary>Lets the keeper decide whether there is what a viewer asks for. The viewer is answered then.</summary>
-    private void AskKeeperFor(Request request)
+    /// <param name="request">What it asks for.</param>
+    /// <param name="isNew">False when it has asked for it already. Then it doesn't wait longer because it asks again.</param>
+    private void AskKeeperFor(Request request, bool isNew)
     {
+        if (isNew)
+        {
+            _waiting.Remove(request);
+        }
+
         _waiting.TryAdd(request, _lastQuestion + 1);
         _hasQuestion.TrySetResult();
     }
@@ -464,6 +480,10 @@ public sealed class LiveRoomCopies
         {
             ShowRoom(viewer, room);
         }
+        else if (!Follows(viewer, driverKey))
+        {
+            // It has changed its mind.
+        }
         else if (!room.Knows(driverKey))
         {
             viewer.Unfocus(driverKey);
@@ -513,6 +533,9 @@ public sealed class LiveRoomCopies
 
         bool Find(string roomId, [NotNullWhen(true)] out RoomCopy? room) => _rooms.TryGetValue(roomId, out room);
     }
+
+    private static bool Follows(LiveViewer viewer, string driverKey) =>
+        viewer.IsFocused(driverKey) || viewer.IsSubscribedToLapHistory(driverKey);
 
     /// <summary>A room, or a driver in it, that a viewer asked for.</summary>
     private readonly record struct Request(LiveViewer Viewer, string RoomId, string? DriverKey = null);

@@ -18,7 +18,7 @@ public sealed class TestLiveBus : ILiveBus
     /// <summary>Called after each message to a hub, for what somebody does between two of them.</summary>
     public Action? Between { get; set; }
 
-    /// <summary>The keeper that has the claim. What another one sends or saves goes nowhere.</summary>
+    /// <summary>The keeper that has the claim, or 0 to let everybody send. What another one sends or saves goes nowhere.</summary>
     public long Keeper { get; set; } = 1;
 
     /// <summary>What the keeper has saved last.</summary>
@@ -31,7 +31,7 @@ public sealed class TestLiveBus : ILiveBus
 
     public void SendToHubs(long keeper, ReadOnlyMemory<byte> message)
     {
-        if (keeper != Keeper)
+        if (Keeper != 0 && keeper != Keeper)
         {
             return;
         }
@@ -45,7 +45,7 @@ public sealed class TestLiveBus : ILiveBus
 
     public void Save(long keeper, SavedRaces races)
     {
-        if (keeper == Keeper)
+        if (Keeper == 0 || keeper == Keeper)
         {
             Saved = races.ToBytes();
         }
