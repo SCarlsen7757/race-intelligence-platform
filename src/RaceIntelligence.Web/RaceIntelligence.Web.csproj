@@ -13,6 +13,10 @@
     <ProjectReference Include="..\RaceIntelligence.ServiceDefaults\RaceIntelligence.ServiceDefaults.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="StackExchange.Redis" />
+  </ItemGroup>
+
   <!-- Microsoft.Extensions.Options.DataAnnotations is part of the shared framework the Web SDK
        targets, so ValidateDataAnnotations() needs no package reference here. -->
 </Project>

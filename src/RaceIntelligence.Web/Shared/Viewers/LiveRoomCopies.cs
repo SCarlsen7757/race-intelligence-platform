@@ -21,6 +21,7 @@ public sealed class LiveRoomCopies
     private readonly LiveViewerRegistry _viewers;
     private readonly ConnectionNumbers _connections;
     private readonly Guid _hubId;
+    private readonly TimeProvider _timeProvider;
     private readonly ILogger<LiveRoomCopies> _logger;
 
     /// <summary>
@@ -33,6 +34,7 @@ public sealed class LiveRoomCopies
     private IReadOnlyDictionary<string, string> _movedTo = new Dictionary<string, string>();
     private RoomListMessage? _list;
 
+    private long _heardAt;
     private long _keeper;
     private long _number;
 
@@ -48,7 +50,7 @@ public sealed class LiveRoomCopies
     private TaskCompletionSource _hasQuestion = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>Begins to listen to the keeper.</summary>
-    public LiveRoomCopies(LiveViewerRegistry viewers, ConnectionNumbers connections, HubLink keeper, ILiveBus bus, ILogger<LiveRoomCopies> logger)
+    public LiveRoomCopies(LiveViewerRegistry viewers, ConnectionNumbers connections, HubLink keeper, ILiveBus bus, TimeProvider timeProvider, ILogger<LiveRoomCopies> logger)
     {
         ArgumentNullException.ThrowIfNull(keeper);
         ArgumentNullException.ThrowIfNull(bus);
@@ -56,6 +58,7 @@ public sealed class LiveRoomCopies
         _viewers = viewers;
         _connections = connections;
         _hubId = keeper.HubId;
+        _timeProvider = timeProvider;
         _logger = logger;
         bus.ListenAsHub(Receive);
     }
@@ -85,6 +88,9 @@ public sealed class LiveRoomCopies
             return _missesSomething || _waiting.Count > 0 ? new HubQuestion(++_lastQuestion, _missesSomething) : null;
         }
     }
+
+    /// <summary>How long nothing has come from the keeper.</summary>
+    public TimeSpan SilentFor => _timeProvider.GetElapsedTime(Volatile.Read(ref _heardAt));
 
     /// <summary>The sessions that viewers can choose from, or null while this hub doesn't know them yet.</summary>
     public RoomListMessage? List
@@ -279,6 +285,7 @@ public sealed class LiveRoomCopies
             return;
         }
 
+        Volatile.Write(ref _heardAt, _timeProvider.GetTimestamp());
         if (envelope.Message is Everything everything)
         {
             var isForOthers = !_missesSomething && Follows(envelope);

@@ -47,25 +47,32 @@ public static class LiveHubRegistration
 
         services.AddCollectorKeys(configuration);
 
-        // The hub is a singleton graph holding all live state in memory. Nothing is persisted: a
-        // live frame is superseded within milliseconds, the archive path already stores what is
-        // worth keeping, and a restart mid-race costs a reconnect rather than data.
-        services.AddSingleton<ILiveBus, LocalLiveBus>();
+        // All live state is in memory. With Redis there can be several hubs, and the races outlive each of them. Nothing
+        // is in a database: a live frame is superseded within milliseconds, and the archive path stores what is worth
+        // keeping.
+        if (configuration.GetConnectionString(LiveRedis.ConnectionName) is { Length: > 0 } address)
+        {
+            services.AddSingleton(_ => LiveRedis.Connect(address));
+            services.AddSingleton<ILiveBus, RedisLiveBus>();
+            services.AddSingleton<IKeeperClaim, RedisKeeperClaim>();
+        }
+        else
+        {
+            services.AddSingleton<ILiveBus, LocalLiveBus>();
+            services.AddSingleton<IKeeperClaim, OnlyHubClaim>();
+        }
 
-        // The keeper: which sessions there are, and who is in which.
-        services.AddSingleton(provider => new KeeperLink(
-            provider.GetRequiredService<ILiveBus>(), provider.GetRequiredService<TimeProvider>().GetUtcNow().UtcTicks));
-        services.AddSingleton<LiveRoomRegistry>();
-        services.AddSingleton<LiveKeeper>();
-        services.AddHostedService<LiveRoomJanitor>();
+        // The keeper: which sessions there are, and who is in which. One hub at a time has it.
+        services.AddHostedService<KeeperService>();
 
-        // The connections. The janitor comes first, because it brings the keeper that the first report goes to.
+        // The connections. They come after the keeper, which is there for the first report then.
         services.AddSingleton<HubLink>();
         services.AddSingleton<ConnectionNumbers>();
         services.AddSingleton<LiveCollectors>();
         services.AddSingleton<LiveViewerRegistry>();
         services.AddSingleton<LiveRoomCopies>();
         services.AddHostedService<HubReports>();
+        services.AddHealthChecks().AddCheck<LiveHubHealth>("live");
 
         // Neither session type holds per-connection state — that lives in LiveViewer and LiveCollectors —
         // so one instance serves every connection.
@@ -115,5 +122,14 @@ public static class LiveHubRegistration
         app.UseOwnPagesOnly();
         app.UseRateLimiter();
         app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(15) });
+
+        // A hub that is told to stop ends its connections at once, so that they go to another one. By itself it would wait
+        // for them to end.
+        app.Use(async (context, next) =>
+        {
+            using var ending = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, app.Lifetime.ApplicationStopping);
+            context.RequestAborted = ending.Token;
+            await next(context);
+        });
     }
 }
