@@ -42,7 +42,7 @@ public sealed class LiveHubFixture
         var connections = new ConnectionNumbers(Time);
         Collectors = new LiveCollectors(link, connections, Time);
         Viewers = new LiveViewerRegistry();
-        Copies = new LiveRoomCopies(Viewers, connections, link, bus, NullLogger<LiveRoomCopies>.Instance);
+        Copies = new LiveRoomCopies(Viewers, connections, link, bus, Time, NullLogger<LiveRoomCopies>.Instance);
         Reports = new HubReports(Collectors, Copies, link, Time);
         Reports.Report();
     }

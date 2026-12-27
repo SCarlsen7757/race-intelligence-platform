@@ -19,19 +19,34 @@ public sealed class SeveralHubsTests
 {
     private readonly TestLiveBus _bus = new();
     private readonly FakeTimeProvider _time = new(DateTimeOffset.Parse("2026-08-16T12:00:00Z", null));
-    private readonly LiveRoomRegistry _rooms;
-    private readonly LiveKeeper _keeper;
+    private LiveRoomRegistry _rooms;
+    private LiveKeeper _keeper;
     private readonly Hub _a;
     private readonly Hub _b;
 
     public SeveralHubsTests()
     {
-        _rooms = new LiveRoomRegistry(
-            new KeeperLink(_bus, keeper: 1), Options.Create(new LiveHubOptions()), _time, NullLogger<LiveRoomRegistry>.Instance);
-        _keeper = new LiveKeeper(_rooms, _bus, _time, NullLogger<LiveKeeper>.Instance);
+        (_rooms, _keeper) = NewKeeper();
         _a = new Hub(_bus, _time);
         _b = new Hub(_bus, _time);
         Report();
+    }
+
+    private (LiveRoomRegistry, LiveKeeper) NewKeeper()
+    {
+        var rooms = new LiveRoomRegistry(
+            new KeeperLink(_bus, _bus.Keeper), Options.Create(new LiveHubOptions()), _time, NullLogger<LiveRoomRegistry>.Instance);
+        return (rooms, new LiveKeeper(rooms, _bus, _time, NullLogger<LiveKeeper>.Instance));
+    }
+
+    /// <summary>The keeper dies without a word, and another one goes on with what was saved.</summary>
+    private void ReplaceKeeper()
+    {
+        _keeper.Dispose();
+        _bus.Keeper++;
+        (_rooms, _keeper) = NewKeeper();
+        _rooms.Restore(SavedRaces.FromBytes(_bus.Saved));
+        _keeper.Sweep();
     }
 
     [Fact]
@@ -366,13 +381,82 @@ public sealed class SeveralHubsTests
         page.Tower!.Drivers.ShouldAllBe(row => row.TrackPositionFraction == null);
     }
 
+    /// <summary>
+    /// It dies just after two races became one. The page is on its way from one to the other, and has laps from before.
+    /// </summary>
+    [Fact]
+    public void Another_keeper_goes_on_with_the_same_race()
+    {
+        var bo = new Collector(_a, _time, "bo", "anna").Announce();
+        _bus.Deliver();
+        _time.Advance(TimeSpan.FromSeconds(0.1));
+        var anna = new Collector(_b, _time, "anna", "bo") { Laps = 1 }.Announce();
+        _bus.Deliver();
+        var page = new Page(_a);
+        page.Open(_rooms.BuildRooms(_time.GetUtcNow()).All.Single(room => room.Publishers[0].SimDriverId == "anna").RoomId);
+        bo.Laps = 1;
+        Drive([bo, anna], seconds: 1, announce: false);
+        anna.Laps = bo.Laps = 2;
+        Drive([bo, anna], seconds: 2, announce: false);
+        var only = _rooms.BuildRooms(_time.GetUtcNow()).All.ShouldHaveSingleItem().RoomId;
+
+        ReplaceKeeper();
+        _bus.Deliver();
+        page.Read();
+        page.Follow("bo");
+        page.RoomId.ShouldBe(only);
+
+        // The collectors of the hub that was the keeper come back later than after a short hiccup.
+        for (var i = 0; i < 12; i++)
+        {
+            _time.Advance(TimeSpan.FromSeconds(5));
+            _keeper.Sweep();
+            _b.Reports.Report();
+            _bus.Deliver();
+        }
+
+        anna.Laps = 3;
+        bo = bo.ConnectTo(_b);
+        bo.Laps = 3;
+        Drive([bo.Announce(), anna], seconds: 1, announce: false);
+        page.Read();
+        page.RoomId.ShouldBe(only);
+        page.Laps["bo"].Laps.Select(lap => lap.LapNumber).ShouldBe([2, 3]);
+        page.ShouldShowWhatThereIs(_rooms, _time);
+    }
+
+    /// <summary>It was frozen, and doesn't know yet that there is another one.</summary>
+    [Fact]
+    public void A_keeper_that_wakes_up_changes_nothing()
+    {
+        var anna = new Collector(_a, _time, "anna", "bo").Announce().See();
+        _bus.Deliver();
+        var page = new Page(_a);
+        page.OpenOnlyRoom();
+        _rooms.Save();
+        var frozen = _rooms;
+        ReplaceKeeper();
+        Report();
+        var saved = _bus.Saved;
+
+        frozen.RemovePublisher(anna.Identity);
+        frozen.Save();
+        frozen.SendEverything();
+        _bus.Deliver();
+
+        _bus.Saved.ShouldBeSameAs(saved);
+        page.Read();
+        page.ShouldShowWhatThereIs(_rooms, _time);
+        page.Tower.ShouldNotBeNull();
+    }
+
     [Fact]
     public void A_message_that_cannot_be_read_does_no_harm()
     {
         var anna = new Collector(_a, _time, "anna", "bo");
         anna.Announce();
         _bus.SendToKeeper(new byte[] { 1, 2, 3 });
-        _bus.SendToHubs("{"u8.ToArray());
+        _bus.SendToHubs(_bus.Keeper, "{"u8.ToArray());
         anna.See();
         _bus.Deliver();
         _a.Copies.NextQuestion()!.Everything.ShouldBeTrue();
@@ -393,11 +477,11 @@ public sealed class SeveralHubsTests
         for (var seed = 0; seed < 150; seed++)
         {
             var test = new SeveralHubsTests();
-            test.DriveWithAccidents(new Random(seed), $"seed {seed}");
+            test.DriveWithAccidents(new Random(seed), keepersDie: seed % 2 == 1, $"seed {seed}");
         }
     }
 
-    private void DriveWithAccidents(Random random, string because)
+    private void DriveWithAccidents(Random random, bool keepersDie, string because)
     {
         string[] first = ["anna", "bo", "cy"], second = ["di", "ed"];
         var collectors = first.Select(driver => (Driver: driver, Others: first)).Concat(second.Select(driver => (Driver: driver, Others: second)))
@@ -448,6 +532,16 @@ public sealed class SeveralHubsTests
             }
 
             _bus.Deliver();
+            if (step % 2 == 0)
+            {
+                _rooms.Save();
+            }
+
+            if (keepersDie && random.Next(10) == 0)
+            {
+                ReplaceKeeper();
+            }
+
             if (step % 7 == 0)
             {
                 _bus.DeliverLate();
@@ -538,7 +632,7 @@ public sealed class SeveralHubsTests
             var link = new HubLink(bus);
             var connections = new ConnectionNumbers(time);
             Collectors = new LiveCollectors(link, connections, time);
-            Copies = new LiveRoomCopies(new LiveViewerRegistry(), connections, link, bus, NullLogger<LiveRoomCopies>.Instance);
+            Copies = new LiveRoomCopies(new LiveViewerRegistry(), connections, link, bus, time, NullLogger<LiveRoomCopies>.Instance);
             Reports = new HubReports(Collectors, Copies, link, time);
         }
 
