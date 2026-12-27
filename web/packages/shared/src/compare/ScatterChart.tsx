@@ -1,25 +1,23 @@
 import { writeWithin } from './moments';
 import { useCallback, useMemo, type ComponentProps } from 'react';
 import { drawScatter, scatterScale, type ScatterDrawing } from './drawScatter';
-import { insideOf } from './histogram';
+import type { Reading } from './joinReadings';
 import { Marking } from './Marking';
 import { including, lineOf, pointsOf, rangeOf, type Points } from './relation';
 import { isCalculated, useMarks, useReadings } from './SampledView';
-import type { LapReading, Relation } from './simLaps';
+import type { Relation } from './simLaps';
 import { colours, useCanvas } from './useCanvas';
 
 /** A pedal that was not recorded is not one that was never pressed. */
 function isRecorded(
-  laps: readonly (LapReading | null)[],
+  laps: readonly (Reading | null)[],
   plots: Relation['plots'],
   when: Relation['when'],
 ): boolean {
   const anyValue = when && { ...when, above: -Infinity };
 
   return plots.some((plot) =>
-    laps.some(
-      (lap) => lap !== null && pointsOf(lap, plot, insideOf(lap, null), anyValue).x.length > 0,
-    ),
+    laps.some((lap) => lap !== null && pointsOf(lap, plot, lap.isInLap, anyValue).x.length > 0),
   );
 }
 
@@ -83,7 +81,7 @@ function useScatter({ plots, reader, x, y, line, when }: Relation) {
 /** One value against another, on both laps. */
 export function Scatter({ relation }: { relation: Relation }) {
   const found = useScatter(relation);
-  const { marks } = useMarks();
+  const { marks, canMark } = useMarks();
   const { id, name, x, y } = relation;
   if (typeof found === 'string') {
     return (
@@ -122,7 +120,7 @@ export function Scatter({ relation }: { relation: Relation }) {
                   .filter(Boolean)
                   .join('. ')}
               </p>
-              {plot.missing === null && (
+              {plot.missing === null && canMark && (
                 <ScatterMarking
                   chart={id}
                   index={i}

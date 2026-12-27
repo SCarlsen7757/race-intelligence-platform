@@ -13,7 +13,7 @@ export interface Points {
 export type Line = readonly (readonly [number, number])[];
 
 export function pointsOf(
-  reading: LapReading,
+  reading: Pick<LapReading, 'lines' | 'steps'>,
   plot: Pick<Relation['plots'][number], 'x' | 'y'>,
   isCounted: IsMoment,
   when?: Relation['when'],

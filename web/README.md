@@ -115,6 +115,11 @@ Scatter draws one value against another from the same samples. Its charts are `S
 are only of the lap, and each lap has one line, because two laps of dots cannot be told apart. Where the values are
 on several lines at once, such as one for each gear, `line` is `none`. Then only the dots of the lap are drawn.
 
+Both can also be about many laps, which `over` in the address says: the stint of each lap, or all of them.
+`compare/lapRange.ts` finds the laps with the stints of `stored/raceReport.ts`, and asks for about 20,000 samples of
+them. Each lap is read by itself, because it has a beginning and an end, and `joinReadings` makes them one. Then nothing
+can be marked, because the marks are places on one lap.
+
 What is marked in one of those charts is in the address as a chart and its values, and not as places, so
 that it can be found on any lap. `compare/moments.ts` finds it, `useMoments` loads what that takes, and
 `Marking` is the layer over a chart that it is marked with. It is not in the same context as the samples,

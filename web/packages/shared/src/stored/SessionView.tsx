@@ -120,6 +120,7 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
       ),
   )?.recordingId;
   const cars = moved === undefined ? timed : null;
+  const timing = useMemo(() => ({ cars, reload }), [cars, reload]);
 
   const lap = chosenLap(sampledLapNumbers, laps, search.lap);
   const onLap = useCallback(
@@ -308,6 +309,7 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
                 compared={compared}
                 search={search}
                 shown={shown}
+                timing={timing}
                 onSearch={onSearch}
               >
                 <LayoutView

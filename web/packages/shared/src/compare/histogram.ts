@@ -41,8 +41,10 @@ export function insideOf(
 }
 
 /** One series of a lap, whether it is drawn as a line or in steps. */
-export const seriesOf = (reading: LapReading, key: string): ArrayLike<number> =>
-  reading.lines[key] ?? reading.steps[key] ?? [];
+export const seriesOf = (
+  reading: Pick<LapReading, 'lines' | 'steps'>,
+  key: string,
+): ArrayLike<number> => reading.lines[key] ?? reading.steps[key] ?? [];
 
 /** The known values, in order. */
 export const inOrder = (values: ArrayLike<number>): Float64Array =>

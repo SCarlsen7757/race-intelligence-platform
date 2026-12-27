@@ -2,9 +2,21 @@ import { useEffect, useState } from 'react';
 import { fetchLapsTelemetry, ReadApiError } from '../history/client';
 import type { StoredLapSamples } from '../history/contracts';
 
+/** Laps of one driver. */
+export interface WantedLaps {
+  readonly from: readonly { readonly recordingId: string; readonly laps: readonly number[] }[];
+  /** One part in so many of the samples, equally often on every lap. Null is all of them. */
+  readonly every: number | null;
+}
+
+export const oneLap = (recordingId: string, lap: number): WantedLaps => ({
+  from: [{ recordingId, laps: [lap] }],
+  every: null,
+});
+
 export interface LapSamplesState {
-  /** Null until it is there. */
-  readonly samples: StoredLapSamples | null;
+  /** One for each lap. Null until they are there. */
+  readonly samples: readonly StoredLapSamples[] | null;
   readonly problem: string | null;
   /** Whether it can help to try again. */
   readonly failed: boolean;
@@ -16,20 +28,58 @@ type Answer = Omit<LapSamplesState, 'retry'>;
 
 const LOADING: Answer = { samples: null, problem: null, failed: false };
 
-/** Laps to keep, so that going back and forth between a few does not load them again. */
+/** Answers to keep, so that going back and forth between a few does not load them again. */
 const KEPT = 8;
+/** So many samples of older answers at most. Many laps at once take a lot of memory. */
+const KEPT_SAMPLES = 60_000;
 
-/** One lap as it was recorded. Keep `channels` the same between renders. */
+const sizeOf = ({ samples }: Answer) =>
+  (samples ?? []).reduce((all, { sampleCount }) => all + sampleCount, 0);
+
+/** The newest of them. The last two are always kept, because they are on screen. */
+function withoutOldest(answers: readonly (readonly [string, Answer])[]): Map<string, Answer> {
+  let size = 0;
+  const kept = answers
+    .toReversed()
+    .slice(0, KEPT)
+    .filter(([, answer], i) => {
+      size += sizeOf(answer);
+      return i < 2 || size <= KEPT_SAMPLES;
+    });
+
+  return new Map(kept.toReversed());
+}
+
+const nameOf = ({ from }: WantedLaps): string => {
+  const laps = from.flatMap((part) => part.laps);
+  return laps.length === 1 ? `Lap ${laps[0]}` : 'The laps';
+};
+
+interface Request extends WantedLaps {
+  readonly channels: readonly string[];
+}
+
+async function load({ from, every, channels }: Request, signal: AbortSignal) {
+  const answers = await Promise.all(
+    from.map(({ recordingId, laps }) =>
+      fetchLapsTelemetry(recordingId, laps, channels, signal, undefined, every ?? undefined),
+    ),
+  );
+
+  return answers.flatMap(({ laps }) => laps);
+}
+
+/** Laps as they were recorded. */
 export function useLapSamples(
-  /** Null while its session is not known. */
-  recordingId: string | null,
-  lap: number | undefined,
+  /** Null while it is not known. */
+  laps: WantedLaps | null,
   channels: readonly string[],
 ): LapSamplesState {
+  // As text, so that the same laps in another object are not another request.
   const wanted =
-    recordingId === null || lap === undefined || channels.length === 0
+    laps === null || laps.from.length === 0 || channels.length === 0
       ? null
-      : `${recordingId} ${lap} ${channels.join()}`;
+      : JSON.stringify({ ...laps, channels } satisfies Request);
   const [answers, setAnswers] = useState<ReadonlyMap<string, Answer>>(new Map());
   const answer = wanted === null ? undefined : answers.get(wanted);
   const missing = answer === undefined ? wanted : null;
@@ -39,29 +89,30 @@ export function useLapSamples(
       return;
     }
 
+    const request = JSON.parse(missing) as Request;
     const controller = new AbortController();
-    const settle = (state: Answer) => {
+    const settle = (state: Partial<Answer>) => {
       if (!controller.signal.aborted) {
-        setAnswers((kept) => new Map([...kept, [missing, state] as const].slice(-KEPT)));
+        setAnswers((kept) => withoutOldest([...kept, [missing, { ...LOADING, ...state }]]));
       }
     };
-    fetchLapsTelemetry(recordingId!, [lap!], channels, controller.signal).then(
-      ({ laps }) =>
+    load(request, controller.signal).then(
+      (samples) =>
         settle(
-          laps[0] === undefined
-            ? { ...LOADING, problem: 'The read service did not answer with this lap.' }
-            : { ...LOADING, samples: laps[0] },
+          samples.length === 0
+            ? { problem: 'The read service did not answer with this lap.' }
+            : { samples },
         ),
       (cause: unknown) =>
         settle(
           cause instanceof ReadApiError && cause.status < 500 && cause.status !== 429
-            ? { ...LOADING, problem: cause.message }
-            : { ...LOADING, problem: `Lap ${lap} could not be loaded.`, failed: true },
+            ? { problem: cause.message }
+            : { problem: `${nameOf(request)} could not be loaded.`, failed: true },
         ),
     );
 
     return () => controller.abort();
-  }, [missing, recordingId, lap, channels]);
+  }, [missing]);
 
   return {
     ...(answer ?? LOADING),
