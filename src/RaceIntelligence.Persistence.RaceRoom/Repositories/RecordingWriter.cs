@@ -117,6 +117,12 @@ public sealed class RecordingWriter(RaceRoomDbContext db) : IRecordingWriter
 
         recording.EndedAt = update.EndedAtUtc ?? recording.EndedAt;
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        if (update.EndedAtUtc is not null)
+        {
+            // Usually done with the last lap. This is for when that failed.
+            await new TimingRepository(db).JoinOthersAsync(recordingId, ct).ConfigureAwait(false);
+        }
+
         return true;
     }
 }

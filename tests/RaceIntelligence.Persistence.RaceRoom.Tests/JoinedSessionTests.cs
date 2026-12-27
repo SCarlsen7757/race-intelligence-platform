@@ -1,6 +1,8 @@
+using System.Data.Common;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
@@ -467,6 +469,123 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
         var lap = await db.Laps.SingleAsync(lap => lap.RecordingId == views[2].Id, ct);
         (lap.SessionId, lap.LapNumber).ShouldBe((views[0].Id, 4));
         (await new TimingRepository(db).ListCarsAsync(views[0].Id, ct)).Single(car => car.Entry.EntryNumber == lap.EntryNumber).Entry.DisplayName.ShouldBe("Carl");
+    }
+
+    [Fact]
+    public async Task Another_race_on_the_same_track_is_stored_while_one_is_being_stored()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = fixture.CreateContext();
+        var track = SampleFactory.UniqueId();
+        var anna = await StartAsync(db, track, new View("Anna", default));
+        var others = Drivers.ToDictionary(name => name, SampleFactory.Unique);
+        var bo = await StartAsync(db, track, new View("Bo", default) { Ids = others });
+
+        await using var storing = await db.Database.BeginTransactionAsync(ct);
+        (await SessionLock.TakeForRecordingAsync(db, anna.Id, ct)).ShouldNotBeNull();
+
+        await SendAsync(bo, bo.Batches()).WaitAsync(TimeSpan.FromSeconds(20), ct);
+        await DriveAsync(bo, 1).WaitAsync(TimeSpan.FromSeconds(20), ct);
+
+        // The same session has to wait, for the timing and for a lap of the driver.
+        using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+        await using var other = fixture.CreateContext();
+        await Should.ThrowAsync<OperationCanceledException>(() => new TimingRepository(other).WriteAsync(anna.Id, anna.Batches()[0], patience.Token));
+        using var again = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+        await Should.ThrowAsync<OperationCanceledException>(() => new LapWriter(other).UpsertAsync(
+            new LapInfo { RecordingId = anna.Id, LapNumber = 1, LapTime = TimeSpan.FromSeconds(20), IsValid = true }, again.Token));
+    }
+
+    [Fact]
+    public async Task Two_become_one_only_when_nobody_writes_to_a_session_that_could_be_the_same()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = fixture.CreateContext();
+        var track = SampleFactory.UniqueId();
+        var apart = await StoreApartAsync(db, track);
+        var stranger = await StartAsync(db, track, new View("Carl", default) { Ids = Drivers.ToDictionary(name => name, SampleFactory.Unique) });
+
+        await using (await db.Database.BeginTransactionAsync(ct))
+        {
+            await SessionLock.TakeForRecordingAsync(db, stranger.Id, ct);
+            await using var joining = fixture.CreateContext();
+            using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+            await Should.ThrowAsync<OperationCanceledException>(() => new TimingRepository(joining).JoinOthersAsync(apart[0].Id, patience.Token));
+        }
+
+        (await CountSessionsAsync(db, apart)).ShouldBe(2);
+        await new TimingRepository(db).JoinOthersAsync(apart[0].Id, ct);
+        (await CountSessionsAsync(db, apart)).ShouldBe(1);
+    }
+
+    /// <summary>The service stops, or the database goes away, between storing the last lap and looking for the others.</summary>
+    [Theory]
+    [InlineData("the batch is sent again")]
+    [InlineData("the recording ends")]
+    [InlineData("everybody looks at the same moment")]
+    public async Task What_was_stored_and_not_joined_is_joined_later(string how)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = fixture.CreateContext();
+        var views = await StoreApartAsync(db, SampleFactory.UniqueId());
+        (await CountSessionsAsync(db, views)).ShouldBe(2);
+
+        switch (how)
+        {
+            case "the batch is sent again":
+                await SendAsync(views[1], views[1].Batches().Last(batch => batch.Laps.Count > 0));
+                break;
+            case "the recording ends":
+                (await new RecordingWriter(db).UpdateAsync(views[1].Id, new RecordingUpdate(Noon.AddSeconds(100)), ct)).ShouldBeTrue();
+                break;
+            default:
+                await Task.WhenAll(Enumerable.Range(0, 6).Select(async index =>
+                {
+                    await using var own = fixture.CreateContext();
+                    await new TimingRepository(own).JoinOthersAsync(views[index % 2].Id, ct);
+                }));
+                break;
+        }
+
+        // Exactly what is stored when nothing goes wrong.
+        var usual = SampleFactory.UniqueId();
+        View[] expected = [await StartAsync(db, usual, new View("Anna", default, Ahead: 2)), await StartAsync(db, usual, new View("Bo", default, Ahead: -3, Phase: 0.2))];
+        foreach (var view in expected)
+        {
+            await SendAsync(view, view.Batches());
+        }
+
+        (await DescribeAsync(db, views)).ShouldBe(await DescribeAsync(db, expected));
+        (await CountSessionsAsync(db, views)).ShouldBe(1);
+    }
+
+    /// <summary>Two recordings of one race, with everything stored but the last search for each other.</summary>
+    private async Task<View[]> StoreApartAsync(RaceRoomDbContext db, string track)
+    {
+        View[] views = [await StartAsync(db, track, new View("Anna", default, Ahead: 2)), await StartAsync(db, track, new View("Bo", default, Ahead: -3, Phase: 0.2))];
+        await SendAsync(views[0], views[0].Batches());
+        foreach (var batch in views[1].Batches())
+        {
+            await using var failing = new RaceRoomDbContext(new DbContextOptionsBuilder<RaceRoomDbContext>()
+                .UseNpgsql(fixture.ConnectionString).AddInterceptors(new StopsAfterStoring()).Options);
+            var storing = new TimingRepository(failing).WriteAsync(views[1].Id, batch, TestContext.Current.CancellationToken);
+            await Should.ThrowAsync<TimeoutException>(() => storing);
+        }
+
+        return views;
+    }
+
+    private static Task<int> CountSessionsAsync(RaceRoomDbContext db, View[] views)
+    {
+        var ids = views.Select(view => view.Id).ToList();
+        return db.Recordings.Where(recording => ids.Contains(recording.Id)).Select(recording => recording.SessionId).Distinct()
+            .CountAsync(TestContext.Current.CancellationToken);
+    }
+
+    private sealed class StopsAfterStoring : DbTransactionInterceptor
+    {
+        public override Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default) =>
+            throw new TimeoutException("stored, and then nothing more");
     }
 
     [Fact]
