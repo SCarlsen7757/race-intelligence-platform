@@ -4,8 +4,8 @@ using RaceIntelligence.Web.Shared.Viewers;
 namespace RaceIntelligence.Web.Shared.Bus;
 
 /// <summary>
-/// Tells the keeper every two seconds which collectors are connected here, and asks it for everything when this hub's
-/// copy of the races is missing or has a hole. So whatever gets lost between the two is repaired soon.
+/// Tells the keeper every two seconds which collectors are connected here, and asks it for what is missing in this hub's
+/// copy of the races. So whatever gets lost between the two is repaired soon.
 /// </summary>
 public sealed class HubReports(LiveCollectors collectors, LiveRoomCopies copies, HubLink keeper, TimeProvider timeProvider) : BackgroundService
 {
@@ -23,9 +23,9 @@ public sealed class HubReports(LiveCollectors collectors, LiveRoomCopies copies,
     internal void Report()
     {
         collectors.SendList();
-        if (!copies.IsComplete)
+        if (copies.Needs is { } question)
         {
-            keeper.Send(new NeedsEverything());
+            keeper.Send(question);
         }
     }
 
@@ -34,9 +34,10 @@ public sealed class HubReports(LiveCollectors collectors, LiveRoomCopies copies,
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            // Asked from here and not where the hole is found, because that may be in the middle of something the keeper does.
+            // Asked from here and not where it is found out, because that may be in the middle of something the keeper does.
+            // What has just been asked is not asked again at once.
             var next = Task.Delay(Interval, timeProvider, stoppingToken);
-            await (copies.IsComplete ? Task.WhenAny(copies.Hole, next) : next);
+            await (copies.Needs is null ? Task.WhenAny(copies.NeedsSomething, next) : next);
             stoppingToken.ThrowIfCancellationRequested();
             Report();
         }

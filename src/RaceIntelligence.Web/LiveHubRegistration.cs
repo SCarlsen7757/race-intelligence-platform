@@ -61,6 +61,7 @@ public static class LiveHubRegistration
 
         // The connections. The janitor comes first, because it brings the keeper that the first report goes to.
         services.AddSingleton<HubLink>();
+        services.AddSingleton<ConnectionNumbers>();
         services.AddSingleton<LiveCollectors>();
         services.AddSingleton<LiveViewerRegistry>();
         services.AddSingleton<LiveRoomCopies>();

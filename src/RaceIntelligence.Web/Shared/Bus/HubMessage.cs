@@ -10,6 +10,7 @@ namespace RaceIntelligence.Web.Shared.Bus;
 [UnionTag(typeof(CollectorLeft), 1)]
 [UnionTag(typeof(ConnectedCollectors), 2)]
 [UnionTag(typeof(NeedsEverything), 3)]
+[UnionTag(typeof(NeedsRooms), 4)]
 public abstract record HubMessage;
 
 /// <summary>A collector sent this.</summary>
@@ -45,6 +46,10 @@ public sealed record ConnectedCollector(
 /// <summary>This hub has no copy of the races, or missed something. The keeper answers with <see cref="Everything"/>.</summary>
 [MessagePackObject]
 public sealed record NeedsEverything : HubMessage;
+
+/// <summary>Somebody wants to watch a room that this hub doesn't know. The keeper answers with <see cref="LiveRooms"/>.</summary>
+[MessagePackObject]
+public sealed record NeedsRooms : HubMessage;
 
 /// <summary>A message and where it came from.</summary>
 /// <param name="HubId">The hub that sent it. A hub that starts again has another one.</param>

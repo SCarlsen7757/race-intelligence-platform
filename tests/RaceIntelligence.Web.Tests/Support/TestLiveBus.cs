@@ -14,6 +14,9 @@ public sealed class TestLiveBus : ILiveBus
     /// <summary>What happens to each message on its way. Everything arrives when it is null.</summary>
     public Func<Fate>? Fates { get; set; }
 
+    /// <summary>Called after each message to a hub, for what somebody does between two of them.</summary>
+    public Action? Between { get; set; }
+
     /// <summary>How many messages the keeper has sent.</summary>
     public int SentToHubs { get; private set; }
 
@@ -30,7 +33,14 @@ public sealed class TestLiveBus : ILiveBus
 
     public void ListenAsKeeper(Action<ReadOnlyMemory<byte>> receive) => _toKeeper.Receive = receive;
 
-    public void ListenAsHub(Action<ReadOnlyMemory<byte>> receive) => _toHubs.Add(new Line { Receive = receive });
+    public void ListenAsHub(Action<ReadOnlyMemory<byte>> receive) => _toHubs.Add(new Line
+    {
+        Receive = message =>
+        {
+            receive(message);
+            Between?.Invoke();
+        },
+    });
 
     /// <summary>Delivers until nothing is on its way.</summary>
     public void Deliver()

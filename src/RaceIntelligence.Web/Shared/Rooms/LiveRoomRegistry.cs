@@ -33,7 +33,7 @@ public sealed class LiveRoomRegistry(
     /// <summary>How long a new room stays off the list, while it could still become part of another one.</summary>
     private static readonly TimeSpan HiddenFor = TimeSpan.FromSeconds(2);
 
-    /// <summary>How long after the end of a newer connection an older one of the same collector could still turn up.</summary>
+    /// <summary>How long after the end of the newest connection an older one of the same collector could still turn up.</summary>
     private static readonly TimeSpan OldConnectionGoneAfter = TimeSpan.FromMinutes(10);
 
     /// <summary>
@@ -51,7 +51,10 @@ public sealed class LiveRoomRegistry(
     /// The newest connection of each collector, also after it has ended. An older one, that some hub has not noticed the
     /// end of, may not come back.
     /// </summary>
-    private readonly Dictionary<Guid, long> _newestConnections = [];
+    private readonly Dictionary<Guid, NewestConnection> _newestConnections = [];
+
+    /// <summary>The highest number that any of them has had.</summary>
+    private long _highestConnection;
 
     /// <summary>The room of everybody's session, for whoever loses the connection and comes back.</summary>
     private readonly Dictionary<(Guid ClientId, Guid RecordingId), LiveRoom> _knownSessions = [];
@@ -64,6 +67,10 @@ public sealed class LiveRoomRegistry(
 
     /// <summary>One publisher in a room. The identity is that of its connection.</summary>
     private sealed record Placement(LivePublisherIdentity Identity, Guid RecordingId, LiveRoom Room);
+
+    /// <param name="Number">Its number.</param>
+    /// <param name="EndedAtUtc">When it ended, or null while it is open.</param>
+    private sealed record NewestConnection(long Number, DateTimeOffset? EndedAtUtc = null);
 
     private readonly LiveHubOptions _options = options.Value;
 
@@ -106,7 +113,8 @@ public sealed class LiveRoomRegistry(
         return new LiveRooms(
             [.. _rooms.Values.Select(room => room.Summarize()).OrderByDescending(summary => summary.LastUpdatedAtUtc)],
             [.. _rooms.Values.Where(MayStillJoin).Select(room => room.RoomId)],
-            _movedTo);
+            _movedTo,
+            _highestConnection);
 
         // It would only be on the list for a moment.
         bool MayStillJoin(LiveRoom room) =>
@@ -115,7 +123,18 @@ public sealed class LiveRoomRegistry(
             && _rooms.Values.Any(other => other != room && other.Key == room.Key);
     }
 
-    private void SendRooms() => hubs.Send(BuildRooms(timeProvider.GetUtcNow()));
+    /// <summary>Sends which rooms there are.</summary>
+    public void SendRooms()
+    {
+        lock (_gate)
+        {
+            hubs.Send(BuildRooms(timeProvider.GetUtcNow()));
+        }
+    }
+
+    /// <summary>Whether the same collector has connected again since. Some hub has not noticed the end of this connection.</summary>
+    private bool IsReplaced(LivePublisherIdentity identity) =>
+        _newestConnections.TryGetValue(identity.ClientId, out var newest) && newest.Number > identity.Connection;
 
     /// <summary>
     /// Places a publisher in the room of the session that it announces, moving it out of any previous one.
@@ -124,17 +143,17 @@ public sealed class LiveRoomRegistry(
     /// It is the room that it was in with this session before, or a new one. Only its timing can show that
     /// somebody else is in the same session, and then the two rooms become one.
     /// </remarks>
-    public LiveRoom Announce(LivePublisherIdentity identity, LiveSessionFrame frame)
+    /// <returns>The room, or null when the collector has connected again since.</returns>
+    public LiveRoom? Announce(LivePublisherIdentity identity, LiveSessionFrame frame)
     {
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(frame);
 
         lock (_gate)
         {
-            // From a connection that the same collector has already replaced, and that nobody has noticed the end of.
-            if (_placements.TryGetValue(identity.ClientId, out var current) && current.Identity.Connection > identity.Connection)
+            if (IsReplaced(identity))
             {
-                return current.Room;
+                return null;
             }
 
             var key = RoomKey.From(frame, identity.ReplayId);
@@ -158,7 +177,8 @@ public sealed class LiveRoomRegistry(
             _rooms[room.RoomId] = room;
             _knownSessions[(identity.ClientId, frame.RecordingId)] = room;
             _placements[identity.ClientId] = new Placement(identity, frame.RecordingId, room);
-            _newestConnections[identity.ClientId] = identity.Connection;
+            _newestConnections[identity.ClientId] = new NewestConnection(identity.Connection);
+            _highestConnection = Math.Max(_highestConnection, identity.Connection);
 
             if (previous is not null && previous != room)
             {
@@ -251,13 +271,13 @@ public sealed class LiveRoomRegistry(
             var now = timeProvider.GetUtcNow();
             foreach (var (identity, session, standings, standingsAge, slow) in collectors)
             {
-                if (identity.Connection < _newestConnections.GetValueOrDefault(identity.ClientId))
+                if (IsReplaced(identity))
                 {
                     continue;
                 }
 
                 if (_placements.GetValueOrDefault(identity.ClientId) is not { } placement
-                    || placement.Identity.Connection != identity.Connection
+                    || placement.Identity != identity
                     || placement.RecordingId != session.RecordingId)
                 {
                     Announce(identity, session);
@@ -301,13 +321,14 @@ public sealed class LiveRoomRegistry(
         lock (_gate)
         {
             if (!_placements.TryGetValue(identity.ClientId, out var placement)
-                || placement.Identity.Connection != identity.Connection
+                || placement.Identity != identity
                 || (recordingId is { } session && session != placement.RecordingId))
             {
                 return;
             }
 
             _placements.Remove(identity.ClientId);
+            _newestConnections[identity.ClientId] = new NewestConnection(identity.Connection, timeProvider.GetUtcNow());
             foreach (var pair in _logged.Keys.Where(pair => pair.Item1 == identity.ClientId || pair.Item2 == identity.ClientId).ToArray())
             {
                 _logged.Remove(pair);
@@ -457,10 +478,9 @@ public sealed class LiveRoomRegistry(
                     roomId, room.Key.TrackName, room.Key.LayoutName, _options.RoomExpiry);
             }
 
-            // A connection is older than this long before it is forgotten, unless its hub's clock is wrong.
             foreach (var (client, connection) in _newestConnections)
             {
-                if (!_placements.ContainsKey(client) && connection < (now - OldConnectionGoneAfter).UtcTicks)
+                if (now - connection.EndedAtUtc > OldConnectionGoneAfter)
                 {
                     _newestConnections.Remove(client);
                 }
@@ -472,14 +492,13 @@ public sealed class LiveRoomRegistry(
     }
 
     /// <summary>
-    /// Changes who is in a room. That changes more than what viewers are told, so the hubs get all of it first.
+    /// Changes who is in a room. That changes more than what viewers are told, so the hubs get all of the room first.
     /// </summary>
     private void ComeOrGo(LiveRoom room, Func<DateTimeOffset, LiveRoomUpdate> change)
     {
         var now = timeProvider.GetUtcNow();
         var update = change(now);
-        SendRooms();
-        hubs.Send(room.Contents(now));
+        hubs.Send(BuildRooms(now) with { Changed = room.Contents(now) });
         Send(update);
     }
 

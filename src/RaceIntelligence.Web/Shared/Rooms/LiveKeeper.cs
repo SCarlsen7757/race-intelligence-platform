@@ -39,10 +39,10 @@ public sealed class LiveKeeper
         {
             foreach (var (hubId, hub) in _hubs)
             {
-                if (_timeProvider.GetElapsedTime(hub.HeardAt) > HubGoneAfter)
+                if (!hub.IsGone && _timeProvider.GetElapsedTime(hub.HeardAt) > HubGoneAfter)
                 {
                     _logger.LogWarning("Hub {HubId} has been silent for {Seconds:0} seconds. Its collectors are gone.", hubId, HubGoneAfter.TotalSeconds);
-                    _hubs.Remove(hubId);
+                    hub.IsGone = true;
                     _rooms.TakeList(hubId, []);
                 }
             }
@@ -81,6 +81,7 @@ public sealed class LiveKeeper
 
         hub.Number = envelope.Number;
         hub.HeardAt = _timeProvider.GetTimestamp();
+        hub.IsGone = false;
         switch (envelope.Message)
         {
             case CollectorSays { Collector: var collector, Message: LiveSessionFrame session }:
@@ -104,6 +105,9 @@ public sealed class LiveKeeper
             case NeedsEverything:
                 _rooms.SendEverything();
                 break;
+            case NeedsRooms:
+                _rooms.SendRooms();
+                break;
         }
     }
 
@@ -112,5 +116,8 @@ public sealed class LiveKeeper
         public long Number { get; set; }
 
         public long HeardAt { get; set; }
+
+        /// <summary>It has been silent for too long. Its number is still known, for what comes late.</summary>
+        public bool IsGone { get; set; }
     }
 }

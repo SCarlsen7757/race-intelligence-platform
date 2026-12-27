@@ -70,7 +70,7 @@ public sealed class ViewerQueueTests
     {
         var queue = new ViewerQueue();
 
-        queue.OfferError(new LiveErrorMessage(LiveErrorCodes.UnknownRoom, "first"));
+        queue.OfferError(new LiveErrorMessage(LiveErrorCodes.RoomClosed, "first"));
         queue.OfferError(new LiveErrorMessage(LiveErrorCodes.UnknownDriver, "second"));
 
         queue.TryRead().ShouldBeOfType<LiveErrorMessage>().Message.ShouldBe("first");

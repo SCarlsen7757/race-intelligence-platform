@@ -422,13 +422,15 @@ public sealed class SessionStateTests
     public void A_viewer_watching_another_room_is_not_offered_this_ones_state()
     {
         var (hub, room, identity, recordingId) = Room();
-        var elsewhere = hub.AddViewer("some-other-room");
+        var other = hub.AnnounceRoom(LiveDtoFactory.Identity(), track: "Monza");
+        var elsewhere = hub.AddViewer(other.RoomId);
 
         hub.Rooms.ApplyStandings(
             identity,
             LiveDtoFactory.StandingsFrameWithWindow(recordingId, PitWindowStatus.Open));
 
-        room.RoomId.ShouldNotBe("some-other-room");
+        other.ShouldNotBe(room);
+        elsewhere.RoomId.ShouldBe(other.RoomId);
         SessionStatesFor(elsewhere).ShouldBeEmpty();
     }
 }

@@ -137,7 +137,7 @@ describe('LiveConnection', () => {
     socket().onopen?.();
     socket().deliver({
       type: 'error',
-      code: 'unknownRoom',
+      code: 'roomClosed',
       message: 'No such room.',
       roomId: 'room-1',
     });

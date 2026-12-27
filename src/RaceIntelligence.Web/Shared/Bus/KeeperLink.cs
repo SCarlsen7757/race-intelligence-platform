@@ -11,6 +11,12 @@ public sealed class KeeperLink(ILiveBus bus, long keeper)
     private long _number;
 
     /// <summary>Sends something to every hub.</summary>
-    public void Send(KeeperMessage message) =>
-        bus.SendToHubs(JsonSerializer.SerializeToUtf8Bytes(new KeeperEnvelope(keeper, ++_number, message), LiveViewJson.Default));
+    public void Send(KeeperMessage message)
+    {
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(new KeeperEnvelope(keeper, _number + 1, message), LiveViewJson.Default);
+
+        // Counted when there is something to send. Otherwise every hub would look for a message that never was.
+        _number++;
+        bus.SendToHubs(bytes);
+    }
 }
