@@ -2,12 +2,13 @@ using System.Data;
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.Extensions.Logging;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Persistence.RaceRoom.Entities;
 
 namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 
-public sealed class TimingRepository(RaceRoomDbContext db) : ITimingWriter, ITimingReader
+public sealed class TimingRepository(RaceRoomDbContext db, ILogger<TimingRepository>? logger = null) : ITimingWriter, ITimingReader
 {
     /// <summary>The property that ties the cars and their pit visits to their session. The types themselves do not have it.</summary>
     public const string SessionId = nameof(SessionId);
@@ -25,8 +26,22 @@ public sealed class TimingRepository(RaceRoomDbContext db) : ITimingWriter, ITim
     private readonly ContentRepository _content = new(db);
 
     /// <inheritdoc />
-    /// <remarks>Everything is stored, or nothing is.</remarks>
+    /// <remarks>
+    /// Everything is stored, or nothing is. The search after it can't make the upload fail, because a collector that is
+    /// refused a few times stops sending the timing.
+    /// </remarks>
     public async Task<int> WriteAsync(Guid recordingId, TimingBatch batch, CancellationToken ct = default)
+    {
+        var stored = await StoreAsync(recordingId, batch, ct).ConfigureAwait(false);
+        if (batch.Laps.Count > 0)
+        {
+            await TryJoinOthersAsync(recordingId, ct).ConfigureAwait(false);
+        }
+
+        return stored;
+    }
+
+    private async Task<int> StoreAsync(Guid recordingId, TimingBatch batch, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
         var recording = await SessionLock.TakeForRecordingAsync(db, recordingId, ct).ConfigureAwait(false)
@@ -59,12 +74,8 @@ public sealed class TimingRepository(RaceRoomDbContext db) : ITimingWriter, ITim
         }
 
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
-        if (batch.Laps.Count == 0 || !await JoinOthersAsync(recording.SessionId, ct).ConfigureAwait(false))
-        {
-            var times = added.Select(snapshot => snapshot.CapturedAtUtc - recording.ClockAhead).ToList();
-            await DeleteKnownSnapshotsAsync(recording.SessionId, times.Min(), times.Max(), ct).ConfigureAwait(false);
-        }
-
+        var times = added.Select(snapshot => snapshot.CapturedAtUtc - recording.ClockAhead).ToList();
+        await DeleteKnownSnapshotsAsync(recording.SessionId, times.Min(), times.Max(), ct).ConfigureAwait(false);
         await transaction.CommitAsync(ct).ConfigureAwait(false);
         return added.Count;
     }
@@ -296,15 +307,74 @@ public sealed class TimingRepository(RaceRoomDbContext db) : ITimingWriter, ITim
                                                 AND snapshot.captured_at_utc - recording.clock_ahead + earlier.clock_ahead + {SameMoment}::interval)
             """, ct);
 
-    /// <summary>Looks for others who have recorded this session too. Whoever uploads last finds the others.</summary>
-    private async Task<bool> JoinOthersAsync(Guid sessionId, CancellationToken ct)
+    /// <summary>
+    /// Makes one session of all that are the same race as this recording. Whoever uploads last finds the others.
+    /// </summary>
+    /// <remarks>
+    /// It first looks without a lock, because nearly always there is nothing to join. Two who upload at the same moment each
+    /// look after they have stored theirs, so the last one of them sees both.
+    /// </remarks>
+    public async Task JoinOthersAsync(Guid recordingId, CancellationToken ct = default)
     {
-        var session = await db.Sessions.AsNoTracking().SingleAsync(session => session.Id == sessionId, ct).ConfigureAwait(false);
+        await using (await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct).ConfigureAwait(false))
+        {
+            if (await FindSameAsync(recordingId, ct).ConfigureAwait(false) is null)
+            {
+                return;
+            }
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+        await SessionLock.TakeForJoiningAsync(db, recordingId, ct).ConfigureAwait(false);
+        // Two know more together, so one that was not certain before can be now.
+        while (await FindSameAsync(recordingId, ct).ConfigureAwait(false) is var (into, from, ahead))
+        {
+            await JoinAsync(into, from, ahead, ct).ConfigureAwait(false);
+        }
+
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The same, but it only logs when that goes wrong. What is stored is fine without it, and the next lap, the end of
+    /// the recording and <see cref="JoinAllAsync"/> try again.
+    /// </summary>
+    internal async Task TryJoinOthersAsync(Guid recordingId, CancellationToken ct)
+    {
+        try
+        {
+            await JoinOthersAsync(recordingId, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            db.ChangeTracker.Clear();
+            logger?.LogError(ex, "Could not look for others in the race of recording {RecordingId}. It is tried again.", recordingId);
+        }
+    }
+
+    /// <summary>The same for every recording that started after this.</summary>
+    public async Task JoinAllAsync(DateTimeOffset since, CancellationToken ct = default)
+    {
+        foreach (var recording in await db.Recordings.Where(recording => recording.StartedAt >= since)
+            .OrderBy(recording => recording.Id).Select(recording => recording.Id).ToListAsync(ct).ConfigureAwait(false))
+        {
+            await TryJoinOthersAsync(recording, ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Finds another session of the same race: the one that stays, the one that goes, and how far the clock of the second is
+    /// ahead of that of the first.
+    /// </summary>
+    private async Task<(Guid Into, Guid From, TimeSpan Ahead)?> FindSameAsync(Guid recordingId, CancellationToken ct)
+    {
+        var session = await db.Recordings.Where(recording => recording.Id == recordingId).Select(recording => recording.Session!)
+            .AsNoTracking().SingleAsync(ct).ConfigureAwait(false);
         var off = TimeSpan.FromSeconds(SessionJoin.MostClockDifference);
-        var first = await Of<SessionEntry>(sessionId).MinAsync(entry => entry.FirstSeenAtUtc, ct).ConfigureAwait(false) - off;
-        var last = await Of<SessionEntry>(sessionId).MaxAsync(entry => entry.LastSeenAtUtc, ct).ConfigureAwait(false) + off;
+        var first = await Of<SessionEntry>(session.Id).MinAsync(entry => entry.FirstSeenAtUtc, ct).ConfigureAwait(false) - off;
+        var last = await Of<SessionEntry>(session.Id).MaxAsync(entry => entry.LastSeenAtUtc, ct).ConfigureAwait(false) + off;
         var candidates = await db.Sessions.AsNoTracking()
-            .Where(other => other.Id != sessionId && other.TrackLayoutId != null && other.TrackLayoutId == session.TrackLayoutId
+            .Where(other => other.Id != session.Id && other.TrackLayoutId != null && other.TrackLayoutId == session.TrackLayoutId
                 && other.SessionType == session.SessionType
                 && (other.Iteration == null || session.Iteration == null || other.Iteration == session.Iteration)
                 && db.SessionEntries.Any(entry => EF.Property<Guid>(entry, SessionId) == other.Id && entry.LastSeenAtUtc >= first && entry.FirstSeenAtUtc <= last))
@@ -312,26 +382,20 @@ public sealed class TimingRepository(RaceRoomDbContext db) : ITimingWriter, ITim
             .ToListAsync(ct).ConfigureAwait(false);
         if (candidates.Count == 0)
         {
-            return false;
+            return null;
         }
 
-        var cars = await CarsAsync(sessionId, ct).ConfigureAwait(false);
+        var cars = await CarsAsync(session.Id, ct).ConfigureAwait(false);
         foreach (var other in candidates)
         {
             var others = await CarsAsync(other, ct).ConfigureAwait(false);
-            if (SessionJoin.ClockDifference(others, cars) is not { } ahead)
+            if (SessionJoin.ClockDifference(others, cars) is { } ahead)
             {
-                continue;
+                return session.Id.CompareTo(other) < 0 ? (session.Id, other, ahead) : (other, session.Id, -ahead);
             }
-
-            var (into, from, by) = sessionId.CompareTo(other) < 0 ? (sessionId, other, ahead) : (other, sessionId, -ahead);
-            await JoinAsync(into, from, by, ct).ConfigureAwait(false);
-            // The two know more together, so one that was not certain before can be now.
-            await JoinOthersAsync(into, ct).ConfigureAwait(false);
-            return true;
         }
 
-        return false;
+        return null;
     }
 
     /// <summary>Moves everything of one session to another, which began earlier.</summary>

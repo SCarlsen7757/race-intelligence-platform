@@ -37,7 +37,8 @@ A simulator does not have to tell which game server a player is on, and RaceRoom
   the same. `SessionJoin` compares when each car ended its laps instead. That gives the difference of the clocks as well.
 - Every recording begins as a session of its own. When its timing shows that another session is the same one, the later
   of the two goes: its rows are moved to the other, or deleted when that has them already. Of what drivers
-  send, this is the only thing that the ingest API may delete, and never telemetry or a recording.
+  send, this is the only thing that the ingest API may delete, and never telemetry or a recording. It happens after the
+  upload is stored. When it fails, the next lap, the end of the recording or the hourly look at the last day does it.
 - When it isn't certain they stay apart. A wrong match would mix two races, and nothing could take them apart again.
 
 ## Consequences
