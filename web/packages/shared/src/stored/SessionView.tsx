@@ -40,11 +40,14 @@ import { useStoredTiming } from './useStoredTiming';
 export interface SessionSearch extends CompareSearch, TabSearch {
   /** The number of the driver in the timing. */
   readonly driver?: number;
+  /** Of the charts that the app adds, see {@link SimDefinition.stored}. */
+  readonly settings?: string;
 }
 
 export type SessionChange = CompareChange & {
   readonly driver?: number | undefined;
   readonly tab?: string;
+  readonly settings?: string | undefined;
 };
 
 /** The laps in the address are those of the driver before. */
@@ -130,6 +133,11 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
       }
     },
     [sampledLapNumbers, onSearch],
+  );
+
+  const onSettings = useCallback(
+    (settings: string | undefined) => onSearch({ settings }),
+    [onSearch],
   );
 
   // Those who sent data are not always in the timing, and can have the same name as somebody who is.
@@ -324,7 +332,14 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
           }
         </Compared>
       ) : (
-        <sim.stored.Frame data={data} lap={lap} onLap={onLap} needed={ofSim}>
+        <sim.stored.Frame
+          data={data}
+          lap={lap}
+          onLap={onLap}
+          settings={search.settings}
+          onSettings={onSettings}
+          needed={ofSim}
+        >
           {(withoutCar) => (
             <StoredRaceContext value={race}>
               <Charts

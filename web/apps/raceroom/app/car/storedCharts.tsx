@@ -31,6 +31,7 @@ import {
   chosenLap,
   LAP_TIME_TERMS,
   PEDALS_AND_GEARS_TERMS,
+  STINT_PACE_TERMS,
   STINT_TERMS,
   TYRE_GRIP_TERMS,
   TYRE_TEMPERATURE_TERMS,
@@ -39,6 +40,7 @@ import {
 } from './chartTerms';
 import { CAR_TAB } from './charts';
 import { PEDALS_AND_GEARS, PedalsAndGears } from './PedalsAndGears';
+import { StintPace } from './StintPace';
 import { StoredCar, useStoredLaps } from './StoredCar';
 import { fuelByLap, stintsOf } from './storedSamples';
 import { rangeOf, viewOf, type Scale } from './trends';
@@ -246,8 +248,18 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     least: { width: 430, height: 110 },
     about: 'How each set of tyres did.',
     terms: STINT_TERMS,
-    see: ['stored-stints', 'stored-tyre-wear'],
+    see: ['stored-stint-pace', 'stored-stints', 'stored-tyre-wear'],
     Component: CarStints,
+  },
+  {
+    ...CAR,
+    id: 'stint-pace',
+    name: 'Stint pace',
+    least: { width: 300, height: 200 },
+    about: 'How fast the car was over each stint, without what the fuel does to it.',
+    terms: STINT_PACE_TERMS,
+    see: ['stored-car-stints', 'stored-car-lap-time', 'stored-tyre-wear'],
+    Component: StintPace,
   },
   {
     ...CAR,
@@ -409,7 +421,13 @@ export const STORED_CAR: SimStored = {
             ['tyre-pressure', 0.28],
             ['pedals-gears', 0.28],
           ),
-          column(0.27, ['car-stints', 0.2], ['tyre-wear', 0.4], ['tyre-grip', 0.4]),
+          column(
+            0.27,
+            ['car-stints', 0.14],
+            ['stint-pace', 0.28],
+            ['tyre-wear', 0.29],
+            ['tyre-grip', 0.29],
+          ),
           column(0.25, ['fuel-used', 0.2], ['brake-temperature', 0.4], ['hardest-braking', 0.4]),
           column(0.23, ['fuel', 0.2], ['engine', 0.35], ['settings', 0.25], ['condition', 0.2]),
         ],

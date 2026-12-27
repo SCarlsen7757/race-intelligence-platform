@@ -120,6 +120,9 @@ Both can also be about many laps, which `over` in the address says: the stint of
 them. Each lap is read by itself, because it has a beginning and an end, and `joinReadings` makes them one. Then nothing
 can be marked, because the marks are places on one lap.
 
+`settings` in the address belongs to the charts that an app adds to a stored session. Shared code only passes it on,
+and the app reads it. RaceRoom has the fuel cost of its Stint pace chart there.
+
 What is marked in one of those charts is in the address as a chart and its values, and not as places, so
 that it can be found on any lap. `compare/moments.ts` finds it, `useMoments` loads what that takes, and
 `Marking` is the layer over a chart that it is marked with. It is not in the same context as the samples,

@@ -17,6 +17,9 @@ export interface SimStored {
     /** The lap that the charts are about. Null without any telemetry. */
     lap: number | null;
     onLap: (lap: number) => void;
+    /** What the charts of the app have in the address. Only the app knows what it says. */
+    settings: string | undefined;
+    onSettings: (settings: string | undefined) => void;
     /** Whether any of the charts of the app are on screen. Nothing is loaded without one. */
     needed: boolean;
     children: (without: Without | null) => ReactNode;

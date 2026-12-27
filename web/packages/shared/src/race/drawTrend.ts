@@ -13,6 +13,8 @@ export interface TrendLine {
 /** A value over the laps. */
 export interface TrendDrawing {
   readonly line: TrendLine;
+  /** Single values, behind the line. */
+  readonly dots?: TrendLine;
   /** Drawn as an area behind the line, from the first to the second. */
   readonly spread?: readonly [TrendLine, TrendLine];
   readonly view: readonly [from: number, to: number];
@@ -33,6 +35,7 @@ export interface TrendDrawing {
 
 const PADDING = 4;
 const LAPS_HEIGHT = 16;
+const DOT = 4;
 const MARK_HEIGHT = 3;
 const LABEL_HEIGHT = 30;
 /** Any lower, and there is only room for the line itself. */
@@ -45,6 +48,7 @@ export function drawTrend(
   colour: (name: string) => string,
   {
     line,
+    dots,
     spread,
     view,
     range,
@@ -113,6 +117,15 @@ export function drawTrend(
       g.lineTo(right, y(corners[2]!));
       g.lineTo(left, y(corners[3]!));
       g.fill();
+    }
+  }
+
+  if (dots !== undefined) {
+    g.fillStyle = colour('--muted');
+    for (let i = 0; i < length(dots); i++) {
+      if (!Number.isNaN(dots.values[i]!)) {
+        g.fillRect(x(dots.laps[i]!) - DOT / 2, y(dots.values[i]!) - DOT / 2, DOT, DOT);
+      }
     }
   }
 

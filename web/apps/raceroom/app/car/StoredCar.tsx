@@ -79,6 +79,16 @@ const DrivingContext = createContext<readonly LapDriving[]>([]);
 /** What the driver did on every lap with telemetry. */
 export const useDriving = () => useContext(DrivingContext);
 
+interface StoredSettings {
+  /** What the charts have in the address. */
+  readonly settings: string | undefined;
+  readonly onSettings: (settings: string | undefined) => void;
+}
+
+const SettingsContext = createContext<StoredSettings>({ settings: undefined, onSettings() {} });
+
+export const useStoredSettings = () => useContext(SettingsContext);
+
 /** A car that nothing is known of yet. */
 const UNKNOWN: Driven = { samples: samplesOf([]), windows: [], driving: [] };
 
@@ -87,6 +97,8 @@ export function StoredCar({
   data,
   lap,
   onLap,
+  settings,
+  onSettings,
   needed,
   children,
 }: ComponentProps<SimStored['Frame']>) {
@@ -130,18 +142,22 @@ export function StoredCar({
     };
   }, [samples, windows, lap, onLap]);
 
+  const chosen = useMemo(() => ({ settings, onSettings }), [settings, onSettings]);
+
   return (
     <StoredLapsContext value={data.laps}>
       <DrivingContext value={driving}>
-        <CarViewProvider value={view}>
-          {children(
-            car === 'failed'
-              ? { reason: 'The car could not be loaded.', retry: () => setAnswer(null) }
-              : car === null && needed
-                ? { reason: 'Loading…' }
-                : null,
-          )}
-        </CarViewProvider>
+        <SettingsContext value={chosen}>
+          <CarViewProvider value={view}>
+            {children(
+              car === 'failed'
+                ? { reason: 'The car could not be loaded.', retry: () => setAnswer(null) }
+                : car === null && needed
+                  ? { reason: 'Loading…' }
+                  : null,
+            )}
+          </CarViewProvider>
+        </SettingsContext>
       </DrivingContext>
     </StoredLapsContext>
   );

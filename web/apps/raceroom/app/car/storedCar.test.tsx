@@ -51,7 +51,11 @@ const DRIVING = [
 ];
 
 let reads: FetchStub;
-const serve = (trend: StubResponse, sampled = [1, 2, 3]) => {
+const LAPS = [
+  { lapNumber: 1, lapTimeMs: 95_000, isValid: true },
+  { lapNumber: 2, lapTimeMs: 93_000, isValid: false },
+];
+const serve = (trend: StubResponse, sampled = [1, 2, 3], laps = LAPS) => {
   reads = stubFetch({
     [`/api/v1/sessions/${ID}`]: {
       body: {
@@ -72,12 +76,7 @@ const serve = (trend: StubResponse, sampled = [1, 2, 3]) => {
       },
     },
     [`/api/v1/sessions/${ID}/timing`]: { body: [] },
-    [`${PATH}/laps`]: {
-      body: [
-        { lapNumber: 1, lapTimeMs: 95_000, isValid: true },
-        { lapNumber: 2, lapTimeMs: 93_000, isValid: false },
-      ],
-    },
+    [`${PATH}/laps`]: { body: laps },
     [`${PATH}/telemetry/laps`]: { body: sampled },
     [`${PATH}/operating-windows`]: { body: [] },
     [`${PATH}/pedals-and-gears?pressed=${PRESSED}&full=${FULL_THROTTLE}`]: { body: DRIVING },
@@ -132,6 +131,9 @@ describe('the car in a stored session', () => {
     expect(pane('Tyre wear').getByRole('group', { name: 'FL' }).textContent).toBe('FL18');
     expect(pane('Tyre wear').getByRole('group', { name: 'RR' }).textContent).toBe('RRNot recorded');
     expect(screen.getByRole('region', { name: 'Tyre grip' }).textContent).toContain('Not recorded');
+    // The first lap is from the grid, and the second is not valid. What fuel costs can still be changed.
+    expect(pane('Stint pace').getByText('No valid lap with its fuel recorded')).toBeDefined();
+    expect(pane('Stint pace').getByLabelText(/^Fuel/)).toBeDefined();
     await expectAccessible();
   });
 
@@ -172,6 +174,60 @@ describe('the car in a stored session', () => {
     expect(router.state.location.search).toMatchObject({ lap: 1 });
     expect(row('1').dataset.selected).toBe('true');
     expect(table.getByRole('button', { pressed: true }).textContent).toBe('1');
+  });
+
+  it('has the pace of a stint, with what fuel is said to cost in the address', async () => {
+    const at = Array.from({ length: 32 }, (_, i) => 1 + (i + 0.2) / 4);
+    const numbers = [1, 2, 3, 4, 5, 6, 7, 8];
+    const trend = {
+      lapNumbers: at.map(Math.floor),
+      channels: {
+        trackPositionFraction: at.map((lap) => lap % 1),
+        fuelLeft: at.map((lap) => 50 - 5 * lap),
+      },
+    };
+    // Every lap takes 0.1 s more, and has 5 litres less.
+    const laps = numbers.map((lap) => ({
+      lapNumber: lap,
+      lapTimeMs: 100_000 + 100 * lap,
+      isValid: true,
+    }));
+    serve({ body: trend }, numbers, laps);
+    const { router } = await renderApp(`/sessions/${ID}?tab=car&lap=3&settings=0`);
+    await screen.findByRole('region', { name: 'Stint pace' });
+    const values = () =>
+      [...pane('Stint pace').getByRole('table').querySelectorAll('tbody > tr > *')].map(
+        (cell) => cell.textContent,
+      );
+    const cost = pane('Stint pace').getByLabelText<HTMLInputElement>(/^Fuel/);
+    const choose = (value: string) =>
+      act(async () => fireEvent.change(cost, { target: { value } }));
+
+    expect(cost.value).toBe('0');
+    expect(pane('Stint pace').getByText('1:40.300')).toBeDefined();
+    expect(values()).toEqual(['1 to 8', '1:40.500', '+0.10', '+0.10 to +0.10', '0.00']);
+
+    await choose('0.2');
+    expect(router.state.location.search).toMatchObject({ tab: 'car', lap: 3, settings: '0.2' });
+    expect(values()[2]).toBe('+0.20');
+    // 32.5 litres in the middle of lap 3.
+    expect(pane('Stint pace').getByText('1:39.652')).toBeDefined();
+
+    // Too much is not used, and says so until something else is chosen.
+    await choose('2');
+    expect(cost.getAttribute('aria-invalid')).toBe('true');
+    expect(router.state.location.search).toMatchObject({ settings: '0.2' });
+    await act(async () => fireEvent.blur(cost));
+    expect(cost.value).toBe('0.2');
+
+    // The usual one does not have to be in the address, and what is no cost counts as it.
+    await choose('');
+    expect(cost.value).toBe('');
+    expect(router.state.location.search).not.toHaveProperty('settings');
+    expect(values()[2]).toBe('+0.17');
+    await act(async () => fireEvent.blur(cost));
+    expect(cost.value).toBe('0.15');
+    await expectAccessible();
   });
 
   it('has only the columns that are wanted, in that order', async () => {

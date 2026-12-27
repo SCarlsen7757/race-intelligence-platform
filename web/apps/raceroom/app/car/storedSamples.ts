@@ -131,7 +131,9 @@ export function fuelByLap({ laps, count, channels }: CarSamples): ReadonlyMap<nu
 export interface CarStint {
   readonly from: number;
   readonly to: number;
-  /** The middle lap time, without the laps from the grid, into the pits and out of them. */
+  /** Those with a time, without the laps from the grid, into the pits and out of them. */
+  readonly laps: readonly StoredLap[];
+  /** The middle time of those laps. */
   readonly paceMs: number | null;
   /** What a lap took, on average. */
   readonly fuelPerLap: number | null;
@@ -174,19 +176,19 @@ export function stintsOf(samples: CarSamples, laps: readonly StoredLap[]): reado
       return driven < LEAST_LAPS ? null : (values[last]! - values[first]!) / driven;
     };
     const used = perLap(channels.fuelLeft);
-    const paces = laps.flatMap(({ lapNumber, lapTimeMs }) =>
-      lapTimeMs !== undefined &&
-      lapNumber > (i === 0 ? Math.max(from - 1, 1) : from) &&
-      lapNumber <= (isLast ? to : to - 1)
-        ? [lapTimeMs]
-        : [],
+    const counted = laps.filter(
+      ({ lapNumber, lapTimeMs }) =>
+        lapTimeMs !== undefined &&
+        lapNumber > (i === 0 ? Math.max(from - 1, 1) : from) &&
+        lapNumber <= (isLast ? to : to - 1),
     );
 
     return [
       {
         from,
         to,
-        paceMs: median(paces),
+        laps: counted,
+        paceMs: median(counted.map(({ lapTimeMs }) => lapTimeMs!)),
         fuelPerLap: used && -used,
         wearPerLap: WHEELS.map((wheel) => perLap(channels[`tyreWear${wheel}`])),
         temperature: WHEELS.map((wheel) => {
