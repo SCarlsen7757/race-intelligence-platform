@@ -135,6 +135,38 @@
   height: 130px;
 }
 
+/* Pedals and gears */
+
+.pedals-gears {
+  --wide: 540;
+}
+
+.pane__chart[data-chosen='true'] .pedals-gears {
+  --wide: var(--chosen-wide);
+}
+
+.pedals-gears :is(th, td) {
+  padding-inline: var(--space-6);
+}
+
+/* The names are longer than the numbers. */
+.pedals-gears thead th {
+  vertical-align: bottom;
+  white-space: normal;
+}
+
+.pedals-gears thead [scope='colgroup'] {
+  text-align: center;
+}
+
+.pedals-gears :is(tbody th, thead tr:first-child th:first-child) {
+  text-align: left;
+}
+
+.pedals-gears tbody tr {
+  cursor: pointer;
+}
+
 .car-stints {
   --wide: 560;
 
@@ -150,7 +182,7 @@
 }
 
 @container (width < 420px) {
-  .car-stints :is(th, td) {
+  :is(.car-stints, .pedals-gears) :is(th, td) {
     padding-inline: var(--space-2);
   }
 }

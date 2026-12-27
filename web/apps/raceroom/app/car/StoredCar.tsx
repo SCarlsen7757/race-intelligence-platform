@@ -10,7 +10,8 @@ import { fetchTrend, getJson } from '@race-intelligence/shared/history/client.ts
 import type { StoredLap } from '@race-intelligence/shared/history/contracts.ts';
 import type { StoredSessionData } from '@race-intelligence/shared/compare/storedSession.ts';
 import type { SimStored } from '@race-intelligence/shared/stored/simStored.ts';
-import type { OperatingWindowRow } from '../telemetry/contracts';
+import { FULL_THROTTLE, PRESSED } from '../laps/conditions';
+import type { LapDriving, OperatingWindowRow } from '../telemetry/contracts';
 import { HIGHEST, type CarSamples } from './CarHistory';
 import { CarViewProvider, type CarView } from './carView';
 import { samplesOf, TREND_CHANNELS, upTo, windowsOf, windowsOn } from './storedSamples';
@@ -18,6 +19,8 @@ import { samplesOf, TREND_CHANNELS, upTo, windowsOf, windowsOn } from './storedS
 interface Driven {
   readonly samples: CarSamples;
   readonly windows: readonly OperatingWindowRow[];
+  /** What the driver did on every lap, in order. */
+  readonly driving: readonly LapDriving[];
 }
 
 /**
@@ -36,19 +39,34 @@ async function load(
       .filter(({ sampledLapNumbers }) => sampledLapNumbers.length > 0)
       .map(async ({ recording, sampledLapNumbers }) => {
         const { recordingId } = recording;
-        const [trend, windows] = await Promise.all([
+        const [trend, windows, driving] = await Promise.all([
           fetchTrend(recordingId, TREND_CHANNELS, HIGHEST, signal),
           getJson<OperatingWindowRow[]>(
             `api/v1/recordings/${recordingId}/operating-windows`,
             signal,
           ),
+          getJson<LapDriving[]>(
+            `api/v1/recordings/${recordingId}/pedals-and-gears?pressed=${PRESSED}&full=${FULL_THROTTLE}`,
+            signal,
+          ),
         ]);
-        const known = sampledLapNumbers.filter((lap) => recordingOf.get(lap) === recording);
-        return { trend, windows, known: new Set(known) };
+        const known = new Set(
+          sampledLapNumbers.filter((lap) => recordingOf.get(lap) === recording),
+        );
+        return {
+          trend,
+          windows,
+          known,
+          driving: driving.filter((lap) => known.has(lap.lapNumber)),
+        };
       }),
   );
 
-  return { samples: samplesOf(loaded), windows: windowsOf(loaded.map(({ windows }) => windows)) };
+  return {
+    samples: samplesOf(loaded),
+    windows: windowsOf(loaded.map(({ windows }) => windows)),
+    driving: loaded.flatMap(({ driving }) => driving).toSorted((a, b) => a.lapNumber - b.lapNumber),
+  };
 }
 
 const StoredLapsContext = createContext<readonly StoredLap[]>([]);
@@ -56,8 +74,13 @@ const StoredLapsContext = createContext<readonly StoredLap[]>([]);
 /** The laps that were finished. */
 export const useStoredLaps = () => useContext(StoredLapsContext);
 
+const DrivingContext = createContext<readonly LapDriving[]>([]);
+
+/** What the driver did on every lap with telemetry. */
+export const useDriving = () => useContext(DrivingContext);
+
 /** A car that nothing is known of yet. */
-const UNKNOWN: Driven = { samples: samplesOf([]), windows: [] };
+const UNKNOWN: Driven = { samples: samplesOf([]), windows: [], driving: [] };
 
 /** Loads the car of a driver in a stored session, for the charts of it. */
 export function StoredCar({
@@ -93,7 +116,7 @@ export function StoredCar({
     return () => controller.abort();
   }, [data, isWanted]);
 
-  const { samples, windows } = car === null || car === 'failed' ? UNKNOWN : car;
+  const { samples, windows, driving } = car === null || car === 'failed' ? UNKNOWN : car;
   const view = useMemo((): CarView => {
     const now = lap === null ? samples : upTo(samples, lap);
     return {
@@ -109,15 +132,17 @@ export function StoredCar({
 
   return (
     <StoredLapsContext value={data.laps}>
-      <CarViewProvider value={view}>
-        {children(
-          car === 'failed'
-            ? { reason: 'The car could not be loaded.', retry: () => setAnswer(null) }
-            : car === null && needed
-              ? { reason: 'Loading…' }
-              : null,
-        )}
-      </CarViewProvider>
+      <DrivingContext value={driving}>
+        <CarViewProvider value={view}>
+          {children(
+            car === 'failed'
+              ? { reason: 'The car could not be loaded.', retry: () => setAnswer(null) }
+              : car === null && needed
+                ? { reason: 'Loading…' }
+                : null,
+          )}
+        </CarViewProvider>
+      </DrivingContext>
     </StoredLapsContext>
   );
 }

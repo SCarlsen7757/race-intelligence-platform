@@ -92,6 +92,7 @@ function answer(path: string, query: URLSearchParams): unknown {
     case 'map-lap':
       return {};
     case 'operating-windows':
+    case 'pedals-and-gears':
       return [];
     case 'telemetry/trend':
       return {

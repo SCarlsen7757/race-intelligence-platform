@@ -7,6 +7,7 @@ import {
 } from '@race-intelligence/shared/format/format.ts';
 import type { StoredLap } from '@race-intelligence/shared/history/contracts.ts';
 import type { Chart } from '@race-intelligence/shared/layout/catalogue.ts';
+import { leastTable } from '@race-intelligence/shared/layout/parts.ts';
 import { ordinaryLaps } from '@race-intelligence/shared/race/ordinaryLaps.ts';
 import { TrendCanvas } from '@race-intelligence/shared/race/TrendCanvas.tsx';
 import type { SimStored } from '@race-intelligence/shared/stored/simStored.ts';
@@ -29,6 +30,7 @@ import {
   BRAKE_TEMPERATURE_TERMS,
   chosenLap,
   LAP_TIME_TERMS,
+  PEDALS_AND_GEARS_TERMS,
   STINT_TERMS,
   TYRE_GRIP_TERMS,
   TYRE_TEMPERATURE_TERMS,
@@ -36,6 +38,7 @@ import {
   WHEEL_TERMS,
 } from './chartTerms';
 import { CAR_TAB } from './charts';
+import { PEDALS_AND_GEARS, PedalsAndGears } from './PedalsAndGears';
 import { StoredCar, useStoredLaps } from './StoredCar';
 import { fuelByLap, stintsOf } from './storedSamples';
 import { rangeOf, viewOf, type Scale } from './trends';
@@ -244,6 +247,18 @@ const CHARTS: readonly Chart<StoredSessionData>[] = [
     Component: CarStints,
   },
   {
+    ...CAR,
+    id: 'pedals-gears',
+    name: 'Pedals and gears',
+    least: { width: 380, height: 120 },
+    about: 'How much of every lap the driver used the pedals, and the car was in each gear.',
+    terms: PEDALS_AND_GEARS_TERMS,
+    see: ['stored-fuel-used', 'histograms'],
+    parts: PEDALS_AND_GEARS,
+    leastWith: leastTable(PEDALS_AND_GEARS, 120),
+    Component: PedalsAndGears,
+  },
+  {
     ...OF_WHEELS,
     id: 'tyre-temperature',
     name: 'Tyre temperature',
@@ -384,7 +399,13 @@ export const STORED_CAR: SimStored = {
       pane: {
         split: 'row',
         parts: [
-          column(0.25, ['car-lap-time', 0.2], ['tyre-temperature', 0.4], ['tyre-pressure', 0.4]),
+          column(
+            0.25,
+            ['car-lap-time', 0.16],
+            ['tyre-temperature', 0.28],
+            ['tyre-pressure', 0.28],
+            ['pedals-gears', 0.28],
+          ),
           column(0.27, ['car-stints', 0.2], ['tyre-wear', 0.4], ['tyre-grip', 0.4]),
           column(0.25, ['fuel-used', 0.2], ['brake-temperature', 0.4], ['hardest-braking', 0.4]),
           column(0.23, ['fuel', 0.2], ['engine', 0.35], ['settings', 0.25], ['condition', 0.2]),

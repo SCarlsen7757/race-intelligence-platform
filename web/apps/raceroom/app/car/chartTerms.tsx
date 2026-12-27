@@ -96,6 +96,20 @@ export const LAP_TIME_TERMS: readonly GuideTerm[] = [
   chosenLap('The number is its time.'),
 ];
 
+export const PEDALS_AND_GEARS_TERMS: readonly GuideTerm[] = [
+  {
+    name: 'Numbers',
+    about:
+      'Percent of the time of the lap. The gears add up to the whole lap. The pedals do not, because the throttle can also be half open.',
+  },
+  {
+    name: 'No pedals',
+    about:
+      'The car rolls. A driver who saves fuel lets it roll before the corners, and it goes up.',
+  },
+  { name: 'Lap', about: 'Click on one to choose it.' },
+];
+
 export const STINT_TERMS: readonly GuideTerm[] = [
   {
     name: 'Lap time',

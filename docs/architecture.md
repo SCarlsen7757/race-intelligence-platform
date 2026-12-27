@@ -434,6 +434,10 @@ temperatures that each tyre and brake works best in, for every compound that was
 a valid one of the recording itself, or of another one on the same layout. The answer has no `lap` when
 nobody has been recorded there with positions. The lap itself is then read like any other.
 
+`GET /api/v1/recordings/{id}/pedals-and-gears?pressed=5&full=95` is RaceRoom's own too. It counts the samples of every
+lap: at full throttle, braking, with no pedals, with both, and in each gear. The limits are in percent, and the page
+gives them, because its charts have the same ones.
+
 ---
 
 ## Raw Telemetry Philosophy
