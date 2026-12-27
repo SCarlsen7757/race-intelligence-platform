@@ -2,12 +2,13 @@ using System.Data;
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.Extensions.Logging;
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Persistence.RaceRoom.Entities;
 
 namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 
-public sealed class TimingRepository(RaceRoomDbContext db) : ITimingWriter, ITimingReader
+public sealed class TimingRepository(RaceRoomDbContext db, ILogger<TimingRepository>? logger = null) : ITimingWriter, ITimingReader
 {
     /// <summary>The property that ties the cars and their pit visits to their session. The types themselves do not have it.</summary>
     public const string SessionId = nameof(SessionId);
@@ -26,15 +27,15 @@ public sealed class TimingRepository(RaceRoomDbContext db) : ITimingWriter, ITim
 
     /// <inheritdoc />
     /// <remarks>
-    /// Everything is stored, or nothing is. If only the search after it fails, the same batch comes again, stores nothing and
-    /// searches again.
+    /// Everything is stored, or nothing is. The search after it can't make the upload fail, because a collector that is
+    /// refused a few times stops sending the timing.
     /// </remarks>
     public async Task<int> WriteAsync(Guid recordingId, TimingBatch batch, CancellationToken ct = default)
     {
         var stored = await StoreAsync(recordingId, batch, ct).ConfigureAwait(false);
         if (batch.Laps.Count > 0)
         {
-            await JoinOthersAsync(recordingId, ct).ConfigureAwait(false);
+            await TryJoinOthersAsync(recordingId, ct).ConfigureAwait(false);
         }
 
         return stored;
@@ -334,13 +335,30 @@ public sealed class TimingRepository(RaceRoomDbContext db) : ITimingWriter, ITim
         await transaction.CommitAsync(ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// The same, but it only logs when that goes wrong. What is stored is fine without it, and the next lap, the end of
+    /// the recording and <see cref="JoinAllAsync"/> try again.
+    /// </summary>
+    internal async Task TryJoinOthersAsync(Guid recordingId, CancellationToken ct)
+    {
+        try
+        {
+            await JoinOthersAsync(recordingId, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            db.ChangeTracker.Clear();
+            logger?.LogError(ex, "Could not look for others in the race of recording {RecordingId}. It is tried again.", recordingId);
+        }
+    }
+
     /// <summary>The same for every recording that started after this.</summary>
     public async Task JoinAllAsync(DateTimeOffset since, CancellationToken ct = default)
     {
         foreach (var recording in await db.Recordings.Where(recording => recording.StartedAt >= since)
             .OrderBy(recording => recording.Id).Select(recording => recording.Id).ToListAsync(ct).ConfigureAwait(false))
         {
-            await JoinOthersAsync(recording, ct).ConfigureAwait(false);
+            await TryJoinOthersAsync(recording, ct).ConfigureAwait(false);
         }
     }
 

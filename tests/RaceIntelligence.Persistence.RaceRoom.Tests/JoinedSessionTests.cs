@@ -481,8 +481,17 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
         var others = Drivers.ToDictionary(name => name, SampleFactory.Unique);
         var bo = await StartAsync(db, track, new View("Bo", default) { Ids = others });
 
+        // Two recordings of one session, so that a lock on the recording would not do.
+        var carl = await StartAsync(db, track, new View("Carl", default, Phase: 0.2));
+        foreach (var view in (View[])[anna, carl])
+        {
+            await SendAsync(view, view.Batches());
+        }
+
+        (await CountSessionsAsync(db, [anna, carl])).ShouldBe(1);
+
         await using var storing = await db.Database.BeginTransactionAsync(ct);
-        (await SessionLock.TakeForRecordingAsync(db, anna.Id, ct)).ShouldNotBeNull();
+        (await SessionLock.TakeForRecordingAsync(db, carl.Id, ct)).ShouldNotBeNull();
 
         await SendAsync(bo, bo.Batches()).WaitAsync(TimeSpan.FromSeconds(20), ct);
         await DriveAsync(bo, 1).WaitAsync(TimeSpan.FromSeconds(20), ct);
@@ -523,6 +532,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     [InlineData("the batch is sent again")]
     [InlineData("the recording ends")]
     [InlineData("the service starts again")]
+    [InlineData("only the search failed")]
     [InlineData("everybody looks at the same moment")]
     public async Task What_was_stored_and_not_joined_is_joined_later(string how)
     {
@@ -541,6 +551,16 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
                 break;
             case "the service starts again":
                 await new TimingRepository(db).JoinAllAsync(since: Noon.AddHours(-1), ct);
+                break;
+            case "only the search failed":
+                var again = views[1].Batches().Last(batch => batch.Laps.Count > 0);
+                await using (var failing = Failing(new FailsToSearch()))
+                {
+                    (await new TimingRepository(failing).WriteAsync(views[1].Id, again, ct)).ShouldBe(0, "it is stored, so the collector must go on");
+                    (await CountSessionsAsync(db, views)).ShouldBe(2);
+                    await new TimingRepository(failing).JoinAllAsync(since: Noon.AddHours(-1), ct);
+                }
+
                 break;
             default:
                 await Task.WhenAll(Enumerable.Range(0, 6).Select(async index =>
@@ -570,8 +590,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
         await SendAsync(views[0], views[0].Batches());
         foreach (var batch in views[1].Batches())
         {
-            await using var failing = new RaceRoomDbContext(new DbContextOptionsBuilder<RaceRoomDbContext>()
-                .UseNpgsql(fixture.ConnectionString).AddInterceptors(new StopsAfterStoring()).Options);
+            await using var failing = Failing(new StopsAfterStoring());
             var storing = new TimingRepository(failing).WriteAsync(views[1].Id, batch, TestContext.Current.CancellationToken);
             await Should.ThrowAsync<TimeoutException>(() => storing);
         }
@@ -584,6 +603,19 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
         var ids = views.Select(view => view.Id).ToList();
         return db.Recordings.Where(recording => ids.Contains(recording.Id)).Select(recording => recording.SessionId).Distinct()
             .CountAsync(TestContext.Current.CancellationToken);
+    }
+
+    private RaceRoomDbContext Failing(IInterceptor interceptor) =>
+        new(new DbContextOptionsBuilder<RaceRoomDbContext>().UseNpgsql(fixture.ConnectionString).AddInterceptors(interceptor).Options);
+
+    /// <summary>The first transaction stores. The first two searches after it fail, and the ones after that work.</summary>
+    private sealed class FailsToSearch : DbTransactionInterceptor
+    {
+        private int _started;
+
+        public override ValueTask<InterceptionResult<DbTransaction>> TransactionStartingAsync(
+            DbConnection connection, TransactionStartingEventData eventData, InterceptionResult<DbTransaction> result, CancellationToken cancellationToken = default) =>
+            Interlocked.Increment(ref _started) is 2 or 3 ? throw new TimeoutException("no search") : new(result);
     }
 
     private sealed class StopsAfterStoring : DbTransactionInterceptor

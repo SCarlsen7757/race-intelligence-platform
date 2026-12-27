@@ -165,12 +165,13 @@ in the order of their ids, and the tables in one fixed order, or two uploads can
 - **Not for:** rows that must agree with each other. Take the session lock.
 
 ### Lock first, then read
-Code that writes laps or timing first takes the lock of the session, and reads everything the lock protects after that.
-Two sessions can turn out to be one while both are written, so there is a second lock, for the track and session type.
-Whoever writes shares it, and whoever joins two sessions has it alone. Look for something to join without a lock, after
-the upload is committed, and look again with it.
+There are two locks, always taken in this order. The one for the track and session type is shared by everybody who
+writes laps or timing, and only whoever makes one session of two has it alone. Then the writer reads which session it is,
+and takes the lock of that session alone. Everything that the locks protect is read after that.
+
+Look for a session to join without a lock, after the upload is committed, and look again with it.
 - **Example:** `src/RaceIntelligence.Persistence.RaceRoom/Repositories/SessionLock.cs`
-- **Not for:** `RecordingWriter`, as a new recording can't be joined yet, and reading
+- **Not for:** creating a recording, as a new one can't be joined yet, and reading
 - **More:** [ADR 0005](decisions/0005-sessions-and-recordings.md)
 
 ### One snapshot for an answer of several queries

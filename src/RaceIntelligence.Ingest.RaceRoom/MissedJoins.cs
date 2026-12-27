@@ -1,25 +1,29 @@
-using RaceIntelligence.Persistence.RaceRoom;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
 
 namespace RaceIntelligence.Ingest.RaceRoom;
 
 /// <summary>
-/// Joins the recordings of one race that are still apart, because the service stopped between storing the last lap and
-/// looking for the others. It looks at the last day, once, after the service has started.
+/// Joins the recordings of one race that are still apart, because something went wrong between storing the last lap and
+/// looking for the others. It looks at the last day, when the service starts and then every hour.
 /// </summary>
-internal sealed class MissedJoins(IServiceScopeFactory scopes, TimeProvider time, ILogger<MissedJoins> logger) : BackgroundService
+internal sealed class MissedJoins(IServiceScopeFactory scopes, TimeProvider timeProvider, ILogger<MissedJoins> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        try
+        using var hourly = new PeriodicTimer(TimeSpan.FromHours(1), timeProvider);
+        do
         {
-            await using var scope = scopes.CreateAsyncScope();
-            await new TimingRepository(scope.ServiceProvider.GetRequiredService<RaceRoomDbContext>())
-                .JoinAllAsync(since: time.GetUtcNow().AddDays(-1), stoppingToken);
+            try
+            {
+                await using var scope = scopes.CreateAsyncScope();
+                await ActivatorUtilities.CreateInstance<TimingRepository>(scope.ServiceProvider)
+                    .JoinAllAsync(since: timeProvider.GetUtcNow().AddDays(-1), stoppingToken);
+            }
+            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+            {
+                logger.LogError(ex, "Could not look for recordings of the same race. The next try is in an hour.");
+            }
         }
-        catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
-        {
-            logger.LogError(ex, "Could not look for recordings of the same race. They are found again when the service starts next time.");
-        }
+        while (await hourly.WaitForNextTickAsync(stoppingToken));
     }
 }
