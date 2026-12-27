@@ -19,7 +19,7 @@ x-healthy: &healthy
     - -c
     - >-
       exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.0\r\n\r\n' >&3
-      && read -r status <&3 && [[ $$status == *' 200 '* ]]
+      && read -r status <&3 && echo "$$status" && [[ $$status == *' 200 '* ]]
   interval: 5s
   timeout: 5s
   retries: 3
@@ -38,7 +38,7 @@ services:
     # It waits for nobody, so that one service that doesn't start leaves the others open.
     healthcheck:
       <<: *healthy
-      test: ['CMD', 'wget', '--quiet', '--spider', 'http://127.0.0.1:8080/']
+      test: ['CMD', 'wget', '--spider', 'http://127.0.0.1:8080/']
 
   postgres:
     image: postgres:19
