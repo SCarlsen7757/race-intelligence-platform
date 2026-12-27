@@ -28,6 +28,7 @@ var connectionString = builder.Configuration.GetConnectionString("raceintel")
 builder.Services.AddIngestApiOptions(builder.Configuration, RaceRoomGame.Identity.Key);
 
 builder.Services.AddDbContext<RaceRoomDbContext>(options => options.UseNpgsql(connectionString));
+builder.Services.AddHealthChecks().AddDbContextCheck<RaceRoomDbContext>();
 
 // NpgsqlDataSource is the bulk telemetry writer's own connection source, kept separate from the
 // DbContext because it never touches EF's change tracker (see NpgsqlTelemetryWriter remarks).

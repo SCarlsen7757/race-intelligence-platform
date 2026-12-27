@@ -61,9 +61,9 @@ public sealed class AccessTests(IdentityPostgresFixture fixture)
     [Fact]
     public async Task Only_the_service_key_opens_the_service_endpoints()
     {
-        // The names of the simulators are for everybody.
+        // The names of the simulators are for everybody, and the health of the service says nothing but one word.
         var endpoints = Endpoints()
-            .Where(endpoint => endpoint.Path != "/sims" && !endpoint.Path.StartsWith("/admin/", StringComparison.Ordinal))
+            .Where(endpoint => endpoint.Path is not ("/sims" or "/health" or "/alive") && !endpoint.Path.StartsWith("/admin/", StringComparison.Ordinal))
             .ToList();
         endpoints.ShouldNotBeEmpty();
 

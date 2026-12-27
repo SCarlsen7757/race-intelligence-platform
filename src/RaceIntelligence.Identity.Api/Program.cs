@@ -19,6 +19,7 @@ var connectionString = builder.Configuration.GetConnectionString("identity")
     ?? throw new InvalidOperationException("Connection string 'identity' is not configured.");
 
 builder.Services.AddDbContext<IdentityDbContext>(options => options.UseNpgsql(connectionString));
+builder.Services.AddHealthChecks().AddDbContextCheck<IdentityDbContext>();
 builder.Services.AddScoped<PersonRepository>();
 builder.Services.AddScoped<CollectorKeyRepository>();
 

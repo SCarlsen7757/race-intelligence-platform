@@ -1,13 +1,17 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
 using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Serilog;
 using Shouldly;
+using ILogger = Microsoft.Extensions.Logging.ILogger;
 
 namespace RaceIntelligence.Identity.Tests;
 
@@ -53,6 +57,27 @@ public sealed class ServiceDefaultsTests
             .ShouldHaveSingleItem().Text.ShouldBe("Stored lap 4");
     }
 
+    [Fact]
+    public async Task A_service_that_can_not_work_says_so_and_is_still_alive()
+    {
+        await using var service = await StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(service.App.Urls.Single()) };
+        var ct = TestContext.Current.CancellationToken;
+
+        (await client.GetAsync("/health", ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        service.Database.IsAway = true;
+        var asked = Stopwatch.StartNew();
+        (await client.GetAsync("/health", ct)).StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+
+        asked.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(4.5), "a container waits five seconds for the answer");
+        (await client.GetAsync("/alive", ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await client.GetAsync("/nothing", ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        service.Lines.Where(line => line.Text.Contains(" responded "))
+            .ShouldHaveSingleItem().Text.ShouldContain("/nothing");
+        service.Lines.ShouldContain(line => line.Level == LogLevel.Error && line.Text.Contains("database"));
+    }
+
     private static async Task<Service> StartAsync(params (string Name, string Value)[] settings)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
@@ -66,23 +91,40 @@ public sealed class ServiceDefaultsTests
         builder.AddServiceDefaults();
         builder.Logging.AddProvider(lines);
         builder.Services.AddProblemAnswers();
+        var database = new Database();
+        builder.Services.AddHealthChecks().AddCheck("database", database);
         var app = builder.Build();
+        // Otherwise it uses the one of the process, which belongs to whichever test started last.
+        app.UseSerilogRequestLogging(options => options.Logger = app.Services.GetRequiredService<Serilog.ILogger>());
         app.UseProblemAnswers();
+        app.MapDefaultEndpoints();
         app.MapGet("/fails", string () => throw new InvalidOperationException("the secret reason"));
         app.MapPost("/laps", (Lap lap) => lap.Number);
         await app.StartAsync(TestContext.Current.CancellationToken);
-        return new Service(app, lines);
+        return new Service(app, lines, database);
     }
 
     private sealed record Lap(int Number);
 
     private sealed record Line(string Category, LogLevel Level, string Text);
 
-    private sealed record Service(WebApplication App, Lines Log) : IAsyncDisposable
+    private sealed record Service(WebApplication App, Lines Log, Database Database) : IAsyncDisposable
     {
         public IReadOnlyList<Line> Lines => [.. Log.All];
 
         public ValueTask DisposeAsync() => App.DisposeAsync();
+    }
+
+    /// <summary>One that never answers while it is away.</summary>
+    private sealed class Database : IHealthCheck
+    {
+        public bool IsAway { get; set; }
+
+        public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(IsAway ? Timeout.InfiniteTimeSpan : TimeSpan.Zero, cancellationToken);
+            return HealthCheckResult.Healthy();
+        }
     }
 
     private sealed class Lines : ILoggerProvider

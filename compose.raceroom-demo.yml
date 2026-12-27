@@ -28,7 +28,7 @@ x-live-driver: &live-driver
     raceroom-demo-key:
       condition: service_completed_successfully
     hub:
-      condition: service_started
+      condition: service_healthy
 
 services:
   # Lets the simulated drivers in, without anybody opening the admin portal.
@@ -52,7 +52,7 @@ services:
   # nothing.
   raceroom-demo-history:
     build: *simulator
-    # The ingest API may not listen yet. What is stored already is not stored again.
+    # What is stored already is not stored again.
     restart: on-failure
     entrypoint: [sh, -c]
     command:
@@ -72,7 +72,7 @@ services:
       raceroom-demo-key:
         condition: service_completed_successfully
       raceroom-ingest:
-        condition: service_started
+        condition: service_healthy
 
   raceroom-demo-driver-1:
     <<: *live-driver

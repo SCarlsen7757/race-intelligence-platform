@@ -1,6 +1,11 @@
 # Everything of RaceRoom is below /raceroom.
-handle_path /raceroom/ingest/* {
+# Only the API of the service. What else it answers, such as its health, is for the inside.
+handle /raceroom/ingest/api/* {
+	uri strip_prefix /raceroom/ingest
 	import proxy raceroom-ingest:8080
+}
+handle /raceroom/ingest/* {
+	respond 404
 }
 
 handle /raceroom/api/* {

@@ -138,12 +138,14 @@ through the tunnel and back, which is both lower latency and one less dependency
 is an optimisation available to one install, not a property of the topology: a collector on another
 network necessarily takes the tunnel for both.
 
-**No application healthchecks in compose.**
+**Every service of ours that keeps running has a health check in Compose.** *(Changed on 27 December 2026. Before, only
+PostgreSQL had one.)*
 
-`/health` and `/alive` are mapped only in Development, with a comment warning against exposing them
-elsewhere. Ordering is instead expressed with PostgreSQL's `pg_isready` and the migration step's
-completion, which is what actually needed sequencing. Adding container healthchecks would have meant
-changing that code to serve compose's convenience.
+`/alive` says that the program runs, and `/health` that it can do its work, which for most is that their database
+answers. Both answer in every environment, with one word and no reason, and the gateway has no route to them. A service
+starts when what it depends on is healthy, so the hub and the uploads don't start with an identity service that doesn't
+work. The gateway waits for nobody, or one broken game would close the whole address. Compose restarts nothing because it is unhealthy.
+Something that does, such as Kubernetes, should use `/alive` for that, because a restart does not bring a database back.
 
 ## Consequences
 
