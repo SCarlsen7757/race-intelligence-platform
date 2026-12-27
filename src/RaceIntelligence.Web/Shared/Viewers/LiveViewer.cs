@@ -58,12 +58,6 @@ public sealed class LiveViewer
     /// </summary>
     public bool WasSentOn => _wasSentOn;
 
-    /// <summary>The drivers whose full-rate channels it follows.</summary>
-    public IReadOnlyCollection<string> FocusedDrivers => [.. _focusDriverKeys.Keys];
-
-    /// <summary>The drivers whose completed laps it has asked for.</summary>
-    public IReadOnlyCollection<string> LapHistoryDrivers => [.. _lapHistoryDriverKeys.Keys];
-
     /// <summary>Whether this viewer is following a driver's full-rate channels.</summary>
     public bool IsFocused(string driverKey)
     {

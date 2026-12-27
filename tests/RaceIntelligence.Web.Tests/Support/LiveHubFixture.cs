@@ -74,7 +74,7 @@ public sealed class LiveHubFixture
             .WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
     public ViewerSession CreateViewerSession() =>
-        new(Copies, Viewers, NullLogger<ViewerSession>.Instance);
+        new(Copies, NullLogger<ViewerSession>.Instance);
 
     /// <summary>Registers a viewer directly, for tests about fan-out rather than about the socket.</summary>
     public LiveViewer AddViewer(string? roomId = null, string? focusDriverKey = null)

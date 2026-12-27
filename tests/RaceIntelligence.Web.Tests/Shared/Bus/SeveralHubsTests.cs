@@ -219,6 +219,36 @@ public sealed class SeveralHubsTests
         page.Laps.ShouldContainKey("bo");
     }
 
+    /// <summary>Otherwise a race that is paused would look as if it went on, and a driver who comes back would be lost.</summary>
+    [Fact]
+    public void Asking_for_a_driver_changes_nothing_else()
+    {
+        var anna = new Collector(_b, _time, "anna", "bo").Announce();
+        new Collector(_b, _time, "eva", "bo").Announce().See();
+        _bus.Deliver();
+        var page = new Page(_a);
+        page.Open(_rooms.BuildRooms(_time.GetUtcNow()).All.Single(room => room.Publishers[0].SimDriverId == "anna").RoomId);
+        page.Follow("anna");
+        anna.Disconnect();
+        _bus.Deliver();
+        page.Read();
+        var state = page.State;
+
+        // What nobody has heard of, again and again, and the hub has asked already.
+        page.Ask("nobody");
+        _a.Reports.Report();
+        page.Ask("nobody");
+        page.Ask("nobody-else");
+        _bus.Deliver();
+        Should.Throw<ShouldAssertException>(page.Read).Message.ShouldContain(LiveErrorCodes.UnknownDriver);
+
+        anna.ConnectTo(_a).Announce().SendCar(LiveRate.Slow);
+        _bus.Deliver();
+        page.Read();
+        page.State.ShouldBeSameAs(state);
+        page.Slow.ShouldContainKey("anna");
+    }
+
     /// <summary>Its clock may be behind that of the other hub.</summary>
     [Fact]
     public void A_connection_has_a_higher_number_than_any_that_the_hub_has_heard_of()
@@ -625,7 +655,7 @@ public sealed class SeveralHubsTests
             }
         }
 
-        private void Ask(string driver)
+        public void Ask(string driver)
         {
             _hub.Copies.Focus(_viewer, driver);
             _hub.Copies.SubscribeLapHistory(_viewer, driver);

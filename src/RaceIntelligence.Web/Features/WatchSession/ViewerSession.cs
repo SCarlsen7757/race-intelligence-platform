@@ -27,10 +27,7 @@ namespace RaceIntelligence.Web.Features.WatchSession;
 /// viewer's fixed-size conflating queue.
 /// </para>
 /// </remarks>
-public sealed class ViewerSession(
-    LiveRoomCopies copies,
-    LiveViewerRegistry viewers,
-    ILogger<ViewerSession> logger)
+public sealed class ViewerSession(LiveRoomCopies copies, ILogger<ViewerSession> logger)
 {
     /// <summary>Runs the connection until the browser disconnects or the host shuts down.</summary>
     public async Task RunAsync(ILiveSocket socket, CancellationToken cancellationToken)
@@ -67,7 +64,7 @@ public sealed class ViewerSession(
         }
         finally
         {
-            viewers.Remove(viewer);
+            copies.Remove(viewer);
 
             var (tower, fast) = viewer.Queue.DroppedFrames;
             if (tower > 0 || fast > 0)

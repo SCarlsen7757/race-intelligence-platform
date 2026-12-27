@@ -42,10 +42,10 @@ public sealed class LiveRoomCopies
     private bool _missesSomething = true;
 
     /// <summary>
-    /// Viewers that asked for something this hub doesn't know, and the question whose answer decides whether it exists. An
-    /// answer to an earlier one may be older than what they asked for.
+    /// What viewers asked for and this hub doesn't know, each with the number of the question whose answer decides whether it
+    /// exists. The answer to an earlier one may be older than what they asked for.
     /// </summary>
-    private readonly Dictionary<LiveViewer, long> _waiting = [];
+    private readonly Dictionary<Request, long> _waiting = [];
     private long _lastQuestion;
     private TaskCompletionSource _hasQuestion = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -119,6 +119,24 @@ public sealed class LiveRoomCopies
         }
     }
 
+    /// <summary>Forgets a viewer that has disconnected.</summary>
+    public void Remove(LiveViewer viewer)
+    {
+        ArgumentNullException.ThrowIfNull(viewer);
+
+        lock (_gate)
+        {
+            _viewers.Remove(viewer);
+            foreach (var request in _waiting.Keys)
+            {
+                if (request.Viewer == viewer)
+                {
+                    _waiting.Remove(request);
+                }
+            }
+        }
+    }
+
     /// <summary>Lets a viewer watch a room, and answers with all that is known of it.</summary>
     public void Watch(LiveViewer viewer, string roomId)
     {
@@ -130,7 +148,7 @@ public sealed class LiveRoomCopies
             if (_rooms.TryGetValue(roomId, out var room))
             {
                 viewer.WatchRoom(roomId);
-                Show(viewer, room);
+                ShowRoom(viewer, room);
             }
             else if (_movedTo.TryGetValue(roomId, out var movedTo))
             {
@@ -139,7 +157,7 @@ public sealed class LiveRoomCopies
             else
             {
                 viewer.WatchRoom(roomId);
-                AskKeeperFor(viewer);
+                AskKeeperFor(new Request(viewer, roomId));
             }
         }
     }
@@ -162,7 +180,7 @@ public sealed class LiveRoomCopies
             viewer.Focus(driverKey);
             if (room is null || !room.Knows(driverKey))
             {
-                AskKeeperFor(viewer);
+                AskKeeperFor(new Request(viewer, viewer.RoomId!, driverKey));
                 return;
             }
 
@@ -189,7 +207,7 @@ public sealed class LiveRoomCopies
             viewer.SubscribeLapHistory(driverKey);
             if (room is null || !room.Knows(driverKey))
             {
-                AskKeeperFor(viewer);
+                AskKeeperFor(new Request(viewer, viewer.RoomId!, driverKey));
                 return;
             }
 
@@ -197,7 +215,7 @@ public sealed class LiveRoomCopies
         }
     }
 
-    private static void Show(LiveViewer viewer, RoomCopy room)
+    private static void ShowRoom(LiveViewer viewer, RoomCopy room)
     {
         // Before the tower, and always. A change is only sent when something changes, so whoever comes ten minutes
         // after the pit window opened would never hear of it.
@@ -337,9 +355,9 @@ public sealed class LiveRoomCopies
     }
 
     /// <summary>Lets the keeper decide whether there is what a viewer asks for. The viewer is answered then.</summary>
-    private void AskKeeperFor(LiveViewer viewer)
+    private void AskKeeperFor(Request request)
     {
-        _waiting[viewer] = _lastQuestion + 1;
+        _waiting.TryAdd(request, _lastQuestion + 1);
         _hasQuestion.TrySetResult();
     }
 
@@ -411,21 +429,22 @@ public sealed class LiveRoomCopies
 
         if (rooms.Answers is { } answer && answer.HubId == _hubId)
         {
-            foreach (var (viewer, question) in _waiting)
+            foreach (var (request, question) in _waiting)
             {
                 if (question <= answer.Question)
                 {
-                    _waiting.Remove(viewer);
-                    Answer(viewer);
+                    _waiting.Remove(request);
+                    Answer(request);
                 }
             }
         }
     }
 
-    /// <summary>Shows a viewer all that it has asked for, now that the keeper has said what there is, and refuses the rest.</summary>
-    private void Answer(LiveViewer viewer)
+    /// <summary>Shows a viewer what it has asked for, now that the keeper has said whether it exists, or refuses it.</summary>
+    private void Answer(Request request)
     {
-        if (viewer.RoomId is not { } roomId)
+        var (viewer, roomId, driverKey) = request;
+        if (viewer.RoomId != roomId)
         {
             return;
         }
@@ -440,21 +459,19 @@ public sealed class LiveRoomCopies
             {
                 viewer.EndRoom(roomId);
             }
-
-            return;
         }
-
-        Show(viewer, room);
-        foreach (var driverKey in viewer.FocusedDrivers.Union(viewer.LapHistoryDrivers))
+        else if (driverKey is null)
         {
-            if (!room.Knows(driverKey))
-            {
-                viewer.Unfocus(driverKey);
-                viewer.UnsubscribeLapHistory(driverKey);
-                viewer.Queue.OfferError(new LiveErrorMessage(LiveErrorCodes.UnknownDriver, "That driver is not in this session."));
-                continue;
-            }
-
+            ShowRoom(viewer, room);
+        }
+        else if (!room.Knows(driverKey))
+        {
+            viewer.Unfocus(driverKey);
+            viewer.UnsubscribeLapHistory(driverKey);
+            viewer.Queue.OfferError(new LiveErrorMessage(LiveErrorCodes.UnknownDriver, "That driver is not in this session."));
+        }
+        else
+        {
             if (viewer.IsFocused(driverKey))
             {
                 ShowTelemetry(viewer, room, driverKey);
@@ -496,6 +513,9 @@ public sealed class LiveRoomCopies
 
         bool Find(string roomId, [NotNullWhen(true)] out RoomCopy? room) => _rooms.TryGetValue(roomId, out room);
     }
+
+    /// <summary>A room, or a driver in it, that a viewer asked for.</summary>
+    private readonly record struct Request(LiveViewer Viewer, string RoomId, string? DriverKey = null);
 
     private sealed class RoomCopy
     {
