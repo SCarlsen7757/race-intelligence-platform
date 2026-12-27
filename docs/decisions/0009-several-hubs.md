@@ -43,4 +43,5 @@ of what the keeper knows, and answers its viewers from that.
 - All hubs have to be of the same build. A keeper that can't read what another build has saved starts without it.
 - When only one of the hubs can't reach Redis, its collectors stay connected to it and what they send is lost. On one server that
   hardly happens. On several, whatever starts the hubs should stop one that says it is unhealthy.
+- Hubs on several servers need clocks that agree. A new keeper compares its own time with the times that the one before saved.
 - Settings that count something count it for each hub, such as how many connections one address may open.
