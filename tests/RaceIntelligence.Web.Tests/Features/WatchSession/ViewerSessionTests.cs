@@ -25,8 +25,22 @@ public sealed class ViewerSessionTests
         Func<IReadOnlyList<LiveViewMessage>, bool> isEnough)
     {
         var running = hub.CreateViewerSession().RunAsync(socket, TestContext.Current.CancellationToken);
+        using var enough = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var asking = AskKeeperAsync(hub, enough.Token);
         var messages = await socket.CollectUntilAllAsync(isEnough);
+        await enough.CancelAsync();
+        await asking.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         return await EndAsync(socket, running, messages);
+    }
+
+    /// <summary>Asks the keeper whenever a viewer wants something that the hub doesn't know, as the hub does by itself.</summary>
+    private static async Task AskKeeperAsync(LiveHubFixture hub, CancellationToken enough)
+    {
+        while (true)
+        {
+            await hub.Copies.HasQuestion.WaitAsync(enough);
+            hub.Reports.Report();
+        }
     }
 
     /// <summary>
@@ -136,7 +150,7 @@ public sealed class ViewerSessionTests
         socket.PushCommand(new WatchRoomCommand("no-such-room"));
 
         var running = hub.CreateViewerSession().RunAsync(socket, TestContext.Current.CancellationToken);
-        await hub.Copies.NeedsSomething.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await hub.Copies.HasQuestion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         socket.DrainViewMessages().ShouldNotContain(message => message is LiveErrorMessage);
         hub.Reports.Report();
 
@@ -387,7 +401,8 @@ public sealed class ViewerSessionTests
             hub, socket, sent => sent.OfType<LiveErrorMessage>().Any() && sent.OfType<LapHistoryMessage>().Any());
 
         messages.OfType<LiveErrorMessage>().ShouldHaveSingleItem().Code.ShouldBe(LiveErrorCodes.UnknownDriver);
-        messages.OfType<LapHistoryMessage>().ShouldHaveSingleItem().DriverKey.ShouldBe("2");
+        // The laps of the other driver may come a second time, with the keeper's answer.
+        messages.OfType<LapHistoryMessage>().ShouldAllBe(laps => laps.DriverKey == "2");
     }
 
     [Fact]

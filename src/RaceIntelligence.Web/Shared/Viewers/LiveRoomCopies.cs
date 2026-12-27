@@ -12,12 +12,15 @@ namespace RaceIntelligence.Web.Shared.Viewers;
 /// </summary>
 /// <remarks>
 /// It only repeats what the keeper says. When a message is missing, the copy stays as it is until it can be replaced by a
-/// whole one, and before the first one viewers wait. Nobody is told that a session is gone because this hub doesn't know.
+/// whole one, and before the first one viewers wait. Nobody is told that a session is gone because this hub doesn't know:
+/// a viewer may have been at another hub that heard of it first. So the keeper is asked, and what it doesn't know either
+/// is refused.
 /// </remarks>
 public sealed class LiveRoomCopies
 {
     private readonly LiveViewerRegistry _viewers;
     private readonly ConnectionNumbers _connections;
+    private readonly Guid _hubId;
     private readonly ILogger<LiveRoomCopies> _logger;
 
     /// <summary>
@@ -33,47 +36,55 @@ public sealed class LiveRoomCopies
     private long _keeper;
     private long _number;
 
-    /// <summary>What the keeper has to be asked for. Everything at first.</summary>
-    private HubMessage? _needs = new NeedsEverything();
-    private TaskCompletionSource _needsSomething = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    /// <summary>Whether something is missing, so that the keeper has to be asked for everything.</summary>
+    private bool _missesSomething = true;
+
+    /// <summary>
+    /// Viewers that asked for something this hub doesn't know, and the question whose answer decides whether it exists. An
+    /// answer to an earlier one may be older than what they asked for.
+    /// </summary>
+    private readonly Dictionary<LiveViewer, long> _waiting = [];
+    private long _lastQuestion;
+    private TaskCompletionSource _hasQuestion = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>Begins to listen to the keeper.</summary>
-    public LiveRoomCopies(LiveViewerRegistry viewers, ConnectionNumbers connections, ILiveBus bus, ILogger<LiveRoomCopies> logger)
+    public LiveRoomCopies(LiveViewerRegistry viewers, ConnectionNumbers connections, HubLink keeper, ILiveBus bus, ILogger<LiveRoomCopies> logger)
     {
+        ArgumentNullException.ThrowIfNull(keeper);
         ArgumentNullException.ThrowIfNull(bus);
 
         _viewers = viewers;
         _connections = connections;
+        _hubId = keeper.HubId;
         _logger = logger;
         bus.ListenAsHub(Receive);
     }
 
-    /// <summary>What the keeper has to be asked for, or null when nothing is missing.</summary>
-    public HubMessage? Needs
+    /// <summary>Ends when there is something to ask the keeper that it has not been asked yet.</summary>
+    public Task HasQuestion
     {
         get
         {
             lock (_gate)
             {
-                return _needs;
+                return _hasQuestion.Task;
             }
         }
     }
 
-    /// <summary>Ends when the keeper has to be asked for something.</summary>
-    public Task NeedsSomething
+    /// <summary>What to ask the keeper now, or null when there is nothing. It is asked again until it is answered.</summary>
+    public HubQuestion? NextQuestion()
     {
-        get
+        lock (_gate)
         {
-            lock (_gate)
+            if (_hasQuestion.Task.IsCompleted)
             {
-                return _needsSomething.Task;
+                _hasQuestion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             }
+
+            return _missesSomething || _waiting.Count > 0 ? new HubQuestion(++_lastQuestion, _missesSomething) : null;
         }
     }
-
-    /// <summary>Whether nothing has been missed, so that what is not here is nowhere.</summary>
-    private bool IsComplete => _needs is not NeedsEverything;
 
     /// <summary>The sessions that viewers can choose from, or null while this hub doesn't know them yet.</summary>
     public RoomListMessage? List
@@ -113,14 +124,7 @@ public sealed class LiveRoomCopies
             if (_rooms.TryGetValue(roomId, out var room))
             {
                 viewer.WatchRoom(roomId);
-
-                // Before the tower, and always. A change is only sent when something changes, so whoever comes ten minutes
-                // after the pit window opened would never hear of it.
-                viewer.OfferSessionState(room.SessionState);
-                if (room.Tower is { } tower)
-                {
-                    viewer.OfferTower(tower);
-                }
+                Show(viewer, room);
             }
             else if (_movedTo.TryGetValue(roomId, out var movedTo))
             {
@@ -128,10 +132,8 @@ public sealed class LiveRoomCopies
             }
             else
             {
-                // Another hub may have told this viewer of the room before this one hears of it. Only the keeper can say
-                // that there is none, and the viewer is answered when it has.
                 viewer.WatchRoom(roomId);
-                Ask(new NeedsRooms());
+                AskKeeperFor(viewer);
             }
         }
     }
@@ -149,24 +151,16 @@ public sealed class LiveRoomCopies
                 return;
             }
 
-            // Answered explicitly rather than by silence. A driver with no client running looks
-            // identical in the tower to one whose telemetry simply has not arrived yet, and a viewer
-            // that clicked a row deserves to be told which it is instead of watching an empty panel.
-            if (IsComplete && room?.Knows(driverKey) is false)
+            // Also without a collector. It may be on its way back, after the same hiccup as this viewer, and nobody
+            // asks again when it is.
+            viewer.Focus(driverKey);
+            if (room is null || !room.Knows(driverKey))
             {
-                viewer.Queue.OfferError(UnknownDriver());
+                AskKeeperFor(viewer);
                 return;
             }
 
-            // Also without a collector. It may be on its way back, after the same hiccup as this viewer, and nobody
-            // asks again when it is.
-            viewer.Focus(driverKey, room?.Slow.GetValueOrDefault(driverKey));
-            if (room?.WithTelemetry.Contains(driverKey) is false)
-            {
-                viewer.Queue.OfferError(new LiveErrorMessage(
-                    LiveErrorCodes.NoTelemetryForDriver,
-                    "That driver is not running a collector, so only timing is available for them.", driverKey));
-            }
+            ShowTelemetry(viewer, room, driverKey);
         }
     }
 
@@ -186,23 +180,53 @@ public sealed class LiveRoomCopies
                 return;
             }
 
-            if (IsComplete && room?.Knows(driverKey) is false)
+            viewer.SubscribeLapHistory(driverKey);
+            if (room is null || !room.Knows(driverKey))
             {
-                viewer.Queue.OfferError(UnknownDriver());
+                AskKeeperFor(viewer);
                 return;
             }
 
-            viewer.SubscribeLapHistory(driverKey);
-
-            // Sent straight away rather than waiting for the driver's next lap, which on a long circuit
-            // is minutes of an empty panel — and would be forever for a driver who has finished.
-            if (room is not null)
-            {
-                viewer.OfferLapHistory(room.Laps.GetValueOrDefault(driverKey)
-                    ?? new LapHistoryMessage(room.SessionState.RoomId, driverKey, [], Truncated: false));
-            }
+            ShowLaps(viewer, room, driverKey);
         }
     }
+
+    private static void Show(LiveViewer viewer, RoomCopy room)
+    {
+        // Before the tower, and always. A change is only sent when something changes, so whoever comes ten minutes
+        // after the pit window opened would never hear of it.
+        viewer.OfferSessionState(room.SessionState);
+        if (room.Tower is { } tower)
+        {
+            viewer.OfferTower(tower);
+        }
+    }
+
+    private static void ShowTelemetry(LiveViewer viewer, RoomCopy room, string driverKey)
+    {
+        if (room.Slow.TryGetValue(driverKey, out var latest))
+        {
+            viewer.OfferCar(latest);
+        }
+
+        // Answered explicitly rather than by silence. A driver with no client running looks
+        // identical in the tower to one whose telemetry simply has not arrived yet, and a viewer
+        // that clicked a row deserves to be told which it is instead of watching an empty panel.
+        if (!room.WithTelemetry.Contains(driverKey))
+        {
+            viewer.Queue.OfferError(new LiveErrorMessage(
+                LiveErrorCodes.NoTelemetryForDriver,
+                "That driver is not running a collector, so only timing is available for them.", driverKey));
+        }
+    }
+
+    /// <remarks>
+    /// Sent straight away rather than waiting for the driver's next lap, which on a long circuit
+    /// is minutes of an empty panel — and would be forever for a driver who has finished.
+    /// </remarks>
+    private static void ShowLaps(LiveViewer viewer, RoomCopy room, string driverKey) =>
+        viewer.OfferLapHistory(room.Laps.GetValueOrDefault(driverKey)
+            ?? new LapHistoryMessage(room.SessionState.RoomId, driverKey, [], Truncated: false));
 
     /// <summary>
     /// Whether a viewer watches a room. When it doesn't it is told so, but not while it is on its way to the room that the
@@ -242,7 +266,7 @@ public sealed class LiveRoomCopies
             {
                 // Whatever it said is missing now.
                 _logger.LogError(ex, "A message of the keeper could not be taken in. Asking for everything again.");
-                Ask(new NeedsEverything());
+                AskForEverything();
             }
         }
     }
@@ -257,11 +281,12 @@ public sealed class LiveRoomCopies
 
         if (envelope.Message is Everything everything)
         {
-            var isForOthers = IsComplete && Follows(envelope);
+            var isForOthers = !_missesSomething && Follows(envelope);
             (_keeper, _number) = (envelope.Keeper, envelope.Number);
             if (!isForOthers)
             {
                 TakeAll(everything);
+                _missesSomething = false;
             }
 
             // Those who watch have all of it already. A race that is paused would look as if it went on.
@@ -269,14 +294,14 @@ public sealed class LiveRoomCopies
             return;
         }
 
-        if (!IsComplete)
+        if (_missesSomething)
         {
             return;
         }
 
         if (!Follows(envelope))
         {
-            Ask(new NeedsEverything());
+            AskForEverything();
             return;
         }
 
@@ -295,13 +320,20 @@ public sealed class LiveRoomCopies
     /// <summary>Whether nothing is missing between the last message and this one.</summary>
     private bool Follows(KeeperEnvelope envelope) => envelope.Keeper == _keeper && envelope.Number == _number + 1;
 
-    private void Ask(HubMessage question)
+    private void AskForEverything()
     {
-        if (IsComplete)
+        if (!_missesSomething)
         {
-            _needs = question;
-            _needsSomething.TrySetResult();
+            _missesSomething = true;
+            _hasQuestion.TrySetResult();
         }
+    }
+
+    /// <summary>Lets the keeper decide whether there is what a viewer asks for. The viewer is answered then.</summary>
+    private void AskKeeperFor(LiveViewer viewer)
+    {
+        _waiting[viewer] = _lastQuestion + 1;
+        _hasQuestion.TrySetResult();
     }
 
     private void TakeAll(Everything everything)
@@ -337,7 +369,8 @@ public sealed class LiveRoomCopies
             _rooms[changed.SessionState.RoomId] = new RoomCopy { Contents = changed };
         }
 
-        foreach (var roomId in _rooms.Keys.Except(rooms.All.Select(room => room.RoomId)).ToArray())
+        var gone = _rooms.Keys.Except(rooms.All.Select(room => room.RoomId)).ToArray();
+        foreach (var roomId in gone)
         {
             _rooms.Remove(roomId);
         }
@@ -357,29 +390,73 @@ public sealed class LiveRoomCopies
         }
 
         _list = list;
-        foreach (var roomId in _viewers.WatchedRooms.Where(roomId => !_rooms.ContainsKey(roomId)))
+        foreach (var roomId in gone)
         {
-            SendAway(roomId);
+            if (rooms.MovedTo.TryGetValue(roomId, out var movedTo))
+            {
+                _viewers.MoveRoom(roomId, movedTo);
+            }
+            else
+            {
+                _viewers.EvictRoom(roomId);
+            }
         }
 
-        // This answers everything that can have been asked.
-        if (_needs is not null)
+        if (rooms.Answers is { } answer && answer.HubId == _hubId)
         {
-            _needs = null;
-            _needsSomething = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            foreach (var (viewer, question) in _waiting)
+            {
+                if (question <= answer.Question)
+                {
+                    _waiting.Remove(viewer);
+                    Answer(viewer);
+                }
+            }
         }
     }
 
-    /// <summary>Sends the viewers of a room that is gone to the one that it became part of, or tells them that it ended.</summary>
-    private void SendAway(string roomId)
+    /// <summary>Shows a viewer all that it has asked for, now that the keeper has said what there is, and refuses the rest.</summary>
+    private void Answer(LiveViewer viewer)
     {
-        if (_movedTo.TryGetValue(roomId, out var movedTo))
+        if (viewer.RoomId is not { } roomId)
         {
-            _viewers.MoveRoom(roomId, movedTo);
+            return;
         }
-        else
+
+        if (!_rooms.TryGetValue(roomId, out var room))
         {
-            _viewers.EvictRoom(roomId);
+            if (_movedTo.TryGetValue(roomId, out var movedTo))
+            {
+                viewer.MoveRoom(roomId, movedTo);
+            }
+            else
+            {
+                viewer.EndRoom(roomId);
+            }
+
+            return;
+        }
+
+        Show(viewer, room);
+        foreach (var driverKey in viewer.FocusedDrivers.Union(viewer.LapHistoryDrivers))
+        {
+            if (!room.Knows(driverKey))
+            {
+                viewer.Unfocus(driverKey);
+                viewer.UnsubscribeLapHistory(driverKey);
+                viewer.Queue.OfferError(new LiveErrorMessage(LiveErrorCodes.UnknownDriver, "That driver is not in this session."));
+                continue;
+            }
+
+            if (viewer.IsFocused(driverKey))
+            {
+                ShowTelemetry(viewer, room, driverKey);
+            }
+
+            if (viewer.IsSubscribedToLapHistory(driverKey))
+            {
+                ShowLaps(viewer, room, driverKey);
+            }
         }
     }
 
@@ -412,9 +489,6 @@ public sealed class LiveRoomCopies
 
         bool Find(string roomId, [NotNullWhen(true)] out RoomCopy? room) => _rooms.TryGetValue(roomId, out room);
     }
-
-    private static LiveErrorMessage UnknownDriver() =>
-        new(LiveErrorCodes.UnknownDriver, "That driver is not in this session.");
 
     private sealed class RoomCopy
     {

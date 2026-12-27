@@ -270,6 +270,9 @@ Nothing waits for an answer. What is sent is numbered, and each side says all of
 two seconds, and the keeper everything to a hub that sees a hole. So a new message must be one that can be left out, or be
 part of what is sent again. A lap can be missing from the live view when the timing with it is lost just before a collector
 leaves. The upload has it.
+
+A hub never refuses a viewer because it doesn't know something itself. The viewer may come from another hub, which heard of
+it first. `LiveRoomCopies` asks the keeper, and refuses when the answer to that question doesn't have it either.
 - **Example:** `TakeList` in `src/RaceIntelligence.Web/Shared/Rooms/LiveRoomRegistry.cs`
 - **Test:** `SeveralHubsTests` loses, repeats and delays messages, and compares every page with the keeper
 

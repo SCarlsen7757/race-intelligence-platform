@@ -58,6 +58,12 @@ public sealed class LiveViewer
     /// </summary>
     public bool WasSentOn => _wasSentOn;
 
+    /// <summary>The drivers whose full-rate channels it follows.</summary>
+    public IReadOnlyCollection<string> FocusedDrivers => [.. _focusDriverKeys.Keys];
+
+    /// <summary>The drivers whose completed laps it has asked for.</summary>
+    public IReadOnlyCollection<string> LapHistoryDrivers => [.. _lapHistoryDriverKeys.Keys];
+
     /// <summary>Whether this viewer is following a driver's full-rate channels.</summary>
     public bool IsFocused(string driverKey)
     {
@@ -136,25 +142,11 @@ public sealed class LiveViewer
     /// Re-stating an existing focus is a no-op rather than an error: a dashboard replaying its
     /// subscriptions after a reconnect must not be refused for asking for what it already has.
     /// </remarks>
-    /// <param name="driverKey">Whom to follow.</param>
-    /// <param name="latest">What was last sent of them, or null when that is not known.</param>
-    public void Focus(string driverKey, CarFrameMessage? latest)
+    public void Focus(string driverKey)
     {
         ArgumentNullException.ThrowIfNull(driverKey);
 
-        lock (_switching)
-        {
-            var isNew = _focusDriverKeys.TryAdd(driverKey, 0);
-            if (!isNew)
-            {
-                return;
-            }
-
-            if (latest is { } frame)
-            {
-                OfferCar(frame);
-            }
-        }
+        _focusDriverKeys[driverKey] = 0;
     }
 
     /// <summary>Removes one driver from that set, dropping any frame already waiting for them.</summary>

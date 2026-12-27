@@ -28,9 +28,6 @@ public sealed class LiveViewerRegistry
     /// <summary>How many browsers are currently connected.</summary>
     public int Count => _viewers.Count;
 
-    /// <summary>The rooms that somebody watches.</summary>
-    public IReadOnlyCollection<string> WatchedRooms => [.. _viewers.Keys.Select(viewer => viewer.RoomId).OfType<string>().Distinct()];
-
     /// <summary>Registers a newly connected viewer.</summary>
     public void Add(LiveViewer viewer)
     {

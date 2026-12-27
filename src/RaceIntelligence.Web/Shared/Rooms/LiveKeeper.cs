@@ -102,11 +102,11 @@ public sealed class LiveKeeper
             case ConnectedCollectors { Collectors: var collectors }:
                 _rooms.TakeList(envelope.HubId, collectors);
                 break;
-            case NeedsEverything:
-                _rooms.SendEverything();
+            case HubQuestion { Everything: true } question:
+                _rooms.SendEverything(new AnsweredQuestion(envelope.HubId, question.Question));
                 break;
-            case NeedsRooms:
-                _rooms.SendRooms();
+            case HubQuestion question:
+                _rooms.SendRooms(new AnsweredQuestion(envelope.HubId, question.Question));
                 break;
         }
     }

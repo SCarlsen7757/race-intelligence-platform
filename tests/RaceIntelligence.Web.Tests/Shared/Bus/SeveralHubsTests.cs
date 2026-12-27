@@ -182,6 +182,43 @@ public sealed class SeveralHubsTests
         Should.Throw<ShouldAssertException>(none.Read).Message.ShouldContain(LiveErrorCodes.RoomClosed);
     }
 
+    /// <summary>The list was on its way already when the page asked, and says nothing about what is newer.</summary>
+    [Fact]
+    public void A_page_is_not_refused_by_what_is_older_than_its_question()
+    {
+        _keeper.Sweep();
+        new Collector(_b, _time, "anna", "bo").Announce().See();
+        _bus.DeliverToKeeper();
+
+        var page = new Page(_a);
+        page.Open(_rooms.BuildRooms(_time.GetUtcNow()).All.ShouldHaveSingleItem().RoomId);
+        page.Follow("bo");
+        _bus.Between = page.Read;
+        Report();
+
+        page.ShouldShowWhatThereIs(_rooms, _time);
+        page.Laps.ShouldContainKey("bo");
+    }
+
+    /// <summary>The page was at another hub before, which had heard of the driver.</summary>
+    [Fact]
+    public void A_driver_whom_the_hub_has_not_heard_of_is_not_refused()
+    {
+        var anna = new Collector(_b, _time, "anna", "bo").Announce();
+        _bus.Deliver();
+        var page = new Page(_a);
+        page.OpenOnlyRoom();
+
+        anna.See();
+        page.Follow("bo");
+        page.Read();
+        page.Laps.ShouldBeEmpty();
+
+        Report();
+        page.Read();
+        page.Laps.ShouldContainKey("bo");
+    }
+
     /// <summary>Its clock may be behind that of the other hub.</summary>
     [Fact]
     public void A_connection_has_a_higher_number_than_any_that_the_hub_has_heard_of()
@@ -283,7 +320,7 @@ public sealed class SeveralHubsTests
         page.Read();
 
         page.Tower.ShouldBeSameAs(tower);
-        _a.Copies.Needs.ShouldBeNull();
+        _a.Copies.NextQuestion().ShouldBeNull();
     }
 
     /// <summary>JSON has no way to write it, so it would end the live view of everybody.</summary>
@@ -308,7 +345,7 @@ public sealed class SeveralHubsTests
         _bus.SendToHubs("{"u8.ToArray());
         anna.See();
         _bus.Deliver();
-        _a.Copies.Needs.ShouldBeOfType<NeedsEverything>();
+        _a.Copies.NextQuestion()!.Everything.ShouldBeTrue();
         Report();
 
         var page = new Page(_b);
@@ -471,7 +508,7 @@ public sealed class SeveralHubsTests
             var link = new HubLink(bus);
             var connections = new ConnectionNumbers(time);
             Collectors = new LiveCollectors(link, connections, time);
-            Copies = new LiveRoomCopies(new LiveViewerRegistry(), connections, bus, NullLogger<LiveRoomCopies>.Instance);
+            Copies = new LiveRoomCopies(new LiveViewerRegistry(), connections, link, bus, NullLogger<LiveRoomCopies>.Instance);
             Reports = new HubReports(Collectors, Copies, link, time);
         }
 
