@@ -1,4 +1,5 @@
 import type { StoredLap } from '@race-intelligence/shared/history/contracts.ts';
+import type { TrendLine } from '@race-intelligence/shared/race/drawTrend.ts';
 import { median } from '@race-intelligence/shared/race/median.ts';
 import { ordinaryLaps } from '@race-intelligence/shared/race/ordinaryLaps.ts';
 import type { CarSamples } from './CarHistory';
@@ -48,16 +49,24 @@ export interface PacedStint {
   } | null;
 }
 
-/** The fuel cost in the address, or the usual one when it makes no sense. */
-export function readFuelCost(text: string | undefined): number {
-  const cost = text === undefined || text.trim() === '' ? Number.NaN : Number(text);
-  return cost >= 0 && cost <= HIGHEST_FUEL_COST ? cost : USUAL_FUEL_COST;
+/** Null for what cannot be one. */
+export function fuelCostOf(text: string): number | null {
+  const cost = text.trim() === '' ? Number.NaN : Number(text);
+  return cost >= 0 && cost <= HIGHEST_FUEL_COST ? cost : null;
 }
+
+/** The fuel cost in the address, or the usual one when it makes no sense. */
+export const readFuelCost = (text: string | undefined): number =>
+  fuelCostOf(text ?? '') ?? USUAL_FUEL_COST;
 
 /** What was in the tank in the middle of a lap. */
 function fuelOn({ laps, count, channels }: CarSamples, lap: number): number {
   const middle = lap + 0.5;
-  const next = laps.findIndex((at, i) => i < count && at > middle);
+  const next = laps.findIndex((at, i) => i < count && at >= middle);
+  if (laps[next] === middle) {
+    return channels.fuelLeft[next]!;
+  }
+
   const before = next - 1;
   if (before < 0 || Math.floor(laps[before]!) !== lap || Math.floor(laps[next]!) !== lap) {
     return Number.NaN;
@@ -95,10 +104,15 @@ function lineThrough(laps: readonly PacedLap[]): PacedStint['line'] {
   };
 }
 
-/** How fast the car was over each stint, as if the tank had been empty all the time. */
+/**
+ * How fast the car was over each stint, as if the tank had been empty all the time.
+ *
+ * @param inPits Laps into and out of the pits. Those with a new set of tyres or more fuel are found without it.
+ */
 export function stintPaces(
   samples: CarSamples,
   laps: readonly StoredLap[],
+  inPits: readonly number[],
   fuelCost: number,
 ): readonly PacedStint[] {
   const stints = stintsOf(samples, laps);
@@ -106,14 +120,16 @@ export function stintPaces(
     ordinaryLaps(
       stints
         .flatMap((stint) => stint.laps)
-        .filter(({ isValid }) => isValid)
+        .filter(({ isValid, lapNumber }) => isValid && !inPits.includes(lapNumber))
         .map(({ lapNumber, lapTimeMs }) => ({ lapNumber, value: lapTimeMs!, valid: true })),
     ).map(({ lapNumber }) => lapNumber),
   );
 
   return stints.map(({ from, to, laps: counted }) => {
     const paced = counted.flatMap(({ lapNumber: lap, lapTimeMs }) => {
-      const ms = lapTimeMs! / (1 + (fuelCost / 100) * (fuelOn(samples, lap) / 10));
+      // What costs nothing does not have to be known.
+      const share = fuelCost === 0 ? 0 : (fuelCost / 100) * (fuelOn(samples, lap) / 10);
+      const ms = lapTimeMs! / (1 + share);
       return ordinary.has(lap) && !Number.isNaN(ms) ? [{ lap, ms }] : [];
     });
 
@@ -125,4 +141,27 @@ export function stintPaces(
       line: lineThrough(paced),
     };
   });
+}
+
+/** What is drawn of them. Each lap is in the middle of its place on the axis. */
+export function drawnOf(stints: readonly PacedStint[]): { dots: TrendLine; line: TrendLine } {
+  const lineOf = (points: readonly PacedLap[]): TrendLine => ({
+    laps: points.map(({ lap }) => lap + 0.5),
+    values: points.map(({ ms }) => ms),
+  });
+
+  return {
+    dots: lineOf(stints.flatMap(({ laps }) => laps)),
+    line: lineOf(
+      stints.flatMap(({ laps, line }) =>
+        line === null
+          ? []
+          : // Without a value there is nothing between one stint and the next.
+            [laps[0]!.lap, laps.at(-1)!.lap, Number.NaN].map((lap) => ({
+              lap,
+              ms: line.startMs + line.perLapMs * lap,
+            })),
+      ),
+    ),
+  };
 }

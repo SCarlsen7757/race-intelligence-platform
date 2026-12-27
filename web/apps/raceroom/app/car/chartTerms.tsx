@@ -119,7 +119,7 @@ export const STINT_PACE_TERMS: readonly GuideTerm[] = [
   {
     name: 'Fuel, % per 10 L',
     about:
-      'How much of the lap time 10 litres cost. It is an assumption that you can change, because the laps cannot tell it: the tank gets emptier while the tyres get older. It is in the address, so a link has it too.',
+      'How much of the lap time 10 litres cost, from 0 to 1. It is an assumption that you can change, because the laps cannot tell it: the tank gets emptier while the tyres get older. It is in the address, so a link has it too.',
   },
   {
     name: 'Dots',
@@ -129,14 +129,17 @@ export const STINT_PACE_TERMS: readonly GuideTerm[] = [
   {
     name: 'Line, Lost per lap',
     about:
-      'How much slower the car gets with every lap on the tyres. Some laps with a mistake do not change it. It needs five laps.',
+      'How much slower the laps get over the stint. Mostly that is the tyres, but traffic, the track and the driver are in it too. A few laps with a mistake hardly change it. It needs five laps.',
   },
   {
     name: 'Likely',
     about:
-      'Where the real loss most likely is. With few laps, or laps that vary much, it is wide. If it goes from below zero to above it, the laps do not say whether the car got slower.',
+      'Where that most likely is, if the fuel costs what is said here. With few laps, or laps that vary much, it is wide. If it goes from below zero to above it, the laps do not say whether the car got slower.',
   },
-  { name: 'Varies', about: 'Half of the laps are closer to the line than this.' },
+  {
+    name: 'Varies',
+    about: 'How far a usual lap is from the line. Half of them are closer, and half further away.',
+  },
   NEW_TYRES,
   chosenLap('The number is its pace.'),
 ];

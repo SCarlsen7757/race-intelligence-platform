@@ -142,6 +142,11 @@
   --tall: 250;
 }
 
+/* With many stints the pane is scrolled, and the lines stay large enough to read. */
+.stint-pace .trend {
+  min-height: 60px;
+}
+
 .stint-pace :is(th, td) {
   padding-inline: var(--space-6);
 }

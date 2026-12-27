@@ -131,6 +131,9 @@ describe('the car in a stored session', () => {
     expect(pane('Tyre wear').getByRole('group', { name: 'FL' }).textContent).toBe('FL18');
     expect(pane('Tyre wear').getByRole('group', { name: 'RR' }).textContent).toBe('RRNot recorded');
     expect(screen.getByRole('region', { name: 'Tyre grip' }).textContent).toContain('Not recorded');
+    // The first lap is from the grid, and the second is not valid. What fuel costs can still be changed.
+    expect(pane('Stint pace').getByText('No valid lap with its fuel recorded')).toBeDefined();
+    expect(pane('Stint pace').getByLabelText(/^Fuel/)).toBeDefined();
     await expectAccessible();
   });
 
@@ -207,6 +210,15 @@ describe('the car in a stored session', () => {
     await choose('0.2');
     expect(router.state.location.search).toMatchObject({ tab: 'car', lap: 3, settings: '0.2' });
     expect(values()[2]).toBe('+0.20');
+    // 32.5 litres in the middle of lap 3.
+    expect(pane('Stint pace').getByText('1:39.652')).toBeDefined();
+
+    // Too much is not used, and says so until something else is chosen.
+    await choose('2');
+    expect(cost.getAttribute('aria-invalid')).toBe('true');
+    expect(router.state.location.search).toMatchObject({ settings: '0.2' });
+    await act(async () => fireEvent.blur(cost));
+    expect(cost.value).toBe('0.2');
 
     // The usual one does not have to be in the address, and what is no cost counts as it.
     await choose('');

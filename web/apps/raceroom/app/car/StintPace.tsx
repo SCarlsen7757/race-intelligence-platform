@@ -1,12 +1,20 @@
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import {
   formatLapTime,
   formatSigned,
   NOT_REPORTED,
 } from '@race-intelligence/shared/format/format.ts';
 import { TrendCanvas } from '@race-intelligence/shared/race/TrendCanvas.tsx';
+import { StoredRaceContext } from '@race-intelligence/shared/stored/session.ts';
 import { useCarView } from './carView';
-import { HIGHEST_FUEL_COST, readFuelCost, stintPaces, USUAL_FUEL_COST } from './pace';
+import {
+  drawnOf,
+  fuelCostOf,
+  HIGHEST_FUEL_COST,
+  readFuelCost,
+  stintPaces,
+  USUAL_FUEL_COST,
+} from './pace';
 import { useStoredLaps, useStoredSettings } from './StoredCar';
 import { rangeOf, viewOf, type Scale } from './trends';
 import { Missing } from './WheelTrends';
@@ -19,28 +27,13 @@ export function StintPace() {
   const laps = useStoredLaps();
   const { settings, onSettings } = useStoredSettings();
   const cost = readFuelCost(settings);
-  const stints = useMemo(
-    () => (samples.count === 0 ? [] : stintPaces(samples, laps, cost)),
-    [samples, laps, cost],
-  );
+  const pitVisits = useContext(StoredRaceContext)?.driver.pitVisits;
+  const stints = useMemo(() => {
+    const inPits = (pitVisits ?? []).flatMap(({ inLap, outLap }) => [inLap, outLap]);
+    return samples.count === 0 ? [] : stintPaces(samples, laps, inPits, cost);
+  }, [samples, laps, pitVisits, cost]);
   const drawing = useMemo(() => {
-    const paced = stints.flatMap((stint) => stint.laps);
-    if (paced.length === 0) {
-      return null;
-    }
-
-    // Each lap is in the middle of its place on the axis.
-    const ends = stints.flatMap(({ laps: [first, ...others], line }) => {
-      const last = others.at(-1);
-      return line === null || last === undefined
-        ? []
-        : [first!.lap, last.lap, Number.NaN].map((lap) => ({
-            lap: lap + 0.5,
-            ms: line.startMs + line.perLapMs * lap,
-          }));
-    });
-    const dots = { laps: paced.map(({ lap }) => lap + 0.5), values: paced.map(({ ms }) => ms) };
-    const line = { laps: ends.map(({ lap }) => lap), values: ends.map(({ ms }) => ms) };
+    const { dots, line } = drawnOf(stints);
     return {
       line,
       dots,
@@ -52,12 +45,15 @@ export function StintPace() {
       ...(SCALE.label && { label: SCALE.label }),
     };
   }, [stints, samples, chosen]);
-  if (drawing === null) {
+  if (samples.count === 0) {
     return <Missing name="Stint pace" />;
   }
 
   const now = stints.flatMap((stint) => stint.laps).find(({ lap }) => lap === chosen);
   const seconds = (ms: number) => formatSigned(ms / 1000, 2);
+  // Away from each other, so that it never looks as if zero is not between them.
+  const likely = ([least, most]: readonly [number, number]) =>
+    `${seconds(Math.floor(least / 10) * 10)} to ${seconds(Math.ceil(most / 10) * 10)}`;
 
   return (
     <div className="car-chart stint-pace fits">
@@ -68,7 +64,11 @@ export function StintPace() {
         <b>{formatLapTime(now?.ms)}</b>
         <FuelCost cost={cost} onCost={onSettings} />
       </div>
-      <TrendCanvas drawing={drawing} onLap={onLap} />
+      {drawing.dots.laps.length === 0 ? (
+        <p className="pane__missing">No valid lap with its fuel recorded</p>
+      ) : (
+        <TrendCanvas drawing={drawing} onLap={onLap} />
+      )}
       <table>
         <caption className="visually-hidden">Pace of each stint</caption>
         <thead>
@@ -86,7 +86,7 @@ export function StintPace() {
               <th scope="row">{from === to ? from : `${from} to ${to}`}</th>
               <td>{formatLapTime(paceMs)}</td>
               <td>{line === null ? NOT_REPORTED : seconds(line.perLapMs)}</td>
-              <td>{line === null ? NOT_REPORTED : line.likelyMs.map(seconds).join(' to ')}</td>
+              <td>{line === null ? NOT_REPORTED : likely(line.likelyMs)}</td>
               <td>{line === null ? NOT_REPORTED : (line.variesMs / 1000).toFixed(2)}</td>
             </tr>
           ))}
@@ -98,8 +98,10 @@ export function StintPace() {
 
 /** What fuel costs, which can only be assumed. */
 function FuelCost({ cost, onCost }: { cost: number; onCost: (cost: string | undefined) => void }) {
-  // What is being typed, which does not have to be a number yet.
+  // What is being typed, which does not have to be a number yet. Then the last one that was is still used.
   const [typed, setTyped] = useState<string | null>(null);
+  const isWrong = typed !== null && typed !== '' && fuelCostOf(typed) === null;
+  const isUsed = typed !== null && readFuelCost(typed) === cost;
 
   return (
     <label className="stint-pace__cost">
@@ -109,10 +111,13 @@ function FuelCost({ cost, onCost }: { cost: number; onCost: (cost: string | unde
         min={0}
         max={HIGHEST_FUEL_COST}
         step={0.01}
-        value={typed ?? cost}
+        value={isWrong || isUsed ? typed : cost}
+        aria-invalid={isWrong}
         onChange={({ target: { value } }) => {
           setTyped(value);
-          onCost(readFuelCost(value) === USUAL_FUEL_COST ? undefined : value);
+          if (value === '' || fuelCostOf(value) !== null) {
+            onCost(readFuelCost(value) === USUAL_FUEL_COST ? undefined : value);
+          }
         }}
         onBlur={() => setTyped(null)}
       />{' '}
