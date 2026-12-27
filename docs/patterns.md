@@ -268,7 +268,8 @@ in one program. An architecture test checks that neither calls the other.
 ### A message may get lost, and the state is sent again
 Nothing waits for an answer. What is sent is numbered, and each side says all of what it has again: a hub its collectors every
 two seconds, and the keeper everything to a hub that sees a hole. So a new message must be one that can be left out, or be
-part of what is sent again.
+part of what is sent again. A lap can be missing from the live view when the timing with it is lost just before a collector
+leaves. The upload has it.
 - **Example:** `TakeList` in `src/RaceIntelligence.Web/Shared/Rooms/LiveRoomRegistry.cs`
 - **Test:** `SeveralHubsTests` loses, repeats and delays messages, and compares every page with the keeper
 

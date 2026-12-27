@@ -7,25 +7,22 @@ namespace RaceIntelligence.Web.Shared.Publishers;
 /// The collectors that are connected to this hub. What they send goes to the keeper, and the latest of it is kept, so
 /// that the keeper can get it again.
 /// </summary>
-public sealed class LiveCollectors(HubLink keeper, TimeProvider timeProvider)
+public sealed class LiveCollectors(HubLink keeper, ConnectionNumbers numbers, TimeProvider timeProvider)
 {
     /// <summary>Held while something is kept and sent, so that a list never says less than what was sent before it.</summary>
     private readonly Lock _gate = new();
 
     private readonly Dictionary<long, Collector> _connected = [];
-    private long _lastConnection;
 
     /// <summary>A collector has connected.</summary>
-    /// <returns>Who it is. The connection has a higher number than every one before it, also than those of other hubs.</returns>
+    /// <returns>Who it is.</returns>
     public LivePublisherIdentity Connect(Guid clientId, string clientName, string clientVersion, Guid? replayId)
     {
         lock (_gate)
         {
-            // By the clock, because then a hub that starts, and one that knows nothing of the others, need not ask anybody.
-            var now = timeProvider.GetUtcNow();
-            _lastConnection = Math.Max(_lastConnection + 1, now.UtcTicks);
-            var identity = new LivePublisherIdentity(clientId, clientName, clientVersion, now, replayId, _lastConnection, keeper.HubId);
-            _connected[_lastConnection] = new Collector(identity);
+            var identity = new LivePublisherIdentity(
+                clientId, clientName, clientVersion, timeProvider.GetUtcNow(), replayId, numbers.Next(), keeper.HubId);
+            _connected[identity.Connection] = new Collector(identity);
             return identity;
         }
     }

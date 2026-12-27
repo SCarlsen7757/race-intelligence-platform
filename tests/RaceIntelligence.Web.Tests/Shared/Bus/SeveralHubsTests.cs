@@ -65,6 +65,30 @@ public sealed class SeveralHubsTests
         page.List!.Rooms.ShouldHaveSingleItem().Publishers.Count.ShouldBe(2);
     }
 
+    /// <summary>The page has answered before the next message comes, and doesn't ask a second time.</summary>
+    [Fact]
+    public void A_page_that_is_sent_on_finds_every_driver_there()
+    {
+        var bo = new Collector(_a, _time, "bo", "anna").Announce();
+        _bus.Deliver();
+        _time.Advance(TimeSpan.FromSeconds(0.1));
+        var anna = new Collector(_a, _time, "anna", "bo", "cy").Announce();
+        _bus.Deliver();
+        var page = new Page(_b);
+        page.Open(_rooms.BuildRooms(_time.GetUtcNow()).All.Single(room => room.Publishers[0].SimDriverId == "anna").RoomId);
+        var before = page.RoomId;
+        anna.See();
+        _bus.Deliver();
+        page.RoomId.ShouldBe(before);
+        page.Follow("cy");
+
+        _bus.Between = page.Read;
+        Drive([bo, anna], seconds: 3, announce: false);
+
+        page.RoomId.ShouldNotBe(before);
+        page.ShouldShowWhatThereIs(_rooms, _time);
+    }
+
     /// <summary>The connection breaks, and only the collector notices. It comes back through the other hub.</summary>
     [Fact]
     public void The_newest_connection_counts_whatever_the_old_hub_says_afterwards()
@@ -133,6 +157,74 @@ public sealed class SeveralHubsTests
         JsonSerializer.Serialize(_rooms.BuildRooms(_time.GetUtcNow())).ShouldBe(before);
     }
 
+    /// <summary>The page was at another hub before, which had heard of it.</summary>
+    [Fact]
+    public void A_page_is_only_refused_when_the_keeper_does_not_know_the_room_either()
+    {
+        var one = new Page(_a);
+        var none = new Page(_a);
+        var isLate = false;
+        _bus.Fates = () => isLate ? TestLiveBus.Fate.GetsLost : TestLiveBus.Fate.Arrives;
+        new Collector(_b, _time, "anna", "bo").Announce().See();
+        isLate = true;
+        _bus.Deliver();
+        var roomId = _rooms.BuildRooms(_time.GetUtcNow()).All.ShouldHaveSingleItem().RoomId;
+
+        one.Open(roomId);
+        none.Open("there-is-none");
+        one.State.ShouldBeNull();
+
+        _bus.Fates = null;
+        Report();
+        Report();
+        one.Read();
+        one.ShouldShowWhatThereIs(_rooms, _time);
+        Should.Throw<ShouldAssertException>(none.Read).Message.ShouldContain(LiveErrorCodes.RoomClosed);
+    }
+
+    /// <summary>Its clock may be behind that of the other hub.</summary>
+    [Fact]
+    public void A_connection_has_a_higher_number_than_any_that_the_hub_has_heard_of()
+    {
+        var anna = new Collector(_a, _time, "anna", "bo");
+        anna.Announce();
+        _bus.Deliver();
+        var connection = anna.Identity.Connection;
+
+        var behind = new Hub(_bus, new FakeTimeProvider(_time.GetUtcNow().AddMinutes(-5)));
+        behind.Reports.Report();
+        _bus.Deliver();
+        anna.ConnectTo(behind).Announce().Identity.Connection.ShouldBeGreaterThan(connection);
+        _bus.Deliver();
+
+        _rooms.BuildRooms(_time.GetUtcNow()).All.ShouldHaveSingleItem().Publishers.ShouldHaveSingleItem()
+            .ConnectedAtUtc.ShouldBe(_time.GetUtcNow().AddMinutes(-5));
+    }
+
+    /// <summary>Also a long time after the new one began, and when that has ended.</summary>
+    [Fact]
+    public void An_old_connection_does_not_come_back_after_the_new_one_has_ended()
+    {
+        var old = new Collector(_a, _time, "anna", "bo").Announce();
+        _time.Advance(TimeSpan.FromSeconds(1));
+        var newest = old.ConnectTo(_b).Announce();
+        Report();
+        for (var i = 0; i < 20; i++)
+        {
+            _time.Advance(TimeSpan.FromMinutes(1));
+            Report();
+            _keeper.Sweep();
+        }
+
+        newest.Disconnect();
+        Report();
+        _keeper.Sweep();
+        old.See();
+        Report();
+
+        _rooms.BuildRooms(_time.GetUtcNow()).All.ShouldHaveSingleItem().Publishers.ShouldBeEmpty();
+    }
+
     /// <summary>One room more than it knows of is not the end of a session.</summary>
     [Fact]
     public void A_page_waits_while_its_hub_does_not_know_the_races_yet()
@@ -176,6 +268,37 @@ public sealed class SeveralHubsTests
         _rooms.BuildRooms(_time.GetUtcNow()).All.SelectMany(room => room.Publishers).ShouldHaveSingleItem().SimDriverId.ShouldBe("cy");
     }
 
+    /// <summary>A race that is paused would look as if it went on.</summary>
+    [Fact]
+    public void What_another_hub_missed_is_not_repeated_to_those_who_have_it()
+    {
+        new Collector(_a, _time, "anna", "bo").Announce().See();
+        _bus.Deliver();
+        var page = new Page(_a);
+        page.OpenOnlyRoom();
+        var tower = page.Tower;
+
+        new Hub(_bus, _time).Reports.Report();
+        _bus.Deliver();
+        page.Read();
+
+        page.Tower.ShouldBeSameAs(tower);
+        _a.Copies.Needs.ShouldBeNull();
+    }
+
+    /// <summary>JSON has no way to write it, so it would end the live view of everybody.</summary>
+    [Fact]
+    public void A_number_that_is_none_is_not_known()
+    {
+        var anna = new Collector(_a, _time, "anna", "bo") { Remaining = double.NaN };
+        anna.Announce().See();
+        _bus.Deliver();
+
+        var page = new Page(_b);
+        page.OpenOnlyRoom();
+        page.Tower!.Drivers.ShouldAllBe(row => row.TrackPositionFraction == null);
+    }
+
     [Fact]
     public void A_message_that_cannot_be_read_does_no_harm()
     {
@@ -185,7 +308,7 @@ public sealed class SeveralHubsTests
         _bus.SendToHubs("{"u8.ToArray());
         anna.See();
         _bus.Deliver();
-        _a.Copies.Hole.IsCompleted.ShouldBeTrue();
+        _a.Copies.Needs.ShouldBeOfType<NeedsEverything>();
         Report();
 
         var page = new Page(_b);
@@ -220,6 +343,12 @@ public sealed class SeveralHubsTests
             < 20 => TestLiveBus.Fate.ComesAgainLate,
             _ => TestLiveBus.Fate.Arrives,
         };
+
+        // Some pages are quick, and have answered one message before the next one comes.
+        if (random.Next(2) == 0)
+        {
+            _bus.Between = () => Array.ForEach(pages, page => page.Read());
+        }
 
         foreach (var collector in collectors)
         {
@@ -295,12 +424,22 @@ public sealed class SeveralHubsTests
         foreach (var page in pages)
         {
             page.ShouldShowWhatThereIs(_rooms, _time, because);
+
+            // And what the keeper has is what was driven. Counted from the first lap that anybody saw the end of.
+            foreach (var laps in page.Laps.Values.Select(laps => laps.Laps).Where(laps => laps.Count > 0))
+            {
+                laps.Select(lap => lap.LapNumber).ShouldBe(Enumerable.Range(laps[0].LapNumber, collectors[0].Laps - laps[0].LapNumber + 1), because);
+                laps.Where(lap => lap.LapTimeMs is not null).ShouldAllBe(lap => lap.LapTimeMs == (80 + lap.LapNumber) * 1000);
+                laps[^1].LapTimeMs.ShouldNotBeNull(because);
+            }
+
+            page.Laps.Values.ShouldContain(laps => laps.Laps.Count > 2, because);
         }
     }
 
-    private void Drive(Collector[] collectors, int seconds)
+    private void Drive(Collector[] collectors, int seconds, bool announce = true)
     {
-        foreach (var collector in collectors)
+        foreach (var collector in announce ? collectors : [])
         {
             collector.Announce();
         }
@@ -330,8 +469,9 @@ public sealed class SeveralHubsTests
         public Hub(ILiveBus bus, TimeProvider time)
         {
             var link = new HubLink(bus);
-            Collectors = new LiveCollectors(link, time);
-            Copies = new LiveRoomCopies(new LiveViewerRegistry(), bus, NullLogger<LiveRoomCopies>.Instance);
+            var connections = new ConnectionNumbers(time);
+            Collectors = new LiveCollectors(link, connections, time);
+            Copies = new LiveRoomCopies(new LiveViewerRegistry(), connections, bus, NullLogger<LiveRoomCopies>.Instance);
             Reports = new HubReports(Collectors, Copies, link, time);
         }
 
@@ -351,6 +491,9 @@ public sealed class SeveralHubsTests
         public LivePublisherIdentity Identity { get; private set; } = null!;
 
         public int Laps { get; set; }
+
+        /// <summary>What is left of the race, instead of what is right. No place is right then either.</summary>
+        public double? Remaining { get; init; }
 
         public Collector Announce()
         {
@@ -374,9 +517,9 @@ public sealed class SeveralHubsTests
                 [
                     .. others.Append(driver).Order().Select((id, place) => LiveDtoFactory.Driver(
                         id, id, place + 1, Laps, Laps > 0 ? TimeSpan.FromSeconds(80 + Laps) : null) with
-                    { TrackPositionFraction = (float)((seconds / 80 + place * 0.1) % 1) }),
+                    { TrackPositionFraction = (float)((Remaining ?? seconds / 80 + place * 0.1) % 1) }),
                 ],
-                SecondsRemaining: 3600 - seconds));
+                SecondsRemaining: Remaining ?? 3600 - seconds));
             return this;
         }
 
@@ -396,7 +539,6 @@ public sealed class SeveralHubsTests
         private readonly Hub _hub;
         private readonly LiveViewer _viewer = new();
         private readonly HashSet<string> _followed = [];
-        private readonly HashSet<string> _refused = [];
 
         public Page(Hub hub)
         {
@@ -404,8 +546,6 @@ public sealed class SeveralHubsTests
             hub.Copies.Add(_viewer);
             Read();
         }
-
-        private string _asked = "";
 
         public RoomListMessage? List { get; private set; }
 
@@ -434,7 +574,6 @@ public sealed class SeveralHubsTests
             foreach (var driver in _followed)
             {
                 Ask(driver);
-                Read();
             }
 
             Read();
@@ -442,7 +581,7 @@ public sealed class SeveralHubsTests
 
         public void Follow(string driver)
         {
-            if (_followed.Add(driver) || _refused.Remove(driver))
+            if (_followed.Add(driver))
             {
                 Ask(driver);
                 Read();
@@ -451,7 +590,6 @@ public sealed class SeveralHubsTests
 
         private void Ask(string driver)
         {
-            _asked = driver;
             _hub.Copies.Focus(_viewer, driver);
             _hub.Copies.SubscribeLapHistory(_viewer, driver);
         }
@@ -489,11 +627,9 @@ public sealed class SeveralHubsTests
                         moved.RoomId.ShouldBe(RoomId);
                         Open(moved.MovedTo);
                         break;
-                    case LiveErrorMessage { Code: LiveErrorCodes.UnknownDriver }:
-                        _refused.Add(_asked);
-                        break;
-                    case LiveErrorMessage { Code: LiveErrorCodes.RoomClosed or LiveErrorCodes.UnknownRoom }:
-                        throw new ShouldAssertException("The page was told that the session is gone.");
+                    case LiveErrorMessage { Code: not LiveErrorCodes.NoTelemetryForDriver } error:
+                        // A page doesn't ask a second time.
+                        throw new ShouldAssertException($"The page was refused: {error.Code}.");
                 }
             }
         }

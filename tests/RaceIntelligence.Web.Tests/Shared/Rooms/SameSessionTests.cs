@@ -462,7 +462,7 @@ public sealed class SameSessionTests
         var first = anna.Room;
         Wait(0.1);
         var bo = new Driver(_hub, "bo", "anna");
-        var second = _hub.Rooms.Announce(bo.Identity, LiveDtoFactory.SessionFrame(bo.Session, simDriverId: "bo"));
+        var second = _hub.Rooms.Announce(bo.Identity, LiveDtoFactory.SessionFrame(bo.Session, simDriverId: "bo"))!;
         anna.See();
         bo.See();
         var socket = new FakeLiveSocket();
@@ -509,7 +509,7 @@ public sealed class SameSessionTests
         var anna = new Driver(_hub, "anna", "bo").Announce().See();
         var replay = LiveDtoFactory.Identity() with { ReplayId = Guid.NewGuid() };
         var session = LiveDtoFactory.SessionFrame(simDriverId: "bo");
-        var room = _hub.Rooms.Announce(replay, session);
+        var room = _hub.Rooms.Announce(replay, session)!;
 
         for (var i = 0; i < 3; i++, Wait(1))
         {
@@ -528,7 +528,7 @@ public sealed class SameSessionTests
         var (one, two) = (LiveDtoFactory.Identity() with { ReplayId = replay }, LiveDtoFactory.Identity() with { ReplayId = replay });
         var first = LiveDtoFactory.SessionFrame(simDriverId: "anna");
         var second = LiveDtoFactory.SessionFrame(simDriverId: "bo");
-        var room = _hub.Rooms.Announce(one, first);
+        var room = _hub.Rooms.Announce(one, first)!;
         _hub.Rooms.Announce(two, second).ShouldBe(room);
 
         See(one, first);

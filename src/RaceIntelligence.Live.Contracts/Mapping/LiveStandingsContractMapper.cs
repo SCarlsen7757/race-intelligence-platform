@@ -71,7 +71,7 @@ public static class LiveStandingsContractMapper
         Position = dto.Position,
         PositionInClass = dto.PositionInClass,
         CompletedLaps = dto.CompletedLaps,
-        TrackPositionFraction = dto.TrackPositionFraction,
+        TrackPositionFraction = (float?)Finite(dto.TrackPositionFraction),
         Sector = dto.Sector,
         CurrentLapTime = dto.CurrentLapTime,
         PreviousLapTime = dto.PreviousLapTime,
@@ -143,7 +143,7 @@ public static class LiveStandingsContractMapper
         return new RaceLength
         {
             Laps = dto.Laps,
-            DurationSeconds = dto.DurationSeconds,
+            DurationSeconds = Finite(dto.DurationSeconds),
             Unit = Enum.IsDefined((RaceLengthUnit)dto.Unit)
                 ? (RaceLengthUnit)dto.Unit
                 : RaceLengthUnit.Unknown,
@@ -180,6 +180,9 @@ public static class LiveStandingsContractMapper
         };
     }
 
+    /// <summary>What a game says that is no number is not known. JSON has no way to write it to the viewers.</summary>
+    private static double? Finite(double? value) => value is { } number && double.IsFinite(number) ? number : null;
+
     /// <summary>Converts a published standings frame back into its canonical form.</summary>
     public static SessionStandings ToCore(LiveStandingsFrame frame)
     {
@@ -195,14 +198,14 @@ public static class LiveStandingsContractMapper
         {
             RecordingId = frame.RecordingId,
             CapturedAtUtc = frame.CapturedAtUtc,
-            SimulationTime = frame.SimulationTime,
+            SimulationTime = Finite(frame.SimulationTime),
             Drivers = drivers,
             PitWindow = frame.PitWindow is { } window ? ToCore(window) : null,
             RaceLength = frame.RaceLength is { } length ? ToCore(length) : null,
-            SecondsRemaining = frame.SecondsRemaining,
+            SecondsRemaining = Finite(frame.SecondsRemaining),
             Sectors =
             [
-                .. (frame.Sectors ?? []).Select(sector => new TrackSector { Start = sector.Start, Yellow = sector.Yellow }),
+                .. (frame.Sectors ?? []).Select(sector => new TrackSector { Start = (float?)Finite(sector.Start), Yellow = sector.Yellow }),
             ],
         };
     }

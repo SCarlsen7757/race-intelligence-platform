@@ -64,7 +64,7 @@ public sealed class LiveRoomRegistryTests
         var hub = new LiveHubFixture();
         var identity = LiveDtoFactory.Identity();
         hub.AnnounceRoom(identity);
-        var viewer = hub.AddViewer("some-other-room");
+        var viewer = hub.AddViewer(hub.AnnounceRoom(LiveDtoFactory.Identity(), track: "Monza").RoomId);
 
         hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame());
 
@@ -289,7 +289,7 @@ public sealed class LiveRoomRegistryTests
     public void The_room_list_reaches_every_viewer_when_a_session_starts()
     {
         var hub = new LiveHubFixture();
-        var watching = hub.AddViewer("some-other-room");
+        var watching = hub.AddViewer(hub.AnnounceRoom(LiveDtoFactory.Identity(), track: "Monza").RoomId);
 
         hub.Rooms.Announce(LiveDtoFactory.Identity(), LiveDtoFactory.SessionFrame());
 
@@ -419,6 +419,7 @@ public sealed class LiveRoomRegistryTests
         hub.Rooms.ApplyStandings(paused, LiveDtoFactory.StandingsFrame(driverCount: 20));
 
         hub.Time.Advance(TimeSpan.FromMinutes(5));
+        hub.Rooms.RemoveExpiredRooms();
 
         hub.Copies.List!.Rooms.ShouldHaveSingleItem().DriverCount.ShouldBe(20);
     }

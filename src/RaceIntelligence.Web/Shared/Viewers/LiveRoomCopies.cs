@@ -3,6 +3,7 @@ using System.Text.Json;
 using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
 using RaceIntelligence.Web.Shared.Bus;
+using RaceIntelligence.Web.Shared.Publishers;
 
 namespace RaceIntelligence.Web.Shared.Viewers;
 
@@ -16,6 +17,7 @@ namespace RaceIntelligence.Web.Shared.Viewers;
 public sealed class LiveRoomCopies
 {
     private readonly LiveViewerRegistry _viewers;
+    private readonly ConnectionNumbers _connections;
     private readonly ILogger<LiveRoomCopies> _logger;
 
     /// <summary>
@@ -30,32 +32,48 @@ public sealed class LiveRoomCopies
 
     private long _keeper;
     private long _number;
-    private TaskCompletionSource _hole = CompletedHole();
+
+    /// <summary>What the keeper has to be asked for. Everything at first.</summary>
+    private HubMessage? _needs = new NeedsEverything();
+    private TaskCompletionSource _needsSomething = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>Begins to listen to the keeper.</summary>
-    public LiveRoomCopies(LiveViewerRegistry viewers, ILiveBus bus, ILogger<LiveRoomCopies> logger)
+    public LiveRoomCopies(LiveViewerRegistry viewers, ConnectionNumbers connections, ILiveBus bus, ILogger<LiveRoomCopies> logger)
     {
         ArgumentNullException.ThrowIfNull(bus);
 
         _viewers = viewers;
+        _connections = connections;
         _logger = logger;
         bus.ListenAsHub(Receive);
     }
 
-    /// <summary>Whether this is all there is. If not, the keeper has to be asked for everything.</summary>
-    public bool IsComplete => !Hole.IsCompleted;
-
-    /// <summary>Ends when a message is missing.</summary>
-    public Task Hole
+    /// <summary>What the keeper has to be asked for, or null when nothing is missing.</summary>
+    public HubMessage? Needs
     {
         get
         {
             lock (_gate)
             {
-                return _hole.Task;
+                return _needs;
             }
         }
     }
+
+    /// <summary>Ends when the keeper has to be asked for something.</summary>
+    public Task NeedsSomething
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _needsSomething.Task;
+            }
+        }
+    }
+
+    /// <summary>Whether nothing has been missed, so that what is not here is nowhere.</summary>
+    private bool IsComplete => _needs is not NeedsEverything;
 
     /// <summary>The sessions that viewers can choose from, or null while this hub doesn't know them yet.</summary>
     public RoomListMessage? List
@@ -108,14 +126,12 @@ public sealed class LiveRoomCopies
             {
                 viewer.SendOn(roomId, movedTo);
             }
-            else if (!IsComplete)
-            {
-                // Answered when the copy is whole.
-                viewer.WatchRoom(roomId);
-            }
             else
             {
-                viewer.Queue.OfferError(Unknown(roomId));
+                // Another hub may have told this viewer of the room before this one hears of it. Only the keeper can say
+                // that there is none, and the viewer is answered when it has.
+                viewer.WatchRoom(roomId);
+                Ask(new NeedsRooms());
             }
         }
     }
@@ -208,7 +224,7 @@ public sealed class LiveRoomCopies
             return false;
         }
 
-        // A viewer only watches a room that is here, unless not everything is here yet.
+        // A viewer only watches a room that is here, unless the keeper has still to answer.
         room = _rooms.GetValueOrDefault(roomId);
         return true;
     }
@@ -226,7 +242,7 @@ public sealed class LiveRoomCopies
             {
                 // Whatever it said is missing now.
                 _logger.LogError(ex, "A message of the keeper could not be taken in. Asking for everything again.");
-                _hole.TrySetResult();
+                Ask(new NeedsEverything());
             }
         }
     }
@@ -241,24 +257,26 @@ public sealed class LiveRoomCopies
 
         if (envelope.Message is Everything everything)
         {
+            var isForOthers = IsComplete && Follows(envelope);
             (_keeper, _number) = (envelope.Keeper, envelope.Number);
-            TakeAll(everything);
-            if (_hole.Task.IsCompleted)
+            if (!isForOthers)
             {
-                _hole = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                TakeAll(everything);
             }
 
+            // Those who watch have all of it already. A race that is paused would look as if it went on.
+            TakeRooms(everything.Rooms);
             return;
         }
 
-        if (_hole.Task.IsCompleted)
+        if (!IsComplete)
         {
             return;
         }
 
-        if (envelope.Keeper != _keeper || envelope.Number != _number + 1)
+        if (!Follows(envelope))
         {
-            _hole.TrySetResult();
+            Ask(new NeedsEverything());
             return;
         }
 
@@ -268,31 +286,30 @@ public sealed class LiveRoomCopies
             case LiveRooms rooms:
                 TakeRooms(rooms);
                 break;
-            case RoomContents contents when _rooms.TryGetValue(contents.SessionState.RoomId, out var room):
-                room.Contents = contents;
-                break;
             case ForViewers { Message: var message }:
                 TakeChange(message);
                 break;
         }
     }
 
+    /// <summary>Whether nothing is missing between the last message and this one.</summary>
+    private bool Follows(KeeperEnvelope envelope) => envelope.Keeper == _keeper && envelope.Number == _number + 1;
+
+    private void Ask(HubMessage question)
+    {
+        if (IsComplete)
+        {
+            _needs = question;
+            _needsSomething.TrySetResult();
+        }
+    }
+
     private void TakeAll(Everything everything)
     {
-        foreach (var contents in everything.Contents)
-        {
-            _rooms[contents.SessionState.RoomId] = new RoomCopy { Contents = contents };
-        }
-
-        TakeRooms(everything.Rooms);
-        foreach (var roomId in _viewers.WatchedRooms.Where(roomId => !_rooms.ContainsKey(roomId)))
-        {
-            SendAway(roomId);
-        }
-
         // Those who watch may have missed any of it.
         foreach (var contents in everything.Contents)
         {
+            _rooms[contents.SessionState.RoomId] = new RoomCopy { Contents = contents };
             _viewers.BroadcastSessionState(contents.SessionState);
             if (contents.Tower is { } tower)
             {
@@ -313,11 +330,16 @@ public sealed class LiveRoomCopies
 
     private void TakeRooms(LiveRooms rooms)
     {
+        _connections.Saw(rooms.HighestConnection);
         _movedTo = rooms.MovedTo;
+        if (rooms.Changed is { } changed)
+        {
+            _rooms[changed.SessionState.RoomId] = new RoomCopy { Contents = changed };
+        }
+
         foreach (var roomId in _rooms.Keys.Except(rooms.All.Select(room => room.RoomId)).ToArray())
         {
             _rooms.Remove(roomId);
-            SendAway(roomId);
         }
 
         foreach (var summary in rooms.All)
@@ -335,6 +357,17 @@ public sealed class LiveRoomCopies
         }
 
         _list = list;
+        foreach (var roomId in _viewers.WatchedRooms.Where(roomId => !_rooms.ContainsKey(roomId)))
+        {
+            SendAway(roomId);
+        }
+
+        // This answers everything that can have been asked.
+        if (_needs is not null)
+        {
+            _needs = null;
+            _needsSomething = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
     }
 
     /// <summary>Sends the viewers of a room that is gone to the one that it became part of, or tells them that it ended.</summary>
@@ -380,18 +413,8 @@ public sealed class LiveRoomCopies
         bool Find(string roomId, [NotNullWhen(true)] out RoomCopy? room) => _rooms.TryGetValue(roomId, out room);
     }
 
-    private static LiveErrorMessage Unknown(string roomId) =>
-        new(LiveErrorCodes.UnknownRoom, "That session is no longer live.", RoomId: roomId);
-
     private static LiveErrorMessage UnknownDriver() =>
         new(LiveErrorCodes.UnknownDriver, "That driver is not in this session.");
-
-    private static TaskCompletionSource CompletedHole()
-    {
-        var hole = new TaskCompletionSource();
-        hole.SetResult();
-        return hole;
-    }
 
     private sealed class RoomCopy
     {

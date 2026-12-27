@@ -38,10 +38,13 @@ public sealed class LiveHubFixture
         var bus = new LocalLiveBus();
         Rooms = new LiveRoomRegistry(new KeeperLink(bus, keeper: 1), Options, Time, NullLogger<LiveRoomRegistry>.Instance);
         _ = new LiveKeeper(Rooms, bus, Time, NullLogger<LiveKeeper>.Instance);
-        Collectors = new LiveCollectors(new HubLink(bus), Time);
+        var link = new HubLink(bus);
+        var connections = new ConnectionNumbers(Time);
+        Collectors = new LiveCollectors(link, connections, Time);
         Viewers = new LiveViewerRegistry();
-        Copies = new LiveRoomCopies(Viewers, bus, NullLogger<LiveRoomCopies>.Instance);
-        Rooms.SendEverything();
+        Copies = new LiveRoomCopies(Viewers, connections, bus, NullLogger<LiveRoomCopies>.Instance);
+        Reports = new HubReports(Collectors, Copies, link, Time);
+        Reports.Report();
     }
 
     public IOptions<LiveHubOptions> Options { get; }
@@ -55,6 +58,9 @@ public sealed class LiveHubFixture
     public LiveCollectors Collectors { get; }
 
     public LiveRoomCopies Copies { get; }
+
+    /// <summary>What the hub does by itself every now and then. Here a test does it.</summary>
+    public HubReports Reports { get; }
 
     public FakeCollectorKeys Keys { get; } = new();
 
@@ -113,7 +119,7 @@ public sealed class LiveHubFixture
             playerName: playerName);
         if (sharedWith is null)
         {
-            return Rooms.Announce(identity, frame);
+            return Rooms.Announce(identity, frame)!;
         }
 
         Rooms.Place(identity, frame, sharedWith);

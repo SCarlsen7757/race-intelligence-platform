@@ -127,6 +127,7 @@ public sealed class ViewerSessionTests
             .ShouldBeLessThan(order.IndexOf(typeof(TowerSnapshotMessage)));
     }
 
+    /// <summary>This hub may not have heard of it yet, so it asks the keeper first.</summary>
     [Fact]
     public async Task Watching_an_unknown_room_is_answered_with_an_error()
     {
@@ -134,9 +135,13 @@ public sealed class ViewerSessionTests
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand("no-such-room"));
 
-        var messages = await RunUntilAsync<LiveErrorMessage>(hub, socket);
+        var running = hub.CreateViewerSession().RunAsync(socket, TestContext.Current.CancellationToken);
+        await hub.Copies.NeedsSomething.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        socket.DrainViewMessages().ShouldNotContain(message => message is LiveErrorMessage);
+        hub.Reports.Report();
 
-        messages.OfType<LiveErrorMessage>().ShouldHaveSingleItem().Code.ShouldBe(LiveErrorCodes.UnknownRoom);
+        var messages = await EndAsync(socket, running, await socket.CollectUntilAsync(message => message is LiveErrorMessage));
+        messages.OfType<LiveErrorMessage>().ShouldHaveSingleItem().Code.ShouldBe(LiveErrorCodes.RoomClosed);
     }
 
     [Fact]

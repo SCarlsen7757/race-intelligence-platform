@@ -136,7 +136,7 @@ public sealed class LiveRoom
 
         // What it saw of another session, or before it was away, says nothing about this one.
         if (!_publishers.TryGetValue(identity.ClientId, out var state)
-            || state.Identity.Connection != identity.Connection
+            || state.Identity != identity
             || state.Session?.RecordingId != frame.RecordingId)
         {
             state = new LivePublisherState(identity);
@@ -148,9 +148,8 @@ public sealed class LiveRoom
         AddRecordings([frame.RecordingId]);
 
         // Kept only when the frame actually carries one. A publisher whose simulator does not
-        // report lap length must not erase a length another publisher already supplied, and
-        // RaceRoom's own "unknown" is a non-positive value rather than an absent one.
-        if (frame.LayoutLengthMeters is { } length && length > 0f)
+        // report lap length must not erase a length another publisher already supplied.
+        if (LengthOf(frame) is { } length)
         {
             _layoutLengthMeters = length;
         }
@@ -203,13 +202,16 @@ public sealed class LiveRoom
         return ToMessage(state.Session!.SimDriverId, frame);
     }
 
-    /// <summary>Whether a publisher in this room has sent this, and nothing newer has come from it. For what is sent a second time.</summary>
+    /// <summary>
+    /// Whether this is not what the publisher last sent. For what its hub sends a second time, which is never older. Not by
+    /// which time is later, because the clock of a gaming PC can be set back.
+    /// </summary>
     internal bool IsNews(LivePublisherIdentity identity, LiveStandingsFrame frame) =>
-        PublisherOf(identity, frame.RecordingId) is { } state && !(state.Standings?.CapturedAtUtc >= frame.CapturedAtUtc);
+        PublisherOf(identity, frame.RecordingId) is { } state && state.Standings?.CapturedAtUtc != frame.CapturedAtUtc;
 
     /// <inheritdoc cref="IsNews(LivePublisherIdentity, LiveStandingsFrame)"/>
     internal bool IsNews(LivePublisherIdentity identity, LiveCarFrame frame) =>
-        PublisherOf(identity, frame.RecordingId) is { } state && !(state.LatestSlow?.CapturedAtUtc >= frame.CapturedAtUtc);
+        PublisherOf(identity, frame.RecordingId) is { } state && state.LatestSlow?.CapturedAtUtc != frame.CapturedAtUtc;
 
     /// <summary>
     /// Who a frame is from. Null for one from a connection that was replaced or of the session before, which can
@@ -217,7 +219,7 @@ public sealed class LiveRoom
     /// </summary>
     private LivePublisherState? PublisherOf(LivePublisherIdentity identity, Guid recordingId) =>
         _publishers.TryGetValue(identity.ClientId, out var state)
-        && state.Identity.Connection == identity.Connection
+        && state.Identity == identity
         && state.Session?.RecordingId == recordingId
             ? state
             : null;
@@ -240,6 +242,10 @@ public sealed class LiveRoom
         return ObserveAndProject(nowUtc);
     }
 
+    /// <summary>RaceRoom's own "unknown" is a non-positive value rather than an absent one.</summary>
+    private static float? LengthOf(LiveSessionFrame frame) =>
+        frame.LayoutLengthMeters is > 0f and var length && float.IsFinite(length) ? length : null;
+
     private static DateTimeOffset Later(DateTimeOffset one, DateTimeOffset other) => one > other ? one : other;
 
     private void AddRecordings(IEnumerable<Guid> recordingIds) => _recordingIds.AddRange(recordingIds.Except(_recordingIds));
@@ -258,7 +264,7 @@ public sealed class LiveRoom
         foreach (var state in other.Publishers)
         {
             _publishers[state.Identity.ClientId] = state;
-            _layoutLengthMeters ??= state.Session?.LayoutLengthMeters is > 0f and var length ? length : null;
+            _layoutLengthMeters ??= state.Session is { } session ? LengthOf(session) : null;
             _newestStandingsAtUtc = Later(state.StandingsReceivedAtUtc, _newestStandingsAtUtc);
         }
 
@@ -289,7 +295,7 @@ public sealed class LiveRoom
             Me = own is not null && cars.ContainsKey(own) ? own : null,
             Cars = cars,
             Iteration = state.Session?.SessionIteration,
-            SecondsRemaining = standings.SecondsRemaining is not { } seconds || !double.IsFinite(seconds) ? null
+            SecondsRemaining = standings.SecondsRemaining is not { } seconds ? null
                 : isCurrent ? seconds
                 // The clock goes on while the driver is in a menu. Otherwise a race that starts again looks like the old one.
                 : Math.Max(0, seconds - age.TotalSeconds),

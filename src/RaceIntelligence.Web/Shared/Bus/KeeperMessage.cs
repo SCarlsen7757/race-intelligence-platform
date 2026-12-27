@@ -6,7 +6,6 @@ namespace RaceIntelligence.Web.Shared.Bus;
 /// <summary>What the keeper tells every hub. In JSON, as what viewers get.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(LiveRooms), "rooms")]
-[JsonDerivedType(typeof(RoomContents), "contents")]
 [JsonDerivedType(typeof(ForViewers), "forViewers")]
 [JsonDerivedType(typeof(Everything), "everything")]
 public abstract record KeeperMessage;
@@ -15,15 +14,19 @@ public abstract record KeeperMessage;
 /// <param name="All">All of them, the last updated first.</param>
 /// <param name="Hidden">Those that are not on the list for viewers yet.</param>
 /// <param name="MovedTo">Which room others have become part of.</param>
+/// <param name="HighestConnection">The highest number that any connection of a collector has had.</param>
+/// <param name="Changed">
+/// All of the room that somebody came to or left, because that changes more than what viewers are told. In the same
+/// message, so that whoever is sent on to it finds the drivers there.
+/// </param>
 public sealed record LiveRooms(
     IReadOnlyList<LiveRoomSummary> All,
     IReadOnlyList<string> Hidden,
-    IReadOnlyDictionary<string, string> MovedTo) : KeeperMessage;
+    IReadOnlyDictionary<string, string> MovedTo,
+    long HighestConnection,
+    RoomContents? Changed = null) : KeeperMessage;
 
-/// <summary>
-/// All that a hub has to know about one room. Sent when somebody comes or goes, because that changes more than what
-/// viewers are told.
-/// </summary>
+/// <summary>All that a hub has to know about one room.</summary>
 /// <param name="SessionState">The state of the session.</param>
 /// <param name="Tower">The timing, or null while nobody sends it.</param>
 /// <param name="WithTelemetry">The drivers whose own collector is connected.</param>
@@ -34,7 +37,7 @@ public sealed record RoomContents(
     TowerSnapshotMessage? Tower,
     IReadOnlyList<string> WithTelemetry,
     IReadOnlyList<LapHistoryMessage> Laps,
-    IReadOnlyList<CarFrameMessage> Slow) : KeeperMessage;
+    IReadOnlyList<CarFrameMessage> Slow);
 
 /// <summary>Something that has changed in a room, for those who watch it.</summary>
 public sealed record ForViewers(LiveViewMessage Message) : KeeperMessage;
