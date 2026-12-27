@@ -519,6 +519,8 @@ describe('collector keys', () => {
     fill('Name on the dashboard', 'Laptop');
     press('Create key');
     await screen.findByText(/Choose a simulator under May upload/);
+    // The new key's title takes it first.
+    await waitFor(() => expect(document.activeElement?.tagName).toBe('H4'));
 
     const raceroom = screen.getByLabelText('RaceRoom');
     raceroom.focus();
