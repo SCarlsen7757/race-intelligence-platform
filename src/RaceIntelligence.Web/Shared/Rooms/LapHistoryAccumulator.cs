@@ -51,6 +51,21 @@ internal sealed class LapHistoryAccumulator
 
     private readonly Dictionary<string, DriverLapHistory> _drivers = [with(StringComparer.Ordinal)];
 
+    public LapHistoryAccumulator()
+    {
+    }
+
+    /// <summary>Goes on from what another hub had recorded.</summary>
+    public LapHistoryAccumulator(IReadOnlyDictionary<string, SavedLaps> saved)
+    {
+        foreach (var (driverKey, laps) in saved)
+        {
+            _drivers[driverKey] = new DriverLapHistory(laps);
+        }
+    }
+
+    public Dictionary<string, SavedLaps> ToSaved() => _drivers.ToDictionary(driver => driver.Key, driver => driver.Value.ToSaved());
+
     /// <summary>
     /// Applies a standings snapshot, returning the driver keys whose history gained a lap.
     /// </summary>
@@ -165,6 +180,21 @@ internal sealed class LapHistoryAccumulator
 
         /// <summary>When the newest snapshot with completed laps came. An older one can still be shown after it.</summary>
         private DateTimeOffset _hadLapsAtUtc;
+
+        public DriverLapHistory()
+        {
+        }
+
+        public DriverLapHistory(SavedLaps saved)
+        {
+            _laps.AddRange(saved.Laps);
+            _seeded = saved.HighestRecorded is not null;
+            _highestRecorded = saved.HighestRecorded ?? 0;
+            _truncated = saved.Truncated;
+            _lapInProgressValid = saved.LapInProgressValid;
+        }
+
+        public SavedLaps ToSaved() => new([.. _laps], _seeded ? _highestRecorded : null, _truncated, _lapInProgressValid);
 
         public int TimedLaps => _laps.Count(lap => lap.LapTimeMs is not null);
 

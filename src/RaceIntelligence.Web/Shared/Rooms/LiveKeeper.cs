@@ -7,7 +7,7 @@ namespace RaceIntelligence.Web.Shared.Rooms;
 /// <summary>
 /// Takes in what the hubs send, and passes it on to the rooms. There is one keeper, however many hubs there are.
 /// </summary>
-public sealed class LiveKeeper
+public sealed class LiveKeeper : IDisposable
 {
     /// <summary>A hub that has been silent for so long is gone, and its collectors with it.</summary>
     private static readonly TimeSpan HubGoneAfter = HubReports.Interval * 3;
@@ -20,6 +20,7 @@ public sealed class LiveKeeper
     private readonly Lock _gate = new();
 
     private readonly Dictionary<Guid, Hub> _hubs = [];
+    private readonly IDisposable _listening;
 
     /// <summary>Begins to listen to the hubs.</summary>
     public LiveKeeper(LiveRoomRegistry rooms, ILiveBus bus, TimeProvider timeProvider, ILogger<LiveKeeper> logger)
@@ -29,8 +30,11 @@ public sealed class LiveKeeper
         _rooms = rooms;
         _timeProvider = timeProvider;
         _logger = logger;
-        bus.ListenAsKeeper(Receive);
+        _listening = bus.ListenAsKeeper(Receive);
     }
+
+    /// <summary>Stops listening, because another hub is the keeper from now on.</summary>
+    public void Dispose() => _listening.Dispose();
 
     /// <summary>Removes the collectors of hubs that are gone, and the rooms that have ended.</summary>
     public void Sweep()

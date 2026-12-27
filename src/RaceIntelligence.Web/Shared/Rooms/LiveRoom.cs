@@ -33,7 +33,7 @@ public sealed class LiveRoom
     private static readonly TimeSpan SourceKeptFor = TimeSpan.FromMilliseconds(500);
 
     private readonly Dictionary<Guid, LivePublisherState> _publishers = [];
-    private readonly LapHistoryAccumulator _lapHistory = new();
+    private readonly LapHistoryAccumulator _lapHistory;
 
     /// <summary>Kept when a collector leaves, because the stored session is looked for when everybody has.</summary>
     private readonly List<Guid> _recordingIds = [];
@@ -87,9 +87,37 @@ public sealed class LiveRoom
         RoomId = roomId;
         Key = key;
         _clock = new SessionClock(sharedTime: key.ReplayId is not null);
+        _lapHistory = new LapHistoryAccumulator();
         CreatedAtUtc = createdAtUtc;
         _lastUpdatedAtUtc = createdAtUtc;
     }
+
+    /// <summary>Goes on with a room that another hub was the keeper of. Nobody is in it until the hubs have said who is connected.</summary>
+    /// <param name="saved">What that hub saved.</param>
+    /// <param name="keptUntilUtc">Until when it is kept without anybody.</param>
+    internal LiveRoom(SavedRoom saved, DateTimeOffset keptUntilUtc)
+    {
+        RoomId = saved.RoomId;
+        Key = saved.Key;
+        CreatedAtUtc = saved.CreatedAtUtc;
+        KeptUntilUtc = keptUntilUtc;
+        _lastUpdatedAtUtc = saved.LastUpdatedAtUtc;
+        _layoutLengthMeters = saved.LayoutLengthMeters;
+        _recordingIds.AddRange(saved.RecordingIds);
+        _sessionState = saved.SessionState;
+        _clock = new SessionClock(saved.Clock, sharedTime: saved.Key.ReplayId is not null);
+        _lapHistory = new LapHistoryAccumulator(saved.Laps);
+    }
+
+    /// <param name="sessions">Who was here with which session.</param>
+    internal SavedRoom ToSaved(IReadOnlyList<SavedSession> sessions) => new(
+        RoomId, Key, CreatedAtUtc, _lastUpdatedAtUtc, _layoutLengthMeters, [.. _recordingIds], sessions, _sessionState, _clock.ToSaved(), _lapHistory.ToSaved());
+
+    /// <summary>
+    /// Until when the room is kept, also when nobody is in it. After a change of keeper, collectors of the hub that is gone
+    /// need longer to come back than after a short loss of connection.
+    /// </summary>
+    internal DateTimeOffset KeptUntilUtc { get; }
 
     /// <summary>The opaque id viewers subscribe with, stable for this room's lifetime.</summary>
     public string RoomId { get; }
@@ -227,7 +255,7 @@ public sealed class LiveRoom
     /// <summary>Removes a publisher, returning the tower without it.</summary>
     /// <remarks>
     /// The room itself survives losing its last publisher, and is swept later by
-    /// <see cref="LiveRoomJanitor"/> instead. That grace period is what lets a collector whose
+    /// <see cref="KeeperService"/> instead. That grace period is what lets a collector whose
     /// socket dropped mid-race rejoin the room it was already in, keeping the room id — and so
     /// every viewer's subscription — intact across a reconnect.
     /// </remarks>

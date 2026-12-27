@@ -33,6 +33,12 @@ public sealed class LiveRoomRegistry(
     /// <summary>How long a new room stays off the list, while it could still become part of another one.</summary>
     private static readonly TimeSpan HiddenFor = TimeSpan.FromSeconds(2);
 
+    /// <summary>
+    /// How long a room is kept for its collectors after a change of keeper. They wait up to 30 seconds between two tries to
+    /// connect again, and all hubs may have been restarted.
+    /// </summary>
+    private static readonly TimeSpan KeptAfterRestore = TimeSpan.FromMinutes(2);
+
     /// <summary>How long after the end of the newest connection an older one of the same collector could still turn up.</summary>
     private static readonly TimeSpan OldConnectionGoneAfter = TimeSpan.FromMinutes(10);
 
@@ -94,6 +100,57 @@ public sealed class LiveRoomRegistry(
         lock (_gate)
         {
             return _rooms.GetValueOrDefault(roomId);
+        }
+    }
+
+    /// <summary>Goes on with the races that another hub was the keeper of.</summary>
+    internal void Restore(SavedRaces races)
+    {
+        lock (_gate)
+        {
+            var now = timeProvider.GetUtcNow();
+            foreach (var saved in races.Rooms)
+            {
+                var room = new LiveRoom(saved, now + KeptAfterRestore);
+                _rooms[room.RoomId] = room;
+                foreach (var (clientId, recordingId) in saved.Sessions)
+                {
+                    _knownSessions[(clientId, recordingId)] = room;
+                }
+            }
+
+            foreach (var (from, to) in races.MovedTo)
+            {
+                _movedTo[from] = to;
+            }
+
+            foreach (var (clientId, connection) in races.NewestConnections)
+            {
+                _newestConnections[clientId] = new NewestConnection(connection, now);
+                _highestConnection = Math.Max(_highestConnection, connection);
+            }
+        }
+    }
+
+    /// <summary>What the next keeper needs to go on.</summary>
+    internal SavedRaces ToSaved()
+    {
+        lock (_gate)
+        {
+            var sessions = _knownSessions.ToLookup(known => known.Value, known => new SavedSession(known.Key.ClientId, known.Key.RecordingId));
+            return new SavedRaces(
+                [.. _rooms.Values.Select(room => room.ToSaved([.. sessions[room]]))],
+                _movedTo.ToDictionary(),
+                _newestConnections.ToDictionary(newest => newest.Key, newest => newest.Value.Number));
+        }
+    }
+
+    /// <summary>Saves the races for the next keeper.</summary>
+    internal void Save()
+    {
+        lock (_gate)
+        {
+            hubs.Save(ToSaved());
         }
     }
 
@@ -174,7 +231,7 @@ public sealed class LiveRoomRegistry(
             // room it was in, or it would go on counting as a publisher of a session it no longer sees.
             var previous = _placements.GetValueOrDefault(identity.ClientId)?.Room;
 
-            _rooms[room.RoomId] = room;
+            var isNew = _rooms.TryAdd(room.RoomId, room);
             _knownSessions[(identity.ClientId, frame.RecordingId)] = room;
             _placements[identity.ClientId] = new Placement(identity, frame.RecordingId, room);
             _newestConnections[identity.ClientId] = new NewestConnection(identity.Connection);
@@ -185,7 +242,7 @@ public sealed class LiveRoomRegistry(
                 ComeOrGo(previous, at => previous.RemovePublisher(identity.ClientId, at));
             }
 
-            ComeOrGo(room, at => room.Announce(identity, frame, at));
+            ComeOrGo(room, at => room.Announce(identity, frame, at), save: isNew);
 
             logger.LogInformation(
                 "Publisher {ClientName} ({ClientId}) is publishing {Track} {Layout} as room {RoomId}.",
@@ -427,7 +484,7 @@ public sealed class LiveRoomRegistry(
             _knownSessions[known] = stays;
         }
 
-        ComeOrGo(stays, at => stays.Join(goes.TakeAll(), at));
+        ComeOrGo(stays, at => stays.Join(goes.TakeAll(), at), save: true);
         logger.LogInformation("Room {RoomId} is the same session as room {MovedTo} and is now part of it.", goes.RoomId, stays.RoomId);
     }
 
@@ -456,7 +513,7 @@ public sealed class LiveRoomRegistry(
 
             foreach (var (roomId, room) in _rooms)
             {
-                if (now - room.AbandonedSinceUtc < _options.RoomExpiry || room.HasPublishers)
+                if (now - room.AbandonedSinceUtc < _options.RoomExpiry || now < room.KeptUntilUtc || room.HasPublishers)
                 {
                     continue;
                 }
@@ -494,10 +551,21 @@ public sealed class LiveRoomRegistry(
     /// <summary>
     /// Changes who is in a room. That changes more than what viewers are told, so the hubs get all of the room first.
     /// </summary>
-    private void ComeOrGo(LiveRoom room, Func<DateTimeOffset, LiveRoomUpdate> change)
+    /// <param name="room">The room.</param>
+    /// <param name="change">Changes it.</param>
+    /// <param name="save">
+    /// Whether to save it before anybody hears of it. Otherwise the next keeper could know nothing of a room that viewers
+    /// have open.
+    /// </param>
+    private void ComeOrGo(LiveRoom room, Func<DateTimeOffset, LiveRoomUpdate> change, bool save = false)
     {
         var now = timeProvider.GetUtcNow();
         var update = change(now);
+        if (save)
+        {
+            Save();
+        }
+
         hubs.Send(BuildRooms(now) with { Changed = room.Contents(now) });
         Send(update);
     }
