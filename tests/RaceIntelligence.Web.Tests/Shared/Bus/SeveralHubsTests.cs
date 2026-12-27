@@ -487,8 +487,12 @@ public sealed class SeveralHubsTests
         ReplaceKeeper();
         anna.Disconnect();
         Report();
+
+        // Now the hub has heard of the new keeper, and asks it for everything.
+        Report();
         page.Read();
-        page.Tower!.Sectors.ShouldHaveSingleItem().Yellow.ShouldBe(true);
+        page.Tower!.Drivers.ShouldAllBe(row => row.CompletedLaps == 0);
+        page.Tower.Sectors.ShouldBeNull();
 
         _time.Advance(TimeSpan.FromSeconds(0.5));
         bo.See();
