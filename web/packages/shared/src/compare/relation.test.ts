@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   including,
+  lineOf,
   middleLine,
   pointsOf,
   rangeOf,
@@ -77,6 +78,15 @@ describe('the scale', () => {
 it('a scale can be made longer for a line, and keeps its middle', () => {
   expect(including([-1, 1], [0.5, Number.NaN, 1.25])).toEqual([-1.25, 1.25]);
   expect(including([-1, 1], [0.5])).toEqual([-1, 1]);
+});
+
+it('a chart without a line has none for as many values as another one draws a line through', () => {
+  const many = Array.from({ length: 300 }, (_, i): [number, number] => [i / 3, i % 7]);
+  const known = (kind: 'middle' | 'none') =>
+    lineOf(kind, { at: [], ...points(many) }, [0, 100]).filter(([x]) => !Number.isNaN(x));
+
+  expect(known('middle')).toHaveLength(30);
+  expect(known('none')).toEqual([]);
 });
 
 describe('the line of the middle', () => {

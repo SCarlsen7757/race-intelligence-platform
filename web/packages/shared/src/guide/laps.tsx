@@ -380,6 +380,19 @@ export function lapPages({
                         },
                       ]
                     : []),
+                  ...(scatters.some(({ line }) => line === 'none')
+                    ? [
+                        {
+                          name: 'Only dots',
+                          about: `${scatters
+                            .filter(({ line }) => line === 'none')
+                            .map(({ name }) => name)
+                            .join(
+                              ', ',
+                            )}: one line can't stand for all of them, so there is none, and the reference is not drawn.`,
+                        },
+                      ]
+                    : []),
                 ],
               },
               {

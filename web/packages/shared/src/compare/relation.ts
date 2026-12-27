@@ -117,6 +117,18 @@ export function reachLine({ x, y }: Pick<Points, 'x' | 'y'>): Line {
   return [...line, line[0]!];
 }
 
+/** The line of one lap. Empty when only its dots are drawn. */
+export const lineOf = (
+  line: Relation['line'],
+  points: Points,
+  across: readonly [number, number],
+): Line =>
+  ({
+    middle: () => middleLine(points, across),
+    reach: () => reachLine(points),
+    none: () => [],
+  })[line]();
+
 /** Whether a place has no other beside it. A line that ends where it began goes on from its last place. */
 export function isAlone(line: Line, i: number): boolean {
   const isKnown = (at: number) => line[at] !== undefined && !Number.isNaN(line[at][0]);

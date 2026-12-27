@@ -23,7 +23,7 @@ All commands, and in which folder they work, are in
 Use `npm run typecheck` or `npm run build` to run TypeScript 7. Both use the `typescript-compiler`
 alias explicitly because both installed versions provide a `tsc` binary. The `typescript` package
 stays on version 6 for type-aware linting until `typescript-eslint` supports version 7. At that
-point, upgrade `typescript`, remove the alias and switch the typecheck script to `tsc --noEmit`.
+point, upgrade `typescript`, remove the alias and switch every typecheck script, of the workspaces and of the root, to `tsc --noEmit`.
 
 ## Its place on the server
 
@@ -112,7 +112,8 @@ screen. It counts the samples as they were recorded, because the evenly spaced p
 would take the peaks off.
 
 Scatter draws one value against another from the same samples. Its charts are `SimLaps.relations`. The dots
-are only of the lap, and each lap has one line, because two laps of dots cannot be told apart.
+are only of the lap, and each lap has one line, because two laps of dots cannot be told apart. Where the values are
+on several lines at once, such as one for each gear, `line` is `none`. Then only the dots of the lap are drawn.
 
 What is marked in one of those charts is in the address as a chart and its values, and not as places, so
 that it can be found on any lap. `compare/moments.ts` finds it, `useMoments` loads what that takes, and

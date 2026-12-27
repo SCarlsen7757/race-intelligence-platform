@@ -149,9 +149,10 @@ export interface Relation {
   readonly when?: { readonly series: string; readonly above: number };
   /**
    * What the line of each lap is: the middle value along the way, or how far it reaches from zero in
-   * every direction. For the latter both axes have the same scale.
+   * every direction. For the latter both axes have the same scale. With `none` only the dots of the lap are
+   * drawn, for when the values are on several lines at once.
    */
-  readonly line: 'middle' | 'reach';
+  readonly line: 'middle' | 'reach' | 'none';
   /** For the guide. */
   readonly about: string;
 }
