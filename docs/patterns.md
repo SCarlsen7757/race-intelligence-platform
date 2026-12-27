@@ -259,15 +259,31 @@ answers is a function.
 
 ## Live hub
 
-### Change under the lock, send after it
-Every change that viewers must see in order goes through `LiveRoomRegistry.Update`. The room changes under its lock and says what to send,
-and sending happens when the lock is free, in the order of the changes. No viewer can hold up a collector.
+### The connections and the keeper only meet on the bus
+The hub has two halves. The connections (`Features`, `Publishers`, `Viewers`) belong to one hub, and there can be several. The
+keeper (`Rooms`) knows which sessions there are, and there is one. Messages between them go over `ILiveBus` as bytes, also
+in one program. An architecture test checks that neither calls the other.
+- **Example:** `src/RaceIntelligence.Web/Shared/Bus/ILiveBus.cs`
+
+### A message may get lost, and the state is sent again
+Nothing waits for an answer. What is sent is numbered, and each side says all of what it has again: a hub its collectors every
+two seconds, and the keeper everything to a hub that sees a hole. So a new message must be one that can be left out, or be
+part of what is sent again. A lap can be missing from the live view when the timing with it is lost just before a collector
+leaves. The upload has it.
+
+A hub never refuses a viewer because it doesn't know something itself. The viewer may come from another hub, which heard of
+it first. `LiveRoomCopies` asks the keeper, and refuses when the answer to that question doesn't have it either.
+- **Example:** `TakeList` in `src/RaceIntelligence.Web/Shared/Rooms/LiveRoomRegistry.cs`
+- **Test:** `SeveralHubsTests` loses, repeats and delays messages, and compares every page with the keeper
+
+### The keeper does one thing at a time
+Every method of `LiveRoomRegistry` takes its lock, changes a room and sends what has changed before it lets go. So the hubs
+hear of the changes in their order. Sending never waits, so no viewer can hold up a collector. A room has no lock and sends
+nothing itself.
 - **Example:** `src/RaceIntelligence.Web/Shared/Rooms/LiveRoomRegistry.cs`
-- **Not for:** the frames of a car. There are too many of them, and each stands alone.
 
 ### Locks are taken in one order
-Registry `_placing`, room `_sending`, then room `_gate` or viewer `_switching`. Never take an earlier one
-while holding a later one.
+Collectors, keeper, rooms, copies, then viewer. Never take an earlier one while holding a later one.
 - **Not for:** a lock that is used in one class and calls nothing else while it is held
 
 ### The view of one collector, as a whole

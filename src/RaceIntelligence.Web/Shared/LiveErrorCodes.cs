@@ -10,9 +10,6 @@ namespace RaceIntelligence.Web.Shared;
 /// </remarks>
 public static class LiveErrorCodes
 {
-    /// <summary>The viewer asked to watch a room the hub does not have.</summary>
-    public const string UnknownRoom = "unknownRoom";
-
     /// <summary>The room a viewer was watching has expired or ended.</summary>
     public const string RoomClosed = "roomClosed";
 

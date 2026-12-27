@@ -5,6 +5,8 @@ using RaceIntelligence.Web.Features.ListRooms;
 using RaceIntelligence.Web.Features.PublishTelemetry;
 using RaceIntelligence.Web.Features.WatchSession;
 using RaceIntelligence.Web.Shared;
+using RaceIntelligence.Web.Shared.Bus;
+using RaceIntelligence.Web.Shared.Publishers;
 using RaceIntelligence.Web.Shared.Rooms;
 using RaceIntelligence.Web.Shared.Viewers;
 
@@ -48,12 +50,25 @@ public static class LiveHubRegistration
         // The hub is a singleton graph holding all live state in memory. Nothing is persisted: a
         // live frame is superseded within milliseconds, the archive path already stores what is
         // worth keeping, and a restart mid-race costs a reconnect rather than data.
-        services.AddSingleton<LiveViewerRegistry>();
+        services.AddSingleton<ILiveBus, LocalLiveBus>();
+
+        // The keeper: which sessions there are, and who is in which.
+        services.AddSingleton(provider => new KeeperLink(
+            provider.GetRequiredService<ILiveBus>(), provider.GetRequiredService<TimeProvider>().GetUtcNow().UtcTicks));
         services.AddSingleton<LiveRoomRegistry>();
+        services.AddSingleton<LiveKeeper>();
         services.AddHostedService<LiveRoomJanitor>();
 
-        // Neither session type holds per-connection state — that lives in LiveViewer and the room
-        // registry — so one instance serves every connection.
+        // The connections. The janitor comes first, because it brings the keeper that the first report goes to.
+        services.AddSingleton<HubLink>();
+        services.AddSingleton<ConnectionNumbers>();
+        services.AddSingleton<LiveCollectors>();
+        services.AddSingleton<LiveViewerRegistry>();
+        services.AddSingleton<LiveRoomCopies>();
+        services.AddHostedService<HubReports>();
+
+        // Neither session type holds per-connection state — that lives in LiveViewer and LiveCollectors —
+        // so one instance serves every connection.
         services.AddSingleton<PublisherSession>();
         services.AddSingleton<ViewerSession>();
 

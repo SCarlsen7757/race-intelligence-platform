@@ -276,12 +276,7 @@ export type LiveViewMessage =
 
 /** Mirrors `LiveErrorCodes`. Branch on these, never on the message text. */
 export type LiveErrorCode =
-  | 'unknownRoom'
-  | 'roomClosed'
-  | 'unknownDriver'
-  | 'noTelemetryForDriver'
-  | 'notWatchingRoom'
-  | 'malformedCommand';
+  'roomClosed' | 'unknownDriver' | 'noTelemetryForDriver' | 'notWatchingRoom' | 'malformedCommand';
 
 /** Subscribes to a room's timing tower, or leaves with `roomId: null`. */
 export interface WatchRoomCommand {

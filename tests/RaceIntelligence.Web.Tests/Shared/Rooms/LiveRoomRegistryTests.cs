@@ -4,7 +4,6 @@ using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
 using RaceIntelligence.Web.Shared;
 using RaceIntelligence.Web.Shared.Rooms;
-using RaceIntelligence.Web.Shared.Viewers;
 using RaceIntelligence.Web.Tests.Support;
 using Shouldly;
 
@@ -22,7 +21,7 @@ public sealed class LiveRoomRegistryTests
 
         hub.Rooms.Announce(LiveDtoFactory.Identity(), LiveDtoFactory.SessionFrame(track: "Spa"));
 
-        var rooms = hub.Rooms.BuildRoomList().Rooms;
+        var rooms = hub.Copies.List!.Rooms;
         rooms.ShouldHaveSingleItem().TrackName.ShouldBe("Spa");
     }
 
@@ -39,7 +38,7 @@ public sealed class LiveRoomRegistryTests
         hub.Rooms.Announce(identity, LiveDtoFactory.SessionFrame(Guid.NewGuid(), sessionType: 2));
         hub.Rooms.Announce(identity, LiveDtoFactory.SessionFrame(Guid.NewGuid(), sessionType: 3));
 
-        var rooms = hub.Rooms.BuildRoomList().Rooms;
+        var rooms = hub.Copies.List!.Rooms;
         rooms.Count.ShouldBe(2);
         rooms.Where(room => room.Publishers.Count > 0).ShouldHaveSingleItem().SessionType.ShouldBe(3);
     }
@@ -54,6 +53,7 @@ public sealed class LiveRoomRegistryTests
 
         hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(driverCount: 4));
 
+        viewer.Queue.TryRead().ShouldBeOfType<RoomListMessage>().Rooms.ShouldHaveSingleItem().DriverCount.ShouldBe(4);
         var tower = viewer.Queue.TryRead().ShouldBeOfType<TowerSnapshotMessage>();
         tower.Drivers.Count.ShouldBe(4);
     }
@@ -64,10 +64,11 @@ public sealed class LiveRoomRegistryTests
         var hub = new LiveHubFixture();
         var identity = LiveDtoFactory.Identity();
         hub.AnnounceRoom(identity);
-        var viewer = hub.AddViewer("some-other-room");
+        var viewer = hub.AddViewer(hub.AnnounceRoom(LiveDtoFactory.Identity(), track: "Monza").RoomId);
 
         hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame());
 
+        viewer.Queue.TryRead().ShouldBeOfType<RoomListMessage>();
         viewer.Queue.TryRead().ShouldBeNull();
     }
 
@@ -153,6 +154,7 @@ public sealed class LiveRoomRegistryTests
 
         hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(driverCount: 3));
 
+        viewer.Queue.TryRead().ShouldBeOfType<RoomListMessage>();
         var tower = viewer.Queue.TryRead().ShouldBeOfType<TowerSnapshotMessage>();
         tower.Drivers.Single(row => row.DriverKey == "2").Tier.ShouldBe(LiveDataTier.Self);
         tower.Drivers.Where(row => row.DriverKey != "2")
@@ -187,7 +189,7 @@ public sealed class LiveRoomRegistryTests
         hub.Time.Advance(TimeSpan.FromSeconds(10));
         hub.Rooms.Announce(identity, LiveDtoFactory.SessionFrame());
 
-        hub.Rooms.BuildRoomList().Rooms.ShouldHaveSingleItem().RoomId.ShouldBe(room.RoomId);
+        hub.Copies.List!.Rooms.ShouldHaveSingleItem().RoomId.ShouldBe(room.RoomId);
     }
 
     [Fact]
@@ -287,7 +289,7 @@ public sealed class LiveRoomRegistryTests
     public void The_room_list_reaches_every_viewer_when_a_session_starts()
     {
         var hub = new LiveHubFixture();
-        var watching = hub.AddViewer("some-other-room");
+        var watching = hub.AddViewer(hub.AnnounceRoom(LiveDtoFactory.Identity(), track: "Monza").RoomId);
 
         hub.Rooms.Announce(LiveDtoFactory.Identity(), LiveDtoFactory.SessionFrame());
 
@@ -305,7 +307,7 @@ public sealed class LiveRoomRegistryTests
 
         hub.Rooms.ApplyStandings(identity, LiveDtoFactory.StandingsFrame(driverCount: 12));
 
-        var room = hub.Rooms.BuildRoomList().Rooms.ShouldHaveSingleItem();
+        var room = hub.Copies.List!.Rooms.ShouldHaveSingleItem();
         room.DriverCount.ShouldBe(12);
 
         var publisher = room.Publishers.ShouldHaveSingleItem();
@@ -354,22 +356,6 @@ public sealed class LiveRoomRegistryTests
 
         hub.Rooms.ApplyStandings(shown, LiveDtoFactory.StandingsFrame(driverCount: 20));
         viewer.Queue.TryRead().ShouldBeOfType<TowerSnapshotMessage>().Drivers.Count.ShouldBe(20);
-    }
-
-    /// <summary>Read before that, the last frame could be older than one that the viewer was not offered yet.</summary>
-    [Fact]
-    public void A_viewer_already_gets_new_frames_when_the_last_one_is_read()
-    {
-        var viewer = new LiveViewer();
-        bool? wasFocused = null;
-
-        viewer.Focus("77", () =>
-        {
-            wasFocused = viewer.IsFocused("77");
-            return null;
-        });
-
-        wasFocused.ShouldBe(true);
     }
 
     /// <summary>A lost connection is not the end of the race. The pit window and the length of it must not go blank.</summary>
@@ -433,7 +419,8 @@ public sealed class LiveRoomRegistryTests
         hub.Rooms.ApplyStandings(paused, LiveDtoFactory.StandingsFrame(driverCount: 20));
 
         hub.Time.Advance(TimeSpan.FromMinutes(5));
+        hub.Rooms.RemoveExpiredRooms();
 
-        hub.Rooms.BuildRoomList().Rooms.ShouldHaveSingleItem().DriverCount.ShouldBe(20);
+        hub.Copies.List!.Rooms.ShouldHaveSingleItem().DriverCount.ShouldBe(20);
     }
 }

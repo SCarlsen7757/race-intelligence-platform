@@ -5,9 +5,12 @@ using Microsoft.Extensions.Time.Testing;
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Identity.Client;
 using RaceIntelligence.Live.Contracts.Publish;
+using RaceIntelligence.Live.Contracts.View;
 using RaceIntelligence.Web.Features.PublishTelemetry;
 using RaceIntelligence.Web.Features.WatchSession;
 using RaceIntelligence.Web.Shared;
+using RaceIntelligence.Web.Shared.Bus;
+using RaceIntelligence.Web.Shared.Publishers;
 using RaceIntelligence.Web.Shared.Rooms;
 using RaceIntelligence.Web.Shared.Transport;
 using RaceIntelligence.Web.Shared.Viewers;
@@ -32,8 +35,16 @@ public sealed class LiveHubFixture
         });
 
         Time = new FakeTimeProvider(DateTimeOffset.Parse("2026-08-16T12:00:00Z", null));
+        var bus = new LocalLiveBus();
+        Rooms = new LiveRoomRegistry(new KeeperLink(bus, keeper: 1), Options, Time, NullLogger<LiveRoomRegistry>.Instance);
+        _ = new LiveKeeper(Rooms, bus, Time, NullLogger<LiveKeeper>.Instance);
+        var link = new HubLink(bus);
+        var connections = new ConnectionNumbers(Time);
+        Collectors = new LiveCollectors(link, connections, Time);
         Viewers = new LiveViewerRegistry();
-        Rooms = new LiveRoomRegistry(Viewers, Options, Time, NullLogger<LiveRoomRegistry>.Instance);
+        Copies = new LiveRoomCopies(Viewers, connections, link, bus, NullLogger<LiveRoomCopies>.Instance);
+        Reports = new HubReports(Collectors, Copies, link, Time);
+        Reports.Report();
     }
 
     public IOptions<LiveHubOptions> Options { get; }
@@ -44,6 +55,13 @@ public sealed class LiveHubFixture
 
     public LiveRoomRegistry Rooms { get; }
 
+    public LiveCollectors Collectors { get; }
+
+    public LiveRoomCopies Copies { get; }
+
+    /// <summary>What the hub does by itself every now and then. Here a test does it.</summary>
+    public HubReports Reports { get; }
+
     public FakeCollectorKeys Keys { get; } = new();
 
     public Task PublishAsync(ILiveSocket socket, CollectorOwner? owner = null) =>
@@ -51,12 +69,12 @@ public sealed class LiveHubFixture
 
     /// <summary>Until the hub or the collector closes the connection. A hub that forgets to must not hang the tests.</summary>
     public Task PublishAsync(ILiveSocket socket, PublisherPass pass) =>
-        new PublisherSession(Rooms, Keys, Options, Time, NullLogger<PublisherSession>.Instance)
+        new PublisherSession(Collectors, Keys, Options, Time, NullLogger<PublisherSession>.Instance)
             .RunAsync(socket, pass, TestContext.Current.CancellationToken)
             .WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
     public ViewerSession CreateViewerSession() =>
-        new(Rooms, Viewers, Time, NullLogger<ViewerSession>.Instance);
+        new(Copies, NullLogger<ViewerSession>.Instance);
 
     /// <summary>Registers a viewer directly, for tests about fan-out rather than about the socket.</summary>
     public LiveViewer AddViewer(string? roomId = null, string? focusDriverKey = null)
@@ -71,7 +89,7 @@ public sealed class LiveHubFixture
 
         if (focusDriverKey is not null)
         {
-            viewer.Focus(focusDriverKey, () => null);
+            viewer.Focus(focusDriverKey);
         }
 
         return viewer;
@@ -101,7 +119,7 @@ public sealed class LiveHubFixture
             playerName: playerName);
         if (sharedWith is null)
         {
-            return Rooms.Announce(identity, frame);
+            return Rooms.Announce(identity, frame)!;
         }
 
         Rooms.Place(identity, frame, sharedWith);
@@ -113,6 +131,9 @@ public sealed class LiveHubFixture
 public static class LiveDtoFactory
 {
     /// <summary>What everything is about that doesn't say otherwise.</summary>
+    /// <summary>Every identity is another connection, and a newer one than those before it.</summary>
+    private static long _connections;
+
     public static readonly Guid RecordingId = Guid.Parse("11111111-2222-3333-4444-555555555555");
 
     public static LivePublisherIdentity Identity(
@@ -123,7 +144,10 @@ public static class LiveDtoFactory
             clientId ?? Guid.NewGuid(),
             clientName,
             "1.0.0",
-            connectedAtUtc ?? DateTimeOffset.Parse("2026-08-16T12:00:00Z", null));
+            connectedAtUtc ?? DateTimeOffset.Parse("2026-08-16T12:00:00Z", null),
+            ReplayId: null,
+            Interlocked.Increment(ref _connections),
+            HubId: Guid.Empty);
 
     public static LiveHello Hello(Guid? clientId = null, int? schemaVersion = null, string gameKey = "raceroom", Guid? replayId = null) =>
         new(
@@ -238,4 +262,18 @@ public static class LiveDtoFactory
         CapturedAtUtc = DateTimeOffset.Parse("2026-08-16T12:00:00Z", null),
         Drivers = drivers,
     };
+}
+
+/// <summary>Reads what the hubs are told about a room.</summary>
+internal static class LiveRoomReader
+{
+    public static LapHistoryMessage? LapHistoryFor(this LiveRoom room, string driverKey) =>
+        Contents(room).Laps.SingleOrDefault(laps => laps.DriverKey == driverKey);
+
+    public static CarFrameMessage? LatestSlowFrameFor(this LiveRoom room, string driverKey) =>
+        Contents(room).Slow.SingleOrDefault(car => car.DriverKey == driverKey);
+
+    public static IReadOnlyList<string> WithTelemetry(this LiveRoom room) => Contents(room).WithTelemetry;
+
+    private static RoomContents Contents(LiveRoom room) => room.Contents(DateTimeOffset.UnixEpoch);
 }

@@ -228,7 +228,7 @@ export class LiveConnection {
   /** Notices when the watched room goes, and drops the errors that say nothing about it. */
   private concernsThisRoom(message: LiveViewMessage): boolean {
     if (message.type === 'error') {
-      if (message.code === 'unknownRoom' || message.code === 'roomClosed') {
+      if (message.code === 'roomClosed') {
         // Still on its way when another room was chosen.
         if (message.roomId !== this.watchedRoomId) {
           return false;

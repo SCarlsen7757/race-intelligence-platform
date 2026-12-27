@@ -24,9 +24,8 @@ namespace RaceIntelligence.Web.Shared.Rooms;
 /// one.
 /// </para>
 /// <para>
-/// <b>Guarded by the owning room's lock.</b> Nothing here is thread-safe on its own — it is only
-/// ever touched from inside <c>LiveRoom</c>'s <c>_gate</c>, and <see cref="SnapshotFor"/> returns a
-/// copy precisely so the caller can broadcast it after leaving the lock.
+/// <b>Guarded by the lock of LiveRoomRegistry.</b> Nothing here is thread-safe on its own — it is only
+/// ever touched through a <c>LiveRoom</c>, and those are only touched while that lock is held.
 /// </para>
 /// </remarks>
 internal sealed class LapHistoryAccumulator
@@ -110,12 +109,8 @@ internal sealed class LapHistoryAccumulator
     /// <summary>The laps of all drivers together that have a time.</summary>
     public int TimedLaps => _drivers.Values.Sum(history => history.TimedLaps);
 
-    /// <summary>Whether this driver has been seen in a snapshot at all.</summary>
-    /// <remarks>
-    /// Separate from "has laps": a driver who has been seen but completed nothing has an empty
-    /// history, which is a real answer. Only a key that has never appeared is unknown.
-    /// </remarks>
-    public bool Knows(string driverKey) => _drivers.ContainsKey(driverKey);
+    /// <summary>Every driver who has ever been seen, also those who have not completed a lap.</summary>
+    public IEnumerable<string> Drivers => _drivers.Keys;
 
     /// <summary>
     /// Whether this driver's most recently completed lap was valid, for the tower's last-lap column.
@@ -138,7 +133,7 @@ internal sealed class LapHistoryAccumulator
         _drivers.TryGetValue(driverKey, out var history) ? history.LastCompletedLapValid : null;
 
     /// <summary>
-    /// The full history for one driver, as a copy safe to broadcast outside the room's lock.
+    /// The full history for one driver, as a copy that later laps don't change.
     /// </summary>
     public (IReadOnlyList<LapRecord> Laps, bool Truncated) SnapshotFor(string driverKey) =>
         _drivers.TryGetValue(driverKey, out var history)

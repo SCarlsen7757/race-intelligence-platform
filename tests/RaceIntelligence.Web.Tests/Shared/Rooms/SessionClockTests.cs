@@ -1,5 +1,6 @@
 using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Live.Contracts.View;
+using RaceIntelligence.Web.Shared.Publishers;
 using RaceIntelligence.Web.Shared.Rooms;
 using RaceIntelligence.Web.Tests.Support;
 using Shouldly;
@@ -192,7 +193,7 @@ public class SessionClockTests
         var hub = new LiveHubFixture();
         var first = LiveDtoFactory.Identity();
         var second = LiveDtoFactory.Identity();
-        var room = hub.Rooms.Announce(first, LiveDtoFactory.SessionFrame(Mine));
+        var room = hub.Rooms.Announce(first, LiveDtoFactory.SessionFrame(Mine))!;
         hub.Rooms.Place(second, LiveDtoFactory.SessionFrame(Yours), room);
         TowerSnapshotMessage Report(LivePublisherIdentity from, Guid session, double gameTime, string leader)
         {

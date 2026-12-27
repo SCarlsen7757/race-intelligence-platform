@@ -49,6 +49,28 @@ public sealed class CodePatternTests
                 || argument.ToString().Contains("timeProvider", StringComparison.OrdinalIgnoreCase))) ?? false;
     }
 
+    /// <summary>
+    /// The keeper can be in another program than the connections. A call from one to the other would work in every test with
+    /// one hub, and only there.
+    /// </summary>
+    [Fact]
+    public void The_two_halves_of_the_live_hub_only_meet_on_the_bus()
+    {
+        string[] keeper = ["LiveRoomRegistry", "LiveRoom", "LiveKeeper", "LiveRoomJanitor", "KeeperLink"];
+        string[] connections = ["LiveViewerRegistry", "LiveViewer", "LiveRoomCopies", "LiveCollectors", "HubLink"];
+        var hub = Code().Where(file => file.Path.Contains($"{Path.DirectorySeparatorChar}RaceIntelligence.Web{Path.DirectorySeparatorChar}", StringComparison.Ordinal)).ToList();
+
+        In("Rooms").ShouldNotBeEmpty();
+        In("Rooms").SelectMany(file => Uses(file, connections)).ShouldBeEmpty();
+        In("Features", "Viewers", "Publishers").SelectMany(file => Uses(file, keeper)).ShouldBeEmpty();
+
+        IEnumerable<CodeFile> In(params string[] folders) =>
+            hub.Where(file => file.Path.Split(Path.DirectorySeparatorChar).Intersect(folders).Any());
+
+        static IEnumerable<string> Uses(CodeFile file, string[] names) => file.Root.DescendantNodes().OfType<IdentifierNameSyntax>()
+            .Where(name => names.Contains(name.Identifier.Text)).Select(file.At);
+    }
+
     [Fact]
     public void Our_own_settings_are_checked_at_the_start()
     {

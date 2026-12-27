@@ -154,7 +154,7 @@ export class LiveStore {
       case 'error':
         // Nothing more comes from a session that is over, but what it was is still true. A socket that was
         // down for longer than the hub keeps a room hears about it as an unknown room.
-        if (message.code === 'unknownRoom' || message.code === 'roomClosed') {
+        if (message.code === 'roomClosed') {
           this.interruptFocus();
         }
 

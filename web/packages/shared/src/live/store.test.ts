@@ -51,7 +51,7 @@ describe('LiveStore', () => {
     store.subscribe(listener);
 
     store.apply({ type: 'roomList', rooms: [] });
-    store.apply({ type: 'error', code: 'unknownRoom', message: 'gone' });
+    store.apply({ type: 'error', code: 'roomClosed', message: 'gone' });
     store.apply(tower);
 
     expect(listener).toHaveBeenCalledTimes(3);

@@ -2,6 +2,7 @@ using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Live.Contracts.Mapping;
 using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
+using RaceIntelligence.Web.Shared.Publishers;
 using RaceIntelligence.Web.Shared.Rooms;
 using RaceIntelligence.Web.Tests.Support;
 using Shouldly;
@@ -26,7 +27,7 @@ public sealed class SameSessionTests
 
         public int Laps { get; set; }
 
-        public LiveRoom Room => hub.Rooms.BuildRoomList().Rooms
+        public LiveRoom Room => hub.Rooms.BuildRooms(hub.Time.GetUtcNow()).All
             .Where(room => room.Publishers.Any(publisher => publisher.ClientId == Identity.ClientId))
             .Select(room => hub.Rooms.FindByRoomId(room.RoomId)!).ShouldHaveSingleItem();
 
@@ -51,7 +52,7 @@ public sealed class SameSessionTests
         /// <summary>The same collector on a new connection.</summary>
         public Driver Reconnect()
         {
-            Identity = Identity with { ConnectedAtUtc = hub.Time.GetUtcNow() };
+            Identity = Identity with { ConnectedAtUtc = hub.Time.GetUtcNow(), Connection = LiveDtoFactory.Identity().Connection };
             return Announce();
         }
 
@@ -64,7 +65,7 @@ public sealed class SameSessionTests
 
     private void Wait(double seconds) => _hub.Time.Advance(TimeSpan.FromSeconds(seconds));
 
-    private int RoomsWithSomebody => _hub.Rooms.BuildRoomList().Rooms.Count(room => room.Publishers.Count > 0);
+    private int RoomsWithSomebody => _hub.Copies.List!.Rooms.Count(room => room.Publishers.Count > 0);
 
     [Fact]
     public void Two_who_see_each_other_get_one_room()
@@ -249,7 +250,7 @@ public sealed class SameSessionTests
         var anna = new Driver(_hub, "anna").Announce();
         var before = anna.Session;
         anna.StartAgain(600).See();
-        var room = _hub.Rooms.BuildRoomList().Rooms.Single(open => open.Publishers.Count > 0);
+        var room = _hub.Copies.List!.Rooms.Single(open => open.Publishers.Count > 0);
 
         _hub.Rooms.ApplyCar(anna.Identity, LiveDtoFactory.CarFrame(rate: LiveRate.Slow) with { RecordingId = before });
         _hub.Rooms.FindByRoomId(room.RoomId)!.LatestSlowFrameFor("anna").ShouldBeNull();
@@ -461,7 +462,7 @@ public sealed class SameSessionTests
         var first = anna.Room;
         Wait(0.1);
         var bo = new Driver(_hub, "bo", "anna");
-        var second = _hub.Rooms.Announce(bo.Identity, LiveDtoFactory.SessionFrame(bo.Session, simDriverId: "bo"));
+        var second = _hub.Rooms.Announce(bo.Identity, LiveDtoFactory.SessionFrame(bo.Session, simDriverId: "bo"))!;
         anna.See();
         bo.See();
         var socket = new FakeLiveSocket();
@@ -489,16 +490,17 @@ public sealed class SameSessionTests
     {
         new Driver(_hub, "anna", "bo").Announce().See();
         var other = new Driver(_hub, "di").Announce();
-        _hub.Rooms.BuildRoomList().Rooms.ShouldHaveSingleItem();
+        _hub.Copies.List!.Rooms.ShouldHaveSingleItem();
 
         other.See();
-        _hub.Rooms.BuildRoomList().Rooms.Count.ShouldBe(2);
+        _hub.Copies.List!.Rooms.Count.ShouldBe(2);
 
         // One that never sends timing is shown all the same.
         new Driver(_hub, "ed").Announce();
-        _hub.Rooms.BuildRoomList().Rooms.Count.ShouldBe(2);
+        _hub.Copies.List!.Rooms.Count.ShouldBe(2);
         Wait(2);
-        _hub.Rooms.BuildRoomList().Rooms.Count.ShouldBe(3);
+        _hub.Rooms.RemoveExpiredRooms();
+        _hub.Copies.List!.Rooms.Count.ShouldBe(3);
     }
 
     [Fact]
@@ -507,7 +509,7 @@ public sealed class SameSessionTests
         var anna = new Driver(_hub, "anna", "bo").Announce().See();
         var replay = LiveDtoFactory.Identity() with { ReplayId = Guid.NewGuid() };
         var session = LiveDtoFactory.SessionFrame(simDriverId: "bo");
-        var room = _hub.Rooms.Announce(replay, session);
+        var room = _hub.Rooms.Announce(replay, session)!;
 
         for (var i = 0; i < 3; i++, Wait(1))
         {
@@ -526,17 +528,16 @@ public sealed class SameSessionTests
         var (one, two) = (LiveDtoFactory.Identity() with { ReplayId = replay }, LiveDtoFactory.Identity() with { ReplayId = replay });
         var first = LiveDtoFactory.SessionFrame(simDriverId: "anna");
         var second = LiveDtoFactory.SessionFrame(simDriverId: "bo");
-        var room = _hub.Rooms.Announce(one, first);
+        var room = _hub.Rooms.Announce(one, first)!;
         _hub.Rooms.Announce(two, second).ShouldBe(room);
 
         See(one, first);
         See(two, second);
-        room.GetFocusAvailability("anna").ShouldBe(DriverFocusAvailability.Available);
-        room.GetFocusAvailability("bo").ShouldBe(DriverFocusAvailability.Available);
+        room.WithTelemetry().ShouldBe(["anna", "bo"], ignoreOrder: true);
 
         _hub.Rooms.LeaveSession(one, first.RecordingId);
         See(two, second);
-        room.GetFocusAvailability("anna").ShouldBe(DriverFocusAvailability.ObservedOnly);
+        room.WithTelemetry().ShouldBe(["bo"]);
         room.Snapshot(_hub.Time.GetUtcNow()).ShouldNotBeNull().Drivers.Count.ShouldBe(2);
         _hub.Rooms.Count.ShouldBe(1);
 
@@ -565,13 +566,9 @@ public sealed class SameSessionTests
                 }
             }, ct)).Append(Task.Run(() =>
             {
-                foreach (var room in hub.Rooms.BuildRoomList().Rooms)
+                foreach (var room in hub.Copies.List!.Rooms)
                 {
-                    if (hub.Rooms.FindByRoomId(room.RoomId) is { } found)
-                    {
-                        found.InOrder(() => viewer.WatchRoom(hub.Rooms.FindByRoomId(room.RoomId)?.RoomId));
-                    }
-
+                    hub.Copies.Watch(viewer, room.RoomId);
                     hub.Rooms.RemoveExpiredRooms();
                 }
             }, ct));
@@ -586,7 +583,7 @@ public sealed class SameSessionTests
                 }
             }
 
-            hub.Rooms.BuildRoomList().Rooms.ShouldHaveSingleItem().Publishers.Count.ShouldBe(4);
+            hub.Copies.List!.Rooms.ShouldHaveSingleItem().Publishers.Count.ShouldBe(4);
         }
     }
 }

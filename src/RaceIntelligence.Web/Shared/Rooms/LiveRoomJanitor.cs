@@ -12,7 +12,7 @@ namespace RaceIntelligence.Web.Shared.Rooms;
 /// two people watching the same page seeing different sessions.
 /// </remarks>
 public sealed class LiveRoomJanitor(
-    LiveRoomRegistry rooms,
+    LiveKeeper keeper,
     IOptions<LiveHubOptions> options,
     TimeProvider timeProvider,
     ILogger<LiveRoomJanitor> logger) : BackgroundService
@@ -28,7 +28,7 @@ public sealed class LiveRoomJanitor(
             {
                 try
                 {
-                    rooms.RemoveExpiredRooms();
+                    keeper.Sweep();
                 }
                 catch (Exception ex)
                 {

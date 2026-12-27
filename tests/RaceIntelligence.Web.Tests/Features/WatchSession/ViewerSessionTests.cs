@@ -2,6 +2,7 @@ using System.Net.WebSockets;
 using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
 using RaceIntelligence.Web.Shared;
+using RaceIntelligence.Web.Shared.Publishers;
 using RaceIntelligence.Web.Shared.Rooms;
 using RaceIntelligence.Web.Tests.Support;
 using Shouldly;
@@ -24,8 +25,22 @@ public sealed class ViewerSessionTests
         Func<IReadOnlyList<LiveViewMessage>, bool> isEnough)
     {
         var running = hub.CreateViewerSession().RunAsync(socket, TestContext.Current.CancellationToken);
+        using var enough = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var asking = AskKeeperAsync(hub, enough.Token);
         var messages = await socket.CollectUntilAllAsync(isEnough);
+        await enough.CancelAsync();
+        await asking.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         return await EndAsync(socket, running, messages);
+    }
+
+    /// <summary>Asks the keeper whenever a viewer wants something that the hub doesn't know, as the hub does by itself.</summary>
+    private static async Task AskKeeperAsync(LiveHubFixture hub, CancellationToken enough)
+    {
+        while (true)
+        {
+            await hub.Copies.HasQuestion.WaitAsync(enough);
+            hub.Reports.Report();
+        }
     }
 
     /// <summary>
@@ -126,6 +141,7 @@ public sealed class ViewerSessionTests
             .ShouldBeLessThan(order.IndexOf(typeof(TowerSnapshotMessage)));
     }
 
+    /// <summary>This hub may not have heard of it yet, so it asks the keeper first.</summary>
     [Fact]
     public async Task Watching_an_unknown_room_is_answered_with_an_error()
     {
@@ -133,9 +149,13 @@ public sealed class ViewerSessionTests
         var socket = new FakeLiveSocket();
         socket.PushCommand(new WatchRoomCommand("no-such-room"));
 
-        var messages = await RunUntilAsync<LiveErrorMessage>(hub, socket);
+        var running = hub.CreateViewerSession().RunAsync(socket, TestContext.Current.CancellationToken);
+        await hub.Copies.HasQuestion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        socket.DrainViewMessages().ShouldNotContain(message => message is LiveErrorMessage);
+        hub.Reports.Report();
 
-        messages.OfType<LiveErrorMessage>().ShouldHaveSingleItem().Code.ShouldBe(LiveErrorCodes.UnknownRoom);
+        var messages = await EndAsync(socket, running, await socket.CollectUntilAsync(message => message is LiveErrorMessage));
+        messages.OfType<LiveErrorMessage>().ShouldHaveSingleItem().Code.ShouldBe(LiveErrorCodes.RoomClosed);
     }
 
     [Fact]
@@ -381,7 +401,8 @@ public sealed class ViewerSessionTests
             hub, socket, sent => sent.OfType<LiveErrorMessage>().Any() && sent.OfType<LapHistoryMessage>().Any());
 
         messages.OfType<LiveErrorMessage>().ShouldHaveSingleItem().Code.ShouldBe(LiveErrorCodes.UnknownDriver);
-        messages.OfType<LapHistoryMessage>().ShouldHaveSingleItem().DriverKey.ShouldBe("2");
+        // The laps of the other driver may come a second time, with the keeper's answer.
+        messages.OfType<LapHistoryMessage>().ShouldAllBe(laps => laps.DriverKey == "2");
     }
 
     [Fact]

@@ -136,26 +136,11 @@ public sealed class LiveViewer
     /// Re-stating an existing focus is a no-op rather than an error: a dashboard replaying its
     /// subscriptions after a reconnect must not be refused for asking for what it already has.
     /// </remarks>
-    /// <param name="driverKey">Whom to follow.</param>
-    /// <param name="latest">Reads what was last sent of them. Called when newer frames can already be offered, so that none is missed.</param>
-    public void Focus(string driverKey, Func<CarFrameMessage?> latest)
+    public void Focus(string driverKey)
     {
         ArgumentNullException.ThrowIfNull(driverKey);
-        ArgumentNullException.ThrowIfNull(latest);
 
-        lock (_switching)
-        {
-            var isNew = _focusDriverKeys.TryAdd(driverKey, 0);
-            if (!isNew)
-            {
-                return;
-            }
-
-            if (latest() is { } frame)
-            {
-                OfferCar(frame);
-            }
-        }
+        _focusDriverKeys[driverKey] = 0;
     }
 
     /// <summary>Removes one driver from that set, dropping any frame already waiting for them.</summary>

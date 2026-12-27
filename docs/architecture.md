@@ -100,6 +100,8 @@ properties define the live one, and each is the opposite of what the archive pat
   of the room, because a stint only means anything as a sequence and a race engineer reading tyre
   degradation off five laps needs all five. It is bounded (512 laps per driver, drop-oldest, with a
   `truncated` flag on the wire) and forgotten when the room expires, so it is retention, not storage.
+- **In two halves.** The connections pass on what collectors send, and answer viewers from a copy of every race. The keeper
+  decides who is in which race and counts the laps. They only meet on a bus (`ILiveBus`), which today is inside the one hub.
 - **Open to read, keyed to write.** Anyone with the link can watch. Publishing needs a key, because
   a fabricated timing tower is indistinguishable from a real one to the person making a pit call
   from it.
