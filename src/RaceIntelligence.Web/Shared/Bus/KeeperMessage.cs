@@ -19,12 +19,17 @@ public abstract record KeeperMessage;
 /// All of the room that somebody came to or left, because that changes more than what viewers are told. In the same
 /// message, so that whoever is sent on to it finds the drivers there.
 /// </param>
+/// <param name="Answers">The question of a hub that this answers, if any.</param>
 public sealed record LiveRooms(
     IReadOnlyList<LiveRoomSummary> All,
     IReadOnlyList<string> Hidden,
     IReadOnlyDictionary<string, string> MovedTo,
     long HighestConnection,
-    RoomContents? Changed = null) : KeeperMessage;
+    RoomContents? Changed = null,
+    AnsweredQuestion? Answers = null) : KeeperMessage;
+
+/// <summary>A question that the keeper answers. What the hub had not heard of when it asked, it has heard of now.</summary>
+public sealed record AnsweredQuestion(Guid HubId, long Question);
 
 /// <summary>All that a hub has to know about one room.</summary>
 /// <param name="SessionState">The state of the session.</param>

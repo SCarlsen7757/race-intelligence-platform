@@ -9,8 +9,7 @@ namespace RaceIntelligence.Web.Shared.Bus;
 [UnionTag(typeof(CollectorSays), 0)]
 [UnionTag(typeof(CollectorLeft), 1)]
 [UnionTag(typeof(ConnectedCollectors), 2)]
-[UnionTag(typeof(NeedsEverything), 3)]
-[UnionTag(typeof(NeedsRooms), 4)]
+[UnionTag(typeof(HubQuestion), 3)]
 public abstract record HubMessage;
 
 /// <summary>A collector sent this.</summary>
@@ -43,13 +42,16 @@ public sealed record ConnectedCollector(
     [property: Key(3)] TimeSpan StandingsAge,
     [property: Key(4)] LiveCarFrame? Slow);
 
-/// <summary>This hub has no copy of the races, or missed something. The keeper answers with <see cref="Everything"/>.</summary>
+/// <summary>
+/// A viewer asks for something that this hub doesn't know, or this hub missed something. The keeper answers with
+/// <see cref="LiveRooms"/> or <see cref="Bus.Everything"/>, and says which question it answers.
+/// </summary>
+/// <param name="Question">Its number.</param>
+/// <param name="Everything">Whether the hub needs all there is, and not only what it has not heard of yet.</param>
 [MessagePackObject]
-public sealed record NeedsEverything : HubMessage;
-
-/// <summary>Somebody wants to watch a room that this hub doesn't know. The keeper answers with <see cref="LiveRooms"/>.</summary>
-[MessagePackObject]
-public sealed record NeedsRooms : HubMessage;
+public sealed record HubQuestion(
+    [property: Key(0)] long Question,
+    [property: Key(1)] bool Everything) : HubMessage;
 
 /// <summary>A message and where it came from.</summary>
 /// <param name="HubId">The hub that sent it. A hub that starts again has another one.</param>

@@ -50,6 +50,9 @@ public sealed class TestLiveBus : ILiveBus
         }
     }
 
+    /// <summary>Delivers what is on its way to the keeper. What it answers stays on its way.</summary>
+    public void DeliverToKeeper() => _toKeeper.Deliver();
+
     /// <summary>What arrived twice comes again, after everything newer.</summary>
     public void DeliverLate()
     {

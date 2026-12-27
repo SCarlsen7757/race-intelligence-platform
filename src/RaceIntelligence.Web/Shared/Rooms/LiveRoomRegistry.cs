@@ -155,12 +155,12 @@ public sealed class LiveRoomRegistry(
     }
 
     /// <summary>Sends all there is, for a hub that has nothing or missed something.</summary>
-    public void SendEverything()
+    public void SendEverything(AnsweredQuestion? answers = null)
     {
         lock (_gate)
         {
             var now = timeProvider.GetUtcNow();
-            hubs.Send(new Everything(BuildRooms(now), [.. _rooms.Values.Select(room => room.Contents(now))]));
+            hubs.Send(new Everything(BuildRooms(now) with { Answers = answers }, [.. _rooms.Values.Select(room => room.Contents(now))]));
         }
     }
 
@@ -181,11 +181,11 @@ public sealed class LiveRoomRegistry(
     }
 
     /// <summary>Sends which rooms there are.</summary>
-    public void SendRooms()
+    public void SendRooms(AnsweredQuestion? answers = null)
     {
         lock (_gate)
         {
-            hubs.Send(BuildRooms(timeProvider.GetUtcNow()));
+            hubs.Send(BuildRooms(timeProvider.GetUtcNow()) with { Answers = answers });
         }
     }
 
