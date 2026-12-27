@@ -714,6 +714,7 @@ work can start before multi-simulator support is finished, and probably will.
   lost, traces, corners and a track map
 - Histograms and scatter charts of what the car did
 - The race and the pace of everybody, and the car over the laps, with its stints
+- How fast the car was over each stint without what the fuel does to it, and what each lap on the tyres costs
 
 ### Planned — the platform
 

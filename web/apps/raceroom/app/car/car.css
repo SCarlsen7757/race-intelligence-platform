@@ -135,6 +135,40 @@
   height: 130px;
 }
 
+/* Stint pace */
+
+.car-chart.stint-pace {
+  --wide: 380;
+  --tall: 250;
+}
+
+.stint-pace :is(th, td) {
+  padding-inline: var(--space-6);
+}
+
+.stint-pace thead th {
+  vertical-align: bottom;
+  white-space: normal;
+}
+
+.stint-pace :is(th, td):first-child {
+  text-align: left;
+}
+
+.stint-pace__cost {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.stint-pace__cost input {
+  width: 64px;
+  text-align: right;
+}
+
+.layout[data-stacked='true'] .stint-pace .trend {
+  flex-basis: 130px;
+}
+
 /* Pedals and gears */
 
 .pedals-gears {
@@ -182,7 +216,7 @@
 }
 
 @container (width < 420px) {
-  :is(.car-stints, .pedals-gears) :is(th, td) {
+  :is(.car-stints, .pedals-gears, .stint-pace) :is(th, td) {
     padding-inline: var(--space-2);
   }
 }

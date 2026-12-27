@@ -8,10 +8,15 @@ import { PageProblem } from '../ui/PageProblem';
 import { defaultDriver } from './lastDriver';
 import type { SessionSearch } from './SessionView';
 
+/** The router reads what looks like a number as one, and anything else in brackets as an object. */
+const settingsOf = (value: unknown) =>
+  typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+
 const parseSearch = (search: Record<string, unknown>): SessionSearch => ({
   ...parseCompareSearch(search),
   ...parseTabSearch(search),
   ...(Number.isSafeInteger(search.driver) && { driver: search.driver as number }),
+  ...(search.settings !== undefined && { settings: settingsOf(search.settings) }),
 });
 
 /** Also for a mistake while the page is drawn. For a session that does not exist the router has a page. */

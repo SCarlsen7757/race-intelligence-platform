@@ -110,6 +110,37 @@ export const PEDALS_AND_GEARS_TERMS: readonly GuideTerm[] = [
   { name: 'Lap', about: 'Click on one to choose it.' },
 ];
 
+export const STINT_PACE_TERMS: readonly GuideTerm[] = [
+  {
+    name: 'Pace',
+    about:
+      'What a lap would have taken with an empty tank. A full tank makes the car slower, so without this a stint looks as if the tyres last longer than they do.',
+  },
+  {
+    name: 'Fuel, % per 10 L',
+    about:
+      'How much of the lap time 10 litres cost. It is an assumption that you can change, because the laps cannot tell it: the tank gets emptier while the tyres get older. It is in the address, so a link has it too.',
+  },
+  {
+    name: 'Dots',
+    about:
+      'One for each lap. Laps from the grid, into the pits and out of them, laps that are not valid, and laps more than 6 % slower than the best do not count.',
+  },
+  {
+    name: 'Line, Lost per lap',
+    about:
+      'How much slower the car gets with every lap on the tyres. Some laps with a mistake do not change it. It needs five laps.',
+  },
+  {
+    name: 'Likely',
+    about:
+      'Where the real loss most likely is. With few laps, or laps that vary much, it is wide. If it goes from below zero to above it, the laps do not say whether the car got slower.',
+  },
+  { name: 'Varies', about: 'Half of the laps are closer to the line than this.' },
+  NEW_TYRES,
+  chosenLap('The number is its pace.'),
+];
+
 export const STINT_TERMS: readonly GuideTerm[] = [
   {
     name: 'Lap time',
