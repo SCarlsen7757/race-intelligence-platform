@@ -43,7 +43,8 @@
 	request_header -Cookie
 
 	# The live view of every game, and where collectors send it. There can be several hubs, and any of them will do. One that
-	# doesn't answer is left out for a while, and the request goes to another.
+	# doesn't answer is left out for a moment, and the request goes to another. Not for long, or nobody gets in after
+	# an update, when none of them answered.
 	handle /live/* {
 		reverse_proxy {
 			import who
@@ -52,7 +53,7 @@
 				versions ipv4
 			}
 			lb_try_duration 12s
-			fail_duration 15s
+			fail_duration 4s
 			transport http {
 				dial_timeout 2s
 				response_header_timeout 5s

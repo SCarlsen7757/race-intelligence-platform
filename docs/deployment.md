@@ -158,7 +158,8 @@ Two hubs run at the same time, and share the races through Redis. There is nothi
 
 | What happens | For those who watch |
 |---|---|
-| **A hub stops or hangs** | The page connects to the other one by itself, and the race goes on with all its laps. The timing can stand still for up to 20 seconds |
+| **A hub stops** | The page connects to the other one by itself, and the race goes on with all its laps. The timing stands still for about 5 seconds at most |
+| **A hub hangs** | The same, but it takes about 20 seconds before anybody can be sure of it |
 | **You update** | The same, for as long as both hubs take to start. The next version may not be able to read what the old one saved. Then the race begins again |
 | **Redis stops** | The live view stands still until it is back, and then goes on |
 | **Redis is killed, or the power goes** | The same, but up to 10 seconds of the race can be missing |

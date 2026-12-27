@@ -51,6 +51,7 @@ public sealed class LivePlugin<TSample> : ITelemetryPlugin
         string gameKey = GameKey;
         builder.Services.AddSingleton<ILiveConnectionFactory>(sp => new LiveWebSocketConnectionFactory(
             sp.GetRequiredService<IOptions<LiveOptions>>(),
+            sp.GetRequiredService<TimeProvider>(),
             sp.GetRequiredService<ILogger<LiveWebSocketConnectionFactory>>())
         {
             GameKey = gameKey,

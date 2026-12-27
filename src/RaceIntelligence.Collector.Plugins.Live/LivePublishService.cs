@@ -67,10 +67,11 @@ public sealed class LivePublishService(
             }
             catch (Exception ex)
             {
+                var saysItAll = ex is LiveConnectionClosedException or TimeoutException;
                 logger.LogWarning(
-                    ex is LiveConnectionClosedException ? null : ex,
+                    saysItAll ? null : ex,
                     "{Failure} Reconnecting in {Backoff}.",
-                    ex is LiveConnectionClosedException ? ex.Message : "The live publishing connection failed. Archiving is unaffected.",
+                    saysItAll ? ex.Message : "The live publishing connection failed. Archiving is unaffected.",
                     backoff);
             }
 

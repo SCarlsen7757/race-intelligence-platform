@@ -111,6 +111,7 @@ public sealed class LiveWebSocketConnection : ILiveConnection
 /// <summary>Opens <see cref="LiveWebSocketConnection"/>s from <see cref="LiveOptions"/>.</summary>
 public sealed class LiveWebSocketConnectionFactory(
     IOptions<LiveOptions> options,
+    TimeProvider timeProvider,
     ILogger<LiveWebSocketConnectionFactory> logger) : ILiveConnectionFactory
 {
     /// <summary>The hub path a collector publishes to. The viewing endpoint is separate and open.</summary>
@@ -176,15 +177,15 @@ public sealed class LiveWebSocketConnectionFactory(
     /// <summary>A hub that hangs accepts the connection, and never answers.</summary>
     private async Task OpenAsync(ClientWebSocket socket, CancellationToken cancellationToken)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(AnswersWithin);
+        using var timeout = new CancellationTokenSource(AnswersWithin, timeProvider);
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
         try
         {
-            await socket.ConnectAsync(BuildUri(), timeout.Token).ConfigureAwait(false);
+            await socket.ConnectAsync(BuildUri(), either.Token).ConfigureAwait(false);
         }
         catch (Exception) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
-            throw new LiveConnectionClosedException($"It did not answer within {AnswersWithin.TotalSeconds:0} seconds.");
+            throw new TimeoutException($"The hub did not answer within {AnswersWithin.TotalSeconds:0} seconds.");
         }
     }
 

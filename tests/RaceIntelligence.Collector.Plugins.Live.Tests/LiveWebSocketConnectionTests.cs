@@ -1,5 +1,9 @@
+using System.Net;
+using System.Net.Sockets;
 using System.Net.WebSockets;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using Shouldly;
 
 namespace RaceIntelligence.Collector.Plugins.Live.Tests;
@@ -25,6 +29,31 @@ public sealed class LiveWebSocketConnectionTests
         await using var connection = Connect(new ReceivingWebSocket(breaks));
 
         await Should.ThrowAsync<WebSocketException>(() => connection.Closed);
+    }
+
+    /// <summary>It accepts the connection like any other. Without a limit the collector would wait until the hub is stopped.</summary>
+    [Fact]
+    public async Task A_hub_that_hangs_is_not_waited_for()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var time = new FakeTimeProvider();
+        using var hub = new TcpListener(IPAddress.Loopback, 0);
+        hub.Start();
+        var factory = new LiveWebSocketConnectionFactory(
+            Options.Create(new LiveOptions { BaseUrl = $"http://{hub.LocalEndpoint}/", ApiKey = "a-key" }),
+            time,
+            NullLogger<LiveWebSocketConnectionFactory>.Instance)
+        {
+            GameKey = "a-game",
+        };
+
+        var connecting = factory.ConnectAsync(ct);
+        using var accepted = await hub.AcceptTcpClientAsync(ct);
+        connecting.IsCompleted.ShouldBeFalse();
+        time.Advance(TimeSpan.FromSeconds(15));
+
+        (await Should.ThrowAsync<TimeoutException>(connecting.WaitAsync(TimeSpan.FromSeconds(10), ct)))
+            .Message.ShouldBe("The hub did not answer within 15 seconds.");
     }
 
     private static LiveWebSocketConnection Connect(WebSocket socket) => new(socket, NullLogger.Instance);
