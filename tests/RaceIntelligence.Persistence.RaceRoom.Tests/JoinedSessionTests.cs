@@ -522,6 +522,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
     [Theory]
     [InlineData("the batch is sent again")]
     [InlineData("the recording ends")]
+    [InlineData("the service starts again")]
     [InlineData("everybody looks at the same moment")]
     public async Task What_was_stored_and_not_joined_is_joined_later(string how)
     {
@@ -537,6 +538,9 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
                 break;
             case "the recording ends":
                 (await new RecordingWriter(db).UpdateAsync(views[1].Id, new RecordingUpdate(Noon.AddSeconds(100)), ct)).ShouldBeTrue();
+                break;
+            case "the service starts again":
+                await new TimingRepository(db).JoinAllAsync(since: Noon.AddHours(-1), ct);
                 break;
             default:
                 await Task.WhenAll(Enumerable.Range(0, 6).Select(async index =>

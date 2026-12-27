@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using RaceIntelligence.Persistence.RaceRoom;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
 
@@ -15,15 +14,8 @@ internal sealed class MissedJoins(IServiceScopeFactory scopes, TimeProvider time
         try
         {
             await using var scope = scopes.CreateAsyncScope();
-            var db = scope.ServiceProvider.GetRequiredService<RaceRoomDbContext>();
-            var since = time.GetUtcNow().AddDays(-1);
-            var recordings = await db.Recordings.Where(recording => recording.StartedAt >= since)
-                .GroupBy(recording => recording.SessionId).Select(session => session.Min(recording => recording.Id))
-                .ToListAsync(stoppingToken);
-            foreach (var recording in recordings)
-            {
-                await new TimingRepository(db).JoinOthersAsync(recording, stoppingToken);
-            }
+            await new TimingRepository(scope.ServiceProvider.GetRequiredService<RaceRoomDbContext>())
+                .JoinAllAsync(since: time.GetUtcNow().AddDays(-1), stoppingToken);
         }
         catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
         {

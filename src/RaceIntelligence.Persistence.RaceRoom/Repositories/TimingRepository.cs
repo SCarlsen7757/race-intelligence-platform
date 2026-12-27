@@ -334,6 +334,16 @@ public sealed class TimingRepository(RaceRoomDbContext db) : ITimingWriter, ITim
         await transaction.CommitAsync(ct).ConfigureAwait(false);
     }
 
+    /// <summary>The same for every recording that started after this.</summary>
+    public async Task JoinAllAsync(DateTimeOffset since, CancellationToken ct = default)
+    {
+        foreach (var recording in await db.Recordings.Where(recording => recording.StartedAt >= since)
+            .OrderBy(recording => recording.Id).Select(recording => recording.Id).ToListAsync(ct).ConfigureAwait(false))
+        {
+            await JoinOthersAsync(recording, ct).ConfigureAwait(false);
+        }
+    }
+
     /// <summary>
     /// Finds another session of the same race: the one that stays, the one that goes, and how far the clock of the second is
     /// ahead of that of the first.
