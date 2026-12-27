@@ -26,6 +26,25 @@ public interface ITelemetryReader
         CancellationToken ct);
 
     /// <summary>
+    /// Reads one part in <paramref name="every"/> of the samples of these laps, for how often something is the case over
+    /// many of them. They are taken in runs of a few that follow each other, so that what is worked out from neighbours,
+    /// such as an acceleration, still can be.
+    /// </summary>
+    /// <param name="recordingId">The recording to read.</param>
+    /// <param name="lapNumbers">The laps to read.</param>
+    /// <param name="channels">Names from <see cref="ResolveChannelNames"/>.</param>
+    /// <param name="every">One reads all of them, and two reads half of them.</param>
+    /// <param name="maxSamples">Refuse to read more than this from all of the laps together.</param>
+    /// <param name="ct">Cancellation token.</param>
+    Task<ReadSomeOfLapsResult> ReadSomeOfLapsAsync(
+        Guid recordingId,
+        IReadOnlyList<int> lapNumbers,
+        IReadOnlyList<string> channels,
+        int every,
+        int maxSamples,
+        CancellationToken ct);
+
+    /// <summary>
     /// Reads a whole recording in steps of the same number of samples, for how something changes over
     /// the laps. A step never has samples of two laps.
     /// </summary>
@@ -52,7 +71,7 @@ public interface ITelemetryReader
 /// One lap's samples, one list per channel. A lap is thousands of samples, and naming every channel in each of them
 /// would make the answer to a browser four times as large.
 /// </summary>
-/// <param name="SampleCount">How many samples the lap has, which is the length of every list.</param>
+/// <param name="SampleCount">How many samples were read, which is the length of every list.</param>
 /// <param name="Channels">
 /// The requested channels in capture order, with null where a sample has no value. A channel without any is absent.
 /// </param>
@@ -80,3 +99,8 @@ public sealed record RecordingTrend(
 public sealed record LapTooLarge(int LapNumber, int SampleCount);
 
 public union ReadLapsResult(LapsRead, LapsNotSampled, LapTooLarge);
+
+/// <param name="SampleCount">How many samples it would be.</param>
+public sealed record TooManySamples(int SampleCount);
+
+public union ReadSomeOfLapsResult(LapsRead, LapsNotSampled, TooManySamples);

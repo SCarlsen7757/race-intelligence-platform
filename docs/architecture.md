@@ -411,6 +411,10 @@ samples. There is no separate total sample limit. Invalid lists, unknown channel
 and exceeded limits return 400. A missing recording or any laps without telemetry
 return 404. For an existing recording, the error lists every missing lap.
 
+`every=9` reads one part in nine of the samples, for how often something is the case over many laps. Then there can be any
+number of laps, and up to 36,000 samples of all of them together. The samples come in runs of eight that follow each
+other, and the next eight runs are left out. So an acceleration can still be worked out from the speed.
+
 #### Reading a whole session
 
 `GET /api/v1/recordings/{id}/telemetry/trend?channels=fuelLeft&highest=brakeTempFl` reads a session from

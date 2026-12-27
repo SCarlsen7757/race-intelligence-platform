@@ -45,6 +45,42 @@ public sealed class TelemetryReadRepositoryTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task Some_of_the_samples_come_in_runs_and_as_often_on_every_lap()
+    {
+        await using var db = fixture.CreateContext();
+        var id = await SampleFactory.CreateRecordingAsync(db);
+        // Lap 1 has 60 samples, lap 2 has 3, and lap 3 has 37.
+        await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(id, [.. SampleFactory.TelemetryBatch(id, 100)
+            .Select(reading => reading with
+            {
+                Sample = reading.Sample with
+                {
+                    LapNumber = reading.Sample.SequenceNumber switch { < 60 => 1, < 63 => 2, _ => 3 },
+                    CamberFl = reading.Sample.SequenceNumber,
+                },
+            })]);
+
+        var laps = (await ReadSomeAsync(3)).ShouldBeOfType<LapsRead>().Laps;
+
+        laps.Select(lap => (lap.LapNumber, lap.SampleCount)).ShouldBe([(3, 12), (1, 16), (2, 0)]);
+        laps[0].Channels["camberFl"].ShouldBe([.. Run(72), .. Run(96, 4)]);
+        laps[1].Channels["camberFl"].ShouldBe([.. Run(16), .. Run(40)], "it does not begin where the other lap does");
+        laps[2].Channels.ShouldBeEmpty("a short lap can fall between two runs, and is not a missing one");
+
+        (await ReadSomeAsync(1)).ShouldBeOfType<LapsRead>().Laps.Sum(lap => lap.SampleCount).ShouldBe(100);
+        (await ReadAtMostAsync(3, 27, [])).ShouldBe(new TooManySamples(28));
+        (await ReadSomeAsync(3, 1, 4)).ShouldBeOfType<LapsNotSampled>().LapNumbers.ShouldBe([4]);
+
+        static IEnumerable<object?> Run(int first, int count = 8) => Enumerable.Range(first, count).Select(value => (object?)(float)value);
+
+        async Task<object?> ReadSomeAsync(int every, params int[] laps) => await ReadAtMostAsync(every, 100, laps);
+
+        async Task<object?> ReadAtMostAsync(int every, int maxSamples, int[] laps) =>
+            (await new TelemetryReadRepository(db).ReadSomeOfLapsAsync(
+                id, laps.Length == 0 ? [3, 1, 2] : laps, ["camberFl"], every, maxSamples, TestContext.Current.CancellationToken)).Value;
+    }
+
+    [Fact]
     public async Task A_trend_has_a_sample_and_the_highest_values_of_every_step()
     {
         await using var db = fixture.CreateContext();

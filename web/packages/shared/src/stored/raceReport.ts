@@ -11,7 +11,9 @@ export interface Stint {
   readonly from: number;
   /** With the lap on which it came in. */
   readonly to: number;
-  /** The middle lap time in milliseconds, without the laps from the grid, into the pits and out of them. */
+  /** Those that say how the car was: without the laps from the grid, into the pits and out of them. */
+  readonly laps: readonly number[];
+  /** The middle time of those laps in milliseconds, if it is known of any. */
   readonly paceMs: number | null;
 }
 
@@ -85,7 +87,7 @@ function report(car: CarTiming): CarReport {
   };
 }
 
-function stints({ laps, pitVisits }: CarTiming): readonly Stint[] {
+export function stints({ laps, pitVisits }: CarTiming): readonly Stint[] {
   // Whether it stopped before the recording began is not known.
   const first = laps[0]?.lapNumber ?? 1;
   const last = laps.at(-1)?.lapNumber ?? 0;
@@ -96,15 +98,20 @@ function stints({ laps, pitVisits }: CarTiming): readonly Stint[] {
 
   return [...ends, last].flatMap((to, i) => {
     const from = i === 0 ? first : ends[i - 1]! + 1;
-    const paces = laps.flatMap(({ lapNumber, lapTimeMs }) =>
-      lapTimeMs !== undefined &&
-      lapNumber >= Math.max(from, 2) &&
-      lapNumber <= to &&
-      !inPits.includes(lapNumber)
-        ? [lapTimeMs]
-        : [],
+    const counted = laps.filter(
+      ({ lapNumber }) =>
+        lapNumber >= Math.max(from, 2) && lapNumber <= to && !inPits.includes(lapNumber),
     );
-    return to < from ? [] : [{ from, to, paceMs: median(paces) }];
+    return to < from
+      ? []
+      : [
+          {
+            from,
+            to,
+            laps: counted.map(({ lapNumber }) => lapNumber),
+            paceMs: median(counted.flatMap(({ lapTimeMs }) => lapTimeMs ?? [])),
+          },
+        ];
   });
 }
 

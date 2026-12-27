@@ -8,13 +8,18 @@ internal static class GetLapTelemetryEndpoint
     internal static void MapGetLapTelemetry(this RouteGroupBuilder group) =>
         group.MapGet("/{id:guid}/telemetry", GetLapTelemetryAsync);
 
+    /// <param name="every">
+    /// One part in so many of the samples, for charts about many laps at once. Without it each lap is read as it was
+    /// recorded, and then there can only be a few.
+    /// </param>
     private static async Task<IResult> GetLapTelemetryAsync(
         Guid id,
         IRecordingReader recordings,
         ITelemetryReader telemetry,
         CancellationToken ct,
         [FromQuery(Name = "lap")] string[]? lap = null,
-        string? channels = null)
+        string? channels = null,
+        int? every = null)
     {
         // Bind all occurrences so repeated keys cannot silently become one CSV value.
         if (!TelemetryQueryParser.TryResolveLaps(lap, out var laps, out var error))
@@ -22,7 +27,12 @@ internal static class GetLapTelemetryEndpoint
             return ProblemResults.InvalidQuery("lap", error);
         }
 
-        if (laps.Length > TelemetryLimits.MaxLapsPerRequest)
+        if (every < 1)
+        {
+            return ProblemResults.InvalidQuery("every", "must be at least 1.");
+        }
+
+        if (every is null && laps.Length > TelemetryLimits.MaxLapsPerRequest)
         {
             return TooManyLaps(laps.Length, TelemetryLimits.MaxLapsPerRequest);
         }
@@ -35,6 +45,19 @@ internal static class GetLapTelemetryEndpoint
         if (!await recordings.ExistsAsync(id, ct).ConfigureAwait(false))
         {
             return ProblemResults.RecordingNotFound(id);
+        }
+
+        if (every is { } part)
+        {
+            var some = await telemetry
+                .ReadSomeOfLapsAsync(id, laps, requested, part, TelemetryLimits.MaxSamplesOfManyLaps, ct)
+                .ConfigureAwait(false);
+            return some switch
+            {
+                LapsNotSampled missing => LapsNotFound(id, missing.LapNumbers),
+                TooManySamples many => TooManySamplesToRead(many.SampleCount, TelemetryLimits.MaxSamplesOfManyLaps),
+                LapsRead read => Results.Ok(new TelemetryResponse(id, read.Laps)),
+            };
         }
 
         var result = await telemetry
@@ -69,6 +92,12 @@ internal static class GetLapTelemetryEndpoint
         statusCode: StatusCodes.Status400BadRequest,
         title: "Lap too large to read",
         detail: $"Lap {lapNumber} holds {count} samples; this endpoint serves at most {maximum} for one lap.");
+
+    /// <summary>400: too few of the samples were left out.</summary>
+    private static IResult TooManySamplesToRead(int count, int maximum) => Results.Problem(
+        statusCode: StatusCodes.Status400BadRequest,
+        title: "Too many samples requested",
+        detail: $"That is {count} samples; this endpoint serves at most {maximum} with 'every'. A larger one reads fewer.");
 
     /// <summary>400: more laps were named than this endpoint will read at once.</summary>
     private static IResult TooManyLaps(int count, int maximum) => Results.Problem(

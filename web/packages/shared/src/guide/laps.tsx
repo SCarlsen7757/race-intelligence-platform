@@ -347,7 +347,7 @@ export function lapPages({
                 })),
               },
             ],
-            see: ['moments', ...(hasScatter ? ['scatter'] : []), 'traces'],
+            see: ['stints', 'moments', ...(hasScatter ? ['scatter'] : []), 'traces'],
           },
         ]),
     ...(!hasScatter
@@ -400,12 +400,60 @@ export function lapPages({
                 terms: scatters.map(({ name, about }) => ({ name, about })),
               },
             ],
-            see: ['moments', ...(hasHistograms ? ['histograms'] : []), 'traces'],
+            see: ['stints', 'moments', ...(hasHistograms ? ['histograms'] : []), 'traces'],
           },
         ]),
     ...(!hasMoments
       ? []
       : [
+          {
+            id: 'stints',
+            title: 'Charts over a stint',
+            group,
+            about:
+              'The histograms and scatter charts of many laps at once, such as one stint against another.',
+            sections: [
+              {
+                heading: 'Over',
+                terms: [
+                  { name: 'The lap', about: 'Only the chosen lap, against the reference.' },
+                  {
+                    name: 'Its stint',
+                    about:
+                      'All laps between two stops. The reference is the stint of the other lap, so choose a lap from each. When both are from the same stint, there is no reference.',
+                  },
+                  {
+                    name: 'All laps',
+                    about:
+                      'The whole session. The reference has to be another driver, or from another session.',
+                  },
+                ],
+              },
+              {
+                heading: 'Which laps count',
+                text: 'Those with telemetry, also when they are not valid. The first lap, and those into and out of the pits, do not. When the timing of the session was not stored, nobody knows which those are, so All laps has them too.',
+              },
+              {
+                heading: 'What is different',
+                terms: [
+                  {
+                    name: 'Fewer samples',
+                    about:
+                      'One part in so many from every lap, so that there are about 20,000 for each side. How often a value came is an estimate then, usually within one percentage point, and the very highest value can be missing.',
+                  },
+                  {
+                    name: 'No marks and no export',
+                    about: 'Moments are marked on one lap, and it is one lap that is exported.',
+                  },
+                ],
+              },
+            ],
+            see: [
+              ...(hasHistograms ? ['histograms'] : []),
+              ...(hasScatter ? ['scatter'] : []),
+              'moments',
+            ],
+          },
           {
             id: 'moments',
             title: 'Moments',

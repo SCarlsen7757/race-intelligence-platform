@@ -169,16 +169,23 @@ export function fetchTrend(
   );
 }
 
-/** Reads the named channels for several laps. The service returns distinct laps in ascending order. */
+/**
+ * Reads the named channels for several laps. The service returns distinct laps in ascending order.
+ *
+ * With `every` it is one part in so many of the samples, in runs of a few that follow each other. Without it
+ * all of them, and then of a few laps at most.
+ */
 export function fetchLapsTelemetry(
   recordingId: string,
   lapNumbers: readonly number[],
   channels: readonly string[],
   signal?: AbortSignal,
   priority?: RequestPriority,
+  every?: number,
 ): Promise<StoredTelemetry> {
+  const part = every === undefined ? '' : `&every=${every}`;
   return getJson<StoredTelemetry>(
-    `api/v1/recordings/${recordingId}/telemetry?lap=${lapNumbers.join(',')}&channels=${channels.join(',')}`,
+    `api/v1/recordings/${recordingId}/telemetry?lap=${lapNumbers.join(',')}&channels=${channels.join(',')}${part}`,
     signal,
     priority,
   );

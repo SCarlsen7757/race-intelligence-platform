@@ -31,6 +31,8 @@ export interface CompareSearch {
   readonly moments?: string;
   /** The kind of moments that count in the charts. */
   readonly when?: string;
+  /** Which laps count in the charts, when it is not only the chosen one. */
+  readonly over?: string;
 }
 
 const LOSSES = 3;
@@ -67,6 +69,7 @@ export const parseCompareSearch = (search: Record<string, unknown>): CompareSear
       map: text(search.map),
       moments: text(search.moments),
       when: text(search.when),
+      over: text(search.over),
     },
   );
 

@@ -4,7 +4,7 @@ import { useSim } from '../sim/sim';
 import type { CompareSearch } from './comparison';
 import { finderOf, momentsOf, readSelection, type Moments, type Selection } from './moments';
 import type { Condition } from './simLaps';
-import { useLapSamples } from './useLapSamples';
+import { oneLap, useLapSamples } from './useLapSamples';
 
 export interface MarkedMoments {
   readonly selection: Selection | null;
@@ -47,8 +47,11 @@ export function useMoments(
     () => (needed === '' || isShared ? NONE : needed.split(',')),
     [needed, isShared],
   );
-  const own = useLapSamples(recordingId, lap, missing);
-  const samples = isShared ? shared.samples : own.samples;
+  const own = useLapSamples(
+    recordingId === null || lap === undefined ? null : oneLap(recordingId, lap),
+    missing,
+  );
+  const samples = isShared ? shared.samples : (own.samples?.[0] ?? null);
   const moments = useMemo(
     () => (finder === null || samples === null ? null : momentsOf(finder, condition, samples)),
     [finder, condition, samples],

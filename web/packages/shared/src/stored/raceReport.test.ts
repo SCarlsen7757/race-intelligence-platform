@@ -119,9 +119,9 @@ describe('a driver', () => {
     });
 
     expect(raceReport([timing], true)[0]!.stints).toEqual([
-      { from: 1, to: 5, paceMs: 91_000 },
+      { from: 1, to: 5, laps: [2, 3, 4], paceMs: 91_000 },
       // It drove through the pits on lap 8, which is no new stint.
-      { from: 6, to: 9, paceMs: 88_000 },
+      { from: 6, to: 9, laps: [7], paceMs: 88_000 },
     ]);
   });
 
@@ -134,7 +134,7 @@ describe('a driver', () => {
       true,
     );
 
-    expect(report!.stints).toEqual([{ from: 2, to: 3, paceMs: 91_500 }]);
+    expect(report!.stints).toEqual([{ from: 2, to: 3, laps: [2, 3], paceMs: 91_500 }]);
     expect(retired).toMatchObject({ entryNumber: 2, lapsDone: 8, stints: [] });
     expect(other!.entryNumber).toBe(3);
   });
@@ -142,7 +142,9 @@ describe('a driver', () => {
   it('has no stint after a stop that it did not come back from', () => {
     const timing = car(1, [99, 90], { pitVisits: [stop(2)] });
 
-    expect(raceReport([timing], true)[0]!.stints).toEqual([{ from: 1, to: 2, paceMs: null }]);
+    expect(raceReport([timing], true)[0]!.stints).toEqual([
+      { from: 1, to: 2, laps: [], paceMs: null },
+    ]);
     expect(raceReport([car(1, [])], true)[0]!.stints).toEqual([]);
   });
 

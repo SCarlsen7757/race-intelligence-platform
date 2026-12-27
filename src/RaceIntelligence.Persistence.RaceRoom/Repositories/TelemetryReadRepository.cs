@@ -9,6 +9,16 @@ namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 
 public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryReader
 {
+    /// <summary>
+    /// So many samples that follow each other are read or left out together. At 60 a second it is long enough to work
+    /// out an acceleration, and short enough that every corner is still seen on some of the laps.
+    /// </summary>
+    /// <remarks>
+    /// Each lap begins with another run, by the square of its number. Otherwise laps that take equally long would all
+    /// miss the same places. With only its number it would still happen, to laps that differ by one run.
+    /// </remarks>
+    public const int RunLength = 8;
+
     public IReadOnlyList<string>? ResolveChannelNames(string name) =>
         RaceRoomChannels.ByName.TryGetValue(name, out var channel)
             ? [channel.Name]
@@ -27,26 +37,14 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
         ArgumentNullException.ThrowIfNull(lapNumbers);
         ArgumentNullException.ThrowIfNull(channels);
 
-        await using var snapshot = await db.Database
-            .BeginTransactionAsync(IsolationLevel.RepeatableRead, ct)
-            .ConfigureAwait(false);
-
-        var laps = lapNumbers.ToArray();
-        var counts = await db.TelemetrySamples
-            .AsNoTracking()
-            .Where(t => t.RecordingId == recordingId && laps.Contains(t.LapNumber))
-            .GroupBy(t => t.LapNumber)
-            .Select(g => new { LapNumber = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(row => row.LapNumber, row => row.Count, ct)
-            .ConfigureAwait(false);
-
-        int[] missing = [.. laps.Where(lap => !counts.ContainsKey(lap))];
-        if (missing.Length > 0)
+        await using var snapshot = await BeginSnapshotAsync(ct).ConfigureAwait(false);
+        var counts = await CountSamplesAsync(recordingId, lapNumbers, 1, ct).ConfigureAwait(false);
+        if (NotSampled(lapNumbers, counts) is { } missing)
         {
-            return new LapsNotSampled(missing);
+            return missing;
         }
 
-        foreach (int lap in laps)
+        foreach (int lap in lapNumbers)
         {
             if (counts[lap] > maxSamplesPerLap)
             {
@@ -54,22 +52,70 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
             }
         }
 
-        var samples = await ReadSamplesAsync(snapshot.GetDbTransaction(), recordingId, counts, channels, ct).ConfigureAwait(false);
-        await snapshot.CommitAsync(ct).ConfigureAwait(false);
+        return await ReadSamplesAsync(snapshot.GetDbTransaction(), recordingId, lapNumbers, counts, channels, 1, ct).ConfigureAwait(false);
+    }
 
-        return new LapsRead([.. laps.Select(lap => samples[lap])]);
+    public async Task<ReadSomeOfLapsResult> ReadSomeOfLapsAsync(
+        Guid recordingId,
+        IReadOnlyList<int> lapNumbers,
+        IReadOnlyList<string> channels,
+        int every,
+        int maxSamples,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(lapNumbers);
+        ArgumentNullException.ThrowIfNull(channels);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(every);
+
+        await using var snapshot = await BeginSnapshotAsync(ct).ConfigureAwait(false);
+        var counts = await CountSamplesAsync(recordingId, lapNumbers, every, ct).ConfigureAwait(false);
+        if (NotSampled(lapNumbers, counts) is { } missing)
+        {
+            return missing;
+        }
+
+        int all = counts.Values.Sum();
+        return all > maxSamples
+            ? new TooManySamples(all)
+            : await ReadSamplesAsync(snapshot.GetDbTransaction(), recordingId, lapNumbers, counts, channels, every, ct).ConfigureAwait(false);
+    }
+
+    private Task<IDbContextTransaction> BeginSnapshotAsync(CancellationToken ct) =>
+        db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
+
+    /// <summary>How many samples of each lap are read. A lap can be so short that it is none of them.</summary>
+    private Task<Dictionary<int, int>> CountSamplesAsync(
+        Guid recordingId,
+        IReadOnlyList<int> lapNumbers,
+        int every,
+        CancellationToken ct) =>
+        db.TelemetrySamples
+            .AsNoTracking()
+            .Where(t => t.RecordingId == recordingId && lapNumbers.Contains(t.LapNumber))
+            .GroupBy(t => t.LapNumber)
+            .Select(g => new { LapNumber = g.Key, Count = g.Count(t => (t.SequenceNumber / RunLength + t.LapNumber * t.LapNumber) % every == 0) })
+            .ToDictionaryAsync(row => row.LapNumber, row => row.Count, ct);
+
+    private static LapsNotSampled? NotSampled(IReadOnlyList<int> lapNumbers, Dictionary<int, int> counts)
+    {
+        int[] missing = [.. lapNumbers.Where(lap => !counts.ContainsKey(lap))];
+        return missing.Length > 0 ? new LapsNotSampled(missing) : null;
     }
 
     /// <param name="transaction">The one that the samples were counted in, so that there are exactly as many.</param>
     /// <param name="recordingId">The recording to read.</param>
-    /// <param name="counts">How many samples each lap has.</param>
+    /// <param name="lapNumbers">The laps, in the order they are wanted.</param>
+    /// <param name="counts">How many samples are read of each lap.</param>
     /// <param name="channels">What to read.</param>
+    /// <param name="every">As it was when they were counted.</param>
     /// <param name="ct">Cancellation token.</param>
-    private static async Task<Dictionary<int, LapSamples>> ReadSamplesAsync(
+    private static async Task<LapsRead> ReadSamplesAsync(
         DbTransaction transaction,
         Guid recordingId,
+        IReadOnlyList<int> lapNumbers,
         Dictionary<int, int> counts,
         IReadOnlyList<string> channels,
+        int every,
         CancellationToken ct)
     {
         await using var command = transaction.Connection!.CreateCommand();
@@ -81,10 +127,13 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
             SELECT lap_number{columns}
             FROM telemetry_samples
             WHERE recording_id = @recording_id AND lap_number = ANY(@lap_numbers)
+                AND (sequence_number / @run_length + lap_number * lap_number) % @every = 0
             ORDER BY lap_number, sequence_number
             """;
         command.Parameters.Add(Parameter(command, "recording_id", recordingId));
-        command.Parameters.Add(Parameter(command, "lap_numbers", counts.Keys.ToArray()));
+        command.Parameters.Add(Parameter(command, "lap_numbers", lapNumbers.ToArray()));
+        command.Parameters.Add(Parameter(command, "run_length", RunLength));
+        command.Parameters.Add(Parameter(command, "every", every));
 
         var values = counts.ToDictionary(lap => lap.Key, _ => new object?[]?[channels.Count]);
         int at = 0;
@@ -104,12 +153,12 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
             }
         }
 
-        return counts.ToDictionary(lap => lap.Key, lap => new LapSamples(
-            lap.Key,
-            lap.Value,
-            channels.Zip(values[lap.Key])
+        return new LapsRead([.. lapNumbers.Select(lap => new LapSamples(
+            lap,
+            counts[lap],
+            channels.Zip(values[lap])
                 .Where(channel => channel.Second is not null)
-                .ToDictionary(channel => channel.First, channel => (IReadOnlyList<object?>)channel.Second!, StringComparer.Ordinal)));
+                .ToDictionary(channel => channel.First, channel => (IReadOnlyList<object?>)channel.Second!, StringComparer.Ordinal)))]);
     }
 
     public async Task<RecordingTrend> ReadTrendAsync(

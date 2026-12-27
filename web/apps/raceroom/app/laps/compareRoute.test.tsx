@@ -28,9 +28,11 @@ interface FakeSession {
   driverName?: string;
   startedAtUtc?: string;
   /** What its samples have besides the usual. */
-  channels?: (place: number) => Record<string, number | null>;
+  channels?: (place: number, lap: DrivenLap) => Record<string, number | null>;
   /** The session with a lap to draw the circuit from. Its second lap is the one. */
   mapFrom?: string;
+  /** On which laps the driver was in the pits. Without it the timing was not stored. */
+  pitVisits?: readonly { inLap: number; outLap: number; stopped: boolean }[];
 }
 
 const summary = (
@@ -68,6 +70,26 @@ const summary = (
   ],
 });
 
+const timingOf = (
+  id: string,
+  { laps, finished, pitVisits, driverName = 'Ayrton' }: FakeSession,
+) => ({
+  entryNumber: 0,
+  driverId: 'ayrton',
+  displayName: driverName,
+  isComputer: false,
+  finishStatus: 1,
+  completedLaps: finished,
+  recordingIds: [id],
+  laps: laps.slice(0, finished).map((lap, i) => ({
+    lapNumber: i + 1,
+    lapTimeMs: durationOf(lap) * 1000,
+    isValid: true,
+    sectorMs: [],
+  })),
+  pitVisits,
+});
+
 interface Refusal {
   status: number;
   detail: string;
@@ -82,12 +104,13 @@ function serve(
   const requests: string[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
     const url = new URL(input as string, location.href);
-    if (url.pathname.endsWith('/timing')) {
-      return Promise.resolve(new Response('[]'));
-    }
     const [, id, rest] = /(?:recordings|sessions)\/?([^/]*)\/?(.*)$/.exec(url.pathname)!;
-    requests.push(url.pathname + url.search);
     const session = sessions[id!];
+    if (rest === 'timing') {
+      const cars = session?.pitVisits === undefined ? [] : [timingOf(id!, session)];
+      return Promise.resolve(new Response(JSON.stringify(cars)));
+    }
+    requests.push(url.pathname + url.search);
     let status = 200;
     let body: unknown;
 
@@ -111,7 +134,7 @@ function serve(
     } else {
       const asked = url.searchParams.get('lap')!.split(',').map(Number);
       const refusal = refuse(asked, url.searchParams.get('channels')!, id!);
-      const samples = drive(session.laps, (time, place) => ({
+      const samples = drive(session.laps, (time, place, lap) => ({
         simulationTime: time,
         trackPositionFraction: place,
         speed: 50,
@@ -120,7 +143,7 @@ function serve(
         steering: 0,
         gear: 4,
         sector: 1,
-        ...session.channels?.(place),
+        ...session.channels?.(place, lap),
       }));
       [status, body] =
         refusal === null
@@ -392,6 +415,123 @@ describe('a scatter chart with a condition', () => {
 
     const power = await screen.findByRole('region', { name: 'Power by engine speed' });
     expect(power.textContent).toContain('Not recorded');
+  });
+});
+
+describe('the charts over many laps', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const NOT_TIMED: FakeSession = {
+    ...SESSION,
+    laps: Array.from({ length: 8 }, (_, i) => ({ seconds: 40 + i })),
+    finished: 8,
+    sampled: [1, 2, 3, 4, 5, 6, 7, 8],
+    // Another speed on each lap: 144 km/h on the first, and 3.6 more on every next one.
+    channels: (_, { seconds }) => ({ speed: seconds }),
+  };
+  /** Two stints: laps 1 to 4, and 5 to 8. */
+  const LONG = { ...NOT_TIMED, pitVisits: [{ inLap: 4, outLap: 5, stopped: true }] };
+  const lapsIn = (requests: readonly string[]) =>
+    requests
+      .filter((url) => url.includes('every='))
+      .map((url) => new URL(url, location.href).searchParams.get('lap'));
+  const chosen = () => screen.getByRole('combobox', { name: 'Over' });
+
+  it('count the stint of each lap, and nothing that was in the pits', async () => {
+    const requests = serve({ [HERE]: LONG });
+    const { router } = await renderApp(`/sessions/${HERE}?tab=histograms&lap=2&ref=7`);
+
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Over' }), {
+      target: { value: 'stint' },
+    });
+
+    await screen.findByText('Laps 2 to 3 against laps 6 to 8');
+    await waitFor(() => expect(lapsIn(requests)).toEqual(['2,3', '6,7,8']));
+    expect(router.state.location.search).toMatchObject({ over: 'stint' });
+    // The middle of all samples together, and not of one of the laps: 147.6 and 151.2, and up to 169.2.
+    const speed = await screen.findByRole('region', { name: 'Speed' });
+    expect(speed.querySelector('b')!.textContent).toBe('151');
+    expect(speed.querySelector('small.reference, p small')!.textContent).toContain('166');
+    expect(screen.queryByRole('button', { name: 'Export CSV' })).toBeNull();
+    await expectAccessible();
+  });
+
+  it('have no reference when it is from the same laps', async () => {
+    const requests = serve({ [HERE]: LONG });
+    await renderApp(`/sessions/${HERE}?tab=scatter&lap=2&ref=7&over=all`);
+
+    const words = 'Laps 2 to 8, and the reference is from the same laps';
+    await screen.findByText(words);
+    await screen.findByRole('region', { name: 'Traction circle' });
+    expect(lapsIn(requests)).toEqual(['2,3,6,7,8']);
+    expect(screen.queryByText('Loading laps…')).toBeNull();
+  });
+
+  it('find the stints of a reference in its own session', async () => {
+    const other = { ...LONG, pitVisits: [{ inLap: 6, outLap: 7, stopped: true }] };
+    const requests = serve({ [HERE]: LONG, [THERE]: other });
+    await renderApp(`/sessions/${HERE}?tab=scatter&lap=7&ref=3&refSession=${THERE}&over=stint`);
+
+    await screen.findByText('Laps 6 to 8 against laps 2 to 5');
+    await waitFor(() => expect(lapsIn(requests)).toEqual(['6,7,8', '2,3,4,5']));
+  });
+
+  it('do not wait for a reference that has no lap to compare with', async () => {
+    serve({ [HERE]: LONG, [THERE]: { ...LONG, sampled: [] } });
+    await renderApp(`/sessions/${HERE}?tab=histograms&lap=2&ref=3&refSession=${THERE}&over=stint`);
+
+    await screen.findByRole('region', { name: 'Speed' });
+    expect(screen.queryByText('Loading laps…')).toBeNull();
+  });
+
+  it('take their own session for what it is, however the address writes it', async () => {
+    const id = 'aaaaaaaa-1111-1111-1111-111111111111';
+    const requests = serve({ [id]: LONG, [id.toUpperCase()]: LONG });
+    await renderApp(
+      `/sessions/${id}?tab=scatter&lap=2&ref=3&refSession=${id.toUpperCase()}&over=all`,
+    );
+
+    await screen.findByText(/^Laps 2 to 8/);
+    expect(lapsIn(requests)[0]).toBe('2,3,6,7,8');
+  });
+
+  it('ask for fewer samples when there are more than expected', async () => {
+    const requests = serve({ [HERE]: LONG }, (_, __) =>
+      requests.some((url) => url.includes('every=2')) || !requests.at(-1)!.includes('every=')
+        ? null
+        : { status: 400, detail: 'Too many.' },
+    );
+    await renderApp(`/sessions/${HERE}?tab=histograms&lap=2&over=stint`);
+
+    await screen.findByRole('region', { name: 'Speed' });
+    expect(requests.some((url) => url.includes('lap=2,3') && url.includes('every=2'))).toBe(true);
+    expect(screen.queryByText('Too many.')).toBeNull();
+  });
+
+  it('mark nothing, and keep what is marked on the lap', async () => {
+    serve({ [HERE]: LONG });
+    const { router } = await renderApp(
+      `/sessions/${HERE}?tab=histograms&lap=2&over=stint&moments=histogram-speed_0_100_`,
+    );
+
+    await screen.findByRole('region', { name: 'Speed' });
+    expect(screen.queryByRole('group', { name: 'Moments' })).toBeNull();
+    fireEvent.change(chosen(), { target: { value: '' } });
+    await screen.findByRole('group', { name: 'Moments' });
+    expect(router.state.location.search).not.toHaveProperty('over');
+  });
+
+  it('say so when nobody knows the stints', async () => {
+    serve({ [HERE]: NOT_TIMED });
+    await renderApp(`/sessions/${HERE}?tab=histograms&lap=2&over=stint`);
+    await screen.findByText(/Nobody knows the stints/);
+    expect(screen.queryByText('Loading laps…')).toBeNull();
+  });
+
+  it('say so when no lap of the stint counts', async () => {
+    serve({ [HERE]: { ...LONG, pitVisits: [{ inLap: 1, outLap: 2, stopped: true }] } });
+    await renderApp(`/sessions/${HERE}?tab=histograms&lap=1&over=stint`);
+    await screen.findByText(/None of these laps count/);
+    expect(screen.queryByText('Loading laps…')).toBeNull();
   });
 });
 

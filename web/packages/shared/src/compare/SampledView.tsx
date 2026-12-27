@@ -1,10 +1,12 @@
 import { TryAgain } from '../ui/TryAgain';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { StoredLapSamples } from '../history/contracts';
+import type { StoredTiming } from '../stored/useStoredTiming';
 import { useSim } from '../sim/sim';
 import { ComparedPicker } from './ComparedPicker';
 import {
   readPart,
+  withChange,
   writePart,
   type CompareChange,
   type CompareSearch,
@@ -13,6 +15,8 @@ import {
 import type { CornerPart } from './cornerTimes';
 import { ExportButton, exportKey } from './ExportButton';
 import { insideOf } from './histogram';
+import { joinReadings, type Reading } from './joinReadings';
+import { readOver } from './lapRange';
 import { contentOfCharts } from './lapsCsv';
 import { conditionOn, writeSelection, type Selection } from './moments';
 import { MomentsLabel } from './MomentsLabel';
@@ -21,6 +25,7 @@ import type { StoredSessionData } from './storedSession';
 import { useMoments } from './useMoments';
 import { formatPlace, formatStretch, type Track } from './track';
 import type { ComparedLaps } from './useComparedLaps';
+import { useCountedLaps } from './useCountedLaps';
 import { useLapSamples } from './useLapSamples';
 import { useSettledCorners } from './useSettledCorners';
 
@@ -32,8 +37,9 @@ interface ShownLap {
 
 /** What the charts count. */
 interface Shown {
-  readonly lap: ShownLap;
-  readonly reference: ShownLap | null;
+  /** Usually one, and otherwise all those that are counted together. */
+  readonly lap: readonly ShownLap[];
+  readonly reference: readonly ShownLap[] | null;
   /** As shares of the lap. Null is all of it. */
   readonly part: Part | null;
 }
@@ -45,6 +51,8 @@ interface Marks {
   readonly selection: Selection | null;
   /** Not zero for the marked samples of the lap. */
   readonly marks: Uint8Array | null;
+  /** Not on many laps at once, because the marks are places on one of them. */
+  readonly canMark: boolean;
   readonly onSelect: (selection: Selection | null) => void;
 }
 
@@ -53,7 +61,7 @@ const MarksContext = createContext<Marks | null>(null);
 export const useMarks = () => useContext(MarksContext)!;
 
 /**
- * Two laps as they were recorded, or one part of them, for charts that count or compare the samples.
+ * Two laps as they were recorded, or many of them on each side, or one part of them, for charts that count or compare the samples.
  * The charts are its children.
  */
 export function SampledView({
@@ -61,6 +69,7 @@ export function SampledView({
   compared,
   search,
   shown,
+  timing,
   onSearch,
   children,
 }: {
@@ -69,11 +78,15 @@ export function SampledView({
   search: CompareSearch;
   /** The charts on screen. Only what they need is loaded. */
   shown: readonly string[];
+  /** Of the session. It says when the driver was in the pits. */
+  timing: StoredTiming;
   onSearch: (change: CompareChange) => void;
   children: ReactNode;
 }) {
   const { laps } = useSim();
-  const { track, lap, lapFrom, reference, referenceFrom, isOther, other } = compared;
+  const { track, lap, lapFrom, reference, isOther, other } = compared;
+  const over = readOver(search.over);
+  const counted = useCountedLaps(data, compared, over, timing);
   const recordingId = lapFrom?.recordingId ?? null;
   const distributions = laps.distributions.charts.filter(({ id }) => shown.includes(id));
   const relations = laps.relations.charts.filter(({ id }) => shown.includes(id));
@@ -92,12 +105,18 @@ export function SampledView({
     ],
     [laps, names],
   );
-  const own = useLapSamples(recordingId, lap?.number, channels);
-  const others = useLapSamples(referenceFrom?.recordingId ?? null, reference?.number, channels);
-  const found = useMoments(recordingId, lap?.number, search, {
-    channels,
-    samples: own.samples,
-  });
+  const own = useLapSamples(counted.lap, channels);
+  const others = useLapSamples(counted.reference, channels);
+  // What is marked stays in the address, for the lap itself.
+  const found = useMoments(
+    recordingId,
+    lap?.number,
+    over === null ? search : withChange(search, { moments: undefined }),
+    {
+      channels,
+      samples: over === null ? (own.samples?.[0] ?? null) : null,
+    },
+  );
   const { condition, selection, moments } = found;
   const lapNumber = lap?.number;
   // The one that was asked for stays, while its session is loading.
@@ -106,6 +125,7 @@ export function SampledView({
     (): Marks => ({
       selection,
       marks: moments?.marks ?? null,
+      canMark: over === null,
       // Names both laps, so that a link to the moments does not depend on what the defaults become.
       onSelect: (next) =>
         onSearch(
@@ -114,7 +134,7 @@ export function SampledView({
             : { lap: lapNumber, ref: referenceNumber, moments: writeSelection(next) },
         ),
     }),
-    [selection, moments, onSearch, lapNumber, referenceNumber],
+    [selection, moments, over, onSearch, lapNumber, referenceNumber],
   );
   const marked = readPart(track, search.part);
   const [from, to] = marked ?? [null, 0];
@@ -126,8 +146,8 @@ export function SampledView({
 
     return (
       own.samples && {
-        lap: shownLap(own.samples),
-        reference: others.samples && shownLap(others.samples),
+        lap: own.samples.map(shownLap),
+        reference: others.samples && others.samples.map(shownLap),
         part: from === null ? null : [from / track.end, to / track.end],
       }
     );
@@ -139,15 +159,18 @@ export function SampledView({
 
   const problem =
     compared.otherProblem ??
+    counted.problem ??
     own.problem ??
     others.problem ??
     (cornersFailed ? 'The corners could not be loaded.' : null);
   const isLoading =
     problem === null &&
-    (own.samples === null ||
+    (counted.isLoading ||
+      own.samples === null ||
       (isOther && other === null) ||
-      (reference !== null && others.samples === null));
+      (counted.reference !== null && others.samples === null));
   const retry = () => {
+    counted.retry?.();
     own.retry();
     others.retry();
     if (cornersFailed || compared.otherFailed) {
@@ -159,6 +182,17 @@ export function SampledView({
     <div className="sampled">
       <ComparedPicker data={data} compared={compared} onSearch={onSearch}>
         <MomentsLabel marked={found} onSearch={onSearch} />
+        <label className="lap-picker__set">
+          <span>Over</span>
+          <select
+            value={over ?? ONE_LAP}
+            onChange={({ target }) => onSearch({ over: target.value || undefined })}
+          >
+            <option value={ONE_LAP}>The lap</option>
+            <option value="stint">Its stint</option>
+            <option value="all">All laps</option>
+          </select>
+        </label>
         <PartPicker track={track} corners={corners ?? []} marked={marked} onSearch={onSearch} />
         {laps.conditions.length > 0 && (
           <label className="lap-picker__set">
@@ -176,19 +210,24 @@ export function SampledView({
             </select>
           </label>
         )}
-        <ExportButton
-          key={exportKey(compared)}
-          data={data}
-          compared={compared}
-          content={contentOfCharts(distributions, relations)}
-        />
+        {over === null && (
+          <ExportButton
+            key={exportKey(compared)}
+            data={data}
+            compared={compared}
+            content={contentOfCharts(distributions, relations)}
+          />
+        )}
       </ComparedPicker>
       <div className="compare__state">
+        {counted.words !== null && <p>{counted.words}</p>}
         {isLoading && <p>Loading laps…</p>}
         <p role="status">{problem}</p>
-        {(own.failed || others.failed || cornersFailed || compared.otherFailed) && (
-          <TryAgain retry={retry} />
-        )}
+        {(counted.retry !== null ||
+          own.failed ||
+          others.failed ||
+          cornersFailed ||
+          compared.otherFailed) && <TryAgain retry={retry} />}
       </div>
       {value !== null && (
         <ShownContext value={value}>
@@ -199,6 +238,7 @@ export function SampledView({
   );
 }
 
+const ONE_LAP = '';
 const WHOLE_LAP = '';
 const ALWAYS = '';
 
@@ -241,20 +281,27 @@ function PartPicker({
   );
 }
 
-/** Both laps as a chart reads them. Keep `reader` the same between renders. */
+/** Both sides as a chart reads them. Keep `reader` the same between renders. */
 export function useReadings(reader: TraceReader) {
   const { lap, reference, part } = useContext(ShownContext)!;
 
   return useMemo(() => {
-    const read = ({ samples, isMet }: ShownLap) => {
-      const reading = reader.read(samples.channels, samples.sampleCount);
-      const isInside = insideOf(reading, part);
+    const read = (laps: readonly ShownLap[]): Reading =>
+      joinReadings(
+        laps.map(({ samples, isMet }) => {
+          const reading = reader.read(samples.channels, samples.sampleCount);
+          const isInside = insideOf(reading, part);
 
-      return {
-        ...reading,
-        isCounted: (at: number) => isInside(at) && (isMet === null || isMet(at)),
-      };
-    };
+          return {
+            count: samples.sampleCount,
+            reading: {
+              ...reading,
+              isInLap: insideOf(reading, null),
+              isCounted: (at) => isInside(at) && (isMet === null || isMet(at)),
+            },
+          };
+        }),
+      );
 
     return {
       lap: read(lap),
@@ -263,11 +310,13 @@ export function useReadings(reader: TraceReader) {
       whyNone: (isRecorded: boolean): string =>
         !isRecorded
           ? 'Not recorded'
-          : lap.isMet !== null
+          : lap.some(({ isMet }) => isMet !== null)
             ? 'No such moments'
-            : part === null
-              ? 'Not on this lap'
-              : 'Not in this part',
+            : part !== null
+              ? 'Not in this part'
+              : lap.length > 1
+                ? 'Not on these laps'
+                : 'Not on this lap',
     };
   }, [reader, lap, reference, part]);
 }

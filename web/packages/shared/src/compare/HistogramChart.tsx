@@ -4,7 +4,6 @@ import { drawHistogram, histogramScale, type HistogramDrawing } from './drawHist
 import {
   binsFor,
   inOrder,
-  insideOf,
   middleOf,
   seriesOf,
   sharesBetween,
@@ -13,11 +12,12 @@ import {
 } from './histogram';
 import { Marking } from './Marking';
 import { isCalculated, useMarks, useReadings } from './SampledView';
-import type { Distribution, IsMoment, LapReading, TraceRow } from './simLaps';
+import type { Distribution, IsMoment, TraceRow } from './simLaps';
+import type { Reading } from './joinReadings';
 import { colours, useCanvas } from './useCanvas';
 
 /** One row of one lap: the values of these samples, in order. */
-function valuesOf({ key }: TraceRow, reading: LapReading, isChosen: IsMoment): Float64Array {
+function valuesOf({ key }: TraceRow, reading: Reading, isChosen: IsMoment): Float64Array {
   return inOrder(Float64Array.from(seriesOf(reading, key)).filter((_, at) => isChosen(at)));
 }
 
@@ -38,8 +38,8 @@ function useHistograms({ rows, limits }: Distribution, readings: Readings) {
       rows[0]!,
       all.flatMap((each) => [each.lap, ...(each.reference === null ? [] : [each.reference])]),
     );
-    const isRecorded = (row: TraceRow, reading: LapReading | null) =>
-      reading !== null && valuesOf(row, reading, insideOf(reading, null)).length > 0;
+    const isRecorded = (row: TraceRow, reading: Reading | null) =>
+      reading !== null && valuesOf(row, reading, reading.isInLap).length > 0;
     if (bins === null) {
       return whyNone(rows.some((row) => isRecorded(row, lap) || isRecorded(row, reference)));
     }
@@ -107,6 +107,7 @@ type Unmarked = Omit<HistogramDrawing, 'marked'>;
 export function Histogram({ distribution }: { distribution: Distribution }) {
   const readings = useReadings(distribution.reader);
   const found = useHistograms(distribution, readings);
+  const { canMark } = useMarks();
   const marked = useMarkedShares(readings, typeof found === 'string' ? null : found);
   const { id, name, rows } = distribution;
   if (typeof found === 'string') {
@@ -138,7 +139,7 @@ export function Histogram({ distribution }: { distribution: Distribution }) {
             </p>
             <div className="histogram__plot">
               <HistogramCanvas drawing={drawing} marked={marked?.[i] ?? null} />
-              {missing === null && (
+              {missing === null && canMark && (
                 <Marking
                   chart={id}
                   index={i}
