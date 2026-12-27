@@ -314,7 +314,6 @@ public sealed class LiveRoomCopies
 
         if (envelope.Message is Everything everything)
         {
-            Volatile.Write(ref _heardAt, _timeProvider.GetTimestamp());
             var isForOthers = !_missesSomething && Follows(envelope);
             (_keeper, _number) = (envelope.Keeper, envelope.Number);
             if (!isForOthers)
@@ -325,6 +324,7 @@ public sealed class LiveRoomCopies
 
             // Those who watch have all of it already. A race that is paused would look as if it went on.
             TakeRooms(everything.Rooms);
+            Volatile.Write(ref _heardAt, _timeProvider.GetTimestamp());
             return;
         }
 
@@ -339,7 +339,6 @@ public sealed class LiveRoomCopies
             return;
         }
 
-        Volatile.Write(ref _heardAt, _timeProvider.GetTimestamp());
         _number = envelope.Number;
         switch (envelope.Message)
         {
@@ -350,6 +349,8 @@ public sealed class LiveRoomCopies
                 TakeChange(message);
                 break;
         }
+
+        Volatile.Write(ref _heardAt, _timeProvider.GetTimestamp());
     }
 
     /// <summary>Whether nothing is missing between the last message and this one.</summary>

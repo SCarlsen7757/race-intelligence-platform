@@ -94,13 +94,16 @@ services:
     restart: unless-stopped
     environment:
       ConnectionStrings__raceintel: Host=postgres;Database=raceroom;Username=raceroom_reader;Password=${RACEROOM_READER_PASSWORD}
-      Replay__HubUrl: http://hub:8080/
+      # The gateway goes to another hub when one doesn't answer.
+      Replay__HubUrl: http://gateway:8080/
       Replay__Key: ${RACEROOM_REPLAY_KEY:-}
     healthcheck: *healthy
     depends_on:
       raceroom-migrate:
         condition: service_completed_successfully
       hub:
+        condition: service_healthy
+      gateway:
         condition: service_healthy
 
   raceroom-dashboard:

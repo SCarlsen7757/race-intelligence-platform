@@ -107,19 +107,22 @@ public sealed class RedisTests(RedisFixture fixture) : IClassFixture<RedisFixtur
             goesOn.Wait(TimeSpan.FromSeconds(30));
         });
         await ListenedToAsync(LiveRedis.ToHubs);
+        await _redis.GetSubscriber().PublishAsync(LiveRedis.ToHubs, BitConverter.GetBytes(0));
+        received.TryTake(out var first, TimeSpan.FromSeconds(10)).ShouldBeTrue();
+        first.ShouldBe(0);
 
-        for (var i = 0; i < 6000; i++)
+        // It comes over the same connection, so whatever it has got is waiting for the other one as well.
+        var keepsUp = await _redis.GetSubscriber().SubscribeAsync(LiveRedis.ToHubs);
+        for (var i = 1; i < 6000; i++)
         {
             await _redis.GetSubscriber().PublishAsync(LiveRedis.ToHubs, BitConverter.GetBytes(i), CommandFlags.FireAndForget);
         }
 
-        // Answered on another connection than the messages come on, so the last of them may still be on its way.
-        await _redis.GetDatabase().PingAsync();
-        await Task.Delay(500, TestContext.Current.CancellationToken);
-        goesOn.Set();
-        received.TryTake(out var first, TimeSpan.FromSeconds(10)).ShouldBeTrue();
-        first.ShouldBe(0);
+        while (BitConverter.ToInt32((byte[])(await keepsUp.ReadAsync(TestContext.Current.CancellationToken)).Message!) != 5999)
+        {
+        }
 
+        goesOn.Set();
         received.TryTake(out var second, TimeSpan.FromSeconds(10)).ShouldBeTrue();
         second.ShouldBe(5999);
     }
