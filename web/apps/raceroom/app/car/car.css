@@ -160,6 +160,11 @@
   text-align: left;
 }
 
+/* It has a table, but also a name of its own. */
+.pane__chart:has(.car-chart.stint-pace) > .pane__name {
+  display: none;
+}
+
 .stint-pace__cost {
   margin-left: auto;
   color: var(--muted);
@@ -168,6 +173,10 @@
 .stint-pace__cost input {
   width: 64px;
   text-align: right;
+}
+
+.stint-pace__cost [aria-invalid='true'] {
+  border-color: var(--error);
 }
 
 .layout[data-stacked='true'] .stint-pace .trend {

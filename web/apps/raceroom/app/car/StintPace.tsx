@@ -119,7 +119,13 @@ function FuelCost({ cost, onCost }: { cost: number; onCost: (cost: string | unde
             onCost(readFuelCost(value) === USUAL_FUEL_COST ? undefined : value);
           }
         }}
-        onBlur={() => setTyped(null)}
+        onBlur={({ target: { value } }) => {
+          setTyped(null);
+          // Emptied from something that was no number, which is no change to React.
+          if (value === '') {
+            onCost(undefined);
+          }
+        }}
       />{' '}
       % per 10 L
     </label>
