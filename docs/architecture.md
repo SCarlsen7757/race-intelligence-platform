@@ -52,8 +52,8 @@ Each game has its own column of services. What they share never looks inside a g
 rule for what goes where, and why, is in
 [ADR 0004](decisions/0004-shared-code-and-per-game-services.md).
 
-Analysis, strategy, machine learning and the AI engineer will build on the stored data. None has been
-started. What depends on tyres, fuel or another channel belongs to one game, like the channel itself.
+The dashboard works out what it shows, such as where a lap lost time. Analysis that runs by itself and keeps its results, a
+strategy engine, machine learning and the AI engineer will build on the same data, and have not been started. What depends on tyres, fuel or another channel belongs to one game, like the channel itself.
 
 ### The live path
 
@@ -682,56 +682,45 @@ work can start before multi-simulator support is finished, and probably will.
 
 ### Built
 
-- RaceRoom connector
-- Telemetry channels declared once per simulator
-- Admin portal with a collector key per driver
-- PostgreSQL storage
-- Background upload and session storage
+**The platform**
 
-### In progress — the platform
+- A connector for RaceRoom, and a collector that sends what it reads to plugins
+- Telemetry channels declared once per simulator, and typed from the game to the database
+- A database and an upload service for each simulator ([0001](decisions/0001-per-sim-storage.md))
+- A registry of people across simulators, and an admin portal with a collector key per driver
+- Everything on one address, with health checks and two live hubs that share the races
 
-- Collector plugin host: the collect loop dispatches, plugins deliver *(built)*
-- Per-sim storage: the schema no longer scopes anything by game, each ingest API serves exactly one
-  simulator *(built — [0001](decisions/0001-per-sim-storage.md) steps 1–3)*
-- A per-sim **upload**, typed end to end: every RaceRoom channel is a `[Key(n)]` member on the ingest
-  wire and a typed column in the database, generated from one manifest. 68% of the telemetry table
-  used to be JSON. The live wire carries what a game reports as a payload that the hub doesn't read *(built — [0001 "The wire, reconsidered"](decisions/0001-per-sim-storage.md))*
-- The translator layer that restores cross-sim comparison *(designed —
-  [0002](decisions/0002-cross-sim-translator.md); its identity registry is built, the translator
-  itself is not)*
-- The cross-simulator identity registry, which had to exist **before** the second simulator's
-  database rather than after it *(built — `person` and `person_sim_alias` in their own database,
-  with a small service for the hand-curation; [0002 §1](decisions/0002-cross-sim-translator.md))*
+**Live**
 
-### In progress — the live dashboard
+- The timing of every car, with everybody's laps, gaps, positions and stops
+- The car of whoever sends data, in two rates: what changes quickly, such as pedals and speed, at the full rate, and
+  everything once a second
+- What the fuel and the tyres have left, and where the car would be after a stop
+- Several collectors in one session, shown as one race
+- Tabs of ready-made charts that anybody can arrange, save and share as a file
+- Replays of stored sessions, watched like a live one
 
-- Whole-field standings from the connector, and the live wire contracts *(built)*
-- Collector live publishing, independent of archiving *(built)*
-- Server-side lap history, so a race engineer sees a whole stint rather than the last lap *(built)*
-- A low-rate channel for slow-moving values such as car damage *(built)*
-- Live hub: publisher and viewer sockets, room registry, timing tower *(built)*
-- Dashboard: TanStack Start, the room in the URL, timing tower with expandable
-  per-lap rows *(built)*
-- Tabs of charts that the engineer arranges, out of a catalogue of ready-made ones *(built; sharing
-  them as a file is not)*
-- Two rate classes on the wire, fast and slow, in one car frame whose payload belongs to
-  the simulator, so the hub never needs to know what a car reports *(built)*
-- Several collectors in one session in one view *(built)*
-- Comparing the telemetry of several cars at once: the charts are about the selected driver today. The
-  hub lets a viewer follow several already. What it lacks is a viewer that asks for only the channels
-  its charts show
-- Stored sessions on the dashboard, through a read API *(built)*
-- RaceRoom cut-track warnings and tyre subtype, typed on the wire and in RaceRoom storage
-  columns *(built)*
-- RaceRoom-specific channels not yet on the live wire: pit menu state
+**Stored sessions**
+
+- Two recorded laps of the same layout on top of each other, also from different sessions and drivers: where the time was
+  lost, traces, corners and a track map
+- Histograms and scatter charts of what the car did
+- The race and the pace of everybody, and the car over the laps, with its stints
+
+### Planned — the platform
+
+- Several games in one place. The registry knows who is the same person in each. The part that makes sessions
+  comparable is only designed ([0002](decisions/0002-cross-sim-translator.md))
+- Ready-made images and a collector to download, so that nobody has to build it
+- Deleting a session or a driver
 
 ### Planned — analysis
 
-- Lap-time trend over a stint
-- Fuel model
-- Lap quality detection
-- Driver consistency
-- Traffic detection
+What the charts above show, somebody still has to look for. These would work it out:
+
+- Which laps were in traffic, under a yellow flag or had a mistake in them
+- A model of fuel and tyre wear, that says what the next laps will cost
+- How the grip of the track changes over a session
 
 ### Planned — strategy
 
