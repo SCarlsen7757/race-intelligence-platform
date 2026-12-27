@@ -9,19 +9,18 @@ namespace RaceIntelligence.Read.Api.Tests.Features.ListPedalsAndGears;
 public sealed class ListPedalsAndGearsTests(ReadAppFixture fixture)
 {
     [Fact]
-    public async Task Every_lap_has_its_counts()
+    public async Task Every_lap_has_its_counts_with_the_limits_that_were_asked_for()
     {
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync();
-        await seed.TelemetryAsync(id, lapNumber: 1, count: 4);
+        // The throttle goes from 0 to 90 % and the brake is never used, in fourth gear.
+        await seed.TelemetryAsync(id, lapNumber: 1, count: 10);
 
-        var lap = (await fixture.ReadClient.GetFromJsonAsync<JsonElement>($"/api/v1/recordings/{id}/pedals-and-gears?pressed=5&full=95"))
+        var lap = (await fixture.ReadClient.GetFromJsonAsync<JsonElement>($"/api/v1/recordings/{id}/pedals-and-gears?pressed=30&full=60"))
             .EnumerateArray().ShouldHaveSingleItem();
 
-        lap.EnumerateObject().Select(property => property.Name).ShouldBe(
-            ["lapNumber", "withPedals", "fullThrottle", "braking", "noPedals", "bothPedals", "gears"]);
-        lap.GetProperty("withPedals").GetInt32().ShouldBe(4);
-        lap.GetProperty("gears").EnumerateArray().Sum(gear => gear.GetInt32()).ShouldBe(4);
+        lap.GetRawText().ShouldBe(
+            """{"lapNumber":1,"withPedals":10,"fullThrottle":3,"braking":0,"noPedals":4,"bothPedals":0,"gears":[0,0,0,10]}""");
     }
 
     [Fact]

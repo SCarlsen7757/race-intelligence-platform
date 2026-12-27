@@ -45,8 +45,9 @@ const NEAR_LINE = 0.01;
 function engaged(gears: Float64Array): Float64Array {
   let last = Number.NaN;
   return gears.map((gear) => {
-    if (gear >= 1 || Number.isNaN(gear)) {
-      last = gear;
+    if (gear !== 0) {
+      // Reverse is none of them.
+      last = gear > 0 ? gear : Number.NaN;
     }
     return last;
   });

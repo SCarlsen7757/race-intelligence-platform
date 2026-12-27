@@ -161,6 +161,9 @@ function CarStints() {
   return (
     <table className="car-stints fits">
       <caption className="visually-hidden">Tyre stints</caption>
+      <colgroup span={3} />
+      <colgroup span={4} />
+      <colgroup span={4} />
       <thead>
         <tr>
           <th scope="col" rowSpan={2}>

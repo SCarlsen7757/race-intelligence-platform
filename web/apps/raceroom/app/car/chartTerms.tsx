@@ -100,7 +100,7 @@ export const PEDALS_AND_GEARS_TERMS: readonly GuideTerm[] = [
   {
     name: 'Numbers',
     about:
-      'Percent of the time of the lap. The gears add up to the whole lap. The pedals do not, because the throttle can also be half open.',
+      'Percent of what was recorded of the lap. The gears add up to all of it. The pedals do not, because the throttle can also be half open.',
   },
   {
     name: 'No pedals',

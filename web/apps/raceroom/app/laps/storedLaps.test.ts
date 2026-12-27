@@ -55,6 +55,21 @@ describe("RaceRoom's channels", () => {
     expect([...new Set(lap.values.gear)]).toEqual([5, 3]);
   });
 
+  it('have no gear in reverse, nor in neutral after it', () => {
+    const channels = {
+      simulationTime: [0, 1, 2, 3, 4],
+      trackPositionFraction: [0, 0.1, 0.2, 0.3, 0.4],
+      gear: [2, 0, -1, 0, 1],
+    };
+    expect([...Float64Array.from(STORED_LAPS.read(channels, 5).steps.gear!)]).toEqual([
+      2,
+      2,
+      NaN,
+      NaN,
+      1,
+    ]);
+  });
+
   it('are a gap, and not zero, when a recording does not have them', () => {
     expect(lap.values.abs!.every(Number.isNaN)).toBe(true);
   });

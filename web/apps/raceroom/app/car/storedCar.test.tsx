@@ -166,10 +166,45 @@ describe('the car in a stored session', () => {
     // Neither pedal was recorded on this one.
     expect(values('2')).toEqual(['—', '—', '—', '—', '100', '0', '0']);
     expect(row('2').dataset.selected).toBe('true');
+    expect(table.getByRole('button', { pressed: true }).textContent).toBe('2');
 
     await act(async () => fireEvent.click(table.getByRole('button', { name: '1' })));
     expect(router.state.location.search).toMatchObject({ lap: 1 });
     expect(row('1').dataset.selected).toBe('true');
+    expect(table.getByRole('button', { pressed: true }).textContent).toBe('1');
+  });
+
+  it('has only the columns that are wanted, in that order', async () => {
+    const show = async (...columns: string[]) => {
+      localStorage.setItem(
+        'layout:raceroom:stored:mine',
+        JSON.stringify({
+          version: 1,
+          name: 'Mine',
+          order: 9,
+          pane: { chart: 'pedals-gears', show: columns },
+        }),
+      );
+      serve({ body: BODY });
+      const { unmount } = await renderApp(`/sessions/${ID}?tab=mine`);
+      await vi.waitFor(() => expect(document.querySelector('.pedals-gears')).not.toBeNull());
+      const rows = [...document.querySelectorAll('.pedals-gears tr')].map((row) =>
+        [...row.children].map((cell) => cell.textContent),
+      );
+      unmount();
+      reads.restore();
+      return rows;
+    };
+
+    expect((await show('braking', 'fullThrottle')).slice(0, 2)).toEqual([
+      ['Lap', 'Braking, %', 'Full throttle, %'],
+      ['1', '15', '60'],
+    ]);
+    expect((await show('gears', 'noPedals')).slice(0, 3)).toEqual([
+      ['Lap', 'Gear, %', 'No pedals, %'],
+      ['1', '2', '3'],
+      ['1', '0', '25', '75', '3'],
+    ]);
   });
 
   it('is loaded once for all visits to its tabs, and again with the page', async () => {

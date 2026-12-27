@@ -7,24 +7,27 @@ public sealed class DrivingRepository(RaceRoomDbContext db) : IDrivingReader
     public async Task<IReadOnlyList<LapDriving>> ListPedalsAndGearsAsync(
         Guid recordingId, double pressed, double full, CancellationToken ct)
     {
-        // As real, because 5 % is stored as a little more, and that would not be 5 any longer.
-        // A gear change passes through neutral for a few samples, also when it is on the line.
+        // As they are stored, or a pedal that is pressed exactly this much could be on either side.
+        float pressedShare = (float)(pressed / 100);
+        float fullShare = (float)(full / 100);
+        // A gear change passes through neutral, which is 0, for a few samples, also when it is on the line. Reverse, and
+        // what is not known, are no gear.
         var counts = await db.Database.SqlQuery<GearOfLap>(
             $"""
             WITH sample AS (
-                SELECT lap_number, (throttle * 100)::real AS throttle, (brake * 100)::real AS brake,
-                    last_value(CASE WHEN gear >= 1 THEN gear::integer END) IGNORE NULLS OVER (
+                SELECT lap_number, throttle, brake,
+                    last_value(nullif(coalesce(gear::integer, -1), 0)) IGNORE NULLS OVER (
                         ORDER BY sequence_number ROWS UNBOUNDED PRECEDING) AS gear
                 FROM telemetry_samples
                 WHERE recording_id = {recordingId}
             )
-            SELECT lap_number AS "LapNumber", gear AS "Gear",
+            SELECT lap_number AS "LapNumber", CASE WHEN gear > 0 THEN gear END AS "Gear",
                 count(*)::integer AS "Samples",
                 count(throttle + brake)::integer AS "WithPedals",
-                (count(*) FILTER (WHERE throttle > {full} AND brake IS NOT NULL))::integer AS "FullThrottle",
-                (count(*) FILTER (WHERE brake > {pressed} AND throttle IS NOT NULL))::integer AS "Braking",
-                (count(*) FILTER (WHERE brake <= {pressed} AND throttle <= {pressed}))::integer AS "NoPedals",
-                (count(*) FILTER (WHERE brake > {pressed} AND throttle > {pressed}))::integer AS "BothPedals"
+                (count(*) FILTER (WHERE throttle > {fullShare} AND brake IS NOT NULL))::integer AS "FullThrottle",
+                (count(*) FILTER (WHERE brake > {pressedShare} AND throttle IS NOT NULL))::integer AS "Braking",
+                (count(*) FILTER (WHERE brake <= {pressedShare} AND throttle <= {pressedShare}))::integer AS "NoPedals",
+                (count(*) FILTER (WHERE brake > {pressedShare} AND throttle > {pressedShare}))::integer AS "BothPedals"
             FROM sample
             GROUP BY lap_number, gear
             """)

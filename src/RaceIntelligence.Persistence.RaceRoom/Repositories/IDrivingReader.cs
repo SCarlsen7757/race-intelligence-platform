@@ -18,7 +18,7 @@ public interface IDrivingReader
 /// <param name="Braking">With the brake pressed.</param>
 /// <param name="NoPedals">With neither pressed.</param>
 /// <param name="BothPedals">With both pressed.</param>
-/// <param name="Gears">In each gear, from the first one. A gear change counts as the gear before it.</param>
+/// <param name="Gears">In each gear, from the first one. A gear change counts as the gear before it, and reverse and unknown as none.</param>
 public sealed record LapDriving(
     int LapNumber,
     int WithPedals,

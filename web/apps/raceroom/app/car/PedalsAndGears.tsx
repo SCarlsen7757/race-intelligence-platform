@@ -11,7 +11,7 @@ import { Missing } from './WheelTrends';
 const GEARS = 'gears';
 
 export const PEDALS_AND_GEARS: readonly ChartPart[] = [
-  { id: 'lap', name: 'Lap', about: 'Its number.', always: true, width: 40 },
+  { id: 'lap', name: 'Lap', about: 'Its number.', always: true, fixed: true, width: 40 },
   {
     id: 'fullThrottle',
     name: 'Full throttle',
@@ -32,7 +32,7 @@ export const PEDALS_AND_GEARS: readonly ChartPart[] = [
 type Pedals = 'fullThrottle' | 'braking' | 'noPedals' | 'bothPedals';
 
 const percent = (samples: number, of: number) =>
-  formatNumber(of === 0 ? null : (samples / of) * 100, 0);
+  formatNumber(of === 0 ? null : (samples * 100) / of, 0);
 
 /** The share of every lap that the driver used the pedals, and was in each gear. */
 export function PedalsAndGears({ show }: ChartProps) {
@@ -53,7 +53,9 @@ export function PedalsAndGears({ show }: ChartProps) {
     if (id === 'lap') {
       return (
         <th key={id} scope="row">
-          <button type="button">{lap.lapNumber}</button>
+          <button type="button" aria-pressed={lap.lapNumber === chosen}>
+            {lap.lapNumber}
+          </button>
         </th>
       );
     }
@@ -72,6 +74,9 @@ export function PedalsAndGears({ show }: ChartProps) {
     >
       <table>
         <caption className="visually-hidden">Pedals and gears</caption>
+        {columns.map(({ id }) => (
+          <colgroup key={id} span={id === GEARS ? gears.length : 1} />
+        ))}
         <thead>
           <tr>
             {columns.map(({ id, name }) =>
