@@ -423,8 +423,7 @@ describe('collector keys', () => {
     for (const label of ['Laptop', 'Rig']) {
       fill('Name on the dashboard', label);
       press('Create key');
-      const heading = await screen.findByRole('heading', { name: `New key for ${label}` });
-      expect(document.activeElement).toBe(heading);
+      await focusIsOn(await screen.findByRole('heading', { name: `New key for ${label}` }));
       screen.getByLabelText('Name on the dashboard').focus();
     }
   });
