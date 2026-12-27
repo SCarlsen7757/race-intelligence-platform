@@ -3,7 +3,7 @@ import { useCallback, useMemo, type ComponentProps } from 'react';
 import { drawScatter, scatterScale, type ScatterDrawing } from './drawScatter';
 import { insideOf } from './histogram';
 import { Marking } from './Marking';
-import { including, middleLine, pointsOf, rangeOf, reachLine, type Points } from './relation';
+import { including, lineOf, pointsOf, rangeOf, type Points } from './relation';
 import { isCalculated, useMarks, useReadings } from './SampledView';
 import type { LapReading, Relation } from './simLaps';
 import { colours, useCanvas } from './useCanvas';
@@ -27,7 +27,9 @@ function useScatter({ plots, reader, x, y, line, when }: Relation) {
   const readings = useReadings(reader);
 
   return useMemo(() => {
-    const { lap, reference, whyNone } = readings;
+    const { lap, whyNone } = readings;
+    // Without a line nothing is drawn of it, and then the scale is that of the lap alone.
+    const reference = line === 'none' ? null : readings.reference;
     const all = plots.map((plot) => ({
       name: plot.name,
       lap: pointsOf(lap, plot, lap.isCounted, when),
@@ -46,15 +48,9 @@ function useScatter({ plots, reader, x, y, line, when }: Relation) {
       return whyNone(isRecorded([lap, reference], plots, when));
     }
 
-    const lineOf = (points: Points) =>
-      ({
-        middle: () => middleLine(points, across),
-        reach: () => reachLine(points),
-        none: () => [],
-      })[line]();
     const lines = all.map((plot) => ({
-      lap: lineOf(plot.lap),
-      reference: plot.reference && lineOf(plot.reference),
+      lap: lineOf(line, plot.lap, across),
+      reference: plot.reference && lineOf(line, plot.reference, across),
     }));
     const places = lines.flatMap((both) => [...both.lap, ...(both.reference ?? [])]);
     const scale = {
@@ -77,6 +73,7 @@ function useScatter({ plots, reader, x, y, line, when }: Relation) {
       plots: all.map((plot, i) => ({
         name: plot.name,
         missing: plot.lap.x.length > 0 ? null : whyNone(isRecorded([lap], [plots[i]!], when)),
+        reference: plot.reference,
         drawing: { points: plot.lap, ...lines[i]!, ...scale },
       })),
     };
@@ -115,13 +112,16 @@ export function Scatter({ relation }: { relation: Relation }) {
             )}
             <div className="histogram__plot">
               <ScatterCanvas drawing={plot.drawing} marks={marks} />
-              {plot.missing === null && (
-                <p className="visually-hidden">
-                  {[inWords(x, plot.drawing.points.x), inWords(y, plot.drawing.points.y)].join(
-                    ', ',
-                  )}
-                </p>
-              )}
+              <p className="visually-hidden">
+                {[
+                  plot.missing === null && bothInWords(relation, plot.drawing.points),
+                  plot.reference !== null &&
+                    plot.reference.x.length > 0 &&
+                    `Reference: ${bothInWords(relation, plot.reference)}`,
+                ]
+                  .filter(Boolean)
+                  .join('. ')}
+              </p>
               {plot.missing === null && (
                 <ScatterMarking
                   chart={id}
@@ -154,6 +154,9 @@ function inWords({ name, unit }: Relation['x'], values: Float64Array): string {
   const write = (value: number) => writeWithin(value, high - low);
   return `${name} from ${write(low)} to ${write(high)} ${unit}`.trim();
 }
+
+const bothInWords = ({ x, y }: Pick<Relation, 'x' | 'y'>, points: Points) =>
+  `${inWords(x, points.x)}, ${inWords(y, points.y)}`;
 
 type Unmarked = Omit<ScatterDrawing, 'marks'>;
 

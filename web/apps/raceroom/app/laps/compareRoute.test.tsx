@@ -345,6 +345,17 @@ describe('the scatter charts of a stored session', () => {
   });
 });
 
+it('a scatter chart without a line says nothing about a reference that it does not draw', async () => {
+  serve({
+    [HERE]: { ...SESSION, channels: () => ({ engineRpm: null }) },
+    [THERE]: { ...SESSION, channels: () => ({ engineRpm: 6000 }) },
+  });
+  await renderApp(`/sessions/${HERE}?tab=scatter&lap=1&ref=1&refSession=${THERE}`);
+
+  const chart = await screen.findByRole('region', { name: 'Engine speed by speed' });
+  expect(chart.textContent).toBe('Engine speed by speed Not recorded');
+});
+
 describe('a scatter chart with a condition', () => {
   afterEach(() => vi.restoreAllMocks());
 

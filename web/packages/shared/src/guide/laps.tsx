@@ -370,13 +370,26 @@ export function lapPages({
                   {
                     name: 'Lines',
                     about:
-                      'The middle value along the way. The lap is solid, and the reference is dashed. They are broken where there are too few samples, and a chart that has more than one value for each place has none.',
+                      'The middle value along the way. The lap is solid, and the reference is dashed. They are broken where there are too few samples.',
                   },
                   ...(scatters.some(({ line }) => line === 'reach')
                     ? [
                         {
                           name: 'Line around the dots',
                           about: 'How far out they reach in each direction, instead of the middle.',
+                        },
+                      ]
+                    : []),
+                  ...(scatters.some(({ line }) => line === 'none')
+                    ? [
+                        {
+                          name: 'Only dots',
+                          about: `${scatters
+                            .filter(({ line }) => line === 'none')
+                            .map(({ name }) => name)
+                            .join(
+                              ', ',
+                            )}: one line can't stand for all of them, so there is none, and the reference is not drawn.`,
                         },
                       ]
                     : []),

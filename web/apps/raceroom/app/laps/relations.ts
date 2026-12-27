@@ -212,7 +212,7 @@ export function relationsOf(
       reader: together(readerOfRow('speed'), readerOfRow('engineSpeed')),
       line: 'none',
       about:
-        'The dots of each gear are on a line of their own. The end of it is where the driver changes gear. Only the lap is drawn, and not the reference.',
+        'The dots of each gear are on a line of their own. Where one gear goes over to the next is where the driver shifts.',
     },
     {
       id: 'scatter-power',
