@@ -69,7 +69,7 @@ export function useWhereRoomIs(): (roomId: string) => string {
   return useCallback(
     (roomId) => {
       let at = roomId;
-      // Each room moves once, so this ends.
+      // The store keeps no way back, so this ends.
       for (let next = moved[at]; next !== undefined; next = moved[at]) {
         at = next;
       }

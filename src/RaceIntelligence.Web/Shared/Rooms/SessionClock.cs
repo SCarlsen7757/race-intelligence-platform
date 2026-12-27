@@ -22,21 +22,28 @@ internal sealed class SessionClock(bool sharedTime = false)
     /// </summary>
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(1);
 
-    private SessionStandings? _last;
+    private ClockReading? _last;
+    private SessionStandings? _lastStandings;
     private DateTimeOffset _lastAtUtc;
     private bool _stopped;
 
     /// <summary>Seconds of the hub's time that were added while the game's stood still.</summary>
     private double _filledIn;
 
+    /// <summary>Goes on from where the clock of another hub was.</summary>
+    public SessionClock(SavedClock saved, bool sharedTime) : this(sharedTime) =>
+        (Seconds, _last, _lastAtUtc, _stopped, _filledIn) = (saved.Seconds, saved.Last, saved.LastAtUtc, saved.Stopped, saved.FilledIn);
+
     public double Seconds { get; private set; }
+
+    public SavedClock ToSaved() => new(Seconds, _last, _lastAtUtc, _stopped, _filledIn);
 
     /// <param name="standings">The view of the field that viewers are about to get.</param>
     /// <param name="receivedAtUtc">When it reached the hub, for what the game does not say.</param>
     public void Advance(SessionStandings standings, DateTimeOffset receivedAtUtc)
     {
         // The one that takes over may have last been heard before the one that left.
-        if (ReferenceEquals(standings, _last) || (_last is not null && receivedAtUtc < _lastAtUtc))
+        if (ReferenceEquals(standings, _lastStandings) || (_last is not null && receivedAtUtc < _lastAtUtc))
         {
             return;
         }
@@ -76,7 +83,9 @@ internal sealed class SessionClock(bool sharedTime = false)
                 break;
         }
 
-        _last = standings;
+        _lastStandings = standings;
+        _last = new ClockReading(
+            standings.RecordingId, standings.SimulationTime, standings.Drivers.ToDictionary(driver => driver.SimDriverId, driver => driver.TrackPositionFraction));
         _lastAtUtc = receivedAtUtc;
     }
 
@@ -89,16 +98,8 @@ internal sealed class SessionClock(bool sharedTime = false)
             : null;
 
     /// <summary>Whether any car has. One that joined, left or changed position has not moved by that.</summary>
-    private static bool Moved(SessionStandings before, SessionStandings after)
-    {
-        var places = new Dictionary<string, float?>();
-        foreach (var driver in before.Drivers)
-        {
-            places[driver.SimDriverId] = driver.TrackPositionFraction;
-        }
-
-        return after.Drivers.Any(driver =>
-            places.TryGetValue(driver.SimDriverId, out var place)
+    private static bool Moved(ClockReading before, SessionStandings after) =>
+        after.Drivers.Any(driver =>
+            before.Places.TryGetValue(driver.SimDriverId, out var place)
             && place != driver.TrackPositionFraction);
-    }
 }

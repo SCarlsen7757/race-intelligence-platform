@@ -150,6 +150,7 @@ public sealed class LiveEndpointsEndToEndTests
         await using var server = await LiveHubServer.StartAsync();
         var factory = new LiveWebSocketConnectionFactory(
             Options.Create(new LiveOptions { BaseUrl = server.BaseAddress.ToString(), ApiKey = "wrong-key" }),
+            TimeProvider.System,
             NullLogger<LiveWebSocketConnectionFactory>.Instance)
         {
             GameKey = "a-game",
@@ -182,6 +183,7 @@ public sealed class LiveEndpointsEndToEndTests
         await using var server = await LiveHubServer.StartAsync();
         var factory = new LiveWebSocketConnectionFactory(
             Options.Create(new LiveOptions { BaseUrl = server.BaseAddress.ToString(), ApiKey = FakeCollectorKeys.Key }),
+            TimeProvider.System,
             NullLogger<LiveWebSocketConnectionFactory>.Instance)
         {
             GameKey = "a-game-that-this-driver-may-not-publish",

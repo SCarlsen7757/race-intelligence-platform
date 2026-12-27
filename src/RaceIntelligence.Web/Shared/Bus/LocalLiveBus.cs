@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
+using RaceIntelligence.Web.Shared.Rooms;
 
 namespace RaceIntelligence.Web.Shared.Bus;
 
@@ -12,13 +14,19 @@ public sealed class LocalLiveBus : ILiveBus
     public void SendToKeeper(ReadOnlyMemory<byte> message) => _toKeeper.Send(message);
 
     /// <inheritdoc/>
-    public void SendToHubs(ReadOnlyMemory<byte> message) => _toHubs.Send(message);
+    public void SendToHubs(long keeper, ReadOnlyMemory<byte> message, SavedRaces? races = null) => _toHubs.Send(message);
 
     /// <inheritdoc/>
-    public void ListenAsKeeper(Action<ReadOnlyMemory<byte>> receive) => _toKeeper.Receivers.Add(receive);
+    public void Save(long keeper, SavedRaces races)
+    {
+        // There is nobody who could go on after this hub.
+    }
 
     /// <inheritdoc/>
-    public void ListenAsHub(Action<ReadOnlyMemory<byte>> receive) => _toHubs.Receivers.Add(receive);
+    public IDisposable ListenAsKeeper(Action<ReadOnlyMemory<byte>> receive) => _toKeeper.Listen(receive);
+
+    /// <inheritdoc/>
+    public void ListenAsHub(Action<ReadOnlyMemory<byte>> receive) => _toHubs.Listen(receive);
 
     /// <summary>
     /// One direction. Whoever sends also delivers, unless somebody is delivering already. That one takes the new message
@@ -29,7 +37,13 @@ public sealed class LocalLiveBus : ILiveBus
         private readonly ConcurrentQueue<ReadOnlyMemory<byte>> _waiting = new();
         private int _isDelivering;
 
-        public List<Action<ReadOnlyMemory<byte>>> Receivers { get; } = [];
+        private ImmutableArray<Action<ReadOnlyMemory<byte>>> _receivers = [];
+
+        public IDisposable Listen(Action<ReadOnlyMemory<byte>> receive)
+        {
+            ImmutableInterlocked.Update(ref _receivers, receivers => receivers.Add(receive));
+            return new Listener(() => ImmutableInterlocked.Update(ref _receivers, receivers => receivers.Remove(receive)));
+        }
 
         public void Send(ReadOnlyMemory<byte> message)
         {
@@ -40,7 +54,7 @@ public sealed class LocalLiveBus : ILiveBus
                 {
                     while (_waiting.TryDequeue(out var next))
                     {
-                        foreach (var receive in Receivers)
+                        foreach (var receive in _receivers)
                         {
                             receive(next);
                         }
@@ -52,5 +66,10 @@ public sealed class LocalLiveBus : ILiveBus
                 }
             }
         }
+    }
+
+    private sealed class Listener(Action stop) : IDisposable
+    {
+        public void Dispose() => stop();
     }
 }

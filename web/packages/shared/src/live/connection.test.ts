@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LiveConnection } from './connection';
+import { LiveConnection, SILENCE_MS } from './connection';
 import type {
   LiveRoomSummary,
   LiveViewCommand,
@@ -126,6 +126,33 @@ describe('LiveConnection', () => {
     expect(store.getRace()).toBeNull();
 
     connection.dispose();
+  });
+
+  /** A program that hangs doesn't close its connections. */
+  it('goes to another hub when this one says nothing any more', () => {
+    const { store, connection } = watching();
+    const silent = socket();
+
+    vi.advanceTimersByTime(SILENCE_MS - 1);
+    silent.deliver(timing(11));
+    vi.advanceTimersByTime(SILENCE_MS - 1);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(store.isConnected()).toBe(true);
+
+    vi.advanceTimersByTime(1);
+    expect(store.isConnected()).toBe(false);
+    vi.advanceTimersByTime(500);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    socket().onopen?.();
+    expect(socket().sent).toContainEqual({ type: 'watchRoom', roomId: 'room-1' });
+
+    // What it still had to say is not listened to.
+    silent.deliver(timing(12));
+    expect(store.getRace()?.at).toBe(11);
+
+    connection.dispose();
+    vi.advanceTimersByTime(10 * SILENCE_MS);
+    expect(FakeWebSocket.instances).toHaveLength(2);
   });
 
   /** Down longer than the hub keeps a room, so the replayed `watchRoom` is refused. */

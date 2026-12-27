@@ -22,12 +22,15 @@ x-live-driver: &live-driver
     # Only shown. Stored as well, it would fill the disk.
     - --no-ingest
   environment:
-    Collector__Live__BaseUrl: http://hub:8080/
+    # Like a real collector, because the gateway goes to another hub when one doesn't answer.
+    Collector__Live__BaseUrl: http://gateway:8080/
     Collector__Live__ApiKey: ${RACEROOM_DEMO_KEY:?start the demo server with deploy/demo.sh}
   depends_on:
     raceroom-demo-key:
       condition: service_completed_successfully
     hub:
+      condition: service_healthy
+    gateway:
       condition: service_healthy
 
 services:

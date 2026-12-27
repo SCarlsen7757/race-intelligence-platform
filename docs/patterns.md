@@ -274,7 +274,14 @@ leaves. The upload has it.
 A hub never refuses a viewer because it doesn't know something itself. The viewer may come from another hub, which heard of
 it first. `LiveRoomCopies` asks the keeper, and refuses when the answer to that question doesn't have it either.
 - **Example:** `TakeList` in `src/RaceIntelligence.Web/Shared/Rooms/LiveRoomRegistry.cs`
-- **Test:** `SeveralHubsTests` loses, repeats and delays messages, and compares every page with the keeper
+- **Test:** `SeveralHubsTests` loses, repeats and delays messages, replaces the keeper, and compares every page with the keeper
+
+### Another keeper can go on at any time
+A hub that is the keeper can stop without a word. So everything that the next one needs is in `ToSaved` and comes back in
+`Restore`. What pages can't do without, such as a new room or one that moved, is saved before it is sent. Who is connected is
+not saved, because the hubs say that themselves.
+- **Example:** `ToSaved` in `src/RaceIntelligence.Web/Shared/Rooms/LiveRoom.cs`
+- **Not for:** what the next message brings anyway, such as the timing itself
 
 ### The keeper does one thing at a time
 Every method of `LiveRoomRegistry` takes its lock, changes a room and sends what has changed before it lets go. So the hubs

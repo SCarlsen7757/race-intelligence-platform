@@ -56,7 +56,7 @@ public sealed class CodePatternTests
     [Fact]
     public void The_two_halves_of_the_live_hub_only_meet_on_the_bus()
     {
-        string[] keeper = ["LiveRoomRegistry", "LiveRoom", "LiveKeeper", "LiveRoomJanitor", "KeeperLink"];
+        string[] keeper = ["LiveRoomRegistry", "LiveRoom", "LiveKeeper", "KeeperService", "KeeperLink"];
         string[] connections = ["LiveViewerRegistry", "LiveViewer", "LiveRoomCopies", "LiveCollectors", "HubLink"];
         var hub = Code().Where(file => file.Path.Contains($"{Path.DirectorySeparatorChar}RaceIntelligence.Web{Path.DirectorySeparatorChar}", StringComparison.Ordinal)).ToList();
 

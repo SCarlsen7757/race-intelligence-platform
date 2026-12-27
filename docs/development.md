@@ -395,10 +395,13 @@ The hub (`RaceIntelligence.Web`) binds its own settings from the `Live` section.
 | Setting | Default | Notes |
 |---|---|---|
 | `RoomExpiry` | `00:00:30` | How long a session survives without any collector before the hub forgets it |
-| `RoomSweepInterval` | `00:00:05` | How often expired rooms are swept |
+| `RoomSweepInterval` | `00:00:05` | How often expired rooms are swept, and the list of sessions is sent. A page that hears nothing for 15 seconds connects again, so this is the longest |
 | `MaxPublisherMessageBytes` | `524288` | Largest frame accepted from a collector |
 | `KeyCheckInterval` | `00:00:20` | How often the key of an open publishing connection is checked again |
 | `ReplayKeys:<game>` | *(empty)* | The key that this game's replay service publishes with. It opens replays only. Without one there are none |
+
+`ConnectionStrings:redis` is where several hubs share the races ([ADR 0009](decisions/0009-several-hubs.md)). Without it a hub
+works alone, and forgets the races when it stops.
 
 It also needs `Identity:BaseUrl` and `Identity:ServiceKey`, as the ingest API does: where the identity
 service is, and the key it accepts from other services.
@@ -427,7 +430,8 @@ its room id, its accumulated lap history and every viewer's subscription intact 
 keep the timing and the state of the session that they have until it is back.
 
 A collector that loses its power or its network says nothing. The hub sends a ping after 15 seconds without a word
-from it, and takes it out of the room when no answer has come 20 seconds later.
+from it, and takes it out of the room when no answer has come 20 seconds later. The other way round it is 5 and 10
+seconds, so that a collector finds another hub before the room expires.
 
 With several collectors in a race, viewers get the timing of one of them. The timing that the others send makes no
 new tower.

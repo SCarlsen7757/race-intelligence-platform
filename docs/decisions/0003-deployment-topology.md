@@ -7,7 +7,8 @@ already wrong before that amendment and are corrected here — the process list 
 and the title said two origins when there were three. **Partly replaced by**
 [0004](0004-shared-code-and-per-game-services.md): each game now has its own dashboard and compose
 file, and collector keys belong to drivers. And by [0007](0007-one-address.md): the server has one address,
-so the four hostnames, the lists of origins and the shared client address below are gone.
+so the four hostnames, the lists of origins and the shared client address below are gone. And by
+[0009](0009-several-hubs.md): there are several hubs, which share the races through Redis.
 **Relates to:** [0001 — per-simulator storage](0001-per-sim-storage.md), whose "N deployments" cost
 this file is the first concrete instance of.
 

@@ -1,4 +1,6 @@
 using RaceIntelligence.Web.Shared.Bus;
+using RaceIntelligence.Web.Shared.Rooms;
+using Shouldly;
 
 namespace RaceIntelligence.Web.Tests.Support;
 
@@ -17,13 +19,38 @@ public sealed class TestLiveBus : ILiveBus
     /// <summary>Called after each message to a hub, for what somebody does between two of them.</summary>
     public Action? Between { get; set; }
 
+    /// <summary>The keeper that has the claim, or 0 to let everybody send. What another one sends or saves goes nowhere.</summary>
+    public long Keeper { get; set; } = 1;
+
+    /// <summary>What the keeper has saved last.</summary>
+    public byte[]? Saved { get; private set; }
+
+    /// <summary>How many of them say which rooms there are.</summary>
+    public int SentRooms { get; private set; }
+
     /// <summary>How many messages the keeper has sent.</summary>
     public int SentToHubs { get; private set; }
 
     public void SendToKeeper(ReadOnlyMemory<byte> message) => _toKeeper.Send(message, Fates);
 
-    public void SendToHubs(ReadOnlyMemory<byte> message)
+    public void SendToHubs(long keeper, ReadOnlyMemory<byte> message, SavedRaces? races = null)
     {
+        if (Keeper != 0 && keeper != Keeper)
+        {
+            return;
+        }
+
+        if (races is not null)
+        {
+            Save(keeper, races);
+        }
+
+        if (message.Span.IndexOf("\"All\":"u8) >= 0 || message.Span.IndexOf("\"all\":"u8) >= 0)
+        {
+            SentRooms++;
+            (races is not null).ShouldBeTrue("The next keeper has to know every room that a hub hears of.");
+        }
+
         SentToHubs++;
         foreach (var hub in _toHubs)
         {
@@ -31,7 +58,25 @@ public sealed class TestLiveBus : ILiveBus
         }
     }
 
-    public void ListenAsKeeper(Action<ReadOnlyMemory<byte>> receive) => _toKeeper.Receive = receive;
+    public void Save(long keeper, SavedRaces races)
+    {
+        if (Keeper == 0 || keeper == Keeper)
+        {
+            Saved = races.ToBytes();
+        }
+    }
+
+    public IDisposable ListenAsKeeper(Action<ReadOnlyMemory<byte>> receive)
+    {
+        _toKeeper.Receive = receive;
+        return new Listener(() =>
+        {
+            if (_toKeeper.Receive == receive)
+            {
+                _toKeeper.Receive = _ => { };
+            }
+        });
+    }
 
     public void ListenAsHub(Action<ReadOnlyMemory<byte>> receive) => _toHubs.Add(new Line
     {
@@ -70,6 +115,11 @@ public sealed class TestLiveBus : ILiveBus
         GetsLost,
         ComesTwice,
         ComesAgainLate,
+    }
+
+    private sealed class Listener(Action stop) : IDisposable
+    {
+        public void Dispose() => stop();
     }
 
     private sealed class Line

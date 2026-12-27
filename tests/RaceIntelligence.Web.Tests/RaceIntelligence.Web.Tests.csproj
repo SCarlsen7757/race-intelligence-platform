@@ -4,6 +4,7 @@
     <ProjectReference Include="..\..\src\RaceIntelligence.Web\RaceIntelligence.Web.csproj" />
     <ProjectReference Include="..\..\src\RaceIntelligence.Collector.Plugins.Live\RaceIntelligence.Collector.Plugins.Live.csproj" />
     <ProjectReference Include="..\RaceIntelligence.Collector.TestSupport\RaceIntelligence.Collector.TestSupport.csproj" />
+    <ProjectReference Include="..\RaceIntelligence.Containers.TestSupport\RaceIntelligence.Containers.TestSupport.csproj" />
     <ProjectReference Include="..\RaceIntelligence.Dashboard.TestSupport\RaceIntelligence.Dashboard.TestSupport.csproj" />
   </ItemGroup>
 
@@ -17,6 +18,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="Testcontainers.Redis" />
   </ItemGroup>
 
 </Project>

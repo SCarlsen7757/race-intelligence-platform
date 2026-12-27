@@ -45,6 +45,12 @@ public sealed class LiveHubServer : IAsyncDisposable
     /// <summary>The address the server bound to, including the port the OS chose.</summary>
     public Uri BaseAddress { get; }
 
+    /// <summary>What the hub is made of.</summary>
+    public IServiceProvider Services => _app.Services;
+
+    /// <summary>What <c>docker stop</c> does.</summary>
+    public Task StopAsync() => _app.StopAsync(TestContext.Current.CancellationToken);
+
     /// <summary>Starts the hub on a free loopback port.</summary>
     /// <param name="settings">
     /// Overrides for the configuration. A null value removes a setting entirely, which is how

@@ -3,7 +3,8 @@
 How to run the platform on your own server, with collectors on one or more gaming PCs. For running
 everything on one computer while developing, see [development.md](development.md). The reasons behind
 the setup are in [ADR 0003](decisions/0003-deployment-topology.md),
-[ADR 0004](decisions/0004-shared-code-and-per-game-services.md) and [ADR 0007](decisions/0007-one-address.md).
+[ADR 0004](decisions/0004-shared-code-and-per-game-services.md), [ADR 0007](decisions/0007-one-address.md) and
+[ADR 0009](decisions/0009-several-hubs.md).
 
 ## What runs where
 
@@ -15,10 +16,10 @@ RaceRoom                     gateway :8080
    |                           /raceroom/         raceroom-dashboard -------> the page itself
    |                           /raceroom/api/     raceroom-read ------------> stored sessions
 collector --- upload ------->  /raceroom/ingest/  raceroom-ingest
-          --- live view ---->  /live/             hub ----------------------> live view
+          --- live view ---->  /live/             hub (two of them) --------> live view
                                /admin/            identity -----------------> admin portal
 
-                             raceroom-replay, postgres
+                             raceroom-replay, postgres, redis
 ```
 
 Everything is on one address, and only the `gateway` can be reached from outside. A Cloudflare tunnel is included, for
@@ -26,7 +27,7 @@ when anyone outside your network drives or watches. The pictures of cars and tra
 your server. The browser of whoever watches gets them from RaceRoom, at `game.raceroom.com` and
 `game.raceroomracing.com`. When it can't reach them, only the pictures are missing.
 
-- `compose.yml` holds what every game shares: `gateway`, `postgres`, `identity` and `hub`.
+- `compose.yml` holds what every game shares: `gateway`, `postgres`, `identity`, `hub` and `redis`.
 - `compose.raceroom.yml` holds the services that are RaceRoom's own.
 - `.env` says which files are used, and holds the passwords.
 - `compose.raceroom-demo.yml` is only for the [demo server](#a-demo-server).
@@ -128,7 +129,7 @@ was downloaded first, without security fixes.
 database doesn't answer. `docker compose logs <service>` says more, and this shows what the last checks were answered:
 
 ```bash
-docker inspect --format '{{range .State.Health.Log}}{{.Output}}{{end}}' "$(docker compose ps --quiet <service>)"
+docker inspect --format '{{range .State.Health.Log}}{{.Output}}{{end}}' $(docker compose ps --quiet <service>)
 ```
 
 Collectors have to be updated too. Until there is a release, server and collectors must come from the
@@ -149,6 +150,25 @@ docker compose up -d
 
 Anyone who can open the dashboard can start a replay, pause it and change its speed. Two can play at the
 same time.
+
+### The live view when something stops
+
+Two hubs run at the same time, and share the races through Redis. There is nothing to set up. For another number, set
+`HUB_COPIES` in `.env` and run `docker compose up -d`.
+
+| What happens | For those who watch |
+|---|---|
+| **A hub is stopped** | The page connects to the other one by itself, and the race goes on with the laps it has. The timing stands still for a second or two |
+| **A hub crashes** | The same, but the timing stands still for about 5 seconds. A lap that ended in the last second before it can lack its time |
+| **A hub hangs** | The same, but it takes about 20 seconds before anybody can be sure of it |
+| **You update** | As when a hub is stopped, for as long as both take to start. The next version may not be able to read what the old one saved. Then the race begins again |
+| **Redis is stopped** | The live view stands still until it is back, and then goes on. After more than an hour the races begin again |
+| **Redis crashes, or the power goes** | The same, but it goes on from what was on the disk, which is usually 10 seconds old. A race that began after that gets a new address |
+
+Uploads and stored sessions are not affected by any of it.
+
+- **The limit on new connections is for each hub**, so with two of them one address can open twice as many.
+- **The volume `live-races` has nothing that is worth keeping.** It only holds the races that are being driven right now.
 
 ### Classes that count as one
 
@@ -357,7 +377,7 @@ Worth knowing before a race rather than during one.
 | **Ingest API down** | The archive worker holds the current write and retries outages with delays from 1 to 30 seconds until recovery or shutdown. Later events queue in capture order. A permanent rejection or a sixth HTTP 500 from the HTTP retry policy logs an error and skips the write. A failed registration at that point skips the whole session. |
 | **Identity service down** | Collectors the server has seen since it started carry on. Others wait and keep their data, as when the ingest API is down. |
 | **Key revoked** | Uploading and the live view stop within a minute. What the collector still had queued for that session is dropped. |
-| **Live hub down** | Reconnects with 1s to 30s backoff, logging "Archiving is unaffected." |
+| **Live hub down** | Connects to the other hub. Without any, it tries again with 1s to 30s backoff, logging "Archiving is unaffected." |
 | **Buffer full** | Keeps polling. At 20,000 queued items it no longer stores new samples and the timing of the other cars, counts what is lost and logs warnings. The live view goes on. It reserves 64 more slots for session and lap events. |
 | **A setting is missing or wrong** | It says which one, and the window stays open until a key is pressed. |
 | **Key wrong or not known** | The live view logs that the hub does not accept the key, and tries again every 30 seconds at most. |

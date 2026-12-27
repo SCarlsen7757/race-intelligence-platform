@@ -95,9 +95,11 @@ var readApi = builder.AddDotnetProject("read-api", "../RaceIntelligence.Read.Rac
     .WaitFor(ingestApi)
     .WithHttpHealthCheck("/health", endpointName: "http");
 
-// The live dashboard hub. It holds no database credentials either — everything it serves is in
-// memory and arrives over the publishing socket — so unlike the ingest API it gets no reference to
-// the database.
+// What several live hubs share. One runs here, but over the same bus as on a server.
+var redis = builder.AddRedis("redis").WithImageTag("8");
+
+// The live dashboard hub. It holds no database credentials either — everything it serves arrives over
+// the publishing socket — so unlike the ingest API it gets no reference to the database.
 //
 // Declared before the collector because the collector references it. Aspire resolves references
 // against resources already added to the builder, so the reverse order would not compile away
@@ -105,7 +107,9 @@ var readApi = builder.AddDotnetProject("read-api", "../RaceIntelligence.Read.Rac
 var web = builder.AddDotnetProject("web", "../RaceIntelligence.Web/RaceIntelligence.Web.csproj")
     .WithEnvironment("Identity__BaseUrl", identityApi.GetEndpoint("http"))
     .WithEnvironment("Identity__ServiceKey", identityServiceKey)
-    .WaitFor(identityApi);
+    .WaitFor(identityApi)
+    .WithReference(redis)
+    .WaitFor(redis);
 
 // The integration tests have no use for the web apps and the replays.
 if (!isIntegrationTest)

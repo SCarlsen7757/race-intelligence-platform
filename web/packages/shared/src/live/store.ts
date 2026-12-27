@@ -147,7 +147,13 @@ export class LiveStore {
         break;
 
       case 'roomMoved':
-        this.moved = { ...this.moved, [message.roomId]: message.movedTo };
+        this.moved = {
+          // It exists, whatever was said of it before.
+          ...Object.fromEntries(
+            Object.entries(this.moved).filter(([roomId]) => roomId !== message.movedTo),
+          ),
+          [message.roomId]: message.movedTo,
+        };
         this.emit();
         break;
 
