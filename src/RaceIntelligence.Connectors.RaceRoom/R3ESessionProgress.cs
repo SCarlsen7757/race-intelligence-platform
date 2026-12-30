@@ -7,8 +7,7 @@ namespace RaceIntelligence.Connectors.RaceRoom;
 /// Whether a session goes on and whether it has begun again, also while the block shows another car and says nothing of
 /// the player's.
 /// </summary>
-/// <param name="ownId">The id of the player at this computer.</param>
-internal sealed class R3ESessionProgress(string ownId)
+internal sealed class R3ESessionProgress
 {
     /// <summary>
     /// Seconds. The time that is left comes from the server and can be put right a little. It is not looked at either when
@@ -20,11 +19,19 @@ internal sealed class R3ESessionProgress(string ownId)
     private static readonly TimeSpan Together = TimeSpan.FromSeconds(10);
 
     /// <summary>
-    /// The laps of each car, and since when it has fewer than that. Somebody else in the same slot is another car.
+    /// For so long nothing is sent when another car has lost its laps, as the others can follow a moment later. A car that
+    /// isn't seen for much longer would lose the time of its lap.
+    /// </summary>
+    private static readonly TimeSpan Hold = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// The laps of each other car, and since when it has fewer than that. Somebody else in the same slot is another car.
     /// </summary>
     private Dictionary<(int Slot, int User, int Livery), (int Laps, DateTimeOffset? FewerSince)> _laps = [];
     private R3EDriverData[] _cars = [];
+    private bool _hasNews;
     private int _ownTicks;
+    private int _ownLaps;
     private float _left = -1;
     private float _leftWhileGreen = -1;
     private bool _hasBeenGreen;
@@ -39,14 +46,17 @@ internal sealed class R3ESessionProgress(string ownId)
     /// <param name="raw">The block.</param>
     /// <param name="cars">All cars of about the same moment.</param>
     /// <param name="isOwnCar">Whether the block is about the player's own car, and not one that they watch.</param>
+    /// <param name="ownCar">Which of the cars is the player's, if it is there.</param>
     /// <param name="isDriving">Whether they drive it. A restart is then seen by the clock alone.</param>
+    /// <param name="isAwaited">Whether the same cars can still say something new.</param>
     /// <param name="now">When it was read.</param>
-    /// <returns>Whether there is anything new since the last time.</returns>
+    /// <returns>Whether there is anything new to send.</returns>
     /// <remarks>
     /// While another car is watched the clock is 0, a race by laps has no time that is left, and one by time can stay at 0 when
     /// it runs out. So the cars count as well, and all that is said of them: the result can come after everybody has stopped.
     /// </remarks>
-    public bool Follow(in R3ESharedRaw raw, ReadOnlySpan<R3EDriverData> cars, bool isOwnCar, bool isDriving, DateTimeOffset now)
+    public bool Follow(
+        in R3ESharedRaw raw, ReadOnlySpan<R3EDriverData> cars, bool isOwnCar, int? ownCar, bool isDriving, bool isAwaited, DateTimeOffset now)
     {
         // While it loads, the clock is 1 and all of the time is left, which looks like a restart.
         if (cars.IsEmpty || raw.SessionPhase == (int)R3ESessionPhase.Unavailable)
@@ -55,7 +65,8 @@ internal sealed class R3ESessionProgress(string ownId)
         }
 
         // A clock that is 0 because another car is watched has not moved.
-        var isNew = (isOwnCar && raw.Player.GameSimulationTicks > 0 && raw.Player.GameSimulationTicks != _ownTicks)
+        _hasNews |= isAwaited
+            || (isOwnCar && raw.Player.GameSimulationTicks > 0 && raw.Player.GameSimulationTicks != _ownTicks)
             || raw.SessionTimeRemaining != _left
             || !MemoryMarshal.AsBytes(cars).SequenceEqual(MemoryMarshal.AsBytes(_cars.AsSpan()));
         _left = raw.SessionTimeRemaining;
@@ -63,9 +74,16 @@ internal sealed class R3ESessionProgress(string ownId)
 
         // Both also take in what is new.
         var isBack = IsBack(in raw, isOwnCar);
-        var lapsAreGone = AreLapsGone(cars, now);
+        var lapsAreGone = AreLapsGone(cars, ownCar, isDriving, now);
         HasBegunAgain |= !isDriving && (isBack || lapsAreGone);
-        return isNew;
+        if (_laps.Values.Any(car => now - car.FewerSince < Hold))
+        {
+            return false;
+        }
+
+        var hasNews = _hasNews;
+        _hasNews = false;
+        return hasNews;
     }
 
     /// <summary>Looks at the first block in which the player drives again. The restart can have come after the last look.</summary>
@@ -130,32 +148,41 @@ internal sealed class R3ESessionProgress(string ownId)
     /// Whether the player's own car has fewer laps than it had, or all of the others that had any. One other car that is
     /// back at 0 is somebody who joined again.
     /// </summary>
-    private bool AreLapsGone(ReadOnlySpan<R3EDriverData> cars, DateTimeOffset now)
+    private bool AreLapsGone(ReadOnlySpan<R3EDriverData> cars, int? ownCar, bool isDriving, DateTimeOffset now)
     {
         var known = new Dictionary<(int, int, int), (int Laps, DateTimeOffset? FewerSince)>(cars.Length);
         var (ownHasFewer, haveFewer, haveNotFewer) = (false, 0, 0);
-        foreach (ref readonly var car in cars)
+        for (var i = 0; i < cars.Length; i++)
         {
-            var driver = car.DriverInfo;
-            var key = (driver.SlotId, driver.UserId, driver.LiveryId);
-            var before = _laps.GetValueOrDefault(key);
-            if (car.CompletedLaps >= before.Laps)
+            var laps = cars[i].CompletedLaps;
+            if (i == ownCar)
             {
-                known[key] = (car.CompletedLaps, null);
-                haveNotFewer += before.Laps > 0 ? 1 : 0;
+                ownHasFewer = laps >= 0 && laps < _ownLaps;
+                haveNotFewer += _ownLaps > 0 && !ownHasFewer ? 1 : 0;
+                _ownLaps = laps < 0 || (ownHasFewer && !isDriving) ? _ownLaps : laps;
                 continue;
             }
 
-            var since = before.FewerSince ?? now;
-            if (car.CompletedLaps < 0 || now - since <= Together)
+            var driver = cars[i].DriverInfo;
+            var key = (driver.SlotId, driver.UserId, driver.LiveryId);
+            var before = _laps.GetValueOrDefault(key);
+            if (laps < 0)
             {
-                known[key] = (before.Laps, car.CompletedLaps < 0 ? before.FewerSince : since);
-                haveFewer += car.CompletedLaps < 0 ? 0 : 1;
-                ownHasFewer |= car.CompletedLaps >= 0 && R3EDriverRoster.PlayerIdOf(driver.UserId) == ownId;
+                known[key] = before;
+            }
+            else if (laps >= before.Laps || isDriving)
+            {
+                haveNotFewer += before.Laps > 0 ? 1 : 0;
+                known[key] = (laps, null);
+            }
+            else if (now - (before.FewerSince ?? now) <= Together)
+            {
+                haveFewer++;
+                known[key] = (before.Laps, before.FewerSince ?? now);
             }
             else
             {
-                known[key] = (car.CompletedLaps, null);
+                known[key] = (laps, null);
             }
         }
 

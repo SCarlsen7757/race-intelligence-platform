@@ -29,25 +29,33 @@ public sealed class RaceRoomTelemetrySourceFieldTimingTests : IAsyncLifetime
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 30, 12, 0, 0, TimeSpan.Zero));
     private readonly FakeSharedMemoryView _view = new(new R3ESharedRawBuilder().InMenus().BuildBytes());
     private readonly ConcurrentQueue<object> _events = [];
-    private readonly CancellationTokenSource _stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+    private CancellationTokenSource _stop = null!;
     private RaceRoomTelemetrySource _source = null!;
     private Task _reading = Task.CompletedTask;
 
     public ValueTask InitializeAsync()
     {
+        Begin(Options);
+        return ValueTask.CompletedTask;
+    }
+
+    private void Begin(RaceRoomConnectorOptions options)
+    {
+        _stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         _stop.CancelAfter(TimeSpan.FromSeconds(30));
-        _source = new RaceRoomTelemetrySource(Options, () => _view, clock: _clock);
+        _source = new RaceRoomTelemetrySource(options, () => _view, clock: _clock);
         _reading = Task.Run(async () =>
         {
             await foreach (var one in _source.ReadAllAsync(_stop.Token))
             {
-                _events.Enqueue(one.Value!);
+                _events.Enqueue(one.Value);
             }
         });
-        return ValueTask.CompletedTask;
     }
 
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync() => DisposeSourceAsync();
+
+    private async ValueTask DisposeSourceAsync()
     {
         await _stop.CancelAsync();
         await _reading.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
@@ -150,13 +158,75 @@ public sealed class RaceRoomTelemetrySourceFieldTimingTests : IAsyncLifetime
 
         var events = await ShowAsync(OwnCar(1100, 0.2f).Watching(3, "Bot", null, 7).Configure((ref R3ESharedRaw raw) => raw.Player = player));
 
-        var standings = Standings(events).Where(one => one.Drivers[1].TrackPositionFraction == 0.2f).ShouldHaveSingleItem();
-        standings.Drivers.Select(driver => driver.SimDriverId == "4242").ShouldBe([true, false, false]);
+        Standings(events).ShouldAllBe(one => one.Drivers[1].TrackPositionFraction != 0.2f);
         events.OfType<LapCompleted>().ShouldBeEmpty();
         events.OfType<TelemetrySampleReceived<RaceRoomReading>>().ShouldAllBe(one => one.Sample.Sample.Speed < 59);
 
         Standings(await ShowAsync(WatchingBot(0.3f))).ShouldHaveSingleItem()
             .Drivers.Select(driver => driver.SimDriverId == "4242").ShouldBe([true, false, false]);
+
+        // The same on the way back, where the clock can come after the id.
+        R3ESharedRawBuilder Half(int ticks, int slot = 3) => OwnCar(ticks, 0.4f).Watching(slot, "Bot", null, 7)
+            .Configure((ref R3ESharedRaw raw) => raw.Player = OwnCar(ticks, 0.4f).Build().Player);
+        (await ShowAsync(Half(ticks: 0))).ShouldBeEmpty();
+        (await ShowAsync(Half(ticks: 1500))).ShouldBeEmpty();
+        (await ShowAsync(Half(ticks: 1510, slot: 4))).ShouldBeEmpty("it is another car than a moment ago.");
+    }
+
+    /// <summary>A clock of 0 is not the time of the game, and one that comes back from it would be a jump of the whole session.</summary>
+    [Fact]
+    public async Task A_clock_that_is_gone_before_the_id_is_neither_a_restart_nor_a_time()
+    {
+        await DriveAsync();
+
+        object[] events = [.. await ShowAsync(OwnCar(0, 0.2f)), .. await ShowAsync(OwnCar(1200, 0.3f))];
+
+        events.OfType<SessionEnded>().ShouldBeEmpty();
+        Standings(events).ShouldAllBe(standings => standings.SimulationTime > 0);
+        Standings(events)[^1].Drivers[1].TrackPositionFraction.ShouldBe(0.3f);
+    }
+
+    /// <summary>The first frame after another car is not trusted yet, and it can be of the new race already.</summary>
+    [Fact]
+    public async Task Nothing_is_sent_of_the_first_frame_after_a_restart_while_watching()
+    {
+        var recording = await DriveAsync(laps: 0);
+        await ShowAsync(OwnCar(8000, 0.2f, laps: 0).InSessionMenu());
+        await ShowAsync(WatchingRival(0.3f).WithDrivers(Field(0.3f, laps: 0)));
+
+        (await ShowAsync(OwnCar(2000, 0.01f, laps: 0))).ShouldBeEmpty();
+
+        (await ShowAsync(OwnCar(2010, 0.02f, laps: 0))).OfType<SessionEnded>().ShouldHaveSingleItem().RecordingId.ShouldBe(recording);
+    }
+
+    /// <summary>The player has done no lap, so only the others show it, and only in the first frame after the pause.</summary>
+    [Fact]
+    public async Task A_restart_in_a_pause_shows_by_the_laps_of_the_others()
+    {
+        var recording = await DriveAsync(laps: 0);
+        R3EDriverData[] Others(int laps) => [Car("Kimi", 1, 4242, 0, 0.02f), Car("Rival", 2, 99, laps, 0.3f), Car("Bot", 3, -1, laps, 0.3f)];
+        await ShowAsync(OwnCar(1100, 0.3f, laps: 0).WithDrivers(Others(laps: 4)));
+        await ShowAsync(OwnCar(1100, 0.3f, laps: 0).WithDrivers(Others(laps: 4)).InSessionMenu().Paused());
+
+        var events = await ShowAsync(OwnCar(9000, 0.3f, laps: 0).WithDrivers(Others(laps: 0)));
+
+        events.OfType<SessionEnded>().ShouldHaveSingleItem().RecordingId.ShouldBe(recording);
+        Standings(events).ShouldAllBe(standings => standings.RecordingId != recording);
+    }
+
+    /// <summary>A driver without an id is only known to be the computer after a while, and the race can be over by then.</summary>
+    [Fact]
+    public async Task A_computer_driver_who_becomes_known_when_nothing_moves_any_more_is_in_the_result()
+    {
+        await DisposeSourceAsync();
+        Begin(Options with { DriverIdWait = TimeSpan.FromSeconds(5) });
+        await DriveAsync();
+        Standings(await ShowAsync(WatchingRival(0.3f)))[^1].Drivers.Count.ShouldBe(2);
+
+        var events = await ShowAsync(WatchingRival(0.3f), TimeSpan.FromSeconds(5));
+
+        Standings(events)[^1].Drivers.Select(driver => driver.DisplayName).ShouldBe(["Kimi", "Rival", "Bot"]);
+        (await ShowAsync(WatchingRival(0.3f))).ShouldBeEmpty();
     }
 
     /// <summary>The clock went on in the garage, so the new one is only behind that and not behind the last lap that was driven.</summary>

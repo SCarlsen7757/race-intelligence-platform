@@ -8,7 +8,8 @@ namespace RaceIntelligence.Connectors.RaceRoom.Tests;
 public sealed class R3ESessionProgressTests
 {
     private const int Me = 4242;
-    private readonly R3ESessionProgress _progress = new(Me.ToString());
+    private readonly R3ESessionProgress _progress = new();
+    private TimeSpan _step = TimeSpan.FromSeconds(1);
     private DateTimeOffset _now = new(2026, 12, 30, 12, 0, 0, TimeSpan.Zero);
 
     private static R3EDriverData Car(int slot, int laps, float place = 0.5f, int user = -1) =>
@@ -25,14 +26,15 @@ public sealed class R3ESessionProgressTests
         Follow(ticks, left, laps, cars, isOwnCar: true, isDriving: false, phase);
 
     /// <summary>The clock is 0 then, and the laps are those of the watched car.</summary>
-    private bool Watch(float left = 600, R3EDriverData[]? cars = null, int phase = 5) =>
-        Follow(ticks: 0, left, laps: 0, cars, isOwnCar: false, isDriving: false, phase);
+    private bool Watch(float left = 600, R3EDriverData[]? cars = null, int phase = 5, bool isAwaited = false) =>
+        Follow(ticks: 0, left, laps: 0, cars, isOwnCar: false, isDriving: false, phase, isAwaited);
 
-    private bool Follow(int ticks, float left, int laps, R3EDriverData[]? cars, bool isOwnCar, bool isDriving, int phase = 5)
+    private bool Follow(int ticks, float left, int laps, R3EDriverData[]? cars, bool isOwnCar, bool isDriving, int phase = 5, bool isAwaited = false)
     {
         var raw = Block(ticks, left, laps, phase);
-        _now += TimeSpan.FromSeconds(1);
-        return _progress.Follow(in raw, cars ?? Cars(), isOwnCar, isDriving, _now);
+        _now += _step;
+        // The player's car is always the first.
+        return _progress.Follow(in raw, cars ?? Cars(), isOwnCar, ownCar: 0, isDriving, isAwaited, _now);
     }
 
     private static R3ESharedRaw Block(int ticks, float left, int laps = 3, int phase = 5) =>
@@ -157,6 +159,39 @@ public sealed class R3ESessionProgressTests
         _progress.HasBegunAgain.ShouldBeFalse();
     }
 
+    /// <summary>Then nobody has laps any more, and still it is only one who joined again.</summary>
+    [Fact]
+    public void The_only_car_with_laps_that_joins_again_is_no_restart()
+    {
+        Drive(laps: 0, cars: Cars(mine: 0, second: 4, third: 0));
+        Watch(cars: Cars(mine: 0, second: 0, third: 0));
+
+        _progress.HasBegunAgain.ShouldBeFalse();
+    }
+
+    /// <summary>The game can have the player's id on a car that was theirs, and give them another slot and livery.</summary>
+    [Fact]
+    public void The_players_laps_are_those_of_their_own_car_wherever_it_is()
+    {
+        R3EDriverData[] Field(int mine, int old) => [Car(5, mine, user: Me), Car(1, 4), Car(8, old, user: Me)];
+        Drive(cars: Field(mine: 3, old: 2));
+        Watch(cars: Field(mine: 3, old: 0));
+        _progress.HasBegunAgain.ShouldBeFalse();
+
+        Watch(cars: [Car(6, 0, user: Me), Car(1, 4)]);
+
+        _progress.HasBegunAgain.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void The_same_cars_are_sent_again_while_somebody_is_not_known_yet()
+    {
+        Drive();
+        Watch(isAwaited: true).ShouldBeTrue();
+        Watch(isAwaited: true).ShouldBeTrue();
+        Watch().ShouldBeFalse();
+    }
+
     /// <summary>Two who join again some time apart are no restart, although neither has as many laps as before.</summary>
     [Fact]
     public void Others_who_join_again_one_after_the_other_are_no_restart()
@@ -221,12 +256,24 @@ public sealed class R3ESessionProgressTests
     public void A_restart_shows_also_when_the_laps_go_one_car_at_a_time()
     {
         Drive(laps: 0, cars: Cars(mine: 0));
-        Watch(cars: Cars(mine: 0, second: 0));
+        _step = TimeSpan.FromSeconds(0.1);
+        Watch(cars: Cars(mine: 0, second: 0)).ShouldBeFalse("the others can follow, and then this is another race.");
         _progress.HasBegunAgain.ShouldBeFalse();
 
         Watch(cars: Cars(mine: 0, second: 0, third: 0));
 
         _progress.HasBegunAgain.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Somebody_who_joins_again_only_holds_the_timing_for_a_moment()
+    {
+        Drive();
+        _step = TimeSpan.FromSeconds(0.1);
+        var sent = Enumerable.Range(0, 12).Select(_ => Watch(cars: Cars(second: 0))).ToList();
+
+        // What was new meanwhile is sent then, although nothing has moved since.
+        sent.ShouldBe([.. Enumerable.Repeat(false, 10), true, false]);
     }
 
     /// <summary>As the game showed it on 2026-12-30, when a session that was under way was joined.</summary>

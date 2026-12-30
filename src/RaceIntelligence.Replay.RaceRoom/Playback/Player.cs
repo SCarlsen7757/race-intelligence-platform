@@ -185,8 +185,9 @@ internal sealed class Player
         var seconds = standings.SimulationTime ?? 0;
         if (_gameTime is { } last)
         {
+            // A silence that was skipped was a pause.
             var passed = standings.SimulationTime - last.Stored
-                ?? Math.Min((position - last.At).TotalSeconds, LongestSilence.TotalSeconds);
+                ?? (position - last.At is { } step && step < LongestSilence ? step.TotalSeconds : 0);
             seconds = last.Sent + Math.Max(0, passed);
         }
 

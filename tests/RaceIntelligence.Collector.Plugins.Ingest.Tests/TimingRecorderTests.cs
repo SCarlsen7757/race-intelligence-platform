@@ -91,7 +91,7 @@ public sealed class TimingRecorderTests
         }
 
         laps.Select(lap => lap.LapNumber).ShouldBe([1, 2, 3]);
-        (laps[1].GameSeconds!.Value - laps[0].GameSeconds!.Value).ShouldBe(20, 2.2);
+        (laps[1].GameSeconds!.Value - laps[0].GameSeconds!.Value).ShouldBe(20, 0.3);
         (laps[2].GameSeconds!.Value - laps[1].GameSeconds!.Value).ShouldBe(20, 0.3);
     }
 

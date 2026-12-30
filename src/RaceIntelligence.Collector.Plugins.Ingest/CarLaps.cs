@@ -10,7 +10,7 @@ namespace RaceIntelligence.Collector.Plugins.Ingest;
 internal sealed class CarLaps(int number, List<TimedLap> laps, List<PitVisit> visits)
 {
     /// <summary>Further apart, and nobody knows what the car did in between.</summary>
-    private const double LongestGap = 1.5;
+    public const double LongestGap = 1.5;
 
     /// <summary>The finish and the lap that ends with it do not have to be reported at the same moment.</summary>
     private const double FinishLasts = 2;

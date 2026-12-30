@@ -202,6 +202,8 @@ public sealed class R3EDriverDataReaderTests
     [InlineData("the game was paused")]
     [InlineData("a replay began")]
     [InlineData("another session began")]
+    [InlineData("another track was loaded")]
+    [InlineData("the player drives again")]
     public void Without_a_counter_a_block_that_changed_since_it_was_read_is_reported_as_torn(string by)
     {
         R3ESharedRawBuilder Frame() => new R3ESharedRawBuilder()
@@ -212,6 +214,8 @@ public sealed class R3EDriverDataReaderTests
             "a car left" => Frame().WithNumCars(1),
             "the game was paused" => Frame().Paused(),
             "a replay began" => Frame().InReplay(),
+            "another track was loaded" => Frame().InRaceSession("Monza", "Grand Prix"),
+            "the player drives again" => Frame().WithTicks(100),
             _ => Frame().WithSessionIteration(7),
         };
 

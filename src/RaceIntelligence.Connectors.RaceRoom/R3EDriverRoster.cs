@@ -59,15 +59,10 @@ internal sealed class R3EDriverRoster(string ownId, TimeSpan idWait)
     /// <returns>Who drives each car, in the same order. Null for a car to leave out.</returns>
     public R3EDriverIdentity?[] Decide(ReadOnlySpan<R3EDriverData> cars, in R3ESharedRaw raw, bool isOwnCar, DateTimeOffset now)
     {
-        if (isOwnCar)
-        {
-            _own = (raw.VehicleInfo.SlotId, R3ETelemetryMapper.DecodeUtf8Name(raw.PlayerName).Trim());
-        }
-
         var drivers = new R3EDriverIdentity?[cars.Length];
         // Nobody else can have the player's id, also when their own car is not in the field.
         HashSet<string> taken = [ownId];
-        var own = OwnCarIn(cars);
+        var own = OwnCarIn(cars, in raw, isOwnCar);
         if (own is { } index)
         {
             drivers[index] = new R3EDriverIdentity(ownId, IsOwn: true);
@@ -133,8 +128,13 @@ internal sealed class R3EDriverRoster(string ownId, TimeSpan idWait)
     /// Where the player's own car is: in their slot, with their id or else with their name. Only when it is not there it is
     /// another one with their id, as the game can still have that on a car that was theirs.
     /// </summary>
-    private int? OwnCarIn(ReadOnlySpan<R3EDriverData> cars)
+    public int? OwnCarIn(ReadOnlySpan<R3EDriverData> cars, in R3ESharedRaw raw, bool isOwnCar)
     {
+        if (isOwnCar)
+        {
+            _own = (raw.VehicleInfo.SlotId, R3ETelemetryMapper.DecodeUtf8Name(raw.PlayerName).Trim());
+        }
+
         int? elsewhere = null;
         for (var i = 0; i < cars.Length; i++)
         {
@@ -163,7 +163,7 @@ internal sealed class R3EDriverRoster(string ownId, TimeSpan idWait)
     private static string NameOf(in R3EDriverData car) => R3ETelemetryMapper.DecodeUtf8Name(car.DriverInfo.Name).Trim();
 
     /// <summary>Above 0, and not 0 as well: that is what the game says of somebody who is not signed in.</summary>
-    public static string? PlayerIdOf(int userId) => userId > 0 ? userId.ToString(CultureInfo.InvariantCulture) : null;
+    private static string? PlayerIdOf(int userId) => userId > 0 ? userId.ToString(CultureInfo.InvariantCulture) : null;
 
     private sealed class Seat(DateTimeOffset since)
     {

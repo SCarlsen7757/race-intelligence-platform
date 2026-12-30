@@ -673,7 +673,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
         // Resume, but with the tick counter re-based -- the driver chose "restart session".
         view.SetFrame(new R3ESharedRawBuilder()
             .InRaceSession("Track", "Layout")
-            .WithTicks(0)
+            .WithTicks(5)
             .Build()
             .ToBytes());
 
@@ -918,7 +918,7 @@ public class RaceRoomTelemetrySourceStateMachineTests
         // what an in-game "restart session" looks like, since everything else stays identical.
         view.SetFrame(new R3ESharedRawBuilder()
             .InRaceSession("Track A", "Layout A")
-            .WithTicks(0)
+            .WithTicks(5)
             .Build()
             .ToBytes());
 

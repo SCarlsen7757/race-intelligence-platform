@@ -160,9 +160,9 @@ as if the player drives. Otherwise one sign can hide that another doesn't work.
 | In a menu, paused or in a replay? | `game_in_menus`, `game_paused`, `game_in_replay`, and a replay that controls the car |
 | Which session is it? | Track, layout, `session_type` and `session_iteration`. The same for 1 second means that it has settled |
 | Does it give new values, or has it been restarted? | `game_simulation_ticks` moves, or goes back. When it stands still for 5 seconds while driving, the game is gone |
-| Is a whole reading about the own car? | After another car, or when the slot is another one, `game_simulation_ticks` has to move first |
+| Is a whole reading about the own car? | After another car, or when the slot is another one, `game_simulation_ticks` has to move first, and it is never 0. Nothing is sent until then |
 | Does the race go on without the player? | Not paused, no replay, and the clock, the time that is left or anything about a car is another one |
-| Was it restarted while the player didn't drive? | The clock went back, a race that was on waits for its start again, the player's laps are gone, or those of all others within 10 seconds. One other car without its laps has only joined again. Or there are more than 5 seconds more left than before, while the race is on |
+| Was it restarted while the player didn't drive? | One of these, looked at the whole time and once more before the session goes on: the clock went back. A race that was on waits for its start again. The player has fewer laps. Nobody has as many laps as before, at least two others have fewer, and that within 10 seconds. While the race is on, there are more than 5 seconds more left than before, and at least 5 were left |
 | Are the cars from one moment? | `game_simulation_ticks` is the same before and after. It is 0 while another car is watched, and then all cars are read twice, and the block again |
 | How long does a session wait? | 10 minutes in which nothing moves |
 | Who is the player? | `player.user_id`, and otherwise the id of the car |
@@ -181,7 +181,7 @@ Not found out yet, so the tests use what we expect:
 
 - What it gives in a replay. When a replay names another session, the recording ends and doesn't wait.
 - What it gives when another car is watched from the track, or after the flag.
-- What a restart looks like while another car is watched. It is missed when the clock has passed the old one before the player
-  drives again, the wait for the start was not seen, no more than one other car had done a lap, and there was no time left or
-  less than 5 seconds of it.
+- What a restart looks like while another car is watched. It is missed when none of the signs above was seen: the
+  clock has passed the old one before the player drives again, the wait for the start came between two looks, the player and all
+  others but one had done no lap, and the time that is left went up by 5 seconds or less, or isn't there.
 - What the time that is left does in a race by time after the clock has run out.
