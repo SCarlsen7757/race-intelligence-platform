@@ -614,6 +614,9 @@ state**. The socket writes into the plain fields of a store, and the charts read
 the room list, the timing, lap history, slow frames, errors. A `setState` per focus frame would mean a render cycle 60 times a
 second, which drops frames on a laptop well before it does on a desktop.
 
+The slow half can also be too much for an old device. So the store takes in every message at once, but React draws again only
+when the last drawing is on the screen, and then the newest there is. See [The rates](../web/README.md#the-rates).
+
 Damage is sent at roughly 1 Hz precisely so it can go through React like the rest: it changes on
 contact, not per frame.
 

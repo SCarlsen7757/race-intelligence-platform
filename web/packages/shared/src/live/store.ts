@@ -10,6 +10,7 @@ import type {
 import type { RecordedLaps } from '../compare/simLaps';
 import type { RaceClock } from '../race/lapsToGo';
 import { RaceTracker, type RaceState } from '../race/RaceTracker';
+import { afterPaint } from './afterPaint';
 
 /**
  * Seconds of the session without a frame of a followed car, after which what it said last is old. The timing goes on
@@ -18,6 +19,9 @@ import { RaceTracker, type RaceState } from '../race/RaceTracker';
  * More than the four seconds between two slow frames in a replay at four times the speed.
  */
 const CAR_SILENT_AFTER = 5;
+
+/** How often a hidden page is drawn. It still has to follow the right driver, and nobody looks at it. */
+const HIDDEN_EVERY_MS = 1000;
 
 /**
  * What every simulator's dashboard shows: the rooms, the tower, the laps and the running order.
@@ -31,6 +35,11 @@ const CAR_SILENT_AFTER = 5;
  * in plain fields and paints from `requestAnimationFrame`. Everything else changes ten times a
  * second at most and goes through React normally. {@link subscribe} is what React binds to, and it
  * is deliberately not called for fast frames.
+ *
+ * **One drawing at a time.** Every message is taken in at once, but a slow device needs longer to draw
+ * the page than it takes for the next one to come. What comes steadily is told with {@link emitSoon}, which
+ * waits until the last drawing is on the screen and all that came meanwhile is read. Otherwise the page
+ * would fall further behind for as long as it is open.
  */
 export class LiveStore {
   /**
@@ -71,6 +80,13 @@ export class LiveStore {
   private lapHistories: Readonly<Record<string, LapHistoryMessage>> = {};
 
   private readonly listeners = new Set<() => void>();
+  /** Whether what the listeners were told last is not on the screen yet. */
+  private drawing = false;
+  /** Whether something has come since that they were not told. */
+  private untold = false;
+  private toldAt = 0;
+  /** How many messages there have been. */
+  private read = 0;
 
   /** Subscribes to everything React shows. Never fires for a fast frame. */
   subscribe = (listener: () => void): (() => void) => {
@@ -132,6 +148,7 @@ export class LiveStore {
 
   /** Applies one message from the socket. */
   apply(message: LiveViewMessage): void {
+    this.read++;
     switch (message.type) {
       case 'roomList':
         this.rooms = message.rooms;
@@ -160,7 +177,7 @@ export class LiveStore {
           this.interruptFocus();
         }
 
-        this.emit();
+        this.emitSoon();
         break;
 
       case 'carFrame': {
@@ -186,7 +203,7 @@ export class LiveStore {
       case 'lapHistory':
         this.lapHistories = { ...this.lapHistories, [message.driverKey]: message };
         this.applyLapHistory(message);
-        this.emit();
+        this.emitSoon();
         break;
 
       case 'roomMoved':
@@ -276,7 +293,7 @@ export class LiveStore {
 
   /**
    * Reads one frame of a followed car. Runs at frame rate when the frame is fast, so it must not
-   * emit for one; for the slower rates it may.
+   * emit for one; for the slower rates it may, with {@link emitSoon}.
    */
   protected applyCar(_frame: CarFrameMessage): void {}
 
@@ -330,9 +347,36 @@ export class LiveStore {
     return false;
   }
 
+  /** Tells the listeners at once. */
   protected emit(): void {
+    this.untold = false;
+    this.toldAt = performance.now();
+    if (!this.drawing) {
+      this.drawing = true;
+      afterPaint(
+        () => this.read,
+        () => {
+          this.drawing = false;
+          if (this.untold) {
+            this.emit();
+          }
+        },
+      );
+    }
+
     for (const listener of this.listeners) {
       listener();
+    }
+  }
+
+  /** Tells the listeners at once too, unless they are still drawing. Then it is when they are done, and only once. */
+  protected emitSoon(): void {
+    // The timers of a hidden tab can be a minute late, but its messages are not.
+    const due = document.hidden && performance.now() - this.toldAt >= HIDDEN_EVERY_MS;
+    if (this.drawing && !due) {
+      this.untold = true;
+    } else {
+      this.emit();
     }
   }
 }

@@ -364,7 +364,7 @@ export class RaceRoomStore extends LiveStore {
     const history = this.getLapHistories()[driverKey];
     if (history !== undefined) {
       this.summarise(history);
-      this.emit();
+      this.emitSoon();
     }
   }
 
@@ -374,7 +374,7 @@ export class RaceRoomStore extends LiveStore {
     this.carFor(message.driverKey).push(message);
     this.noteHappenings(message);
     this.noteClock(message.clock ?? null, at);
-    this.emit();
+    this.emitSoon();
   }
 
   /** Writes down what has gone up since the frame before. The first frame only says how it already was. */

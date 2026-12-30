@@ -35,9 +35,13 @@ export class FakeWebSocket {
     this.onclose?.();
   }
 
-  /** Delivers a message from the hub. */
+  /**
+   * Delivers a message from the hub, and has the page draw it. It otherwise waits for the frame of the drawing before,
+   * but not when the tab is shown.
+   */
   deliver(message: LiveViewMessage): void {
     this.onmessage?.(new MessageEvent('message', { data: JSON.stringify(message) }));
+    document.dispatchEvent(new Event('visibilitychange'));
   }
 }
 

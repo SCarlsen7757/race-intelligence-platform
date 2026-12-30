@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MOST_READING_MS } from './afterPaint';
 import type { CarFrameMessage, LapHistoryMessage, TowerSnapshotMessage } from './contracts';
 import { LiveStore } from './store';
 
@@ -24,6 +25,9 @@ function lapHistory(driverKey: string, laps: number[]): LapHistoryMessage {
     })),
   };
 }
+
+/** What waits for the drawing before is told when the tab is shown again. */
+const showTab = () => document.dispatchEvent(new Event('visibilitychange'));
 
 describe('LiveStore', () => {
   it('takes back that a driver has no telemetry when some of it comes', () => {
@@ -54,6 +58,7 @@ describe('LiveStore', () => {
     store.apply({ type: 'roomList', rooms: [] });
     store.apply({ type: 'error', code: 'roomClosed', message: 'gone' });
     store.apply(tower);
+    showTab();
 
     expect(listener).toHaveBeenCalledTimes(3);
   });
@@ -77,6 +82,7 @@ describe('LiveStore', () => {
 
     unsubscribe();
     store.apply(tower);
+    showTab();
 
     expect(listener).not.toHaveBeenCalled();
   });
@@ -126,5 +132,106 @@ describe('LiveStore', () => {
 
     store.resetLapHistory();
     expect(store.getLapHistories()).toEqual({});
+  });
+});
+
+/** A slow device needs longer to draw the page than it takes for the next message to come. */
+describe('what comes while the page is drawn', () => {
+  const at = (sessionSeconds: number) => ({ ...tower, sessionSeconds });
+
+  /** The time of the timing that was there each time the listeners were told. */
+  function watched() {
+    const store = new LiveStore();
+    const drawn: (number | undefined)[] = [];
+    store.subscribe(() => drawn.push(store.getTower()?.sessionSeconds));
+    return { store, drawn };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('is taken in at once, and drawn once', () => {
+    const { store, drawn } = watched();
+    store.apply(at(1));
+    expect(drawn).toEqual([1]);
+
+    store.apply(at(2));
+    store.apply(lapHistory('id:1', [1]));
+    store.apply(at(3));
+    expect(store.getRace()?.at).toBe(3);
+    expect(drawn).toEqual([1]);
+
+    vi.advanceTimersByTime(100);
+    expect(drawn).toEqual([1, 3]);
+
+    store.apply(at(4));
+    expect(drawn).toEqual([1, 3, 4]);
+  });
+
+  /** Otherwise each drawing is of the oldest of them, and there are more every time. */
+  it('is not drawn before all that waits is read', () => {
+    const { store, drawn } = watched();
+    store.apply(at(1));
+    vi.advanceTimersToNextFrame();
+
+    const readNext = (left: number) => {
+      store.apply(at(10 - left));
+      if (left > 0) {
+        setTimeout(() => readNext(left - 1));
+      }
+    };
+    setTimeout(() => readNext(8));
+    vi.advanceTimersByTime(100);
+
+    expect(drawn).toEqual([1, 10]);
+  });
+
+  it('is drawn some time, also when there is no end to it', () => {
+    const { store, drawn } = watched();
+    let seconds = 0;
+    const endless = setInterval(() => store.apply(at(seconds++)), 1);
+
+    vi.advanceTimersByTime(3 * MOST_READING_MS);
+    clearInterval(endless);
+
+    expect(drawn.length).toBeGreaterThan(2);
+    expect(drawn.length).toBeLessThan(6);
+  });
+
+  it('does not hold back what is said about the connection', () => {
+    const { store, drawn } = watched();
+    store.apply(at(1));
+    store.apply(at(2));
+
+    store.setConnected(true);
+    expect(drawn).toEqual([1, 2]);
+
+    // The timing went with it.
+    vi.advanceTimersByTime(100);
+    expect(drawn).toEqual([1, 2]);
+  });
+
+  /** A hidden tab has no frames, but the right driver has to be followed there too. */
+  it('is drawn once a second in a hidden tab, and at once when it is shown', () => {
+    const { store, drawn } = watched();
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    const frame = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(0);
+
+    for (let tenths = 0; tenths <= 25; tenths++) {
+      store.apply(at(tenths));
+      vi.advanceTimersByTime(100);
+    }
+    expect(drawn).toEqual([0, 10, 20]);
+
+    hidden.mockReturnValue(false);
+    showTab();
+    expect(drawn).toEqual([0, 10, 20, 25]);
+    expect(frame).toHaveBeenCalled();
   });
 });
