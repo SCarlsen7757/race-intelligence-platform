@@ -331,7 +331,8 @@ different order would store one value in the column of another and report succes
 
 ### Generated files in git are made again by CI
 The schema dumps, `routeTree.gen.ts` and `channels.gen.ts` are committed, so a fresh clone builds at once and a
-review shows the change. Never edit them.
+review shows the change. Never edit them. `towerSnapshot.gen.json`, the timing that the web pages are tested with, is
+written by a test of the hub, which fails when it was out of date.
 
 ### A contract that is written twice is compared
 The TypeScript types of the API and the hub are written by hand, and a C# test compares the names of all their fields

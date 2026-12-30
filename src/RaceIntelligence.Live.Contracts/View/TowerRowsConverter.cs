@@ -13,8 +13,8 @@ namespace RaceIntelligence.Live.Contracts.View;
 /// <remarks>
 /// <para>
 /// The timing is small on the network because it is compressed, and nearly all of it was in the timing before it.
-/// The compression finds that only within the last 32 KB. With every name in every row, 52 cars were more than that,
-/// and each timing cost five times as much as with 50.
+/// The compression finds that only within the last 32 KB. With every name in every row, 52 cars and the telemetry of
+/// one driver were more than that, and each timing cost over four times as much as with 50 cars.
 /// </para>
 /// <para>
 /// The names and the values come from the same list, so they can't get out of order, and a new field of
