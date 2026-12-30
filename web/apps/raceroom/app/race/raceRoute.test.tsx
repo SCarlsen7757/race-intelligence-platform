@@ -777,11 +777,14 @@ describe('the Race screen', () => {
 
   it('starts afresh in another session', async () => {
     const app = await open();
+    await deliver(laps('Ada Ash', 3));
+    await race(250);
     await deliver(
       slow({ clock: { secondsRemaining: 600, extraLap: false }, sample: { flagYellow: 1 } }),
-      laps('Ada Ash', 3),
     );
+    expect(warnings()).not.toEqual([]);
     await race(420);
+    expect(screen.getByText(/^Race, lap .* left$/)).toBeDefined();
     await select('Ben Blue');
     await deliver(laps('Ben Blue', 6));
     expect(screen.getByText('1 stop measured')).toBeDefined();

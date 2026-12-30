@@ -66,6 +66,9 @@ public sealed class LiveRoom
     /// </remarks>
     private float? _layoutLengthMeters;
 
+    /// <summary>When the cars sent what the keeper before this one had of them.</summary>
+    private readonly IReadOnlyList<SavedCar> _savedCars = [];
+
     /// <summary>
     /// The session state as most recently handed to viewers, so an unchanged one is not re-sent.
     /// </summary>
@@ -109,11 +112,16 @@ public sealed class LiveRoom
         _sessionState = saved.SessionState;
         _clock = new SessionClock(saved.Clock, sharedTime: saved.Key.ReplayId is not null);
         _lapHistory = new LapHistoryAccumulator(saved.Laps);
+        _savedCars = saved.Cars;
     }
 
     /// <param name="sessions">Who was here with which session.</param>
     internal SavedRoom ToSaved(IReadOnlyList<SavedSession> sessions) => new(
-        RoomId, Key, CreatedAtUtc, _lastUpdatedAtUtc, _newestStandingsAtUtc, _shownAtUtc, _layoutLengthMeters, [.. _recordingIds], sessions, _sessionState, _clock.ToSaved(), _lapHistory.ToSaved());
+        RoomId, Key, CreatedAtUtc, _lastUpdatedAtUtc, _newestStandingsAtUtc, _shownAtUtc, _layoutLengthMeters, [.. _recordingIds], sessions, _sessionState, _clock.ToSaved(), _lapHistory.ToSaved(),
+        [
+            .. _publishers.Values.Where(state => state.LatestSlow is not null).Select(state => new SavedCar(
+                state.Identity.ClientId, state.LatestSlow!.RecordingId, state.LatestSlow.CapturedAtUtc, state.LatestSlowAt)),
+        ]);
 
     /// <summary>
     /// Until when the room is kept, also when nobody is in it. After a change of keeper, collectors of the hub that is gone
@@ -222,14 +230,15 @@ public sealed class LiveRoom
             return null;
         }
 
-        // A keeper that takes over gets the last one again, and it can be old by then. The timing of the same collector tells,
-        // as it goes on while the car sends nothing, and stands still in a pause.
-        var age = (state.Standings?.CapturedAtUtc - frame.CapturedAtUtc)?.TotalSeconds ?? 0;
-        var sessionSeconds = _clock.Seconds - Math.Max(0, age);
+        var sessionSeconds = _clock.Seconds;
 
         // Fast frames are not kept: the next one arrives before anybody could ask for it.
         if (frame.Rate is LiveRate.Slow)
         {
+            // A keeper that takes over gets the last one again, and it can be old by then.
+            var saved = _savedCars.FirstOrDefault(car =>
+                (car.ClientId, car.RecordingId, car.CapturedAtUtc) == (identity.ClientId, frame.RecordingId, frame.CapturedAtUtc));
+            sessionSeconds = saved?.SessionSeconds ?? sessionSeconds;
             (state.LatestSlow, state.LatestSlowAt) = (frame, sessionSeconds);
         }
 
@@ -299,15 +308,21 @@ public sealed class LiveRoom
         foreach (var state in other.Publishers)
         {
             _publishers[state.Identity.ClientId] = state;
-            // Each room counts from when it first saw the session.
-            state.LatestSlowAt += _clock.Seconds - other.SessionSeconds;
             _layoutLengthMeters ??= state.Session is { } session ? LengthOf(session) : null;
             _newestStandingsAtUtc = Later(state.StandingsReceivedAtUtc, _newestStandingsAtUtc);
         }
 
         _lastUpdatedAtUtc = nowUtc;
         AddRecordings(other.RecordingIds);
-        return ObserveAndProject(nowUtc, _lapHistory.Add(other.Laps));
+        var update = ObserveAndProject(nowUtc, _lapHistory.Add(other.Laps));
+
+        // Each room counts from when it first saw the session, and this one can have been behind until now.
+        foreach (var state in other.Publishers)
+        {
+            state.LatestSlowAt += _clock.Seconds - other.SessionSeconds;
+        }
+
+        return update;
     }
 
     /// <summary>What each publisher sees, for those that have sent timing.</summary>

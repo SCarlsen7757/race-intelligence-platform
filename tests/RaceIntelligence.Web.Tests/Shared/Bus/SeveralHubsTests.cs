@@ -89,6 +89,8 @@ public sealed class SeveralHubsTests
         _bus.Deliver();
         Follow().ShouldBe((10, 70));
 
+        // The keeper does this every second.
+        _rooms.Save();
         ReplaceKeeper();
         Report();
         var known = _rooms.BuildRooms(_time.GetUtcNow()).All.ShouldHaveSingleItem().RoomId;

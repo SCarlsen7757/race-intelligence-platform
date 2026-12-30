@@ -130,16 +130,20 @@ describe('the telemetry of the followed cars', () => {
     for (let i = 0; i < 100; i++) {
       timing(store, 100);
     }
-    timing(store, 103);
+    timing(store, 105);
     expect(store.frameFor(ME)).not.toBeNull();
     expect(Object.keys(store.getSlowFrames())).toEqual([ME]);
+    expect(store.lapsFor(ME).recent.time).toHaveLength(1);
 
-    timing(store, 103.1);
+    timing(store, 105.1);
     expect(store.frameFor(ME)).toBeNull();
     expect(store.getSlowFrames()).toEqual({});
+    // The chart of the last seconds would show the pedals as they were. The lap can go on.
+    expect(store.lapsFor(ME).recent.time).toEqual([]);
+    expect(store.lapsFor(ME).running).not.toBeNull();
 
-    store.apply(at(103.1, fast({ throttle: 0.25 })));
-    timing(store, 103.2);
+    store.apply(at(105.1, fast({ throttle: 0.25 })));
+    timing(store, 105.2);
     expect(store.frameFor(ME)?.throttle).toBe(0.25);
   });
 
@@ -173,33 +177,50 @@ describe('the telemetry of the followed cars', () => {
     // The same for a page that is opened only now.
     const late = following(ME);
     timing(late, 160);
-    const lateTold = vi.fn();
-    late.subscribe(lateTold);
     late.apply(timed(100, 300));
     expect(late.getSlowFrames()).toEqual({});
     expect(late.raceClock()?.secondsRemaining).toBe(240);
-    expect(lateTold).toHaveBeenCalled();
   });
 
-  it('is shown when it is from a moment ago', () => {
+  /** A replay at four times the speed has a slow frame every four seconds, and none in a pause. */
+  it('is shown when it is from a moment ago, but not for longer than a new one', () => {
     const store = following(ME);
     timing(store, 100);
-    store.apply(timed(98, 300));
+    store.apply(timed(96, 300));
 
     expect(Object.keys(store.getSlowFrames())).toEqual([ME]);
-    expect(store.raceClock()?.secondsRemaining).toBe(298);
+    expect(store.raceClock()?.secondsRemaining).toBe(296);
+
+    timing(store, 100.5);
+    timing(store, 101);
+    expect(Object.keys(store.getSlowFrames())).toEqual([ME]);
+    timing(store, 101.6);
+    expect(store.getSlowFrames()).toEqual({});
   });
 
   /** The time that is left can have been put right by the game since. */
-  it('does not take the clock of an old one when another car has said it later', () => {
-    const store = following(OTHER);
-    timing(store, 150);
-    store.apply(timed(150, 260, OTHER));
-    store.setFollowedDrivers([ME]);
+  it.each([100, 148])(
+    'does not take the clock of %s when another car has said it later',
+    (then) => {
+      const store = following(OTHER);
+      timing(store, 150);
+      store.apply(timed(150, 260, OTHER));
+      store.setFollowedDrivers([ME]);
 
+      store.apply(timed(then, 300));
+
+      expect(store.raceClock()?.secondsRemaining).toBe(260);
+    },
+  );
+
+  it('keeps the clock when a car does not say it', () => {
+    const store = following(ME);
+    timing(store, 100);
     store.apply(timed(100, 300));
 
-    expect(store.raceClock()?.secondsRemaining).toBe(260);
+    store.apply(at(100, slow({ damageEngine: 0.5 })));
+
+    expect(store.raceClock()?.secondsRemaining).toBe(300);
   });
 
   /** That one tells why there is nothing to see. */

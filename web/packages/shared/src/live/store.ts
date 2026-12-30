@@ -14,8 +14,10 @@ import { RaceTracker, type RaceState } from '../race/RaceTracker';
 /**
  * Seconds of the session without a frame of a followed car, after which what it said last is old. The timing goes on
  * while a driver sits in the garage or watches somebody else, and their car then sends nothing.
+ *
+ * More than the four seconds between two slow frames in a replay at four times the speed.
  */
-const CAR_SILENT_AFTER = 3;
+const CAR_SILENT_AFTER = 5;
 
 /**
  * What every simulator's dashboard shows: the rooms, the tower, the laps and the running order.
@@ -56,6 +58,8 @@ export class LiveStore {
   private carHeardAt: number | null = null;
   /** Whether one was heard since the last timing. That one can be old when another collector takes over. */
   private carHeard = false;
+  /** How many seconds old it was. */
+  private carAge = 0;
 
   private lastError: LiveErrorMessage | null = null;
   private moved: Readonly<Record<string, string>> = {};
@@ -144,7 +148,7 @@ export class LiveStore {
         this.race = this.raceTracker.push(message);
         if (this.carHeard) {
           this.carHeard = false;
-          this.carHeardAt = this.race.at;
+          this.carHeardAt = this.race.at - this.carAge;
         } else if (this.carHeardAt !== null && this.race.at - this.carHeardAt > CAR_SILENT_AFTER) {
           this.carHeardAt = null;
           this.interruptFocus();
@@ -153,24 +157,24 @@ export class LiveStore {
         this.emit();
         break;
 
-      case 'carFrame':
+      case 'carFrame': {
         if (!this.followedDriverKeys.has(message.driverKey)) {
           break;
         }
 
-        if (this.race !== null && this.race.at - message.sessionSeconds > CAR_SILENT_AFTER) {
-          // What is left on the clock can be known better by now, from another car.
-          if (this.clock === null || message.sessionSeconds > this.clock.at) {
-            this.applyOldCar(message);
-          }
+        const age = Math.max(0, (this.race?.at ?? 0) - message.sessionSeconds);
+        if (age > CAR_SILENT_AFTER) {
+          this.applyOldCar(message);
         } else {
           this.carHeard = true;
+          this.carAge = age;
           this.applyCar(message);
           if (this.lastError?.driverKey === message.driverKey) {
             this.clearError();
           }
         }
         break;
+      }
 
       case 'lapHistory':
         this.lapHistories = { ...this.lapHistories, [message.driverKey]: message };
@@ -276,19 +280,23 @@ export class LiveStore {
   protected applyOldCar(_frame: CarFrameMessage): void {}
 
   /**
-   * Takes in what a car says is left on the clock.
+   * Takes in what a car says is left on the clock, unless another car has said it later.
    *
-   * @param clock Null in a session that ends on laps.
+   * @param clock Null in a session that ends on laps, and while the simulator doesn't say.
    * @param at When it was so, on the clock of the timing.
    */
   protected noteClock(clock: RaceClock | null, at: number): void {
-    // The simulator stops at zero, but where the leader was at zero decides which lap is the last.
-    const wasUp = (this.raceClock()?.secondsRemaining ?? 1) <= 0;
-    if (clock !== null && clock.secondsRemaining <= 0 && wasUp) {
+    if (clock === null || (this.clock !== null && at < this.clock.at)) {
       return;
     }
 
-    this.clock = clock === null ? null : { ...clock, at };
+    // The simulator stops at zero, but where the leader was at zero decides which lap is the last.
+    const wasUp = (this.raceClock()?.secondsRemaining ?? 1) <= 0;
+    if (clock.secondsRemaining <= 0 && wasUp) {
+      return;
+    }
+
+    this.clock = { ...clock, at };
   }
 
   /** Derives whatever an app keeps per lap. The caller emits. */

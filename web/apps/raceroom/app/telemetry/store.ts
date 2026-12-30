@@ -162,6 +162,7 @@ export class RaceRoomStore extends LiveStore {
     }
 
     this.cars.forEach((car) => car.interrupt());
+    this.recorders.forEach((recorder) => recorder.interrupt());
     super.interruptFocus();
   }
 
@@ -257,7 +258,6 @@ export class RaceRoomStore extends LiveStore {
   protected override applyOldCar({ rate, sessionSeconds, payload }: CarFrameMessage): void {
     if (rate === 'Slow') {
       this.noteClock((payload as SlowFrame).clock ?? null, sessionSeconds);
-      this.emit();
     }
   }
 

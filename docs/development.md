@@ -488,7 +488,7 @@ or `Slow`) and a `payload`. The hub checks that the payload is a JSON object and
 never reads it, so its shape is an agreement between one simulator's collector and that simulator's
 dashboard. The newest frame at each rate replaces the one before it, never one at another rate, and
 the last slow frame is sent straight away to a viewer that starts following a driver. It can be old, as a driver in the
-garage sends none. `sessionSeconds` tells, on the same clock as that of `towerSnapshot`: from a frame more than 3 seconds behind
+garage sends none. `sessionSeconds` tells, on the same clock as that of `towerSnapshot`: from a frame more than 5 seconds behind
 the timing, the dashboard only takes how much of the race was left then.
 
 Publishers declare a `LiveSchemaVersion` in their hello and the hub refuses a version it does not
