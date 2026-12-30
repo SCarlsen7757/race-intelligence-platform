@@ -31,6 +31,12 @@ internal sealed class R3EDriverRoster(string ownId, TimeSpan idWait)
     /// <summary>Where each other player was seen last. They can have been in another slot before.</summary>
     private readonly Dictionary<string, Seat> _playerSeats = [];
 
+    /// <summary>
+    /// Where the player's own car was when the block was last about it. While they watch a computer driver, the block has the
+    /// slot and the name of that one, who would be taken for them.
+    /// </summary>
+    private (int Slot, string Name) _own = (-1, "");
+
     /// <summary>Of the last field.</summary>
     public R3EDriverCounts Counts { get; private set; }
 
@@ -46,13 +52,22 @@ internal sealed class R3EDriverRoster(string ownId, TimeSpan idWait)
     /// </summary>
     public static string? OwnIdOf(in R3ESharedRaw raw) => PlayerIdOf(raw.Player.UserId) ?? PlayerIdOf(raw.VehicleInfo.UserId);
 
+    /// <param name="cars">All cars that the game has now.</param>
+    /// <param name="raw">The block they were in.</param>
+    /// <param name="isOwnCar">Whether the block is about the player's own car, and not one that they watch.</param>
+    /// <param name="now">When it was read.</param>
     /// <returns>Who drives each car, in the same order. Null for a car to leave out.</returns>
-    public R3EDriverIdentity?[] Decide(ReadOnlySpan<R3EDriverData> cars, in R3ESharedRaw raw, DateTimeOffset now)
+    public R3EDriverIdentity?[] Decide(ReadOnlySpan<R3EDriverData> cars, in R3ESharedRaw raw, bool isOwnCar, DateTimeOffset now)
     {
+        if (isOwnCar)
+        {
+            _own = (raw.VehicleInfo.SlotId, R3ETelemetryMapper.DecodeUtf8Name(raw.PlayerName).Trim());
+        }
+
         var drivers = new R3EDriverIdentity?[cars.Length];
         // Nobody else can have the player's id, also when their own car is not in the field.
         HashSet<string> taken = [ownId];
-        var own = OwnCarIn(cars, in raw);
+        var own = OwnCarIn(cars, isOwnCar);
         if (own is { } index)
         {
             drivers[index] = new R3EDriverIdentity(ownId, IsOwn: true);
@@ -116,19 +131,25 @@ internal sealed class R3EDriverRoster(string ownId, TimeSpan idWait)
 
     /// <summary>
     /// Where the player's own car is: in their slot, with their id or else with their name. Only when it is not there it is
-    /// another one with their id, as the game can still have that on a car that was theirs.
+    /// another one with their id, as the game can still have that on a car that was theirs. While they watch another car, their id
+    /// goes before their name: the slot can be that of the other, from a block that was read as they went there.
     /// </summary>
-    private int? OwnCarIn(ReadOnlySpan<R3EDriverData> cars, in R3ESharedRaw raw)
+    private int? OwnCarIn(ReadOnlySpan<R3EDriverData> cars, bool isOwnCar)
     {
-        var name = R3ETelemetryMapper.DecodeUtf8Name(raw.PlayerName).Trim();
+        int? byName = null;
         int? elsewhere = null;
         for (var i = 0; i < cars.Length; i++)
         {
             var id = PlayerIdOf(cars[i].DriverInfo.UserId);
-            var inOwnSlot = raw.VehicleInfo.SlotId >= 0 && cars[i].DriverInfo.SlotId == raw.VehicleInfo.SlotId;
-            if (inOwnSlot && (id == ownId || (id is null && NameOf(in cars[i]) == name)))
+            var inOwnSlot = _own.Slot >= 0 && cars[i].DriverInfo.SlotId == _own.Slot;
+            if (inOwnSlot && id == ownId)
             {
                 return i;
+            }
+
+            if (inOwnSlot && id is null && NameOf(in cars[i]) == _own.Name)
+            {
+                byName ??= i;
             }
 
             if (id == ownId)
@@ -137,7 +158,7 @@ internal sealed class R3EDriverRoster(string ownId, TimeSpan idWait)
             }
         }
 
-        return elsewhere;
+        return isOwnCar ? byName ?? elsewhere : elsewhere ?? byName;
     }
 
     private Seat SeatOf(in R3EDriverData car, DateTimeOffset now)
@@ -149,7 +170,7 @@ internal sealed class R3EDriverRoster(string ownId, TimeSpan idWait)
     private static string NameOf(in R3EDriverData car) => R3ETelemetryMapper.DecodeUtf8Name(car.DriverInfo.Name).Trim();
 
     /// <summary>Above 0, and not 0 as well: that is what the game says of somebody who is not signed in.</summary>
-    private static string? PlayerIdOf(int userId) => userId > 0 ? userId.ToString(CultureInfo.InvariantCulture) : null;
+    public static string? PlayerIdOf(int userId) => userId > 0 ? userId.ToString(CultureInfo.InvariantCulture) : null;
 
     private sealed class Seat(DateTimeOffset since)
     {

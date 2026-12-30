@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using RaceIntelligence.Connectors.RaceRoom.Interop;
 
 namespace RaceIntelligence.Connectors.RaceRoom;
@@ -119,6 +120,12 @@ internal static class R3EDriverDataReader
                 buffer[i] = view.Read<R3EDriverData>(offset + ((long)i * entrySize));
             }
 
+            // The counter is 0 for as long as another car is watched, and then says nothing about a tear.
+            if (ticksBeforeRead == 0 && !IsStillTheSame(view, offset, buffer))
+            {
+                return DriverArrayReadOutcome.Torn;
+            }
+
             int ticksAfterRead = view.Read<int>(RaceRoomTelemetrySource.SimulationTicksOffset);
             if (ticksAfterRead != ticksBeforeRead)
             {
@@ -137,5 +144,20 @@ internal static class R3EDriverDataReader
 
         drivers = buffer;
         return DriverArrayReadOutcome.Ok;
+    }
+
+    private static bool IsStillTheSame(ISharedMemoryView view, long offset, R3EDriverData[] cars)
+    {
+        for (int i = 0; i < cars.Length; i++)
+        {
+            var again = view.Read<R3EDriverData>(offset + ((long)i * Unsafe.SizeOf<R3EDriverData>()));
+            if (!MemoryMarshal.AsBytes(new ReadOnlySpan<R3EDriverData>(in again))
+                    .SequenceEqual(MemoryMarshal.AsBytes(new ReadOnlySpan<R3EDriverData>(in cars[i]))))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

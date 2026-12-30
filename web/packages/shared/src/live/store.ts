@@ -12,6 +12,12 @@ import type { RaceClock } from '../race/lapsToGo';
 import { RaceTracker, type RaceState } from '../race/RaceTracker';
 
 /**
+ * Seconds of the session without a frame of a followed car, after which what it said last is old. The timing goes on
+ * while a driver sits in the garage or watches somebody else, and their car then sends nothing.
+ */
+const CAR_SILENT_AFTER = 3;
+
+/**
  * What every simulator's dashboard shows: the rooms, the tower, the laps and the running order.
  *
  * **A followed car's telemetry is not here.** What a car reports is its simulator's business, so an
@@ -42,6 +48,9 @@ export class LiveStore {
   private race: RaceState | null = null;
   /** With the moment it was right, on the clock of the timing. */
   private clock: (RaceClock & { readonly at: number }) | null = null;
+
+  /** When a followed car was last heard, on the clock of the timing. That one stands still in a paused replay. */
+  private carHeardAt: number | null = null;
 
   private lastError: LiveErrorMessage | null = null;
   private moved: Readonly<Record<string, string>> = {};
@@ -128,11 +137,17 @@ export class LiveStore {
       case 'towerSnapshot':
         this.tower = message;
         this.race = this.raceTracker.push(message);
+        if (this.carHeardAt !== null && this.race.at - this.carHeardAt > CAR_SILENT_AFTER) {
+          this.carHeardAt = null;
+          this.interruptFocus();
+        }
+
         this.emit();
         break;
 
       case 'carFrame':
         if (this.followedDriverKeys.has(message.driverKey)) {
+          this.carHeardAt = this.race?.at ?? null;
           this.applyCar(message);
           if (this.lastError?.driverKey === message.driverKey) {
             this.clearError();
@@ -193,6 +208,7 @@ export class LiveStore {
     const hadRace = this.race !== null;
     this.race = null;
     this.clock = null;
+    this.carHeardAt = null;
 
     if (this.forgetVisible() || hadRace) {
       this.emit();

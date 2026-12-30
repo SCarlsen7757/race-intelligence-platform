@@ -179,6 +179,23 @@ public sealed class R3EDriverDataReaderTests
         R3EDriverDataReader.TryRead(view, in raw, out _).ShouldBe(DriverArrayReadOutcome.Torn);
     }
 
+    /// <summary>The counter is 0 for as long as another car is watched, so only the cars can tell.</summary>
+    [Theory]
+    [InlineData(2, DriverArrayReadOutcome.Torn)]
+    [InlineData(3, DriverArrayReadOutcome.Torn)]
+    [InlineData(5, DriverArrayReadOutcome.Ok)]
+    internal void Without_a_counter_cars_that_changed_mid_read_are_reported_as_torn(int readsBeforeTheChange, DriverArrayReadOutcome outcome)
+    {
+        R3ESharedRawBuilder Frame(int place) => new R3ESharedRawBuilder()
+            .InRaceSession("Spa", "Grand Prix").WithTicks(0).WithDrivers(Driver("Alice", 11, place), Driver("Bob", 22, 3 - place));
+        var raw = Frame(1).Build();
+
+        R3EDriverDataReader.TryRead(new ChangingView(Frame(1).BuildBytes(), Frame(2).BuildBytes(), readsBeforeTheChange), in raw, out var cars)
+            .ShouldBe(outcome);
+
+        cars.Length.ShouldBe(outcome == DriverArrayReadOutcome.Ok ? 2 : 0);
+    }
+
     [Fact]
     public void A_disposed_view_fails_rather_than_throwing()
     {
@@ -191,6 +208,30 @@ public sealed class R3EDriverDataReaderTests
         var view = new ThrowingSharedMemoryView(new ObjectDisposedException("view"));
 
         R3EDriverDataReader.TryRead(view, in raw, out _).ShouldBe(DriverArrayReadOutcome.Failed);
+    }
+
+    /// <summary>Has other bytes after a number of reads: the counter, each car, each car again and the counter.</summary>
+    private sealed class ChangingView(byte[] first, byte[] then, int reads) : ISharedMemoryView
+    {
+        private readonly FakeSharedMemoryView _inner = new(first);
+        private int _reads;
+
+        public bool IsValid => true;
+
+        public long Length => _inner.Length;
+
+        public T Read<T>(long position = 0)
+            where T : struct
+        {
+            if (_reads++ == reads)
+            {
+                _inner.SetFrame(then);
+            }
+
+            return _inner.Read<T>(position);
+        }
+
+        public void Dispose() => _inner.Dispose();
     }
 
     /// <summary>An <see cref="ISharedMemoryView"/> that claims to be big enough and then throws on read.</summary>

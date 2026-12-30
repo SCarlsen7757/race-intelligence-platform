@@ -22,8 +22,9 @@ public sealed record RaceRoomConnectorOptions
     public TimeSpan StaleFrameTimeout { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    /// How long a session may stay suspended (driver in an in-session menu, the game paused, or a
-    /// replay or another car being watched) before it is ended anyway.
+    /// How long a suspended session may stand still (the game paused, a replay being watched, or
+    /// nothing moving) before it is ended anyway. While the race goes on without the driver, in the
+    /// garage or when they watch another car, it does not count.
     /// </summary>
     /// <remarks>
     /// Suspension exists so a menu visit does not fragment one session into several, so this has to

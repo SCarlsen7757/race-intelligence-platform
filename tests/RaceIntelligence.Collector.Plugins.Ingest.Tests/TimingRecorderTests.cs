@@ -54,6 +54,26 @@ public sealed class TimingRecorderTests
             .ShouldBe(3);
     }
 
+    /// <summary>While the player watches another car, the game gives no time.</summary>
+    [Fact]
+    public void A_clock_that_is_gone_for_a_while_changes_nothing()
+    {
+        var recorder = new TimingRecorder(Session);
+
+        var stored = Enumerable.Range(0, 301)
+            .Select(i => Standings(700 + i * 0.1, Driver("Anna")) with { SimulationTime = i is > 100 and <= 200 ? null : 700 + i * 0.1 })
+            .Select(recorder.Add)
+            .OfType<SessionTiming>()
+            .ToList();
+
+        // Twice a second for 30 seconds, and at most one more at each change.
+        stored.Count.ShouldBeInRange(61, 63);
+        stored.Select(timing => timing.Snapshot.SnapshotNumber).ShouldBe(Enumerable.Range(0, stored.Count));
+        stored.Select(timing => timing.Snapshot.CapturedAtUtc).ShouldBeInOrder();
+        stored.SelectMany(timing => timing.Entries).Select(entry => entry.EntryNumber).Distinct().ShouldHaveSingleItem();
+        stored.Count(timing => timing.Snapshot.SimulationTime is null).ShouldBeInRange(19, 21);
+    }
+
     [Fact]
     public void A_paused_game_stores_nothing_and_a_clock_that_starts_over_goes_on()
     {

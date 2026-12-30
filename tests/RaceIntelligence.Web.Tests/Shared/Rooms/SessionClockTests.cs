@@ -125,6 +125,19 @@ public class SessionClockTests
         After(2, gameTime: null).ShouldBe(2);
     }
 
+    /// <summary>Somebody who watches another car sends no time.</summary>
+    [Fact]
+    public void It_goes_on_while_the_game_gives_no_time_for_a_while()
+    {
+        After(0, gameTime: 700);
+        After(1, gameTime: 701).ShouldBe(1);
+
+        After(0.5, gameTime: null).ShouldBe(1.5);
+        After(60, gameTime: null).ShouldBe(61.5);
+        After(0.5, gameTime: 762).ShouldBe(62);
+        After(0.7, gameTime: 762.5).ShouldBe(62.5);
+    }
+
     /// <summary>A driver in a menu may still see the others race.</summary>
     [Fact]
     public void It_uses_the_hubs_time_when_the_cars_move_and_the_games_does_not()

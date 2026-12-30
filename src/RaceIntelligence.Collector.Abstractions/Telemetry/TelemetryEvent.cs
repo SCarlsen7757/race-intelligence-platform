@@ -33,7 +33,7 @@ public enum ConnectionState
     /// <para>
     /// No <see cref="TelemetrySampleReceived{TSample}"/> is emitted while suspended. A paused simulator
     /// republishes the same frame indefinitely, so sampling it would store thousands of identical
-    /// rows describing a car that is not moving.
+    /// rows describing a car that is not moving. <see cref="StandingsUpdated"/> goes on for as long as the race does.
     /// </para>
     /// </remarks>
     SessionSuspended,
@@ -81,9 +81,10 @@ public sealed record TelemetrySampleReceived<TSample>
 /// <remarks>
 /// Emitted at its own cadence, independent of <see cref="TelemetrySampleReceived{TSample}"/>: the
 /// field's scoring data changes far more slowly than a car's control inputs, and re-reading it is
-/// comparatively expensive. Like samples, it is not emitted while
-/// <see cref="ConnectionState.SessionSuspended"/> — a frozen frame's standings describe the moment
-/// the driver opened the menu, not the moment they are read.
+/// comparatively expensive. Unlike samples, it is also emitted while
+/// <see cref="ConnectionState.SessionSuspended"/>, for as long as the race goes on without the driver.
+/// Not while the game is paused or shows a replay: a frozen frame's standings describe the moment of the
+/// pause, not the moment they are read.
 /// </remarks>
 public sealed record StandingsUpdated
 {

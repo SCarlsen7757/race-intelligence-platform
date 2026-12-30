@@ -86,6 +86,25 @@ public sealed class PlayerTests
         SentByFirst.Cars.Count.ShouldBeLessThanOrEqualTo(3 * 63 * 50 / speed);
     }
 
+    /// <summary>The game gives no time while the driver watches another car.</summary>
+    [Fact]
+    public async Task The_time_goes_on_where_the_game_gave_none()
+    {
+        var timing = Enumerable.Range(0, 61).Select(Recorded.Snapshot)
+            .Select(snapshot => snapshot.SnapshotNumber is > 20 and < 40 ? snapshot with { SimulationTime = null } : snapshot);
+        var player = Play(Recorded.Playing([.. Enumerable.Range(0, 500).Select(i => Recorded.Sample(i / 50.0))], [.. timing]));
+
+        await RunAsync(player, 35);
+
+        SentByFirst.Standings.Count.ShouldBeGreaterThan(250);
+        // The cars move all the time, so the clock has to as well. The last snapshot has nothing after it.
+        var moving = SentByFirst.Standings.TakeWhile(standings => standings.CapturedAtUtc < Recorded.At(29.5)).ToList();
+        foreach (var (before, after) in moving.Zip(moving.Skip(1)))
+        {
+            (after.SimulationTime!.Value - before.SimulationTime!.Value).ShouldBe((after.CapturedAtUtc - before.CapturedAtUtc).TotalSeconds, 0.01);
+        }
+    }
+
     [Fact]
     public async Task During_a_pause_the_same_timing_is_sent_about_once_a_second()
     {

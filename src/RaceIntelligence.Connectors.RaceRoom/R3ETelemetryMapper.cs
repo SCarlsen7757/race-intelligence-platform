@@ -680,9 +680,10 @@ internal static class R3ETelemetryMapper
         DateTimeOffset capturedAtUtc,
         R3ESectorTimeConvention convention,
         R3EDriverRoster roster,
-        R3EPitLaneTracker? pitLane = null)
+        R3EPitLaneTracker? pitLane = null,
+        bool isOwnCar = true)
     {
-        var identities = roster.Decide(drivers, in raw, capturedAtUtc);
+        var identities = roster.Decide(drivers, in raw, isOwnCar, capturedAtUtc);
         var standings = new List<DriverStanding>(drivers.Length);
         for (int i = 0; i < drivers.Length; i++)
         {
@@ -698,7 +699,7 @@ internal static class R3ETelemetryMapper
 
                 // The local car needs no inferring — RaceRoom publishes its stage outright, and a
                 // reported "requested stop" is a rung the driver array cannot express at all.
-                if (identities[i] is { IsOwn: true })
+                if (isOwnCar && identities[i] is { IsOwn: true })
                 {
                     pitLaneState = R3EPitLaneTracker.FromLocalPitState(raw.PitState, pitLaneState.Value);
                 }
@@ -714,7 +715,8 @@ internal static class R3ETelemetryMapper
         {
             RecordingId = recordingId,
             CapturedAtUtc = capturedAtUtc,
-            SimulationTime = raw.Player.GameSimulationTime,
+            // 0 while another car is watched, and a clock that goes back is a session that begins again.
+            SimulationTime = isOwnCar ? raw.Player.GameSimulationTime : null,
             Drivers = standings,
             PitWindow = ToPitWindow(in raw),
             RaceLength = ToRaceLength(in raw),

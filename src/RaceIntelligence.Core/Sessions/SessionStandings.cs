@@ -18,7 +18,8 @@ public sealed record SessionStandings
 
     /// <summary>
     /// The simulator's own clock at capture, in seconds. Orders snapshots from one connector
-    /// without depending on a machine's wall clock.
+    /// without depending on a machine's wall clock. Null while the simulator doesn't give it, which can be
+    /// for a part of a session.
     /// </summary>
     public double? SimulationTime { get; init; }
 

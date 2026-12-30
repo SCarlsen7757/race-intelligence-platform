@@ -24,16 +24,17 @@ that is wrong.
 | What happens in the game | Telemetry and laps of the own car | Timing of all cars | The session |
 |---|---|---|---|
 | The player drives, also in the pit lane and after the flag | Yes | Yes | Goes on |
-| In a menu or the garage, while the game goes on | No | Yes ¹ | Waits |
+| In a menu or the garage, while the game goes on | No | Yes | Waits |
 | The game is paused | No | No | Waits |
-| Another car is watched, driven by a player or by the computer | No | Yes ¹ | Waits |
+| Another car is watched, driven by a player or by the computer | No | Yes | Waits |
 | A replay is watched | No | No | Waits |
 | The player has only watched so far | No | No | None starts |
 | The main menu, or loading | No | No | None starts. One that was there waits, until the game names another session |
 | The game has quit or hangs | No | No | Ends, as soon as the collector can tell |
 
-¹ Decided on 2026-12-30 and **not built yet**. The RaceRoom collector still stops the timing then. The timing should go on because
-a race that somebody finishes and then watches would otherwise keep the result from the moment they left the track.
+The timing goes on without the player, because a race that somebody finishes and then watches would otherwise keep the result
+from the moment they left the track. It is only sent when something has moved, as a game that has quit can leave its last
+values behind. If the session is restarted meanwhile, nothing more is sent until the player drives: that is another recording.
 
 **Waits** means that the same recording goes on afterwards, with the same id and the next numbers. A menu is not the end of a
 session: when it was, one qualifying session became six. Going from one reason for waiting to another, such as from the menu to
@@ -58,8 +59,9 @@ Laps that were counted before that are not laps that were recorded.
 - The game says that there is no session, and doesn't say that it is in a menu.
 - It was restarted. Everything else can look the same then, so find out how the game shows it.
 - The game has quit or hangs, the connection is lost, or its values can't be read safely any more.
-- It has waited too long. There must be a limit, as a game that quits from a menu may look like one that is paused.
-- The collector stops. The recording then ends at its last sample, and not now. The collector does that itself.
+- It has waited too long while nothing moves. There must be a limit, as a game that quits from a menu may look like one that
+  is paused. While the race goes on without the player, the time doesn't count.
+- The collector stops. The recording then ends at its last sample or timing, and not now. The collector does that itself.
 
 The chequered flag doesn't end it. The lap after it still belongs to it.
 
@@ -112,6 +114,10 @@ telemetry is not always the player's.
   the player drives it.
 - **A car that the computer drives is not somebody else's for that reason alone.** A game can take over the player's own car at
   the flag, and the last lap would be lost.
+- **Remember which car is the player's.** The game can give the slot and the name of the watched car as if they were the
+  player's, and in the timing that car would be taken for them.
+- **Send nothing about the game's clock, the pit stop or the lap from a watched car's values.** The timing then has no clock, and is
+  sorted by the time it was seen.
 - **Never compare laps or the clock of a watched car with those of the own car.** They would look like laps that were
   driven, or like a restart.
 - **Going back to the own car, wait until a whole reading is about it again.** One that is taken while the game changes can have
@@ -153,7 +159,10 @@ as if the player drives. Otherwise one sign can hide that another doesn't work.
 | Which session is it? | Track, layout, `session_type` and `session_iteration`. The same for 1 second means that it has settled |
 | Does it give new values, or has it been restarted? | `game_simulation_ticks` moves, or goes back. When it stands still for 5 seconds while driving, the game is gone |
 | Is a whole reading about the own car again? | `game_simulation_ticks` has moved since the first one |
-| How long does a session wait? | 10 minutes |
+| Does the race go on without the player? | Not paused, no replay, and the clock, the time that is left or any car has moved |
+| Was it restarted while the player didn't drive? | The clock went back, there is more time left, or the player's laps or those of all others are gone. One other car without its laps has only joined again |
+| Are the cars from one moment? | `game_simulation_ticks` is the same before and after. It is 0 while another car is watched, and then all cars are read twice |
+| How long does a session wait? | 10 minutes in which nothing moves |
 | Who is the player? | `player.user_id`, and otherwise the id of the car |
 | How often is it read? | The car 60 times a second, all cars 10 times a second |
 | Which lap has a time? | Only the newest. The game says nothing about the ones before it |
@@ -161,12 +170,15 @@ as if the player drives. Otherwise one sign can hide that another doesn't work.
 The clock and the time that is left can come from a slightly earlier reading than the cars.
 
 - **What was found:** the remarks on `Player` in `src/RaceIntelligence.Connectors.RaceRoom/Interop/R3ESharedRaw.cs`
-- **The rules:** `src/RaceIntelligence.Connectors.RaceRoom/RaceRoomTelemetrySource.cs`
-- **The tests:** `RaceRoomTelemetrySourceStateMachineTests` and `RaceRoomTelemetrySourceStandingsTests`
+- **The rules:** `RaceRoomTelemetrySource.cs` and `R3ESessionProgress.cs` in `src/RaceIntelligence.Connectors.RaceRoom`
+- **The tests:** `RaceRoomTelemetrySourceStateMachineTests`, `RaceRoomTelemetrySourceFieldTimingTests` and
+  `R3ESessionProgressTests`
 - **The times above:** `RaceRoomConnectorOptions`
 
 Not found out yet, so the tests use what we expect:
 
 - What it gives in a replay. When a replay names another session, the recording ends and doesn't wait.
 - What it gives when another car is watched from the track, or after the flag.
-- A restart is missed when the new clock has passed the old one before the player drives again.
+- What a restart looks like while another car is watched. It is missed when the clock has passed the old one before the player
+  drives again, nobody had done a lap and there was no time left to go up.
+- What the time that is left does in a race by time after the clock has run out.

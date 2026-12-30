@@ -96,6 +96,8 @@ public sealed class TelemetryCollectorService<TSample>(
                 HandleSample(received);
                 break;
             case StandingsUpdated updated:
+                // The timing goes on while nobody drives, and what is stored may not come after the end.
+                _lastSeenAtUtc = updated.OccurredAtUtc;
                 Notify(_standingsObservers, observer => observer.OnStandings(updated.Standings), nameof(IStandingsObserver.OnStandings));
                 break;
             case LapCompleted completed:
