@@ -438,6 +438,12 @@ nobody has been recorded there with positions. The lap itself is then read like 
 lap: at full throttle, braking, with no pedals, with both, and in each gear. The limits are in percent, and the page
 gives them, because its charts have the same ones.
 
+#### Reading it a second time
+
+The samples, the trend, and the pedals and gears have an `ETag`. A browser keeps the answer and asks each time whether it
+is still the same. If so it gets a 304 without a body, and nothing but an index has been read. How that is decided is in
+[patterns.md](patterns.md#a-browser-may-keep-what-is-made-of-samples).
+
 ---
 
 ## Raw Telemetry Philosophy

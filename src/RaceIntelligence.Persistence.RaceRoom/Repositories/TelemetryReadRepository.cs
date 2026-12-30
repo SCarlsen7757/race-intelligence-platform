@@ -237,4 +237,20 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
             .OrderBy(n => n)
             .ToListAsync(ct)
             .ConfigureAwait(false);
+
+    /// <remarks>
+    /// Lap by lap, because the index on the laps then has all that is needed. With <c>ANY</c> PostgreSQL reads every sample
+    /// of a recording that is newer than its statistics, which is the race that has just been driven.
+    /// </remarks>
+    public Task<long> CountStoredSamplesAsync(Guid recordingId, IReadOnlyList<int>? lapNumbers, CancellationToken ct) =>
+        lapNumbers is null
+            ? db.TelemetrySamples.LongCountAsync(t => t.RecordingId == recordingId, ct)
+            : db.Database.SqlQuery<long>(
+                $"""
+                SELECT coalesce(sum((
+                    SELECT count(*) FROM telemetry_samples
+                    WHERE recording_id = {recordingId} AND lap_number = asked.lap)), 0)::bigint AS "Value"
+                FROM unnest({lapNumbers.ToArray()}) AS asked(lap)
+                """)
+                .SingleAsync(ct);
 }

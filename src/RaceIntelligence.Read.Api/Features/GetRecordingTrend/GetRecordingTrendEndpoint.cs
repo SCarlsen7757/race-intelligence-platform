@@ -15,6 +15,7 @@ internal static class GetRecordingTrendEndpoint
     /// <param name="highest">For these it is the highest of the whole step, for what comes and goes quickly.</param>
     private static async Task<IResult> GetRecordingTrendAsync(
         Guid id,
+        HttpContext context,
         IRecordingReader recordings,
         ITelemetryReader telemetry,
         CancellationToken ct,
@@ -46,6 +47,14 @@ internal static class GetRecordingTrendEndpoint
             return ProblemResults.RecordingNotFound(id);
         }
 
-        return Results.Ok(await telemetry.ReadTrendAsync(id, sampled, highestOf, Steps, ct).ConfigureAwait(false));
+        return await StoredSamples
+            .AnswerAsync(
+                context,
+                telemetry,
+                id,
+                laps: null,
+                async () => Results.Ok(await telemetry.ReadTrendAsync(id, sampled, highestOf, Steps, ct).ConfigureAwait(false)),
+                ct)
+            .ConfigureAwait(false);
     }
 }
