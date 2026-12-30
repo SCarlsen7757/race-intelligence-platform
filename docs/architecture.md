@@ -758,7 +758,8 @@ strategy engine existing, so it comes after it — not because of a fixed slot i
 
 Connectors for Assetto Corsa Competizione, iRacing, Automobilista 2, Le Mans Ultimate, rFactor 2 and
 whatever comes next. What a new simulator costs is in
-[ADR 0004](decisions/0004-shared-code-and-per-game-services.md). The collector and the live hub are
+[ADR 0004](decisions/0004-shared-code-and-per-game-services.md), and how its collector has to behave in
+[collector.md](collector.md). The collector's host and the live hub are
 unchanged, so this can happen at any point rather than waiting its turn.
 
 ---

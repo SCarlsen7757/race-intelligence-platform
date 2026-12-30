@@ -173,6 +173,32 @@ internal sealed class R3ESharedRawBuilder
         return this;
     }
 
+    /// <summary>
+    /// Shows another car, as the race monitor does. The values are those that RaceRoom gave on 2026-12-30: the player block
+    /// is empty, and the rest is about the watched car.
+    /// </summary>
+    /// <param name="slot">The slot of the watched car.</param>
+    /// <param name="name">Who drives it.</param>
+    /// <param name="userId">Their id, or null for a computer driver. The pedals and fuel of those look real.</param>
+    /// <param name="completedLaps">How many laps they have.</param>
+    /// <remarks>
+    /// The game also said that it was in a menu, which hides the car already. So a test that is about the car itself leaves
+    /// <c>game_in_menus</c> alone.
+    /// </remarks>
+    public R3ESharedRawBuilder Watching(int slot, string name, int? userId, int completedLaps)
+    {
+        _raw.Player = default;
+        _raw.ControlType = (int)(userId is null ? R3EControlType.Ai : R3EControlType.Remote);
+        _raw.VehicleInfo.SlotId = slot;
+        _raw.VehicleInfo.UserId = userId ?? -1;
+        _raw.PlayerName = EncodeName(name);
+        _raw.CompletedLaps = completedLaps;
+        _raw.CarSpeed = 59f;
+        _raw.Throttle = userId is null ? 0.9f : 0f;
+        _raw.FuelLeft = userId is null ? 30f : 0f;
+        return this;
+    }
+
     /// <summary>Sets <c>session_iteration</c>: 1 = first session of this type, 2 = second, -1 = N/A.</summary>
     public R3ESharedRawBuilder WithSessionIteration(int iteration)
     {

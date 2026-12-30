@@ -201,6 +201,8 @@ tables. Only in development does the service do it itself. How to add one is in
 
 ## Collector
 
+When a collector records and what it sends is in [collector.md](collector.md). This is about the code.
+
 ### One stream of events, given to every observer
 The connector turns shared memory into events: session started, sample, standings, lap, session ended. The
 collector gives them to every observer, in order. An observer returns at once and does the rest in its own

@@ -157,6 +157,9 @@ API — and the manifest generates most of the middle three. The collector's plu
 hub's own job (rooms, viewers, fan-out) and the shared frontend package — the race, the laps, tabs
 and panes — stay simulator-agnostic.
 
+**[docs/collector.md](docs/collector.md) says how every collector behaves**: when it records, what it sends, and what to find out
+about a game before writing its connector.
+
 Each simulator also has its own dashboard app in `web/apps/`, with its own telemetry store and
 charts — see [web/README.md](web/README.md).
 
@@ -167,6 +170,7 @@ charts — see [web/README.md](web/README.md).
 - **[docs/development.md](docs/development.md)** — running it, configuration, tests, migrations
 - **[docs/deployment.md](docs/deployment.md)** — a server of your own, and updating it
 - **[docs/architecture.md](docs/architecture.md)** — design rationale, data model, roadmap
+- **[docs/collector.md](docs/collector.md)** — when a collector records and what it sends, for every simulator
 - **[docs/patterns.md](docs/patterns.md)** — how the code is written here, and why
 - **[docs/design.md](docs/design.md)** — how the pages look
 - **[docs/frontend.md](docs/frontend.md)** — how pages are built: space, lines, fills, text and states

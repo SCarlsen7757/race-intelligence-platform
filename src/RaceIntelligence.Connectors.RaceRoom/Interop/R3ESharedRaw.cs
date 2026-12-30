@@ -88,6 +88,29 @@ internal struct R3ESharedRaw
     // High detail
 
     /// <summary>High-precision data for the player's vehicle only. Not valid for AI/remote/replay.</summary>
+    /// <remarks>
+    /// <para>
+    /// <b>This is what tells the player's car from one that they watch.</b> The header says nothing about the race monitor,
+    /// so it was read off the game (API 3.6, 2026-12-30), watching other players online and a computer driver offline:
+    /// </para>
+    /// <list type="bullet">
+    ///   <item><description>
+    ///     The player's id, the tick counter and the simulation time in here are 0 for as long as another car is watched.
+    ///   </description></item>
+    ///   <item><description>
+    ///     The rest of the block is about the watched car: <see cref="VehicleInfo"/>, <see cref="PlayerName"/>, laps, speed and
+    ///     position. <see cref="ControlType"/> was 2 for a player and 1 for a computer driver. Throttle and fuel were 0 for a
+    ///     player, but look real for a computer driver.
+    ///   </description></item>
+    ///   <item><description>
+    ///     All of it changes in the same frame, there and back. The array of drivers and
+    ///     <see cref="SessionTimeRemaining"/> go on.
+    ///   </description></item>
+    ///   <item><description>
+    ///     <see cref="GameInMenus"/> was 1 as well, as the race monitor was opened from the garage. Elsewhere it was not tried.
+    ///   </description></item>
+    /// </list>
+    /// </remarks>
     public R3EPlayerData Player;
 
     // Event and session
@@ -289,10 +312,13 @@ internal struct R3ESharedRaw
 
     // Vehicle information
 
-    /// <summary>Ids only — no human-readable car/class/manufacturer names are exposed over shared memory.</summary>
+    /// <summary>
+    /// Ids only — no human-readable car/class/manufacturer names are exposed over shared memory. Of the car that is shown,
+    /// which is not always the player's: see <see cref="Player"/>. Its name is not that of a driver. That is <see cref="PlayerName"/>.
+    /// </summary>
     public R3EDriverInfo VehicleInfo;
 
-    /// <summary>UTF-8, NUL-terminated.</summary>
+    /// <summary>UTF-8, NUL-terminated. The driver of the car that is shown. See <see cref="Player"/>.</summary>
     public Utf8Name64 PlayerName;
 
     // Vehicle state

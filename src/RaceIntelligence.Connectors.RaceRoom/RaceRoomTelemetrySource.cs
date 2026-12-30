@@ -44,6 +44,12 @@ namespace RaceIntelligence.Connectors.RaceRoom;
 /// suspension are emitted on resume by the same catch-up path that covers a skipped poll.
 /// </para>
 /// <para>
+/// <b>Only the player's own driving is collected.</b> A replay, and another car that is watched from the
+/// race monitor, suspend the session in the same way. Then the block has the laps and the inputs of
+/// somebody else, and no session starts from it either, as it would be stored as theirs. See
+/// <see cref="R3ESharedRaw.Player"/> for how such a frame is told apart.
+/// </para>
+/// <para>
 /// While suspended, nothing else in the frame is trusted: a menu frame's session type and phase
 /// describe the menu rather than the session behind it, so end conditions are re-evaluated only
 /// once the driver is back on track. The only rule that applies while suspended is
@@ -267,6 +273,11 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         {
             ProcessFrameWithoutSession(events, now, in raw, frame);
         }
+        else if (MayBeHalfSomebodyElses(in raw, frame) && !frame.IsSuspended)
+        {
+            // Suspended already, so what the log said last still holds.
+            ProcessSuspendedFrame(events, now, frame with { SuspendedBecause = _reason });
+        }
         else if (frame.IsSuspended)
         {
             ProcessSuspendedFrame(events, now, frame);
@@ -275,6 +286,30 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         {
             ProcessSessionFrame(events, now, in raw, frame);
         }
+    }
+
+    /// <summary>
+    /// Whether the frame can be half of a car that was watched until now: the player's id and clock, with the laps and the
+    /// speed of the other. The clock that is read again can't show that, as it was written already. It is over when
+    /// the clock has moved, as the game then has written a frame to the end.
+    /// </summary>
+    private bool MayBeHalfSomebodyElses(in R3ESharedRaw raw, FrameStatus frame)
+    {
+        if (frame.IsSomebodyElses)
+        {
+            _run.ShowedSomebodyElse = true;
+            _run.TicksAfterSomebodyElse = null;
+            return false;
+        }
+
+        if (!_run.ShowedSomebodyElse || !frame.HasSession)
+        {
+            return false;
+        }
+
+        _run.TicksAfterSomebodyElse ??= raw.Player.GameSimulationTicks;
+        _run.ShowedSomebodyElse = raw.Player.GameSimulationTicks == _run.TicksAfterSomebodyElse;
+        return _run.ShowedSomebodyElse;
     }
 
     /// <summary>Ends any session and lets go of the shared memory block, so that the next tick reconnects.</summary>
@@ -336,12 +371,17 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         if (_state == ConnectionState.InSession)
         {
             _run.SuspendedAtUtc = now;
-            SetState(ConnectionState.SessionSuspended, events, now, "the driver is in a menu or the game is paused; the session is suspended, not ended.");
+            SetState(ConnectionState.SessionSuspended, events, now, frame.SuspendedBecause);
         }
         else if (now - _run.SuspendedAtUtc >= _options.MaxSuspendDuration)
         {
             EndCurrentSessionIfAny(events, now);
             SetState(ConnectionState.Connected, events, now, $"the session stayed suspended for longer than {_options.MaxSuspendDuration}; presuming it was abandoned.");
+        }
+        else
+        {
+            // Somebody is in the garage menu before they watch another car. The log says so, and the time goes on.
+            SetState(ConnectionState.SessionSuspended, events, now, frame.SuspendedBecause);
         }
     }
 
@@ -799,6 +839,12 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         public DateTimeOffset SuspendedAtUtc;
 
         /// <summary>
+        /// Whether somebody else's car was the last that was shown for certain, and the clock of the first frame after it.
+        /// </summary>
+        public bool ShowedSomebodyElse;
+        public int? TicksAfterSomebodyElse;
+
+        /// <summary>
         /// The key of a session that has been observed but not yet started, and when it was first
         /// seen — the debounce that keeps a half-loaded session out of the database.
         /// </summary>
@@ -849,6 +895,8 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
             LoggedLatePlayers = 0;
             RecordingId = default;
             CurrentKey = null;
+            ShowedSomebodyElse = false;
+            TicksAfterSomebodyElse = null;
             LastCompletedLaps = 0;
             LastTicks = 0;
             LastTicksChangedAtUtc = default;
@@ -867,22 +915,63 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     }
 
     /// <summary>What one snapshot says about the session, apart from its telemetry.</summary>
-    /// <param name="IsSuspended">
-    /// The driver is not driving: an in-session (ESC) menu, an outright pause, or a replay. Menus and
-    /// pauses freeze the published frame. A replay publishes the replayed car's inputs and lap times
-    /// as if they were happening now, so collecting it would archive its laps as real ones.
+    /// <param name="SuspendedBecause">
+    /// Why the driver is not driving, for the log, or null when they are: an in-session (ESC) menu, an
+    /// outright pause, a replay, or another car that is watched. Pauses freeze the published frame. A
+    /// replay and a watched car publish somebody's inputs and lap times as if they were the driver's,
+    /// so collecting them would archive those laps as real ones.
     /// </param>
     /// <param name="HasSession">The game reports a session type.</param>
     /// <param name="Key">Which session the frame names.</param>
-    private readonly record struct FrameStatus(bool IsSuspended, bool HasSession, SessionKey Key)
+    private readonly record struct FrameStatus(string? SuspendedBecause, bool HasSession, SessionKey Key)
     {
+        private const string AnotherCar = "another car is being watched; the session is suspended, not ended.";
+        private const string Replay = "a replay is being watched; the session is suspended, not ended.";
+
+        public bool IsSuspended => SuspendedBecause is not null;
+
+        /// <summary>The frame is about a car that the player doesn't drive now.</summary>
+        public bool IsSomebodyElses => SuspendedBecause is AnotherCar or Replay;
+
         /// <summary>The frame describes somebody driving in a session.</summary>
         public bool IsOnTrack => !IsSuspended && HasSession;
 
         public static FrameStatus Of(in R3ESharedRaw raw) => new(
-            IsSuspended: raw.GameInMenus != 0 || raw.GamePaused != 0 || raw.GameInReplay != 0,
+            WhySuspended(in raw),
             HasSession: raw.SessionType != (int)R3ESessionType.Unavailable,
             SessionKey.Of(in raw));
+
+        private static string? WhySuspended(in R3ESharedRaw raw)
+        {
+            // The main menu has no session and says -1 to everything, also to whether there is a replay.
+            if (raw.SessionType != (int)R3ESessionType.Unavailable)
+            {
+                if (raw.GameInReplay != 0 || raw.ControlType == (int)R3EControlType.Replay)
+                {
+                    return Replay;
+                }
+
+                if (ShowsAnotherCar(in raw))
+                {
+                    return AnotherCar;
+                }
+            }
+
+            return raw.GameInMenus != 0 || raw.GamePaused != 0 || raw.GameInReplay != 0
+                ? "the driver is in a menu or the game is paused; the session is suspended, not ended."
+                : null;
+        }
+
+        /// <summary>
+        /// Whether the block is about a car that is not the player's. A computer driver as such is no sign, as the last lap
+        /// would be lost if the game took over the player's own car at the flag.
+        /// </summary>
+        private static bool ShowsAnotherCar(in R3ESharedRaw raw)
+        {
+            var hasPlayer = raw.Player.UserId > 0 || raw.Player.GameSimulationTicks != 0;
+            var isSomebodyElses = raw.Player.UserId > 0 && raw.VehicleInfo.UserId > 0 && raw.Player.UserId != raw.VehicleInfo.UserId;
+            return !hasPlayer || isSomebodyElses || raw.ControlType == (int)R3EControlType.Remote;
+        }
     }
 
     /// <summary>
