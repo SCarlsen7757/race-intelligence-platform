@@ -87,6 +87,53 @@ describe('the telemetry of the followed cars', () => {
     expect(store.frameFor(ME)?.throttle).toBe(0.25);
   });
 
+  const timing = (store: RaceRoomStore, sessionSeconds: number) =>
+    store.apply({
+      type: 'towerSnapshot',
+      roomId: 'room',
+      capturedAtUtc: '2026-12-30T12:00:00Z',
+      sessionSeconds,
+      drivers: [],
+      sectors: [],
+    });
+
+  /** Another collector takes over the timing a few seconds after the first one has gone. */
+  it('stays while it comes, also when the timing was gone for longer', () => {
+    const store = following(ME);
+    timing(store, 100);
+    store.apply(slow({ damageEngine: 0.5 }));
+    store.apply(fast());
+
+    timing(store, 110);
+
+    expect(store.frameFor(ME)).not.toBeNull();
+    expect(Object.keys(store.getSlowFrames())).toEqual([ME]);
+  });
+
+  /** The driver sits in the garage or watches somebody else, and the race goes on. */
+  it('is not shown any more when only the timing goes on', () => {
+    const store = following(ME);
+    timing(store, 100);
+    store.apply(fast());
+    store.apply(slow({ damageEngine: 0.5 }));
+
+    // A paused replay sends the same moment again and again.
+    for (let i = 0; i < 100; i++) {
+      timing(store, 100);
+    }
+    timing(store, 103);
+    expect(store.frameFor(ME)).not.toBeNull();
+    expect(Object.keys(store.getSlowFrames())).toEqual([ME]);
+
+    timing(store, 103.1);
+    expect(store.frameFor(ME)).toBeNull();
+    expect(store.getSlowFrames()).toEqual({});
+
+    store.apply(fast({ throttle: 0.25 }));
+    timing(store, 103.2);
+    expect(store.frameFor(ME)?.throttle).toBe(0.25);
+  });
+
   /** `useSyncExternalStore` compares by identity. */
   it('is the same object until there is a new one', () => {
     const store = following(ME);

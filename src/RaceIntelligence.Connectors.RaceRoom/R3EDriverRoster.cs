@@ -31,6 +31,12 @@ internal sealed class R3EDriverRoster(string ownId, TimeSpan idWait)
     /// <summary>Where each other player was seen last. They can have been in another slot before.</summary>
     private readonly Dictionary<string, Seat> _playerSeats = [];
 
+    /// <summary>
+    /// Where the player's own car was when the block was last about it. While they watch a computer driver, the block has the
+    /// slot and the name of that one, who would be taken for them.
+    /// </summary>
+    private (int Slot, string Name) _own = (-1, "");
+
     /// <summary>Of the last field.</summary>
     public R3EDriverCounts Counts { get; private set; }
 
@@ -46,13 +52,17 @@ internal sealed class R3EDriverRoster(string ownId, TimeSpan idWait)
     /// </summary>
     public static string? OwnIdOf(in R3ESharedRaw raw) => PlayerIdOf(raw.Player.UserId) ?? PlayerIdOf(raw.VehicleInfo.UserId);
 
+    /// <param name="cars">All cars that the game has now.</param>
+    /// <param name="raw">The block they were in.</param>
+    /// <param name="isOwnCar">Whether the block is about the player's own car, and not one that they watch.</param>
+    /// <param name="now">When it was read.</param>
     /// <returns>Who drives each car, in the same order. Null for a car to leave out.</returns>
-    public R3EDriverIdentity?[] Decide(ReadOnlySpan<R3EDriverData> cars, in R3ESharedRaw raw, DateTimeOffset now)
+    public R3EDriverIdentity?[] Decide(ReadOnlySpan<R3EDriverData> cars, in R3ESharedRaw raw, bool isOwnCar, DateTimeOffset now)
     {
         var drivers = new R3EDriverIdentity?[cars.Length];
         // Nobody else can have the player's id, also when their own car is not in the field.
         HashSet<string> taken = [ownId];
-        var own = OwnCarIn(cars, in raw);
+        var own = OwnCarIn(cars, in raw, isOwnCar);
         if (own is { } index)
         {
             drivers[index] = new R3EDriverIdentity(ownId, IsOwn: true);
@@ -118,15 +128,19 @@ internal sealed class R3EDriverRoster(string ownId, TimeSpan idWait)
     /// Where the player's own car is: in their slot, with their id or else with their name. Only when it is not there it is
     /// another one with their id, as the game can still have that on a car that was theirs.
     /// </summary>
-    private int? OwnCarIn(ReadOnlySpan<R3EDriverData> cars, in R3ESharedRaw raw)
+    public int? OwnCarIn(ReadOnlySpan<R3EDriverData> cars, in R3ESharedRaw raw, bool isOwnCar)
     {
-        var name = R3ETelemetryMapper.DecodeUtf8Name(raw.PlayerName).Trim();
+        if (isOwnCar)
+        {
+            _own = (raw.VehicleInfo.SlotId, R3ETelemetryMapper.DecodeUtf8Name(raw.PlayerName).Trim());
+        }
+
         int? elsewhere = null;
         for (var i = 0; i < cars.Length; i++)
         {
             var id = PlayerIdOf(cars[i].DriverInfo.UserId);
-            var inOwnSlot = raw.VehicleInfo.SlotId >= 0 && cars[i].DriverInfo.SlotId == raw.VehicleInfo.SlotId;
-            if (inOwnSlot && (id == ownId || (id is null && NameOf(in cars[i]) == name)))
+            var inOwnSlot = _own.Slot >= 0 && cars[i].DriverInfo.SlotId == _own.Slot;
+            if (inOwnSlot && (id == ownId || (id is null && NameOf(in cars[i]) == _own.Name)))
             {
                 return i;
             }

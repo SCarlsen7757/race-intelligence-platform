@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using RaceIntelligence.Connectors.RaceRoom.Interop;
 
 namespace RaceIntelligence.Connectors.RaceRoom;
@@ -119,6 +120,21 @@ internal static class R3EDriverDataReader
                 buffer[i] = view.Read<R3EDriverData>(offset + ((long)i * entrySize));
             }
 
+            // The counter is 0 for as long as another car is watched, and then says nothing about a tear.
+            var hasNoCounter = ticksBeforeRead == 0 || raw.Player.GameSimulationTicks == 0;
+            if (hasNoCounter && !AreStillTheSame(view, offset, buffer))
+            {
+                return DriverArrayReadOutcome.Torn;
+            }
+
+            // A car that has left is still in the memory, and the game can have been paused, or have gone from another car
+            // to a replay, since the block was read.
+            var then = view.Read<R3ESharedRaw>();
+            if (WhatItIs(in then) != WhatItIs(in raw))
+            {
+                return DriverArrayReadOutcome.Torn;
+            }
+
             int ticksAfterRead = view.Read<int>(RaceRoomTelemetrySource.SimulationTicksOffset);
             if (ticksAfterRead != ticksBeforeRead)
             {
@@ -138,4 +154,25 @@ internal static class R3EDriverDataReader
         drivers = buffer;
         return DriverArrayReadOutcome.Ok;
     }
+
+    private static bool AreStillTheSame(ISharedMemoryView view, long offset, R3EDriverData[] cars)
+    {
+        for (int i = 0; i < cars.Length; i++)
+        {
+            var again = view.Read<R3EDriverData>(offset + ((long)i * Unsafe.SizeOf<R3EDriverData>()));
+            if (!MemoryMarshal.AsBytes(new ReadOnlySpan<R3EDriverData>(in again))
+                    .SequenceEqual(MemoryMarshal.AsBytes(new ReadOnlySpan<R3EDriverData>(in cars[i]))))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>What says which cars these are, and whether they race.</summary>
+    private static (bool, string, string, int, int, int, int, int, int, int) WhatItIs(in R3ESharedRaw raw) =>
+        (raw.Player.GameSimulationTicks > 0,
+            R3ETelemetryMapper.DecodeUtf8Name(raw.TrackName), R3ETelemetryMapper.DecodeUtf8Name(raw.LayoutName),
+            raw.NumCars, raw.SessionType, raw.SessionIteration, raw.SessionPhase, raw.GamePaused, raw.GameInReplay, raw.ControlType);
 }

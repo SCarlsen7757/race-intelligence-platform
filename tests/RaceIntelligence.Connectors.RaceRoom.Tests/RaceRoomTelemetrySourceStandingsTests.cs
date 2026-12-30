@@ -10,10 +10,10 @@ namespace RaceIntelligence.Connectors.RaceRoom.Tests;
 
 /// <summary>
 /// Drives the real state machine and asserts when <see cref="StandingsUpdated"/> is and is not
-/// emitted. The gating matters more than the contents: standings read from a frozen menu frame
-/// describe the moment the driver pressed escape, and republishing them would show a race still
-/// unfolding while nothing is moving — the live-view form of the session-fragmentation bug that
-/// <see cref="ConnectionState.SessionSuspended"/> exists to prevent.
+/// emitted. The gating matters more than the contents: standings read from a frozen frame
+/// describe the moment the driver paused, and republishing them would show a race still
+/// unfolding while nothing is moving. That they go on while the race does is in
+/// <see cref="RaceRoomTelemetrySourceFieldTimingTests"/>.
 /// </summary>
 public class RaceRoomTelemetrySourceStandingsTests
 {
@@ -45,10 +45,11 @@ public class RaceRoomTelemetrySourceStandingsTests
             .WithDrivers(Field())
             .BuildBytes();
 
-    private static byte[] SuspendedFrame(int ticks, int completedLaps = 0) =>
+    private static byte[] PausedFrame(int ticks, int completedLaps = 0) =>
         new R3ESharedRawBuilder()
             .InRaceSession("Test Track", "Test Layout")
             .InSessionMenu()
+            .Paused()
             .WithTicks(ticks)
             .WithCompletedLaps(completedLaps)
             .Configure((ref R3ESharedRaw r) => r.VehicleInfo.UserId = 4242)
@@ -95,7 +96,7 @@ public class RaceRoomTelemetrySourceStandingsTests
     }
 
     [Fact]
-    public async Task No_standings_are_published_while_the_session_is_suspended()
+    public async Task No_standings_are_published_while_the_game_is_paused()
     {
         var view = new FakeSharedMemoryView(new R3ESharedRawBuilder().InMenus().BuildBytes());
         await using var source = new RaceRoomTelemetrySource(FastOptions, () => view);
@@ -109,8 +110,8 @@ public class RaceRoomTelemetrySourceStandingsTests
         var firstStandings = await NextSkippingSamplesAsync<StandingsUpdated>(enumerator);
         var recordingId = firstStandings.Standings.RecordingId;
 
-        // The driver opens the in-session menu. The block keeps serving the same field forever.
-        view.SetFrame(SuspendedFrame(ticks: 101));
+        // The driver pauses. The block keeps serving the same field forever.
+        view.SetFrame(PausedFrame(ticks: 101));
 
         var suspended = await NextSkippingSamplesAsync<ConnectionStateChanged>(enumerator);
         suspended.State.ShouldBe(ConnectionState.SessionSuspended);
@@ -120,7 +121,7 @@ public class RaceRoomTelemetrySourceStandingsTests
         // StandingsUpdated this test exists to catch and pass whether or not the bug is present.
         var next = enumerator.MoveNextAsync().AsTask();
         await view.WaitForPollsAsync(10, cts.Token);
-        next.IsCompleted.ShouldBeFalse("nothing may be published while the session is suspended.");
+        next.IsCompleted.ShouldBeFalse("nothing may be published while the game is paused.");
         view.SetFrame(OnTrackFrame(ticks: 102));
 
         ConnectionStateChanged resumed;
@@ -129,7 +130,7 @@ public class RaceRoomTelemetrySourceStandingsTests
             (await next).ShouldBeTrue("the stream ended before the session resumed.");
 
             enumerator.Current.Value.ShouldNotBeOfType<StandingsUpdated>(
-                "no standings may be published while the session is suspended — a frozen menu frame "
+                "no standings may be published while the game is paused — a frozen frame "
                 + "describes the moment the driver pressed escape, not the moment it was read.");
 
             if (enumerator.Current.Value is ConnectionStateChanged transition)

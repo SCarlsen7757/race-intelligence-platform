@@ -26,7 +26,7 @@ public sealed class R3EDriverRosterTests
         var raw = new R3ESharedRawBuilder().WithPlayerName("Me").Configure((ref R3ESharedRaw raw) => raw.VehicleInfo.SlotId = 1).Build();
         return
         [
-            .. _roster.Decide(cars, in raw, Start.AddSeconds(seconds)).Select(driver => driver is { } known
+            .. _roster.Decide(cars, in raw, isOwnCar: true, Start.AddSeconds(seconds)).Select(driver => driver is { } known
                 ? $"{(known.IsOwn ? "own " : "")}{(known.IsComputer ? "computer " : "")}{known.SimDriverId}"
                 : "left out"),
         ];
@@ -43,6 +43,20 @@ public sealed class R3EDriverRosterTests
         Decide(5, cars).ShouldBe(["own 4242", "77", "computer ai:Kim:7", "computer ai:Lee:7"]);
         _roster.Waiting.ShouldBe(0);
         _roster.Counts.ShouldBe(new R3EDriverCounts(Cars: 4, Players: 2, Computers: 2, LeftOut: 0));
+    }
+
+    /// <summary>The block then has the slot and the name of the computer driver, who has no id to tell them apart by.</summary>
+    [Fact]
+    public void A_computer_driver_who_is_watched_is_not_the_player()
+    {
+        R3EDriverData[] cars = [Car("Me", 1, Me), Car("Kim", 3)];
+        Decide(0, cars);
+        var watching = new R3ESharedRawBuilder().Watching(3, "Kim", userId: null, completedLaps: 2).Build();
+
+        var drivers = _roster.Decide(cars, in watching, isOwnCar: false, Start.AddSeconds(5));
+
+        drivers.Select(driver => driver!.Value.SimDriverId).ShouldBe(["4242", "ai:Kim:7"]);
+        drivers.Select(driver => driver!.Value.IsOwn).ShouldBe([true, false]);
     }
 
     [Fact]

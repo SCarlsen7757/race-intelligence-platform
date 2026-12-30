@@ -180,6 +180,34 @@ public class TelemetryCollectorServiceTests
         healthy.EndedAtUtc.ShouldBe(lastSample);
     }
 
+    /// <summary>The timing goes on while nobody drives, and a recording may not end before the last of it.</summary>
+    [Fact]
+    public async Task Stopped_while_only_the_timing_goes_on_a_session_ends_with_the_last_of_that()
+    {
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cts.CancelAfter(Timeout);
+        var session = SessionInfoFactory.Create();
+        var lastTiming = DateTimeOffset.UtcNow;
+        var source = new ScriptedTelemetrySource(
+        [
+            new SessionStarted { Session = session, OccurredAtUtc = lastTiming.AddMinutes(-20) },
+            new TelemetrySampleReceived<FakeSample> { Sample = FakeSample.Create(session.RecordingId, 0), OccurredAtUtc = lastTiming.AddMinutes(-19) },
+            new StandingsUpdated
+            {
+                Standings = new SessionStandings { RecordingId = session.RecordingId, CapturedAtUtc = lastTiming, Drivers = [] },
+                OccurredAtUtc = lastTiming,
+            },
+        ]);
+        var observer = new RecordingObserver("only");
+        var service = CreateService(source, observer);
+
+        await service.StartAsync(cts.Token);
+        await WaitForAsync(() => source.YieldedEventCount == 3, cts.Token);
+        await service.StopAsync(cts.Token);
+
+        observer.EndedAtUtc.ShouldBe(lastTiming);
+    }
+
     private static async Task WaitForAsync(Func<bool> condition, CancellationToken cancellationToken)
     {
         while (!condition())
