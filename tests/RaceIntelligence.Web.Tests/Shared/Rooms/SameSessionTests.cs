@@ -37,12 +37,13 @@ public sealed class SameSessionTests
             return this;
         }
 
-        public Driver See()
+        public Driver See(double clock = 42)
         {
             hub.Rooms.ApplyStandings(Identity, LiveDtoFactory.StandingsFrameOf(
                 Session, [.. Others.Prepend(id).Select(driver => LiveDtoFactory.Driver(driver, completedLaps: Laps, previousLapTime: TimeSpan.FromSeconds(90)) with { TrackPositionFraction = 0.5f })]) with
             {
                 SecondsRemaining = SecondsRemaining,
+                SimulationTime = clock,
             });
             return this;
         }
@@ -344,6 +345,35 @@ public sealed class SameSessionTests
         }
 
         moved.ShouldBe(new RoomMovedMessage(gone.RoomId, stays.RoomId));
+    }
+
+    /// <summary>Each room counts from when it first saw the session, so the older one is ahead.</summary>
+    [Fact]
+    public void Telemetry_keeps_its_age_when_two_rooms_become_one()
+    {
+        var anna = new Driver(_hub, "anna").Announce().See(clock: 0);
+        Wait(30);
+        anna.See(clock: 30);
+        var bo = new Driver(_hub, "bo").Announce().See(clock: 0);
+        for (bo.Laps = 1; bo.Laps < 5; bo.Laps++)
+        {
+            bo.See(clock: 0);
+        }
+
+        _hub.Rooms.ApplyCar(anna.Identity, LiveDtoFactory.CarFrame(LiveRate.Slow) with { RecordingId = anna.Session });
+        anna.Room.LatestSlowFrameFor("anna")!.SessionSeconds.ShouldBe(30);
+
+        (anna.Others, bo.Others, anna.Laps) = (["bo"], ["anna"], 5);
+        for (var i = 1; i <= 20; i++)
+        {
+            Wait(0.1);
+            bo.See(clock: i * 0.1);
+            anna.See(clock: 30 + i * 0.1);
+        }
+
+        anna.Room.ShouldBe(bo.Room);
+        var age = anna.Room.Snapshot(_hub.Time.GetUtcNow())!.SessionSeconds - anna.Room.LatestSlowFrameFor("anna")!.SessionSeconds;
+        age.ShouldBe(2, 0.15);
     }
 
     /// <summary>Anna was away for the third lap, and Bo came in the second.</summary>

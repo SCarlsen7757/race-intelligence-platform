@@ -1,4 +1,7 @@
-import type { LapHistoryMessage } from '@race-intelligence/shared/live/contracts.ts';
+import type {
+  CarFrameMessage,
+  LapHistoryMessage,
+} from '@race-intelligence/shared/live/contracts.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { carFrame } from '../testing/carFrame';
 import { fastFrame } from '../testing/fastFrame';
@@ -19,6 +22,12 @@ function following(...driverKeys: string[]): RaceRoomStore {
 
 const fast = (values: Partial<FocusFrame> = {}) => carFrame('Fast', fastFrame(values));
 const slow = (sample: RaceRoomSample, driverKey = ME) => slowFrame(driverKey, sample);
+
+/** The same frame, that came at this time of the session. */
+const at = (sessionSeconds: number, frame: CarFrameMessage): CarFrameMessage => ({
+  ...frame,
+  sessionSeconds,
+});
 
 const tyres = (lapNumber: number, worn: number) =>
   slow({ lapNumber, tyreWearFl: worn, tyreWearFr: worn + 0.01, tyreWearRl: worn + 0.02 });
@@ -101,8 +110,8 @@ describe('the telemetry of the followed cars', () => {
   it('stays while it comes, also when the timing was gone for longer', () => {
     const store = following(ME);
     timing(store, 100);
-    store.apply(slow({ damageEngine: 0.5 }));
-    store.apply(fast());
+    store.apply(at(100, slow({ damageEngine: 0.5 })));
+    store.apply(at(100, fast()));
 
     timing(store, 110);
 
@@ -114,8 +123,8 @@ describe('the telemetry of the followed cars', () => {
   it('is not shown any more when only the timing goes on', () => {
     const store = following(ME);
     timing(store, 100);
-    store.apply(fast());
-    store.apply(slow({ damageEngine: 0.5 }));
+    store.apply(at(100, fast()));
+    store.apply(at(100, slow({ damageEngine: 0.5 })));
 
     // A paused replay sends the same moment again and again.
     for (let i = 0; i < 100; i++) {
@@ -129,9 +138,79 @@ describe('the telemetry of the followed cars', () => {
     expect(store.frameFor(ME)).toBeNull();
     expect(store.getSlowFrames()).toEqual({});
 
-    store.apply(fast({ throttle: 0.25 }));
+    store.apply(at(103.1, fast({ throttle: 0.25 })));
     timing(store, 103.2);
     expect(store.frameFor(ME)?.throttle).toBe(0.25);
+  });
+
+  const timed = (sessionSeconds: number, secondsRemaining: number, driverKey = ME) =>
+    carFrame(
+      'Slow',
+      {
+        driverKey,
+        capturedAtUtc: '2026-12-30T12:00:00Z',
+        sample: { damageEngine: 0.5 },
+        operatingWindows: [],
+        clock: { secondsRemaining, extraLap: false },
+      },
+      sessionSeconds,
+    );
+
+  /** The hub sends the last slow frame again, whatever has happened since. The driver is in the garage. */
+  it('is not shown when an old one is all there is, but its clock counts from then', () => {
+    const store = following(ME);
+    timing(store, 100);
+    store.apply(timed(100, 300));
+    timing(store, 160);
+    expect(store.raceClock()?.secondsRemaining).toBe(240);
+
+    store.setFollowedDrivers([]);
+    store.setFollowedDrivers([ME]);
+    store.apply(timed(100, 300));
+    expect(store.getSlowFrames()).toEqual({});
+    expect(store.raceClock()?.secondsRemaining).toBe(240);
+
+    // The same for a page that is opened only now.
+    const late = following(ME);
+    timing(late, 160);
+    const lateTold = vi.fn();
+    late.subscribe(lateTold);
+    late.apply(timed(100, 300));
+    expect(late.getSlowFrames()).toEqual({});
+    expect(late.raceClock()?.secondsRemaining).toBe(240);
+    expect(lateTold).toHaveBeenCalled();
+  });
+
+  it('is shown when it is from a moment ago', () => {
+    const store = following(ME);
+    timing(store, 100);
+    store.apply(timed(98, 300));
+
+    expect(Object.keys(store.getSlowFrames())).toEqual([ME]);
+    expect(store.raceClock()?.secondsRemaining).toBe(298);
+  });
+
+  /** The time that is left can have been put right by the game since. */
+  it('does not take the clock of an old one when another car has said it later', () => {
+    const store = following(OTHER);
+    timing(store, 150);
+    store.apply(timed(150, 260, OTHER));
+    store.setFollowedDrivers([ME]);
+
+    store.apply(timed(100, 300));
+
+    expect(store.raceClock()?.secondsRemaining).toBe(260);
+  });
+
+  /** That one tells why there is nothing to see. */
+  it('leaves the message that a driver has no telemetry when only an old one comes', () => {
+    const store = following(ME);
+    timing(store, 160);
+    store.apply({ type: 'error', code: 'noTelemetryForDriver', message: 'none', driverKey: ME });
+
+    store.apply(timed(100, 300));
+
+    expect(store.getLastError()).not.toBeNull();
   });
 
   /** `useSyncExternalStore` compares by identity. */

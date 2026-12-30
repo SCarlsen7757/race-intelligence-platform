@@ -222,14 +222,19 @@ public sealed class LiveRoom
             return null;
         }
 
+        // A keeper that takes over gets the last one again, and it can be old by then. The timing of the same collector tells,
+        // as it goes on while the car sends nothing, and stands still in a pause.
+        var age = (state.Standings?.CapturedAtUtc - frame.CapturedAtUtc)?.TotalSeconds ?? 0;
+        var sessionSeconds = _clock.Seconds - Math.Max(0, age);
+
         // Fast frames are not kept: the next one arrives before anybody could ask for it.
         if (frame.Rate is LiveRate.Slow)
         {
-            state.LatestSlow = frame;
+            (state.LatestSlow, state.LatestSlowAt) = (frame, sessionSeconds);
         }
 
         _lastUpdatedAtUtc = nowUtc;
-        return ToMessage(state.Session!.SimDriverId, frame);
+        return ToMessage(state.Session!.SimDriverId, frame, sessionSeconds);
     }
 
     /// <summary>
@@ -285,7 +290,7 @@ public sealed class LiveRoom
     {
         LivePublisherState[] all = [.. _publishers.Values];
         _publishers.Clear();
-        return new LiveRoomContents(all, _lapHistory, [.. _recordingIds]);
+        return new LiveRoomContents(all, _lapHistory, [.. _recordingIds], _clock.Seconds);
     }
 
     /// <summary>Lets in everybody from another room that turned out to be the same session.</summary>
@@ -294,6 +299,8 @@ public sealed class LiveRoom
         foreach (var state in other.Publishers)
         {
             _publishers[state.Identity.ClientId] = state;
+            // Each room counts from when it first saw the session.
+            state.LatestSlowAt += _clock.Seconds - other.SessionSeconds;
             _layoutLengthMeters ??= state.Session is { } session ? LengthOf(session) : null;
             _newestStandingsAtUtc = Later(state.StandingsReceivedAtUtc, _newestStandingsAtUtc);
         }
@@ -393,7 +400,7 @@ public sealed class LiveRoom
         [.. _lapHistory.Drivers.Select(ToLapHistory)],
         [
             .. _publishers.Values.Where(state => state.LatestSlow is not null)
-                .Select(state => ToMessage(state.Session!.SimDriverId, state.LatestSlow!)).DistinctBy(car => car.DriverKey),
+                .Select(state => ToMessage(state.Session!.SimDriverId, state.LatestSlow!, state.LatestSlowAt)).DistinctBy(car => car.DriverKey),
         ]);
 
     private LapHistoryMessage ToLapHistory(string driverKey)
@@ -641,8 +648,8 @@ public sealed class LiveRoom
         return keys;
     }
 
-    private CarFrameMessage ToMessage(string driverKey, LiveCarFrame frame) =>
-        new(RoomId, driverKey, frame.CapturedAtUtc, frame.Rate, frame.Payload);
+    private CarFrameMessage ToMessage(string driverKey, LiveCarFrame frame, double sessionSeconds) =>
+        new(RoomId, driverKey, frame.CapturedAtUtc, sessionSeconds, frame.Rate, frame.Payload);
 }
 
 /// <summary>
@@ -678,7 +685,8 @@ public readonly record struct LiveRoomUpdate(
 internal sealed record LiveRoomContents(
     IReadOnlyList<LivePublisherState> Publishers,
     LapHistoryAccumulator Laps,
-    IReadOnlyList<Guid> RecordingIds);
+    IReadOnlyList<Guid> RecordingIds,
+    double SessionSeconds);
 
 /// <summary>What a room holds for one publisher.</summary>
 internal sealed class LivePublisherState(LivePublisherIdentity identity)
@@ -696,6 +704,9 @@ internal sealed class LivePublisherState(LivePublisherIdentity identity)
     /// See <see cref="RoomContents.Slow"/>.
     /// </summary>
     public LiveCarFrame? LatestSlow { get; set; }
+
+    /// <summary>When that came, on the clock of the room.</summary>
+    public double LatestSlowAt { get; set; }
 
     /// <summary>
     /// Server time <see cref="Standings"/> arrived.

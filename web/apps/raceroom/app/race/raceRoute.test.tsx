@@ -55,10 +55,14 @@ const CARS = [
   car('Cleo Cole', 12, { classId: 'slow', pace: 75 }),
 ];
 
+/** The time of the newest timing. */
+let now = 0;
+
 /** Every timing update until then. The screen is only drawn at the end, which is all a test looks at. */
 async function race(until: number, change: (row: TowerRow) => TowerRow = (row) => row) {
   await act(async () => {
     for (const { snapshot } of simulateRace({ cars: CARS, until })) {
+      now = snapshot.sessionSeconds;
       socket().deliver({
         ...snapshot,
         drivers: snapshot.drivers.map((row) =>
@@ -70,7 +74,11 @@ async function race(until: number, change: (row: TowerRow) => TowerRow = (row) =
 }
 
 const deliver = (...messages: LiveViewMessage[]) =>
-  act(async () => messages.forEach((message) => socket().deliver(message)));
+  act(async () =>
+    messages.forEach((message) =>
+      socket().deliver(message.type === 'carFrame' ? { ...message, sessionSeconds: now } : message),
+    ),
+  );
 
 const laps = (driverKey: string, count: number): LiveViewMessage => ({
   type: 'lapHistory',
@@ -122,6 +130,7 @@ describe('the Race screen', () => {
   let reads: FetchStub;
 
   beforeEach(() => {
+    now = 0;
     FakeWebSocket.instances = [];
     vi.stubGlobal('WebSocket', FakeWebSocket);
     vi.stubGlobal('innerWidth', 1920);

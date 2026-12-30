@@ -154,7 +154,16 @@ export class LiveStore {
         break;
 
       case 'carFrame':
-        if (this.followedDriverKeys.has(message.driverKey)) {
+        if (!this.followedDriverKeys.has(message.driverKey)) {
+          break;
+        }
+
+        if (this.race !== null && this.race.at - message.sessionSeconds > CAR_SILENT_AFTER) {
+          // What is left on the clock can be known better by now, from another car.
+          if (this.clock === null || message.sessionSeconds > this.clock.at) {
+            this.applyOldCar(message);
+          }
+        } else {
           this.carHeard = true;
           this.applyCar(message);
           if (this.lastError?.driverKey === message.driverKey) {
@@ -260,15 +269,26 @@ export class LiveStore {
    */
   protected applyCar(_frame: CarFrameMessage): void {}
 
-  /** Takes in what a car says is left on the clock. Null in a session that ends on laps. */
-  protected noteClock(clock: RaceClock | null): void {
+  /**
+   * Reads one frame that says nothing any more of how the car is: the driver has sent nothing since, and is followed only
+   * now. Only what is true of the session may be taken from it.
+   */
+  protected applyOldCar(_frame: CarFrameMessage): void {}
+
+  /**
+   * Takes in what a car says is left on the clock.
+   *
+   * @param clock Null in a session that ends on laps.
+   * @param at When it was so, on the clock of the timing.
+   */
+  protected noteClock(clock: RaceClock | null, at: number): void {
     // The simulator stops at zero, but where the leader was at zero decides which lap is the last.
     const wasUp = (this.raceClock()?.secondsRemaining ?? 1) <= 0;
     if (clock !== null && clock.secondsRemaining <= 0 && wasUp) {
       return;
     }
 
-    this.clock = clock === null || this.race === null ? null : { ...clock, at: this.race.at };
+    this.clock = clock === null ? null : { ...clock, at };
   }
 
   /** Derives whatever an app keeps per lap. The caller emits. */

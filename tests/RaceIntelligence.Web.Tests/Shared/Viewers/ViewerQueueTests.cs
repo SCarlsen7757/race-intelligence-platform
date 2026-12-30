@@ -21,7 +21,7 @@ public sealed class ViewerQueueTests
 
     /// <summary>A car frame, told apart from others by the number in its payload.</summary>
     private static CarFrameMessage Car(LiveRate rate, int number = 1, string driverKey = "1") => new(
-        "room", driverKey, DateTimeOffset.UnixEpoch, rate, new[] { (byte)number });
+        "room", driverKey, DateTimeOffset.UnixEpoch, 0, rate, new[] { (byte)number });
 
     private static CarFrameMessage Fast(int number = 1, string driverKey = "1") => Car(LiveRate.Fast, number, driverKey);
 

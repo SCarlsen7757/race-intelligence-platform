@@ -239,7 +239,8 @@ export class RaceRoomStore extends LiveStore {
   }
 
   /** Reads a car frame's payload as the shape the RaceRoom collector sends at that rate. */
-  protected override applyCar({ driverKey, capturedAtUtc, rate, payload }: CarFrameMessage): void {
+  protected override applyCar(message: CarFrameMessage): void {
+    const { driverKey, capturedAtUtc, sessionSeconds, rate, payload } = message;
     const frame = { ...(payload as object), driverKey, capturedAtUtc };
 
     switch (rate) {
@@ -248,8 +249,15 @@ export class RaceRoomStore extends LiveStore {
         break;
 
       case 'Slow':
-        this.applySlowFrame(frame as SlowFrame);
+        this.applySlowFrame(frame as SlowFrame, sessionSeconds);
         break;
+    }
+  }
+
+  protected override applyOldCar({ rate, sessionSeconds, payload }: CarFrameMessage): void {
+    if (rate === 'Slow') {
+      this.noteClock((payload as SlowFrame).clock ?? null, sessionSeconds);
+      this.emit();
     }
   }
 
@@ -360,12 +368,12 @@ export class RaceRoomStore extends LiveStore {
     }
   }
 
-  private applySlowFrame(message: SlowFrame): void {
+  private applySlowFrame(message: SlowFrame, at: number): void {
     this.slowFrames = { ...this.slowFrames, [message.driverKey]: { message } };
 
     this.carFor(message.driverKey).push(message);
     this.noteHappenings(message);
-    this.noteClock(message.clock ?? null);
+    this.noteClock(message.clock ?? null, at);
     this.emit();
   }
 

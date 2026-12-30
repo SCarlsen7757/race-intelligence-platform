@@ -483,11 +483,13 @@ sentinel-free — the connector turns RaceRoom's `-1` into null, so a banner can
 opening on lap −1 — and `unit` must be honoured rather than guessed: the same `25` is lap 25 in a lap
 race and the 25-minute mark in a timed one.
 
-`carFrame` is a followed driver's own telemetry: `driverKey`, `capturedAtUtc`, a `rate` (`Fast`
+`carFrame` is a followed driver's own telemetry: `driverKey`, `capturedAtUtc`, `sessionSeconds`, a `rate` (`Fast`
 or `Slow`) and a `payload`. The hub checks that the payload is a JSON object and otherwise
 never reads it, so its shape is an agreement between one simulator's collector and that simulator's
 dashboard. The newest frame at each rate replaces the one before it, never one at another rate, and
-the last slow frame is sent straight away to a viewer that starts following a driver.
+the last slow frame is sent straight away to a viewer that starts following a driver. It can be old, as a driver in the
+garage sends none. `sessionSeconds` tells, on the same clock as that of `towerSnapshot`: from a frame more than 3 seconds behind
+the timing, the dashboard only takes how much of the race was left then.
 
 Publishers declare a `LiveSchemaVersion` in their hello and the hub refuses a version it does not
 speak, naming both. **It is pinned at 1 and does not move before the first release tag** — nothing
