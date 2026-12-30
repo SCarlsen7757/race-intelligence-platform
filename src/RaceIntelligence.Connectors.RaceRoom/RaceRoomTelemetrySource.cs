@@ -321,6 +321,8 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     /// </remarks>
     private void ProcessSuspendedFrame(List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now, FrameStatus frame)
     {
+        _run.MayResume = false;
+
         // The one boundary worth trusting from a menu frame: it names a different session that
         // is unambiguously real. That is the game loading the next session while the loading
         // screen still counts as "in menus", and it ends the previous session promptly instead
@@ -363,6 +365,15 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     private void ProcessSessionFrame(
         List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now, in R3ESharedRaw raw, FrameStatus frame)
     {
+        if (_state == ConnectionState.SessionSuspended && !_run.MayResume)
+        {
+            // The first frame after a watched car can be half of each: the player's id and clock with the laps and the
+            // speed of the other. The clock that is read again can't show that, as it was written already. The next
+            // read is a new one.
+            _run.MayResume = true;
+            return;
+        }
+
         if (IsSessionOver(in raw, frame))
         {
             EndCurrentSessionIfAny(events, now);
@@ -809,6 +820,9 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         /// <summary>When the session was suspended — the clock behind the max-suspend check.</summary>
         public DateTimeOffset SuspendedAtUtc;
 
+        /// <summary>Whether the last frame of a suspended session already showed the player driving.</summary>
+        public bool MayResume;
+
         /// <summary>
         /// The key of a session that has been observed but not yet started, and when it was first
         /// seen — the debounce that keeps a half-loaded session out of the database.
@@ -903,7 +917,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
             // The main menu has no session and says -1 to everything, also to whether there is a replay.
             if (raw.SessionType != (int)R3ESessionType.Unavailable)
             {
-                if (raw.GameInReplay != 0)
+                if (raw.GameInReplay != 0 || raw.ControlType == (int)R3EControlType.Replay)
                 {
                     return "a replay is being watched; the session is suspended, not ended.";
                 }
@@ -927,7 +941,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         {
             var hasPlayer = raw.Player.UserId > 0 || raw.Player.GameSimulationTicks != 0;
             var isSomebodyElses = raw.Player.UserId > 0 && raw.VehicleInfo.UserId > 0 && raw.Player.UserId != raw.VehicleInfo.UserId;
-            return !hasPlayer || isSomebodyElses || raw.ControlType is (int)R3EControlType.Remote or (int)R3EControlType.Replay;
+            return !hasPlayer || isSomebodyElses || raw.ControlType == (int)R3EControlType.Remote;
         }
     }
 

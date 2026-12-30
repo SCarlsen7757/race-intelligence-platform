@@ -372,23 +372,62 @@ public class RaceRoomTelemetrySourceStateMachineTests
 
         (await NextAsync<SessionEnded>(enumerator)).RecordingId.ShouldBe(recordingId);
         await NextAsync<ConnectionStateChanged>(enumerator); // -> Connected
+        view.SetFrame(OwnCar(60).Build().ToBytes()); // A session only starts while the clock runs.
         await NextAsync<ConnectionStateChanged>(enumerator); // -> InSession
         (await NextAsync<SessionStarted>(enumerator)).Session.RecordingId.ShouldNotBe(recordingId);
     }
 
-    /// <summary>A recording that began then would be stored as the other driver's, all of it.</summary>
+    /// <summary>
+    /// The game writes the block while it is read. When it goes back from a computer driver to the player, a frame can have
+    /// the id and the clock of the player already, and still the laps of the other.
+    /// </summary>
+    [Fact]
+    public async Task A_frame_that_is_half_of_a_watched_car_is_not_recorded()
+    {
+        var view = new FakeSharedMemoryView(OwnCar(100, 2).Build().ToBytes());
+        await using var source = new RaceRoomTelemetrySource(FastOptions, () => view);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cts.CancelAfter(TimeSpan.FromSeconds(15));
+        await using var enumerator = source.ReadAllAsync(cts.Token).GetAsyncEnumerator();
+        await NextAsync<ConnectionStateChanged>(enumerator); // -> Connected
+        view.SetFrame(OwnCar(110, 2).Build().ToBytes());
+        await NextAsync<ConnectionStateChanged>(enumerator); // -> InSession
+        await NextAsync<SessionStarted>(enumerator);
+        view.SetFrame(OwnCar(110, 2).Watching(slot: 3, "Somebody", userId: null, completedLaps: 7).Build().ToBytes());
+        (await NextSkippingSamplesAsync<ConnectionStateChanged>(enumerator)).State.ShouldBe(ConnectionState.SessionSuspended);
+
+        var own = OwnCar(500, 2).WithSpeed(10f).Build();
+        view.SetFrame(OwnCar(500, 2).Watching(slot: 3, "Somebody", userId: null, completedLaps: 7)
+            .Configure((ref R3ESharedRaw raw) => raw.Player = own.Player).Build().ToBytes());
+        view.RewriteAfterNextRead(own.ToBytes());
+
+        (await NextAsync<ConnectionStateChanged>(enumerator)).State.ShouldBe(ConnectionState.InSession);
+        (await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator)).Sample.Sample.Speed.ShouldBe(10f);
+        view.SetFrame(OwnCar(600, 3).Build().ToBytes());
+        (await NextSkippingSamplesAsync<LapCompleted>(enumerator)).Lap.LapNumber.ShouldBe(3);
+    }
+
+    /// <summary>
+    /// A recording that began then would be stored as the other driver's, all of it. The first two are what the game says
+    /// today, where the missing id is enough to stop it. The others each have one sign alone, in a frame that is fine otherwise.
+    /// </summary>
     [Theory]
     [InlineData("a player")]
     [InlineData("a computer driver")]
+    [InlineData("a car that somebody else controls")]
+    [InlineData("a car with the id of somebody else")]
     [InlineData("a replay")]
+    [InlineData("a car that a replay controls")]
     public async Task No_session_starts_before_the_player_drives(string watched)
     {
-        // The clock runs, as a session only starts from a frame that has moved.
         byte[] Watched(int ticks) => (watched switch
         {
-            "a player" => OwnCar(0).Watching(3, "Somebody", 99, 5).WithTicks(ticks),
+            "a player" => OwnCar(0).Watching(3, "Somebody", 99, 5),
             "a computer driver" => OwnCar(0).Watching(3, "Somebody", null, 5),
-            _ => OwnCar(ticks).InReplay(),
+            "a car that somebody else controls" => OwnCar(ticks).Configure((ref R3ESharedRaw raw) => raw.ControlType = (int)R3EControlType.Remote),
+            "a car with the id of somebody else" => OwnCar(ticks).Configure((ref R3ESharedRaw raw) => raw.VehicleInfo.UserId = 99),
+            "a replay" => OwnCar(ticks).InReplay(),
+            _ => OwnCar(ticks).Configure((ref R3ESharedRaw raw) => raw.ControlType = (int)R3EControlType.Replay),
         }).Build().ToBytes();
 
         var view = new FakeSharedMemoryView(Watched(1));
@@ -413,12 +452,13 @@ public class RaceRoomTelemetrySourceStateMachineTests
 
     /// <summary>The last lap would be lost if the game took over the car at the flag, and the id is not always there.</summary>
     [Theory]
-    [InlineData((int)R3EControlType.Ai, Me)]
-    [InlineData((int)R3EControlType.Player, -1)]
-    public async Task The_own_car_is_recorded_whoever_drives_it_and_without_its_id(int controlType, int userId)
+    [InlineData((int)R3EControlType.Ai, Me, Me)]
+    [InlineData((int)R3EControlType.Player, Me, -1)]
+    [InlineData((int)R3EControlType.Player, -1, Me)]
+    public async Task The_own_car_is_recorded_whoever_drives_it_and_wherever_its_id_is(int controlType, int ofThePlayer, int ofTheCar)
     {
         byte[] Frame(int ticks, int laps) => OwnCar(ticks, laps)
-            .Configure((ref R3ESharedRaw raw) => (raw.ControlType, raw.VehicleInfo.UserId) = (controlType, userId)).Build().ToBytes();
+            .Configure((ref R3ESharedRaw raw) => (raw.ControlType, raw.Player.UserId, raw.VehicleInfo.UserId) = (controlType, ofThePlayer, ofTheCar)).Build().ToBytes();
 
         var view = new FakeSharedMemoryView(OwnCar(100).Build().ToBytes());
         await using var source = new RaceRoomTelemetrySource(FastOptions, () => view);
@@ -486,6 +526,10 @@ public class RaceRoomTelemetrySourceStateMachineTests
         }).Build().ToBytes();
         (await ChangeAsync(mainMenu)).Reason.ShouldNotBeNull().ShouldContain("menu");
         (await ChangeAsync(OwnCar(120).InReplay().Build().ToBytes())).Reason.ShouldNotBeNull().ShouldContain("replay");
+
+        (await ChangeAsync(menu)).Reason.ShouldNotBeNull().ShouldContain("menu");
+        var byItsControl = OwnCar(120).Configure((ref R3ESharedRaw raw) => raw.ControlType = (int)R3EControlType.Replay).Build().ToBytes();
+        (await ChangeAsync(byItsControl)).Reason.ShouldNotBeNull().ShouldContain("replay");
 
         // Five minutes in all, and none of the changes above has started them again.
         clock.Advance(TimeSpan.FromSeconds(70));
@@ -593,6 +637,9 @@ public class RaceRoomTelemetrySourceStateMachineTests
         ended.RecordingId.ShouldBe(started.Session.RecordingId);
 
         await NextAsync<ConnectionStateChanged>(enumerator); // -> Connected
+
+        // A session only starts while the clock runs.
+        view.SetFrame(new R3ESharedRawBuilder().InRaceSession("Track", "Layout").WithTicks(10).Build().ToBytes());
         await NextAsync<ConnectionStateChanged>(enumerator); // -> InSession
 
         var restarted = await NextAsync<SessionStarted>(enumerator);
