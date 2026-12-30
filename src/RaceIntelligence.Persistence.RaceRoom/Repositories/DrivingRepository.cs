@@ -12,12 +12,15 @@ public sealed class DrivingRepository(RaceRoomDbContext db) : IDrivingReader
         float fullShare = (float)(full / 100);
         // A gear change passes through neutral, which is 0, for a few samples, also when it is on the line. Reverse, and
         // what is not known, are no gear.
+        // The last gear is the highest pair of a sample's number and its gear, because arrays compare their first value
+        // first. last_value with IGNORE NULLS says it plainer, but goes back through all of the neutral again for every
+        // sample in it. In a long recording that took half a minute for a car that had stood for two.
         var counts = await db.Database.SqlQuery<GearOfLap>(
             $"""
             WITH sample AS (
                 SELECT lap_number, throttle, brake,
-                    last_value(nullif(coalesce(gear::integer, -1), 0)) IGNORE NULLS OVER (
-                        ORDER BY sequence_number ROWS UNBOUNDED PRECEDING) AS gear
+                    (max(ARRAY[sequence_number, coalesce(gear, -1)]) FILTER (WHERE gear IS DISTINCT FROM 0) OVER (
+                        ORDER BY sequence_number ROWS UNBOUNDED PRECEDING))[2]::integer AS gear
                 FROM telemetry_samples
                 WHERE recording_id = {recordingId}
             )
