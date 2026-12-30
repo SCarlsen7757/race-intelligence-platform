@@ -114,8 +114,8 @@ telemetry is not always the player's.
   the player drives it.
 - **A car that the computer drives is not somebody else's for that reason alone.** A game can take over the player's own car at
   the flag, and the last lap would be lost.
-- **When the game gives no clock while another car is watched, count on from its last one**, but not in a pause. Only the
-  connector can see the pause. The game's own clock is taken again when it is back.
+- **When the game gives no clock while another car is watched, count on from its last one**, but not in a pause or
+  while nothing moves. Only the connector can see that. The game's own clock is taken again when it is back.
 - **Remember which car is the player's.** The game can give the slot and the name of the watched car as if they were the
   player's, and in the timing that car would be taken for them.
 - **Send nothing about the pit stop or the lap from a watched car's values.**

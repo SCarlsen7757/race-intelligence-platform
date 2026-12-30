@@ -716,8 +716,10 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     {
         var roster = _run.Roster!;
         // Who somebody is can become known by the time alone, also when nothing moves any more.
-        return _run.Progress!.Follow(
+        var hasNews = _run.Progress!.Follow(
             in raw, cars, isOwnCar, roster.OwnCarIn(cars, in raw, isOwnCar), isDriving, isAwaited: roster.Waiting > 0, now);
+        _run.Clock.Look(_run.Progress.HasMoved);
+        return hasNews;
     }
 
     /// <param name="events">Where it goes.</param>

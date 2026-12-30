@@ -189,6 +189,7 @@ public sealed class R3ESessionProgressTests
         Drive();
         Watch(isAwaited: true).ShouldBeTrue();
         Watch(isAwaited: true).ShouldBeTrue();
+        _progress.HasMoved.ShouldBeFalse("nothing but the time to wait has passed.");
         Watch().ShouldBeFalse();
     }
 

@@ -43,6 +43,9 @@ internal sealed class R3ESessionProgress
     /// </summary>
     public bool HasBegunAgain { get; private set; }
 
+    /// <summary>Whether the session had moved at the last look.</summary>
+    public bool HasMoved { get; private set; }
+
     /// <summary>Takes in what the game says.</summary>
     /// <param name="raw">The block.</param>
     /// <param name="cars">All cars of about the same moment.</param>
@@ -61,6 +64,7 @@ internal sealed class R3ESessionProgress
     public bool Follow(
         in R3ESharedRaw raw, ReadOnlySpan<R3EDriverData> cars, bool isOwnCar, int? ownCar, bool isDriving, bool isAwaited, DateTimeOffset now)
     {
+        HasMoved = false;
         // While it loads, the clock is 1 and all of the time is left, which looks like a restart.
         if (cars.IsEmpty || raw.SessionPhase == (int)R3ESessionPhase.Unavailable)
         {
@@ -68,10 +72,10 @@ internal sealed class R3ESessionProgress
         }
 
         // A clock that is 0 because another car is watched has not moved.
-        _hasNews |= isAwaited
-            || (isOwnCar && raw.Player.GameSimulationTicks > 0 && raw.Player.GameSimulationTicks != _ownTicks)
+        HasMoved = (isOwnCar && raw.Player.GameSimulationTicks > 0 && raw.Player.GameSimulationTicks != _ownTicks)
             || raw.SessionTimeRemaining != _left
             || !MemoryMarshal.AsBytes(cars).SequenceEqual(MemoryMarshal.AsBytes(_cars.AsSpan()));
+        _hasNews |= HasMoved || isAwaited;
         _left = raw.SessionTimeRemaining;
         _cars = cars.ToArray();
 

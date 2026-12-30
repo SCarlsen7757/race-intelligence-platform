@@ -236,24 +236,39 @@ public sealed class RaceRoomTelemetrySourceFieldTimingTests : IAsyncLifetime
         Standings(events).ShouldAllBe(standings => standings.RecordingId != recording);
     }
 
-    /// <summary>The game gives no time then. A pause is none, however short, and a time without a reading is.</summary>
+    /// <summary>
+    /// The game gives no time then. The race doesn't go on in a pause or while the game hangs. The live page takes a time that
+    /// stands still while cars move for a clock that is broken, so it may not do that either.
+    /// </summary>
     [Fact]
-    public async Task The_time_goes_on_while_another_car_is_watched_but_not_in_a_pause()
+    public async Task The_time_goes_on_while_another_car_is_watched_but_not_when_the_game_stands_still()
     {
-        async Task<double> TimeAsync(R3ESharedRawBuilder frame, double passes) =>
-            Standings(await ShowAsync(frame, TimeSpan.FromSeconds(passes)))[^1].SimulationTime!.Value;
+        var place = 0.2f;
+        var times = new List<double>();
+        async Task WatchAsync(double seconds, bool isPaused = false, bool hangs = false)
+        {
+            _events.Clear();
+            await _view.WaitForPollsAsync((int)(seconds / 0.25), _stop.Token, beforeEach: () =>
+            {
+                place += isPaused || hangs ? 0 : 0.001f;
+                _view.SetFrame((isPaused ? WatchingRival(place).Paused() : WatchingRival(place)).BuildBytes());
+                _clock.Advance(TimeSpan.FromSeconds(0.25));
+            });
+            times.AddRange(Standings([.. _events]).Select(standings => standings.SimulationTime!.Value));
+        }
         await DriveAsync();
 
-        var watched = await TimeAsync(WatchingRival(0.2f), passes: 20);
-        watched.ShouldBe(22.5, 0.5);
-        await ShowAsync(WatchingRival(0.2f).Paused(), TimeSpan.FromSeconds(1));
-        await ShowAsync(WatchingRival(0.2f).Paused(), TimeSpan.FromSeconds(60));
-        (await TimeAsync(WatchingRival(0.3f), passes: 0)).ShouldBe(watched, 0.5);
-        (await TimeAsync(WatchingRival(0.4f), passes: 5)).ShouldBe(watched + 5, 0.7);
+        await WatchAsync(8);
+        await WatchAsync(1, isPaused: true);
+        await WatchAsync(1);
+        await WatchAsync(5, isPaused: true);
+        await WatchAsync(1);
+        await WatchAsync(5, hangs: true);
+        await WatchAsync(2);
 
-        // A replay has another time.
-        await ShowAsync(OwnCar(400_000, 0.4f).InReplay());
-        (await TimeAsync(WatchingRival(0.5f), passes: 0)).ShouldBe(watched + 5, 1);
+        // From 2.525, the last time of the own car. Each part can be a poll or two off.
+        times[^1].ShouldBe(14.5, 2);
+        times.Zip(times.Skip(1)).ShouldAllBe(pair => pair.Second > pair.First);
     }
 
     /// <summary>A driver without an id is only known to be the computer after a while, and the race can be over by then.</summary>

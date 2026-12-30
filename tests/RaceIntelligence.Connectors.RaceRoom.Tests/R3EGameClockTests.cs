@@ -9,11 +9,16 @@ public sealed class R3EGameClockTests
     private readonly R3EGameClock _clock = new();
     private DateTimeOffset _now = DateTimeOffset.UnixEpoch;
 
-    private double? After(double seconds, double? gameTime, bool isGoingOn = true)
+    private double? After(double seconds, double? gameTime, bool isGoingOn = true, bool hasMoved = true)
     {
         _now += TimeSpan.FromSeconds(seconds);
         var raw = new R3ESharedRawBuilder().WithTicks(gameTime is null ? 0 : 1).WithSimulationTime(gameTime ?? 0).Build();
         _clock.MoveTo(in raw, isGoingOn, _now);
+        if (isGoingOn)
+        {
+            _clock.Look(hasMoved);
+        }
+
         return _clock.Seconds;
     }
 
@@ -33,7 +38,30 @@ public sealed class R3EGameClockTests
         After(0, gameTime: 700);
         After(1, gameTime: null, isGoingOn: false).ShouldBe(700);
         After(60, gameTime: 20, isGoingOn: false).ShouldBe(700);
-        After(1, gameTime: null).ShouldBe(700, "nobody knows when it went on.");
+        After(0.25, gameTime: null).ShouldBe(700.25, "the cars have moved, so the time has too.");
+        After(1, gameTime: null).ShouldBe(701.25);
+    }
+
+    [Fact]
+    public void It_stands_still_while_the_game_hangs()
+    {
+        After(0, gameTime: 700);
         After(1, gameTime: null).ShouldBe(701);
+        After(1, gameTime: null, hasMoved: false).ShouldBe(701);
+        After(1, gameTime: null, hasMoved: false).ShouldBe(701);
+        After(0.5, gameTime: null).ShouldBe(701.5);
+        After(1, gameTime: null).ShouldBe(702.5);
+    }
+
+    /// <summary>The cars are read less often than the block.</summary>
+    [Fact]
+    public void Time_without_a_look_counts_at_the_next()
+    {
+        After(0, gameTime: 700);
+        var raw = new R3ESharedRawBuilder().WithTicks(0).Build();
+        _clock.MoveTo(in raw, isGoingOn: true, _now += TimeSpan.FromSeconds(1));
+        _clock.Seconds.ShouldBe(700);
+
+        After(1, gameTime: null).ShouldBe(702);
     }
 }
