@@ -54,47 +54,6 @@ public sealed class TimingRecorderTests
             .ShouldBe(3);
     }
 
-    /// <summary>While the player watches another car, the game gives no time.</summary>
-    [Fact]
-    public void A_clock_that_is_gone_for_a_while_changes_nothing()
-    {
-        var recorder = new TimingRecorder(Session);
-
-        var stored = Enumerable.Range(0, 301)
-            .Select(i => Standings(700 + i * 0.1, Driver("Anna")) with { SimulationTime = i is > 100 and <= 200 ? null : 700 + i * 0.1 })
-            .Select(recorder.Add)
-            .OfType<SessionTiming>()
-            .ToList();
-
-        // Twice a second for 30 seconds, and at most one more at each change.
-        stored.Count.ShouldBeInRange(61, 63);
-        stored.Select(timing => timing.Snapshot.SnapshotNumber).ShouldBe(Enumerable.Range(0, stored.Count));
-        stored.Select(timing => timing.Snapshot.CapturedAtUtc).ShouldBeInOrder();
-        stored.SelectMany(timing => timing.Entries).Select(entry => entry.EntryNumber).Distinct().ShouldHaveSingleItem();
-        stored.Count(timing => timing.Snapshot.SimulationTime is null).ShouldBeInRange(19, 21);
-    }
-
-    /// <summary>A pause is no racing time, also when the game gives no clock to see it by.</summary>
-    [Fact]
-    public void A_lap_is_timed_over_a_clock_that_is_gone_and_a_pause()
-    {
-        var recorder = new TimingRecorder(Session);
-        var laps = new List<TimedLap>();
-        // Laps end after 5, 25 and 45 seconds. The game gives no time from 10 to 30, with a pause of a minute after 20.
-        for (var i = 0; i <= 500; i++)
-        {
-            var at = i * 0.1;
-            var (done, since) = at < 5 ? (0, 0) : at < 25 ? (1, 5) : at < 45 ? (2, 25) : (3, 45);
-            var anna = Driver("Anna") with { CompletedLaps = done, CurrentLapTime = TimeSpan.FromSeconds(at - since) };
-            double? clock = at is > 10 and < 30 ? null : 700 + at;
-            laps.AddRange(recorder.Add(Standings(700 + at + (at > 20 ? 60 : 0), anna) with { SimulationTime = clock })?.Laps ?? []);
-        }
-
-        laps.Select(lap => lap.LapNumber).ShouldBe([1, 2, 3]);
-        (laps[1].GameSeconds!.Value - laps[0].GameSeconds!.Value).ShouldBe(20, 0.3);
-        (laps[2].GameSeconds!.Value - laps[1].GameSeconds!.Value).ShouldBe(20, 0.3);
-    }
-
     [Fact]
     public void A_paused_game_stores_nothing_and_a_clock_that_starts_over_goes_on()
     {

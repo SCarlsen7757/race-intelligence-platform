@@ -274,6 +274,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         _run.SeenTicks = raw.Player.GameSimulationTicks;
 
         var frame = FrameStatus.Of(in raw);
+        _run.Clock.MoveTo(in raw, frame.IsGoingOn, now);
         if (_state == ConnectionState.Connected)
         {
             ProcessFrameWithoutSession(events, now, in raw, frame);
@@ -424,7 +425,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         // Nothing of a frame that may be half of another car: it could name the wrong one as the player's, or be the first
         // of another race.
         var isOwnCar = !frame.IsSomebodyElses;
-        if (frame.IsGoingOn && !mayBeHalf && FollowFieldIfDue(now, in raw, isOwnCar, isDriving: false, out var cars) && !_run.Progress!.HasBegunAgain)
+        if (frame.IsGoingOn && !mayBeHalf && FollowFieldIfDue(now, in raw, isOwnCar, isDriving: false, out var cars))
         {
             // How long a session may wait only counts while the game stands still.
             _run.StoodStillSinceUtc = now;
@@ -439,9 +440,9 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     private void ProcessSessionFrame(
         List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now, in R3ESharedRaw raw, FrameStatus frame)
     {
-        if (_state == ConnectionState.SessionSuspended && !LookForRestart(now, in raw))
+        if (_state == ConnectionState.SessionSuspended)
         {
-            return;
+            LookForRestart(now, in raw);
         }
 
         if (IsSessionOver(in raw, frame))
@@ -486,24 +487,15 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     }
 
     /// <summary>
-    /// Before the session goes on: it can have been restarted since the last look, such as in a pause. While driving it is
-    /// too late to see that by the cars.
+    /// Before the session goes on: it can have been restarted since the last look, such as in a pause. When the cars can't be
+    /// read as a whole they are looked at a moment later. Waiting for them could lose a lap that only this frame shows.
     /// </summary>
-    /// <returns>False when the cars could not be read as a whole. The next frame is soon enough.</returns>
-    private bool LookForRestart(DateTimeOffset now, in R3ESharedRaw raw)
+    private void LookForRestart(DateTimeOffset now, in R3ESharedRaw raw)
     {
         _run.Progress!.Return(in raw);
-        switch (R3EDriverDataReader.TryRead(_run.View!, in raw, out var cars))
+        if (R3EDriverDataReader.TryRead(_run.View!, in raw, out var cars) == DriverArrayReadOutcome.Ok)
         {
-            case DriverArrayReadOutcome.Torn:
-                return false;
-
-            case DriverArrayReadOutcome.Ok:
-                Follow(now, in raw, cars, isOwnCar: true, isDriving: false);
-                return true;
-
-            default:
-                return true;
+            Follow(now, in raw, cars, isOwnCar: true, isDriving: true);
         }
     }
 
@@ -519,8 +511,8 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
 
         // The new clock can have passed the old one while the driver was away. Then the laps show it, or what was seen
         // meanwhile.
-        bool beganAgain = _state == ConnectionState.SessionSuspended
-            && (_run.Progress!.HasBegunAgain || (raw.CompletedLaps >= 0 && raw.CompletedLaps < _run.LastCompletedLaps));
+        bool beganAgain = _run.Progress!.HasBegunAgain
+            || (_state == ConnectionState.SessionSuspended && raw.CompletedLaps >= 0 && raw.CompletedLaps < _run.LastCompletedLaps);
 
         return !frame.HasSession || keyChanged || ticksRegressed || beganAgain;
     }
@@ -667,7 +659,10 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     /// <summary>
     /// Reads the driver array, no more often than <see cref="RaceRoomConnectorOptions.StandingsInterval"/>.
     /// </summary>
-    /// <returns>Whether there is something to publish: always while driving, and otherwise only when something moved.</returns>
+    /// <returns>
+    /// Whether there is something to publish: while driving always, unless it may be of another race, and otherwise only when
+    /// something moved.
+    /// </returns>
     /// <remarks>
     /// <para>
     /// Standings go on while the driver sits in the garage or watches another car, as the race does. A
@@ -714,7 +709,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         }
 
         _run.LastStandingsAtUtc = now;
-        return Follow(now, in raw, cars, isOwnCar, isDriving) || isDriving;
+        return Follow(now, in raw, cars, isOwnCar, isDriving);
     }
 
     private bool Follow(DateTimeOffset now, in R3ESharedRaw raw, R3EDriverData[] cars, bool isOwnCar, bool isDriving)
@@ -743,7 +738,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         }
 
         var standings = R3ETelemetryMapper.ToSessionStandings(
-            cars, in raw, _run.RecordingId, now, _run.SectorTimeConvention, roster, _run.PitLane, isOwnCar);
+            cars, in raw, _run.RecordingId, now, _run.SectorTimeConvention, roster, _run.PitLane, isOwnCar, _run.Clock.Seconds);
         LogDrivers(roster);
         if (standings.Drivers.Count == 0)
         {
@@ -1003,6 +998,9 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         /// boundary because slot numbers are reused across sessions.
         /// </summary>
         public readonly R3EPitLaneTracker PitLane = new();
+
+        /// <summary>Kept from session to session, as the game's own time replaces it.</summary>
+        public readonly R3EGameClock Clock = new();
 
         public void ClearSession()
         {

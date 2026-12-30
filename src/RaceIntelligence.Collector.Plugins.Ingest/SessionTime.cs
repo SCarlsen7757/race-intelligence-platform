@@ -11,16 +11,9 @@ internal sealed class SessionTime
 
     public void MoveTo(DateTimeOffset capturedAt, double? simulationTime)
     {
-        var passed = simulationTime - _simulationTime ?? SinceCaptured(capturedAt);
+        var passed = simulationTime - _simulationTime ?? (capturedAt - _capturedAt)?.TotalSeconds ?? 0;
         Seconds += Math.Max(0, passed);
         _capturedAt = capturedAt;
         _simulationTime = simulationTime;
     }
-
-    /// <summary>
-    /// For when the game gives no time of its own, such as while the player watches another car. The timing comes several
-    /// times a second while the game goes on, so a longer time without it was a pause.
-    /// </summary>
-    private double SinceCaptured(DateTimeOffset capturedAt) =>
-        (capturedAt - _capturedAt)?.TotalSeconds is { } passed and <= CarLaps.LongestGap ? passed : 0;
 }

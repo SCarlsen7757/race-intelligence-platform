@@ -428,9 +428,13 @@ public class RaceRoomTelemetrySourceStateMachineTests
     }
 
     /// <summary>Only a car that was watched makes the source wait. After a pause, the first frame counts.</summary>
-    [Fact]
-    public async Task A_lap_that_only_one_frame_after_a_pause_shows_is_kept()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    public async Task A_lap_that_only_one_frame_after_a_pause_shows_is_kept(int cars)
     {
+        var field = Enumerable.Range(1, cars)
+            .Select(slot => new R3EDriverDataBuilder().WithName($"Driver {slot}").WithSlotId(slot).WithUserId(100 + slot).Build()).ToArray();
         var view = new FakeSharedMemoryView(OwnCar(100, 2).Build().ToBytes());
         await using var source = new RaceRoomTelemetrySource(FastOptions, () => view);
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
@@ -443,8 +447,8 @@ public class RaceRoomTelemetrySourceStateMachineTests
         view.SetFrame(OwnCar(110, 2).InSessionMenu().Build().ToBytes());
         (await NextSkippingSamplesAsync<ConnectionStateChanged>(enumerator)).State.ShouldBe(ConnectionState.SessionSuspended);
 
-        view.SetFrame(OwnCar(500, 3).Build().ToBytes());
-        view.RewriteAfterNextRead(OwnCar(500).InRaceSession("Another track", "Layout").Build().ToBytes());
+        view.SetFrame(OwnCar(500, 3).WithDrivers(field).BuildBytes());
+        view.RewriteAfterNextRead(OwnCar(500).InRaceSession("Another track", "Layout").WithDrivers(field).BuildBytes());
 
         (await NextAsync<ConnectionStateChanged>(enumerator)).State.ShouldBe(ConnectionState.InSession);
         (await NextSkippingSamplesAsync<LapCompleted>(enumerator)).Lap.LapNumber.ShouldBe(3);

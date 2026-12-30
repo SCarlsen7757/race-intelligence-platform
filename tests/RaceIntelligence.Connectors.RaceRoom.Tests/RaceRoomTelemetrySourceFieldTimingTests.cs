@@ -133,7 +133,8 @@ public sealed class RaceRoomTelemetrySourceFieldTimingTests : IAsyncLifetime
         standings.Drivers[2].IsComputer.ShouldBeTrue();
 
         var isOwn = while_ == "in the garage";
-        standings.SimulationTime.ShouldBe(isOwn ? 7.5 : null);
+        // The last time of the own car was 2.525.
+        standings.SimulationTime!.Value.ShouldBeInRange(isOwn ? 7.5 : 2.525, isOwn ? 7.5 : 4);
         (standings.Drivers[0].PitLaneState == PitLaneState.Requested).ShouldBe(isOwn);
         standings.Drivers[2].PitLaneState.ShouldNotBe(PitLaneState.Requested);
 
@@ -211,7 +212,48 @@ public sealed class RaceRoomTelemetrySourceFieldTimingTests : IAsyncLifetime
         var events = await ShowAsync(OwnCar(9000, 0.3f, laps: 0).WithDrivers(Others(laps: 0)));
 
         events.OfType<SessionEnded>().ShouldHaveSingleItem().RecordingId.ShouldBe(recording);
+        events.OfType<TelemetrySampleReceived<RaceRoomReading>>().ShouldAllBe(one => one.Sample.RecordingId != recording);
         Standings(events).ShouldAllBe(standings => standings.RecordingId != recording);
+    }
+
+    /// <summary>
+    /// A restart can reach the cars one at a time, here with the player back in between. The new race may not go on in the old
+    /// recording.
+    /// </summary>
+    [Fact]
+    public async Task A_restart_that_is_half_done_when_the_player_is_back_ends_the_recording()
+    {
+        var recording = await DriveAsync(laps: 0);
+        R3ESharedRawBuilder Frame(int ticks, int rival, int bot) => OwnCar(ticks, 0.3f, laps: 0)
+            .WithDrivers([Car("Kimi", 1, 4242, 0, 0.02f), Car("Rival", 2, 99, rival, 0.3f), Car("Bot", 3, -1, bot, 0.3f)]);
+        await ShowAsync(Frame(1100, rival: 4, bot: 2));
+        await ShowAsync(Frame(1100, rival: 4, bot: 2).InSessionMenu().Paused());
+
+        Standings(await ShowAsync(Frame(9000, rival: 0, bot: 2))).ShouldBeEmpty();
+        var events = await ShowAsync(Frame(9010, rival: 0, bot: 0));
+
+        events.OfType<SessionEnded>().ShouldHaveSingleItem().RecordingId.ShouldBe(recording);
+        Standings(events).ShouldAllBe(standings => standings.RecordingId != recording);
+    }
+
+    /// <summary>The game gives no time then. A pause is none, however short, and a time without a reading is.</summary>
+    [Fact]
+    public async Task The_time_goes_on_while_another_car_is_watched_but_not_in_a_pause()
+    {
+        async Task<double> TimeAsync(R3ESharedRawBuilder frame, double passes) =>
+            Standings(await ShowAsync(frame, TimeSpan.FromSeconds(passes)))[^1].SimulationTime!.Value;
+        await DriveAsync();
+
+        var watched = await TimeAsync(WatchingRival(0.2f), passes: 20);
+        watched.ShouldBe(22.5, 0.5);
+        await ShowAsync(WatchingRival(0.2f).Paused(), TimeSpan.FromSeconds(1));
+        await ShowAsync(WatchingRival(0.2f).Paused(), TimeSpan.FromSeconds(60));
+        (await TimeAsync(WatchingRival(0.3f), passes: 0)).ShouldBe(watched, 0.5);
+        (await TimeAsync(WatchingRival(0.4f), passes: 5)).ShouldBe(watched + 5, 0.7);
+
+        // A replay has another time.
+        await ShowAsync(OwnCar(400_000, 0.4f).InReplay());
+        (await TimeAsync(WatchingRival(0.5f), passes: 0)).ShouldBe(watched + 5, 1);
     }
 
     /// <summary>A driver without an id is only known to be the computer after a while, and the race can be over by then.</summary>

@@ -35,10 +35,11 @@ internal sealed class R3ESessionProgress
     private float _left = -1;
     private float _leftWhileGreen = -1;
     private bool _hasBeenGreen;
+    private bool _hasReturned;
 
     /// <summary>
     /// Whether the session was restarted while the player didn't drive. What the game says since then belongs to another
-    /// recording.
+    /// recording. When its cars lose their laps one at a time, that can show a moment after the player drives again.
     /// </summary>
     public bool HasBegunAgain { get; private set; }
 
@@ -47,7 +48,9 @@ internal sealed class R3ESessionProgress
     /// <param name="cars">All cars of about the same moment.</param>
     /// <param name="isOwnCar">Whether the block is about the player's own car, and not one that they watch.</param>
     /// <param name="ownCar">Which of the cars is the player's, if it is there.</param>
-    /// <param name="isDriving">Whether they drive it. A restart is then seen by the clock alone.</param>
+    /// <param name="isDriving">
+    /// Whether they drive it. A restart is then seen by the clock alone, except right after they are back.
+    /// </param>
     /// <param name="isAwaited">Whether the same cars can still say something new.</param>
     /// <param name="now">When it was read.</param>
     /// <returns>Whether there is anything new to send.</returns>
@@ -73,15 +76,17 @@ internal sealed class R3ESessionProgress
         _cars = cars.ToArray();
 
         // Both also take in what is new.
+        var isLooking = !isDriving || _hasReturned || _laps.Values.Any(car => now - car.FewerSince <= Together);
+        _hasReturned = false;
         var isBack = IsBack(in raw, isOwnCar);
-        var lapsAreGone = AreLapsGone(cars, ownCar, isDriving, now);
-        HasBegunAgain |= !isDriving && (isBack || lapsAreGone);
-        if (_laps.Values.Any(car => now - car.FewerSince < Hold))
+        var lapsAreGone = AreLapsGone(cars, ownCar, isLooking, now);
+        HasBegunAgain |= isLooking && (isBack || lapsAreGone);
+        if (HasBegunAgain || _laps.Values.Any(car => now - car.FewerSince < Hold))
         {
             return false;
         }
 
-        var hasNews = _hasNews;
+        var hasNews = _hasNews || isDriving;
         _hasNews = false;
         return hasNews;
     }
@@ -89,6 +94,7 @@ internal sealed class R3ESessionProgress
     /// <summary>Looks at the first block in which the player drives again. The restart can have come after the last look.</summary>
     public void Return(in R3ESharedRaw raw)
     {
+        _hasReturned = true;
         if (raw.SessionPhase != (int)R3ESessionPhase.Unavailable)
         {
             HasBegunAgain |= IsBack(in raw, isOwnCar: true);
@@ -148,7 +154,7 @@ internal sealed class R3ESessionProgress
     /// Whether the player's own car has fewer laps than it had, or all of the others that had any. One other car that is
     /// back at 0 is somebody who joined again.
     /// </summary>
-    private bool AreLapsGone(ReadOnlySpan<R3EDriverData> cars, int? ownCar, bool isDriving, DateTimeOffset now)
+    private bool AreLapsGone(ReadOnlySpan<R3EDriverData> cars, int? ownCar, bool isLooking, DateTimeOffset now)
     {
         var known = new Dictionary<(int, int, int), (int Laps, DateTimeOffset? FewerSince)>(cars.Length);
         var (ownHasFewer, haveFewer, haveNotFewer) = (false, 0, 0);
@@ -159,7 +165,7 @@ internal sealed class R3ESessionProgress
             {
                 ownHasFewer = laps >= 0 && laps < _ownLaps;
                 haveNotFewer += _ownLaps > 0 && !ownHasFewer ? 1 : 0;
-                _ownLaps = laps < 0 || (ownHasFewer && !isDriving) ? _ownLaps : laps;
+                _ownLaps = laps < 0 || (ownHasFewer && isLooking) ? _ownLaps : laps;
                 continue;
             }
 
@@ -170,7 +176,7 @@ internal sealed class R3ESessionProgress
             {
                 known[key] = before;
             }
-            else if (laps >= before.Laps || isDriving)
+            else if (laps >= before.Laps || !isLooking)
             {
                 haveNotFewer += before.Laps > 0 ? 1 : 0;
                 known[key] = (laps, null);

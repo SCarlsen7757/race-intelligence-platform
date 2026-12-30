@@ -32,9 +32,7 @@ internal sealed class Player
     private readonly IReadOnlyList<Sender> _senders;
     private DateTimeOffset _nextStandings;
     private bool _wasPaused;
-
-    /// <summary>The game's time as it was sent last, with what was stored of it and where the replay was then.</summary>
-    private (double Sent, double? Stored, DateTimeOffset At)? _gameTime;
+    private (double Seconds, DateTimeOffset At)? _gameTime;
 
     /// <summary>What one collector would have sent.</summary>
     private sealed record Sender(Recording Recording, LiveObserver<RaceRoomReading> Observer)
@@ -181,17 +179,10 @@ internal sealed class Player
         }
 
         // The hub would use its own clock for timing without a game time, and that one neither pauses nor
-        // goes faster. Only what passes is taken from the game, as its time can be there for a part of the session.
-        var seconds = standings.SimulationTime ?? 0;
-        if (_gameTime is { } last)
-        {
-            // A silence that was skipped was a pause.
-            var passed = standings.SimulationTime - last.Stored
-                ?? (position - last.At is { } step && step < LongestSilence ? step.TotalSeconds : 0);
-            seconds = last.Sent + Math.Max(0, passed);
-        }
-
-        _gameTime = (seconds, standings.SimulationTime, position);
+        // goes faster.
+        var seconds = standings.SimulationTime
+            ?? (_gameTime is { } last ? last.Seconds + (position - last.At).TotalSeconds : 0);
+        _gameTime = (seconds, position);
         foreach (var sender in present)
         {
             sender.Observer.OnStandings(

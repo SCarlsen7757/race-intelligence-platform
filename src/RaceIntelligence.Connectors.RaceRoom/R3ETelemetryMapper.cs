@@ -681,7 +681,8 @@ internal static class R3ETelemetryMapper
         R3ESectorTimeConvention convention,
         R3EDriverRoster roster,
         R3EPitLaneTracker? pitLane = null,
-        bool isOwnCar = true)
+        bool isOwnCar = true,
+        double? gameTime = null)
     {
         var identities = roster.Decide(drivers, in raw, isOwnCar, capturedAtUtc);
         var standings = new List<DriverStanding>(drivers.Length);
@@ -715,8 +716,8 @@ internal static class R3ETelemetryMapper
         {
             RecordingId = recordingId,
             CapturedAtUtc = capturedAtUtc,
-            // 0 while another car is watched, and a clock that goes back is a session that begins again.
-            SimulationTime = isOwnCar ? raw.Player.GameSimulationTime : null,
+            // The block has 0 while another car is watched.
+            SimulationTime = gameTime ?? raw.Player.GameSimulationTime,
             Drivers = standings,
             PitWindow = ToPitWindow(in raw),
             RaceLength = ToRaceLength(in raw),

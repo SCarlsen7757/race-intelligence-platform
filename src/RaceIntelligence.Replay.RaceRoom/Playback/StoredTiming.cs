@@ -34,8 +34,8 @@ internal static class StoredTiming
             RecordingId = recordingId,
             CapturedAtUtc = time,
             // Moves together with the cars. Cars that move while the game's clock stands still would
-            // look like a game whose clock has stopped. Null when only one of the two has a time.
-            SimulationTime = next is { SimulationTime: null } ? null : Between(before.SimulationTime, next?.SimulationTime, share),
+            // look like a game whose clock has stopped.
+            SimulationTime = Between(before.SimulationTime, next?.SimulationTime, share),
             SecondsRemaining = Between(before.SecondsRemaining, next?.SecondsRemaining, share),
             PitWindow = new PitWindow
             {

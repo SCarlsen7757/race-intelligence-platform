@@ -300,6 +300,14 @@ public sealed class R3ESessionProgressTests
         _progress.HasBegunAgain.ShouldBeFalse();
     }
 
+    /// <summary>Nobody has to wait for the others then, as the clock tells whether it is another race.</summary>
+    [Fact]
+    public void While_driving_the_timing_goes_on_when_somebody_joins_again()
+    {
+        Drive();
+        Drive(ticks: 2000, cars: Cars(second: 0)).ShouldBeTrue();
+    }
+
     [Fact]
     public void While_driving_a_restart_is_left_to_the_clock_of_the_session()
     {

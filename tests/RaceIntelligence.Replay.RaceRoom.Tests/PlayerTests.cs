@@ -86,52 +86,6 @@ public sealed class PlayerTests
         SentByFirst.Cars.Count.ShouldBeLessThanOrEqualTo(3 * 63 * 50 / speed);
     }
 
-    /// <summary>The game gives no time while the driver watches another car.</summary>
-    [Fact]
-    public async Task The_time_goes_on_where_the_game_gave_none()
-    {
-        var timing = Enumerable.Range(0, 61).Select(Recorded.Snapshot)
-            .Select(snapshot => snapshot.SnapshotNumber is > 20 and < 40 ? snapshot with { SimulationTime = null } : snapshot);
-        var player = Play(Recorded.Playing([.. Enumerable.Range(0, 500).Select(i => Recorded.Sample(i / 50.0))], [.. timing]));
-
-        await RunAsync(player, 35);
-
-        SentByFirst.Standings.Count.ShouldBeGreaterThan(250);
-        // The cars move all the time, so the clock has to as well. The last snapshot has nothing after it.
-        var moving = SentByFirst.Standings.TakeWhile(standings => standings.CapturedAtUtc < Recorded.At(29.5)).ToList();
-        foreach (var (before, after) in moving.Zip(moving.Skip(1)))
-        {
-            (after.SimulationTime!.Value - before.SimulationTime!.Value).ShouldBe((after.CapturedAtUtc - before.CapturedAtUtc).TotalSeconds, 0.01);
-        }
-    }
-
-    /// <summary>
-    /// The driver watches from the very first moment, or pauses for half a minute while they watch. The hub would show the one
-    /// as a jump, and wait for the clock after the other.
-    /// </summary>
-    [Theory]
-    [InlineData(0, 0)]
-    [InlineData(20, 30)]
-    public async Task The_time_never_jumps_or_stands_still_around_a_part_without_one(int lastWithTime, int pause)
-    {
-        // The game's own clock stands still in the pause.
-        var timing = Enumerable.Range(0, 81).Select(Recorded.Snapshot).Select(snapshot => snapshot with
-        {
-            CapturedAtUtc = snapshot.CapturedAtUtc.AddSeconds(snapshot.SnapshotNumber > 30 ? pause : 0),
-            SimulationTime = snapshot.SnapshotNumber > lastWithTime && snapshot.SnapshotNumber < 50 ? null : 700 + snapshot.SnapshotNumber * 0.5,
-        });
-        var player = Play(Recorded.Playing([Recorded.Sample(0)], [.. timing]));
-
-        await RunAsync(player, 38);
-
-        var times = SentByFirst.Standings.Select(standings => standings.SimulationTime!.Value).ToList();
-        times.Zip(times.Skip(1), (before, after) => after - before).ShouldAllBe(step => step >= 0 && step <= 0.6);
-        (times[^1] - times[0]).ShouldBe(38, 1.5);
-        // It stands still for no longer than the end of the pause is waited for.
-        var still = 0;
-        times.Zip(times.Skip(1), (before, after) => still = after - before < 0.001 ? still + 1 : 0).Max().ShouldBeLessThan(5);
-    }
-
     [Fact]
     public async Task During_a_pause_the_same_timing_is_sent_about_once_a_second()
     {
