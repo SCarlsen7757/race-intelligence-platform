@@ -74,6 +74,27 @@ public sealed class TimingRecorderTests
         stored.Count(timing => timing.Snapshot.SimulationTime is null).ShouldBeInRange(19, 21);
     }
 
+    /// <summary>A pause is no racing time, also when the game gives no clock to see it by.</summary>
+    [Fact]
+    public void A_lap_is_timed_over_a_clock_that_is_gone_and_a_pause()
+    {
+        var recorder = new TimingRecorder(Session);
+        var laps = new List<TimedLap>();
+        // Laps end after 5, 25 and 45 seconds. The game gives no time from 10 to 30, with a pause of a minute after 20.
+        for (var i = 0; i <= 500; i++)
+        {
+            var at = i * 0.1;
+            var (done, since) = at < 5 ? (0, 0) : at < 25 ? (1, 5) : at < 45 ? (2, 25) : (3, 45);
+            var anna = Driver("Anna") with { CompletedLaps = done, CurrentLapTime = TimeSpan.FromSeconds(at - since) };
+            double? clock = at is > 10 and < 30 ? null : 700 + at;
+            laps.AddRange(recorder.Add(Standings(700 + at + (at > 20 ? 60 : 0), anna) with { SimulationTime = clock })?.Laps ?? []);
+        }
+
+        laps.Select(lap => lap.LapNumber).ShouldBe([1, 2, 3]);
+        (laps[1].GameSeconds!.Value - laps[0].GameSeconds!.Value).ShouldBe(20, 2.2);
+        (laps[2].GameSeconds!.Value - laps[1].GameSeconds!.Value).ShouldBe(20, 0.3);
+    }
+
     [Fact]
     public void A_paused_game_stores_nothing_and_a_clock_that_starts_over_goes_on()
     {

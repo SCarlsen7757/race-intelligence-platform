@@ -283,8 +283,8 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
             var mayBeHalf = MayBeHalfSomebodyElses(in raw, frame);
             if (mayBeHalf && !frame.IsSuspended)
             {
-                // Suspended already, so what the log said last still holds.
-                frame = frame with { SuspendedBecause = _reason };
+                // When it is suspended already, what the log said last still holds.
+                frame = frame with { SuspendedBecause = _reason ?? FrameStatus.AnotherCar };
             }
 
             if (frame.IsSuspended)
@@ -299,9 +299,9 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     }
 
     /// <summary>
-    /// Whether the frame can be half of a car that was watched until now: the player's id and clock, with the laps and the
-    /// speed of the other. The clock that is read again can't show that, as it was written already. It is over when
-    /// the clock has moved, as the game then has written a frame to the end.
+    /// Whether the frame can be half of a car that was watched until now, or that is watched from now on: the player's id and
+    /// clock, with the slot, the laps and the speed of the other. The clock that is read again can't show that, as it was
+    /// written already. It is over when the clock has moved, as the game then has written a frame to the end.
     /// </summary>
     private bool MayBeHalfSomebodyElses(in R3ESharedRaw raw, FrameStatus frame)
     {
@@ -312,13 +312,28 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
             return false;
         }
 
-        if (!_run.ShowedSomebodyElse || !frame.HasSession)
+        if (!frame.HasSession)
         {
             return false;
         }
 
+        if (!_run.ShowedSomebodyElse)
+        {
+            if (raw.VehicleInfo.SlotId == _run.OwnSlot)
+            {
+                return false;
+            }
+
+            _run.TicksAfterSomebodyElse = null;
+        }
+
         _run.TicksAfterSomebodyElse ??= raw.Player.GameSimulationTicks;
         _run.ShowedSomebodyElse = raw.Player.GameSimulationTicks == _run.TicksAfterSomebodyElse;
+        if (!_run.ShowedSomebodyElse)
+        {
+            _run.OwnSlot = raw.VehicleInfo.SlotId;
+        }
+
         return _run.ShowedSomebodyElse;
     }
 
@@ -411,6 +426,11 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     private void ProcessSessionFrame(
         List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now, in R3ESharedRaw raw, FrameStatus frame)
     {
+        if (_state == ConnectionState.SessionSuspended)
+        {
+            _run.Progress!.Return(in raw);
+        }
+
         if (IsSessionOver(in raw, frame))
         {
             EndCurrentSessionIfAny(events, now);
@@ -528,6 +548,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         _run.CurrentKey = SessionKey.Of(in raw);
         _run.Roster = new R3EDriverRoster(ownId, _options.DriverIdWait);
         _run.Progress = new R3ESessionProgress(ownId);
+        _run.OwnSlot = raw.VehicleInfo.SlotId;
         _run.LastCompletedLaps = raw.CompletedLaps;
         _run.LastTicks = raw.Player.GameSimulationTicks;
         _run.LastTicksChangedAtUtc = now;
@@ -658,7 +679,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         }
 
         _run.LastStandingsAtUtc = now;
-        return progress.Follow(in raw, cars, isOwnCar, isDriving) || isDriving;
+        return progress.Follow(in raw, cars, isOwnCar, isDriving, now) || isDriving;
     }
 
     /// <param name="events">Where it goes.</param>
@@ -888,6 +909,9 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         /// Whether somebody else's car was the last that was shown for certain, and the clock of the first frame after it.
         /// </summary>
         public bool ShowedSomebodyElse;
+
+        /// <summary>The slot of the player's car, once a whole frame has said so.</summary>
+        public int OwnSlot;
         public int? TicksAfterSomebodyElse;
 
         /// <summary>
@@ -976,7 +1000,7 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     /// <param name="IsGoingOn">The race goes on, also when the driver isn't in it: no pause, and no replay.</param>
     private readonly record struct FrameStatus(string? SuspendedBecause, bool HasSession, SessionKey Key, bool IsGoingOn)
     {
-        private const string AnotherCar = "another car is being watched; the session is suspended, not ended.";
+        public const string AnotherCar = "another car is being watched; the session is suspended, not ended.";
         private const string Replay = "a replay is being watched; the session is suspended, not ended.";
 
         public bool IsSuspended => SuspendedBecause is not null;

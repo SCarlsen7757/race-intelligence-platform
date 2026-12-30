@@ -114,6 +114,8 @@ telemetry is not always the player's.
   the player drives it.
 - **A car that the computer drives is not somebody else's for that reason alone.** A game can take over the player's own car at
   the flag, and the last lap would be lost.
+- **While the game gives no clock, a pause only shows as a time without timing.** The stored timing and a replay leave it out. The
+  live page can't tell it from a lost connection, and counts it.
 - **Remember which car is the player's.** The game can give the slot and the name of the watched car as if they were the
   player's, and in the timing that car would be taken for them.
 - **Send nothing about the game's clock, the pit stop or the lap from a watched car's values.** The timing then has no clock, and is
@@ -158,10 +160,10 @@ as if the player drives. Otherwise one sign can hide that another doesn't work.
 | In a menu, paused or in a replay? | `game_in_menus`, `game_paused`, `game_in_replay`, and a replay that controls the car |
 | Which session is it? | Track, layout, `session_type` and `session_iteration`. The same for 1 second means that it has settled |
 | Does it give new values, or has it been restarted? | `game_simulation_ticks` moves, or goes back. When it stands still for 5 seconds while driving, the game is gone |
-| Is a whole reading about the own car again? | `game_simulation_ticks` has moved since the first one |
-| Does the race go on without the player? | Not paused, no replay, and the clock, the time that is left or any car has moved |
-| Was it restarted while the player didn't drive? | The clock went back, there is more time left, or the player's laps or those of all others are gone. One other car without its laps has only joined again |
-| Are the cars from one moment? | `game_simulation_ticks` is the same before and after. It is 0 while another car is watched, and then all cars are read twice |
+| Is a whole reading about the own car? | After another car, or when the slot is another one, `game_simulation_ticks` has to move first |
+| Does the race go on without the player? | Not paused, no replay, and the clock, the time that is left or anything about a car is another one |
+| Was it restarted while the player didn't drive? | The clock went back, a race that was on waits for its start again, the player's laps are gone, or those of all others within 10 seconds. One other car without its laps has only joined again. Or there are more than 5 seconds more left than before, while the race is on |
+| Are the cars from one moment? | `game_simulation_ticks` is the same before and after. It is 0 while another car is watched, and then all cars are read twice, and the block again |
 | How long does a session wait? | 10 minutes in which nothing moves |
 | Who is the player? | `player.user_id`, and otherwise the id of the car |
 | How often is it read? | The car 60 times a second, all cars 10 times a second |
@@ -180,5 +182,6 @@ Not found out yet, so the tests use what we expect:
 - What it gives in a replay. When a replay names another session, the recording ends and doesn't wait.
 - What it gives when another car is watched from the track, or after the flag.
 - What a restart looks like while another car is watched. It is missed when the clock has passed the old one before the player
-  drives again, nobody had done a lap and there was no time left to go up.
+  drives again, the wait for the start was not seen, no more than one other car had done a lap, and there was no time left or
+  less than 5 seconds of it.
 - What the time that is left does in a race by time after the clock has run out.

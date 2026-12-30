@@ -105,6 +105,33 @@ public sealed class PlayerTests
         }
     }
 
+    /// <summary>
+    /// The driver watches from the very first moment, or pauses for half a minute while they watch. The hub would show the one
+    /// as a jump, and wait for the clock after the other.
+    /// </summary>
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(20, 30)]
+    public async Task The_time_never_jumps_or_stands_still_around_a_part_without_one(int lastWithTime, int pause)
+    {
+        // The game's own clock stands still in the pause.
+        var timing = Enumerable.Range(0, 81).Select(Recorded.Snapshot).Select(snapshot => snapshot with
+        {
+            CapturedAtUtc = snapshot.CapturedAtUtc.AddSeconds(snapshot.SnapshotNumber > 30 ? pause : 0),
+            SimulationTime = snapshot.SnapshotNumber > lastWithTime && snapshot.SnapshotNumber < 50 ? null : 700 + snapshot.SnapshotNumber * 0.5,
+        });
+        var player = Play(Recorded.Playing([Recorded.Sample(0)], [.. timing]));
+
+        await RunAsync(player, 38);
+
+        var times = SentByFirst.Standings.Select(standings => standings.SimulationTime!.Value).ToList();
+        times.Zip(times.Skip(1), (before, after) => after - before).ShouldAllBe(step => step >= 0 && step <= 2.01);
+        (times[^1] - times[0]).ShouldBe(38, 4);
+        // It stands still for no longer than the end of the pause is waited for.
+        var still = 0;
+        times.Zip(times.Skip(1), (before, after) => still = after - before < 0.001 ? still + 1 : 0).Max().ShouldBeLessThan(5);
+    }
+
     [Fact]
     public async Task During_a_pause_the_same_timing_is_sent_about_once_a_second()
     {

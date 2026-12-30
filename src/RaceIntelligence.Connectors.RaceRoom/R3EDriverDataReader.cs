@@ -121,7 +121,7 @@ internal static class R3EDriverDataReader
             }
 
             // The counter is 0 for as long as another car is watched, and then says nothing about a tear.
-            if (ticksBeforeRead == 0 && !IsStillTheSame(view, offset, buffer))
+            if (ticksBeforeRead == 0 && !IsStillTheSame(view, in raw, offset, buffer))
             {
                 return DriverArrayReadOutcome.Torn;
             }
@@ -146,7 +146,7 @@ internal static class R3EDriverDataReader
         return DriverArrayReadOutcome.Ok;
     }
 
-    private static bool IsStillTheSame(ISharedMemoryView view, long offset, R3EDriverData[] cars)
+    private static bool IsStillTheSame(ISharedMemoryView view, in R3ESharedRaw raw, long offset, R3EDriverData[] cars)
     {
         for (int i = 0; i < cars.Length; i++)
         {
@@ -158,6 +158,12 @@ internal static class R3EDriverDataReader
             }
         }
 
-        return true;
+        // A car that has left is still in the memory, and the game can have been paused since the block was read.
+        var then = view.Read<R3ESharedRaw>();
+        return WhatItIs(in then) == WhatItIs(in raw);
     }
+
+    /// <summary>What says which cars these are, and whether they race.</summary>
+    private static (int, int, int, int, int, int, int) WhatItIs(in R3ESharedRaw raw) =>
+        (raw.NumCars, raw.SessionType, raw.SessionIteration, raw.SessionPhase, raw.GamePaused, raw.GameInReplay, raw.ControlType);
 }

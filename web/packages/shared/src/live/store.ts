@@ -49,8 +49,13 @@ export class LiveStore {
   /** With the moment it was right, on the clock of the timing. */
   private clock: (RaceClock & { readonly at: number }) | null = null;
 
-  /** When a followed car was last heard, on the clock of the timing. That one stands still in a paused replay. */
+  /**
+   * The timing with which a followed car was last heard, on its clock, which stands still in a paused replay. One for all
+   * of them, as the page follows one driver at a time.
+   */
   private carHeardAt: number | null = null;
+  /** Whether one was heard since the last timing. That one can be old when another collector takes over. */
+  private carHeard = false;
 
   private lastError: LiveErrorMessage | null = null;
   private moved: Readonly<Record<string, string>> = {};
@@ -137,7 +142,10 @@ export class LiveStore {
       case 'towerSnapshot':
         this.tower = message;
         this.race = this.raceTracker.push(message);
-        if (this.carHeardAt !== null && this.race.at - this.carHeardAt > CAR_SILENT_AFTER) {
+        if (this.carHeard) {
+          this.carHeard = false;
+          this.carHeardAt = this.race.at;
+        } else if (this.carHeardAt !== null && this.race.at - this.carHeardAt > CAR_SILENT_AFTER) {
           this.carHeardAt = null;
           this.interruptFocus();
         }
@@ -147,7 +155,7 @@ export class LiveStore {
 
       case 'carFrame':
         if (this.followedDriverKeys.has(message.driverKey)) {
-          this.carHeardAt = this.race?.at ?? null;
+          this.carHeard = true;
           this.applyCar(message);
           if (this.lastError?.driverKey === message.driverKey) {
             this.clearError();
@@ -209,6 +217,7 @@ export class LiveStore {
     this.race = null;
     this.clock = null;
     this.carHeardAt = null;
+    this.carHeard = false;
 
     if (this.forgetVisible() || hadRace) {
       this.emit();

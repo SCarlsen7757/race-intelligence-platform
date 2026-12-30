@@ -196,6 +196,29 @@ public sealed class R3EDriverDataReaderTests
         cars.Length.ShouldBe(outcome == DriverArrayReadOutcome.Ok ? 2 : 0);
     }
 
+    /// <summary>The car that left is still in the memory, and is the same each time it is read.</summary>
+    [Theory]
+    [InlineData("a car left")]
+    [InlineData("the game was paused")]
+    [InlineData("a replay began")]
+    [InlineData("another session began")]
+    public void Without_a_counter_a_block_that_changed_since_it_was_read_is_reported_as_torn(string by)
+    {
+        R3ESharedRawBuilder Frame() => new R3ESharedRawBuilder()
+            .InRaceSession("Spa", "Grand Prix").WithTicks(0).WithDrivers(Driver("Alice", 11, 1), Driver("Bob", 22, 2));
+        var raw = Frame().Build();
+        var now = by switch
+        {
+            "a car left" => Frame().WithNumCars(1),
+            "the game was paused" => Frame().Paused(),
+            "a replay began" => Frame().InReplay(),
+            _ => Frame().WithSessionIteration(7),
+        };
+
+        R3EDriverDataReader.TryRead(new FakeSharedMemoryView(Frame().BuildBytes()), in raw, out _).ShouldBe(DriverArrayReadOutcome.Ok);
+        R3EDriverDataReader.TryRead(new FakeSharedMemoryView(now.BuildBytes()), in raw, out _).ShouldBe(DriverArrayReadOutcome.Torn);
+    }
+
     [Fact]
     public void A_disposed_view_fails_rather_than_throwing()
     {
@@ -210,7 +233,7 @@ public sealed class R3EDriverDataReaderTests
         R3EDriverDataReader.TryRead(view, in raw, out _).ShouldBe(DriverArrayReadOutcome.Failed);
     }
 
-    /// <summary>Has other bytes after a number of reads: the counter, each car, each car again and the counter.</summary>
+    /// <summary>Has other bytes after a number of reads: the counter, each car, each car again, the block and the counter.</summary>
     private sealed class ChangingView(byte[] first, byte[] then, int reads) : ISharedMemoryView
     {
         private readonly FakeSharedMemoryView _inner = new(first);

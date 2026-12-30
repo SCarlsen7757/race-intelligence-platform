@@ -67,7 +67,7 @@ internal sealed class R3EDriverRoster(string ownId, TimeSpan idWait)
         var drivers = new R3EDriverIdentity?[cars.Length];
         // Nobody else can have the player's id, also when their own car is not in the field.
         HashSet<string> taken = [ownId];
-        var own = OwnCarIn(cars, isOwnCar);
+        var own = OwnCarIn(cars);
         if (own is { } index)
         {
             drivers[index] = new R3EDriverIdentity(ownId, IsOwn: true);
@@ -131,25 +131,18 @@ internal sealed class R3EDriverRoster(string ownId, TimeSpan idWait)
 
     /// <summary>
     /// Where the player's own car is: in their slot, with their id or else with their name. Only when it is not there it is
-    /// another one with their id, as the game can still have that on a car that was theirs. While they watch another car, their id
-    /// goes before their name: the slot can be that of the other, from a block that was read as they went there.
+    /// another one with their id, as the game can still have that on a car that was theirs.
     /// </summary>
-    private int? OwnCarIn(ReadOnlySpan<R3EDriverData> cars, bool isOwnCar)
+    private int? OwnCarIn(ReadOnlySpan<R3EDriverData> cars)
     {
-        int? byName = null;
         int? elsewhere = null;
         for (var i = 0; i < cars.Length; i++)
         {
             var id = PlayerIdOf(cars[i].DriverInfo.UserId);
             var inOwnSlot = _own.Slot >= 0 && cars[i].DriverInfo.SlotId == _own.Slot;
-            if (inOwnSlot && id == ownId)
+            if (inOwnSlot && (id == ownId || (id is null && NameOf(in cars[i]) == _own.Name)))
             {
                 return i;
-            }
-
-            if (inOwnSlot && id is null && NameOf(in cars[i]) == _own.Name)
-            {
-                byName ??= i;
             }
 
             if (id == ownId)
@@ -158,7 +151,7 @@ internal sealed class R3EDriverRoster(string ownId, TimeSpan idWait)
             }
         }
 
-        return isOwnCar ? byName ?? elsewhere : elsewhere ?? byName;
+        return elsewhere;
     }
 
     private Seat SeatOf(in R3EDriverData car, DateTimeOffset now)

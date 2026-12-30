@@ -59,20 +59,6 @@ public sealed class R3EDriverRosterTests
         drivers.Select(driver => driver!.Value.IsOwn).ShouldBe([true, false]);
     }
 
-    /// <summary>A block that is read just as the player goes to watch can still say that it is theirs, with the other's slot and name.</summary>
-    [Fact]
-    public void Half_a_block_does_not_make_the_watched_car_the_players()
-    {
-        R3EDriverData[] cars = [Car("Me", 1, Me), Car("Kim", 3)];
-        Decide(0, cars);
-        var half = new R3ESharedRawBuilder().Watching(3, "Kim", userId: null, completedLaps: 2).Build();
-        _roster.Decide(cars, in half, isOwnCar: true, Start.AddSeconds(5));
-
-        var drivers = _roster.Decide(cars, in half, isOwnCar: false, Start.AddSeconds(5.1));
-
-        drivers.Select(driver => driver!.Value.IsOwn).ShouldBe([true, false]);
-    }
-
     [Fact]
     public void An_id_that_is_gone_for_a_moment_is_still_that_player()
     {

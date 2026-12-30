@@ -130,11 +130,48 @@ public sealed class RaceRoomTelemetrySourceFieldTimingTests : IAsyncLifetime
         standings.Drivers[2].PitLaneState.ShouldNotBe(PitLaneState.Requested);
 
         // Back on the track it is the same recording, and all of it goes on.
-        await ShowAsync(OwnCar(5000, 0.4f));
-        events = await ShowAsync(OwnCar(5010, 0.41f));
+        events = [.. await ShowAsync(OwnCar(5000, 0.4f)), .. await ShowAsync(OwnCar(5010, 0.41f))];
         events.OfType<SessionStarted>().ShouldBeEmpty();
+        events.OfType<SessionEnded>().ShouldBeEmpty();
         events.OfType<TelemetrySampleReceived<RaceRoomReading>>().ShouldNotBeEmpty();
-        Standings(events).ShouldAllBe(one => one.RecordingId == recording && one.SimulationTime > 12);
+        Standings(events)[^1].SimulationTime.ShouldBe(5010 / 400.0);
+        Standings(events).ShouldAllBe(one => one.RecordingId == recording);
+    }
+
+    /// <summary>
+    /// Read just as the player goes to watch, a block can still have their id and clock, with the slot, the name and the speed
+    /// of the other. In the timing that one would become the player, for good.
+    /// </summary>
+    [Fact]
+    public async Task Half_a_frame_does_not_make_a_watched_computer_driver_the_player()
+    {
+        await DriveAsync();
+        var player = OwnCar(1100, 0.2f).Build().Player;
+
+        var events = await ShowAsync(OwnCar(1100, 0.2f).Watching(3, "Bot", null, 7).Configure((ref R3ESharedRaw raw) => raw.Player = player));
+
+        var standings = Standings(events).Where(one => one.Drivers[1].TrackPositionFraction == 0.2f).ShouldHaveSingleItem();
+        standings.Drivers.Select(driver => driver.SimDriverId == "4242").ShouldBe([true, false, false]);
+        events.OfType<LapCompleted>().ShouldBeEmpty();
+        events.OfType<TelemetrySampleReceived<RaceRoomReading>>().ShouldAllBe(one => one.Sample.Sample.Speed < 59);
+
+        Standings(await ShowAsync(WatchingBot(0.3f))).ShouldHaveSingleItem()
+            .Drivers.Select(driver => driver.SimDriverId == "4242").ShouldBe([true, false, false]);
+    }
+
+    /// <summary>The clock went on in the garage, so the new one is only behind that and not behind the last lap that was driven.</summary>
+    [Fact]
+    public async Task A_restart_in_a_pause_shows_by_the_clock_of_the_garage()
+    {
+        var recording = await DriveAsync(laps: 0);
+        Standings(await ShowAsync(OwnCar(8000, 0.2f, laps: 0).InSessionMenu())).ShouldNotBeEmpty();
+        await ShowAsync(OwnCar(8000, 0.2f, laps: 0).InSessionMenu().Paused());
+
+        var events = await ShowAsync(OwnCar(2000, 0.01f, laps: 0));
+
+        events.OfType<SessionEnded>().ShouldHaveSingleItem().RecordingId.ShouldBe(recording);
+        Standings(events).ShouldAllBe(standings => standings.RecordingId != recording);
+        events.OfType<TelemetrySampleReceived<RaceRoomReading>>().ShouldAllBe(one => one.Sample.RecordingId != recording);
     }
 
     [Theory]

@@ -9,6 +9,7 @@ public sealed class R3ESessionProgressTests
 {
     private const int Me = 4242;
     private readonly R3ESessionProgress _progress = new(Me.ToString());
+    private DateTimeOffset _now = new(2026, 12, 30, 12, 0, 0, TimeSpan.Zero);
 
     private static R3EDriverData Car(int slot, int laps, float place = 0.5f, int user = -1) =>
         new R3EDriverDataBuilder().WithSlotId(slot).WithUserId(user).WithLapProgress(laps, place, 1).Build();
@@ -29,10 +30,14 @@ public sealed class R3ESessionProgressTests
 
     private bool Follow(int ticks, float left, int laps, R3EDriverData[]? cars, bool isOwnCar, bool isDriving, int phase = 5)
     {
-        var raw = new R3ESharedRawBuilder().InRaceSession("Track", "Layout").WithTicks(ticks).WithCompletedLaps(laps)
-            .WithSessionPhase((R3ESessionPhase)phase).Configure((ref R3ESharedRaw raw) => raw.SessionTimeRemaining = left).Build();
-        return _progress.Follow(in raw, cars ?? Cars(), isOwnCar, isDriving);
+        var raw = Block(ticks, left, laps, phase);
+        _now += TimeSpan.FromSeconds(1);
+        return _progress.Follow(in raw, cars ?? Cars(), isOwnCar, isDriving, _now);
     }
+
+    private static R3ESharedRaw Block(int ticks, float left, int laps = 3, int phase = 5) =>
+        new R3ESharedRawBuilder().InRaceSession("Track", "Layout").WithTicks(ticks).WithCompletedLaps(laps)
+            .WithSessionPhase((R3ESessionPhase)phase).Configure((ref R3ESharedRaw raw) => raw.SessionTimeRemaining = left).Build();
 
     [Fact]
     public void It_goes_on_when_the_clock_the_time_that_is_left_or_a_car_moves()
@@ -40,13 +45,25 @@ public sealed class R3ESessionProgressTests
         Drive();
         SitInTheGarage().ShouldBeFalse();
         SitInTheGarage(ticks: 1010).ShouldBeTrue();
-        Watch().ShouldBeTrue("the clock went to 0.");
-        Watch().ShouldBeFalse();
+        Watch().ShouldBeFalse("the clock is 0 while another car is watched, and has not moved.");
         Watch(left: 599).ShouldBeTrue();
         Watch(left: 599, Cars(place: 0.51f)).ShouldBeTrue();
         Watch(left: 599, Cars(place: 0.51f)).ShouldBeFalse();
         Watch(left: 599, Cars(second: 5, place: 0.51f)).ShouldBeTrue();
         _progress.HasBegunAgain.ShouldBeFalse();
+    }
+
+    /// <summary>The game can say it after everybody has stopped.</summary>
+    [Fact]
+    public void The_result_is_new_also_when_no_car_moves()
+    {
+        Drive();
+        Watch();
+        var finished = Cars();
+        finished[1].FinishStatus = 1;
+
+        Watch(cars: finished).ShouldBeTrue();
+        Watch(cars: finished).ShouldBeFalse();
     }
 
     /// <summary>A race by laps has no time that is left, and one by time can stay at 0 after the clock has run out.</summary>
@@ -114,8 +131,11 @@ public sealed class R3ESessionProgressTests
     [InlineData("the laps of the others are gone")]
     public void A_restart_shows_while_another_car_is_watched(string by)
     {
-        Drive(laps: 0, cars: Cars(mine: by == "the player's laps are gone" ? 3 : 0));
-        Watch();
+        // Only one sign at a time: the player has laps in the case that is about them alone.
+        var mine = by == "the player's laps are gone" ? 3 : 0;
+        Drive(laps: mine, cars: Cars(mine));
+        Watch(cars: Cars(mine));
+        _progress.HasBegunAgain.ShouldBeFalse();
 
         _ = by switch
         {
@@ -135,6 +155,65 @@ public sealed class R3ESessionProgressTests
         Watch(cars: [Car(0, 3, user: Me), Car(1, 0, user: 77), Car(2, 2)]);
 
         _progress.HasBegunAgain.ShouldBeFalse();
+    }
+
+    /// <summary>Two who join again some time apart are no restart, although neither has as many laps as before.</summary>
+    [Fact]
+    public void Others_who_join_again_one_after_the_other_are_no_restart()
+    {
+        Drive(laps: 0, cars: Cars(mine: 0, second: 5, third: 5));
+        for (var second = 0; second < 15; second++)
+        {
+            Watch(cars: Cars(mine: 0, second: 0, third: 5));
+        }
+
+        Watch(cars: Cars(mine: 0, second: 1, third: 5));
+        Watch(cars: Cars(mine: 0, second: 1, third: 0));
+
+        _progress.HasBegunAgain.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void A_race_that_was_on_and_waits_for_its_start_has_begun_again(int phase)
+    {
+        Drive(laps: 0, cars: Cars(0, 0, 0));
+        Watch(left: 500, Cars(0, 0, 0));
+
+        Watch(left: 600, Cars(0, 0, 0), phase);
+
+        _progress.HasBegunAgain.ShouldBeTrue();
+    }
+
+    /// <summary>The garage is about the player. Before the first start there is nothing to begin again.</summary>
+    [Fact]
+    public void The_garage_and_the_first_start_are_no_restart()
+    {
+        SitInTheGarage(phase: 2);
+        SitInTheGarage(ticks: 1100, phase: 4);
+        SitInTheGarage(ticks: 1200);
+        SitInTheGarage(ticks: 1300, phase: 1);
+        SitInTheGarage(ticks: 1400);
+
+        _progress.HasBegunAgain.ShouldBeFalse();
+    }
+
+    /// <summary>It can come after the last look, such as in a pause.</summary>
+    [Theory]
+    [InlineData(7000, 590, true)]
+    [InlineData(8100, 900, true)]
+    [InlineData(8100, 590, false)]
+    public void A_restart_shows_in_the_first_block_in_which_the_player_drives_again(int ticks, float left, bool isRestart)
+    {
+        Drive(ticks: 1000);
+        SitInTheGarage(ticks: 8000, left: 595);
+
+        var raw = Block(ticks, left);
+        _progress.Return(in raw);
+
+        _progress.HasBegunAgain.ShouldBe(isRestart);
     }
 
     /// <summary>The cars go back one after the other, and not between two looks.</summary>
