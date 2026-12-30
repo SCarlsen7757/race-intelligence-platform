@@ -251,9 +251,8 @@ public enum PitWindowUnitView
 /// <summary>The merged timing tower for one room.</summary>
 /// <remarks>
 /// A whole snapshot rather than a delta. Positions and gaps are only internally consistent as a
-/// set, and at the tower's rate a full field is a few kilobytes — small enough that the bug surface
-/// of a delta protocol is not worth buying. If bandwidth ever forces the issue, a delta message can
-/// be added alongside this without changing it.
+/// set, and the compression of the socket already leaves out what was in the snapshot before it, as long as
+/// that is less than 32 KB back. That is why <see cref="TowerRowsConverter"/> writes the names of the fields only once.
 /// </remarks>
 /// <param name="RoomId">The room this describes.</param>
 /// <param name="CapturedAtUtc">When the hub assembled it.</param>
@@ -270,7 +269,7 @@ public sealed record TowerSnapshotMessage(
     string RoomId,
     DateTimeOffset CapturedAtUtc,
     double SessionSeconds,
-    IReadOnlyList<TowerRow> Drivers,
+    [property: JsonConverter(typeof(TowerRowsConverter))] IReadOnlyList<TowerRow> Drivers,
     IReadOnlyList<TrackSectorState>? Sectors = null) : LiveViewMessage;
 
 /// <summary>One sector of the track.</summary>

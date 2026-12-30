@@ -20,7 +20,8 @@ namespace RaceIntelligence.Live.Contracts.View;
 /// a timing tower row are absent most of the time — a car that has not set a lap has null times,
 /// null gaps and null sectors — and dropping them is a large saving on a message sent several times
 /// a second. JavaScript reads a missing property and an explicit <c>null</c> identically as
-/// <c>undefined</c>-ish, so nothing downstream can tell the difference.
+/// <c>undefined</c>-ish, so nothing downstream can tell the difference. The rows of the timing are the exception:
+/// they are arrays, where null keeps the place, and <c>readMessage.ts</c> leaves it out.
 /// </para>
 /// <para>
 /// <b><see cref="JsonSerializerDefaults.Web"/></b> also makes reads case-insensitive and rejects

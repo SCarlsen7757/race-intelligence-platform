@@ -129,8 +129,8 @@ outage must never look like a wrong key.
 
 ### Unknown is null, never zero
 What the game didn't report is null in C#, in the database and in JSON, `NaN` in arrays of numbers in the
-browser, and a dash on a page. JSON leaves it out. Zero is a real value, and a zero that means "unknown" makes averages and
-charts wrong.
+browser, and a dash on a page. JSON leaves it out, except in the rows of the live timing, where null keeps the place.
+Zero is a real value, and a zero that means "unknown" makes averages and charts wrong.
 - **Example:** `src/RaceIntelligence.Core/Sessions/DriverStanding.cs`
 - **Not for:** an enum with a member `Unavailable` of its own, such as the finish status
 - **Checked by:** nullable types and TypeScript's `strict`, and review for the meaning
