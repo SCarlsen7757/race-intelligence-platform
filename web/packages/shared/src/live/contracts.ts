@@ -209,6 +209,11 @@ export interface CarFrameMessage {
   roomId: string;
   driverKey: string;
   capturedAtUtc: string;
+  /**
+   * When it came, on the clock of the timing. The last slow frame is sent again to whoever starts to follow the driver,
+   * and can be from long before they went to the garage.
+   */
+  sessionSeconds: number;
   rate: LiveRate;
   payload: unknown;
 }

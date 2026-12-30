@@ -189,6 +189,22 @@ describe('LapRecorder', () => {
     expect(read.of('nothing')).toBeUndefined();
   });
 
+  /** The session can start again while the driver is in the garage. */
+  it('begins another lap when the clock is back after an interruption', () => {
+    const recorder = new LapRecorder();
+    const [frame] = frames([{ seconds: 1 }]);
+    recorder.push({ ...frame!, simulationTime: 100 });
+    recorder.push({ ...frame!, simulationTime: 101 });
+
+    recorder.interrupt();
+    recorder.push({ ...frame!, simulationTime: 102 });
+    expect(recorder.running!.lap.sampleCount).toBe(3);
+
+    recorder.interrupt();
+    recorder.push({ ...frame!, simulationTime: 5 });
+    expect(recorder.running!.lap.sampleCount).toBe(1);
+  });
+
   it('stops growing when a car is parked', () => {
     const recorder = new LapRecorder();
     const [frame] = frames([{ seconds: 1 }]);

@@ -69,6 +69,50 @@ public sealed class SeveralHubsTests
         page.Slow["anna"].Payload.ToArray().ShouldBe("""{"n":1}"""u8.ToArray());
     }
 
+    /// <summary>
+    /// The driver sits in the garage and sends only timing. Whoever follows them then gets the last telemetry, also from a
+    /// keeper that has taken over since, and has to see how old it is.
+    /// </summary>
+    [Fact]
+    public void Telemetry_that_is_sent_again_says_when_it_came()
+    {
+        var anna = new Collector(_a, _time, "anna", "bo");
+        anna.Announce().See();
+        Wait(10);
+        anna.See().SendCar(LiveRate.Slow);
+        for (var i = 0; i < 60; i++)
+        {
+            Wait(1);
+            anna.See();
+        }
+
+        _bus.Deliver();
+        Follow().ShouldBe((10, 70));
+
+        // The keeper does this every second.
+        _rooms.Save();
+        ReplaceKeeper();
+        // That one goes before the hubs have said who is connected.
+        ReplaceKeeper();
+        Report();
+        var known = _rooms.BuildRooms(_time.GetUtcNow()).All.ShouldHaveSingleItem().RoomId;
+        _rooms.FindByRoomId(known)!.LatestSlowFrameFor("anna")!.SessionSeconds.ShouldBe(10, 0.001);
+        Follow().ShouldBe((10, 70));
+
+        void Wait(double seconds) => _time.Advance(TimeSpan.FromSeconds(seconds));
+
+        (double Telemetry, double Timing) Follow()
+        {
+            var page = new Page(_b);
+            _bus.Deliver();
+            page.OpenOnlyRoom();
+            page.Follow("anna");
+            _bus.Deliver();
+            page.Read();
+            return (Math.Round(page.Slow["anna"].SessionSeconds, 3), Math.Round(page.Tower!.SessionSeconds, 3));
+        }
+    }
+
     [Fact]
     public void Two_collectors_of_one_race_come_together_through_two_hubs()
     {

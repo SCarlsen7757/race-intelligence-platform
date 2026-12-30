@@ -45,6 +45,7 @@ public sealed record SavedRaces(
 /// <param name="SessionState">What viewers were last told of the session.</param>
 /// <param name="Clock">How long the session has been going on.</param>
 /// <param name="Laps">The laps by driver.</param>
+/// <param name="Cars">When each car sent its last slow frame. The hubs send that again, and don't know how old it is.</param>
 public sealed record SavedRoom(
     string RoomId,
     RoomKey Key,
@@ -57,10 +58,15 @@ public sealed record SavedRoom(
     IReadOnlyList<SavedSession> Sessions,
     SessionStateMessage? SessionState,
     SavedClock Clock,
-    IReadOnlyDictionary<string, SavedLaps> Laps);
+    IReadOnlyDictionary<string, SavedLaps> Laps,
+    IReadOnlyList<SavedCar> Cars);
 
 /// <summary>A collector and a session that it was in.</summary>
 public sealed record SavedSession(Guid ClientId, Guid RecordingId);
+
+/// <summary>When a slow frame came, on the clock of the room.</summary>
+/// <param name="CapturedAtUtc">On the clock of the collector's computer. Only says which frame it is.</param>
+public sealed record SavedCar(Guid ClientId, Guid RecordingId, DateTimeOffset CapturedAtUtc, double SessionSeconds);
 
 /// <inheritdoc cref="SessionClock"/>
 public sealed record SavedClock(double Seconds, ClockReading? Last, DateTimeOffset LastAtUtc, bool Stopped, double FilledIn);

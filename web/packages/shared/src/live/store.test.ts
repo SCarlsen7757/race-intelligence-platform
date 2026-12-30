@@ -33,6 +33,7 @@ describe('LiveStore', () => {
       roomId: 'room',
       driverKey,
       capturedAtUtc: '2026-08-16T12:00:00Z',
+      sessionSeconds: 0,
       rate: 'Fast',
       payload: {},
     });

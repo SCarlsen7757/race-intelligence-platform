@@ -231,11 +231,11 @@ public sealed class LiveViewContractShapeTests
     public void A_car_frame_wraps_the_payload_without_changing_it()
     {
         var json = Serialize(new CarFrameMessage(
-            "room-1", "1", DateTimeOffset.UnixEpoch, LiveRate.Slow, """{"heel":null,"sails":[1,2]}"""u8.ToArray()));
+            "room-1", "1", DateTimeOffset.UnixEpoch, 90.5, LiveRate.Slow, """{"heel":null,"sails":[1,2]}"""u8.ToArray()));
 
         json.GetProperty("type").GetString().ShouldBe("carFrame");
         PropertyNames(json).ShouldBe(
-            ["type", "roomId", "driverKey", "capturedAtUtc", "rate", "payload"], ignoreOrder: true);
+            ["type", "roomId", "driverKey", "capturedAtUtc", "sessionSeconds", "rate", "payload"], ignoreOrder: true);
         json.GetProperty("rate").GetString().ShouldBe("Slow");
         json.GetProperty("payload").GetRawText().ShouldBe("""{"heel":null,"sails":[1,2]}""");
     }

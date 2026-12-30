@@ -36,6 +36,9 @@ internal sealed class SessionClock(bool sharedTime = false)
 
     public double Seconds { get; private set; }
 
+    /// <summary>When it was that many, on the hub's clock.</summary>
+    public DateTimeOffset LastAtUtc => _lastAtUtc;
+
     public SavedClock ToSaved() => new(Seconds, _last, _lastAtUtc, _stopped, _filledIn);
 
     /// <param name="standings">The view of the field that viewers are about to get.</param>

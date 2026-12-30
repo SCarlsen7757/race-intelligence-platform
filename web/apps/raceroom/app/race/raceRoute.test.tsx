@@ -55,10 +55,17 @@ const CARS = [
   car('Cleo Cole', 12, { classId: 'slow', pace: 75 }),
 ];
 
-/** Every timing update until then. The screen is only drawn at the end, which is all a test looks at. */
+/** The time of the newest timing. */
+let now = 0;
+
+/** Every timing update from the newest one until then. The screen is only drawn at the end, which is all a test looks at. */
 async function race(until: number, change: (row: TowerRow) => TowerRow = (row) => row) {
   await act(async () => {
     for (const { snapshot } of simulateRace({ cars: CARS, until })) {
+      if (snapshot.sessionSeconds < now) {
+        continue;
+      }
+      now = snapshot.sessionSeconds;
       socket().deliver({
         ...snapshot,
         drivers: snapshot.drivers.map((row) =>
@@ -70,7 +77,11 @@ async function race(until: number, change: (row: TowerRow) => TowerRow = (row) =
 }
 
 const deliver = (...messages: LiveViewMessage[]) =>
-  act(async () => messages.forEach((message) => socket().deliver(message)));
+  act(async () =>
+    messages.forEach((message) =>
+      socket().deliver(message.type === 'carFrame' ? { ...message, sessionSeconds: now } : message),
+    ),
+  );
 
 const laps = (driverKey: string, count: number): LiveViewMessage => ({
   type: 'lapHistory',
@@ -122,6 +133,7 @@ describe('the Race screen', () => {
   let reads: FetchStub;
 
   beforeEach(() => {
+    now = 0;
     FakeWebSocket.instances = [];
     vi.stubGlobal('WebSocket', FakeWebSocket);
     vi.stubGlobal('innerWidth', 1920);
@@ -558,7 +570,7 @@ describe('the Race screen', () => {
     expect(screen.getByText('Laps left')).toBeDefined();
 
     await deliver(room(2));
-    await race(0.1);
+    await race(250.1);
     expect(screen.queryByText('No new timing')).toBeNull();
     expect(dimmed()).toBe('false');
   });
@@ -768,14 +780,16 @@ describe('the Race screen', () => {
 
   it('starts afresh in another session', async () => {
     const app = await open();
-    await deliver(
-      slow({ clock: { secondsRemaining: 600, extraLap: false }, sample: { flagYellow: 1 } }),
-      laps('Ada Ash', 3),
-    );
+    await deliver(laps('Ada Ash', 3));
     await race(420);
     await select('Ben Blue');
     await deliver(laps('Ben Blue', 6));
     expect(screen.getByText('1 stop measured')).toBeDefined();
+    await select('Ada Ash');
+    await deliver(
+      slow({ clock: { secondsRemaining: 600, extraLap: false }, sample: { flagYellow: 1 } }),
+    );
+    expect(warnings()).not.toEqual([]);
 
     const [first] = (room(2) as LiveViewMessage & { type: 'roomList' }).rooms;
     await deliver({
@@ -795,7 +809,7 @@ describe('the Race screen', () => {
         row.driverKey === 'Ada Ash' ? { ...row, tier: 'Self' } : row,
       ),
     });
-    expect(allSent().filter((command) => command.type === 'focusDriver')).toHaveLength(2);
+    expect(allSent().filter((command) => command.type === 'focusDriver')).toHaveLength(3);
     expect(screen.getByText('no stop measured')).toBeDefined();
     expect(screen.getByText('By distance')).toBeDefined();
     expect(screen.getByText('Race, lap 1')).toBeDefined();

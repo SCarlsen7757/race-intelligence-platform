@@ -97,6 +97,7 @@ export class LapRecorder implements RecordedLaps {
   private finished: readonly RecordedLap[] = [];
   private bestLap: { readonly recorded: RecordedLap; readonly timeMs: number } | null = null;
   private pushed = 0;
+  private lastTime = -Infinity;
 
   get version(): number {
     return this.pushed;
@@ -121,10 +122,12 @@ export class LapRecorder implements RecordedLaps {
   }
 
   push(frame: FocusFrame): void {
-    if (frame.simulationTime < (this.seconds.time.at(-1) ?? -Infinity)) {
+    if (frame.simulationTime < this.lastTime) {
       // The clock went back, so this is another run and not the same lap.
       this.stop();
     }
+
+    this.lastTime = frame.simulationTime;
 
     this.pushed++;
     this.addToSeconds(frame);
@@ -160,6 +163,12 @@ export class LapRecorder implements RecordedLaps {
     this.decide();
   }
 
+  /** Nothing comes for a while, so the last seconds are not the last ones any more. The lap can go on. */
+  interrupt(): void {
+    this.seconds = newSeconds();
+    this.pushed++;
+  }
+
   /** The stream ended, so the lap in progress will not be finished. The best stays. */
   stop(): void {
     this.current = null;
@@ -167,8 +176,8 @@ export class LapRecorder implements RecordedLaps {
     this.before = undefined;
     this.waiting = null;
     this.finished = [];
-    this.seconds = newSeconds();
-    this.pushed++;
+    this.lastTime = -Infinity;
+    this.interrupt();
   }
 
   private addToSeconds(frame: FocusFrame): void {

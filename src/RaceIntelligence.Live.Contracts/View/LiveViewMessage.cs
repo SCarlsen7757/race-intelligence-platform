@@ -352,6 +352,10 @@ public sealed record TowerRow(
 /// <param name="RoomId">The room the driver is in.</param>
 /// <param name="DriverKey">Matches a <see cref="TowerRow.DriverKey"/>.</param>
 /// <param name="CapturedAtUtc">When the simulator was read, on the publishing machine's clock.</param>
+/// <param name="SessionSeconds">
+/// When it came, on the same clock as <see cref="TowerSnapshotMessage.SessionSeconds"/>. The last slow frame is sent again to
+/// whoever starts to follow the driver, and can be from long before they went to the garage.
+/// </param>
 /// <param name="Rate">Which of the car's two streams this is.</param>
 /// <param name="Payload">
 /// The simulator's own JSON object. Written into the message as it stands, so it must have been
@@ -361,6 +365,7 @@ public sealed record CarFrameMessage(
     string RoomId,
     string DriverKey,
     DateTimeOffset CapturedAtUtc,
+    double SessionSeconds,
     LiveRate Rate,
     [property: JsonConverter(typeof(RawJsonConverter))] ReadOnlyMemory<byte> Payload) : LiveViewMessage;
 
