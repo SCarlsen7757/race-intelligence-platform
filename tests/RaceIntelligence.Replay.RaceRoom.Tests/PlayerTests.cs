@@ -117,6 +117,19 @@ public sealed class PlayerTests
         (await RunAsync(player, 5)).ShouldBeFalse();
     }
 
+    /// <summary>The hub takes a sample to be as old as the timing that came before it.</summary>
+    [Fact]
+    public async Task After_a_skip_the_timing_comes_before_the_telemetry()
+    {
+        var player = Play(Recorded.Playing(
+            [Recorded.Sample(0), Recorded.Sample(1), Recorded.Sample(600), Recorded.Sample(601)],
+            [Recorded.Snapshot(0), Recorded.Snapshot(1), Recorded.Snapshot(1200), Recorded.Snapshot(1201)]));
+
+        (await RunAsync(player, 5)).ShouldBeFalse();
+
+        SentByFirst.LongestAhead.ShouldBeLessThan(TimeSpan.FromSeconds(1));
+    }
+
     [Fact]
     public async Task A_session_without_timing_shows_the_drivers_own_car_alone()
     {
@@ -347,6 +360,9 @@ JsonElement.Parse(frame.Payload.Span).GetProperty("trackPositionFraction").GetDo
     {
         public SessionInfo? Session { get; private set; }
         public int SentWithoutSession { get; private set; }
+
+        /// <summary>By how much telemetry was newer than the timing before it.</summary>
+        public TimeSpan LongestAhead { get; private set; }
         public List<SessionStandings> Standings { get; } = [];
         public List<LiveCarFrame> Cars { get; } = [];
         public void PublishSessionStarted(SessionInfo session) => Session = session;
@@ -361,6 +377,10 @@ JsonElement.Parse(frame.Payload.Span).GetProperty("trackPositionFraction").GetDo
         {
             SentWithoutSession += Session?.RecordingId == frame.RecordingId ? 0 : 1;
             Cars.Add(frame);
+            if (Standings is [.., var last] && frame.CapturedAtUtc - last.CapturedAtUtc is var ahead && ahead > LongestAhead)
+            {
+                LongestAhead = ahead;
+            }
         }
 
         public void PublishSessionEnded(Guid recordingId) => Session = null;

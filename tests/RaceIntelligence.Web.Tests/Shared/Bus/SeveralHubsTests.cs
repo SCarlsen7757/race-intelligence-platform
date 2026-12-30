@@ -92,6 +92,8 @@ public sealed class SeveralHubsTests
         // The keeper does this every second.
         _rooms.Save();
         ReplaceKeeper();
+        // That one goes before the hubs have said who is connected.
+        ReplaceKeeper();
         Report();
         var known = _rooms.BuildRooms(_time.GetUtcNow()).All.ShouldHaveSingleItem().RoomId;
         _rooms.FindByRoomId(known)!.LatestSlowFrameFor("anna")!.SessionSeconds.ShouldBe(10, 0.001);

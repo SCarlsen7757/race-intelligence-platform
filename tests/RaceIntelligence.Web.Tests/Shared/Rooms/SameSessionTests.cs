@@ -401,6 +401,30 @@ public sealed class SameSessionTests
         age.ShouldBe(1.5, 0.1);
     }
 
+    /// <summary>Bo is in a menu and has sent nothing for a while, and it is Anna's room that stays.</summary>
+    [Fact]
+    public void Telemetry_from_a_room_that_was_behind_is_as_old_as_the_silence()
+    {
+        var bo = new Driver(_hub, "bo", "anna").Announce().See(clock: 0);
+        _hub.Rooms.ApplyCar(bo.Identity, LiveDtoFactory.CarFrame(LiveRate.Slow) with { RecordingId = bo.Session });
+        Wait(20);
+        var anna = new Driver(_hub, "anna", "cy") { SecondsRemaining = 580 }.Announce().See(clock: 0);
+        for (anna.Laps = 1; anna.Laps < 5; anna.Laps++)
+        {
+            anna.See(clock: 0);
+        }
+
+        bo.Room.ShouldNotBe(anna.Room);
+        var stays = anna.Room;
+        anna.Others = ["bo"];
+        Wait(1.5);
+        anna.See(clock: 1.5);
+
+        bo.Room.ShouldBe(stays);
+        var age = stays.Snapshot(_hub.Time.GetUtcNow())!.SessionSeconds - stays.LatestSlowFrameFor("bo")!.SessionSeconds;
+        age.ShouldBe(21.5, 0.1);
+    }
+
     /// <summary>Anna was away for the third lap, and Bo came in the second.</summary>
     [Fact]
     public void Laps_that_only_one_of_two_rooms_has_are_kept_when_they_become_one()

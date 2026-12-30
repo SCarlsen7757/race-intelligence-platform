@@ -145,10 +145,16 @@ export class LiveStore {
 
       case 'towerSnapshot':
         this.tower = message;
+        if (this.race !== null && this.race.at - message.sessionSeconds > CAR_SILENT_AFTER) {
+          // The hub was started again and counts the same session from the beginning.
+          this.clock = null;
+          this.carHeardAt = null;
+        }
+
         this.race = this.raceTracker.push(message);
         if (this.carHeard) {
           this.carHeard = false;
-          this.carHeardAt = this.race.at - this.carAge;
+          this.carHeardAt = Math.max(this.carHeardAt ?? -Infinity, this.race.at - this.carAge);
         } else if (this.carHeardAt !== null && this.race.at - this.carHeardAt > CAR_SILENT_AFTER) {
           this.carHeardAt = null;
           this.interruptFocus();
@@ -166,8 +172,9 @@ export class LiveStore {
         if (age > CAR_SILENT_AFTER) {
           this.applyOldCar(message);
         } else {
+          // The last slow frame can come after a fast one that is newer.
+          this.carAge = this.carHeard ? Math.min(this.carAge, age) : age;
           this.carHeard = true;
-          this.carAge = age;
           this.applyCar(message);
           if (this.lastError?.driverKey === message.driverKey) {
             this.clearError();

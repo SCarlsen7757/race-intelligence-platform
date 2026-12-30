@@ -198,6 +198,40 @@ describe('the telemetry of the followed cars', () => {
     expect(store.getSlowFrames()).toEqual({});
   });
 
+  /** The hub sends the last slow frame to somebody who begins to follow, and the fast ones don't wait for it. */
+  it.each([false, true])('is as new as the newest frame (timing in between: %s)', (between) => {
+    const store = following(ME);
+    timing(store, 100);
+    store.apply(at(100, fast()));
+    if (between) {
+      timing(store, 100.1);
+    }
+    store.apply(timed(96, 300));
+
+    timing(store, 100.2);
+    timing(store, 104);
+    expect(store.frameFor(ME)).not.toBeNull();
+    timing(store, 105.5);
+    expect(store.frameFor(ME)).toBeNull();
+  });
+
+  /** A replay is in the same room when the hub was started again. */
+  it('is taken again when the hub counts the session from the beginning', () => {
+    const store = following(ME);
+    timing(store, 600);
+    store.apply(timed(600, 180));
+    timing(store, 600.1);
+
+    timing(store, 1);
+    expect(store.raceClock()).toBeNull();
+    store.apply(timed(1, 169));
+
+    expect(store.raceClock()?.secondsRemaining).toBe(169);
+    timing(store, 1.1);
+    timing(store, 7);
+    expect(store.getSlowFrames()).toEqual({});
+  });
+
   /** The time that is left can have been put right by the game since. */
   it.each([100, 148])(
     'does not take the clock of %s when another car has said it later',

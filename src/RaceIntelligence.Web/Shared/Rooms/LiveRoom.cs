@@ -121,6 +121,8 @@ public sealed class LiveRoom
         [
             .. _publishers.Values.Where(state => state.LatestSlow is not null).Select(state => new SavedCar(
                 state.Identity.ClientId, state.LatestSlow!.RecordingId, state.LatestSlow.CapturedAtUtc, state.LatestSlowAt)),
+            // Their hub hasn't said yet that they are connected, and this keeper can go before that.
+            .. _savedCars.Where(car => _publishers.GetValueOrDefault(car.ClientId)?.LatestSlow is null),
         ]);
 
     /// <summary>
@@ -299,14 +301,17 @@ public sealed class LiveRoom
     {
         LivePublisherState[] all = [.. _publishers.Values];
         _publishers.Clear();
-        return new LiveRoomContents(all, _lapHistory, [.. _recordingIds], _clock.Seconds);
+        return new LiveRoomContents(all, _lapHistory, [.. _recordingIds], _clock.Seconds, _clock.LastAtUtc);
     }
 
     /// <summary>Lets in everybody from another room that turned out to be the same session.</summary>
     internal LiveRoomUpdate Join(LiveRoomContents other, DateTimeOffset nowUtc)
     {
+        // Each room counts from when it first saw the session, and one of them can have heard nothing for a while.
+        var ahead = _clock.Seconds - other.SessionSeconds - (_clock.LastAtUtc - other.LastAtUtc).TotalSeconds;
         foreach (var state in other.Publishers)
         {
+            state.LatestSlowAt += ahead;
             _publishers[state.Identity.ClientId] = state;
             _layoutLengthMeters ??= state.Session is { } session ? LengthOf(session) : null;
             _newestStandingsAtUtc = Later(state.StandingsReceivedAtUtc, _newestStandingsAtUtc);
@@ -314,15 +319,7 @@ public sealed class LiveRoom
 
         _lastUpdatedAtUtc = nowUtc;
         AddRecordings(other.RecordingIds);
-        var update = ObserveAndProject(nowUtc, _lapHistory.Add(other.Laps));
-
-        // Each room counts from when it first saw the session, and this one can have been behind until now.
-        foreach (var state in other.Publishers)
-        {
-            state.LatestSlowAt += _clock.Seconds - other.SessionSeconds;
-        }
-
-        return update;
+        return ObserveAndProject(nowUtc, _lapHistory.Add(other.Laps));
     }
 
     /// <summary>What each publisher sees, for those that have sent timing.</summary>
@@ -701,7 +698,8 @@ internal sealed record LiveRoomContents(
     IReadOnlyList<LivePublisherState> Publishers,
     LapHistoryAccumulator Laps,
     IReadOnlyList<Guid> RecordingIds,
-    double SessionSeconds);
+    double SessionSeconds,
+    DateTimeOffset LastAtUtc);
 
 /// <summary>What a room holds for one publisher.</summary>
 internal sealed class LivePublisherState(LivePublisherIdentity identity)

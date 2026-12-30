@@ -88,14 +88,22 @@ internal sealed class Player
     {
         _playhead.Advance();
         await _session.MoveToAsync(_playhead.Position, ct).ConfigureAwait(false);
+        var skipped = false;
         if (_session.NextTime is { } next && next - _playhead.Position > LongestSilence)
         {
+            skipped = true;
             _playhead.SkipTo(next);
             await _session.MoveToAsync(_playhead.Position, ct).ConfigureAwait(false);
         }
 
         var position = _playhead.Position;
         var joined = Join(position);
+        if (skipped)
+        {
+            // The hub takes a sample to be from the time of the last timing, which was before the silence.
+            SendStandings(position);
+        }
+
         var sessionClock = _session.ClockAt(position);
         foreach (var sender in _senders.Where(sender => sender.Present))
         {
