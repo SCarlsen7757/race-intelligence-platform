@@ -38,8 +38,9 @@ public sealed class R3EGameClockTests
         After(0, gameTime: 700);
         After(1, gameTime: null, isGoingOn: false).ShouldBe(700);
         After(60, gameTime: 20, isGoingOn: false).ShouldBe(700);
-        After(0.25, gameTime: null).ShouldBe(700.25, "the cars have moved, so the time has too.");
-        After(1, gameTime: null).ShouldBe(701.25);
+        // The collector was held up for these two seconds, and most of them were still the pause.
+        After(2, gameTime: null)!.Value.ShouldBeInRange(700.01, 700.05, "the cars have moved, so the time has too.");
+        After(1, gameTime: null)!.Value.ShouldBeInRange(701.01, 701.05);
     }
 
     [Fact]

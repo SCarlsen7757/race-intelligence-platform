@@ -12,7 +12,14 @@ namespace RaceIntelligence.Connectors.RaceRoom;
 /// </remarks>
 internal sealed class R3EGameClock
 {
+    /// <summary>
+    /// Seconds, about one reading. Nobody knows when a pause ended, but the time can't stand still for the first cars that
+    /// move again.
+    /// </summary>
+    private const double AfterPause = 0.02;
+
     private DateTimeOffset _at;
+    private bool _wentOn;
 
     /// <summary>Seconds that have passed since the last time, and how many of them nothing moved in.</summary>
     private double _passed;
@@ -33,11 +40,11 @@ internal sealed class R3EGameClock
         }
         else if (isGoingOn)
         {
-            // Also from the last look at a pause, as the time would otherwise stand still for the first cars that move again.
-            _passed += (now - _at).TotalSeconds;
+            var passed = (now - _at).TotalSeconds;
+            _passed += _wentOn ? passed : Math.Min(passed, AfterPause);
         }
 
-        _at = now;
+        (_at, _wentOn) = (now, isGoingOn);
     }
 
     /// <summary>For each time that the cars are read. They are read less often than the block.</summary>
