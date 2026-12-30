@@ -276,15 +276,21 @@ public class RaceRoomTelemetrySourceStateMachineTests
         suspended.Reason.ShouldNotBeNull();
 
         // Back to driving, with the game having credited a lap while the replay was open.
-        view.SetFrame(new R3ESharedRawBuilder()
+        byte[] Driving(int ticks) => new R3ESharedRawBuilder()
             .InRaceSession("Track", "Layout")
-            .WithTicks(160)
+            .WithTicks(ticks)
             .WithCompletedLaps(3)
             .WithPreviousLap(91.5f, prevLapValid: 1)
             .Build()
-            .ToBytes());
+            .ToBytes();
+        view.SetFrame(Driving(160));
+        var next = enumerator.MoveNextAsync().AsTask();
+        await view.WaitForPollsAsync(2, cts.Token);
+        next.IsCompleted.ShouldBeFalse("the first frame can still be half of the replay, and says nothing new to the log.");
+        view.SetFrame(Driving(170));
 
-        var resumed = await NextAsync<ConnectionStateChanged>(enumerator);
+        (await next).ShouldBeTrue();
+        var resumed = enumerator.Current.Value.ShouldBeOfType<ConnectionStateChanged>();
         resumed.State.ShouldBe(
             ConnectionState.InSession,
             "leaving a replay must resume the suspended session, not start a new one.");
@@ -343,6 +349,8 @@ public class RaceRoomTelemetrySourceStateMachineTests
         next.IsCompleted.ShouldBeFalse("nothing of another car may be published.");
 
         view.SetFrame(OwnCar(500, 2).Build().ToBytes());
+        await view.WaitForPollsAsync(2, cts.Token);
+        view.SetFrame(OwnCar(510, 2).Build().ToBytes());
         (await next).ShouldBeTrue();
         enumerator.Current.Value.ShouldBeOfType<ConnectionStateChanged>().State.ShouldBe(ConnectionState.InSession);
         (await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator)).Sample.RecordingId.ShouldBe(recordingId);
@@ -369,10 +377,14 @@ public class RaceRoomTelemetrySourceStateMachineTests
         (await NextSkippingSamplesAsync<ConnectionStateChanged>(enumerator)).State.ShouldBe(ConnectionState.SessionSuspended);
 
         view.SetFrame(OwnCar(50).Build().ToBytes());
+        var next = enumerator.MoveNextAsync().AsTask();
+        await view.WaitForPollsAsync(2, cts.Token);
+        view.SetFrame(OwnCar(60).Build().ToBytes());
 
-        (await NextAsync<SessionEnded>(enumerator)).RecordingId.ShouldBe(recordingId);
+        (await next).ShouldBeTrue();
+        enumerator.Current.Value.ShouldBeOfType<SessionEnded>().RecordingId.ShouldBe(recordingId);
         await NextAsync<ConnectionStateChanged>(enumerator); // -> Connected
-        view.SetFrame(OwnCar(60).Build().ToBytes()); // A session only starts while the clock runs.
+        view.SetFrame(OwnCar(70).Build().ToBytes()); // A session only starts while the clock runs.
         await NextAsync<ConnectionStateChanged>(enumerator); // -> InSession
         (await NextAsync<SessionStarted>(enumerator)).Session.RecordingId.ShouldNotBe(recordingId);
     }
@@ -396,15 +408,47 @@ public class RaceRoomTelemetrySourceStateMachineTests
         view.SetFrame(OwnCar(110, 2).Watching(slot: 3, "Somebody", userId: null, completedLaps: 7).Build().ToBytes());
         (await NextSkippingSamplesAsync<ConnectionStateChanged>(enumerator)).State.ShouldBe(ConnectionState.SessionSuspended);
 
-        var own = OwnCar(500, 2).WithSpeed(10f).Build();
-        view.SetFrame(OwnCar(500, 2).Watching(slot: 3, "Somebody", userId: null, completedLaps: 7)
-            .Configure((ref R3ESharedRaw raw) => raw.Player = own.Player).Build().ToBytes());
-        view.RewriteAfterNextRead(own.ToBytes());
+        // Read more than once, as the game can be held up in the middle of writing.
+        var player = OwnCar(500).Build().Player;
+        view.SetFrame(OwnCar(500).Watching(slot: 3, "Somebody", userId: null, completedLaps: 7)
+            .Configure((ref R3ESharedRaw raw) => raw.Player = player).Build().ToBytes());
+        var next = enumerator.MoveNextAsync().AsTask();
+        await view.WaitForPollsAsync(10, cts.Token);
+        next.IsCompleted.ShouldBeFalse("half of another car may not be published.");
+        view.SetFrame(OwnCar(510, 2).WithSpeed(10f).Build().ToBytes());
 
-        (await NextAsync<ConnectionStateChanged>(enumerator)).State.ShouldBe(ConnectionState.InSession);
+        (await next).ShouldBeTrue();
+        enumerator.Current.Value.ShouldBeOfType<ConnectionStateChanged>().State.ShouldBe(ConnectionState.InSession);
+
+        // Two samples without a lap between them, as the laps of a frame come right after its sample.
         (await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator)).Sample.Sample.Speed.ShouldBe(10f);
+        await NextAsync<TelemetrySampleReceived<RaceRoomReading>>(enumerator);
         view.SetFrame(OwnCar(600, 3).Build().ToBytes());
         (await NextSkippingSamplesAsync<LapCompleted>(enumerator)).Lap.LapNumber.ShouldBe(3);
+    }
+
+    /// <summary>Only a car that was watched makes the source wait. After a pause, the first frame counts.</summary>
+    [Fact]
+    public async Task A_lap_that_only_one_frame_after_a_pause_shows_is_kept()
+    {
+        var view = new FakeSharedMemoryView(OwnCar(100, 2).Build().ToBytes());
+        await using var source = new RaceRoomTelemetrySource(FastOptions, () => view);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cts.CancelAfter(TimeSpan.FromSeconds(15));
+        await using var enumerator = source.ReadAllAsync(cts.Token).GetAsyncEnumerator();
+        await NextAsync<ConnectionStateChanged>(enumerator); // -> Connected
+        view.SetFrame(OwnCar(110, 2).Build().ToBytes());
+        await NextAsync<ConnectionStateChanged>(enumerator); // -> InSession
+        await NextAsync<SessionStarted>(enumerator);
+        view.SetFrame(OwnCar(110, 2).InSessionMenu().Build().ToBytes());
+        (await NextSkippingSamplesAsync<ConnectionStateChanged>(enumerator)).State.ShouldBe(ConnectionState.SessionSuspended);
+
+        view.SetFrame(OwnCar(500, 3).Build().ToBytes());
+        view.RewriteAfterNextRead(OwnCar(500).InRaceSession("Another track", "Layout").Build().ToBytes());
+
+        (await NextAsync<ConnectionStateChanged>(enumerator)).State.ShouldBe(ConnectionState.InSession);
+        (await NextSkippingSamplesAsync<LapCompleted>(enumerator)).Lap.LapNumber.ShouldBe(3);
+        await NextAsync<SessionEnded>(enumerator);
     }
 
     /// <summary>

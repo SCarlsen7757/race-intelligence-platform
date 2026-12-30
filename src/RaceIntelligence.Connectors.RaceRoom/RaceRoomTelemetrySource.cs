@@ -273,6 +273,11 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         {
             ProcessFrameWithoutSession(events, now, in raw, frame);
         }
+        else if (MayBeHalfSomebodyElses(in raw, frame) && !frame.IsSuspended)
+        {
+            // Suspended already, so what the log said last still holds.
+            ProcessSuspendedFrame(events, now, frame with { SuspendedBecause = _reason });
+        }
         else if (frame.IsSuspended)
         {
             ProcessSuspendedFrame(events, now, frame);
@@ -281,6 +286,30 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         {
             ProcessSessionFrame(events, now, in raw, frame);
         }
+    }
+
+    /// <summary>
+    /// Whether the frame can be half of a car that was watched until now: the player's id and clock, with the laps and the
+    /// speed of the other. The clock that is read again can't show that, as it was written already. It is over when
+    /// the clock has moved, as the game then has written a frame to the end.
+    /// </summary>
+    private bool MayBeHalfSomebodyElses(in R3ESharedRaw raw, FrameStatus frame)
+    {
+        if (frame.IsSomebodyElses)
+        {
+            _run.ShowedSomebodyElse = true;
+            _run.TicksAfterSomebodyElse = null;
+            return false;
+        }
+
+        if (!_run.ShowedSomebodyElse || !frame.HasSession)
+        {
+            return false;
+        }
+
+        _run.TicksAfterSomebodyElse ??= raw.Player.GameSimulationTicks;
+        _run.ShowedSomebodyElse = raw.Player.GameSimulationTicks == _run.TicksAfterSomebodyElse;
+        return _run.ShowedSomebodyElse;
     }
 
     /// <summary>Ends any session and lets go of the shared memory block, so that the next tick reconnects.</summary>
@@ -321,8 +350,6 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     /// </remarks>
     private void ProcessSuspendedFrame(List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now, FrameStatus frame)
     {
-        _run.MayResume = false;
-
         // The one boundary worth trusting from a menu frame: it names a different session that
         // is unambiguously real. That is the game loading the next session while the loading
         // screen still counts as "in menus", and it ends the previous session promptly instead
@@ -365,15 +392,6 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     private void ProcessSessionFrame(
         List<TelemetryEvent<RaceRoomReading>> events, DateTimeOffset now, in R3ESharedRaw raw, FrameStatus frame)
     {
-        if (_state == ConnectionState.SessionSuspended && !_run.MayResume)
-        {
-            // The first frame after a watched car can be half of each: the player's id and clock with the laps and the
-            // speed of the other. The clock that is read again can't show that, as it was written already. The next
-            // read is a new one.
-            _run.MayResume = true;
-            return;
-        }
-
         if (IsSessionOver(in raw, frame))
         {
             EndCurrentSessionIfAny(events, now);
@@ -820,8 +838,11 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
         /// <summary>When the session was suspended — the clock behind the max-suspend check.</summary>
         public DateTimeOffset SuspendedAtUtc;
 
-        /// <summary>Whether the last frame of a suspended session already showed the player driving.</summary>
-        public bool MayResume;
+        /// <summary>
+        /// Whether somebody else's car was the last that was shown for certain, and the clock of the first frame after it.
+        /// </summary>
+        public bool ShowedSomebodyElse;
+        public int? TicksAfterSomebodyElse;
 
         /// <summary>
         /// The key of a session that has been observed but not yet started, and when it was first
@@ -874,6 +895,8 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
             LoggedLatePlayers = 0;
             RecordingId = default;
             CurrentKey = null;
+            ShowedSomebodyElse = false;
+            TicksAfterSomebodyElse = null;
             LastCompletedLaps = 0;
             LastTicks = 0;
             LastTicksChangedAtUtc = default;
@@ -902,7 +925,13 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
     /// <param name="Key">Which session the frame names.</param>
     private readonly record struct FrameStatus(string? SuspendedBecause, bool HasSession, SessionKey Key)
     {
+        private const string AnotherCar = "another car is being watched; the session is suspended, not ended.";
+        private const string Replay = "a replay is being watched; the session is suspended, not ended.";
+
         public bool IsSuspended => SuspendedBecause is not null;
+
+        /// <summary>The frame is about a car that the player doesn't drive now.</summary>
+        public bool IsSomebodyElses => SuspendedBecause is AnotherCar or Replay;
 
         /// <summary>The frame describes somebody driving in a session.</summary>
         public bool IsOnTrack => !IsSuspended && HasSession;
@@ -919,12 +948,12 @@ public sealed class RaceRoomTelemetrySource : ITelemetrySource<RaceRoomReading>
             {
                 if (raw.GameInReplay != 0 || raw.ControlType == (int)R3EControlType.Replay)
                 {
-                    return "a replay is being watched; the session is suspended, not ended.";
+                    return Replay;
                 }
 
                 if (ShowsAnotherCar(in raw))
                 {
-                    return "another car is being watched; the session is suspended, not ended.";
+                    return AnotherCar;
                 }
             }
 
