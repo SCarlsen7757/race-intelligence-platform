@@ -139,6 +139,9 @@ Disconnected  →  WaitingForSimulator  →  Connected  →  InSession
 A session ends when you change track, layout or session type, restart it in the game, quit the game, or stop the
 collector. A menu or a pause only suspends it, for up to 10 minutes. The laps after the chequered flag still belong to it.
 
+Only your own driving is recorded. Watching a replay, or somebody else from the race monitor, also suspends the session, and
+the log says which it is. If you start by watching, the session begins when you drive.
+
 ## A race without RaceRoom
 
 `tools/RaceIntelligence.Simulator.RaceRoom` stands in for the game. It drives a race of three of

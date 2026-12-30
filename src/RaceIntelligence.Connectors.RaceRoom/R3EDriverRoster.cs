@@ -41,10 +41,10 @@ internal sealed class R3EDriverRoster(string ownId, TimeSpan idWait)
     public int LatePlayers { get; private set; }
 
     /// <summary>
-    /// The id of the player at this computer, or null while the game doesn't give one. The driver entry of the own car
-    /// comes first, as some snapshots only have it there and others only in the player block.
+    /// The id of the player at this computer, or null while the game doesn't give one. Some snapshots only have it in the
+    /// player block and others only on the car. The player block comes first, as the car can be one that is only watched.
     /// </summary>
-    public static string? OwnIdOf(in R3ESharedRaw raw) => PlayerIdOf(raw.VehicleInfo.UserId) ?? PlayerIdOf(raw.Player.UserId);
+    public static string? OwnIdOf(in R3ESharedRaw raw) => PlayerIdOf(raw.Player.UserId) ?? PlayerIdOf(raw.VehicleInfo.UserId);
 
     /// <returns>Who drives each car, in the same order. Null for a car to leave out.</returns>
     public R3EDriverIdentity?[] Decide(ReadOnlySpan<R3EDriverData> cars, in R3ESharedRaw raw, DateTimeOffset now)

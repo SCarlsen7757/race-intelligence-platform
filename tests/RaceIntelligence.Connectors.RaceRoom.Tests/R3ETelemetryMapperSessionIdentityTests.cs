@@ -47,9 +47,10 @@ public class R3ETelemetryMapperSessionIdentityTests
 
     /// <summary>
     /// 0 is RaceRoom's "no account", and not an account. Taking it for one would make one driver of everybody without one.
+    /// The car can be one that the player only watches, so its id comes last.
     /// </summary>
     [Theory]
-    [InlineData(1234567, 7654321, "1234567")]
+    [InlineData(1234567, 7654321, "7654321")]
     [InlineData(0, 4242, "4242")]
     [InlineData(-1, 4242, "4242")]
     [InlineData(4242, -1, "4242")]
@@ -57,7 +58,7 @@ public class R3ETelemetryMapperSessionIdentityTests
     [InlineData(-1, -1, null)]
     [InlineData(0, -1, null)]
     [InlineData(-1, 0, null)]
-    public void The_players_id_is_that_of_the_car_or_else_of_the_player(int ofTheCar, int ofThePlayer, string? expected)
+    public void The_players_id_is_that_of_the_player_or_else_of_the_car(int ofTheCar, int ofThePlayer, string? expected)
     {
         var raw = new R3ESharedRawBuilder().Configure((ref R3ESharedRaw raw) =>
         {
