@@ -140,7 +140,8 @@ A session ends when you change track, layout or session type, restart it in the 
 collector. A menu or a pause only suspends it, for up to 10 minutes. The laps after the chequered flag still belong to it.
 
 Only your own driving is recorded. Watching a replay, or somebody else from the race monitor, also suspends the session, and
-the log says which it is. If you start by watching, the session begins when you drive.
+the log says which it is. If you start by watching, the session begins when you drive. All the rules are in
+[collector.md](collector.md).
 
 ## A race without RaceRoom
 

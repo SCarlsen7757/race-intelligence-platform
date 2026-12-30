@@ -20,7 +20,7 @@ public enum ConnectionState
 
     /// <summary>
     /// A session is still active but the simulator is not currently producing on-track frames —
-    /// the driver is in an in-session menu, or the game is paused.
+    /// the driver is in an in-session menu, the game is paused, or a replay or another car is being watched.
     /// </summary>
     /// <remarks>
     /// <para>

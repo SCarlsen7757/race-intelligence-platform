@@ -38,6 +38,9 @@ have to keep talking to the hub, and both schema versions start stepping with re
 example of each, and when not to use it. Read the part you are about to change. To do something differently, change
 that page in the same pull request.
 
+Before writing or changing a connector, read `docs/collector.md`: when a collector records and what it sends, for every
+simulator. A replay or a car that is only watched must never be recorded as the player's.
+
 Before changing a page or a stylesheet, read `docs/frontend.md` (space, lines, fills, text, states) and `docs/design.md`
 (what the pages should be like). Every frontend follows them, and `web/look.test.ts` holds them to it.
 
