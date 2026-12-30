@@ -23,15 +23,12 @@ export function readMessage(text: string): LiveViewMessage {
 }
 
 function rowsOf({ columns, rows }: TowerTable): TowerRow[] {
-  return rows.map((values) => {
-    const row: Partial<Record<keyof TowerRow, unknown>> = {};
-    for (let i = 0; i < columns.length; i++) {
-      // Left out, as in every other message.
-      if (values[i] !== null) {
-        row[columns[i]!] = values[i];
-      }
-    }
-
-    return row as unknown as TowerRow;
-  });
+  return rows.map(
+    (values) =>
+      // Not one assignment by name after the other: objects made like that take three times the memory. What is null is
+      // left out, as in every other message.
+      Object.fromEntries(
+        columns.map((name, i) => [name, values[i]]).filter(([, value]) => value !== null),
+      ) as unknown as TowerRow,
+  );
 }
