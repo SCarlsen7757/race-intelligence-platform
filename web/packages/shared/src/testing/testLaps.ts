@@ -11,6 +11,7 @@ const numbers = (values: readonly unknown[] | undefined, count: number) =>
 /** A simulator with one channel, `effort`, which is the share of the lap driven, and one number about it. */
 export const TEST_LAPS: SimLaps = {
   channels: ['clock', 'place', 'effort'],
+  timing: ['clock', 'place'],
   read: (columns, count) => ({
     time: numbers(columns.clock, count),
     fraction: numbers(columns.place, count),

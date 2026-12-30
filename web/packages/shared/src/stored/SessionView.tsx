@@ -9,6 +9,7 @@ import {
   useComparedLaps,
   useOwnLaps,
   type ComparedLaps,
+  type NeededLaps,
   type OwnLaps,
 } from '../compare/useComparedLaps';
 import type { CarTiming } from '../history/contracts';
@@ -73,6 +74,10 @@ const HISTOGRAMS = 'histograms';
 const SCATTER = 'scatter';
 
 const ONLY_IN_A_RACE = [RACE_TAB.id];
+
+const FOR_LAPS: NeededLaps = { compared: true, timings: true };
+const FOR_CORNERS: NeededLaps = { compared: false, timings: true };
+const FOR_SAMPLED: NeededLaps = { compared: false, timings: false };
 
 /** The tabs that come with the dashboard. */
 function readyTabs({ laps, stored }: SimDefinition): readonly ReadyTab[] {
@@ -304,7 +309,13 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
       {comparing && lap === null ? (
         <p className="compare__state">{NO_TELEMETRY.reason}</p>
       ) : comparing ? (
-        <Compared key={selected} data={data} search={search} own={own} onlyCorners={sampled}>
+        <Compared
+          key={selected}
+          data={data}
+          search={search}
+          own={own}
+          needed={corners ? FOR_CORNERS : sampled ? FOR_SAMPLED : FOR_LAPS}
+        >
           {(compared) =>
             corners ? (
               <CornerView
@@ -450,16 +461,16 @@ function Compared({
   data,
   search,
   own,
-  onlyCorners,
+  needed,
   children,
 }: {
   data: StoredSessionData;
   search: CompareSearch;
   own: OwnLaps;
-  onlyCorners: boolean;
+  needed: NeededLaps;
   children: (compared: ComparedLaps) => ReactNode;
 }) {
-  return children(useComparedLaps(data, own, search, onlyCorners));
+  return children(useComparedLaps(data, own, search, needed));
 }
 
 /** What the charts share, whoever is chosen. */

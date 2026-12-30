@@ -1,5 +1,5 @@
 import { rankedLaps, type LapEntry, type Part } from './comparison';
-import type { LapTrace, SimLaps } from './simLaps';
+import type { LapTiming, LapTrace, SimLaps } from './simLaps';
 import type { Track } from './track';
 
 /** 0 is from the line to the first corner. */
@@ -49,21 +49,13 @@ export const cornerCandidates = (entries: readonly LapEntry[]): readonly number[
 
 /**
  * The corners of the fastest lap, whatever is being compared, so that they keep their numbers. The
- * first part is number 0 when it starts on the line and not at a corner. Null when no lap is valid.
+ * first part is number 0 when it starts on the line and not at a corner.
  */
 export function cornerParts(
   sim: Pick<SimLaps, 'corners'>,
   track: Track,
-  entries: readonly LapEntry[],
-  traces: ReadonlyMap<number, LapTrace | null>,
-): readonly CornerPart[] | null {
-  const fastest = cornerCandidates(entries)
-    .map((lap) => traces.get(lap))
-    .find((trace) => trace != null);
-  if (fastest === undefined) {
-    return null;
-  }
-
+  fastest: LapTrace,
+): readonly CornerPart[] {
   const corners = sim.corners(fastest, track.metresPerStep);
   const starts = corners.length === 0 || corners[0] === 0 ? corners : [0, ...corners];
   const first = corners[0] === 0 ? 1 : 0;
@@ -74,25 +66,16 @@ export function cornerParts(
   }));
 }
 
-/**
- * Every lap in every corner. A corner lasts until the next one starts, so the rows add up to the lap.
- *
- * Null when no lap is valid, because then there is nothing to measure the others by.
- */
+/** Every lap in every corner. A corner lasts until the next one starts, so the rows add up to the lap. */
 export function cornerTimes(
-  sim: Pick<SimLaps, 'corners'>,
+  parts: readonly CornerPart[],
   track: Track,
   entries: readonly LapEntry[],
-  traces: ReadonlyMap<number, LapTrace | null>,
-): CornerTimes | null {
-  const parts = cornerParts(sim, track, entries, traces);
-  if (parts === null) {
-    return null;
-  }
-
+  timings: ReadonlyMap<number, LapTiming | null>,
+): CornerTimes {
   const row = (corner: number | null, part: Part): CornerRow => {
     const seconds = entries.map(({ number }) => {
-      const elapsed = traces.get(number)?.elapsed;
+      const elapsed = timings.get(number)?.elapsed;
       return elapsed === undefined ? Number.NaN : elapsed[part[1]]! - elapsed[part[0]]!;
     });
     const valid = entries

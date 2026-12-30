@@ -34,19 +34,27 @@ export function useOwnLaps(data: StoredSessionData): OwnLaps {
 
   return useMemo(() => {
     const track = createTrack(data.session.layoutLengthMeters);
-    return { track, loader: loaderOf(data, sim.laps, track, 'every') };
+    return { track, loader: loaderOf(data, sim.laps, track, 'timed') };
   }, [data, sim]);
 }
 
+/** What a tab shows of the laps, besides where the corners are. */
+export interface NeededLaps {
+  /** The two laps that the address is about, with their traces. */
+  readonly compared: boolean;
+  /** How long every lap took to each place. */
+  readonly timings: boolean;
+}
+
 /**
- * The laps of a driver and the two of them that the address is about, with their traces. With
- * `onlyCorners` just the lap that the corners are those of is loaded.
+ * The laps of a driver and the two of them that the address is about. The lap that the corners are those of
+ * is always loaded, and of the others what is needed.
  */
 export function useComparedLaps(
   { session, driver, laps, sampledLapNumbers, recordingOf }: StoredSessionData,
   { track, loader }: OwnLaps,
   search: CompareSearch,
-  onlyCorners: boolean,
+  needed: NeededLaps,
 ) {
   const sim = useSim();
   const entries = useMemo(() => lapEntries(laps, sampledLapNumbers), [laps, sampledLapNumbers]);
@@ -67,15 +75,18 @@ export function useComparedLaps(
 
   const candidates = useMemo(() => cornerCandidates(entries), [entries]);
   const own = useLoader(loader, {
-    lap: lap?.number,
-    reference: isOther ? undefined : reference?.number,
-    firstOf: onlyCorners ? candidates : undefined,
+    lap: needed.compared ? lap?.number : undefined,
+    reference: isOther || !needed.compared ? undefined : reference?.number,
+    firstOf: candidates,
+    others: needed.timings ? sim.laps.timing : undefined,
   });
   const otherLoader = useMemo(
-    () => other && loaderOf(other.data, sim.laps, track, 'wanted'),
+    () => other && loaderOf(other.data, sim.laps, track, 'timed'),
     [other, sim, track],
   );
-  const others = useLoader(otherLoader, { lap: onlyCorners ? undefined : reference?.number });
+  const others = useLoader(otherLoader, {
+    lap: needed.compared ? reference?.number : undefined,
+  });
 
   return {
     track,

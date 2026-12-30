@@ -29,14 +29,18 @@ export interface TraceReader {
   readonly read: (columns: LapColumns, sampleCount: number) => LapReading;
 }
 
-/** One lap at evenly spaced places, so that every lap can be read at the same one. */
-export interface LapTrace {
+/** When one lap was where, at evenly spaced places, so that every lap can be read at the same one. */
+export interface LapTiming {
   /** Seconds since the start line. */
   readonly elapsed: Float64Array;
   /** Whether the start line crossing is known, so that `elapsed` counts from there. */
   readonly started: boolean;
   /** Whether both line crossings are known, so that the whole lap can be compared. */
   readonly complete: boolean;
+}
+
+/** The same with everything else that is known at those places. */
+export interface LapTrace extends LapTiming {
   readonly values: Readonly<Record<string, Float32Array>>;
   /** The names of the values that were worked out from others. */
   readonly calculated: readonly string[];
@@ -208,6 +212,8 @@ export interface CircuitMap {
 
 /** What an app tells the shared code about the laps of its simulator. */
 export interface SimLaps extends TraceReader {
+  /** Those of the channels that `time` and `fraction` are read from. They are enough for a {@link LapTiming}. */
+  readonly timing: readonly string[];
   /** The rows that every lap has, stored or live. */
   readonly rows: readonly TraceRow[];
   /** What to show of the laps that are compared. The first is shown until another is chosen. */

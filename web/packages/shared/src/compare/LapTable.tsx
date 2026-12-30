@@ -5,7 +5,7 @@ import { useSim } from '../sim/sim';
 import { fastestLap, findLosses, type LapEntry, type Part } from './comparison';
 import { drawStrip } from './drawTrace';
 import { timeLost } from './lapTrace';
-import type { LapTrace } from './simLaps';
+import type { LapTiming, LapTrace } from './simLaps';
 import { formatStretch, type Track } from './track';
 import { colours, useCanvas } from './useCanvas';
 
@@ -16,7 +16,7 @@ interface LapTableProps {
   reference: number | null;
   referenceName: string | null;
   referenceTrace: LapTrace | null;
-  loaded: LoadedLaps['traces'];
+  loaded: LoadedLaps['timings'];
   refused: LoadedLaps['refused'];
   onSelect: (lap: number) => void;
 }
@@ -118,18 +118,18 @@ function toFastest(lap: LapEntry, fastest: LapEntry | null): string {
 }
 
 function Against({ lap, track, loaded, refused, referenceTrace }: { lap: LapEntry } & RowsProps) {
-  const trace = loaded.get(lap.number);
+  const timing = loaded.get(lap.number);
   if (!lap.recorded) {
     return 'No telemetry';
   }
 
-  if (refused.has(lap.number) || trace === null) {
+  if (refused.has(lap.number) || timing === null) {
     return 'Cannot be compared';
   }
 
   return (
-    trace !== undefined &&
-    referenceTrace !== null && <Strip track={track} lap={trace} reference={referenceTrace} />
+    timing !== undefined &&
+    referenceTrace !== null && <Strip track={track} lap={timing} reference={referenceTrace} />
   );
 }
 
@@ -139,7 +139,7 @@ const Strip = memo(function Strip({
   reference,
 }: {
   track: Track;
-  lap: LapTrace;
+  lap: LapTiming;
   reference: LapTrace;
 }) {
   const { laps } = useSim();

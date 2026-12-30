@@ -1,31 +1,94 @@
 import { fetchLapsTelemetry, ReadApiError } from '../history/client';
 import type { StoredLapSamples } from '../history/contracts';
-import { lapEdges, lapTrace } from './lapTrace';
-import type { LapTrace, TraceReader } from './simLaps';
+import { lapEdges, lapTiming, lapTrace } from './lapTrace';
+import type { LapTiming, LapTrace, TraceReader } from './simLaps';
 import type { Track } from './track';
 
 /** What the read service accepts in one request. */
 const LAPS_PER_REQUEST = 8;
 
 /**
- * Which laps to load: every one, only those that are asked for, or those without the laps beside them,
- * which are enough to read their values but not to time them.
+ * With all their channels. That is half a megabyte, so a bad line loses little of it when it is cut, and a lap comes
+ * together with those beside it.
  */
-export type Extent = 'every' | 'wanted' | 'untimed';
+const WHOLE_LAPS_PER_REQUEST = 3;
+
+/**
+ * What a request is for: the laps that somebody chose, the rest of what is on screen, or what may be chosen next.
+ * Nothing is asked for while something that comes before it is on its way.
+ */
+type Purpose = 0 | 1 | 2;
+const CHOSEN = 0;
+const SCREEN = 1;
+const LATER = 2;
+
+/** How many requests there can be for each at once. A second one uses the time that the first is waiting. */
+const AT_ONCE = [2, 2, 1] as const;
+
+/**
+ * Whether to load the laps beside a lap too. Without them its values can be read, but it cannot be
+ * timed.
+ */
+export type Extent = 'timed' | 'untimed';
+
+export interface Wanted {
+  /** With all their values. */
+  readonly laps: readonly number[];
+  /** The first of these that has a trace, too. */
+  readonly firstOf?: readonly number[] | undefined;
+  /**
+   * Every other lap as well. These are the channels that it takes to time one, which are loaded first. The values
+   * come later, for when a lap is chosen.
+   */
+  readonly others?: readonly string[] | undefined;
+}
 
 export interface LoadedLaps {
   /** Null for a lap that has samples but no positions. */
   readonly traces: ReadonlyMap<number, LapTrace | null>;
+  /** The same laps and those that only their timing is known of yet. */
+  readonly timings: ReadonlyMap<number, LapTiming | null>;
   /** Laps the read service refused, and why. */
   readonly refused: ReadonlyMap<number, string>;
-  /** The service could not be reached. Nothing more is loaded until someone asks again. */
+  /** Something on screen could not be loaded. Nothing more is loaded until someone asks again. */
   readonly failed: boolean;
 }
 
-export const NOTHING_LOADED: LoadedLaps = { traces: new Map(), refused: new Map(), failed: false };
+export const NOTHING_LOADED: LoadedLaps = {
+  traces: new Map(),
+  timings: new Map(),
+  refused: new Map(),
+  failed: false,
+};
+
+/** The first of these that has a trace, as far as is known now. */
+export const firstWithTrace = (
+  laps: readonly number[],
+  { traces, timings, refused }: Pick<LoadedLaps, 'traces' | 'timings' | 'refused'>,
+): number | undefined =>
+  laps.find((lap) => !refused.has(lap) && traces.get(lap) !== null && timings.get(lap) !== null);
+
+/** What the read service sent of a lap. */
+interface ReadLap {
+  /** With every channel, and not only those for its timing. */
+  readonly isWhole: boolean;
+  /** Null when there is nothing more to make of them. */
+  samples: StoredLapSamples | null;
+  readonly edges: ReturnType<typeof lapEdges>;
+}
+
+interface Request {
+  readonly laps: readonly number[];
+  readonly isWhole: boolean;
+  readonly channels: readonly string[];
+  readonly purpose: Purpose;
+  /** What {@link LapLoader.most} was. */
+  readonly most: number;
+  readonly controller: AbortController;
+}
 
 /**
- * Loads the laps of one recording: the ones on screen first, then the others.
+ * Loads the laps of one recording: the ones that were chosen, then the timing of the others, then their values.
  *
  * A lap is only ready when the laps before and after it have been read too, because the car crosses
  * the line between two of them.
@@ -33,23 +96,20 @@ export const NOTHING_LOADED: LoadedLaps = { traces: new Map(), refused: new Map(
 export class LapLoader {
   private readonly laps: readonly number[];
   private readonly recorded: ReadonlySet<number>;
-  private readonly traces = new Map<number, LapTrace | null>();
-  private readonly refused = new Map<number, string>();
-  private readonly edges = new Map<number, ReturnType<typeof lapEdges>>();
-  /** Read, but still waiting for a neighbour. */
-  private readonly waiting = new Map<number, StoredLapSamples>();
+  private readonly read = new Map<number, ReadLap>();
   /** Laps from a refused request. One of them is to blame, so each is asked for alone. */
   private readonly alone = new Set<number>();
+  /** Laps with more samples than when they were timed. What is here of them is of no use for the rest. */
+  private readonly grown = new Set<number>();
   private readonly listeners = new Set<() => void>();
-  private wanted: readonly number[] = [];
-  /** Instead of the wanted ones, the first of these that has a trace. */
-  private candidates: readonly number[] | null = null;
-  private request: AbortController | null = null;
-  /** What the request is for. */
-  private asked: readonly number[] = [];
-  /** Whether nobody is waiting for that. */
-  private isAhead = false;
-  private snapshot: LoadedLaps = NOTHING_LOADED;
+  private wanted: Wanted = { laps: [] };
+  private readonly requests = new Set<Request>();
+  /** The most laps to ask for at once. Small after the line was cut, and then one request at a time. */
+  private most = LAPS_PER_REQUEST;
+  /** What nobody waits for could not be loaded, so it is left until something else is wanted. */
+  private isLaterOff = false;
+  /** Never changed, only replaced, and each map in it only when it has something new. React goes by that. */
+  private loaded: LoadedLaps = NOTHING_LOADED;
 
   constructor(
     private readonly recordingId: string,
@@ -67,139 +127,268 @@ export class LapLoader {
     return () => this.listeners.delete(listener);
   };
 
-  readonly current = (): LoadedLaps => this.snapshot;
+  readonly current = (): LoadedLaps => this.loaded;
 
   /** Loads these before any others. */
-  want(laps: readonly number[]): void {
-    this.wanted = laps;
-    this.candidates = null;
-    // Nobody looks at those any more, and they would be waited for.
-    if (this.extent !== 'every' && !this.asked.some((lap) => laps.includes(lap))) {
-      this.stop();
+  want(wanted: Wanted): void {
+    this.wanted = wanted;
+    this.isLaterOff = false;
+    // Nobody waits for whole laps that are not among these any more, and they would slow these down.
+    const missing = [...this.chosen(), ...this.first()].filter((lap) => this.isMissing(lap, true));
+    if (missing.length > 0) {
+      for (const request of this.requests) {
+        if (request.isWhole && !request.laps.some((lap) => missing.includes(lap))) {
+          this.drop(request);
+        }
+      }
+    }
+
+    if (this.loaded.failed) {
+      this.loaded = { ...this.loaded, failed: false };
+      this.tell();
     }
 
     this.start();
-  }
-
-  /** Loads the first of these that has a trace, and no others until some are wanted. */
-  wantFirstOf(laps: readonly number[]): void {
-    this.candidates = laps;
-    this.start();
-  }
-
-  private start(): void {
-    if (this.request === null) {
-      void this.run();
-    }
   }
 
   stop(): void {
-    this.request?.abort();
-    this.request = null;
+    this.requests.forEach((request) => this.drop(request));
   }
 
-  private next(): readonly number[] {
-    const missing = (lap: number) =>
-      this.recorded.has(lap) && !this.edges.has(lap) && !this.refused.has(lap);
-    const candidate = this.candidates?.find(
-      (lap) => !this.refused.has(lap) && this.traces.get(lap) !== null,
+  private drop(request: Request): void {
+    request.controller.abort();
+    this.requests.delete(request);
+  }
+
+  private chosen(): readonly number[] {
+    return this.withBeside(this.wanted.laps);
+  }
+
+  private first(): readonly number[] {
+    const first = firstWithTrace(this.wanted.firstOf ?? [], this.loaded);
+    return first === undefined ? [] : this.withBeside([first]);
+  }
+
+  private withBeside(laps: readonly number[]): readonly number[] {
+    return this.extent === 'untimed' ? laps : laps.flatMap((lap) => [lap, lap - 1, lap + 1]);
+  }
+
+  private isMissing(lap: number, whole: boolean): boolean {
+    const read = this.read.get(lap);
+
+    return (
+      this.recorded.has(lap) &&
+      !this.loaded.refused.has(lap) &&
+      (whole ? !read?.isWhole : read === undefined)
     );
-    const wanted =
-      this.candidates === null ? this.wanted : candidate === undefined ? [] : [candidate];
-    const beside = this.extent === 'untimed' ? [] : wanted.flatMap((lap) => [lap - 1, lap + 1]);
-    const first = [...new Set([...wanted, ...beside])].filter(missing);
-    const everything = this.extent === 'every' && this.candidates === null;
-    const queue = first.length > 0 || !everything ? first : this.laps.filter(missing);
-    const alone = queue.find((lap) => this.alone.has(lap));
-    this.isAhead = first.length === 0;
-
-    return alone === undefined ? queue.slice(0, LAPS_PER_REQUEST) : [alone];
   }
 
-  private async run(): Promise<void> {
-    const request = new AbortController();
-    this.request = request;
-    if (this.snapshot.failed) {
-      this.publish(false);
+  private start(): void {
+    for (let request = this.next(); request !== null; request = this.next()) {
+      this.requests.add(request);
+      void this.run(request);
     }
-
-    for (let laps = this.next(); laps.length > 0; laps = this.next()) {
-      let failed = false;
-      this.asked = laps;
-      try {
-        const answer = await fetchLapsTelemetry(
-          this.recordingId,
-          laps,
-          this.sim.channels,
-          request.signal,
-          this.isAhead ? 'low' : 'auto',
-        );
-        if (request.signal.aborted) {
-          return;
-        }
-
-        this.accept(laps, answer.laps);
-      } catch (cause) {
-        if (request.signal.aborted) {
-          return;
-        }
-
-        if (!(cause instanceof ReadApiError) || cause.status >= 500 || cause.status === 429) {
-          failed = true;
-        } else if (laps.length > 1) {
-          laps.forEach((lap) => this.alone.add(lap));
-          continue;
-        } else {
-          this.refused.set(laps[0]!, cause.message);
-        }
-      }
-
-      this.build();
-      this.publish(failed);
-      if (failed) {
-        break;
-      }
-    }
-
-    this.request = null;
   }
 
-  private accept(asked: readonly number[], laps: readonly StoredLapSamples[]): void {
+  private next(): Request | null {
+    if (this.loaded.failed) {
+      return null;
+    }
+
+    const { others } = this.wanted;
+    const all = others === undefined ? [] : this.laps;
+
+    return (
+      this.ask(CHOSEN, this.chosen()) ??
+      this.ask(SCREEN, this.first()) ??
+      this.ask(SCREEN, all, others) ??
+      (this.isLaterOff ? null : this.ask(LATER, all))
+    );
+  }
+
+  /** What to ask of these laps. Null when that is nothing, or not yet. With `timing` only those channels. */
+  private ask(
+    purpose: Purpose,
+    laps: readonly number[],
+    timing?: readonly string[],
+  ): Request | null {
+    const requests = [...this.requests];
+    const isWhole = timing === undefined;
+    const missing = [...new Set(laps)].filter(
+      (lap) =>
+        this.isMissing(lap, isWhole) && !requests.some((request) => request.laps.includes(lap)),
+    );
+    const isBusy =
+      this.most < LAPS_PER_REQUEST
+        ? requests.length > 0
+        : requests.some((request) => request.purpose < purpose) ||
+          requests.filter((request) => request.purpose === purpose).length >= AT_ONCE[purpose];
+    if (missing.length === 0 || isBusy) {
+      return null;
+    }
+
+    const lap = missing.find((lap) => this.alone.has(lap)) ?? missing[0]!;
+    // What is here of a lap is not asked for again.
+    const channelsOf = (lap: number) => {
+      const known = this.grown.has(lap) ? {} : (this.read.get(lap)?.samples?.channels ?? {});
+      return timing ?? this.sim.channels.filter((name) => !(name in known));
+    };
+    const channels = channelsOf(lap);
+    const same = missing.filter((other) => channelsOf(other).length === channels.length);
+    const most = Math.min(this.most, isWhole ? WHOLE_LAPS_PER_REQUEST : LAPS_PER_REQUEST);
+
+    return {
+      laps: this.alone.has(lap) ? [lap] : same.slice(0, most),
+      isWhole,
+      channels,
+      purpose,
+      most: this.most,
+      controller: new AbortController(),
+    };
+  }
+
+  private async run(request: Request): Promise<void> {
+    const { laps, channels, purpose, controller } = request;
+    const { signal } = controller;
+    try {
+      const answer = await fetchLapsTelemetry(
+        this.recordingId,
+        laps,
+        channels,
+        signal,
+        purpose === LATER ? 'low' : 'auto',
+      );
+      if (signal.aborted) {
+        return;
+      }
+
+      this.accept(request, answer.laps);
+      this.most = Math.min(LAPS_PER_REQUEST, this.most * 2);
+    } catch (cause) {
+      if (signal.aborted) {
+        return;
+      }
+
+      this.refuse(request, cause);
+    }
+
+    this.requests.delete(request);
+    this.build();
+    this.tell();
+    this.start();
+  }
+
+  private refuse({ laps, purpose, most }: Request, cause: unknown): void {
+    const isAnswer = cause instanceof ReadApiError;
+    if (isAnswer && cause.status < 500 && cause.status !== 429) {
+      if (laps.length > 1) {
+        laps.forEach((lap) => this.alone.add(lap));
+      } else {
+        this.refuseLap(laps[0]!, cause.message);
+      }
+
+      return;
+    }
+
+    const isTooLate = cause instanceof DOMException && cause.name === 'TimeoutError';
+    if (!isAnswer) {
+      this.most = 1;
+    }
+
+    // The line was cut. The next one may last long enough for a single lap.
+    if (!isAnswer && !isTooLate && most > 1) {
+      return;
+    }
+
+    if (purpose === LATER) {
+      this.isLaterOff = true;
+    } else {
+      this.loaded = { ...this.loaded, failed: true };
+    }
+  }
+
+  private accept({ laps: asked, isWhole }: Request, laps: readonly StoredLapSamples[]): void {
     for (const lap of laps) {
-      this.edges.set(lap.lapNumber, lapEdges(lap));
-      this.waiting.set(lap.lapNumber, lap);
+      const known = this.read.get(lap.lapNumber)?.samples;
+      let samples = lap;
+      if (this.grown.delete(lap.lapNumber)) {
+        const timings = new Map(this.loaded.timings);
+        timings.delete(lap.lapNumber);
+        this.loaded = { ...this.loaded, timings };
+      } else if (known != null) {
+        if (known.sampleCount !== lap.sampleCount) {
+          this.grown.add(lap.lapNumber);
+          continue;
+        }
+
+        samples = { ...lap, channels: { ...known.channels, ...lap.channels } };
+      }
+
+      this.read.set(lap.lapNumber, { isWhole, samples, edges: lapEdges(samples) });
     }
 
     // Asking again would never end.
+    const answered = new Set(laps.map(({ lapNumber }) => lapNumber));
     for (const lap of asked) {
-      if (!this.edges.has(lap)) {
-        this.refused.set(lap, 'The read service did not answer with this lap.');
+      if (!answered.has(lap)) {
+        this.refuseLap(lap, 'The read service did not answer with this lap.');
       }
     }
+  }
+
+  private refuseLap(lap: number, why: string): void {
+    this.loaded = { ...this.loaded, refused: new Map([...this.loaded.refused, [lap, why]]) };
   }
 
   private build(): void {
     const untimed = this.extent === 'untimed';
-    const settled = (lap: number) =>
-      untimed || !this.recorded.has(lap) || this.edges.has(lap) || this.refused.has(lap);
+    const traces = new Map(this.loaded.traces);
+    const timings = new Map(this.loaded.timings);
 
-    for (const [number, lap] of this.waiting) {
-      if (settled(number - 1) && settled(number + 1)) {
-        // Also when they happen to be here, or its values would depend on what was looked at before.
-        const before = untimed ? undefined : this.edges.get(number - 1)?.tail;
-        const after = untimed ? undefined : this.edges.get(number + 1)?.head;
-        this.traces.set(number, lapTrace(this.sim, this.track, lap, before, after, untimed));
-        this.waiting.delete(number);
+    for (const [number, lap] of this.read) {
+      const { samples, isWhole } = lap;
+      if (samples === null) {
+        continue;
+      }
+
+      // Also when they happen to be here, or its values would depend on what was looked at before.
+      const before = untimed ? undefined : this.read.get(number - 1);
+      const after = untimed ? undefined : this.read.get(number + 1);
+      const settled = (whole: boolean) =>
+        untimed || (!this.isMissing(number - 1, whole) && !this.isMissing(number + 1, whole));
+
+      // At the line its values can be from a lap beside it, so the timing of that one is not enough.
+      if (isWhole && settled(true)) {
+        const trace = lapTrace(
+          this.sim,
+          this.track,
+          samples,
+          before?.isWhole === true ? before.edges.tail : undefined,
+          after?.isWhole === true ? after.edges.head : undefined,
+          untimed,
+        );
+        traces.set(number, trace);
+        lap.samples = null;
+        // The one that is on screen stays, or everything that is drawn with it would be drawn again.
+        if (!untimed && !timings.has(number)) {
+          timings.set(number, trace);
+        }
+      } else if (!untimed && settled(false) && !timings.has(number)) {
+        timings.set(
+          number,
+          lapTiming(this.sim, this.track, samples, before?.edges.tail, after?.edges.head),
+        );
       }
     }
+
+    this.loaded = {
+      ...this.loaded,
+      ...(traces.size > this.loaded.traces.size && { traces }),
+      ...(timings.size > this.loaded.timings.size && { timings }),
+    };
   }
 
-  private publish(failed: boolean): void {
-    this.snapshot = {
-      traces: new Map(this.traces),
-      refused: new Map(this.refused),
-      failed,
-    };
+  private tell(): void {
     this.listeners.forEach((listener) => listener());
   }
 }

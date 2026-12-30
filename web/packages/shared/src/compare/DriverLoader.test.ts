@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StoredRecording } from '../history/contracts';
 import { driveTestLaps, TEST_LAPS } from '../testing/testLaps';
 import { loaderOf } from './DriverLoader';
-import type { Extent } from './LapLoader';
 import { createTrack } from './track';
 
 const LAPS = driveTestLaps(Array.from({ length: 6 }, () => ({ seconds: 4 })));
@@ -44,15 +43,16 @@ function serve(...refused: string[]) {
   return asked;
 }
 
-const load = (extent: Extent) => loaderOf(DRIVER, TEST_LAPS, track, extent)!;
+const load = () => loaderOf(DRIVER, TEST_LAPS, track, 'timed')!;
+const others = TEST_LAPS.timing;
 
 describe('the laps of a driver who came back', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('are all there, and only timed with what the same recording has', async () => {
     serve();
-    const loader = load('every');
-    loader.want([2]);
+    const loader = load();
+    loader.want({ laps: [2], others });
 
     await vi.waitFor(() => expect(loader.current().traces.size).toBe(6));
     const complete = [...loader.current().traces].filter(([, trace]) => trace!.complete);
@@ -62,8 +62,8 @@ describe('the laps of a driver who came back', () => {
 
   it('are asked of the recording that has them', async () => {
     const asked = serve();
-    const loader = load('wanted');
-    loader.want([2, 5]);
+    const loader = load();
+    loader.want({ laps: [2, 5] });
 
     await vi.waitFor(() =>
       expect([...loader.current().traces.keys()]).toEqual(expect.arrayContaining([2, 5])),
@@ -80,8 +80,8 @@ describe('the laps of a driver who came back', () => {
 
   it('are tried one after the other when only the first of them is wanted', async () => {
     const asked = serve('before 2');
-    const loader = load('every');
-    loader.wantFirstOf([2, 5, 1]);
+    const loader = load();
+    loader.want({ laps: [], firstOf: [2, 5, 1] });
 
     await vi.waitFor(() => expect(loader.current().traces.has(5)).toBe(true));
     await new Promise((resolve) => setTimeout(resolve));
@@ -90,12 +90,12 @@ describe('the laps of a driver who came back', () => {
     );
     expect(asked).not.toContain('after 3');
 
-    loader.want([1]);
+    loader.want({ laps: [1], others });
     await vi.waitFor(() => expect(loader.current().traces.size).toBe(5));
     expect([...loader.current().refused.keys()]).toEqual([2]);
   });
 
   it('are none for somebody who sent nothing', () => {
-    expect(loaderOf({ parts: [], recordingOf: new Map() }, TEST_LAPS, track, 'every')).toBeNull();
+    expect(loaderOf({ parts: [], recordingOf: new Map() }, TEST_LAPS, track, 'timed')).toBeNull();
   });
 });

@@ -1,17 +1,15 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import type { LapSource } from './DriverLoader';
-import { LapLoader, NOTHING_LOADED, type Extent, type LoadedLaps } from './LapLoader';
+import { LapLoader, NOTHING_LOADED, type Extent, type LoadedLaps, type Wanted } from './LapLoader';
 import type { TraceReader } from './simLaps';
 import type { Track } from './track';
 
-interface Wanted {
-  readonly lap: number | undefined;
+interface Shown extends Pick<Wanted, 'firstOf' | 'others'> {
+  readonly lap?: number | undefined;
   readonly reference?: number | undefined;
-  /** Only the first of these that has a trace, instead of the two above. */
-  readonly firstOf?: readonly number[] | undefined;
 }
 
-interface Source extends Wanted {
+interface Source extends Shown {
   /** Null while there is no session to load from. */
   readonly recordingId: string | null;
   /** The laps that have telemetry. */
@@ -38,13 +36,18 @@ export function useLapTraces(source: Source): Traces {
 }
 
 /** The same from a loader that somebody else keeps. It only loads while this is on screen. */
-export function useLoader(loader: LapSource | null, { lap, reference, firstOf }: Wanted): Traces {
+export function useLoader(
+  loader: LapSource | null,
+  { lap, reference, firstOf, others }: Shown,
+): Traces {
   const load = useCallback(
     () =>
-      firstOf === undefined
-        ? loader?.want([lap, reference].filter((number) => number !== undefined))
-        : loader?.wantFirstOf(firstOf),
-    [loader, lap, reference, firstOf],
+      loader?.want({
+        laps: [lap, reference].filter((number) => number !== undefined),
+        firstOf,
+        others,
+      }),
+    [loader, lap, reference, firstOf, others],
   );
 
   useEffect(() => () => loader?.stop(), [loader]);
