@@ -89,13 +89,6 @@ export function lapTiming(
   return curve && timingOf(track, curve);
 }
 
-export const isSameTiming = (one: LapTiming | null, other: LapTiming | null): boolean =>
-  one === null || other === null
-    ? one === other
-    : one.started === other.started &&
-      one.complete === other.complete &&
-      one.elapsed.every((seconds, at) => Object.is(seconds, other.elapsed[at]));
-
 /**
  * Reads one lap at every place of the track. Null when it has no positions to go by.
  *

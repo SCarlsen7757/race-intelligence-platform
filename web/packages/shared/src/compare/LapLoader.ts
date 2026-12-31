@@ -1,6 +1,6 @@
 import { fetchLapsTelemetry, ReadApiError } from '../history/client';
 import type { StoredLapSamples } from '../history/contracts';
-import { isSameTiming, lapEdges, lapTiming, lapTrace } from './lapTrace';
+import { lapEdges, lapTiming, lapTrace } from './lapTrace';
 import type { LapTiming, LapTrace, TraceReader } from './simLaps';
 import type { Track } from './track';
 
@@ -96,7 +96,10 @@ export class LapLoader {
   private readonly read = new Map<number, ReadLap>();
   /** Laps from a refused request. One of them is to blame, so each is asked for alone. */
   private readonly alone = new Set<number>();
-  /** Laps with more samples than when they were timed. What is here of them is of no use for the rest. */
+  /**
+   * Laps with more samples than when they were timed. What is here of them is of no use for the rest, so all of it is
+   * asked for at once, or it could have grown again.
+   */
   private readonly grown = new Set<number>();
   private readonly listeners = new Set<() => void>();
   private wanted: Wanted = { laps: [] };
@@ -163,7 +166,7 @@ export class LapLoader {
 
   private first(): readonly number[] {
     const first = firstWithTrace(this.wanted.firstOf ?? [], this.loaded);
-    return first === undefined ? [] : this.withBeside([first]);
+    return [...(first === undefined ? [] : this.withBeside([first])), ...this.grown];
   }
 
   /** The whole laps that somebody waits for now. */
@@ -317,7 +320,12 @@ export class LapLoader {
     for (const lap of laps) {
       const known = this.read.get(lap.lapNumber)?.samples;
       let samples = lap;
-      if (!this.grown.delete(lap.lapNumber) && known != null) {
+      if (this.grown.delete(lap.lapNumber)) {
+        // Those beside it were timed with it. None of the three has a trace yet, so they are all timed again.
+        const timings = new Map(this.loaded.timings);
+        [-1, 0, 1].forEach((beside) => timings.delete(lap.lapNumber + beside));
+        this.loaded = { ...this.loaded, timings };
+      } else if (known != null) {
         if (known.sampleCount !== lap.sampleCount) {
           this.grown.add(lap.lapNumber);
           continue;
@@ -346,7 +354,6 @@ export class LapLoader {
     const untimed = this.extent === 'untimed';
     const traces = new Map(this.loaded.traces);
     const timings = new Map(this.loaded.timings);
-    let isRetimed = false;
 
     for (const [number, lap] of this.read) {
       const { samples, isWhole } = lap;
@@ -372,26 +379,22 @@ export class LapLoader {
         );
         traces.set(number, trace);
         lap.samples = null;
-        // The one that is on screen stays, or everything that is drawn with it would be drawn again. It is another one
-        // when this lap or one beside it has grown.
-        const known = timings.get(number);
-        if (!untimed && (known === undefined || !isSameTiming(known, trace))) {
+        // The one that is on screen stays, or everything that is drawn with it would be drawn again.
+        if (!untimed && !timings.has(number)) {
           timings.set(number, trace);
-          isRetimed = true;
         }
       } else if (!untimed && settled(false) && !timings.has(number)) {
         timings.set(
           number,
           lapTiming(this.sim, this.track, samples, before?.edges.tail, after?.edges.head),
         );
-        isRetimed = true;
       }
     }
 
     this.loaded = {
       ...this.loaded,
       ...(traces.size > this.loaded.traces.size && { traces }),
-      ...(isRetimed && { timings }),
+      ...(timings.size > this.loaded.timings.size && { timings }),
     };
   }
 

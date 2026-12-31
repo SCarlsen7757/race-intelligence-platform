@@ -73,6 +73,21 @@ function serve(
   return asked;
 }
 
+/** Lap 6 is still being driven when it is timed. There is too little of it to see lap 5 cross the line. */
+function growLap6() {
+  const answer = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (input, init) => {
+    const response = await answer(input, init);
+    if (channelsOf(input) !== TIMING) {
+      return response;
+    }
+
+    const body = (await response.json()) as { laps: StoredLapSamples[] };
+    const laps = body.laps.map((lap) => (lap.lapNumber === 6 ? slice(lap, 0, 2) : lap));
+    return new Response(JSON.stringify({ ...body, laps }));
+  });
+}
+
 const channelsOf = (input: unknown) => /channels=([\w,]+)/.exec(input as string)![1]!;
 /** Which laps were asked for with these channels, request by request. */
 const askedWith = (asked: number[][], channels: string) =>
@@ -271,29 +286,36 @@ describe('loading laps', () => {
     expect(loader.current().timings.get(5)).toBe(timed);
   });
 
-  it('does not put two answers about a lap together when it has grown in between', async () => {
-    const asked = serve();
-    const answer = vi.mocked(fetch).getMockImplementation()!;
-    vi.mocked(fetch).mockImplementation(async (input, init) => {
-      const response = await answer(input, init);
-      if (channelsOf(input) !== TIMING) {
-        return response;
-      }
+  it.each([
+    ['', undefined],
+    [', also when the rest of the others does not come', REST],
+  ])('times a lap that has grown again, and those beside it%s', async (_, broken) => {
+    let times = 0;
+    const asked = serve((_laps, names) =>
+      // The first answer about its values is the one that shows it.
+      names === broken && times++ > 0 ? 503 : undefined,
+    );
+    growLap6();
+    const loader = load(upTo(9), [2]);
 
-      const body = (await response.json()) as { laps: StoredLapSamples[] };
-      // Too few to see lap 5 cross the line.
-      const laps = body.laps.map((lap) => (lap.lapNumber === 6 ? slice(lap, 0, 2) : lap));
-      return new Response(JSON.stringify({ ...body, laps }));
-    });
-    const loader = load(upTo(6), [2]);
-
-    await vi.waitFor(() => expect(loaded(loader)).toEqual(upTo(6)));
-    expect(askedWith(asked, ALL)).toEqual([[2, 1, 3], [6]]);
-    const { traces, timings } = loader.current();
-    expect(traces.get(5)!.complete).toBe(true);
-    for (const [lap, trace] of traces) {
-      expect(timings.get(lap)!.elapsed).toEqual(trace!.elapsed);
+    await vi.waitFor(() => expect(askedWith(asked, ALL)).toEqual([[2, 1, 3], [6]]));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const { timings, traces, failed } = loader.current();
+    expect(failed).toBe(false);
+    expect(traces.has(7)).toBe(broken === undefined);
+    for (const lap of [5, 6, 7]) {
+      const { elapsed, started, complete } = traceOf(lap);
+      expect(timings.get(lap)).toMatchObject({ elapsed, started, complete });
     }
+  });
+
+  it('says so when a lap that has grown can not be loaded again', async () => {
+    const asked = serve((laps, names) => (names === ALL && laps[0] === 6 ? 503 : undefined));
+    growLap6();
+    const loader = load(upTo(9), [2]);
+
+    await vi.waitFor(() => expect(loader.current().failed).toBe(true));
+    expect(askedWith(asked, ALL)).toEqual([[2, 1, 3], [6]]);
   });
 
   it('does not mind that a lap failed which nobody wants any more', async () => {
