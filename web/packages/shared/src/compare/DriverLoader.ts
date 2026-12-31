@@ -63,7 +63,7 @@ class DriverLoader implements LapSource {
     this.parts.forEach(({ loader, has }) =>
       loader.want({
         laps: wanted.laps.filter(has),
-        firstOf: first !== undefined && has(first) ? [first] : [],
+        firstOf: wanted.firstOf && (first !== undefined && has(first) ? [first] : []),
         others: wanted.others,
       }),
     );

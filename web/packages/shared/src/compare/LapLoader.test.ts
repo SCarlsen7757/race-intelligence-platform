@@ -408,7 +408,7 @@ describe('loading laps', () => {
     loader.want({ laps: [20, 2], others: timing });
     await vi.waitFor(() => expect(loader.current().failed).toBe(true));
     expect(asked).toEqual([
-      [20, 19, 2, 1, 3],
+      [20, 2, 19, 1, 3],
       [4, 5, 6, 7, 8, 9, 10, 11],
     ]);
 
@@ -438,7 +438,7 @@ describe('loading laps', () => {
     other.want({ laps: [20, 2], firstOf: [13], others: timing });
     await vi.waitFor(() => expect(loaded(other)).toEqual(upTo(20)));
     expect(asked.slice(before)).toEqual([
-      [4, 3, 5, 2, 1],
+      [4, 2, 3, 5, 1],
       [6, 7, 8, 9, 10, 11, 12, 13],
       [20, 19],
       [14, 15, 16, 17, 18],

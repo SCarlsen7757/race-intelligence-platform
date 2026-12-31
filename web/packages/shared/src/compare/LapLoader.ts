@@ -91,8 +91,8 @@ interface Request {
  * the line between two of them.
  *
  * While the recording goes on, its last lap can grow between one request and the next. Then the laps are asked for with
- * all their channels, as many as possible at once and one request after the other, so that what is shown of a lap is of
- * one moment. A recording that has ended does not grow: the collector sends its end after the last of its samples.
+ * all their channels, as many as possible at once and one request after the other: those that were chosen, those beside
+ * them, and the rest. So what is shown of a lap is of one moment, and of the latest that it can be. A recording that has ended does not grow: the collector sends its end after the last of its samples.
  */
 export class LapLoader {
   private readonly laps: readonly number[];
@@ -139,13 +139,9 @@ export class LapLoader {
   want(wanted: Wanted): void {
     this.wanted = wanted;
     this.isLaterOff = false;
-    // Nobody waits for whole laps that are not among these any more, and they would slow these down.
-    const missing = this.awaited();
-    if (missing.length > 0 && (this.isOver || wanted.others === undefined)) {
-      for (const request of this.requests) {
-        if (request.isWhole && !request.laps.some((lap) => missing.includes(lap))) {
-          this.drop(request);
-        }
+    for (const request of this.requests) {
+      if (this.isInTheWay(request)) {
+        this.drop(request);
       }
     }
 
@@ -159,6 +155,19 @@ export class LapLoader {
 
   stop(): void {
     this.requests.forEach((request) => this.drop(request));
+  }
+
+  /** Whether nobody waits for these laps any more, and they slow down those that are wanted now. */
+  private isInTheWay({ laps, isWhole }: Request): boolean {
+    if (!this.isOver) {
+      const { laps: chosen, firstOf, others } = this.wanted;
+      return (
+        firstOf === undefined && others === undefined && !laps.some((lap) => chosen.includes(lap))
+      );
+    }
+
+    const missing = this.awaited();
+    return isWhole && missing.length > 0 && !laps.some((lap) => missing.includes(lap));
   }
 
   private drop(request: Request): void {
@@ -209,10 +218,11 @@ export class LapLoader {
     const { others } = this.wanted;
     const all = others === undefined ? [] : this.laps;
     if (!this.isOver) {
+      const { laps } = this.wanted;
+      const first = others === undefined ? this.first() : [];
       return this.requests.size > 0
         ? null
-        : (this.ask(CHOSEN, this.chosen()) ??
-            this.ask(SCREEN, others === undefined ? this.first() : all));
+        : (this.ask(CHOSEN, [...laps, ...this.chosen(), ...first]) ?? this.ask(LATER, all));
     }
 
     return (
@@ -318,8 +328,13 @@ export class LapLoader {
       return;
     }
 
+    if (!this.isOver) {
+      this.loaded = { ...this.loaded, failed: true };
+      return;
+    }
+
     const isTooLate = cause instanceof DOMException && cause.name === 'TimeoutError';
-    if (!isAnswer && this.isOver) {
+    if (!isAnswer) {
       this.most = 1;
       // The line was cut. The next one may last long enough for a single lap.
       if (!isTooLate && most > 1) {
@@ -329,10 +344,7 @@ export class LapLoader {
 
     // Something else can be wanted now than when it was asked for.
     const awaited = this.awaited();
-    const isAwaited = isWhole && laps.some((lap) => awaited.includes(lap));
-    // Of all laps their timing is waited for, and that comes with the rest while the recording goes on.
-    const isForTiming = (!isWhole || !this.isOver) && this.wanted.others !== undefined;
-    if (isAwaited || isForTiming) {
+    if (isWhole ? laps.some((lap) => awaited.includes(lap)) : this.wanted.others !== undefined) {
       this.loaded = { ...this.loaded, failed: true };
     } else {
       this.isLaterOff = true;

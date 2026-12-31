@@ -28,6 +28,8 @@ interface FakeSession {
   simDriverId?: string;
   driverName?: string;
   startedAtUtc?: string;
+  /** Without an end. */
+  goesOn?: boolean;
   /** What its samples have besides the usual. */
   channels?: (place: number, lap: DrivenLap) => Record<string, number | null>;
   /** The session with a lap to draw the circuit from. Its second lap is the one. */
@@ -46,6 +48,7 @@ const summary = (
     simDriverId = '4242',
     driverName = 'Ayrton',
     startedAtUtc = '2026-08-24T18:15:00Z',
+    goesOn = false,
   }: FakeSession,
 ) => ({
   sessionId: id,
@@ -60,7 +63,7 @@ const summary = (
       recordingId: id,
       entryNumber: 0,
       startedAtUtc: '2026-08-24T18:16:30Z',
-      endedAtUtc: '2026-08-24T19:16:30Z',
+      ...(!goesOn && { endedAtUtc: '2026-08-24T19:16:30Z' }),
       driverId,
       simDriverId,
       driverName,
@@ -1318,6 +1321,18 @@ describe('comparing the laps of a stored session', () => {
       expect(screen.getByRole('button', { name: 'Lap 3, corner 2, +0.30' })).toBeDefined();
       expect(screen.getByRole('button', { name: 'Lap 2, whole lap, Best' })).toBeDefined();
       await expectAccessible();
+    });
+
+    it('loads the chosen laps first while the recording goes on, or the last could be old', async () => {
+      const requests = serve({ [HERE]: { ...SESSION, channels: braking, goesOn: true } });
+      await renderApp(`/sessions/${HERE}?tab=corners&lap=4&ref=2`);
+
+      await table();
+      const asked = requests
+        .filter((url) => url.includes('lap='))
+        .map((url) => new URLSearchParams(url.split('?')[1]));
+      expect(asked[0]!.get('lap')).toMatch(/^4,2,/);
+      expect(asked[0]!.get('channels')).toContain('brake');
     });
 
     it('has no old times when a lap that has grown can not be loaded again', async () => {
