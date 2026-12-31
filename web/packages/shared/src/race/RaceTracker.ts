@@ -27,6 +27,8 @@ export interface RaceState {
   readonly cars: readonly RaceCar[];
   /** Whether somebody has finished. Everybody else then does so the next time they cross the line. */
   readonly flagged: boolean;
+  /** Whether somebody has ever finished. Over is over, also when the only one who had finished has left. */
+  readonly over: boolean;
   /** Whether the circle is by time. Until a whole lap has been seen it is by distance. */
   readonly byTime: boolean;
   /** The sectors under yellow and those that have just cleared, with their parts of the circle. */
@@ -52,6 +54,7 @@ export class RaceTracker {
   private share: LapShare | null = null;
   private stops: readonly MeasuredStop[] = [];
   private roomId: string | null = null;
+  private over = false;
 
   push({ roomId, sessionSeconds: at, drivers, sectors }: TowerSnapshotMessage): RaceState {
     if (roomId !== this.roomId) {
@@ -66,11 +69,14 @@ export class RaceTracker {
 
     const flags = this.flags.push(at, sectors ?? []);
     this.book.push(at, drivers, flags);
+    const flagged = drivers.some((row) => row.finishStatus === FINISHED);
+    this.over ||= flagged;
 
     return {
       at,
       cars: running.map((row) => this.describe(row)),
-      flagged: drivers.some((row) => row.finishStatus === FINISHED),
+      flagged,
+      over: this.over,
       byTime: this.share !== null,
       flags: flags.map((flag) => this.onCircle(flag)),
       stops: this.stops,
@@ -87,6 +93,7 @@ export class RaceTracker {
     this.share = null;
     this.stops = [];
     this.roomId = null;
+    this.over = false;
   }
 
   private onCircle(flag: SectorFlag): SectorFlag {

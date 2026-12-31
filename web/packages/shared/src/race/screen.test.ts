@@ -130,6 +130,7 @@ describe('closing in', () => {
   const race = (stintFrom: number | null, inPit = false) => ({
     at: 199,
     flagged: false,
+    over: false,
     byTime: true,
     flags: [],
     stops: [],

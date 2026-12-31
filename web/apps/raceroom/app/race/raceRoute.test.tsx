@@ -522,7 +522,7 @@ describe('the Race screen', () => {
   });
 
   it('does not say that a sector is clear when the timing has stopped', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     await open();
     const [first] = simulateRace({ cars: CARS, until: 0 });
     for (const [seconds, yellow] of [
@@ -545,8 +545,20 @@ describe('the Race screen', () => {
     expect(screen.getByRole('listbox', { name: /Yellow S2/ })).toBeDefined();
   });
 
+  it('says that the timing has stopped as soon as the tab is shown again', async () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    await open();
+    await race(250);
+    // The timers of a hidden tab are late, so here none of them has run.
+    vi.advanceTimersByTime(3500);
+    expect(screen.queryByText('No new timing')).toBeNull();
+
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(screen.getByText('No new timing')).toBeDefined();
+  });
+
   it('says when the timing has stopped, and is still about the race when the hub has closed it', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     await open();
     await race(250);
     const dimmed = () => document.querySelector<HTMLElement>('.layout')!.dataset.stale;
@@ -570,7 +582,7 @@ describe('the Race screen', () => {
     expect(screen.getByText('Laps left')).toBeDefined();
 
     await deliver(room(2));
-    await race(250.1);
+    await race(251);
     expect(screen.queryByText('No new timing')).toBeNull();
     expect(dimmed()).toBe('false');
   });
@@ -692,6 +704,29 @@ describe('the Race screen', () => {
       await close();
       expect(link()).toBe('/sessions/of-ada?driver=4');
       await pass(60);
+      expect(link()).toBe('/sessions/of-ada?driver=4');
+    });
+
+    /** A slow device draws the newest, and not everything that was before it. */
+    it('knows that a race is over when the one who finished has left before that was drawn', async () => {
+      answer(session(BEN, ADA));
+      await drive();
+      const [last] = [...simulateRace({ cars: CARS, until: 200 })].slice(-1);
+      const after = (seconds: number, finishStatus: number) => ({
+        ...last!.snapshot,
+        sessionSeconds: last!.snapshot.sessionSeconds + seconds,
+        drivers: last!.snapshot.drivers
+          .filter(({ driverKey }) => driverKey !== 'Dan Drum' || finishStatus === 1)
+          .map((row) => (row.driverKey === 'Dan Drum' ? { ...row, finishStatus } : row)),
+      });
+      // From here on the page is drawing.
+      await act(async () => socket().receive(after(0.1, 0)));
+      await act(async () => socket().receive(after(0.2, 1)));
+      expect(link()).toBeUndefined();
+
+      await deliver(after(0.3, 0));
+      await pass(0);
+      expect(screen.queryByRole('row', { name: /Dan Drum/ })).toBeNull();
       expect(link()).toBe('/sessions/of-ada?driver=4');
     });
 

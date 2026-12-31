@@ -357,7 +357,8 @@ end.
 
 ### Stores outside React, read in slices
 Live data and layouts are in plain classes that replace objects and never change them. A component reads one
-part with `useSyncExternalStore`, and only those whose part changed are drawn again.
+part with `useSyncExternalStore`, and only those whose part changed are drawn again. What comes steadily is told
+with `emitSoon`, so that a slow device draws the newest and not all of them one after another.
 - **Example:** `web/packages/shared/src/live/useLive.ts`
 
 ### Data at 60 frames a second goes round React

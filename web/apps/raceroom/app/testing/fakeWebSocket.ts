@@ -35,9 +35,15 @@ export class FakeWebSocket {
     this.onclose?.();
   }
 
-  /** Delivers a message from the hub. */
-  deliver(message: LiveViewMessage): void {
+  /** Delivers a message from the hub. When the page still draws the one before, it draws this one later. */
+  receive(message: LiveViewMessage): void {
     this.onmessage?.(new MessageEvent('message', { data: JSON.stringify(message) }));
+  }
+
+  /** Delivers a message from the hub, and has the page draw it at once, as when the tab is shown. */
+  deliver(message: LiveViewMessage): void {
+    this.receive(message);
+    document.dispatchEvent(new Event('visibilitychange'));
   }
 }
 

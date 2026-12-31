@@ -9,6 +9,7 @@ import {
   useRace,
   useRooms,
   useSessionState,
+  useSilent,
   useTower,
 } from '../live/useLive';
 import { ReplayControls } from '../replay/ReplayControls';
@@ -38,9 +39,6 @@ import { useField } from './useField';
 const NO_ROWS: readonly TowerRow[] = [];
 const NO_DRIVERS: readonly string[] = [];
 const NO_RECORDINGS: readonly string[] = [];
-
-/** Timing comes ten times a second. This is more than a short network hiccup. */
-const SILENT_AFTER_MS = 3000;
 
 interface Choice {
   readonly roomId: string;
@@ -101,17 +99,6 @@ function firstDriver(rows: readonly TowerRow[]): string | null {
   return keys.sort()[0] ?? rows[0]?.driverKey ?? null;
 }
 
-/** Whether nothing newer than this message has come for a while. */
-function useSilent(message: unknown): boolean {
-  const [old, setOld] = useState<unknown>(null);
-  useEffect(() => {
-    const timer = setTimeout(() => setOld(message), SILENT_AFTER_MS);
-    return () => clearTimeout(timer);
-  }, [message]);
-
-  return message !== null && old === message;
-}
-
 /** How far the race is, by the leader. */
 function progressText(
   rows: readonly TowerRow[],
@@ -165,8 +152,9 @@ function Room({
   const race = useRace();
   const state = useSessionState();
   const connected = useConnected();
-  const silent = useSilent(tower);
   const rows = tower !== null && tower.roomId === roomId ? tower.drivers : null;
+  // There is no race yet when the timing is still the one from before the session was left.
+  const silent = useSilent() && rows !== null && race !== null;
   const field = useField(rows ?? NO_ROWS);
   const session = state !== null && state.roomId === roomId ? state : null;
 
@@ -213,12 +201,7 @@ function Room({
   const closed = ended || (room !== null && open === null);
   const isRace = room !== null && room.sessionType === sim.raceSessionType;
   // The game can stay on the results for minutes, and then the session is still open.
-  // Once over is over, also when the only one who has finished leaves.
-  const [finishedRoom, setFinishedRoom] = useState<string | null>(null);
-  if (isRace && rows !== null && race?.flagged === true && finishedRoom !== roomId) {
-    setFinishedRoom(roomId);
-  }
-  const over = closed || (room !== null && finishedRoom === roomId);
+  const over = closed || (isRace && rows !== null && race?.over === true);
   const copy = useStoredCopy(over ? room!.recordingIds : NO_RECORDINGS, selected, closed);
 
   // Only a link from another game's dashboard leads here. Its cars could be named but not read.

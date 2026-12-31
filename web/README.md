@@ -186,6 +186,14 @@ laptop well before it does on a desktop.
 
 `telemetry/store.test.ts` pins that rule directly, and it is the one to keep passing.
 
+**The page is drawn again only when the last drawing is on the screen.** The timing comes ten times a second, and a slow
+device can need longer than that to draw it. The store takes every message in at once. It tells React about the timing,
+the slow frames and the laps with `emitSoon`, which waits for the frame, and then until the messages that came meanwhile are
+read, so what is drawn is the newest. With `emit`, for the connection, errors and rooms, React hears it at once. So it does
+when another car has telemetry, because the hub only sends that after the page has asked. A hidden tab has no frames:
+there the page is drawn once a second, and again when it is shown. How old the timing is goes by when it came, and not by
+when it was drawn.
+
 A followed car sends one `carFrame` message at two rates. The hub passes its `payload` on without
 reading it, so what is inside is an agreement between the RaceRoom collector
 (`RaceRoomLiveProjection`) and this app:
