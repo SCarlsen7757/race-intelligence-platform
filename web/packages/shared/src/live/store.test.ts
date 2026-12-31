@@ -174,34 +174,38 @@ describe('what comes while the page is drawn', () => {
     expect(drawn).toEqual([1, 3, 4]);
   });
 
+  /** One after another from the next frame on, on a device that needs this long for each. */
+  function waiting(count: number, eachMs: number, read: (n: number) => void) {
+    let now = performance.now();
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    vi.advanceTimersToNextFrame();
+    const next = (n: number) => {
+      read(n);
+      now += eachMs;
+      if (n < count) {
+        setTimeout(() => next(n + 1));
+      }
+    };
+    setTimeout(() => next(1));
+    vi.advanceTimersByTime(100);
+  }
+
   /** Otherwise each drawing is of the oldest of them, and there are more every time. */
   it('is not drawn before all that waits is read', () => {
     const { store, drawn } = watched();
     store.apply(at(1));
-    vi.advanceTimersToNextFrame();
+    waiting(8, 60, (n) => store.apply(at(1 + n)));
 
-    const readNext = (left: number) => {
-      store.apply(at(10 - left));
-      if (left > 0) {
-        setTimeout(() => readNext(left - 1));
-      }
-    };
-    setTimeout(() => readNext(8));
-    vi.advanceTimersByTime(100);
-
-    expect(drawn).toEqual([1, 10]);
+    expect(drawn).toEqual([1, 9]);
   });
 
   it('is drawn some time, also when there is no end to it', () => {
     const { store, drawn } = watched();
-    let seconds = 0;
-    const endless = setInterval(() => store.apply(at(seconds++)), 1);
-
-    vi.advanceTimersByTime(3 * MOST_READING_MS);
-    clearInterval(endless);
+    store.apply(at(1));
+    waiting(40, MOST_READING_MS / 10, (n) => store.apply(at(1 + n)));
 
     expect(drawn.length).toBeGreaterThan(2);
-    expect(drawn.length).toBeLessThan(6);
+    expect(drawn.length).toBeLessThan(7);
   });
 
   it('does not hold back what is said about the connection', () => {

@@ -85,8 +85,6 @@ export class LiveStore {
   /** Whether something has come since that they were not told. */
   private untold = false;
   private toldAt = 0;
-  /** How many messages there have been. */
-  private read = 0;
 
   /** Subscribes to everything React shows. Never fires for a fast frame. */
   subscribe = (listener: () => void): (() => void) => {
@@ -148,7 +146,6 @@ export class LiveStore {
 
   /** Applies one message from the socket. */
   apply(message: LiveViewMessage): void {
-    this.read++;
     switch (message.type) {
       case 'roomList':
         this.rooms = message.rooms;
@@ -353,15 +350,12 @@ export class LiveStore {
     this.toldAt = performance.now();
     if (!this.drawing) {
       this.drawing = true;
-      afterPaint(
-        () => this.read,
-        () => {
-          this.drawing = false;
-          if (this.untold) {
-            this.emit();
-          }
-        },
-      );
+      afterPaint(() => {
+        this.drawing = false;
+        if (this.untold) {
+          this.emit();
+        }
+      });
     }
 
     for (const listener of this.listeners) {
