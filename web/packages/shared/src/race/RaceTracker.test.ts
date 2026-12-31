@@ -381,6 +381,34 @@ describe('where a driver comes out', () => {
   });
 });
 
+describe('the end', () => {
+  const { snapshot } = [...simulateRace({ cars: [car('a'), car('b')], until: 1 })][0]!;
+  const finished = {
+    ...snapshot,
+    drivers: snapshot.drivers.map((row) =>
+      row.driverKey === 'a' ? { ...row, finishStatus: 1 } : row,
+    ),
+  };
+  const without = { ...snapshot, drivers: snapshot.drivers.filter((row) => row.driverKey !== 'a') };
+
+  it('has been when the only one who had finished has left', () => {
+    const tracker = new RaceTracker();
+    expect(tracker.push(snapshot)).toMatchObject({ flagged: false, over: false });
+    expect(tracker.push(finished)).toMatchObject({ flagged: true, over: true });
+    expect(tracker.push(without)).toMatchObject({ flagged: false, over: true });
+  });
+
+  it('is not that of the session before', () => {
+    const tracker = new RaceTracker();
+    tracker.push(finished);
+    expect(tracker.push({ ...snapshot, roomId: 'another' }).over).toBe(false);
+
+    tracker.push(finished);
+    tracker.reset();
+    expect(tracker.push(snapshot).over).toBe(false);
+  });
+});
+
 describe('the share of the lap', () => {
   it('is the distance when no lap is known', () => {
     expect(shareAt(null, 0.3)).toBe(0.3);

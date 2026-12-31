@@ -40,6 +40,10 @@ const HIDDEN_EVERY_MS = 1000;
  * the page than it takes for the next one to come. What comes steadily is told with {@link emitSoon}, which
  * waits until the last drawing is on the screen and all that came meanwhile is read. Otherwise the page
  * would fall further behind for as long as it is open.
+ *
+ * So React doesn't see every state. What has to be noticed when it passes is noticed in {@link apply}, such as that
+ * somebody has finished. And a component that is drawn for a reason of its own reads what is newest, and is ahead of
+ * the others until the next drawing. None may count on another part of the store being just as new.
  */
 export class LiveStore {
   /**
@@ -365,7 +369,8 @@ export class LiveStore {
 
   /** Tells the listeners at once too, unless they are still drawing. Then it is when they are done, and only once. */
   protected emitSoon(): void {
-    // The timers of a hidden tab can be a minute late, but its messages are not.
+    // The timers of a hidden tab can be a minute late, but its messages are not. The last one before they stop waits
+    // until the tab is shown.
     const due = document.hidden && performance.now() - this.toldAt >= HIDDEN_EVERY_MS;
     if (this.drawing && !due) {
       this.untold = true;

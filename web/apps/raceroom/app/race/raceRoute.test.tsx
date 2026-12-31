@@ -695,6 +695,29 @@ describe('the Race screen', () => {
       expect(link()).toBe('/sessions/of-ada?driver=4');
     });
 
+    /** A slow device draws the newest, and not everything that was before it. */
+    it('knows that a race is over when the one who finished has left before that was drawn', async () => {
+      answer(session(BEN, ADA));
+      await drive();
+      const [last] = [...simulateRace({ cars: CARS, until: 200 })].slice(-1);
+      const after = (seconds: number, finishStatus: number) => ({
+        ...last!.snapshot,
+        sessionSeconds: last!.snapshot.sessionSeconds + seconds,
+        drivers: last!.snapshot.drivers
+          .filter(({ driverKey }) => driverKey !== 'Dan Drum' || finishStatus === 1)
+          .map((row) => (row.driverKey === 'Dan Drum' ? { ...row, finishStatus } : row)),
+      });
+      // From here on the page is drawing.
+      await act(async () => socket().receive(after(0.1, 0)));
+      await act(async () => socket().receive(after(0.2, 1)));
+      expect(link()).toBeUndefined();
+
+      await deliver(after(0.3, 0));
+      await pass(0);
+      expect(screen.queryByRole('row', { name: /Dan Drum/ })).toBeNull();
+      expect(link()).toBe('/sessions/of-ada?driver=4');
+    });
+
     it('says when there is none, and finds one that comes late', async () => {
       answer(NOT_THERE);
       await drive();
