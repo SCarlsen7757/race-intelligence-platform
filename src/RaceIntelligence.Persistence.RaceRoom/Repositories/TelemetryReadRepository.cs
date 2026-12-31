@@ -180,6 +180,9 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
         var columns = string.Concat(
             channels.Select(name => $", sample.{RaceRoomChannels.ByName[name].Column}")
                 .Concat(highest.Select((_, i) => $", step.highest_{i}")));
+        // The last sample of each step is looked up by the whole primary key. With only its number, or without the limit,
+        // the database reads all of the recording again to find them. The time is of that sample, and not the latest of
+        // the step, because the clock of a PC can be set back.
         command.CommandText = $"""
             WITH span AS (
                 SELECT min(sequence_number) AS first, max(sequence_number) AS last
@@ -187,14 +190,18 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
                 WHERE recording_id = @recording_id
             ),
             step AS (
-                SELECT max(sequence_number) AS last{maxima}
-                FROM telemetry_samples CROSS JOIN span
+                SELECT max(sequence_number) AS last, (array_agg(timestamp ORDER BY sequence_number DESC))[1] AS taken_at{maxima}
+                FROM telemetry_samples
                 WHERE recording_id = @recording_id
-                GROUP BY lap_number, (sequence_number - span.first) * @steps / (span.last - span.first + 1)
+                GROUP BY lap_number, (sequence_number - (SELECT first FROM span)) * @steps / (SELECT last - first + 1 FROM span)
             )
             SELECT sample.lap_number{columns}
             FROM step
-            JOIN telemetry_samples AS sample ON sample.recording_id = @recording_id AND sample.sequence_number = step.last
+            CROSS JOIN LATERAL (
+                SELECT * FROM telemetry_samples
+                WHERE recording_id = @recording_id AND timestamp = step.taken_at AND sequence_number = step.last
+                LIMIT 1
+            ) AS sample
             ORDER BY step.last
             """;
         command.Parameters.Add(Parameter(command, "recording_id", recordingId));

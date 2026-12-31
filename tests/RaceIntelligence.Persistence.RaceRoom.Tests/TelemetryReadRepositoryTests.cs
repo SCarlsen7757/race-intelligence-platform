@@ -107,6 +107,32 @@ public sealed class TelemetryReadRepositoryTests(PostgresFixture fixture)
         trend.Channels["brakeTempFl"].ShouldBe([400f, 900f, 400f, 400f, 400f]);
     }
 
+    [Theory]
+    [InlineData(4, new[] { 1, 1, 1, 2, 2 }, new[] { 24, 49, 59, 74, 99 })]
+    [InlineData(1, new[] { 1, 2 }, new[] { 59, 99 })]
+    public async Task A_trend_goes_by_the_order_of_the_samples_when_the_clock_is_set_back(int steps, int[] laps, int[] samples)
+    {
+        await using var db = fixture.CreateContext();
+        var id = await SampleFactory.CreateRecordingAsync(db);
+        // After every ten samples the clock goes back by a minute, so the last sample of most steps is not the latest one.
+        await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(id, [.. SampleFactory.TelemetryBatch(id, 100)
+            .Select(reading => reading with
+            {
+                Sample = reading.Sample with
+                {
+                    LapNumber = reading.Sample.SequenceNumber < 60 ? 1 : 2,
+                    Timestamp = reading.Sample.Timestamp.AddMinutes(-(reading.Sample.SequenceNumber / 10)),
+                    FuelLeft = reading.Sample.SequenceNumber,
+                },
+            })]);
+
+        var trend = await new TelemetryReadRepository(db).ReadTrendAsync(
+            id, ["fuelLeft"], [], steps, TestContext.Current.CancellationToken);
+
+        trend.LapNumbers.ShouldBe(laps);
+        trend.Channels["fuelLeft"].ShouldBe(samples.Select(sample => (object?)(float)sample));
+    }
+
     [Fact]
     public async Task A_trend_is_empty_without_telemetry()
     {
