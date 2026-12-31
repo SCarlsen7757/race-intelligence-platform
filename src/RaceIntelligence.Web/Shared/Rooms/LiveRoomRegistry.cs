@@ -262,21 +262,18 @@ public sealed class LiveRoomRegistry(
     /// — and the collector re-announces on every connection, so the gap is bounded by a single
     /// frame rather than a whole race.
     /// </remarks>
-    /// <param name="identity">Who sent it.</param>
-    /// <param name="frame">What it sent.</param>
-    /// <param name="number">The number of the message with which its hub sent it. A later one is higher.</param>
-    public void ApplyStandings(LivePublisherIdentity identity, LiveStandingsFrame frame, long number = 0)
+    public void ApplyStandings(LivePublisherIdentity identity, LiveStandingsFrame frame)
     {
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(frame);
 
         lock (_gate)
         {
-            ApplyStandings(identity, frame, number, TimeSpan.Zero);
+            ApplyStandings(identity, frame, TimeSpan.Zero, timeProvider.GetUtcNow());
         }
     }
 
-    private void ApplyStandings(LivePublisherIdentity identity, LiveStandingsFrame frame, long number, TimeSpan age)
+    private void ApplyStandings(LivePublisherIdentity identity, LiveStandingsFrame frame, TimeSpan age, DateTimeOffset nowUtc)
     {
         if (_placements.GetValueOrDefault(identity.ClientId)?.Room is not { } room)
         {
@@ -284,7 +281,7 @@ public sealed class LiveRoomRegistry(
         }
 
         var isFirst = !room.HasTiming;
-        if (room.ApplyStandings(identity, frame, number, age, timeProvider.GetUtcNow()) is not { } update)
+        if (room.ApplyStandings(identity, frame, age, nowUtc) is not { } update)
         {
             return;
         }
@@ -333,7 +330,8 @@ public sealed class LiveRoomRegistry(
                 Remove(placement.Identity, recordingId: null);
             }
 
-            foreach (var (identity, session, standings, standingsAge, standingsNumber, slow) in collectors)
+            var now = timeProvider.GetUtcNow();
+            foreach (var (identity, session, standings, standingsAge, slow) in collectors)
             {
                 if (IsReplaced(identity))
                 {
@@ -348,9 +346,9 @@ public sealed class LiveRoomRegistry(
                 }
 
                 var room = _placements[identity.ClientId].Room;
-                if (standings is not null && room.IsNews(identity, standings, standingsNumber))
+                if (standings is not null && room.IsNews(identity, standings))
                 {
-                    ApplyStandings(identity, standings, standingsNumber, standingsAge);
+                    ApplyStandings(identity, standings, standingsAge, now);
                 }
 
                 // It can have become part of another one with that.

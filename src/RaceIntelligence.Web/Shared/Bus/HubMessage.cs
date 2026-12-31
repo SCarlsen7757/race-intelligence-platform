@@ -33,7 +33,6 @@ public sealed record ConnectedCollectors([property: Key(0)] IReadOnlyList<Connec
 /// <param name="Session">The session that it is in.</param>
 /// <param name="Standings">Its latest timing, or null before the first.</param>
 /// <param name="StandingsAge">How long ago that came. An age, because the keeper's clock may be another one.</param>
-/// <param name="StandingsNumber">The number of the message that it came with, so that the keeper sees whether that got lost.</param>
 /// <param name="Slow">Its latest slow telemetry, or null before the first.</param>
 [MessagePackObject]
 public sealed record ConnectedCollector(
@@ -41,8 +40,7 @@ public sealed record ConnectedCollector(
     [property: Key(1)] LiveSessionFrame Session,
     [property: Key(2)] LiveStandingsFrame? Standings,
     [property: Key(3)] TimeSpan StandingsAge,
-    [property: Key(4)] long StandingsNumber,
-    [property: Key(5)] LiveCarFrame? Slow);
+    [property: Key(4)] LiveCarFrame? Slow);
 
 /// <summary>
 /// A viewer asks for something that this hub doesn't know, or this hub missed something. The keeper answers with

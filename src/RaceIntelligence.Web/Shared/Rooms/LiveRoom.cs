@@ -209,11 +209,10 @@ public sealed class LiveRoom
     /// </summary>
     /// <param name="identity">Who sent it.</param>
     /// <param name="frame">What it sent.</param>
-    /// <param name="number">The number of the message with which its hub sent it.</param>
     /// <param name="age">How long ago it came to the hub that the publisher is connected to.</param>
     /// <param name="nowUtc">The time now.</param>
     /// <returns>What viewers should now be sent. Null if it is not for this room, see <see cref="PublisherOf"/>.</returns>
-    public LiveRoomUpdate? ApplyStandings(LivePublisherIdentity identity, LiveStandingsFrame frame, long number, TimeSpan age, DateTimeOffset nowUtc)
+    public LiveRoomUpdate? ApplyStandings(LivePublisherIdentity identity, LiveStandingsFrame frame, TimeSpan age, DateTimeOffset nowUtc)
     {
         ArgumentNullException.ThrowIfNull(frame);
 
@@ -224,7 +223,6 @@ public sealed class LiveRoom
 
         var receivedAtUtc = nowUtc - age;
         state.Standings = LiveStandingsContractMapper.ToCore(frame);
-        state.StandingsNumber = number;
         state.StandingsReceivedAtUtc = receivedAtUtc;
         (state.StandingsAge, state.StandingsAgeAt) = (age, _timeProvider.GetTimestamp());
         _newestStandingsAtUtc = Later(receivedAtUtc, _newestStandingsAtUtc);
@@ -264,19 +262,16 @@ public sealed class LiveRoom
     }
 
     /// <summary>
-    /// Whether the publisher sent this after what is here, so that it got lost. By the number of the message and not by what
-    /// it says: a replay that is paused sends the same again every second, to say that it is still there.
+    /// Whether this is not what the publisher last sent. For what its hub sends a second time, which is never older. Not by
+    /// which time is later, because the clock of a gaming PC can be set back.
     /// </summary>
-    internal bool IsNews(LivePublisherIdentity identity, LiveStandingsFrame frame, long number) =>
-        PublisherOf(identity, frame.RecordingId) is { } state && (state.Standings is null || number > state.StandingsNumber);
+    internal bool IsNews(LivePublisherIdentity identity, LiveStandingsFrame frame) =>
+        PublisherOf(identity, frame.RecordingId) is { } state && state.Standings?.CapturedAtUtc != frame.CapturedAtUtc;
 
     /// <summary>How long ago the latest timing of a publisher came.</summary>
     private TimeSpan AgeOf(LivePublisherState state) => state.StandingsAge + _timeProvider.GetElapsedTime(state.StandingsAgeAt);
 
-    /// <summary>
-    /// Whether this is not the slow telemetry that the publisher last sent. For what its hub sends a second time, which is
-    /// never older. Not by which time is later, because the clock of a gaming PC can be set back.
-    /// </summary>
+    /// <inheritdoc cref="IsNews(LivePublisherIdentity, LiveStandingsFrame)"/>
     internal bool IsNews(LivePublisherIdentity identity, LiveCarFrame frame) =>
         PublisherOf(identity, frame.RecordingId) is { } state && state.LatestSlow?.CapturedAtUtc != frame.CapturedAtUtc;
 
@@ -751,9 +746,6 @@ internal sealed class LivePublisherState(LivePublisherIdentity identity)
     /// arrival is the only ordering the hub can trust across publishers.
     /// </remarks>
     public DateTimeOffset StandingsReceivedAtUtc { get; set; }
-
-    /// <summary>The number of the message that they came with.</summary>
-    public long StandingsNumber { get; set; }
 
     /// <summary>How old they were at <see cref="StandingsAgeAt"/>.</summary>
     public TimeSpan StandingsAge { get; set; }

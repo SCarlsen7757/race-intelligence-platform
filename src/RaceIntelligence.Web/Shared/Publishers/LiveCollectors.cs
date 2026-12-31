@@ -57,11 +57,7 @@ public sealed class LiveCollectors(HubLink keeper, ConnectionNumbers numbers, Ti
                     break;
             }
 
-            var number = keeper.Send(new CollectorSays(identity, message));
-            if (ReferenceEquals(message, collector.Standings))
-            {
-                collector.StandingsNumber = number;
-            }
+            keeper.Send(new CollectorSays(identity, message));
         }
     }
 
@@ -88,7 +84,6 @@ public sealed class LiveCollectors(HubLink keeper, ConnectionNumbers numbers, Ti
                     collector.Session!,
                     collector.Standings,
                     timeProvider.GetElapsedTime(collector.StandingsAt),
-                    collector.StandingsNumber,
                     collector.Slow)),
             ]));
         }
@@ -103,8 +98,6 @@ public sealed class LiveCollectors(HubLink keeper, ConnectionNumbers numbers, Ti
         public LiveStandingsFrame? Standings { get; set; }
 
         public long StandingsAt { get; set; }
-
-        public long StandingsNumber { get; set; }
 
         public LiveCarFrame? Slow { get; set; }
 

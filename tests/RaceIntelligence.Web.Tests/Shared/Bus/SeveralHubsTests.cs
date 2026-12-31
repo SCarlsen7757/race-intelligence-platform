@@ -197,32 +197,6 @@ public sealed class SeveralHubsTests
         }
     }
 
-    /// <summary>The timing itself got lost on its way to the keeper, but the hub also says every two seconds what came last.</summary>
-    [Fact]
-    public void Timing_of_a_paused_replay_that_got_lost_comes_with_the_next_report()
-    {
-        var anna = new Collector(_a, _time, "anna", "bo") { StandsStillSince = _time.GetUtcNow() };
-        anna.Announce().See();
-        _bus.Deliver();
-        var watching = new Page(_b);
-        watching.OpenOnlyRoom();
-        _bus.Fates = () => TestLiveBus.Fate.GetsLost;
-        for (var i = 0; i < 3; i++)
-        {
-            _time.Advance(TimeSpan.FromSeconds(1));
-            anna.See();
-        }
-
-        _bus.Fates = null;
-        _time.Advance(TimeSpan.FromSeconds(0.2));
-        Report();
-        watching.Read();
-        watching.Tower!.AgeSeconds.ShouldBe(0.2, 0.001);
-        var page = new Page(_b);
-        page.OpenOnlyRoom();
-        page.Tower!.AgeSeconds.ShouldBe(0.2, 0.001);
-    }
-
     /// <summary>
     /// Anna sees more cars but nothing comes from there any more, so the timing is Bo's after a while. What her hub says about
     /// the last timing takes long to arrive, and is not something new because of that.
