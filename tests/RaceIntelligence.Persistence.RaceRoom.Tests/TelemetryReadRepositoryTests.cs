@@ -115,13 +115,16 @@ public sealed class TelemetryReadRepositoryTests(PostgresFixture fixture)
         await using var db = fixture.CreateContext();
         var id = await SampleFactory.CreateRecordingAsync(db);
         // After every ten samples the clock goes back by a minute, so the last sample of most steps is not the latest one.
+        // Every other sample has the time of the one before it.
         await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(id, [.. SampleFactory.TelemetryBatch(id, 100)
             .Select(reading => reading with
             {
                 Sample = reading.Sample with
                 {
                     LapNumber = reading.Sample.SequenceNumber < 60 ? 1 : 2,
-                    Timestamp = reading.Sample.Timestamp.AddMinutes(-(reading.Sample.SequenceNumber / 10)),
+                    Timestamp = reading.Sample.Timestamp
+                        .AddMinutes(-(reading.Sample.SequenceNumber / 10))
+                        .AddMilliseconds(-20 * (reading.Sample.SequenceNumber % 2)),
                     FuelLeft = reading.Sample.SequenceNumber,
                 },
             })]);
