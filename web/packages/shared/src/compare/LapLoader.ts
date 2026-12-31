@@ -338,7 +338,7 @@ export class LapLoader {
     }
   }
 
-  /** The lap has grown. Its old times would be wrong, also when the new ones never come. */
+  /** What is here of the lap is old. Its times would be wrong, also when the new ones never come. */
   private forget(lap: number): void {
     this.grown.add(lap);
     this.read.delete(lap);
@@ -349,6 +349,11 @@ export class LapLoader {
   }
 
   private refuseLap(lap: number, why: string): void {
+    // It was timed, and can have grown to more than can be read since.
+    if (this.read.has(lap)) {
+      this.forget(lap);
+    }
+
     this.loaded = { ...this.loaded, refused: new Map([...this.loaded.refused, [lap, why]]) };
   }
 

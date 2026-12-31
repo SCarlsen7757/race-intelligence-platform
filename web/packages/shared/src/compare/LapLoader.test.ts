@@ -346,9 +346,15 @@ describe('loading laps', () => {
     }
   });
 
-  it('times those beside a lap that has grown without it when it is refused', async () => {
-    serve((laps, names) => (names === ALL && laps[0] === 6 ? 400 : undefined));
-    growLap6();
+  it.each([
+    ['when it was found to have grown', true],
+    ['before anybody knew that it has grown', false],
+  ])('has no times of a lap that is refused %s', async (_, isFound) => {
+    serve((laps, names) => (names !== TIMING && laps.includes(6) ? 400 : undefined));
+    if (isFound) {
+      growLap6();
+    }
+
     const loader = load(upTo(9), [2]);
 
     await vi.waitFor(() => expect(loaded(loader)).toEqual([1, 2, 3, 4, 5, 7, 8, 9]));
