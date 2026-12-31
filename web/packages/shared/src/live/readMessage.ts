@@ -23,12 +23,17 @@ export function readMessage(text: string): LiveViewMessage {
 }
 
 function rowsOf({ columns, rows }: TowerTable): TowerRow[] {
-  return rows.map(
-    (values) =>
-      // Not one assignment by name after the other: objects made like that take three times the memory. What is null is
-      // left out, as in every other message.
-      Object.fromEntries(
-        columns.map((name, i) => [name, values[i]]).filter(([, value]) => value !== null),
-      ) as unknown as TowerRow,
-  );
+  return rows.map((values) => {
+    if (values.length !== columns.length) {
+      throw new Error(
+        `A row of the timing has ${values.length} values for ${columns.length} columns.`,
+      );
+    }
+
+    // Not one assignment by name after the other: objects made like that take three times the memory. What is null is
+    // left out, as in every other message.
+    return Object.fromEntries(
+      columns.map((name, i) => [name, values[i]]).filter(([, value]) => value !== null),
+    ) as unknown as TowerRow;
+  });
 }

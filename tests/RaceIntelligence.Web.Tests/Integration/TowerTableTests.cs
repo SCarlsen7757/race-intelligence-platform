@@ -14,12 +14,15 @@ public sealed class TowerTableTests
 
     private static readonly JsonSerializerOptions Indented = new(LiveViewJson.Default) { WriteIndented = true, NewLine = "\n" };
 
-    /// <summary>One with everything, one with real zeros and a lap that didn't count, and one of which nothing is known.</summary>
+    /// <summary>
+    /// One with everything, one with real zeros and a lap that didn't count, and one of which nothing is known. No two
+    /// fields of the same type have the same value in every row, so that two that are swapped are noticed.
+    /// </summary>
     private static readonly TowerRow[] Rows =
     [
-        new("4242", "Kimi Räikkönen", false, 11, "8600", "9001", 1, 1, 12, 0.42420003f, 92750.0625, 91125.4027, true,
-            [30500.123, null, null], [30125, 60250.5, 92750.0625], [29875, 59500, 91125.4027], 1250.75, true, 1, 2, 0, 1, LiveDataTier.Self),
-        new("7", "Zoë \"Zed\" 山本", true, 0, "8600", null, 2, 2, 0, 0, null, null, false,
+        new("4242", "Kimi Räikkönen", false, 11, "8600", "9001", 3, 2, 12, 0.42420003f, 92750.0625, 91125.4027, true,
+            [30500.123, null, null], [30125, 60250.5, 92750.0625], [29875, 59500, 91125.4027], 1250.75, false, 1, 4, 0, 5, LiveDataTier.Self),
+        new("7", "Zoë \"Zed\" 山本", true, 0, "8600", null, 4, 1, 0, 0, null, null, false,
             [null, null, null], [], [], 0, false, 0, 0, 0, 0, LiveDataTier.Observed),
         new("1", "", false, null, null, null, null, null, null, null, null, null, null,
             [], [], [], null, null, -1, null, -1, null, LiveDataTier.Observed),
@@ -85,6 +88,15 @@ public sealed class TowerTableTests
         TowerRow[] field = [.. Enumerable.Range(1, 60).Select(i => car with { DriverKey = $"76561198{i:000000000}", Position = i })];
 
         JsonSerializer.SerializeToUtf8Bytes<LiveViewMessage>(Timing(field), LiveViewJson.Default).Length.ShouldBeLessThan(24 * 1024);
+    }
+
+    /// <summary>The hub asks for everything again then, and doesn't show values in the wrong place.</summary>
+    [Fact]
+    public void A_row_without_a_value_for_every_column_is_refused()
+    {
+        var sent = Json<LiveViewMessage>(Timing(Rows)).Replace("[\"4242\",", "[", StringComparison.Ordinal);
+
+        Should.Throw<JsonException>(() => JsonSerializer.Deserialize<LiveViewMessage>(sent, LiveViewJson.Default)).Message.ShouldContain("columns");
     }
 
     [Fact]

@@ -67,6 +67,11 @@ internal sealed class TowerRowsConverter : JsonConverter<IReadOnlyList<TowerRow>
             writer.WriteStartArray();
             foreach (var row in table.RootElement.GetProperty("rows").EnumerateArray())
             {
+                if (row.GetArrayLength() != columns.Length)
+                {
+                    throw new JsonException($"A row of the timing has {row.GetArrayLength()} values for {columns.Length} columns.");
+                }
+
                 writer.WriteStartObject();
                 foreach (var (name, value) in columns.Zip(row.EnumerateArray()))
                 {

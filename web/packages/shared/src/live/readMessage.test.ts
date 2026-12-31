@@ -13,6 +13,15 @@ describe('readMessage', () => {
     expect(example.rows[2]).not.toHaveProperty('bestLapMs');
   });
 
+  it('refuses a row that does not have a value for every column', () => {
+    const { drivers } = example.message;
+    const short = { ...drivers, rows: [drivers.rows[0]!.slice(1)] };
+
+    expect(() => readMessage(JSON.stringify({ ...example.message, drivers: short }))).toThrow(
+      'columns',
+    );
+  });
+
   it('does not touch the other messages', () => {
     const history = {
       type: 'lapHistory',
