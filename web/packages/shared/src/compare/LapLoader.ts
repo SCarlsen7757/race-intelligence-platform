@@ -90,8 +90,9 @@ interface Request {
  * A lap is only ready when the laps before and after it have been read too, because the car crosses
  * the line between two of them.
  *
- * While the recording goes on, its last lap can have grown between one request and the next. Then the laps are asked for
- * with all their channels, as many as possible at once, so that what is shown of a lap is of one moment.
+ * While the recording goes on, its last lap can grow between one request and the next. Then the laps are asked for with
+ * all their channels, as many as possible at once and one request after the other, so that what is shown of a lap is of
+ * one moment. A recording that has ended does not grow: the collector sends its end after the last of its samples.
  */
 export class LapLoader {
   private readonly laps: readonly number[];
@@ -140,7 +141,7 @@ export class LapLoader {
     this.isLaterOff = false;
     // Nobody waits for whole laps that are not among these any more, and they would slow these down.
     const missing = this.awaited();
-    if (missing.length > 0) {
+    if (missing.length > 0 && (this.isOver || wanted.others === undefined)) {
       for (const request of this.requests) {
         if (request.isWhole && !request.laps.some((lap) => missing.includes(lap))) {
           this.drop(request);
@@ -207,11 +208,17 @@ export class LapLoader {
 
     const { others } = this.wanted;
     const all = others === undefined ? [] : this.laps;
+    if (!this.isOver) {
+      return this.requests.size > 0
+        ? null
+        : (this.ask(CHOSEN, this.chosen()) ??
+            this.ask(SCREEN, others === undefined ? this.first() : all));
+    }
 
     return (
       this.ask(CHOSEN, this.chosen()) ??
       this.ask(SCREEN, this.first()) ??
-      this.ask(SCREEN, all, this.isOver ? others : undefined) ??
+      this.ask(SCREEN, all, others) ??
       (this.isLaterOff ? null : this.ask(LATER, all))
     );
   }
@@ -229,7 +236,7 @@ export class LapLoader {
         this.isMissing(lap, isWhole) && !requests.some((request) => request.laps.includes(lap)),
     );
     // A second request uses the time that the first is waiting. It is not worth it for what nobody waits for.
-    const atOnce = purpose === LATER || !this.isOver ? 1 : 2;
+    const atOnce = purpose === LATER ? 1 : 2;
     const isBusy =
       this.most < LAPS_PER_REQUEST
         ? requests.length > 0

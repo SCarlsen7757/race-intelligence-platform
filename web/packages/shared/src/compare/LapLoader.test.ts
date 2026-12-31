@@ -420,6 +420,19 @@ describe('loading laps', () => {
       [12, 13, 14, 15, 16, 17, 18],
     ]);
     expect(askedWith(asked, ALL)).toEqual(asked);
+    // Another lap that is chosen waits for its turn, and does not stop what is on its way.
+    const other = new LapLoader('s', upTo(20), TEST_LAPS, track, 'timed', false);
+    const before = asked.length;
+    other.want({ laps: [4, 2], firstOf: [13], others: timing });
+    await vi.waitFor(() => expect(asked).toHaveLength(before + 2), { interval: 1 });
+    other.want({ laps: [20, 2], firstOf: [13], others: timing });
+    await vi.waitFor(() => expect(loaded(other)).toEqual(upTo(20)));
+    expect(asked.slice(before)).toEqual([
+      [4, 3, 5, 2, 1],
+      [6, 7, 8, 9, 10, 11, 12, 13],
+      [20, 19],
+      [14, 15, 16, 17, 18],
+    ]);
     expect(busiest).toBe(1);
     expect(isTimedOnly).toBe(false);
   });
