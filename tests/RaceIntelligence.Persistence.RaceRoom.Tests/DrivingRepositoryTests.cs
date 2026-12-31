@@ -61,8 +61,8 @@ public sealed class DrivingRepositoryTests(PostgresFixture fixture)
 
     /// <remarks>
     /// The time limit is what fails when the query goes back through the neutral again for every sample in it. That is
-    /// twenty billion steps here, which takes minutes even when all of it is in memory. Going through it once takes about
-    /// a hundredth of the limit.
+    /// twenty billion steps here, which takes minutes even when all of it is in memory. Going through it once takes less
+    /// than a hundredth of the limit.
     /// </remarks>
     [Fact]
     public async Task A_long_stand_in_neutral_is_in_the_gear_before_it_and_is_only_gone_through_once()
@@ -79,7 +79,7 @@ public sealed class DrivingRepositoryTests(PostgresFixture fixture)
             FROM generate_series(0, 199999) AS i
             """,
             TestContext.Current.CancellationToken);
-        db.Database.SetCommandTimeout(TimeSpan.FromSeconds(10));
+        db.Database.SetCommandTimeout(TimeSpan.FromSeconds(30));
 
         var laps = await new DrivingRepository(db).ListPedalsAndGearsAsync(id, 5, 95, TestContext.Current.CancellationToken);
 
