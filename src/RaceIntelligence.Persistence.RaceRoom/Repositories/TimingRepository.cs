@@ -292,19 +292,33 @@ public sealed class TimingRepository(RaceRoomDbContext db, ILogger<TimingReposit
     /// <summary>
     /// Every moment is stored once, from the earliest recording that has it. So the result is the same whoever uploads first.
     /// </summary>
+    /// <remarks>
+    /// OFFSET 0 and LIMIT 1 do not change what is found. Without them PostgreSQL makes one join of it all, which reads every
+    /// snapshot of the session and compares each of them with all the others. With them it looks up the times in the index:
+    /// once for each recording, and once for each snapshot.
+    /// </remarks>
     private Task DeleteKnownSnapshotsAsync(Guid sessionId, DateTimeOffset from, DateTimeOffset to, CancellationToken ct) =>
         db.Database.ExecuteSqlAsync($"""
-            DELETE FROM timing_snapshots snapshot
-            USING recordings recording
-            WHERE recording.session_id = {sessionId} AND snapshot.recording_id = recording.id
-              AND snapshot.captured_at_utc BETWEEN {from}::timestamptz + recording.clock_ahead - {SameMoment}::interval
-                                               AND {to}::timestamptz + recording.clock_ahead + {SameMoment}::interval
-              AND EXISTS (
-                SELECT FROM recordings earlier
-                JOIN timing_snapshots known ON known.recording_id = earlier.id
-                WHERE earlier.session_id = {sessionId} AND earlier.id < recording.id
-                  AND known.captured_at_utc BETWEEN snapshot.captured_at_utc - recording.clock_ahead + earlier.clock_ahead - {SameMoment}::interval
-                                                AND snapshot.captured_at_utc - recording.clock_ahead + earlier.clock_ahead + {SameMoment}::interval)
+            DELETE FROM timing_snapshots
+            WHERE (recording_id, snapshot_number) IN (
+                SELECT recording.id, snapshot.snapshot_number
+                FROM recordings recording
+                CROSS JOIN LATERAL (
+                    SELECT snapshot_number, captured_at_utc FROM timing_snapshots
+                    WHERE recording_id = recording.id
+                      AND captured_at_utc BETWEEN {from}::timestamptz + recording.clock_ahead - {SameMoment}::interval
+                                              AND {to}::timestamptz + recording.clock_ahead + {SameMoment}::interval
+                    OFFSET 0) snapshot
+                WHERE recording.session_id = {sessionId}
+                  AND EXISTS (
+                    SELECT FROM recordings earlier
+                    CROSS JOIN LATERAL (
+                        SELECT FROM timing_snapshots
+                        WHERE recording_id = earlier.id
+                          AND captured_at_utc BETWEEN snapshot.captured_at_utc - recording.clock_ahead + earlier.clock_ahead - {SameMoment}::interval
+                                                  AND snapshot.captured_at_utc - recording.clock_ahead + earlier.clock_ahead + {SameMoment}::interval
+                        LIMIT 1) known
+                    WHERE earlier.session_id = {sessionId} AND earlier.id < recording.id))
             """, ct);
 
     /// <summary>

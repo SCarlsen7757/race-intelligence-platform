@@ -398,6 +398,91 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
         paged.Select(snapshot => snapshot.CapturedAtUtc).ShouldBe(snapshots.Select(snapshot => snapshot.CapturedAtUtc));
     }
 
+    /// <summary>Both look twice a second, and never at the same moment. Bo's go when Anna has them, whichever of the two is stored first.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Two_moments_are_the_same_up_to_three_quarters_of_a_second(bool joinedBefore)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = fixture.CreateContext();
+        var views = await StoreApartAsync(db, SampleFactory.UniqueId());
+        if (joinedBefore)
+        {
+            await new TimingRepository(db).JoinOthersAsync(views[1].Id, ct);
+        }
+
+        await SendAsync(views[1], Later(views[1], 109.249, 109.25, 110.75, 110.751, 120, 129.249, 130.75, 130.751));
+        await SendAsync(views[0], Later(views[0], 110, 130));
+        await new TimingRepository(db).JoinOthersAsync(views[1].Id, ct);
+
+        var later = await new TimingRepository(db).ReadAsync(views[0].Id, after: Noon.AddSeconds(105), limit: 1_000, ct);
+        later.Select(snapshot => snapshot.SecondsRemaining).ShouldBe([109.249, 110, 110.751, 120, 129.249, 130, 130.751]);
+        later.ShouldAllBe(snapshot => snapshot.Cars.Count == Drivers.Length);
+        // Those of the moments that are gone went with them.
+        (await db.Database.SqlQuery<int>(
+            $"""
+            SELECT count(*)::int AS "Value" FROM timing_cars
+            WHERE recording_id IN ({views[0].Id}, {views[1].Id}) AND snapshot_number >= {FirstLater}
+            """).SingleAsync(ct)).ShouldBe(later.Count * Drivers.Length);
+    }
+
+    /// <summary>
+    /// The first has recorded for hours. Then neither an upload nor a second driver who comes in may read all of that, or
+    /// compare every moment with every other one.
+    /// </summary>
+    [Fact]
+    public async Task What_is_known_is_looked_up_by_its_time_however_long_the_race_is()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = fixture.CreateContext();
+        var views = await StoreApartAsync(db, SampleFactory.UniqueId());
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO timing_snapshots (recording_id, snapshot_number, captured_at_utc, race_length_unit, pit_window_status, pit_window_unit, sector_starts, sector_yellows)
+            SELECT {views[0].Id}, number, {Noon.AddHours(1)} + number * interval '0.5 s', 0, 0, 0, array[]::real[], array[]::boolean[]
+            FROM generate_series(1000, 21000) number
+            """, ct);
+        await db.Database.ExecuteSqlRawAsync("ANALYZE timing_snapshots", ct);
+        var plans = new PlansOfDeletes();
+        await using var watched = Failing(plans);
+
+        await new TimingRepository(watched).JoinOthersAsync(views[1].Id, ct);
+        await new TimingRepository(watched).WriteAsync(views[0].Id, Later(views[0], 110, 110.5), ct);
+
+        (await CountSessionsAsync(db, views)).ShouldBe(1);
+        plans.Seen.Count.ShouldBe(2);
+        foreach (var plan in plans.Seen)
+        {
+            plan.ShouldNotContain("Seq Scan on timing_snapshots");
+            // Those of the recordings that something is deleted from, and those that are known.
+            Regex.Count(plan, "Index Cond: .*recording_id = .*captured_at_utc >= .*captured_at_utc <= ").ShouldBe(2, plan);
+        }
+
+        // The upload has two moments, and Anna's recording has thousands.
+        Regex.Matches(plans.Seen[1], @"actual rows=(\d+)").Select(rows => int.Parse(rows.Groups[1].Value, CultureInfo.InvariantCulture))
+            .ShouldAllBe(rows => rows <= 2, plans.Seen[1]);
+    }
+
+    /// <summary>The number of the first snapshot that <see cref="Later"/> makes.</summary>
+    private const int FirstLater = 500;
+
+    /// <summary>Only the timing of these moments, which are after everything else.</summary>
+    private static TimingBatch Later(View view, params double[] moments)
+    {
+        var last = view.Batches()[^1];
+        return last with
+        {
+            Laps = [],
+            Snapshots = [.. moments.Select((moment, index) => last.Snapshots[^1] with
+            {
+                SnapshotNumber = FirstLater + index, CapturedAtUtc = Noon.AddSeconds(moment + view.Ahead), SecondsRemaining = moment,
+                // Entity Framework keeps an object for one snapshot only.
+                Cars = [.. last.Snapshots[^1].Cars.Select(car => car with { })],
+            })],
+        };
+    }
+
     /// <summary>Anna has two laps in common with each of the others, which is not enough, and four with both of them together.</summary>
     [Fact]
     public async Task Two_that_become_one_can_be_what_a_third_was_waiting_for()
@@ -616,6 +701,37 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
         public override ValueTask<InterceptionResult<DbTransaction>> TransactionStartingAsync(
             DbConnection connection, TransactionStartingEventData eventData, InterceptionResult<DbTransaction> result, CancellationToken cancellationToken = default) =>
             Interlocked.Increment(ref _started) is 2 or 3 ? throw new TimeoutException("no search") : new(result);
+    }
+
+    /// <summary>Asks how PostgreSQL does it, each time that snapshots are deleted. That deletes them, so it is undone.</summary>
+    private sealed class PlansOfDeletes : DbCommandInterceptor
+    {
+        public List<string> Seen { get; } = [];
+
+        public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.StartsWith("DELETE FROM timing_snapshots", StringComparison.Ordinal))
+            {
+                var statement = command.CommandText;
+                command.CommandText = "EXPLAIN (ANALYZE, TIMING OFF) " + statement;
+                await command.Transaction!.SaveAsync("plan", cancellationToken);
+                List<string> lines = [];
+                await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
+                {
+                    while (await reader.ReadAsync(cancellationToken))
+                    {
+                        lines.Add(reader.GetString(0));
+                    }
+                }
+
+                await command.Transaction.RollbackAsync("plan", cancellationToken);
+                command.CommandText = statement;
+                Seen.Add(string.Join('\n', lines));
+            }
+
+            return result;
+        }
     }
 
     private sealed class StopsAfterStoring : DbTransactionInterceptor
