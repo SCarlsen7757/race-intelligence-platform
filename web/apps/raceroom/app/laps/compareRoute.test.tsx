@@ -1,6 +1,7 @@
 import { expectAccessible } from '@race-intelligence/shared/testing/accessible.ts';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { StoredLapSamples } from '@race-intelligence/shared/history/contracts.ts';
 import { drive, durationOf, type DrivenLap } from '@race-intelligence/shared/testing/drive.ts';
 import { renderApp } from '../testing/renderApp';
 
@@ -1316,6 +1317,45 @@ describe('comparing the laps of a stored session', () => {
       expect(screen.getByRole('button', { name: 'Lap 3, corner 2, +0.30' })).toBeDefined();
       expect(screen.getByRole('button', { name: 'Lap 2, whole lap, Best' })).toBeDefined();
       await expectAccessible();
+    });
+
+    it('has no old times when a lap that has grown can not be loaded again', async () => {
+      serve({ [HERE]: { ...SESSION, channels: braking } });
+      const asked = (url: string) => {
+        const query = new URLSearchParams(url.split('?')[1]);
+        return { laps: query.get('lap'), channels: query.get('channels')?.split(',') ?? [] };
+      };
+      // Lap 4 had not come to the first corner yet when it was timed.
+      const answer = vi.mocked(fetch).getMockImplementation()!;
+      vi.mocked(fetch).mockImplementation(async (input, init) => {
+        const response = await answer(input, init);
+        const { laps, channels } = asked(input as string);
+        if (laps !== '4' || channels.length !== 2) {
+          return response;
+        }
+
+        const body = (await response.json()) as { laps: StoredLapSamples[] };
+        const lap = body.laps[0]!;
+        const channelsThen = Object.fromEntries(
+          Object.entries(lap.channels).map(([name, values]) => [name, values.slice(0, 500)]),
+        );
+        const then = { ...lap, sampleCount: 500, channels: channelsThen };
+        return new Response(JSON.stringify({ ...body, laps: [then] }));
+      });
+      const repair = breakDown((url) => {
+        const { laps, channels } = asked(url);
+        return laps === '4' && channels.includes('simulationTime') && channels.length > 2;
+      });
+      await renderApp(`/sessions/${HERE}?tab=corners`);
+
+      expect(await screen.findByText('The laps could not be loaded.')).toBeDefined();
+      expect(screen.queryByRole('grid', { name: 'Corners' })).toBeNull();
+
+      repair();
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      await table();
+      expect(screen.getByRole('button', { name: /^Lap 4, corner 1, \+0\.\d+$/ })).toBeDefined();
+      expect(screen.queryByText('The laps could not be loaded.')).toBeNull();
     });
 
     it('is one stop for Tab, and the arrows, Home and End go on from there', async () => {

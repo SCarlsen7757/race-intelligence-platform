@@ -309,13 +309,61 @@ describe('loading laps', () => {
     }
   });
 
-  it('says so when a lap that has grown can not be loaded again', async () => {
-    const asked = serve((laps, names) => (names === ALL && laps[0] === 6 ? 503 : undefined));
+  it('has no old times of a lap that has grown, also when it can not be loaded again', async () => {
+    let isDown = true;
+    const asked = serve((laps, names) =>
+      names === ALL && laps[0] === 6 && isDown ? 503 : undefined,
+    );
+    growLap6();
+    const loader = load(upTo(9), [2]);
+    /** What there was of these three each time that the page heard of it, without what stayed the same. */
+    const seen: string[] = [];
+    loader.subscribe(() => {
+      const { timings, failed } = loader.current();
+      const timed = [5, 6, 7].filter((lap) => timings.has(lap)).join();
+      const now = `${timed}${failed ? ' failed' : ''}`;
+      if (seen.at(-1) !== now) {
+        seen.push(now);
+      }
+    });
+
+    await vi.waitFor(() => expect(loader.current().failed).toBe(true));
+    // They go when it is found, and not when the answer comes.
+    expect(seen).toEqual(['', '5,6,7', '', ' failed']);
+    expect([...loader.current().timings.keys()].sort()).toEqual([1, 2, 3, 4, 8, 9]);
+    expect(loaded(loader).filter((lap) => lap >= 5 && lap <= 7)).toEqual([]);
+
+    isDown = false;
+    loader.want({ laps: [2], others: timing });
+    await vi.waitFor(() => expect(loaded(loader)).toEqual(upTo(9)));
+    expect(loader.current().failed).toBe(false);
+    expect(askedWith(asked, ALL)).toEqual([[2, 1, 3], [6], [6]]);
+    expect(askedWith(asked, TIMING).flat()).toEqual([4, 5, 6, 7, 8, 9]);
+    for (const lap of [5, 6, 7]) {
+      expect(loader.current().traces.get(lap)).toEqual(traceOf(lap));
+      const { elapsed, started, complete } = traceOf(lap);
+      expect(loader.current().timings.get(lap)).toMatchObject({ elapsed, started, complete });
+    }
+  });
+
+  it('times those beside a lap that has grown without it when it is refused', async () => {
+    serve((laps, names) => (names === ALL && laps[0] === 6 ? 400 : undefined));
     growLap6();
     const loader = load(upTo(9), [2]);
 
-    await vi.waitFor(() => expect(loader.current().failed).toBe(true));
-    expect(askedWith(asked, ALL)).toEqual([[2, 1, 3], [6]]);
+    await vi.waitFor(() => expect(loaded(loader)).toEqual([1, 2, 3, 4, 5, 7, 8, 9]));
+    const { timings, refused, failed } = loader.current();
+    expect([...refused]).toEqual([[6, 'Refused 6.']]);
+    expect(failed).toBe(false);
+    expect(timings.has(6)).toBe(false);
+    expect(timings.get(5)!.complete).toBe(false);
+    for (const [lap, alone] of [
+      [5, lapTrace(TEST_LAPS, track, LAPS[4]!, lapEdges(LAPS[3]!).tail)!],
+      [7, lapTrace(TEST_LAPS, track, LAPS[6]!, undefined, lapEdges(LAPS[7]!).head)!],
+    ] as const) {
+      const { elapsed, started, complete } = alone;
+      expect(timings.get(lap)).toMatchObject({ elapsed, started, complete });
+    }
   });
 
   it('does not mind that a lap failed which nobody wants any more', async () => {

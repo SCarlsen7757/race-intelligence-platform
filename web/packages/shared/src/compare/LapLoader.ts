@@ -97,8 +97,8 @@ export class LapLoader {
   /** Laps from a refused request. One of them is to blame, so each is asked for alone. */
   private readonly alone = new Set<number>();
   /**
-   * Laps with more samples than when they were timed. What is here of them is of no use for the rest, so all of it is
-   * asked for at once, or it could have grown again.
+   * Laps with more samples than when they were timed. Nothing is kept of them, and all of it is asked for at once, or
+   * they could have grown again.
    */
   private readonly grown = new Set<number>();
   private readonly listeners = new Set<() => void>();
@@ -237,7 +237,7 @@ export class LapLoader {
     const lap = missing.find((lap) => this.alone.has(lap)) ?? missing[0]!;
     // What is here of a lap is not asked for again.
     const channelsOf = (lap: number) => {
-      const known = this.grown.has(lap) ? {} : (this.read.get(lap)?.samples?.channels ?? {});
+      const known = this.read.get(lap)?.samples?.channels ?? {};
       return timing ?? this.sim.channels.filter((name) => !(name in known));
     };
     const channels = channelsOf(lap);
@@ -319,21 +319,13 @@ export class LapLoader {
   private accept({ laps: asked, isWhole }: Request, laps: readonly StoredLapSamples[]): void {
     for (const lap of laps) {
       const known = this.read.get(lap.lapNumber)?.samples;
-      let samples = lap;
-      if (this.grown.delete(lap.lapNumber)) {
-        // Those beside it were timed with it. None of the three has a trace yet, so they are all timed again.
-        const timings = new Map(this.loaded.timings);
-        [-1, 0, 1].forEach((beside) => timings.delete(lap.lapNumber + beside));
-        this.loaded = { ...this.loaded, timings };
-      } else if (known != null) {
-        if (known.sampleCount !== lap.sampleCount) {
-          this.grown.add(lap.lapNumber);
-          continue;
-        }
-
-        samples = { ...lap, channels: { ...known.channels, ...lap.channels } };
+      if (known != null && known.sampleCount !== lap.sampleCount) {
+        this.forget(lap.lapNumber);
+        continue;
       }
 
+      this.grown.delete(lap.lapNumber);
+      const samples = { ...lap, channels: { ...known?.channels, ...lap.channels } };
       this.read.set(lap.lapNumber, { isWhole, samples, edges: lapEdges(samples) });
     }
 
@@ -344,6 +336,16 @@ export class LapLoader {
         this.refuseLap(lap, 'The read service did not answer with this lap.');
       }
     }
+  }
+
+  /** The lap has grown. Its old times would be wrong, also when the new ones never come. */
+  private forget(lap: number): void {
+    this.grown.add(lap);
+    this.read.delete(lap);
+    // Those beside it were timed with it. None of the three has a trace yet, because that takes all of this one.
+    const timings = new Map(this.loaded.timings);
+    [lap - 1, lap, lap + 1].forEach((old) => timings.delete(old));
+    this.loaded = { ...this.loaded, timings };
   }
 
   private refuseLap(lap: number, why: string): void {
