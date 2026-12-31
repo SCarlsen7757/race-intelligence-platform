@@ -440,7 +440,7 @@ gives them, because its charts have the same ones.
 
 #### Reading it a second time
 
-The samples, the trend, and the pedals and gears have an `ETag`. A browser keeps the answer and asks each time whether it
+The samples, the trend, and the pedals and gears have an `ETag`, unless the answer is over 16 MB. A browser keeps the answer and asks each time whether it
 is still the same. If so it gets a 304 without a body. How that is decided is in
 [patterns.md](patterns.md#a-browser-may-keep-a-large-answer).
 

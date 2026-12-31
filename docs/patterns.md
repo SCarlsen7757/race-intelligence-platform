@@ -188,7 +188,8 @@ Never make the tag of something that stands for the data, such as the number of 
 would be faster, and would show old values as soon as one was changed without it. A time to keep an answer for would do the
 same.
 - **Example:** `src/RaceIntelligence.Read.Api/Shared/SameAnswer.cs`
-- **Not for:** small answers, where it saves nothing.
+- **Not for:** small answers, where it saves nothing. An answer over 16 MB is sent without a tag, because it would be kept in
+  memory for it.
 - **Checked by:** `KeptAnswersTests`
 
 ### It is clear who saves
