@@ -258,7 +258,7 @@ describe('loading laps', () => {
 
       const body = (await response.json()) as { laps: StoredLapSamples[] };
       const laps = body.laps.map((lap) =>
-        lap.lapNumber === 6
+        lap.lapNumber === 6 && times++ === 0
           ? {
               ...lap,
               sampleCount: 100,
@@ -270,10 +270,11 @@ describe('loading laps', () => {
       );
       return new Response(JSON.stringify({ ...body, laps }));
     });
+    let times = 0;
     const loader = load(upTo(6), [2]);
 
     await vi.waitFor(() => expect(loaded(loader)).toEqual(upTo(6)));
-    expect(askedWith(asked, ALL)).toEqual([[2, 1, 3], [6]]);
+    expect(askedWith(asked, TIMING)).toEqual([[4, 5, 6], [6]]);
     expect(loader.current().traces.get(6)!.elapsed).toEqual(
       lapTrace(TEST_LAPS, track, LAPS[5]!, lapEdges(LAPS[4]!).tail)!.elapsed,
     );

@@ -75,10 +75,6 @@ const SCATTER = 'scatter';
 
 const ONLY_IN_A_RACE = [RACE_TAB.id];
 
-const FOR_LAPS: NeededLaps = { compared: true, timings: true };
-const FOR_CORNERS: NeededLaps = { compared: false, timings: true };
-const FOR_SAMPLED: NeededLaps = { compared: false, timings: false };
-
 /** The tabs that come with the dashboard. */
 function readyTabs({ laps, stored }: SimDefinition): readonly ReadyTab[] {
   const { distributions, relations } = laps;
@@ -314,7 +310,7 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
           data={data}
           search={search}
           own={own}
-          needed={corners ? FOR_CORNERS : sampled ? FOR_SAMPLED : FOR_LAPS}
+          needed={corners ? 'timings' : sampled ? 'corners' : 'traces'}
         >
           {(compared) =>
             corners ? (

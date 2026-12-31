@@ -1,11 +1,4 @@
-import {
-  firstWithTrace,
-  LapLoader,
-  NOTHING_LOADED,
-  type Extent,
-  type LoadedLaps,
-  type Wanted,
-} from './LapLoader';
+import { firstWithTrace, LapLoader, type Extent, type LoadedLaps, type Wanted } from './LapLoader';
 import type { TraceReader } from './simLaps';
 import type { StoredSessionData } from './storedSession';
 import type { Track } from './track';
@@ -42,8 +35,7 @@ class DriverLoader implements LapSource {
   private wanted: Wanted = { laps: [] };
   /** The first lap that has a trace, of those where only that one is wanted. */
   private first: number | undefined;
-  private loaded: readonly LoadedLaps[] = [];
-  private snapshot: LoadedLaps = NOTHING_LOADED;
+  private snapshot: LoadedLaps;
 
   constructor(private readonly parts: readonly Part[]) {
     this.snapshot = this.together();
@@ -88,24 +80,16 @@ class DriverLoader implements LapSource {
   };
 
   private together(): LoadedLaps {
-    const before = this.loaded;
-    const loaded = this.parts.map(({ loader }) => loader.current());
-    this.loaded = loaded;
-    /** The same map as before when nothing in it is new, as from one loader. */
-    const join = <T>(
-      known: ReadonlyMap<number, T>,
-      of: (laps: LoadedLaps) => ReadonlyMap<number, T>,
-    ): ReadonlyMap<number, T> =>
-      before.length > 0 && loaded.every((laps, i) => of(laps) === of(before[i]!))
-        ? known
-        : new Map(
-            loaded.flatMap((laps, i) => [...of(laps)].filter(([lap]) => this.parts[i]!.has(lap))),
-          );
+    const loaded = this.parts.map(({ loader, has }) => ({ ...loader.current(), has }));
 
     return {
-      traces: join(this.snapshot.traces, ({ traces }) => traces),
-      timings: join(this.snapshot.timings, ({ timings }) => timings),
-      refused: join(this.snapshot.refused, ({ refused }) => refused),
+      traces: new Map(loaded.flatMap(({ traces, has }) => [...traces].filter(([lap]) => has(lap)))),
+      timings: new Map(
+        loaded.flatMap(({ timings, has }) => [...timings].filter(([lap]) => has(lap))),
+      ),
+      refused: new Map(
+        loaded.flatMap(({ refused, has }) => [...refused].filter(([lap]) => has(lap))),
+      ),
       failed: loaded.some(({ failed }) => failed),
     };
   }

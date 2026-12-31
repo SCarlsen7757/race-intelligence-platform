@@ -95,16 +95,22 @@ feeds them to the same `CarHistory` as on the live screens, so stops are found i
 and the stored charts read the car from `CarView`. In a stored session the lines have all of the session,
 and the numbers are from the end of the chosen lap.
 
-On Laps, two laps are compared under a set of traces. Every lap of the session is loaded with a few
-channels, for the lap times and the losses. A set names the channels of its own, and those are only loaded
-for the two laps on screen. RaceRoom's sets are in `laps/traceSets.ts`.
+On Laps, two laps are compared under a set of traces. They are loaded with a few channels, for the values and the
+losses. A set names the channels of its own, and those are only loaded for the two laps on screen. RaceRoom's sets
+are in `laps/traceSets.ts`.
+
+The list beside them needs no more of the other laps than when the car was where. So `compare/LapLoader.ts` first loads
+the two laps, then only the channels in `SimLaps.timing` of all the others, and then the rest of their channels, for when
+one is chosen. A lap of which only the timing is there is a `LapTiming`. It becomes a `LapTrace` when everything is,
+also of the laps beside it, because its values at the line can be from those.
 
 The track map beside them is `SimLaps.map`. The read service says which lap to draw the circuit from, also
 one from another session on the same layout, and that lap is read like any other. RaceRoom's positions are
 in `laps/circuitMap.ts`. What is pointed at is in a `Cursor`, so that moving it only draws the cursor again.
 
 Corners uses the same laps, which are loaded once for both tabs. It times every lap from one place in
-`SimLaps.corners` to the next, in `compare/cornerTimes.ts`.
+`SimLaps.corners` to the next, in `compare/cornerTimes.ts`. Only the lap that the corners are those of has to be there
+with its values, and the timing of the others.
 
 Histograms counts the same traces: how much of the time each value came, on two laps or one part of them.
 Its charts are `SimLaps.distributions`, and `compare/SampledView.tsx` loads the channels of those on

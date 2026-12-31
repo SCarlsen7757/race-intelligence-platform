@@ -22,9 +22,6 @@ const CHOSEN = 0;
 const SCREEN = 1;
 const LATER = 2;
 
-/** How many requests there can be for each at once. A second one uses the time that the first is waiting. */
-const AT_ONCE = [2, 2, 1] as const;
-
 /**
  * Whether to load the laps beside a lap too. Without them its values can be read, but it cannot be
  * timed.
@@ -99,8 +96,6 @@ export class LapLoader {
   private readonly read = new Map<number, ReadLap>();
   /** Laps from a refused request. One of them is to blame, so each is asked for alone. */
   private readonly alone = new Set<number>();
-  /** Laps with more samples than when they were timed. What is here of them is of no use for the rest. */
-  private readonly grown = new Set<number>();
   private readonly listeners = new Set<() => void>();
   private wanted: Wanted = { laps: [] };
   private readonly requests = new Set<Request>();
@@ -218,11 +213,13 @@ export class LapLoader {
       (lap) =>
         this.isMissing(lap, isWhole) && !requests.some((request) => request.laps.includes(lap)),
     );
+    // A second request uses the time that the first is waiting. It is not worth it for what nobody waits for.
+    const atOnce = purpose === LATER ? 1 : 2;
     const isBusy =
       this.most < LAPS_PER_REQUEST
         ? requests.length > 0
         : requests.some((request) => request.purpose < purpose) ||
-          requests.filter((request) => request.purpose === purpose).length >= AT_ONCE[purpose];
+          requests.filter((request) => request.purpose === purpose).length >= atOnce;
     if (missing.length === 0 || isBusy) {
       return null;
     }
@@ -230,7 +227,7 @@ export class LapLoader {
     const lap = missing.find((lap) => this.alone.has(lap)) ?? missing[0]!;
     // What is here of a lap is not asked for again.
     const channelsOf = (lap: number) => {
-      const known = this.grown.has(lap) ? {} : (this.read.get(lap)?.samples?.channels ?? {});
+      const known = this.read.get(lap)?.samples?.channels ?? {};
       return timing ?? this.sim.channels.filter((name) => !(name in known));
     };
     const channels = channelsOf(lap);
@@ -310,20 +307,13 @@ export class LapLoader {
   private accept({ laps: asked, isWhole }: Request, laps: readonly StoredLapSamples[]): void {
     for (const lap of laps) {
       const known = this.read.get(lap.lapNumber)?.samples;
-      let samples = lap;
-      if (this.grown.delete(lap.lapNumber)) {
-        const timings = new Map(this.loaded.timings);
-        timings.delete(lap.lapNumber);
-        this.loaded = { ...this.loaded, timings };
-      } else if (known != null) {
-        if (known.sampleCount !== lap.sampleCount) {
-          this.grown.add(lap.lapNumber);
-          continue;
-        }
-
-        samples = { ...lap, channels: { ...known.channels, ...lap.channels } };
+      if (known != null && known.sampleCount !== lap.sampleCount) {
+        // It is still being driven, so the two do not belong together. Both are asked for again.
+        this.read.delete(lap.lapNumber);
+        continue;
       }
 
+      const samples = { ...lap, channels: { ...known?.channels, ...lap.channels } };
       this.read.set(lap.lapNumber, { isWhole, samples, edges: lapEdges(samples) });
     }
 
