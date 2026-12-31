@@ -102,10 +102,10 @@ export class LapLoader {
   /** Laps from a refused request. One of them is to blame, so each is asked for alone. */
   private readonly alone = new Set<number>();
   /**
-   * Laps with more samples than when they were timed. Nothing is kept of them, and all of it is asked for at once, or
-   * they could have grown again.
+   * Laps to ask for with all their channels at once, because it went wrong in parts: they had more samples than when they
+   * were timed, or a part was refused. Only when all of a lap is refused, it is.
    */
-  private readonly grown = new Set<number>();
+  private readonly inOnePiece = new Set<number>();
   private readonly listeners = new Set<() => void>();
   private wanted: Wanted = { laps: [] };
   private readonly requests = new Set<Request>();
@@ -182,7 +182,7 @@ export class LapLoader {
 
   private first(): readonly number[] {
     const first = firstWithTrace(this.wanted.firstOf ?? [], this.loaded);
-    return [...(first === undefined ? [] : this.withBeside([first])), ...this.grown];
+    return [...(first === undefined ? [] : this.withBeside([first])), ...this.inOnePiece];
   }
 
   /** The whole laps that somebody waits for now. */
@@ -259,7 +259,7 @@ export class LapLoader {
     const lap = missing.find((lap) => this.alone.has(lap)) ?? missing[0]!;
     // What is here of a lap is not asked for again.
     const channelsOf = (lap: number) => {
-      const known = this.read.get(lap)?.samples?.channels ?? {};
+      const known = this.inOnePiece.has(lap) ? {} : (this.read.get(lap)?.samples?.channels ?? {});
       return timing ?? this.sim.channels.filter((name) => !(name in known));
     };
     const channels = channelsOf(lap);
@@ -310,14 +310,13 @@ export class LapLoader {
     this.start();
   }
 
-  private refuse({ laps, isWhole, most }: Request, cause: unknown): void {
+  private refuse({ laps, isWhole, channels, most }: Request, cause: unknown): void {
     const isAnswer = cause instanceof ReadApiError;
-    // What was timed stays, because it still is of all the samples of the lap.
     if (isAnswer && cause.status < 500 && cause.status !== 429 && !this.isLate(cause)) {
       if (laps.length > 1) {
         laps.forEach((lap) => this.alone.add(lap));
       } else {
-        this.refuseLap(laps[0]!, cause.message);
+        this.refuseLap(laps[0]!, channels, cause.message);
       }
 
       return;
@@ -351,7 +350,10 @@ export class LapLoader {
     return this.isOver && status === 408;
   }
 
-  private accept({ laps: asked, isWhole }: Request, laps: readonly StoredLapSamples[]): void {
+  private accept(
+    { laps: asked, isWhole, channels }: Request,
+    laps: readonly StoredLapSamples[],
+  ): void {
     for (const lap of laps) {
       const known = this.read.get(lap.lapNumber)?.samples;
       if (known != null && known.sampleCount !== lap.sampleCount) {
@@ -359,7 +361,10 @@ export class LapLoader {
         continue;
       }
 
-      this.grown.delete(lap.lapNumber);
+      if (isWhole) {
+        this.inOnePiece.delete(lap.lapNumber);
+      }
+
       const samples = { ...lap, channels: { ...known?.channels, ...lap.channels } };
       this.read.set(lap.lapNumber, { isWhole, samples, edges: lapEdges(samples) });
     }
@@ -368,14 +373,14 @@ export class LapLoader {
     const answered = new Set(laps.map(({ lapNumber }) => lapNumber));
     for (const lap of asked) {
       if (!answered.has(lap)) {
-        this.refuseLap(lap, 'The read service did not answer with this lap.');
+        this.refuseLap(lap, channels, 'The read service did not answer with this lap.');
       }
     }
   }
 
   /** What is here of the lap is old. Its times would be wrong, also when the new ones never come. */
   private forget(lap: number): void {
-    this.grown.add(lap);
+    this.inOnePiece.add(lap);
     this.read.delete(lap);
     // Those beside it were timed with it. None of the three has a trace yet, because that takes all of this one.
     const timings = new Map(this.loaded.timings);
@@ -383,7 +388,12 @@ export class LapLoader {
     this.loaded = { ...this.loaded, timings };
   }
 
-  private refuseLap(lap: number, why: string): void {
+  private refuseLap(lap: number, channels: readonly string[], why: string): void {
+    if (this.isOver && channels.length < this.sim.channels.length) {
+      this.inOnePiece.add(lap);
+      return;
+    }
+
     this.loaded = { ...this.loaded, refused: new Map([...this.loaded.refused, [lap, why]]) };
   }
 

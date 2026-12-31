@@ -369,6 +369,21 @@ describe('loading laps', () => {
     }
   });
 
+  it.each([
+    ['its timing', TIMING],
+    ['the rest of its channels', REST],
+  ])('asks for all of a lap at once when %s is refused', async (_, part) => {
+    const asked = serve((laps, names) => (names === part && laps.includes(6) ? 400 : undefined));
+    const loader = load(upTo(9), [2]);
+
+    await vi.waitFor(() => expect(loaded(loader)).toEqual(upTo(9)));
+    expect(loader.current().refused.size).toBe(0);
+    expect(askedWith(asked, ALL)).toEqual([[2, 1, 3], [6]]);
+    for (const lap of [5, 6, 7]) {
+      expect(loader.current().traces.get(lap)).toEqual(traceOf(lap));
+    }
+  });
+
   it.each([400, 408, 503])('keeps the times of a lap when its values answer %d', async (status) => {
     const asked = serve((laps, names) =>
       names !== TIMING && laps.includes(6) ? status : undefined,
