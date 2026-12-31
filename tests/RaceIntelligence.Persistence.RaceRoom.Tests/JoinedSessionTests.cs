@@ -416,8 +416,15 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
         await SendAsync(views[0], Later(views[0], 110, 130));
         await new TimingRepository(db).JoinOthersAsync(views[1].Id, ct);
 
-        var later = (await new TimingRepository(db).ReadAsync(views[0].Id, after: Noon.AddSeconds(105), limit: 1_000, ct)).Select(snapshot => snapshot.SecondsRemaining);
-        later.ShouldBe([109.249, 110, 110.751, 120, 129.249, 130, 130.751]);
+        var later = await new TimingRepository(db).ReadAsync(views[0].Id, after: Noon.AddSeconds(105), limit: 1_000, ct);
+        later.Select(snapshot => snapshot.SecondsRemaining).ShouldBe([109.249, 110, 110.751, 120, 129.249, 130, 130.751]);
+        later.ShouldAllBe(snapshot => snapshot.Cars.Count == Drivers.Length);
+        // Those of the moments that are gone went with them.
+        (await db.Database.SqlQuery<int>(
+            $"""
+            SELECT count(*)::int AS "Value" FROM timing_cars
+            WHERE recording_id IN ({views[0].Id}, {views[1].Id}) AND snapshot_number >= {FirstLater}
+            """).SingleAsync(ct)).ShouldBe(later.Count * Drivers.Length);
     }
 
     /// <summary>
@@ -449,9 +456,16 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
         {
             plan.ShouldNotContain("Seq Scan on timing_snapshots");
             // Those of the recordings that something is deleted from, and those that are known.
-            Regex.Count(plan, "Index Cond: .*captured_at_utc >=").ShouldBe(2, plan);
+            Regex.Count(plan, "Index Cond: .*recording_id = .*captured_at_utc >= .*captured_at_utc <= ").ShouldBe(2, plan);
         }
+
+        // The upload has two moments, and Anna's recording has thousands.
+        Regex.Matches(plans.Seen[1], @"actual rows=(\d+)").Select(rows => int.Parse(rows.Groups[1].Value, CultureInfo.InvariantCulture))
+            .ShouldAllBe(rows => rows <= 2, plans.Seen[1]);
     }
+
+    /// <summary>The number of the first snapshot that <see cref="Later"/> makes.</summary>
+    private const int FirstLater = 500;
 
     /// <summary>Only the timing of these moments, which are after everything else.</summary>
     private static TimingBatch Later(View view, params double[] moments)
@@ -462,7 +476,9 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
             Laps = [],
             Snapshots = [.. moments.Select((moment, index) => last.Snapshots[^1] with
             {
-                SnapshotNumber = 500 + index, CapturedAtUtc = Noon.AddSeconds(moment + view.Ahead), SecondsRemaining = moment,
+                SnapshotNumber = FirstLater + index, CapturedAtUtc = Noon.AddSeconds(moment + view.Ahead), SecondsRemaining = moment,
+                // Entity Framework keeps an object for one snapshot only.
+                Cars = [.. last.Snapshots[^1].Cars.Select(car => car with { })],
             })],
         };
     }
@@ -687,7 +703,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
             Interlocked.Increment(ref _started) is 2 or 3 ? throw new TimeoutException("no search") : new(result);
     }
 
-    /// <summary>Asks how PostgreSQL is going to do it, each time that snapshots are deleted.</summary>
+    /// <summary>Asks how PostgreSQL does it, each time that snapshots are deleted. That deletes them, so it is undone.</summary>
     private sealed class PlansOfDeletes : DbCommandInterceptor
     {
         public List<string> Seen { get; } = [];
@@ -698,7 +714,8 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
             if (command.CommandText.StartsWith("DELETE FROM timing_snapshots", StringComparison.Ordinal))
             {
                 var statement = command.CommandText;
-                command.CommandText = "EXPLAIN " + statement;
+                command.CommandText = "EXPLAIN (ANALYZE, TIMING OFF) " + statement;
+                await command.Transaction!.SaveAsync("plan", cancellationToken);
                 List<string> lines = [];
                 await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
                 {
@@ -708,6 +725,7 @@ public sealed class JoinedSessionTests(PostgresFixture fixture)
                     }
                 }
 
+                await command.Transaction.RollbackAsync("plan", cancellationToken);
                 command.CommandText = statement;
                 Seen.Add(string.Join('\n', lines));
             }
