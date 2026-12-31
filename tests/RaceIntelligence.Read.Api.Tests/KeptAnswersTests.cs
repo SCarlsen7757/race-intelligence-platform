@@ -64,6 +64,8 @@ public sealed class KeptAnswersTests(ReadAppFixture fixture)
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync();
         await seed.TelemetryAsync(id, lapNumber: 1, count: 20);
+        using var kept = await GetAsync($"/api/v1/recordings/{id}/telemetry?lap=1&channels=speed");
+        var tag = kept.Headers.ETag.ShouldNotBeNull();
 
         foreach (var (path, status) in new[]
         {
@@ -75,7 +77,8 @@ public sealed class KeptAnswersTests(ReadAppFixture fixture)
             ($"{Guid.NewGuid()}/pedals-and-gears?pressed=5&full=95", HttpStatusCode.NotFound),
         })
         {
-            using var response = await GetAsync($"/api/v1/recordings/{path}");
+            // With the tag of a lap that is there, which has as many samples as these two laps together.
+            using var response = await GetAsync($"/api/v1/recordings/{path}", tag);
             response.StatusCode.ShouldBe(status, path);
             response.Headers.ETag.ShouldBeNull(path);
         }

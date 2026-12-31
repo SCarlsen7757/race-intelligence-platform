@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Net.Http.Headers;
 using RaceIntelligence.Core.Storage;
 
@@ -39,8 +40,10 @@ public static class StoredSamples
         // read once too often. The other way round it would be missing for good.
         long count = await telemetry.CountStoredSamplesAsync(recordingId, laps, ct).ConfigureAwait(false);
 
-        // Weak, because the same answer is compressed in several ways.
-        var tag = new EntityTagHeaderValue($"\"{Build}-{count}\"", isWeak: true);
+        // With the address, or the tag of another one could turn a refusal into "you have it already": a lap without samples
+        // adds nothing to the number. Weak, because the same answer is compressed in several ways.
+        var address = Short(SHA256.HashData(Encoding.UTF8.GetBytes($"{context.Request.Path}{context.Request.QueryString}")));
+        var tag = new EntityTagHeaderValue($"\"{Build}-{address}-{count}\"", isWeak: true);
         bool isKnown = context.Request.GetTypedHeaders().IfNoneMatch.Any(known => known.Compare(tag, useStrongComparison: false));
 
         var answer = isKnown ? Results.StatusCode(StatusCodes.Status304NotModified) : await read().ConfigureAwait(false);
@@ -62,6 +65,8 @@ public static class StoredSamples
             hash.AppendData(File.ReadAllBytes(file));
         }
 
-        return Convert.ToHexStringLower(hash.GetHashAndReset().AsSpan(0, 8));
+        return Short(hash.GetHashAndReset());
     }
+
+    private static string Short(byte[] hash) => Convert.ToHexStringLower(hash.AsSpan(0, 8));
 }

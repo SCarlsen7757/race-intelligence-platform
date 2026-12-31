@@ -181,8 +181,8 @@ the parts fit together while a race is being stored.
 
 ### A browser may keep what is made of samples
 Telemetry is only ever added to, never changed. So as long as a recording, or a lap of it, has the same number of samples,
-an answer made of nothing else is the same too. That number and a hash of our own assemblies are its `ETag`, with
-`Cache-Control: no-cache`, so the browser asks every time. A time to keep it for would be wrong: samples can still come
+an answer made of nothing else is the same too. That number, the address and a hash of our own assemblies are its `ETag`,
+with `Cache-Control: no-cache`, so the browser asks every time. A time to keep it for would be wrong: samples can still come
 after the end of a recording, and a contract changes without a version. The number is read before the samples, never after.
 
 The last timestamp can't take its place. It is the clock of a gaming PC, which can be put back.
