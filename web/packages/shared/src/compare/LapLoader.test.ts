@@ -413,14 +413,14 @@ describe('loading laps', () => {
 
     // Those that come after it are only asked for when it was refused.
     await vi.waitFor(() =>
-      status === 400
+      status !== 503
         ? expect(loaded(loader)).toEqual([1, 2, 3, 4, 5, 7, 8, 9])
         : expect(askedWith(asked, REST).flat()).toContain(6),
     );
     await new Promise((resolve) => setTimeout(resolve, 20));
     const { timings, refused, failed } = loader.current();
     expect(failed).toBe(false);
-    expect([...refused.keys()]).toEqual(status === 400 ? [6] : []);
+    expect([...refused.keys()]).toEqual(status !== 503 ? [6] : []);
     for (const lap of upTo(8).slice(1)) {
       const { elapsed, started, complete } = traceOf(lap);
       expect(timings.get(lap)).toMatchObject({ elapsed, started, complete });
@@ -548,6 +548,36 @@ describe('loading laps', () => {
     await vi.waitFor(() => expect(loaded(loader)).toEqual(upTo(20)));
     expect(loader.current().failed).toBe(false);
     expect(asked.slice(0, 5)).toEqual([[12, 11, 13], [3, 2, 4], [12], [11, 13], [3, 2, 4]]);
+  });
+
+  it('goes on with one lap at a time when the line is too slow for more', async () => {
+    let requests = 0;
+    serve(() => undefined);
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation((input, init) =>
+      requests++ < 2
+        ? Promise.reject(new DOMException('Too long.', 'TimeoutError'))
+        : answer(input, init),
+    );
+    const loader = load(upTo(9), [5, 2]);
+
+    await vi.waitFor(() => expect(loaded(loader)).toEqual(upTo(9)));
+    expect(loader.current().failed).toBe(false);
+  });
+
+  it.each([
+    ['once', 1, [1, 2, 3, 4], []],
+    ['always', 99, [1, 2, 4], [3]],
+  ])('has the others when one lap takes too long %s', async (_, times, there, refused) => {
+    let left = times;
+    serve((laps, names) =>
+      names === ALL && laps.includes(3) && (laps.length > 1 || left-- > 0) ? 408 : undefined,
+    );
+    const loader = load(upTo(4), [2]);
+
+    await vi.waitFor(() => expect(loaded(loader)).toEqual(there));
+    expect([...loader.current().refused.keys()]).toEqual(refused);
+    expect(loader.current().failed).toBe(false);
   });
 
   it('gives up when a single lap does not come through either', async () => {

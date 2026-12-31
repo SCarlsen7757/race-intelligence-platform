@@ -101,6 +101,8 @@ export class LapLoader {
   private readonly read = new Map<number, ReadLap>();
   /** Laps from a refused request. One of them is to blame, so each is asked for alone. */
   private readonly alone = new Set<number>();
+  /** Laps that the read service took too long for once. */
+  private readonly late = new Set<number>();
   /**
    * Laps to ask for with all their channels at once, because it went wrong in parts: they had more samples than when they
    * were timed, or a part of them could not be loaded. Only what is said about all of a lap counts.
@@ -321,9 +323,8 @@ export class LapLoader {
 
     if (this.isOver && status === undefined) {
       this.most = 1;
-      const isTooLate = cause instanceof DOMException && cause.name === 'TimeoutError';
-      // The line was cut. The next one may last long enough for a single lap.
-      if (!isTooLate && most > 1) {
+      // The line was cut or is slow. It may last long enough for a single lap.
+      if (most > 1) {
         return;
       }
     }
@@ -333,9 +334,14 @@ export class LapLoader {
       return;
     }
 
-    // 408 is that it took too long. While a recording goes on that is a refusal too, as it always was.
-    if (isRefusal && !(this.isOver && status === 408)) {
-      this.refuseLap(laps[0]!, (cause as ReadApiError).message);
+    if (isRefusal) {
+      // 408 is that it took too long, so it can come the next time.
+      if (this.isOver && status === 408 && !this.late.has(laps[0]!)) {
+        this.late.add(laps[0]!);
+      } else {
+        this.refuseLap(laps[0]!, (cause as ReadApiError).message);
+      }
+
       return;
     }
 
