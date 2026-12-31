@@ -97,10 +97,10 @@ export class LapLoader {
   /** Laps from a refused request. One of them is to blame, so each is asked for alone. */
   private readonly alone = new Set<number>();
   /**
-   * Laps with more samples than when they were timed. Nothing is kept of them, and all of it is asked for at once, or
-   * they could have grown again.
+   * Laps to ask for with everything at once, because they can grow between two requests. The last one can still be
+   * driven. The others had more samples than when they were timed, and nothing is kept of those times.
    */
-  private readonly grown = new Set<number>();
+  private readonly growing: Set<number>;
   private readonly listeners = new Set<() => void>();
   private wanted: Wanted = { laps: [] };
   private readonly requests = new Set<Request>();
@@ -120,6 +120,7 @@ export class LapLoader {
   ) {
     this.laps = recorded;
     this.recorded = new Set(recorded);
+    this.growing = new Set(recorded.length === 0 ? [] : [Math.max(...recorded)]);
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -151,22 +152,6 @@ export class LapLoader {
     this.start();
   }
 
-  /** Reads a lap again that has grown since. Its trace goes, and so do those that it was read with. */
-  renew(lap: number): void {
-    this.grown.add(lap);
-    const traces = new Map(this.loaded.traces);
-    const timings = new Map(this.loaded.timings);
-    for (const old of this.withBeside([lap])) {
-      this.read.delete(old);
-      traces.delete(old);
-      timings.delete(old);
-    }
-
-    this.loaded = { ...this.loaded, traces, timings };
-    this.tell();
-    this.start();
-  }
-
   stop(): void {
     this.requests.forEach((request) => this.drop(request));
   }
@@ -182,7 +167,10 @@ export class LapLoader {
 
   private first(): readonly number[] {
     const first = firstWithTrace(this.wanted.firstOf ?? [], this.loaded);
-    return [...(first === undefined ? [] : this.withBeside([first])), ...this.grown];
+    return [
+      ...(first === undefined ? [] : this.withBeside([first])),
+      ...(this.wanted.others === undefined ? [] : this.growing),
+    ];
   }
 
   /** The whole laps that somebody waits for now. */
@@ -222,7 +210,11 @@ export class LapLoader {
     return (
       this.ask(CHOSEN, this.chosen()) ??
       this.ask(SCREEN, this.first()) ??
-      this.ask(SCREEN, all, others) ??
+      this.ask(
+        SCREEN,
+        all.filter((lap) => !this.growing.has(lap)),
+        others,
+      ) ??
       (this.isLaterOff ? null : this.ask(LATER, all))
     );
   }
@@ -346,7 +338,10 @@ export class LapLoader {
         continue;
       }
 
-      this.grown.delete(lap.lapNumber);
+      if (isWhole) {
+        this.growing.delete(lap.lapNumber);
+      }
+
       const samples = { ...lap, channels: { ...known?.channels, ...lap.channels } };
       this.read.set(lap.lapNumber, { isWhole, samples, edges: lapEdges(samples) });
     }
@@ -362,7 +357,7 @@ export class LapLoader {
 
   /** What is here of the lap is old. Its times would be wrong, also when the new ones never come. */
   private forget(lap: number): void {
-    this.grown.add(lap);
+    this.growing.add(lap);
     this.read.delete(lap);
     // Those beside it were timed with it. None of the three has a trace yet, because that takes all of this one.
     const timings = new Map(this.loaded.timings);

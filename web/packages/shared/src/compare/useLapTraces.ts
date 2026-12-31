@@ -19,11 +19,7 @@ interface Source extends Shown {
   readonly extent: Extent;
 }
 
-export type Traces = LoadedLaps & {
-  readonly retry: () => void;
-  /** For a lap that has grown. */
-  readonly renew: (lap: number) => void;
-};
+type Traces = LoadedLaps & { readonly retry: () => void };
 
 const never = () => () => {};
 const nothing = () => NOTHING_LOADED;
@@ -54,14 +50,11 @@ export function useLoader(
     [loader, lap, reference, firstOf, others],
   );
 
-  const renew = useCallback((lap: number) => loader?.renew(lap), [loader]);
-
   useEffect(() => () => loader?.stop(), [loader]);
   useEffect(load, [load]);
 
   return {
     ...useSyncExternalStore(loader?.subscribe ?? never, loader?.current ?? nothing),
     retry: load,
-    renew,
   };
 }

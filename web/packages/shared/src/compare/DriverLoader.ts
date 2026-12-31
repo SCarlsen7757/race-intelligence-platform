@@ -4,7 +4,7 @@ import type { StoredSessionData } from './storedSession';
 import type { Track } from './track';
 
 /** Loads laps, whether they are in one recording or in several. */
-export type LapSource = Pick<LapLoader, 'want' | 'renew' | 'stop' | 'subscribe' | 'current'>;
+export type LapSource = Pick<LapLoader, 'want' | 'stop' | 'subscribe' | 'current'>;
 
 /** The laps of one driver in a session. */
 export function loaderOf(
@@ -60,10 +60,6 @@ class DriverLoader implements LapSource {
         others: wanted.others,
       }),
     );
-  }
-
-  renew(lap: number): void {
-    this.parts.find(({ has }) => has(lap))?.loader.renew(lap);
   }
 
   stop(): void {

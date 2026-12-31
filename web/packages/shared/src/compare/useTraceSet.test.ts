@@ -4,9 +4,12 @@ import type { StoredLapSamples } from '../history/contracts';
 import { loaderOf } from './DriverLoader';
 import type { TraceReader, TraceSet } from './simLaps';
 import type { StoredSessionData } from './storedSession';
+import { reloadPage } from './reloadPage';
 import { createTrack } from './track';
 import { useLoader } from './useLapTraces';
 import { useTraceSet } from './useTraceSet';
+
+vi.mock('./reloadPage');
 
 /** Reads one value, that is the same all the way round. */
 const readerOf = (name: string): TraceReader => ({
@@ -27,7 +30,7 @@ const data = {
 } as unknown as StoredSessionData;
 const set: TraceSet = { id: 's', name: 'S', rows: [], reader: readerOf('extra') };
 
-/** One more sample each time, and the values say which time it was. */
+/** One more sample in each version, and the values say which one it is. */
 const lapAt = (lapNumber: number, version: number, channels: string[]): StoredLapSamples => {
   const sampleCount = 100 + version;
   const at = Array.from({ length: sampleCount }, (_, i) => i / sampleCount);
@@ -48,41 +51,46 @@ describe('the values of another set of traces', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it.each([
-    ['newer than the lap', { base: [1, 3], extra: [2, 3] }],
-    ['older than the lap', { base: [2, 3], extra: [1, 3] }],
-    ['newer time after time', { base: [1, 3, 5], extra: [2, 4, 5] }],
-    ['of the same samples', { base: [1], extra: [1] }],
-  ])('are never put together with other samples when they are %s', async (_, versions) => {
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    ['newer than the lap', 1, 2],
+    ['older than the lap', 2, 1],
+    ['of the same samples', 1, 1],
+  ])('are only put together with the same samples, when they are %s', async (_, base, extra) => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
       const query = new URL(input as string, location.href).searchParams;
       const channels = query.get('channels')!.split(',');
-      const laps = query.get('lap')!.split(',').map(Number);
-      const left = channels.includes('base') ? versions.base : versions.extra;
-      const version = laps.includes(2) && left.length > 1 ? left.shift()! : left[0]!;
-      const body = { laps: laps.map((lap) => lapAt(lap, version, channels)) };
-      return new Response(JSON.stringify({ recordingId: 'r', ...body }));
+      const version = channels.includes('base') ? base : extra;
+      const laps = query
+        .get('lap')!
+        .split(',')
+        .map((lap) => lapAt(Number(lap), version, channels));
+      return Promise.resolve(new Response(JSON.stringify({ recordingId: 'r', laps })));
     });
-    const last = versions.base.at(-1)!;
-    const base = loaderOf(data, readerOf('base'), track, 'timed');
+    const loader = loaderOf(data, readerOf('base'), track, 'timed');
     const drawn: (readonly [number | undefined, number | undefined])[] = [];
 
-    renderHook(() => {
-      const own = useLoader(base, { lap: 2 });
-      const { lap } = useTraceSet(
+    const { result } = renderHook(() => {
+      const own = useLoader(loader, { lap: 2 });
+      const shown = useTraceSet(
         set,
         track,
-        { of: data, number: 2, trace: own.traces.get(2) ?? null, renew: own.renew },
-        { of: data, number: undefined, trace: null, renew: own.renew },
+        { of: data, number: 2, trace: own.traces.get(2) ?? null },
+        { of: data, number: undefined, trace: null },
       );
-      drawn.push([lap?.values['base']?.[50], lap?.values['extra']?.[50]]);
+      drawn.push([shown.lap?.values['base']?.[50], shown.lap?.values['extra']?.[50]]);
+      return shown;
     });
 
-    await waitFor(() => expect(drawn.at(-1)).toEqual([last, last]));
-    const together = drawn.filter(([own, extra]) => own !== undefined && extra !== undefined);
-    expect(together.filter(([own, extra]) => own !== extra)).toEqual([]);
-    // And then it is left alone.
-    const requests = vi.mocked(fetch).mock.calls.length;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(vi.mocked(fetch).mock.calls).toHaveLength(requests);
+    if (base === extra) {
+      await waitFor(() => expect(drawn.at(-1)).toEqual([base, extra]));
+      expect(result.current.problem).toBeNull();
+      return;
+    }
+
+    await waitFor(() => expect(result.current.problem).toMatch(/^More of this lap/));
+    expect(drawn.at(-1)).toEqual([base, undefined]);
+    expect(drawn.filter(([, extra]) => extra !== undefined)).toEqual([]);
+    expect(result.current.failed).toBe(true);
+    result.current.retry();
+    expect(reloadPage).toHaveBeenCalledOnce();
   });
 });

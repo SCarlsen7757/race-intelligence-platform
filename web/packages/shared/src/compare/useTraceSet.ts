@@ -1,9 +1,10 @@
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { loaderOf } from './DriverLoader';
 import type { LapTrace, SimLaps, TraceSet } from './simLaps';
 import type { StoredSessionData } from './storedSession';
+import { reloadPage } from './reloadPage';
 import type { Track } from './track';
-import { useLoader, type Traces } from './useLapTraces';
+import { useLoader } from './useLapTraces';
 
 /** The set that an address names, or the first one. */
 export const findSet = ({ sets, singles }: SimLaps, id: string | undefined): TraceSet =>
@@ -15,8 +16,6 @@ interface ShownLap {
   readonly of: StoredSessionData | null;
   readonly number: number | undefined;
   readonly trace: LapTrace | null;
-  /** Reads that trace again. */
-  readonly renew: Traces['renew'];
 }
 
 /** Laps with the values of the set, and only those. They are kept for as long as the set is shown. */
@@ -36,31 +35,26 @@ function useLapsOf(
 }
 
 /**
- * The lap with what was loaded of it. A lap that is still being driven can grow between the two, and then they are not of
- * the same samples. They are never put together, and the older one is read again.
+ * The lap with what was loaded of it. A lap that is still being driven can grow between the two. They are not of the same
+ * samples then, and are never put together.
  */
-function useValues({ number, trace, renew }: ShownLap, loaded: Traces) {
-  const values = number === undefined ? undefined : loaded.traces.get(number);
-  const grown = trace === null || values == null ? 0 : values.sampleCount - trace.sampleCount;
-  const renewOlder = grown > 0 ? renew : loaded.renew;
+function useValues({ number, trace }: ShownLap, traces: ReadonlyMap<number, LapTrace | null>) {
+  const values = number === undefined ? undefined : traces.get(number);
+  const hasGrown = trace !== null && values != null && values.sampleCount !== trace.sampleCount;
 
-  useEffect(() => {
-    if (grown !== 0) {
-      renewOlder(number!);
-    }
-  }, [grown, renewOlder, number]);
-
-  return useMemo(
+  const together = useMemo(
     () =>
-      trace === null || values == null || grown !== 0
+      trace === null || values == null || hasGrown
         ? trace
         : {
             ...trace,
             values: { ...trace.values, ...values.values },
             calculated: [...trace.calculated, ...values.calculated],
           },
-    [trace, values, grown],
+    [trace, values, hasGrown],
   );
+
+  return { together, hasGrown };
 }
 
 /** Both laps with everything that the set shows. What is still loading is not in their values. */
@@ -71,17 +65,27 @@ export function useTraceSet(set: TraceSet, track: Track, lap: ShownLap, referenc
   const source = isSame ? own : others;
   const refusal = ({ number }: ShownLap, { refused }: typeof own) =>
     number === undefined ? undefined : refused.get(number);
-  const failed = own.failed || others.failed;
+  const lapValues = useValues(lap, own.traces);
+  const referenceValues = useValues(reference, source.traces);
+  const hasGrown = lapValues.hasGrown || referenceValues.hasGrown;
+  const failed = own.failed || others.failed || hasGrown;
 
   return {
-    lap: useValues(lap, own),
-    reference: useValues(reference, source),
+    lap: lapValues.together,
+    reference: referenceValues.together,
     /** Whether it can help to try again. */
     failed,
-    problem: failed
-      ? 'These traces could not be loaded.'
-      : (refusal(lap, own) ?? refusal(reference, source) ?? null),
+    problem: hasGrown
+      ? 'More of this lap has been driven since it was loaded. Try again to load all of it.'
+      : failed
+        ? 'These traces could not be loaded.'
+        : (refusal(lap, own) ?? refusal(reference, source) ?? null),
     retry: () => {
+      if (hasGrown) {
+        reloadPage();
+        return;
+      }
+
       own.retry();
       others.retry();
     },
