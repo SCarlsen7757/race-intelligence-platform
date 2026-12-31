@@ -28,36 +28,27 @@ public static class SameAnswer
             return answer;
         }
 
+        // Kept until it is sent, because writing it twice takes longer than all the rest. It is less than what was read for it.
+        var value = ((IValueHttpResult)answer).Value!;
+        var json = context.RequestServices.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions;
+        using var written = new MemoryStream();
+        await JsonSerializer
+            .SerializeAsync(written, value, json.GetTypeInfo(value.GetType()), context.RequestAborted)
+            .ConfigureAwait(false);
+        var body = written.GetBuffer().AsMemory(0, (int)written.Length);
+
         // Weak, because the same answer is compressed in several ways.
-        var hash = await HashAsync(context, ((IValueHttpResult)answer).Value!).ConfigureAwait(false);
-        var tag = new EntityTagHeaderValue($"\"{hash}\"", isWeak: true);
+        var tag = new EntityTagHeaderValue($"\"{Convert.ToHexStringLower(SHA256.HashData(body.Span))}\"", isWeak: true);
         var headers = context.Response.GetTypedHeaders();
         headers.ETag = tag;
         headers.CacheControl = new CacheControlHeaderValue { NoCache = true };
         if (!context.Request.GetTypedHeaders().IfNoneMatch.Any(known => known.Compare(tag, useStrongComparison: false)))
         {
-            return answer;
+            return Results.Bytes(body, "application/json; charset=utf-8");
         }
 
         // The compression says this for an answer with a body, and not for one without.
         context.Response.Headers.Append(HeaderNames.Vary, HeaderNames.AcceptEncoding);
         return Results.StatusCode(StatusCodes.Status304NotModified);
-    }
-
-    /// <summary>
-    /// Writes the answer once only for the hash. It can be tens of megabytes, which is too much to keep until it is sent.
-    /// </summary>
-    private static async Task<string> HashAsync(HttpContext context, object value)
-    {
-        var json = context.RequestServices.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions;
-        using var hash = SHA256.Create();
-        await using (var written = new CryptoStream(Stream.Null, hash, CryptoStreamMode.Write))
-        {
-            await JsonSerializer
-                .SerializeAsync(written, value, json.GetTypeInfo(value.GetType()), context.RequestAborted)
-                .ConfigureAwait(false);
-        }
-
-        return Convert.ToHexStringLower(hash.Hash!);
     }
 }
