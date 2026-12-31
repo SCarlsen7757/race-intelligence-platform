@@ -302,7 +302,9 @@ describe('what comes while the page is drawn', () => {
     // The hub sends the last one again to who comes back to the room.
     store.apply(at(2));
     expect(store.isSilent()).toBe(true);
+    // The page still draws that it is old.
     store.apply(at(3));
     expect(store.isSilent()).toBe(false);
+    expect(drawn.at(-1)).toBe(3);
   });
 });

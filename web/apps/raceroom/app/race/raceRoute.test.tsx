@@ -252,7 +252,7 @@ describe('the Race screen', () => {
     await open();
     await race(250);
     await deliver(slow({ clock: { secondsRemaining: 600, extraLap: false } }));
-    await race(251);
+    await race(250.1);
     expect(figure('Laps left')).toBe('11estimate');
     expect(screen.getByText(/^Race, lap 5, 10:00 left$/)).toBeDefined();
 

@@ -185,6 +185,7 @@ export class LiveStore {
 
       case 'towerSnapshot': {
         const before = this.tower;
+        const wasSilent = this.isSilent();
         const isSameTelemetry = before !== null && withTelemetry(before) === withTelemetry(message);
         this.tower = message;
         if (before === null || !isSentAgain(message, before)) {
@@ -209,8 +210,9 @@ export class LiveStore {
           this.interruptFocus();
         }
 
-        // A car is only followed once this was told, and the hub sends nothing of it before.
-        if (isSameTelemetry) {
+        // A car is only followed once this was told, and the hub sends nothing of it before. And the page may not go on
+        // saying that the timing is old.
+        if (isSameTelemetry && wasSilent === this.isSilent()) {
           this.emitSoon();
         } else {
           this.emit();
