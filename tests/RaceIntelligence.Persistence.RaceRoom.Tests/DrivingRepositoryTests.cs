@@ -115,6 +115,25 @@ public sealed class DrivingRepositoryTests(PostgresFixture fixture)
         (lap.Gears[14 - 1], lap.Gears[300 - 1], lap.Gears[2 - 1], lap.Gears.Sum()).ShouldBe((2, 2, 2, 6));
     }
 
+    [Fact]
+    public async Task Two_samples_with_the_same_number_are_each_in_their_own_gear()
+    {
+        await using var db = fixture.CreateContext();
+        var id = await SampleFactory.CreateRecordingAsync(db);
+        // The second of the two is a lower gear, and then one that is not known.
+        (long Number, short? Gear)[] driven = [(7, 5), (7, 2), (8, 0), (9, 4), (9, null), (10, 0), (11, 1)];
+        await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(id, [.. SampleFactory.TelemetryBatch(id, driven.Length)
+            .Zip(driven, (reading, sample) => reading with
+            {
+                Sample = reading.Sample with { SequenceNumber = sample.Number, Gear = sample.Gear },
+            })]);
+
+        var lap = (await new DrivingRepository(db).ListPedalsAndGearsAsync(id, 5, 95, TestContext.Current.CancellationToken))
+            .ShouldHaveSingleItem();
+
+        lap.Gears.ShouldBe([1, 2, 0, 1, 1]);
+    }
+
     [Theory]
     [InlineData(5, 95)]
     [InlineData(30, 70)]
