@@ -370,7 +370,9 @@ describe('loading laps', () => {
 
   it.each([
     // Those that come with it are loaded alone first when it is refused, and nobody knows which is to blame.
+    // The same when the line is cut, which is the null.
     ['its timing', 400, TIMING, [[6]]],
+    ['its timing', null, TIMING, [[6]]],
     [
       'its timing',
       503,
@@ -381,6 +383,7 @@ describe('loading laps', () => {
       ],
     ],
     ['the rest of its channels', 400, REST, [[6]]],
+    ['the rest of its channels', null, REST, [[6]]],
     ['the rest of its channels', 503, REST, [[4, 5, 6]]],
   ])('asks for all of a lap at once when %s answers %d', async (_, status, part, atOnce) => {
     const asked = serve((laps, names) => (names === part && laps.includes(6) ? status : undefined));
@@ -392,6 +395,14 @@ describe('loading laps', () => {
     for (const lap of [5, 6, 7]) {
       expect(loader.current().traces.get(lap)).toEqual(traceOf(lap));
     }
+  });
+
+  it('asks for one lap at a time when several take too long', async () => {
+    serve((laps) => (laps.length > 1 ? 408 : undefined));
+    const loader = load(upTo(9), [2]);
+
+    await vi.waitFor(() => expect(loaded(loader)).toEqual(upTo(9)));
+    expect(loader.current().failed).toBe(false);
   });
 
   it.each([400, 408, 503])('keeps the times of a lap when its values answer %d', async (status) => {

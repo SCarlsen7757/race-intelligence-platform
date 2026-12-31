@@ -103,7 +103,7 @@ export class LapLoader {
   private readonly alone = new Set<number>();
   /**
    * Laps to ask for with all their channels at once, because it went wrong in parts: they had more samples than when they
-   * were timed, or the answer about a part was an error. Only what is said about all of a lap counts.
+   * were timed, or a part of them could not be loaded. Only what is said about all of a lap counts.
    */
   private readonly inOnePiece = new Set<number>();
   private readonly listeners = new Set<() => void>();
@@ -311,43 +311,37 @@ export class LapLoader {
     this.start();
   }
 
-  private refuse({ laps, isWhole, channels, most }: Request, cause: unknown): void {
-    const isAnswer = cause instanceof ReadApiError;
-    // 408 is that it took too long. While a recording goes on that is a refusal too, as it always was.
-    const isPassing = isAnswer && (cause.status === 429 || (this.isOver && cause.status === 408));
-    const isRefusal = isAnswer && cause.status < 500 && !isPassing;
+  private refuse({ laps, channels, most }: Request, cause: unknown): void {
+    const status = cause instanceof ReadApiError ? cause.status : undefined;
+    const isRefusal = status !== undefined && status < 500 && status !== 429;
     if (isRefusal && laps.length > 1) {
       laps.forEach((lap) => this.alone.add(lap));
       return;
     }
 
-    if (isAnswer && this.isPart(channels)) {
-      laps.forEach((lap) => this.inOnePiece.add(lap));
-      return;
-    }
-
-    if (isRefusal) {
-      this.refuseLap(laps[0]!, cause.message);
-      return;
-    }
-
-    if (!this.isOver) {
-      this.loaded = { ...this.loaded, failed: true };
-      return;
-    }
-
-    const isTooLate = cause instanceof DOMException && cause.name === 'TimeoutError';
-    if (!isAnswer) {
+    if (this.isOver && status === undefined) {
       this.most = 1;
+      const isTooLate = cause instanceof DOMException && cause.name === 'TimeoutError';
       // The line was cut. The next one may last long enough for a single lap.
       if (!isTooLate && most > 1) {
         return;
       }
     }
 
+    if (this.isPart(channels)) {
+      laps.forEach((lap) => this.inOnePiece.add(lap));
+      return;
+    }
+
+    // 408 is that it took too long. While a recording goes on that is a refusal too, as it always was.
+    if (isRefusal && !(this.isOver && status === 408)) {
+      this.refuseLap(laps[0]!, (cause as ReadApiError).message);
+      return;
+    }
+
     // Something else can be wanted now than when it was asked for.
     const awaited = this.awaited();
-    if (isWhole ? laps.some((lap) => awaited.includes(lap)) : this.wanted.others !== undefined) {
+    if (!this.isOver || laps.some((lap) => awaited.includes(lap))) {
       this.loaded = { ...this.loaded, failed: true };
     } else {
       this.isLaterOff = true;
