@@ -467,6 +467,14 @@ Messages back carry the same discriminator: `roomList`, `sessionState`, `towerSn
 `TimeSpan` strings**, and the name says the unit: `…Ms` or `…Seconds`. Nulls are omitted — a value the simulator did not report must never
 arrive as `0`.
 
+`towerSnapshot` is the exception. Its `drivers` is a table, with the names of the fields once and a row of values for each
+car: `{"columns": ["driverKey", "position"], "rows": [["7", 1], ["12", null]]}`. In a row, null is what was not reported, and
+`readMessage.ts` leaves it out when it makes objects of the rows. The timing is sent whole ten times a second, and is only small because
+the compression of the socket finds the one before it, for which it looks back 32 KB. With the names in every row, 52 cars and
+the telemetry of one followed driver were more than that, and each timing cost over four times as much as with 50 cars. Now 60 cars take
+14 to 21 KB, which leaves room for the telemetry of a few followed drivers. With about four to six of them, depending on
+the drivers' names, a full field costs more again.
+
 `sessionState` is what is true of the session rather than of any car in it: the layout's length in
 metres, from which the dashboard derives each lap's average speed, and the mandatory pit window. It
 is sent **once on watching a room, and again only when it changes** — standings arrive at 10 Hz and

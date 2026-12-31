@@ -1,5 +1,6 @@
 import type { LiveViewCommand, LiveViewMessage } from './contracts';
 import { hubSocketUrl } from './hubUrl';
+import { readMessage } from './readMessage';
 import type { LiveStore } from './store';
 
 const FIRST_RECONNECT_DELAY_MS = 500;
@@ -188,7 +189,7 @@ export class LiveConnection {
       this.heardAt = performance.now();
       let message: LiveViewMessage;
       try {
-        message = JSON.parse(event.data) as LiveViewMessage;
+        message = readMessage(event.data);
       } catch {
         // A frame the hub could not have sent. Dropping it beats tearing down a working
         // connection over one unparseable message.

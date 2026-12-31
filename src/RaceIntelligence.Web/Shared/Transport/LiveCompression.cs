@@ -4,7 +4,8 @@ namespace RaceIntelligence.Web.Shared.Transport;
 /// <remarks>
 /// <para>
 /// The hub often runs at somebody's home, and the timing is sent whole ten times a second. Nearly all
-/// of it is the same as the time before, so it shrinks to about a tenth.
+/// of it is the same as the time before, so it shrinks to less than a tenth. That only works while the time before
+/// is less than 32 KB back, with everything that was sent in between.
 /// </para>
 /// <para>
 /// It is called dangerous because the size of a compressed message tells something about what is in it.

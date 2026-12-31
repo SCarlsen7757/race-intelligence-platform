@@ -8,3 +8,6 @@ dist/
 .tanstack/
 node_modules/
 package-lock.json
+
+# Written by a test of the hub.
+*.gen.json

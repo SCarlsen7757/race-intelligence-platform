@@ -1,4 +1,5 @@
 import type { LiveViewCommand, LiveViewMessage } from '@race-intelligence/shared/live/contracts.ts';
+import { sentText } from '@race-intelligence/shared/testing/sentText.ts';
 
 /**
  * A stand-in for the browser's WebSocket that a test can push messages into and read commands out
@@ -37,7 +38,7 @@ export class FakeWebSocket {
 
   /** Delivers a message from the hub. */
   deliver(message: LiveViewMessage): void {
-    this.onmessage?.(new MessageEvent('message', { data: JSON.stringify(message) }));
+    this.onmessage?.(new MessageEvent('message', { data: sentText(message) }));
   }
 }
 

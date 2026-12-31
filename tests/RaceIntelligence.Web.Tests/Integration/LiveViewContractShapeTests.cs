@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using RaceIntelligence.Core.Sessions;
 using RaceIntelligence.Dashboard.TestSupport;
 using RaceIntelligence.Live.Contracts.Publish;
 using RaceIntelligence.Live.Contracts.View;
@@ -87,6 +88,19 @@ public sealed class LiveViewContractShapeTests
     private static JsonElement Serialize(LiveViewMessage message) =>
         JsonSerializer.SerializeToElement(message, LiveViewJson.Default);
 
+    /// <summary>The only row of a timing with one car, by the names of the columns.</summary>
+    private static Dictionary<string, JsonElement> RowOf(DriverStanding driver, params string[] self)
+    {
+        var table = Serialize(new TowerSnapshotMessage(
+                "room-1",
+                DateTimeOffset.UnixEpoch,
+                0,
+                LiveTowerProjector.Project(LiveDtoFactory.Standings(driver), self.ToHashSet(), static _ => null)))
+            .GetProperty("drivers");
+        return table.GetProperty("columns").EnumerateArray().Select(name => name.GetString()!)
+            .Zip(table.GetProperty("rows")[0].EnumerateArray()).ToDictionary();
+    }
+
     private static IEnumerable<string> PropertyNames(JsonElement element) =>
         element.EnumerateObject().Select(property => property.Name);
 
@@ -155,73 +169,42 @@ public sealed class LiveViewContractShapeTests
         {
             GapToCarAhead = TimeSpan.FromSeconds(1.25),
         };
-        var row = Serialize(new TowerSnapshotMessage(
-                "room-1",
-                DateTimeOffset.UnixEpoch,
-                0,
-                LiveTowerProjector.Project(LiveDtoFactory.Standings(driver), new HashSet<string>(), static _ => null)))
-            .GetProperty("drivers")[0];
+        var row = RowOf(driver);
 
         // As numbers, which this refuses for a text.
-        row.GetProperty("bestLapMs").GetDouble().ShouldBe(102_500);
-        row.GetProperty("gapToCarAheadMs").GetDouble().ShouldBe(1_250);
+        row["bestLapMs"].GetDouble().ShouldBe(102_500);
+        row["gapToCarAheadMs"].GetDouble().ShouldBe(1_250);
 
         Serialize(new LapHistoryMessage("room-1", "1", [new LapRecord(7, 91_125, [30_500], Valid: true)], Truncated: false))
             .GetProperty("laps")[0].GetProperty("lapTimeMs").GetDouble().ShouldBe(91_125);
     }
 
     /// <summary>
-    /// The omission the dashboard's optional types depend on: an unreported value is an absent
-    /// property, never a zero. A tower that rendered "unavailable" as a confident 0.0s gap would be
+    /// What the dashboard's optional types depend on: an unreported value is null in a row, never a zero. A tower that rendered "unavailable" as a confident 0.0s gap would be
     /// actively misleading to the person making a pit call from it.
     /// </summary>
     [Fact]
-    public void An_unreported_value_is_omitted_rather_than_written_as_zero()
+    public void An_unreported_value_is_null_rather_than_zero()
     {
-        var message = new TowerSnapshotMessage(
-            "room-1",
-            DateTimeOffset.UnixEpoch,
-            0,
-            LiveTowerProjector.Project(
-                LiveDtoFactory.Standings(LiveDtoFactory.Standing(simDriverId: "1", position: 1)),
-                new HashSet<string>(),
-                static _ => null));
+        var row = RowOf(LiveDtoFactory.Standing(simDriverId: "1", position: 1));
 
-        var names = PropertyNames(Serialize(message).GetProperty("drivers")[0]).ToList();
-
-        names.ShouldNotContain("bestLapMs");
-        names.ShouldNotContain("gapToCarAheadMs");
-        names.ShouldNotContain("completedLaps");
+        row["bestLapMs"].ValueKind.ShouldBe(JsonValueKind.Null);
+        row["gapToCarAheadMs"].ValueKind.ShouldBe(JsonValueKind.Null);
+        row["completedLaps"].ValueKind.ShouldBe(JsonValueKind.Null);
     }
 
-    /// <summary>A real zero is not left out like an unknown value.</summary>
+    /// <summary>A real zero is not null like an unknown value.</summary>
     [Fact]
     public void A_driver_without_a_finished_lap_has_zero_laps()
     {
         var driver = LiveDtoFactory.Standing(simDriverId: "1", position: 1) with { CompletedLaps = 0 };
 
-        Serialize(new TowerSnapshotMessage(
-                "room-1",
-                DateTimeOffset.UnixEpoch,
-                0,
-                LiveTowerProjector.Project(LiveDtoFactory.Standings(driver), new HashSet<string>(), static _ => null)))
-            .GetProperty("drivers")[0].GetProperty("completedLaps").GetInt32().ShouldBe(0);
+        RowOf(driver)["completedLaps"].GetInt32().ShouldBe(0);
     }
 
     [Fact]
-    public void The_tier_crosses_as_a_string_the_dashboard_can_switch_on()
-    {
-        var message = new TowerSnapshotMessage(
-            "room-1",
-            DateTimeOffset.UnixEpoch,
-            0,
-            LiveTowerProjector.Project(
-                LiveDtoFactory.Standings(LiveDtoFactory.Standing(simDriverId: "1", position: 1)),
-                new HashSet<string>(["1"]),
-                static _ => null));
-
-        Serialize(message).GetProperty("drivers")[0].GetProperty("tier").GetString().ShouldBe("Self");
-    }
+    public void The_tier_crosses_as_a_string_the_dashboard_can_switch_on() =>
+        RowOf(LiveDtoFactory.Standing(simDriverId: "1", position: 1), "1")["tier"].GetString().ShouldBe("Self");
 
     /// <summary>
     /// The envelope only. What is inside the payload is between a simulator's collector and its

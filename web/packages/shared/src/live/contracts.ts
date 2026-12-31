@@ -15,6 +15,8 @@
  *   can arrive depending on the field, and code must treat both as "not reported". It must not
  *   treat either as zero: a gap the simulator does not report is not a gap of 0.0s, and that
  *   distinction is what someone makes a pit call on.
+ *
+ * The rows of the timing are sent as a table. `readMessage` makes `TowerRow`s of it, so nothing else sees that.
  */
 
 /** Where a merged value came from, and therefore how much of it there is. */

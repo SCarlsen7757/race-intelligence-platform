@@ -7,6 +7,7 @@ import type {
   TowerSnapshotMessage,
 } from './contracts';
 import { LiveStore } from './store';
+import { sentText } from '../testing/sentText';
 
 /**
  * A scriptable stand-in for the browser's WebSocket, as `app.test.tsx` uses.
@@ -42,7 +43,7 @@ class FakeWebSocket {
   }
 
   deliver(message: LiveViewMessage): void {
-    this.onmessage?.(new MessageEvent('message', { data: JSON.stringify(message) }));
+    this.onmessage?.(new MessageEvent('message', { data: sentText(message) }));
   }
 }
 

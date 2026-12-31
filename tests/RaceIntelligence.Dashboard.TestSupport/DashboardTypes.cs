@@ -18,7 +18,13 @@ public sealed partial class DashboardTypes
     public string Text { get; }
 
     /// <summary>Reads a file below <c>web/</c>, from the sources and not from a copy that could be old.</summary>
-    public static DashboardTypes In(string pathInWeb)
+    public static DashboardTypes In(string pathInWeb) => new(TextOf(pathInWeb));
+
+    /// <summary>The text of a file below <c>web/</c>.</summary>
+    public static string TextOf(string pathInWeb) => File.ReadAllText(PathOf(pathInWeb)).ReplaceLineEndings("\n");
+
+    /// <summary>Where a file below <c>web/</c> is in the repository.</summary>
+    public static string PathOf(string pathInWeb)
     {
         var folder = new DirectoryInfo(AppContext.BaseDirectory);
         while (!File.Exists(Path.Combine(folder.FullName, "RaceIntelligence.slnx")))
@@ -26,7 +32,7 @@ public sealed partial class DashboardTypes
             folder = folder.Parent ?? throw new DirectoryNotFoundException("The tests don't run inside the repository.");
         }
 
-        return new(File.ReadAllText(Path.Combine(folder.FullName, "web", pathInWeb)).ReplaceLineEndings("\n"));
+        return Path.Combine(folder.FullName, "web", pathInWeb);
     }
 
     /// <summary>The names of the fields of an interface, with a <c>?</c> after one that may be left out.</summary>

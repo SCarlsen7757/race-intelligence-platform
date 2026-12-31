@@ -1,0 +1,213 @@
+{
+  "message": {
+    "type": "towerSnapshot",
+    "roomId": "room-1",
+    "capturedAtUtc": "2026-08-16T12:34:56.789+00:00",
+    "sessionSeconds": 123.5,
+    "drivers": {
+      "columns": [
+        "driverKey",
+        "displayName",
+        "isComputer",
+        "carNumber",
+        "simCarClassId",
+        "simLiveryId",
+        "position",
+        "positionInClass",
+        "completedLaps",
+        "trackPositionFraction",
+        "previousLapMs",
+        "bestLapMs",
+        "previousLapValid",
+        "currentSectorMs",
+        "previousSectorMs",
+        "bestSectorMs",
+        "gapToCarAheadMs",
+        "inPitLane",
+        "pitStopStatus",
+        "pitStopCount",
+        "finishStatus",
+        "penaltyCount",
+        "tier"
+      ],
+      "rows": [
+        [
+          "4242",
+          "Kimi R\u00E4ikk\u00F6nen",
+          false,
+          11,
+          "8600",
+          "9001",
+          3,
+          2,
+          12,
+          0.42420003,
+          92750.0625,
+          91125.4027,
+          true,
+          [
+            30500.123,
+            null,
+            null
+          ],
+          [
+            30125,
+            60250.5,
+            92750.0625
+          ],
+          [
+            29875,
+            59500,
+            91125.4027
+          ],
+          1250.75,
+          false,
+          1,
+          4,
+          0,
+          5,
+          "Self"
+        ],
+        [
+          "7",
+          "Zo\u00EB \u0022Zed\u0022 \u5C71\u672C",
+          true,
+          0,
+          "8600",
+          null,
+          4,
+          1,
+          0,
+          0,
+          null,
+          null,
+          false,
+          [
+            null,
+            null,
+            null
+          ],
+          [],
+          [],
+          0,
+          false,
+          0,
+          0,
+          0,
+          0,
+          "Observed"
+        ],
+        [
+          "1",
+          "",
+          false,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          [],
+          [],
+          [],
+          null,
+          null,
+          -1,
+          null,
+          -1,
+          null,
+          "Observed"
+        ]
+      ]
+    },
+    "sectors": [
+      {
+        "start": 0,
+        "yellow": false
+      },
+      {
+        "start": 0.5
+      }
+    ]
+  },
+  "rows": [
+    {
+      "driverKey": "4242",
+      "displayName": "Kimi R\u00E4ikk\u00F6nen",
+      "isComputer": false,
+      "carNumber": 11,
+      "simCarClassId": "8600",
+      "simLiveryId": "9001",
+      "position": 3,
+      "positionInClass": 2,
+      "completedLaps": 12,
+      "trackPositionFraction": 0.42420003,
+      "previousLapMs": 92750.0625,
+      "bestLapMs": 91125.4027,
+      "previousLapValid": true,
+      "currentSectorMs": [
+        30500.123,
+        null,
+        null
+      ],
+      "previousSectorMs": [
+        30125,
+        60250.5,
+        92750.0625
+      ],
+      "bestSectorMs": [
+        29875,
+        59500,
+        91125.4027
+      ],
+      "gapToCarAheadMs": 1250.75,
+      "inPitLane": false,
+      "pitStopStatus": 1,
+      "pitStopCount": 4,
+      "finishStatus": 0,
+      "penaltyCount": 5,
+      "tier": "Self"
+    },
+    {
+      "driverKey": "7",
+      "displayName": "Zo\u00EB \u0022Zed\u0022 \u5C71\u672C",
+      "isComputer": true,
+      "carNumber": 0,
+      "simCarClassId": "8600",
+      "position": 4,
+      "positionInClass": 1,
+      "completedLaps": 0,
+      "trackPositionFraction": 0,
+      "previousLapValid": false,
+      "currentSectorMs": [
+        null,
+        null,
+        null
+      ],
+      "previousSectorMs": [],
+      "bestSectorMs": [],
+      "gapToCarAheadMs": 0,
+      "inPitLane": false,
+      "pitStopStatus": 0,
+      "pitStopCount": 0,
+      "finishStatus": 0,
+      "penaltyCount": 0,
+      "tier": "Observed"
+    },
+    {
+      "driverKey": "1",
+      "displayName": "",
+      "isComputer": false,
+      "currentSectorMs": [],
+      "previousSectorMs": [],
+      "bestSectorMs": [],
+      "pitStopStatus": -1,
+      "finishStatus": -1,
+      "tier": "Observed"
+    }
+  ]
+}
