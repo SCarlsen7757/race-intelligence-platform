@@ -65,15 +65,6 @@ public interface ITelemetryReader
     /// a lap in progress has samples but no summary yet.
     /// </summary>
     Task<IReadOnlyList<int>> ListSampledLapNumbersAsync(Guid recordingId, CancellationToken ct);
-
-    /// <summary>
-    /// How many samples there are, without reading them. Samples are only ever added, so as long as it is the same number,
-    /// they are the same samples.
-    /// </summary>
-    /// <param name="recordingId">The recording to look at.</param>
-    /// <param name="lapNumbers">Count only these laps, each named once. Null counts the whole recording.</param>
-    /// <param name="ct">Cancellation token.</param>
-    Task<long> CountStoredSamplesAsync(Guid recordingId, IReadOnlyList<int>? lapNumbers, CancellationToken ct);
 }
 
 /// <summary>

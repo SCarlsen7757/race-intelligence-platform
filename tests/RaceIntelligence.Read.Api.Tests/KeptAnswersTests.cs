@@ -5,7 +5,7 @@ using Shouldly;
 
 namespace RaceIntelligence.Read.Api.Tests;
 
-/// <summary>What is made of samples only is not sent twice to a browser that has kept it, and never too old.</summary>
+/// <summary>What a browser has kept is not sent twice, and is never too old.</summary>
 [Collection(ReadAppCollection.Name)]
 public sealed class KeptAnswersTests(ReadAppFixture fixture)
 {
@@ -14,7 +14,7 @@ public sealed class KeptAnswersTests(ReadAppFixture fixture)
     [InlineData("telemetry?lap=1,2&channels=speed&every=2")]
     [InlineData("telemetry/trend?channels=fuelLeft&highest=speed")]
     [InlineData("pedals-and-gears?pressed=5&full=95")]
-    public async Task An_answer_is_only_sent_again_when_there_are_more_samples(string query)
+    public async Task An_answer_is_only_sent_again_when_it_is_another_one(string query)
     {
         var seed = new Seed(fixture);
         var id = await seed.SessionAsync();
@@ -45,6 +45,27 @@ public sealed class KeptAnswersTests(ReadAppFixture fixture)
         more.StatusCode.ShouldBe(HttpStatusCode.OK);
         more.Headers.ETag.ShouldNotBeNull().ShouldNotBe(tag);
         (await more.Content.ReadAsStringAsync()).ShouldNotBe(await first.Content.ReadAsStringAsync());
+    }
+
+    [Theory]
+    [InlineData("telemetry?lap=1&channels=speed")]
+    [InlineData("telemetry?lap=1&channels=speed&every=2")]
+    [InlineData("telemetry/trend?channels=speed")]
+    [InlineData("telemetry/trend?highest=speed")]
+    public async Task One_value_that_was_changed_is_seen(string query)
+    {
+        var seed = new Seed(fixture);
+        var id = await seed.SessionAsync();
+        await seed.TelemetryAsync(id, lapNumber: 1, count: 20);
+        var path = $"/api/v1/recordings/{id}/{query}";
+        using var first = await GetAsync(path);
+
+        // As many samples as before, and one that is also read with `every`.
+        await fixture.ExecuteAsync("UPDATE telemetry_samples SET speed = 123.456 WHERE recording_id = $1 AND sequence_number = 10", id);
+        using var again = await GetAsync(path, first.Headers.ETag);
+
+        again.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await again.Content.ReadAsStringAsync()).ShouldContain("123.456");
     }
 
     [Fact]
@@ -83,7 +104,6 @@ public sealed class KeptAnswersTests(ReadAppFixture fixture)
             ($"{Guid.NewGuid()}/pedals-and-gears?pressed=5&full=95", HttpStatusCode.NotFound),
         })
         {
-            // With the tag of a lap that is there, which has as many samples as these two laps together.
             using var response = await GetAsync($"/api/v1/recordings/{path}", tag);
             response.StatusCode.ShouldBe(status, path);
             response.Headers.ETag.ShouldBeNull(path);
@@ -94,7 +114,7 @@ public sealed class KeptAnswersTests(ReadAppFixture fixture)
     [InlineData("sessions/{0}")]
     [InlineData("sessions/{0}/timing")]
     [InlineData("recordings/{0}/laps")]
-    public async Task What_can_change_without_a_new_sample_has_no_tag(string path)
+    public async Task What_is_small_has_no_tag(string path)
     {
         var id = await new Seed(fixture).SessionAsync();
 

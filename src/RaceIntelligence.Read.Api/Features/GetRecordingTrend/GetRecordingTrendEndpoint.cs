@@ -9,13 +9,12 @@ internal static class GetRecordingTrendEndpoint
     private const int Steps = 2_000;
 
     internal static void MapGetRecordingTrend(this RouteGroupBuilder group) =>
-        group.MapGet("/{id:guid}/telemetry/trend", GetRecordingTrendAsync);
+        group.MapGet("/{id:guid}/telemetry/trend", GetRecordingTrendAsync).NotSentTwice();
 
     /// <param name="channels">These are read once in every step.</param>
     /// <param name="highest">For these it is the highest of the whole step, for what comes and goes quickly.</param>
     private static async Task<IResult> GetRecordingTrendAsync(
         Guid id,
-        HttpContext context,
         IRecordingReader recordings,
         ITelemetryReader telemetry,
         CancellationToken ct,
@@ -47,14 +46,6 @@ internal static class GetRecordingTrendEndpoint
             return ProblemResults.RecordingNotFound(id);
         }
 
-        return await StoredSamples
-            .AnswerAsync(
-                context,
-                telemetry,
-                id,
-                laps: null,
-                async () => Results.Ok(await telemetry.ReadTrendAsync(id, sampled, highestOf, Steps, ct).ConfigureAwait(false)),
-                ct)
-            .ConfigureAwait(false);
+        return Results.Ok(await telemetry.ReadTrendAsync(id, sampled, highestOf, Steps, ct).ConfigureAwait(false));
     }
 }

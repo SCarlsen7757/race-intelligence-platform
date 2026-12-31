@@ -6,7 +6,7 @@ namespace RaceIntelligence.Read.Api.Features.GetLapTelemetry;
 internal static class GetLapTelemetryEndpoint
 {
     internal static void MapGetLapTelemetry(this RouteGroupBuilder group) =>
-        group.MapGet("/{id:guid}/telemetry", GetLapTelemetryAsync);
+        group.MapGet("/{id:guid}/telemetry", GetLapTelemetryAsync).NotSentTwice();
 
     /// <param name="every">
     /// One part in so many of the samples, for charts about many laps at once. Without it each lap is read as it was
@@ -14,7 +14,6 @@ internal static class GetLapTelemetryEndpoint
     /// </param>
     private static async Task<IResult> GetLapTelemetryAsync(
         Guid id,
-        HttpContext context,
         IRecordingReader recordings,
         ITelemetryReader telemetry,
         CancellationToken ct,
@@ -48,14 +47,6 @@ internal static class GetLapTelemetryEndpoint
             return ProblemResults.RecordingNotFound(id);
         }
 
-        return await StoredSamples
-            .AnswerAsync(context, telemetry, id, laps, () => ReadAsync(id, telemetry, laps, requested, every, ct), ct)
-            .ConfigureAwait(false);
-    }
-
-    private static async Task<IResult> ReadAsync(
-        Guid id, ITelemetryReader telemetry, int[] laps, List<string> requested, int? every, CancellationToken ct)
-    {
         if (every is { } part)
         {
             var some = await telemetry
