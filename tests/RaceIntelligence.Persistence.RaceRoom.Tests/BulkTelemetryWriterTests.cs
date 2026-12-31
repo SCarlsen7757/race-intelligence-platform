@@ -96,6 +96,23 @@ public sealed class BulkTelemetryWriterTests(PostgresFixture fixture)
         rowCount.ShouldBe(30, "the retried batch must not have created duplicate rows");
     }
 
+    /// <remarks>The read API goes by the number of samples to say that they are still the same (<c>StoredSamples</c>).</remarks>
+    [Fact]
+    public async Task A_sample_that_is_sent_again_with_other_values_changes_nothing()
+    {
+        await using var db = fixture.CreateContext();
+        var recordingId = await SampleFactory.CreateRecordingAsync(db);
+        var writer = new NpgsqlTelemetryWriter(fixture.DataSource);
+        var first = SampleFactory.TelemetryBatch(recordingId, count: 1)[0];
+        await writer.WriteAsync(recordingId, [first with { Sample = first.Sample with { Speed = 10f } }]);
+
+        var result = await writer.WriteAsync(recordingId, [first with { Sample = first.Sample with { Speed = 20f, LapNumber = 9 } }]);
+
+        result.Duplicates.ShouldBe(1);
+        var stored = await db.TelemetrySamples.SingleAsync(t => t.RecordingId == recordingId);
+        (stored.Speed, stored.LapNumber).ShouldBe((10f, first.Sample.LapNumber));
+    }
+
     [Fact]
     public async Task Overlapping_batch_only_inserts_the_new_rows()
     {
