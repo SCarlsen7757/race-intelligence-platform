@@ -28,7 +28,7 @@ public static class SameAnswer
             return answer;
         }
 
-        // Kept until it is sent, because writing it twice takes longer than all the rest. It is less than what was read for it.
+        // Kept until it is sent, because writing it twice made the first visit a tenth slower.
         var value = ((IValueHttpResult)answer).Value!;
         var json = context.RequestServices.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions;
         using var written = new MemoryStream();
