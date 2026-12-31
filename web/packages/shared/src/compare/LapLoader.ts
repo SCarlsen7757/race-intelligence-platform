@@ -89,6 +89,9 @@ interface Request {
  *
  * A lap is only ready when the laps before and after it have been read too, because the car crosses
  * the line between two of them.
+ *
+ * While the recording goes on, its last lap can have grown between one request and the next. Then the laps are asked for
+ * with all their channels, as many as possible at once, so that what is shown of a lap is of one moment.
  */
 export class LapLoader {
   private readonly laps: readonly number[];
@@ -97,11 +100,10 @@ export class LapLoader {
   /** Laps from a refused request. One of them is to blame, so each is asked for alone. */
   private readonly alone = new Set<number>();
   /**
-   * Laps to ask for with everything at once, because they can grow between two requests. The last one can still be
-   * driven. The others had more samples than when they were timed, and nothing is kept of those times.
+   * Laps with more samples than when they were timed. Nothing is kept of them, and all of it is asked for at once, or
+   * they could have grown again.
    */
-  private readonly growing: Set<number>;
-  private readonly last: number | undefined;
+  private readonly grown = new Set<number>();
   private readonly listeners = new Set<() => void>();
   private wanted: Wanted = { laps: [] };
   private readonly requests = new Set<Request>();
@@ -118,11 +120,11 @@ export class LapLoader {
     private readonly sim: TraceReader,
     private readonly track: Track,
     private readonly extent: Extent,
+    /** Whether the recording has ended. */
+    private readonly isOver: boolean,
   ) {
     this.laps = recorded;
     this.recorded = new Set(recorded);
-    this.last = recorded.length === 0 ? undefined : Math.max(...recorded);
-    this.growing = new Set(this.last === undefined ? [] : [this.last]);
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -134,13 +136,6 @@ export class LapLoader {
 
   /** Loads these before any others. */
   want(wanted: Wanted): void {
-    const isTriedAgain = this.loaded.failed;
-    const isShown = (lap: number) => this.wanted.laps.includes(lap);
-    const { last } = this;
-    if (last !== undefined && wanted.laps.includes(last) && (isTriedAgain || !isShown(last))) {
-      this.readAgain(last);
-    }
-
     this.wanted = wanted;
     this.isLaterOff = false;
     // Nobody waits for whole laps that are not among these any more, and they would slow these down.
@@ -161,20 +156,6 @@ export class LapLoader {
     this.start();
   }
 
-  /** It can have been driven further since it was loaded for the others. */
-  private readAgain(last: number): void {
-    if (!this.read.delete(last)) {
-      return;
-    }
-
-    this.growing.add(last);
-    const [traces, timings] = [new Map(this.loaded.traces), new Map(this.loaded.timings)];
-    traces.delete(last);
-    timings.delete(last);
-    this.loaded = { ...this.loaded, traces, timings };
-    this.tell();
-  }
-
   stop(): void {
     this.requests.forEach((request) => this.drop(request));
   }
@@ -190,10 +171,7 @@ export class LapLoader {
 
   private first(): readonly number[] {
     const first = firstWithTrace(this.wanted.firstOf ?? [], this.loaded);
-    return [
-      ...(first === undefined ? [] : this.withBeside([first])),
-      ...(this.wanted.others === undefined ? [] : this.growing),
-    ];
+    return [...(first === undefined ? [] : this.withBeside([first])), ...this.grown];
   }
 
   /** The whole laps that somebody waits for now. */
@@ -233,11 +211,7 @@ export class LapLoader {
     return (
       this.ask(CHOSEN, this.chosen()) ??
       this.ask(SCREEN, this.first()) ??
-      this.ask(
-        SCREEN,
-        all.filter((lap) => !this.growing.has(lap)),
-        others,
-      ) ??
+      this.ask(SCREEN, all, this.isOver ? others : undefined) ??
       (this.isLaterOff ? null : this.ask(LATER, all))
     );
   }
@@ -255,7 +229,7 @@ export class LapLoader {
         this.isMissing(lap, isWhole) && !requests.some((request) => request.laps.includes(lap)),
     );
     // A second request uses the time that the first is waiting. It is not worth it for what nobody waits for.
-    const atOnce = purpose === LATER ? 1 : 2;
+    const atOnce = purpose === LATER || !this.isOver ? 1 : 2;
     const isBusy =
       this.most < LAPS_PER_REQUEST
         ? requests.length > 0
@@ -273,7 +247,10 @@ export class LapLoader {
     };
     const channels = channelsOf(lap);
     const same = missing.filter((other) => channelsOf(other).length === channels.length);
-    const most = Math.min(this.most, isWhole ? WHOLE_LAPS_PER_REQUEST : LAPS_PER_REQUEST);
+    const most = Math.min(
+      this.most,
+      isWhole && this.isOver ? WHOLE_LAPS_PER_REQUEST : LAPS_PER_REQUEST,
+    );
 
     return {
       laps: this.alone.has(lap) ? [lap] : same.slice(0, most),
@@ -335,18 +312,20 @@ export class LapLoader {
     }
 
     const isTooLate = cause instanceof DOMException && cause.name === 'TimeoutError';
-    if (!isAnswer) {
+    if (!isAnswer && this.isOver) {
       this.most = 1;
-    }
-
-    // The line was cut. The next one may last long enough for a single lap.
-    if (!isAnswer && !isTooLate && most > 1) {
-      return;
+      // The line was cut. The next one may last long enough for a single lap.
+      if (!isTooLate && most > 1) {
+        return;
+      }
     }
 
     // Something else can be wanted now than when it was asked for.
     const awaited = this.awaited();
-    if (isWhole ? laps.some((lap) => awaited.includes(lap)) : this.wanted.others !== undefined) {
+    const isAwaited = isWhole && laps.some((lap) => awaited.includes(lap));
+    // Of all laps their timing is waited for, and that comes with the rest while the recording goes on.
+    const isForTiming = (!isWhole || !this.isOver) && this.wanted.others !== undefined;
+    if (isAwaited || isForTiming) {
       this.loaded = { ...this.loaded, failed: true };
     } else {
       this.isLaterOff = true;
@@ -361,10 +340,7 @@ export class LapLoader {
         continue;
       }
 
-      if (isWhole) {
-        this.growing.delete(lap.lapNumber);
-      }
-
+      this.grown.delete(lap.lapNumber);
       const samples = { ...lap, channels: { ...known?.channels, ...lap.channels } };
       this.read.set(lap.lapNumber, { isWhole, samples, edges: lapEdges(samples) });
     }
@@ -380,7 +356,7 @@ export class LapLoader {
 
   /** What is here of the lap is old. Its times would be wrong, also when the new ones never come. */
   private forget(lap: number): void {
-    this.growing.add(lap);
+    this.grown.add(lap);
     this.read.delete(lap);
     // Those beside it were timed with it. None of the three has a trace yet, because that takes all of this one.
     const timings = new Map(this.loaded.timings);

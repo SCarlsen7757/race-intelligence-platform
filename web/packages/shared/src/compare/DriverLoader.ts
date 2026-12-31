@@ -16,7 +16,14 @@ export function loaderOf(
   // Each reads the laps beside its own from its own recording, because the clock of the game begins
   // again in the next one.
   const loaders = parts.map(({ recording, sampledLapNumbers }) => ({
-    loader: new LapLoader(recording.recordingId, sampledLapNumbers, sim, track, extent),
+    loader: new LapLoader(
+      recording.recordingId,
+      sampledLapNumbers,
+      sim,
+      track,
+      extent,
+      recording.endedAtUtc !== undefined,
+    ),
     has: (lap: number) => recordingOf.get(lap) === recording,
   }));
 

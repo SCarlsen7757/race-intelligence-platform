@@ -28,7 +28,8 @@ const nothing = () => NOTHING_LOADED;
 export function useLapTraces(source: Source): Traces {
   const { recordingId, recorded, sim, track, extent } = source;
   const loader = useMemo(
-    () => (recordingId === null ? null : new LapLoader(recordingId, recorded, sim, track, extent)),
+    () =>
+      recordingId === null ? null : new LapLoader(recordingId, recorded, sim, track, extent, true),
     [recordingId, recorded, sim, track, extent],
   );
 

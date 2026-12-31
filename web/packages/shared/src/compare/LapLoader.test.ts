@@ -95,14 +95,14 @@ const askedWith = (asked: number[][], channels: string) =>
 
 /** Loads these laps of a session, and then all of the others. */
 function load(recorded: number[], laps: number[]) {
-  const loader = new LapLoader('s', recorded, TEST_LAPS, track, 'timed');
+  const loader = new LapLoader('s', recorded, TEST_LAPS, track, 'timed', true);
   loader.want({ laps, others: timing });
   return loader;
 }
 
 /** Loads the values of these laps, and no others. */
 function loadUntimed(laps: number[]) {
-  const loader = new LapLoader('s', upTo(20), TEST_LAPS, track, 'untimed');
+  const loader = new LapLoader('s', upTo(20), TEST_LAPS, track, 'untimed', true);
   loader.want({ laps });
   return loader;
 }
@@ -127,14 +127,16 @@ describe('loading laps', () => {
     const loader = load(upTo(20), [12, 3]);
 
     await vi.waitFor(() => expect(loaded(loader)).toEqual(upTo(20)));
-    // The last one can still be driven, so all of it is of one moment.
-    expect(askedWith(asked, ALL)).toEqual([[12, 11, 13], [3, 2, 4], [20]]);
+    expect(askedWith(asked, ALL)).toEqual([
+      [12, 11, 13],
+      [3, 2, 4],
+    ]);
     // Of the others first what it takes to time them, and nothing twice.
-    const others = upTo(19).filter((lap) => ![2, 3, 4, 11, 12, 13].includes(lap));
-    expect(askedWith(asked, TIMING)).toEqual([others.slice(0, 8), others.slice(8)]);
+    const others = upTo(20).filter((lap) => ![2, 3, 4, 11, 12, 13].includes(lap));
+    expect(asked.slice(2, 4)).toEqual([others.slice(0, 8), others.slice(8)]);
     expect(askedWith(asked, TIMING).flat()).toEqual(others);
     expect(askedWith(asked, REST).flat()).toEqual(others);
-    expect(asked).toHaveLength(3 + 2 + 5);
+    expect(asked).toHaveLength(2 + 2 + 5);
   });
 
   it('lets what somebody waits for go before the rest', async () => {
@@ -151,7 +153,7 @@ describe('loading laps', () => {
 
   it('can load only the first lap that has a trace, and the rest later', async () => {
     const asked = serve((laps) => (laps.includes(12) ? 400 : undefined));
-    const loader = new LapLoader('s', upTo(20), TEST_LAPS, track, 'timed');
+    const loader = new LapLoader('s', upTo(20), TEST_LAPS, track, 'timed', true);
     loader.want({ laps: [], firstOf: [12, 5, 9] });
 
     await vi.waitFor(() => expect(loaded(loader)).toContain(5));
@@ -182,7 +184,7 @@ describe('loading laps', () => {
 
   it('only loads what is wanted from another session', async () => {
     const asked = serve();
-    const loader = new LapLoader('s', upTo(20), TEST_LAPS, track, 'timed');
+    const loader = new LapLoader('s', upTo(20), TEST_LAPS, track, 'timed', true);
     loader.want({ laps: [7] });
 
     await vi.waitFor(() => expect(loaded(loader)).toEqual([7]));
@@ -296,7 +298,7 @@ describe('loading laps', () => {
     growLap6();
     const loader = load(upTo(9), [2]);
 
-    await vi.waitFor(() => expect(askedWith(asked, ALL)).toEqual([[2, 1, 3], [9], [6]]));
+    await vi.waitFor(() => expect(askedWith(asked, ALL)).toEqual([[2, 1, 3], [6]]));
     await new Promise((resolve) => setTimeout(resolve, 20));
     const { timings, traces, failed } = loader.current();
     expect(failed).toBe(false);
@@ -335,8 +337,8 @@ describe('loading laps', () => {
     loader.want({ laps: [2], others: timing });
     await vi.waitFor(() => expect(loaded(loader)).toEqual(upTo(9)));
     expect(loader.current().failed).toBe(false);
-    expect(askedWith(asked, ALL)).toEqual([[2, 1, 3], [9], [6], [6]]);
-    expect(askedWith(asked, TIMING).flat()).toEqual([4, 5, 6, 7, 8]);
+    expect(askedWith(asked, ALL)).toEqual([[2, 1, 3], [6], [6]]);
+    expect(askedWith(asked, TIMING).flat()).toEqual([4, 5, 6, 7, 8, 9]);
     for (const lap of [5, 6, 7]) {
       expect(loader.current().traces.get(lap)).toEqual(traceOf(lap));
       const { elapsed, started, complete } = traceOf(lap);
@@ -384,49 +386,47 @@ describe('loading laps', () => {
     expect(loader.current().refused.size).toBe(0);
   });
 
-  it('asks once for the last lap, because it can still be driven', async () => {
-    const asked = serve();
-    const loader = load(upTo(9), [2]);
-
-    await vi.waitFor(() => expect(loaded(loader)).toEqual(upTo(9)));
-    expect(asked.filter((laps) => laps.includes(9))).toEqual([[9]]);
-    expect(askedWith(asked, ALL)).toContainEqual([9]);
-  });
-
-  it('reads the last lap again when it is chosen, and when it is tried again', async () => {
+  it('asks for everything at once while the recording goes on, and for all that is missing after a failure', async () => {
     let isDown = false;
-    const asked = serve((laps) => (isDown && laps.includes(1) ? 503 : undefined));
-    const loader = load(upTo(9), [5]);
-    await vi.waitFor(() => expect(loaded(loader)).toEqual(upTo(9)));
-    const ofLast = () => asked.filter((laps) => laps.includes(9)).length;
-    const { traces } = loader.current();
-
-    loader.want({ laps: [9, 5], others: timing });
-    expect(loader.current().traces.has(9)).toBe(false);
-    await vi.waitFor(() => expect(loaded(loader)).toEqual(upTo(9)));
-    expect(ofLast()).toBe(2);
-    expect(loader.current().traces.get(9)).toEqual(traces.get(9));
-    expect(loader.current().traces.get(8)).toBe(traces.get(8));
-
-    // It stays while it is on screen, whatever is chosen beside it.
-    loader.want({ laps: [4, 9], others: timing });
-    expect(ofLast()).toBe(2);
+    const asked = serve((laps) => (isDown && laps.includes(9) ? null : undefined));
+    const loader = new LapLoader('s', upTo(20), TEST_LAPS, track, 'timed', false);
+    let busiest = 0;
+    let isTimedOnly = false;
+    loader.subscribe(() => {
+      const { traces, timings } = loader.current();
+      isTimedOnly ||= [...timings.keys()].some((lap) => !traces.has(lap));
+    });
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    let busy = 0;
+    vi.mocked(fetch).mockImplementation(async (...request) => {
+      busiest = Math.max(busiest, ++busy);
+      await new Promise((resolve) => setTimeout(resolve));
+      return answer(...request).finally(() => busy--);
+    });
 
     isDown = true;
-    const other = load(upTo(9), [9, 2]);
-    await vi.waitFor(() => expect(other.current().failed).toBe(true));
-    await vi.waitFor(() => expect(other.current().traces.has(9)).toBe(true));
-    const before = ofLast();
+    loader.want({ laps: [20, 2], others: timing });
+    await vi.waitFor(() => expect(loader.current().failed).toBe(true));
+    expect(asked).toEqual([
+      [20, 19, 2, 1, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11],
+    ]);
+
     isDown = false;
-    other.want({ laps: [9, 2], others: timing });
-    expect(other.current().traces.has(9)).toBe(false);
-    await vi.waitFor(() => expect(loaded(other)).toEqual(upTo(9)));
-    expect(ofLast()).toBe(before + 1);
+    loader.want({ laps: [20, 2], others: timing });
+    await vi.waitFor(() => expect(loaded(loader)).toEqual(upTo(20)));
+    expect(asked.slice(2)).toEqual([
+      [4, 5, 6, 7, 8, 9, 10, 11],
+      [12, 13, 14, 15, 16, 17, 18],
+    ]);
+    expect(askedWith(asked, ALL)).toEqual(asked);
+    expect(busiest).toBe(1);
+    expect(isTimedOnly).toBe(false);
   });
 
   it('does not mind that a lap failed which nobody wants any more', async () => {
     serve();
-    const loader = new LapLoader('s', upTo(20), TEST_LAPS, track, 'timed');
+    const loader = new LapLoader('s', upTo(20), TEST_LAPS, track, 'timed', true);
     loader.want({ laps: [2] });
     await vi.waitFor(() => expect(loaded(loader)).toContain(2));
 

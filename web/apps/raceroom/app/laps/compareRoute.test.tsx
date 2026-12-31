@@ -60,6 +60,7 @@ const summary = (
       recordingId: id,
       entryNumber: 0,
       startedAtUtc: '2026-08-24T18:16:30Z',
+      endedAtUtc: '2026-08-24T19:16:30Z',
       driverId,
       simDriverId,
       driverName,
