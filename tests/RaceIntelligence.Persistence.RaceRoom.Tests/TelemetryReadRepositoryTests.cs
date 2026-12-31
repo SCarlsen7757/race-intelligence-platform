@@ -156,6 +156,33 @@ public sealed class TelemetryReadRepositoryTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task A_trend_has_the_last_number_of_a_lap_also_where_the_next_one_has_it_again()
+    {
+        await using var db = fixture.CreateContext();
+        var id = await SampleFactory.CreateRecordingAsync(db);
+        // Lap 2 begins with the number that lap 1 ended with, and only that sample knows the oil pressure.
+        (int Lap, long Number, float? Pressure, float Brake)[] driven = [(1, 0, null, 900), (1, 1, null, 400), (2, 1, 310, 500), (2, 2, null, 600)];
+        await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(id, [.. SampleFactory.TelemetryBatch(id, driven.Length)
+            .Zip(driven, (reading, sample) => reading with
+            {
+                Sample = reading.Sample with
+                {
+                    LapNumber = sample.Lap,
+                    SequenceNumber = sample.Number,
+                    EngineOilPressureKpa = sample.Pressure,
+                    BrakeTempFl = sample.Brake,
+                },
+            })]);
+
+        var trend = await new TelemetryReadRepository(db).ReadTrendAsync(
+            id, ["engineOilPressureKpa"], ["brakeTempFl"], 1, TestContext.Current.CancellationToken);
+
+        trend.LapNumbers.ShouldBe([1, 2, 2]);
+        trend.Channels["engineOilPressureKpa"].ShouldBe([null, 310f, null]);
+        trend.Channels["brakeTempFl"].ShouldBe([900f, 600f, 600f], "a lap does not have the highest value of another one");
+    }
+
+    [Fact]
     public async Task A_trend_is_empty_without_telemetry()
     {
         await using var db = fixture.CreateContext();

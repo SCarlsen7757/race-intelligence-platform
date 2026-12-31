@@ -177,12 +177,12 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
 
         // As above, column names come from the generated manifest.
         var maxima = string.Concat(highest.Select((name, i) => $", max({RaceRoomChannels.ByName[name].Column}) AS highest_{i}"));
-        var columns = string.Concat(
-            channels.Select(name => $", sample.{RaceRoomChannels.ByName[name].Column}")
-                .Concat(highest.Select((_, i) => $", step.highest_{i}")));
+        var maximaOf = (string from) => string.Concat(highest.Select((_, i) => $", {from}.highest_{i}"));
+        var columns = string.Concat(channels.Select(name => $", sample.{RaceRoomChannels.ByName[name].Column}"));
         // The last sample of each step is looked up by the whole primary key. With only its number, or without the limit,
         // the database reads all of the recording again to find them. The time is of that sample, and not the latest of
-        // the step, because the clock of a PC can be set back. Two can be stored with the same number, and then both are read.
+        // the step, because the clock of a PC can be set back. Two can be stored with the same number, and then both are read,
+        // also when the other one is on another lap. Only laps that have the same numbers are looked through for that.
         command.CommandText = $"""
             WITH span AS (
                 SELECT min(sequence_number) AS first, max(sequence_number) AS last
@@ -190,22 +190,36 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
                 WHERE recording_id = @recording_id
             ),
             step AS (
-                SELECT max(sequence_number) AS last,
+                SELECT lap_number, min(sequence_number) AS first, max(sequence_number) AS last,
+                    (sequence_number - (SELECT first FROM span)) * @steps / (SELECT last - first + 1 FROM span) AS place,
                     (array_agg(timestamp ORDER BY sequence_number DESC, timestamp))[
                         1:cardinality(array_positions(array_agg(sequence_number), max(sequence_number)))] AS taken_at{maxima}
                 FROM telemetry_samples
                 WHERE recording_id = @recording_id
-                GROUP BY lap_number, (sequence_number - (SELECT first FROM span)) * @steps / (SELECT last - first + 1 FROM span)
+                GROUP BY lap_number, place
+            ),
+            taken AS (
+                SELECT last AS number, unnest(taken_at) AS at{maximaOf("step")}
+                FROM step
+                UNION
+                SELECT step.last, same.timestamp{maximaOf("other")}
+                FROM step
+                JOIN step AS other ON other.place = step.place AND other.lap_number <> step.lap_number
+                    AND other.first <= step.last AND other.last > step.last
+                CROSS JOIN LATERAL (
+                    SELECT timestamp FROM telemetry_samples
+                    WHERE recording_id = @recording_id AND sequence_number = step.last AND lap_number = other.lap_number
+                    OFFSET 0
+                ) AS same
             )
-            SELECT sample.lap_number{columns}
-            FROM step
-            CROSS JOIN LATERAL unnest(step.taken_at) AS taken(at)
+            SELECT sample.lap_number{columns}{maximaOf("taken")}
+            FROM taken
             CROSS JOIN LATERAL (
                 SELECT * FROM telemetry_samples
-                WHERE recording_id = @recording_id AND timestamp = taken.at AND sequence_number = step.last
+                WHERE recording_id = @recording_id AND timestamp = taken.at AND sequence_number = taken.number
                 LIMIT 1
             ) AS sample
-            ORDER BY step.last, taken.at
+            ORDER BY taken.number, taken.at
             """;
         command.Parameters.Add(Parameter(command, "recording_id", recordingId));
         command.Parameters.Add(Parameter(command, "steps", steps));
