@@ -121,7 +121,7 @@ export class LapLoader {
     private readonly sim: TraceReader,
     private readonly track: Track,
     private readonly extent: Extent,
-    /** Whether the recording has ended. */
+    /** Whether the recording has ended, and the driver has none that goes on. */
     private readonly isOver: boolean,
   ) {
     this.laps = recorded;

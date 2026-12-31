@@ -10,7 +10,7 @@ import {
 } from './comparison';
 import { cornerCandidates } from './cornerTimes';
 import { loaderOf, type LapSource } from './DriverLoader';
-import type { StoredSessionData } from './storedSession';
+import { goesOn, type StoredSessionData } from './storedSession';
 import { createTrack, type Track } from './track';
 import { useLoader } from './useLapTraces';
 import { useReferenceSession } from './useOtherSessions';
@@ -49,8 +49,7 @@ export type NeededLaps = 'traces' | 'timings' | 'corners';
  * they have to be the first of them, or the last lap could be read before it has grown.
  */
 const isFirst = ({ parts }: StoredSessionData, needed: NeededLaps): boolean =>
-  needed === 'traces' ||
-  (needed === 'timings' && parts.some(({ recording }) => recording.endedAtUtc === undefined));
+  needed === 'traces' || (needed === 'timings' && goesOn(parts));
 
 /** The laps of a driver and the two of them that the address is about, as far as they are needed. */
 export function useComparedLaps(

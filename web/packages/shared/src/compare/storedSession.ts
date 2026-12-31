@@ -26,6 +26,13 @@ export interface StoredSessionData {
   readonly recordingOf: ReadonlyMap<number, StoredRecording>;
 }
 
+/**
+ * Whether the last lap can still grow. Then all recordings of the driver are loaded in one way, because what is loaded of
+ * one decides when the next is asked for.
+ */
+export const goesOn = (parts: readonly RecordedPart[]): boolean =>
+  parts.some(({ recording }) => recording.endedAtUtc === undefined);
+
 const inOrder = (a: number, b: number) => a - b;
 
 export async function loadDriver(

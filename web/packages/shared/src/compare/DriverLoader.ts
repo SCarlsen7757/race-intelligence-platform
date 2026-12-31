@@ -1,6 +1,6 @@
 import { firstWithTrace, LapLoader, type Extent, type LoadedLaps, type Wanted } from './LapLoader';
 import type { TraceReader } from './simLaps';
-import type { StoredSessionData } from './storedSession';
+import { goesOn, type StoredSessionData } from './storedSession';
 import type { Track } from './track';
 
 /** Loads laps, whether they are in one recording or in several. */
@@ -15,15 +15,9 @@ export function loaderOf(
 ): LapSource | null {
   // Each reads the laps beside its own from its own recording, because the clock of the game begins
   // again in the next one.
+  const isOver = !goesOn(parts);
   const loaders = parts.map(({ recording, sampledLapNumbers }) => ({
-    loader: new LapLoader(
-      recording.recordingId,
-      sampledLapNumbers,
-      sim,
-      track,
-      extent,
-      recording.endedAtUtc !== undefined,
-    ),
+    loader: new LapLoader(recording.recordingId, sampledLapNumbers, sim, track, extent, isOver),
     has: (lap: number) => recordingOf.get(lap) === recording,
   }));
 

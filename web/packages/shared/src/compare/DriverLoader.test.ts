@@ -6,7 +6,8 @@ import { createTrack } from './track';
 
 const LAPS = driveTestLaps(Array.from({ length: 6 }, () => ({ seconds: 4 })));
 const track = createTrack(2000);
-const recording = (recordingId: string) => ({ recordingId }) as StoredRecording;
+const recording = (recordingId: string) =>
+  ({ recordingId, endedAtUtc: '2026-08-24T19:16:30Z' }) as StoredRecording;
 const [BEFORE, AFTER] = [recording('before'), recording('after')];
 
 /** The driver left on lap 3, and came back on it. */
@@ -83,6 +84,21 @@ describe('the laps of a driver who came back', () => {
       'before 2',
       'before 3',
     ]);
+  });
+
+  it('are loaded with everything at once in every recording while one of them goes on', async () => {
+    serve();
+    const goingOn = { recordingId: 'after' } as StoredRecording;
+    const parts = [DRIVER.parts[0]!, { ...DRIVER.parts[1]!, recording: goingOn }];
+    const recordingOf = new Map([1, 2, 3, 4, 5, 6].map((lap) => [lap, lap < 3 ? BEFORE : goingOn]));
+    const loader = loaderOf({ parts, recordingOf }, TEST_LAPS, track, 'timed')!;
+    loader.want({ laps: [], others });
+
+    await vi.waitFor(() => expect(loader.current().traces.size).toBe(6));
+    const channels = vi
+      .mocked(fetch)
+      .mock.calls.map(([url]) => (url as string).split('channels=')[1]);
+    expect(channels).toEqual([TEST_LAPS.channels.join(), TEST_LAPS.channels.join()]);
   });
 
   it('are tried one after the other when only the first of them is wanted', async () => {
