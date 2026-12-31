@@ -258,7 +258,7 @@ describe('loading laps', () => {
   });
 
   it('has the timing of every lap before the values of those that nobody chose', async () => {
-    serve((_, names) => (names === REST ? 503 : undefined));
+    serve((laps, names) => (names !== TIMING && !laps.includes(12) ? 503 : undefined));
     const loader = load(upTo(20), [12]);
 
     await vi.waitFor(() => expect(loader.current().timings.size).toBe(20));
@@ -272,7 +272,7 @@ describe('loading laps', () => {
 
   it('has every value of a lap that was only timed before, also at the line', async () => {
     let isDown = true;
-    serve((_, names) => (names === REST && isDown ? 503 : undefined));
+    serve((laps, names) => (names !== TIMING && !laps.includes(12) && isDown ? 503 : undefined));
     const loader = load(upTo(20), [12]);
     await vi.waitFor(() => expect(loader.current().timings.size).toBe(20));
     await new Promise((resolve) => setTimeout(resolve));
@@ -287,22 +287,21 @@ describe('loading laps', () => {
   });
 
   it.each([
-    ['', undefined],
-    [', also when the rest of the others does not come', REST],
-  ])('times a lap that has grown again, and those beside it%s', async (_, broken) => {
-    let times = 0;
-    const asked = serve((_laps, names) =>
-      // The first answer about its values is the one that shows it.
-      names === broken && times++ > 0 ? 503 : undefined,
+    ['', false],
+    [', also when the rest of the others does not come', true],
+  ])('times a lap that has grown again, and those beside it%s', async (_, isBroken) => {
+    const asked = serve((laps, names) =>
+      names !== TIMING && laps.includes(7) && isBroken ? 503 : undefined,
     );
     growLap6();
     const loader = load(upTo(9), [2]);
 
-    await vi.waitFor(() => expect(askedWith(asked, ALL)).toEqual([[2, 1, 3], [6]]));
+    await vi.waitFor(() => expect(askedWith(asked, ALL)).toContainEqual([6]));
     await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(askedWith(asked, ALL)).toEqual([[2, 1, 3], [6], ...(isBroken ? [[7, 8, 9]] : [])]);
     const { timings, traces, failed } = loader.current();
     expect(failed).toBe(false);
-    expect(traces.has(7)).toBe(broken === undefined);
+    expect(traces.has(7)).toBe(!isBroken);
     for (const lap of [5, 6, 7]) {
       const { elapsed, started, complete } = traceOf(lap);
       expect(timings.get(lap)).toMatchObject({ elapsed, started, complete });
@@ -370,15 +369,26 @@ describe('loading laps', () => {
   });
 
   it.each([
-    ['its timing', TIMING],
-    ['the rest of its channels', REST],
-  ])('asks for all of a lap at once when %s is refused', async (_, part) => {
-    const asked = serve((laps, names) => (names === part && laps.includes(6) ? 400 : undefined));
+    // Those that come with it are loaded alone first when it is refused, and nobody knows which is to blame.
+    ['its timing', 400, TIMING, [[6]]],
+    [
+      'its timing',
+      503,
+      TIMING,
+      [
+        [4, 5, 6],
+        [7, 8, 9],
+      ],
+    ],
+    ['the rest of its channels', 400, REST, [[6]]],
+    ['the rest of its channels', 503, REST, [[4, 5, 6]]],
+  ])('asks for all of a lap at once when %s answers %d', async (_, status, part, atOnce) => {
+    const asked = serve((laps, names) => (names === part && laps.includes(6) ? status : undefined));
     const loader = load(upTo(9), [2]);
 
     await vi.waitFor(() => expect(loaded(loader)).toEqual(upTo(9)));
     expect(loader.current().refused.size).toBe(0);
-    expect(askedWith(asked, ALL)).toEqual([[2, 1, 3], [6]]);
+    expect(askedWith(asked, ALL)).toEqual([[2, 1, 3], ...atOnce]);
     for (const lap of [5, 6, 7]) {
       expect(loader.current().traces.get(lap)).toEqual(traceOf(lap));
     }

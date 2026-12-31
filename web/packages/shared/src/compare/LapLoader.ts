@@ -103,7 +103,7 @@ export class LapLoader {
   private readonly alone = new Set<number>();
   /**
    * Laps to ask for with all their channels at once, because it went wrong in parts: they had more samples than when they
-   * were timed, or a part was refused. Only when all of a lap is refused, it is.
+   * were timed, or the answer about a part was an error. Only what is said about all of a lap counts.
    */
   private readonly inOnePiece = new Set<number>();
   private readonly listeners = new Set<() => void>();
@@ -182,7 +182,8 @@ export class LapLoader {
 
   private first(): readonly number[] {
     const first = firstWithTrace(this.wanted.firstOf ?? [], this.loaded);
-    return [...(first === undefined ? [] : this.withBeside([first])), ...this.inOnePiece];
+    const untimed = [...this.inOnePiece].filter((lap) => !this.read.has(lap));
+    return [...(first === undefined ? [] : this.withBeside([first])), ...untimed];
   }
 
   /** The whole laps that somebody waits for now. */
@@ -312,13 +313,21 @@ export class LapLoader {
 
   private refuse({ laps, isWhole, channels, most }: Request, cause: unknown): void {
     const isAnswer = cause instanceof ReadApiError;
-    if (isAnswer && cause.status < 500 && cause.status !== 429 && !this.isLate(cause)) {
-      if (laps.length > 1) {
-        laps.forEach((lap) => this.alone.add(lap));
-      } else {
-        this.refuseLap(laps[0]!, channels, cause.message);
-      }
+    // 408 is that it took too long. While a recording goes on that is a refusal too, as it always was.
+    const isPassing = isAnswer && (cause.status === 429 || (this.isOver && cause.status === 408));
+    const isRefusal = isAnswer && cause.status < 500 && !isPassing;
+    if (isRefusal && laps.length > 1) {
+      laps.forEach((lap) => this.alone.add(lap));
+      return;
+    }
 
+    if (isAnswer && this.isPart(channels)) {
+      laps.forEach((lap) => this.inOnePiece.add(lap));
+      return;
+    }
+
+    if (isRefusal) {
+      this.refuseLap(laps[0]!, cause.message);
       return;
     }
 
@@ -345,9 +354,8 @@ export class LapLoader {
     }
   }
 
-  /** It took too long, so the next one can come. While a recording goes on this is a refusal, as it always was. */
-  private isLate({ status }: ReadApiError): boolean {
-    return this.isOver && status === 408;
+  private isPart(channels: readonly string[]): boolean {
+    return this.isOver && channels.length < this.sim.channels.length;
   }
 
   private accept(
@@ -371,9 +379,11 @@ export class LapLoader {
 
     // Asking again would never end.
     const answered = new Set(laps.map(({ lapNumber }) => lapNumber));
-    for (const lap of asked) {
-      if (!answered.has(lap)) {
-        this.refuseLap(lap, channels, 'The read service did not answer with this lap.');
+    for (const lap of asked.filter((lap) => !answered.has(lap))) {
+      if (this.isPart(channels)) {
+        this.inOnePiece.add(lap);
+      } else {
+        this.refuseLap(lap, 'The read service did not answer with this lap.');
       }
     }
   }
@@ -388,12 +398,7 @@ export class LapLoader {
     this.loaded = { ...this.loaded, timings };
   }
 
-  private refuseLap(lap: number, channels: readonly string[], why: string): void {
-    if (this.isOver && channels.length < this.sim.channels.length) {
-      this.inOnePiece.add(lap);
-      return;
-    }
-
+  private refuseLap(lap: number, why: string): void {
     this.loaded = { ...this.loaded, refused: new Map([...this.loaded.refused, [lap, why]]) };
   }
 
