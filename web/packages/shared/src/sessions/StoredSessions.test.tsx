@@ -267,6 +267,35 @@ describe('StoredSessions', () => {
     expect(other.textContent).toBe('2 sessions without a finished lap');
   });
 
+  it('goes on with the keyboard when the button is pressed as soon as it is there', async () => {
+    // Before React has run the effects that wait until the page is drawn.
+    const press = new MutationObserver(() => {
+      const button = screen.queryByRole('button', { name: 'Show older sessions' });
+      if (button !== null) {
+        press.disconnect();
+        button.focus();
+        button.click();
+      }
+    });
+    press.observe(document.body, { childList: true, subtree: true });
+
+    await renderRoutes({
+      '/api/v1/sessions': {
+        body: {
+          sessions: [session({ recordingId: 'a', driverName: 'First' })],
+          nextBefore: '2026-08-24T12:00:00Z',
+          nextBeforeId: 'a',
+        },
+      },
+      '/api/v1/sessions?before=2026-08-24T12%3A00%3A00Z&beforeId=a': {
+        body: { sessions: [session({ recordingId: 'b', driverName: 'Second' })] },
+      },
+    });
+
+    const row = (await screen.findByText('Second')).closest('tr')!;
+    await waitFor(() => expect(row.contains(document.activeElement)).toBe(true));
+  });
+
   it('can be tried again after a failure', async () => {
     const routes: Record<string, { status?: number; body: unknown }> = {
       '/api/v1/sessions': { status: 503, body: {} },
