@@ -137,6 +137,25 @@ public sealed class TelemetryReadRepositoryTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task A_trend_has_every_sample_with_the_last_number_of_a_step()
+    {
+        await using var db = fixture.CreateContext();
+        var id = await SampleFactory.CreateRecordingAsync(db);
+        // Two steps: the first ends with two of the same number, and the second with three.
+        long[] numbers = [0, 1, 1, 2, 3, 3, 3];
+        await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(id, [.. SampleFactory.TelemetryBatch(id, numbers.Length)
+            .Zip(numbers, (reading, number) => reading with
+            {
+                Sample = reading.Sample with { SequenceNumber = number, FuelLeft = 30 - reading.Sample.SequenceNumber },
+            })]);
+
+        var trend = await new TelemetryReadRepository(db).ReadTrendAsync(
+            id, ["fuelLeft"], [], 2, TestContext.Current.CancellationToken);
+
+        trend.Channels["fuelLeft"].ShouldBe([29f, 28f, 26f, 25f, 24f]);
+    }
+
+    [Fact]
     public async Task A_trend_is_empty_without_telemetry()
     {
         await using var db = fixture.CreateContext();

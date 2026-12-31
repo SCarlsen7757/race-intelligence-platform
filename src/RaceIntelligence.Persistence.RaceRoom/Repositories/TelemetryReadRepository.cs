@@ -182,7 +182,7 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
                 .Concat(highest.Select((_, i) => $", step.highest_{i}")));
         // The last sample of each step is looked up by the whole primary key. With only its number, or without the limit,
         // the database reads all of the recording again to find them. The time is of that sample, and not the latest of
-        // the step, because the clock of a PC can be set back.
+        // the step, because the clock of a PC can be set back. Two can be stored with the same number, and then both are read.
         command.CommandText = $"""
             WITH span AS (
                 SELECT min(sequence_number) AS first, max(sequence_number) AS last
@@ -190,19 +190,22 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
                 WHERE recording_id = @recording_id
             ),
             step AS (
-                SELECT max(sequence_number) AS last, (array_agg(timestamp ORDER BY sequence_number DESC))[1] AS taken_at{maxima}
+                SELECT max(sequence_number) AS last,
+                    (array_agg(timestamp ORDER BY sequence_number DESC, timestamp))[
+                        1:cardinality(array_positions(array_agg(sequence_number), max(sequence_number)))] AS taken_at{maxima}
                 FROM telemetry_samples
                 WHERE recording_id = @recording_id
                 GROUP BY lap_number, (sequence_number - (SELECT first FROM span)) * @steps / (SELECT last - first + 1 FROM span)
             )
             SELECT sample.lap_number{columns}
             FROM step
+            CROSS JOIN LATERAL unnest(step.taken_at) AS taken(at)
             CROSS JOIN LATERAL (
                 SELECT * FROM telemetry_samples
-                WHERE recording_id = @recording_id AND timestamp = step.taken_at AND sequence_number = step.last
+                WHERE recording_id = @recording_id AND timestamp = taken.at AND sequence_number = step.last
                 LIMIT 1
             ) AS sample
-            ORDER BY step.last
+            ORDER BY step.last, taken.at
             """;
         command.Parameters.Add(Parameter(command, "recording_id", recordingId));
         command.Parameters.Add(Parameter(command, "steps", steps));
