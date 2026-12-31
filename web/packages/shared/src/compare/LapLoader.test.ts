@@ -424,7 +424,17 @@ describe('loading laps', () => {
     const other = new LapLoader('s', upTo(20), TEST_LAPS, track, 'timed', false);
     const before = asked.length;
     other.want({ laps: [4, 2], firstOf: [13], others: timing });
-    await vi.waitFor(() => expect(asked).toHaveLength(before + 2), { interval: 1 });
+    const sent = vi.mocked(fetch).mock.calls.length;
+    // Right after the second request went out.
+    await new Promise<void>((resolve) => {
+      const stop = other.subscribe(() => {
+        queueMicrotask(() => {
+          expect(vi.mocked(fetch).mock.calls).toHaveLength(sent + 1);
+          resolve();
+        });
+        stop();
+      });
+    });
     other.want({ laps: [20, 2], firstOf: [13], others: timing });
     await vi.waitFor(() => expect(loaded(other)).toEqual(upTo(20)));
     expect(asked.slice(before)).toEqual([
