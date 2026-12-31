@@ -37,7 +37,8 @@ public static class StoredSamples
         ArgumentNullException.ThrowIfNull(read);
 
         // Before the answer is read. A sample that comes in between is then in an answer with the older tag, which is only
-        // read once too often. The other way round it would be missing for good.
+        // read once too often. The other way round it would be missing for good. So would it be when the samples came from a
+        // copy of the database that is behind the one they were counted in.
         long count = await telemetry.CountStoredSamplesAsync(recordingId, laps, ct).ConfigureAwait(false);
 
         // With the address, or the tag of another one could turn a refusal into "you have it already": a lap without samples
@@ -52,6 +53,12 @@ public static class StoredSamples
             var headers = context.Response.GetTypedHeaders();
             headers.ETag = tag;
             headers.CacheControl = new CacheControlHeaderValue { NoCache = true };
+        }
+
+        if (isKnown)
+        {
+            // The compression says this for an answer with a body, and not for one without.
+            context.Response.Headers.Append(HeaderNames.Vary, HeaderNames.AcceptEncoding);
         }
 
         return answer;

@@ -183,13 +183,14 @@ the parts fit together while a race is being stored.
 Telemetry is only ever added to, never changed. So as long as a recording, or a lap of it, has the same number of samples,
 an answer made of nothing else is the same too. That number, the address and a hash of our own assemblies are its `ETag`,
 with `Cache-Control: no-cache`, so the browser asks every time. A time to keep it for would be wrong: samples can still come
-after the end of a recording, and a contract changes without a version. The number is read before the samples, never after.
+after the end of a recording, and a contract changes without a version. The number is read before the samples, never
+after, and from the same database server, not from a copy that may be behind.
 
 The last timestamp can't take its place. It is the clock of a gaming PC, which can be put back.
 - **Example:** `src/RaceIntelligence.Read.Api/Shared/StoredSamples.cs`
 - **Not for:** sessions, laps, timing and names, which change when sessions are joined or a driver gets another name. If a
   migration or a tool ever changes or deletes samples, this has to change with it.
-- **Checked by:** `KeptAnswersTests`
+- **Checked by:** `KeptAnswersTests` and `KeptAnswersReadNothingTests`
 
 ### It is clear who saves
 A telemetry repository does its whole job and commits. A repository in `Identity` only changes the

@@ -25,19 +25,25 @@ public sealed class KeptAnswersTests(ReadAppFixture fixture)
         using var first = await GetAsync(path);
         first.StatusCode.ShouldBe(HttpStatusCode.OK);
         first.Headers.CacheControl.ShouldNotBeNull().ToString().ShouldBe("no-cache");
+        first.Headers.Vary.ShouldBe(["Accept-Encoding"]);
         var tag = first.Headers.ETag.ShouldNotBeNull();
 
         using var again = await GetAsync(path, tag);
         again.StatusCode.ShouldBe(HttpStatusCode.NotModified);
         again.Headers.ETag.ShouldBe(tag);
+        again.Headers.Vary.ShouldBe(["Accept-Encoding"]);
         (await again.Content.ReadAsByteArrayAsync()).ShouldBeEmpty();
 
-        // As after an outage: later than the end of the recording, and with the clock of a PC that was put back.
+        // The end of a recording changes no sample.
         await fixture.ExecuteAsync("UPDATE recordings SET ended_at = now() WHERE id = $1", id);
+        using var ended = await GetAsync(path, tag);
+        ended.StatusCode.ShouldBe(HttpStatusCode.NotModified);
+
+        // As after an outage: later than that end, and with the clock of a PC that was put back.
         await seed.TelemetryAsync(id, lapNumber: 2, count: 1, startSequence: -500);
         using var more = await GetAsync(path, tag);
         more.StatusCode.ShouldBe(HttpStatusCode.OK);
-        more.Headers.ETag.ShouldNotBe(tag);
+        more.Headers.ETag.ShouldNotBeNull().ShouldNotBe(tag);
         (await more.Content.ReadAsStringAsync()).ShouldNotBe(await first.Content.ReadAsStringAsync());
     }
 
