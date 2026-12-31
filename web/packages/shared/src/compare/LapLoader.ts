@@ -96,6 +96,8 @@ export class LapLoader {
   private readonly read = new Map<number, ReadLap>();
   /** Laps from a refused request. One of them is to blame, so each is asked for alone. */
   private readonly alone = new Set<number>();
+  /** Laps with more samples than when they were timed. What is here of them is of no use for the rest. */
+  private readonly grown = new Set<number>();
   private readonly listeners = new Set<() => void>();
   private wanted: Wanted = { laps: [] };
   private readonly requests = new Set<Request>();
@@ -227,7 +229,7 @@ export class LapLoader {
     const lap = missing.find((lap) => this.alone.has(lap)) ?? missing[0]!;
     // What is here of a lap is not asked for again.
     const channelsOf = (lap: number) => {
-      const known = this.read.get(lap)?.samples?.channels ?? {};
+      const known = this.grown.has(lap) ? {} : (this.read.get(lap)?.samples?.channels ?? {});
       return timing ?? this.sim.channels.filter((name) => !(name in known));
     };
     const channels = channelsOf(lap);
@@ -307,13 +309,20 @@ export class LapLoader {
   private accept({ laps: asked, isWhole }: Request, laps: readonly StoredLapSamples[]): void {
     for (const lap of laps) {
       const known = this.read.get(lap.lapNumber)?.samples;
-      if (known != null && known.sampleCount !== lap.sampleCount) {
-        // It is still being driven, so the two do not belong together. Both are asked for again.
-        this.read.delete(lap.lapNumber);
-        continue;
+      let samples = lap;
+      if (this.grown.delete(lap.lapNumber)) {
+        const timings = new Map(this.loaded.timings);
+        timings.delete(lap.lapNumber);
+        this.loaded = { ...this.loaded, timings };
+      } else if (known != null) {
+        if (known.sampleCount !== lap.sampleCount) {
+          this.grown.add(lap.lapNumber);
+          continue;
+        }
+
+        samples = { ...lap, channels: { ...known.channels, ...lap.channels } };
       }
 
-      const samples = { ...lap, channels: { ...known?.channels, ...lap.channels } };
       this.read.set(lap.lapNumber, { isWhole, samples, edges: lapEdges(samples) });
     }
 
