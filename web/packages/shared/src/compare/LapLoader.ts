@@ -1,6 +1,6 @@
 import { fetchLapsTelemetry, ReadApiError } from '../history/client';
 import type { StoredLapSamples } from '../history/contracts';
-import { lapEdges, lapTiming, lapTrace } from './lapTrace';
+import { isSameTiming, lapEdges, lapTiming, lapTrace } from './lapTrace';
 import type { LapTiming, LapTrace, TraceReader } from './simLaps';
 import type { Track } from './track';
 
@@ -131,7 +131,7 @@ export class LapLoader {
     this.wanted = wanted;
     this.isLaterOff = false;
     // Nobody waits for whole laps that are not among these any more, and they would slow these down.
-    const missing = [...this.chosen(), ...this.first()].filter((lap) => this.isMissing(lap, true));
+    const missing = this.awaited();
     if (missing.length > 0) {
       for (const request of this.requests) {
         if (request.isWhole && !request.laps.some((lap) => missing.includes(lap))) {
@@ -164,6 +164,11 @@ export class LapLoader {
   private first(): readonly number[] {
     const first = firstWithTrace(this.wanted.firstOf ?? [], this.loaded);
     return first === undefined ? [] : this.withBeside([first]);
+  }
+
+  /** The whole laps that somebody waits for now. */
+  private awaited(): readonly number[] {
+    return [...this.chosen(), ...this.first()].filter((lap) => this.isMissing(lap, true));
   }
 
   private withBeside(laps: readonly number[]): readonly number[] {
@@ -277,7 +282,7 @@ export class LapLoader {
     this.start();
   }
 
-  private refuse({ laps, purpose, most }: Request, cause: unknown): void {
+  private refuse({ laps, isWhole, most }: Request, cause: unknown): void {
     const isAnswer = cause instanceof ReadApiError;
     if (isAnswer && cause.status < 500 && cause.status !== 429) {
       if (laps.length > 1) {
@@ -299,10 +304,12 @@ export class LapLoader {
       return;
     }
 
-    if (purpose === LATER) {
-      this.isLaterOff = true;
-    } else {
+    // Something else can be wanted now than when it was asked for.
+    const awaited = this.awaited();
+    if (isWhole ? laps.some((lap) => awaited.includes(lap)) : this.wanted.others !== undefined) {
       this.loaded = { ...this.loaded, failed: true };
+    } else {
+      this.isLaterOff = true;
     }
   }
 
@@ -310,11 +317,7 @@ export class LapLoader {
     for (const lap of laps) {
       const known = this.read.get(lap.lapNumber)?.samples;
       let samples = lap;
-      if (this.grown.delete(lap.lapNumber)) {
-        const timings = new Map(this.loaded.timings);
-        timings.delete(lap.lapNumber);
-        this.loaded = { ...this.loaded, timings };
-      } else if (known != null) {
+      if (!this.grown.delete(lap.lapNumber) && known != null) {
         if (known.sampleCount !== lap.sampleCount) {
           this.grown.add(lap.lapNumber);
           continue;
@@ -343,6 +346,7 @@ export class LapLoader {
     const untimed = this.extent === 'untimed';
     const traces = new Map(this.loaded.traces);
     const timings = new Map(this.loaded.timings);
+    let isRetimed = false;
 
     for (const [number, lap] of this.read) {
       const { samples, isWhole } = lap;
@@ -368,22 +372,26 @@ export class LapLoader {
         );
         traces.set(number, trace);
         lap.samples = null;
-        // The one that is on screen stays, or everything that is drawn with it would be drawn again.
-        if (!untimed && !timings.has(number)) {
+        // The one that is on screen stays, or everything that is drawn with it would be drawn again. It is another one
+        // when this lap or one beside it has grown.
+        const known = timings.get(number);
+        if (!untimed && (known === undefined || !isSameTiming(known, trace))) {
           timings.set(number, trace);
+          isRetimed = true;
         }
       } else if (!untimed && settled(false) && !timings.has(number)) {
         timings.set(
           number,
           lapTiming(this.sim, this.track, samples, before?.edges.tail, after?.edges.head),
         );
+        isRetimed = true;
       }
     }
 
     this.loaded = {
       ...this.loaded,
       ...(traces.size > this.loaded.traces.size && { traces }),
-      ...(timings.size > this.loaded.timings.size && { timings }),
+      ...(isRetimed && { timings }),
     };
   }
 

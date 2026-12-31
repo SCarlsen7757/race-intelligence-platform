@@ -72,8 +72,9 @@ class DriverLoader implements LapSource {
 
   private readonly onChange = (): void => {
     this.snapshot = this.together();
-    // It turned out to have none, and the next one can be in another recording.
-    if (this.first !== this.findFirst()) {
+    // It turned out to have none, and the next one can be in another recording. Not after a failure, because that
+    // would ask for everything again.
+    if (!this.snapshot.failed && this.first !== this.findFirst()) {
       this.want(this.wanted);
     }
     this.listeners.forEach((listener) => listener());

@@ -134,6 +134,7 @@ function serve(
     } else {
       const asked = url.searchParams.get('lap')!.split(',').map(Number);
       const refusal = refuse(asked, url.searchParams.get('channels')!, id!);
+      const channels = url.searchParams.get('channels')!.split(',');
       const samples = drive(session.laps, (time, place, lap) => ({
         simulationTime: time,
         trackPositionFraction: place,
@@ -144,6 +145,11 @@ function serve(
         gear: 4,
         sector: 1,
         ...session.channels?.(place, lap),
+      })).map((lap) => ({
+        ...lap,
+        channels: Object.fromEntries(
+          Object.entries(lap.channels).filter(([name]) => channels.includes(name)),
+        ),
       }));
       [status, body] =
         refusal === null

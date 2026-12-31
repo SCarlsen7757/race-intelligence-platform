@@ -71,7 +71,10 @@ const timingOf = (track: Track, curve: LapCurve): LapTiming => ({
   complete: curve.duration !== null,
 });
 
-/** Times one lap with no more channels than were loaded of it. The same as {@link lapTrace} finds with all of them. */
+/**
+ * Times one lap with no more channels than were loaded of it and of those beside it, which can have one that it has no
+ * value of. The same as {@link lapTrace} finds with all of them.
+ */
 export function lapTiming(
   sim: TraceReader,
   track: Track,
@@ -79,10 +82,19 @@ export function lapTiming(
   before?: StoredLapSamples,
   after?: StoredLapSamples,
 ): LapTiming | null {
-  const { curve } = readLap(sim, Object.keys(lap.channels), partsOf(before, lap, after));
+  const parts = partsOf(before, lap, after);
+  const channels = new Set(parts.flatMap((part) => Object.keys(part.channels)));
+  const { curve } = readLap(sim, [...channels], parts);
 
   return curve && timingOf(track, curve);
 }
+
+export const isSameTiming = (one: LapTiming | null, other: LapTiming | null): boolean =>
+  one === null || other === null
+    ? one === other
+    : one.started === other.started &&
+      one.complete === other.complete &&
+      one.elapsed.every((seconds, at) => Object.is(seconds, other.elapsed[at]));
 
 /**
  * Reads one lap at every place of the track. Null when it has no positions to go by.

@@ -5,7 +5,31 @@ import { LapLoader } from './LapLoader';
 import { lapEdges, lapTrace } from './lapTrace';
 import { createTrack } from './track';
 
-const LAPS = driveTestLaps(Array.from({ length: 20 }, () => ({ seconds: 4 })));
+const slice = (lap: StoredLapSamples, from: number, to?: number): StoredLapSamples => {
+  const channels = Object.fromEntries(
+    Object.entries(lap.channels).map(([name, values]) => [name, values.slice(from, to)]),
+  );
+  return { ...lap, sampleCount: Object.values(channels)[0]!.length, channels };
+};
+/** The lap counter is three samples early, so the end of each lap is in the one after it. */
+const LAPS = driveTestLaps(Array.from({ length: 20 }, () => ({ seconds: 4 }))).map(
+  (lap, i, laps) => {
+    const own = slice(lap, 0, -3);
+    const early = i === 0 ? null : slice(laps[i - 1]!, -3);
+    return early === null
+      ? own
+      : {
+          ...own,
+          sampleCount: own.sampleCount + 3,
+          channels: Object.fromEntries(
+            Object.entries(own.channels).map(([name, values]) => [
+              name,
+              [...early.channels[name]!, ...values],
+            ]),
+          ),
+        };
+  },
+);
 const track = createTrack(2000);
 
 const { timing, channels } = TEST_LAPS;
@@ -257,29 +281,39 @@ describe('loading laps', () => {
       }
 
       const body = (await response.json()) as { laps: StoredLapSamples[] };
-      const laps = body.laps.map((lap) =>
-        lap.lapNumber === 6
-          ? {
-              ...lap,
-              sampleCount: 100,
-              channels: Object.fromEntries(
-                Object.entries(lap.channels).map(([name, values]) => [name, values.slice(0, 100)]),
-              ),
-            }
-          : lap,
-      );
+      // Too few to see lap 5 cross the line.
+      const laps = body.laps.map((lap) => (lap.lapNumber === 6 ? slice(lap, 0, 2) : lap));
       return new Response(JSON.stringify({ ...body, laps }));
     });
     const loader = load(upTo(6), [2]);
 
     await vi.waitFor(() => expect(loaded(loader)).toEqual(upTo(6)));
     expect(askedWith(asked, ALL)).toEqual([[2, 1, 3], [6]]);
-    expect(loader.current().timings.get(6)!.elapsed).toEqual(
-      loader.current().traces.get(6)!.elapsed,
+    const { traces, timings } = loader.current();
+    expect(traces.get(5)!.complete).toBe(true);
+    for (const [lap, trace] of traces) {
+      expect(timings.get(lap)!.elapsed).toEqual(trace!.elapsed);
+    }
+  });
+
+  it('does not mind that a lap failed which nobody wants any more', async () => {
+    serve();
+    const loader = new LapLoader('s', upTo(20), TEST_LAPS, track, 'timed');
+    loader.want({ laps: [2] });
+    await vi.waitFor(() => expect(loaded(loader)).toContain(2));
+
+    let fail = () => {};
+    vi.mocked(fetch).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          fail = () => resolve(new Response('{}', { status: 503 }));
+        }),
     );
-    expect(loader.current().traces.get(6)!.elapsed).toEqual(
-      lapTrace(TEST_LAPS, track, LAPS[5]!, lapEdges(LAPS[4]!).tail)!.elapsed,
-    );
+    loader.want({ laps: [6] });
+    loader.want({ laps: [2] });
+    fail();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(loader.current().failed).toBe(false);
   });
 
   it('leaves what is loaded ahead for a lap that is chosen', async () => {

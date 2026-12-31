@@ -18,24 +18,31 @@ const DRIVER = {
   recordingOf: new Map([1, 2, 3, 4, 5, 6].map((lap) => [lap, lap < 3 ? BEFORE : AFTER])),
 };
 
-/** Answers like the read service, except for the laps that are refused. */
-function serve(...refused: string[]) {
+/** Answers like the read service, except for the laps that are refused, and when it is down for one. */
+function serve(refused: string[] = [], down?: string) {
   const asked: string[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
-    const [, id, list] = /recordings\/(\w+)\/telemetry\?lap=([\d,]+)/.exec(input as string)!;
+    const [, id, list, channels] =
+      /recordings\/(\w+)\/telemetry\?lap=([\d,]+)&channels=([\w,]+)/.exec(input as string)!;
     const laps = list!.split(',').map(Number);
     const names = laps.map((lap) => `${id} ${lap}`);
     asked.push(...names);
-    const isRefused = names.some((name) => refused.includes(name));
+    const status = names.some((name) => name === down)
+      ? 503
+      : names.some((name) => refused.includes(name))
+        ? 400
+        : 200;
+    const answer = laps.map((lap) => ({
+      ...LAPS[lap - 1]!,
+      channels: Object.fromEntries(
+        channels!.split(',').map((name) => [name, LAPS[lap - 1]!.channels[name]]),
+      ),
+    }));
 
     return Promise.resolve(
       new Response(
-        JSON.stringify(
-          isRefused
-            ? { detail: 'Refused.' }
-            : { recordingId: id, laps: laps.map((lap) => LAPS[lap - 1]) },
-        ),
-        { status: isRefused ? 400 : 200 },
+        JSON.stringify(status === 200 ? { recordingId: id, laps: answer } : { detail: 'Refused.' }),
+        { status },
       ),
     );
   });
@@ -79,7 +86,7 @@ describe('the laps of a driver who came back', () => {
   });
 
   it('are tried one after the other when only the first of them is wanted', async () => {
-    const asked = serve('before 2');
+    const asked = serve(['before 2']);
     const loader = load();
     loader.want({ laps: [], firstOf: [2, 5, 1] });
 
@@ -93,6 +100,20 @@ describe('the laps of a driver who came back', () => {
     loader.want({ laps: [1], others });
     await vi.waitFor(() => expect(loader.current().traces.size).toBe(5));
     expect([...loader.current().refused.keys()]).toEqual([2]);
+  });
+
+  it('are not asked for again after a failure, until somebody does', async () => {
+    const asked = serve(['before 1', 'before 2'], 'after 5');
+    const loader = load();
+    loader.want({ laps: [5], firstOf: [1, 2, 4] });
+
+    await vi.waitFor(() => expect(loader.current().refused.size).toBeGreaterThan(0));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(asked.filter((lap) => lap === 'after 5')).toHaveLength(1);
+    expect(loader.current().failed).toBe(true);
+
+    loader.want({ laps: [5], firstOf: [1, 2, 4] });
+    expect(asked.filter((lap) => lap === 'after 5')).toHaveLength(2);
   });
 
   it('are none for somebody who sent nothing', () => {

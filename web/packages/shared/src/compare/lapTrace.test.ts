@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { driveTestLaps, TEST_LAPS } from '../testing/testLaps';
-import { lapEdges, lapTrace, timeLost } from './lapTrace';
+import { lapEdges, lapTiming, lapTrace, timeLost } from './lapTrace';
 import { createTrack, formatPlace, formatStretch } from './track';
 
 const LAPS = driveTestLaps([
@@ -81,6 +81,22 @@ describe('one lap on the grid', () => {
     const lap = { ...LAPS[1]!, channels: { clock: clock!, effort: effort! } };
 
     expect(lapTrace(TEST_LAPS, track, lap)).toBeNull();
+  });
+
+  it('has the same timing with fewer channels, also when only the laps beside it have positions', () => {
+    const { clock, effort } = LAPS[1]!.channels;
+    // The read service leaves out what has no value on the whole lap.
+    const lap = { ...LAPS[1]!, channels: { clock: clock! } };
+    const [before, after] = [lapEdges(LAPS[0]!).tail, lapEdges(LAPS[2]!).head];
+    const trace = lapTrace(
+      TEST_LAPS,
+      track,
+      { ...lap, channels: { clock: clock!, effort: effort! } },
+      before,
+      after,
+    )!;
+
+    expect(lapTiming(TEST_LAPS, track, lap, before, after)?.elapsed).toEqual(trace.elapsed);
   });
 
   it('tells how much time is lost, and where', () => {
