@@ -26,13 +26,19 @@ const HIDDEN_EVERY_MS = 1000;
 /** Timing comes ten times a second. This is more than a short network hiccup. */
 const SILENT_AFTER_MS = 3000;
 
-/** Who sends telemetry, whatever their order is. */
-const withTelemetry = (tower: TowerSnapshotMessage | null): string =>
-  (tower?.drivers ?? [])
+/** Who sends telemetry in which room, whatever their order is. */
+const withTelemetry = (tower: TowerSnapshotMessage): string =>
+  tower.drivers
     .filter(({ tier }) => tier === 'Self')
-    .map(({ driverKey }) => driverKey)
+    .map(({ driverKey }) => `${tower.roomId} ${driverKey}`)
     .sort()
     .join();
+
+/** The hub sends the last timing again to who opens a room, and that can be an old one. */
+const isSentAgain = (tower: TowerSnapshotMessage, before: TowerSnapshotMessage): boolean =>
+  tower.roomId === before.roomId &&
+  tower.capturedAtUtc === before.capturedAtUtc &&
+  tower.sessionSeconds === before.sessionSeconds;
 
 /**
  * What every simulator's dashboard shows: the rooms, the tower, the laps and the running order.
@@ -178,12 +184,16 @@ export class LiveStore {
         break;
 
       case 'towerSnapshot': {
-        const isSameTelemetry = withTelemetry(this.tower) === withTelemetry(message);
+        const before = this.tower;
+        const isSameTelemetry = before !== null && withTelemetry(before) === withTelemetry(message);
         this.tower = message;
-        this.towerCameAt = performance.now();
-        clearTimeout(this.silence);
-        // A little later, so that it is silent by then on a clock that is rounded.
-        this.silence = setTimeout(() => this.emit(), SILENT_AFTER_MS + 10);
+        if (before === null || !isSentAgain(message, before)) {
+          this.towerCameAt = performance.now();
+          clearTimeout(this.silence);
+          // A little later, so that it is silent by then on a clock that is rounded.
+          this.silence = setTimeout(() => this.emit(), SILENT_AFTER_MS + 10);
+        }
+
         if (this.race !== null && this.race.at - message.sessionSeconds > CAR_SILENT_AFTER) {
           // The hub was started again and counts the same session from the beginning.
           this.clock = null;

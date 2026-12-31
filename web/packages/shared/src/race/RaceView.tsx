@@ -153,7 +153,8 @@ function Room({
   const state = useSessionState();
   const connected = useConnected();
   const rows = tower !== null && tower.roomId === roomId ? tower.drivers : null;
-  const silent = useSilent() && rows !== null;
+  // There is no race yet when the timing is still the one from before the session was left.
+  const silent = useSilent() && rows !== null && race !== null;
   const field = useField(rows ?? NO_ROWS);
   const session = state !== null && state.roomId === roomId ? state : null;
 

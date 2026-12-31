@@ -252,7 +252,7 @@ describe('the Race screen', () => {
     await open();
     await race(250);
     await deliver(slow({ clock: { secondsRemaining: 600, extraLap: false } }));
-    await race(250.1);
+    await race(251);
     expect(figure('Laps left')).toBe('11estimate');
     expect(screen.getByText(/^Race, lap 5, 10:00 left$/)).toBeDefined();
 
@@ -545,6 +545,18 @@ describe('the Race screen', () => {
     expect(screen.getByRole('listbox', { name: /Yellow S2/ })).toBeDefined();
   });
 
+  it('says that the timing has stopped as soon as the tab is shown again', async () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    await open();
+    await race(250);
+    // The timers of a hidden tab are late, so here none of them has run.
+    vi.advanceTimersByTime(3500);
+    expect(screen.queryByText('No new timing')).toBeNull();
+
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(screen.getByText('No new timing')).toBeDefined();
+  });
+
   it('says when the timing has stopped, and is still about the race when the hub has closed it', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     await open();
@@ -570,7 +582,7 @@ describe('the Race screen', () => {
     expect(screen.getByText('Laps left')).toBeDefined();
 
     await deliver(room(2));
-    await race(250.1);
+    await race(251);
     expect(screen.queryByText('No new timing')).toBeNull();
     expect(dimmed()).toBe('false');
   });

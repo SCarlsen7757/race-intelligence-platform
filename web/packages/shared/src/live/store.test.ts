@@ -271,6 +271,10 @@ describe('what comes while the page is drawn', () => {
     const { drivers, ...rest } = of(4, 'Self', 'Self');
     store.apply({ ...rest, drivers: drivers.toReversed() });
     expect(drawn).toEqual([1, 3]);
+
+    // The same cars in another room have to be asked for again.
+    store.apply({ ...of(5, 'Self', 'Self'), roomId: 'another' });
+    expect(drawn).toEqual([1, 3, 5]);
   });
 
   it('is old by when it came, and not by when it was drawn', () => {
@@ -281,6 +285,7 @@ describe('what comes while the page is drawn', () => {
     vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(0);
     expect(store.isSilent()).toBe(false);
     store.apply(at(1));
+    vi.advanceTimersByTime(500);
     store.apply(at(2));
     vi.advanceTimersByTime(2990);
     expect(store.isSilent()).toBe(false);
@@ -294,6 +299,9 @@ describe('what comes while the page is drawn', () => {
       [false, true],
     ]);
 
+    // The hub sends the last one again to who comes back to the room.
+    store.apply(at(2));
+    expect(store.isSilent()).toBe(true);
     store.apply(at(3));
     expect(store.isSilent()).toBe(false);
   });

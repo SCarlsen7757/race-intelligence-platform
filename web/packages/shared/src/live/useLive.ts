@@ -47,7 +47,20 @@ export function useTower() {
 /** Whether no newer timing has come for a while. */
 export function useSilent(): boolean {
   const { store } = useLive();
-  return useStoreSlice(store, store.isSilent);
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      const unsubscribe = store.subscribe(listener);
+      // The timer of a hidden tab can be a minute late.
+      document.addEventListener('visibilitychange', listener);
+      return () => {
+        unsubscribe();
+        document.removeEventListener('visibilitychange', listener);
+      };
+    },
+    [store],
+  );
+
+  return useSyncExternalStore(subscribe, store.isSilent);
 }
 
 /** Who is where in the race, or null before the first timing update. */
