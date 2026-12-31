@@ -1,7 +1,7 @@
 import { Link, useNavigate, useParams, useSearch, type AnyRouter } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatClock } from '../format/format';
-import type { TowerRow } from '../live/contracts';
+import type { TowerRow, TowerSnapshotMessage } from '../live/contracts';
 import {
   useConnected,
   useLive,
@@ -101,15 +101,18 @@ function firstDriver(rows: readonly TowerRow[]): string | null {
   return keys.sort()[0] ?? rows[0]?.driverKey ?? null;
 }
 
-/** Whether nothing newer than this message has come for a while. */
-function useSilent(message: unknown): boolean {
-  const [old, setOld] = useState<unknown>(null);
+/** Whether nothing newer than this timing has come for a while. It can have been old already when it came. */
+function useSilent(tower: TowerSnapshotMessage | null, roomId: string): boolean {
+  const [old, setOld] = useState<TowerSnapshotMessage | null>(null);
+  // That of the session before says nothing about how old the timing of this one is.
+  const age = tower?.roomId === roomId ? tower.ageSeconds : 0;
+  const timeLeft = SILENT_AFTER_MS - age * 1000;
   useEffect(() => {
-    const timer = setTimeout(() => setOld(message), SILENT_AFTER_MS);
+    const timer = setTimeout(() => setOld(tower), timeLeft);
     return () => clearTimeout(timer);
-  }, [message]);
+  }, [tower, timeLeft]);
 
-  return message !== null && old === message;
+  return tower !== null && (timeLeft <= 0 || old === tower);
 }
 
 /** How far the race is, by the leader. */
@@ -165,7 +168,7 @@ function Room({
   const race = useRace();
   const state = useSessionState();
   const connected = useConnected();
-  const silent = useSilent(tower);
+  const silent = useSilent(tower, roomId);
   const rows = tower !== null && tower.roomId === roomId ? tower.drivers : null;
   const field = useField(rows ?? NO_ROWS);
   const session = state !== null && state.roomId === roomId ? state : null;

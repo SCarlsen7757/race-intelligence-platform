@@ -110,7 +110,7 @@ public sealed class LiveRoomRegistry(
             var now = timeProvider.GetUtcNow();
             foreach (var saved in races.Rooms)
             {
-                var room = new LiveRoom(saved, now + KeptAfterRestore);
+                var room = new LiveRoom(saved, now + KeptAfterRestore, timeProvider);
                 _rooms[room.RoomId] = room;
                 foreach (var (clientId, recordingId) in saved.Sessions)
                 {
@@ -222,7 +222,7 @@ public sealed class LiveRoomRegistry(
             var room = key.ReplayId is null
                 ? _knownSessions.GetValueOrDefault((identity.ClientId, frame.RecordingId))
                 : _rooms.Values.FirstOrDefault(open => open.Key == key);
-            room ??= new LiveRoom(RoomIdFor(key), key, timeProvider.GetUtcNow());
+            room ??= new LiveRoom(RoomIdFor(key), key, timeProvider.GetUtcNow(), timeProvider);
             Place(identity, frame, room);
             return room;
         }
@@ -269,11 +269,11 @@ public sealed class LiveRoomRegistry(
 
         lock (_gate)
         {
-            ApplyStandings(identity, frame, timeProvider.GetUtcNow());
+            ApplyStandings(identity, frame, TimeSpan.Zero, timeProvider.GetUtcNow());
         }
     }
 
-    private void ApplyStandings(LivePublisherIdentity identity, LiveStandingsFrame frame, DateTimeOffset receivedAtUtc)
+    private void ApplyStandings(LivePublisherIdentity identity, LiveStandingsFrame frame, TimeSpan age, DateTimeOffset nowUtc)
     {
         if (_placements.GetValueOrDefault(identity.ClientId)?.Room is not { } room)
         {
@@ -281,7 +281,7 @@ public sealed class LiveRoomRegistry(
         }
 
         var isFirst = !room.HasTiming;
-        if (room.ApplyStandings(identity, frame, receivedAtUtc) is not { } update)
+        if (room.ApplyStandings(identity, frame, age, nowUtc) is not { } update)
         {
             return;
         }
@@ -348,7 +348,7 @@ public sealed class LiveRoomRegistry(
                 var room = _placements[identity.ClientId].Room;
                 if (standings is not null && room.IsNews(identity, standings))
                 {
-                    ApplyStandings(identity, standings, now - standingsAge);
+                    ApplyStandings(identity, standings, standingsAge, now);
                 }
 
                 // It can have become part of another one with that.

@@ -95,6 +95,7 @@ public sealed class LiveViewContractShapeTests
                 "room-1",
                 DateTimeOffset.UnixEpoch,
                 0,
+                0,
                 LiveTowerProjector.Project(LiveDtoFactory.Standings(driver), self.ToHashSet(), static _ => null)))
             .GetProperty("drivers");
         return table.GetProperty("columns").EnumerateArray().Select(name => name.GetString()!)

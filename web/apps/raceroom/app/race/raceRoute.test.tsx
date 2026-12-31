@@ -575,6 +575,29 @@ describe('the Race screen', () => {
     expect(dimmed()).toBe('false');
   });
 
+  it('says that timing is old when it was old already when it came', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await open();
+    await race(250);
+    const last = [...simulateRace({ cars: CARS, until: 250 })].at(-1)!.snapshot;
+    const isOld = () => screen.queryByText('No new timing') !== null;
+
+    // The same again, as after a session was left and opened again.
+    await deliver({ ...last, ageSeconds: 60 });
+    expect(isOld()).toBe(true);
+    expect(document.querySelector<HTMLElement>('.layout')!.dataset.stale).toBe('true');
+
+    await deliver({ ...last, ageSeconds: 2 });
+    expect(isOld()).toBe(false);
+    await act(async () => vi.advanceTimersByTime(900));
+    expect(isOld()).toBe(false);
+    await act(async () => vi.advanceTimersByTime(200));
+    expect(isOld()).toBe(true);
+
+    await race(250.1);
+    expect(isOld()).toBe(false);
+  });
+
   describe('and the stored session', () => {
     const recording = (
       recordingId: string,
@@ -790,6 +813,10 @@ describe('the Race screen', () => {
       slow({ clock: { secondsRemaining: 600, extraLap: false }, sample: { flagYellow: 1 } }),
     );
     expect(warnings()).not.toEqual([]);
+    // Nothing comes in this session any more, which says nothing about the other one.
+    const { snapshot: last } = [...simulateRace({ cars: CARS, until: 420 })].at(-1)!;
+    await deliver({ ...last, ageSeconds: 60 });
+    expect(screen.getByText('No new timing')).toBeDefined();
 
     const [first] = (room(2) as LiveViewMessage & { type: 'roomList' }).rooms;
     await deliver({
@@ -799,6 +826,7 @@ describe('the Race screen', () => {
     await act(() => app.router.navigate({ to: '/rooms/$roomId', params: { roomId: 'next' } }));
     expect(screen.getByRole('heading', { name: 'Monza, Grand Prix' })).toBeDefined();
     expect(screen.getByText('No timing yet')).toBeDefined();
+    expect(screen.queryByText('No new timing')).toBeNull();
 
     const [start] = simulateRace({ cars: CARS, until: 0 });
     const { snapshot } = start!;

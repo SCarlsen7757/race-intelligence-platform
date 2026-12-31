@@ -29,7 +29,7 @@ public sealed class TowerTableTests
     ];
 
     private static TowerSnapshotMessage Timing(IReadOnlyList<TowerRow> rows) => new(
-        "room-1", new DateTimeOffset(2026, 8, 16, 12, 34, 56, 789, TimeSpan.Zero), 123.5, rows, [new(0, false), new(0.5f, null)]);
+        "room-1", new DateTimeOffset(2026, 8, 16, 12, 34, 56, 789, TimeSpan.Zero), 123.5, 0.25, rows, [new(0, false), new(0.5f, null)]);
 
     private static string Json<T>(T value) => JsonSerializer.Serialize(value, LiveViewJson.Default);
 

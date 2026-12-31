@@ -475,6 +475,10 @@ the telemetry of one followed driver were more than that, and each timing cost o
 14 to 21 KB, which leaves room for the telemetry of a few followed drivers. With about four to six of them, depending on
 the drivers' names, a full field costs more again.
 
+Its `ageSeconds` says how old the timing was when it was sent. The hub sends the last timing again to a page that opens the
+session, and to everybody after a message got lost. The page says "No new timing" three seconds after the timing came, and
+not three seconds after the message. It is an age and not a time, because the clocks of two PCs can't be compared.
+
 `sessionState` is what is true of the session rather than of any car in it: the layout's length in
 metres, from which the dashboard derives each lap's average speed, and the mandatory pit window. It
 is sent **once on watching a room, and again only when it changes** — standings arrive at 10 Hz and

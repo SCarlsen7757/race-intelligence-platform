@@ -112,6 +112,7 @@ export function* simulateRace({ cars, yellow, until }: SimulatedRace): Generator
         type: 'towerSnapshot',
         roomId: 'room',
         capturedAtUtc: '2026-01-01T12:00:00Z',
+        ageSeconds: 0,
         sessionSeconds: START + seconds,
         drivers: ordered
           .map(({ laps: _laps, ...row }, i) => ({ ...row, position: i + 1 }))

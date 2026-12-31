@@ -61,6 +61,7 @@ const timing = (sessionSeconds: number): TowerSnapshotMessage => ({
   roomId: 'room-1',
   capturedAtUtc: '2026-08-16T12:00:00Z',
   sessionSeconds,
+  ageSeconds: 0,
   drivers: [],
 });
 

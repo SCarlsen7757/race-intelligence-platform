@@ -18,7 +18,7 @@ namespace RaceIntelligence.Web.Tests.Shared.Bus;
 public sealed class SeveralHubsTests
 {
     private readonly TestLiveBus _bus = new();
-    private readonly FakeTimeProvider _time = new(DateTimeOffset.Parse("2026-08-16T12:00:00Z", null));
+    private readonly SettableTime _time = new(DateTimeOffset.Parse("2026-08-16T12:00:00Z", null));
     private LiveRoomRegistry _rooms;
     private LiveKeeper _keeper;
     private readonly Hub _a;
@@ -111,6 +111,151 @@ public sealed class SeveralHubsTests
             page.Read();
             return (Math.Round(page.Slow["anna"].SessionSeconds, 3), Math.Round(page.Tower!.SessionSeconds, 3));
         }
+    }
+
+    /// <summary>
+    /// The collector is connected but sends no timing, like a game that is paused. Whoever opens the session, or was there
+    /// when a message got lost or another keeper took over, gets the same timing again, and has to see how old it is.
+    /// </summary>
+    [Fact]
+    public void Timing_that_is_sent_again_says_how_old_it_is()
+    {
+        var anna = new Collector(_a, _time, "anna", "bo");
+        anna.Announce().See();
+        _bus.Deliver();
+        var watching = new Page(_b);
+        watching.OpenOnlyRoom();
+        watching.Tower!.AgeSeconds.ShouldBe(0);
+
+        Wait(2);
+        AgeForWhoComes().ShouldBe(2);
+        Wait(2);
+        AgeForWhoComes().ShouldBe(4);
+
+        Wait(1);
+        _bus.Fates = () => TestLiveBus.Fate.GetsLost;
+        _keeper.Sweep();
+        _bus.Fates = null;
+        _keeper.Sweep();
+        _bus.Deliver();
+        Report();
+        AgeForWhoWatches().ShouldBe(5);
+
+        Wait(1);
+        _rooms.Save();
+        ReplaceKeeper();
+        // The first tells the keeper who is connected, and with the second the hubs ask for everything.
+        Report();
+        Report();
+        AgeForWhoWatches().ShouldBe(6);
+        AgeForWhoComes().ShouldBe(6);
+
+        anna.See();
+        AgeForWhoWatches().ShouldBe(0);
+        AgeForWhoComes().ShouldBe(0);
+
+        void Wait(double seconds) => _time.Advance(TimeSpan.FromSeconds(seconds));
+
+        double AgeForWhoComes()
+        {
+            _bus.Deliver();
+            var page = new Page(_b);
+            page.OpenOnlyRoom();
+            return Math.Round(page.Tower!.AgeSeconds, 3);
+        }
+
+        double AgeForWhoWatches()
+        {
+            _bus.Deliver();
+            watching.Read();
+            return Math.Round(watching.Tower!.AgeSeconds, 3);
+        }
+    }
+
+    /// <summary>A replay that is paused sends the same timing again every second. The page would otherwise say that nothing comes.</summary>
+    [Fact]
+    public void Timing_of_a_paused_replay_is_never_old()
+    {
+        var anna = new Collector(_a, _time, "anna", "bo") { StandsStillSince = _time.GetUtcNow() };
+        anna.Announce().See();
+        _bus.Deliver();
+        var watching = new Page(_b);
+        watching.OpenOnlyRoom();
+        for (var i = 0; i < 10; i++)
+        {
+            _time.Advance(TimeSpan.FromSeconds(1));
+            anna.See();
+            Report();
+            watching.Read();
+            watching.Tower!.AgeSeconds.ShouldBe(0);
+            watching.Tower.SessionSeconds.ShouldBe(0);
+
+            _time.Advance(TimeSpan.FromSeconds(0.5));
+            var page = new Page(_b);
+            page.OpenOnlyRoom();
+            page.Tower!.AgeSeconds.ShouldBe(0.5, 0.001);
+        }
+    }
+
+    /// <summary>
+    /// Anna sees more cars but nothing comes from there any more, so the timing is Bo's after a while. What her hub says about
+    /// the last timing takes long to arrive, and is not something new because of that.
+    /// </summary>
+    [Fact]
+    public void A_report_that_was_long_on_its_way_makes_no_timing_new()
+    {
+        var anna = new Collector(_a, _time, "anna", "bo", "cy");
+        var bo = new Collector(_b, _time, "bo", "anna");
+        Drive([anna, bo], seconds: 3);
+        var page = new Page(_b);
+        page.OpenOnlyRoom();
+        page.Tower!.Drivers.Count.ShouldBe(3);
+        for (var i = 0; i < 18; i++)
+        {
+            if (i == 10)
+            {
+                _a.Reports.Report();
+            }
+
+            _time.Advance(TimeSpan.FromSeconds(0.2));
+            if (i < 10)
+            {
+                _bus.Deliver();
+            }
+        }
+
+        // What Bo sent meanwhile came by another way.
+        bo.See();
+        _bus.Deliver();
+        page.Read();
+        page.Tower!.Drivers.Count.ShouldBe(2);
+        page.Tower.AgeSeconds.ShouldBe(0);
+
+        bo.Disconnect();
+        _bus.Deliver();
+        page.Read();
+        page.Tower!.Drivers.Count.ShouldBe(3);
+        page.Tower.AgeSeconds.ShouldBe(3.6, 0.001);
+    }
+
+    /// <summary>The time of day of the PC is set, as Windows does by itself now and then.</summary>
+    [Theory]
+    [InlineData(60)]
+    [InlineData(-60)]
+    public void Setting_the_clock_makes_no_timing_old_or_new(int seconds)
+    {
+        var anna = new Collector(_a, _time, "anna", "bo");
+        anna.Announce().See();
+        _bus.Deliver();
+        _time.Advance(TimeSpan.FromSeconds(2));
+        _time.SetBy = TimeSpan.FromSeconds(seconds);
+
+        var roomId = _rooms.BuildRooms(_time.GetUtcNow()).All.ShouldHaveSingleItem().RoomId;
+        _rooms.FindByRoomId(roomId)!
+            .Snapshot(_time.GetUtcNow())!.AgeSeconds.ShouldBe(2, 0.001);
+        var page = new Page(_b);
+        page.OpenOnlyRoom();
+        page.Tower!.AgeSeconds.ShouldBe(2, 0.001);
     }
 
     [Fact]
@@ -744,6 +889,17 @@ public sealed class SeveralHubsTests
         _bus.Deliver();
     }
 
+    /// <summary>A PC whose time of day can be set. How much time has passed stays right.</summary>
+    private sealed class SettableTime(DateTimeOffset start) : FakeTimeProvider(start)
+    {
+        public TimeSpan SetBy { get; set; }
+
+        public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + SetBy;
+
+        /// <summary>The base reads it off the time of day.</summary>
+        public override long GetTimestamp() => base.GetTimestamp() - SetBy.Ticks;
+    }
+
     /// <summary>The half of a hub that has the connections.</summary>
     private sealed class Hub
     {
@@ -751,10 +907,13 @@ public sealed class SeveralHubsTests
         {
             var link = new HubLink(bus);
             var connections = new ConnectionNumbers(time);
+            Time = time;
             Collectors = new LiveCollectors(link, connections, time);
             Copies = new LiveRoomCopies(new LiveViewerRegistry(), connections, link, bus, time, NullLogger<LiveRoomCopies>.Instance);
             Reports = new HubReports(Collectors, Copies, link, time);
         }
+
+        public TimeProvider Time { get; }
 
         public LiveCollectors Collectors { get; }
 
@@ -779,6 +938,9 @@ public sealed class SeveralHubsTests
         /// <summary>What is left of the race, instead of what is right. No place is right then either.</summary>
         public double? Remaining { get; init; }
 
+        /// <summary>When the game stopped, if it did. It sends the same again then.</summary>
+        public DateTimeOffset? StandsStillSince { get; init; }
+
         public Collector Announce()
         {
             Identity = hub.Collectors.Connect(_clientId, driver, "1", replayId: null);
@@ -793,10 +955,11 @@ public sealed class SeveralHubsTests
 
         public Collector See()
         {
-            var seconds = (time.GetUtcNow() - DateTimeOffset.Parse("2026-08-16T12:00:00Z", null)).TotalSeconds;
+            var now = StandsStillSince ?? time.GetUtcNow();
+            var seconds = (now - DateTimeOffset.Parse("2026-08-16T12:00:00Z", null)).TotalSeconds;
             hub.Collectors.Say(Identity, new LiveStandingsFrame(
                 _recordingId,
-                time.GetUtcNow(),
+                now,
                 seconds,
                 [
                     .. others.Append(driver).Order().Select((id, place) => LiveDtoFactory.Driver(
@@ -841,6 +1004,8 @@ public sealed class SeveralHubsTests
         public SessionStateMessage? State { get; private set; }
 
         public TowerSnapshotMessage? Tower { get; private set; }
+
+        private DateTimeOffset _towerCameAt;
 
         public Dictionary<string, LapHistoryMessage> Laps { get; } = [];
 
@@ -902,7 +1067,7 @@ public sealed class SeveralHubsTests
                         break;
                     case TowerSnapshotMessage tower:
                         tower.RoomId.ShouldBe(RoomId);
-                        Tower = tower;
+                        (Tower, _towerCameAt) = (tower, _hub.Time.GetUtcNow());
                         break;
                     case LapHistoryMessage laps:
                         laps.RoomId.ShouldBe(RoomId);
@@ -935,7 +1100,9 @@ public sealed class SeveralHubsTests
 
             var there = rooms.FindByRoomId(RoomId.ShouldNotBeNull(because)).ShouldNotBeNull(because).Contents(now);
             State.ShouldBe(there.SessionState, because);
-            Json(Tower! with { CapturedAtUtc = default }).ShouldBe(Json(there.Tower! with { CapturedAtUtc = default }), because);
+            Json(Tower! with { CapturedAtUtc = default, AgeSeconds = 0 })
+                .ShouldBe(Json(there.Tower! with { CapturedAtUtc = default, AgeSeconds = 0 }), because);
+            (Tower.AgeSeconds + (now - _towerCameAt).TotalSeconds).ShouldBe(there.Tower.AgeSeconds, 0.001, because);
             foreach (var driver in _followed.Where(driver => there.Tower.Drivers.Any(row => row.DriverKey == driver)))
             {
                 Json(Laps[driver]).ShouldBe(Json(there.Laps.Single(laps => laps.DriverKey == driver)), because);
