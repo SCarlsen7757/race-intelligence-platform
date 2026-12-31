@@ -7,8 +7,8 @@ export const MOST_READING_MS = 1000;
 /**
  * Calls back once what is drawn now is on the screen, and the messages that came in the meantime have been read.
  *
- * Whether a timer or a message that waits goes first is up to the browser. One that lets the timer go first draws more
- * often, and reads less in between.
+ * Whether a timer or a message that waits goes first is up to the browser. In one that lets the timer go first, this calls
+ * back before all is read, and a slow device can still fall behind.
  *
  * A hidden tab has no frames. There it calls back when the tab is shown, before anything of it is seen.
  */
