@@ -29,6 +29,12 @@ public sealed class LiveRoom
     /// </summary>
     private static readonly TimeSpan CurrentFor = TimeSpan.FromSeconds(1);
 
+    /// <summary>
+    /// How much later the same timing came to be sent again, and not only to have been longer on its way. A replay that is
+    /// paused sends it every second.
+    /// </summary>
+    private static readonly TimeSpan SentAgainAfter = TimeSpan.FromMilliseconds(500);
+
     /// <summary>How long a publisher keeps the timing without an update, while another sees as much.</summary>
     private static readonly TimeSpan SourceKeptFor = TimeSpan.FromMilliseconds(500);
 
@@ -48,6 +54,9 @@ public sealed class LiveRoom
 
     private DateTimeOffset _lastUpdatedAtUtc;
     private DateTimeOffset _publisherLeftAtUtc;
+
+    /// <summary>For how old the timing is. The time of day can be set, and that would make it old or new.</summary>
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>What the last tower was made from. Only something else is worth another one.</summary>
     private SessionStandings? _shown;
@@ -83,10 +92,12 @@ public sealed class LiveRoom
     /// <param name="roomId">The opaque id viewers subscribe with.</param>
     /// <param name="key">The session identity this room was opened for.</param>
     /// <param name="createdAtUtc">Server time at creation, which also seeds the expiry clock.</param>
-    public LiveRoom(string roomId, RoomKey key, DateTimeOffset createdAtUtc)
+    /// <param name="timeProvider">Tells how much time has passed.</param>
+    public LiveRoom(string roomId, RoomKey key, DateTimeOffset createdAtUtc, TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(roomId);
 
+        _timeProvider = timeProvider;
         RoomId = roomId;
         Key = key;
         _clock = new SessionClock(sharedTime: key.ReplayId is not null);
@@ -98,8 +109,10 @@ public sealed class LiveRoom
     /// <summary>Goes on with a room that another hub was the keeper of. Nobody is in it until the hubs have said who is connected.</summary>
     /// <param name="saved">What that hub saved.</param>
     /// <param name="keptUntilUtc">Until when it is kept without anybody.</param>
-    internal LiveRoom(SavedRoom saved, DateTimeOffset keptUntilUtc)
+    /// <param name="timeProvider">Tells how much time has passed.</param>
+    internal LiveRoom(SavedRoom saved, DateTimeOffset keptUntilUtc, TimeProvider timeProvider)
     {
+        _timeProvider = timeProvider;
         RoomId = saved.RoomId;
         Key = saved.Key;
         CreatedAtUtc = saved.CreatedAtUtc;
@@ -200,8 +213,12 @@ public sealed class LiveRoom
     /// <summary>
     /// Applies a standings snapshot from a publisher.
     /// </summary>
+    /// <param name="identity">Who sent it.</param>
+    /// <param name="frame">What it sent.</param>
+    /// <param name="age">How long ago it came to the hub that the publisher is connected to.</param>
+    /// <param name="nowUtc">The time now.</param>
     /// <returns>What viewers should now be sent. Null if it is not for this room, see <see cref="PublisherOf"/>.</returns>
-    public LiveRoomUpdate? ApplyStandings(LivePublisherIdentity identity, LiveStandingsFrame frame, DateTimeOffset receivedAtUtc, DateTimeOffset nowUtc)
+    public LiveRoomUpdate? ApplyStandings(LivePublisherIdentity identity, LiveStandingsFrame frame, TimeSpan age, DateTimeOffset nowUtc)
     {
         ArgumentNullException.ThrowIfNull(frame);
 
@@ -210,8 +227,10 @@ public sealed class LiveRoom
             return null;
         }
 
+        var receivedAtUtc = nowUtc - age;
         state.Standings = LiveStandingsContractMapper.ToCore(frame);
         state.StandingsReceivedAtUtc = receivedAtUtc;
+        (state.StandingsAge, state.StandingsAgeAt) = (age, _timeProvider.GetTimestamp());
         _newestStandingsAtUtc = Later(receivedAtUtc, _newestStandingsAtUtc);
         _lastUpdatedAtUtc = Later(receivedAtUtc, _lastUpdatedAtUtc);
 
@@ -252,10 +271,18 @@ public sealed class LiveRoom
     /// Whether this is not what the publisher last sent. For what its hub sends a second time, which is never older. Not by
     /// which time is later, because the clock of a gaming PC can be set back.
     /// </summary>
-    internal bool IsNews(LivePublisherIdentity identity, LiveStandingsFrame frame) =>
-        PublisherOf(identity, frame.RecordingId) is { } state && state.Standings?.CapturedAtUtc != frame.CapturedAtUtc;
+    /// <remarks>
+    /// A replay that is paused sends the same again every second, to say that it is still there. Then it is news when it
+    /// came to the hub later than what is here.
+    /// </remarks>
+    internal bool IsNews(LivePublisherIdentity identity, LiveStandingsFrame frame, TimeSpan age) =>
+        PublisherOf(identity, frame.RecordingId) is { } state
+        && (state.Standings?.CapturedAtUtc != frame.CapturedAtUtc || AgeOf(state) - age > SentAgainAfter);
 
-    /// <inheritdoc cref="IsNews(LivePublisherIdentity, LiveStandingsFrame)"/>
+    /// <summary>How long ago the latest timing of a publisher came.</summary>
+    private TimeSpan AgeOf(LivePublisherState state) => state.StandingsAge + _timeProvider.GetElapsedTime(state.StandingsAgeAt);
+
+    /// <inheritdoc cref="IsNews(LivePublisherIdentity, LiveStandingsFrame, TimeSpan)"/>
     internal bool IsNews(LivePublisherIdentity identity, LiveCarFrame frame) =>
         PublisherOf(identity, frame.RecordingId) is { } state && state.LatestSlow?.CapturedAtUtc != frame.CapturedAtUtc;
 
@@ -491,7 +518,7 @@ public sealed class LiveRoom
             RoomId,
             nowUtc,
             _clock.Seconds,
-            Math.Max(0, (nowUtc - source.StandingsReceivedAtUtc).TotalSeconds),
+            AgeOf(source).TotalSeconds,
             LiveTowerProjector.Project(
                 standings,
                 SelfDriverKeys(),
@@ -730,4 +757,10 @@ internal sealed class LivePublisherState(LivePublisherIdentity identity)
     /// arrival is the only ordering the hub can trust across publishers.
     /// </remarks>
     public DateTimeOffset StandingsReceivedAtUtc { get; set; }
+
+    /// <summary>How old they were at <see cref="StandingsAgeAt"/>.</summary>
+    public TimeSpan StandingsAge { get; set; }
+
+    /// <summary>A timestamp of the hub, which goes on evenly when its time of day is set.</summary>
+    public long StandingsAgeAt { get; set; }
 }

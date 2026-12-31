@@ -102,9 +102,11 @@ function firstDriver(rows: readonly TowerRow[]): string | null {
 }
 
 /** Whether nothing newer than this timing has come for a while. It can have been old already when it came. */
-function useSilent(tower: TowerSnapshotMessage | null): boolean {
+function useSilent(tower: TowerSnapshotMessage | null, roomId: string): boolean {
   const [old, setOld] = useState<TowerSnapshotMessage | null>(null);
-  const timeLeft = SILENT_AFTER_MS - (tower?.ageSeconds ?? 0) * 1000;
+  // That of the session before says nothing about how old the timing of this one is.
+  const age = tower?.roomId === roomId ? tower.ageSeconds : 0;
+  const timeLeft = SILENT_AFTER_MS - age * 1000;
   useEffect(() => {
     const timer = setTimeout(() => setOld(tower), timeLeft);
     return () => clearTimeout(timer);
@@ -166,7 +168,7 @@ function Room({
   const race = useRace();
   const state = useSessionState();
   const connected = useConnected();
-  const silent = useSilent(tower);
+  const silent = useSilent(tower, roomId);
   const rows = tower !== null && tower.roomId === roomId ? tower.drivers : null;
   const field = useField(rows ?? NO_ROWS);
   const session = state !== null && state.roomId === roomId ? state : null;

@@ -18,7 +18,7 @@ namespace RaceIntelligence.Web.Tests.Shared.Bus;
 public sealed class SeveralHubsTests
 {
     private readonly TestLiveBus _bus = new();
-    private readonly FakeTimeProvider _time = new(DateTimeOffset.Parse("2026-08-16T12:00:00Z", null));
+    private readonly SettableTime _time = new(DateTimeOffset.Parse("2026-08-16T12:00:00Z", null));
     private LiveRoomRegistry _rooms;
     private LiveKeeper _keeper;
     private readonly Hub _a;
@@ -195,6 +195,52 @@ public sealed class SeveralHubsTests
             page.OpenOnlyRoom();
             page.Tower!.AgeSeconds.ShouldBe(0.5, 0.001);
         }
+    }
+
+    /// <summary>The timing itself got lost on its way to the keeper, but the hub also says every two seconds what came last.</summary>
+    [Fact]
+    public void Timing_of_a_paused_replay_that_got_lost_comes_with_the_next_report()
+    {
+        var anna = new Collector(_a, _time, "anna", "bo") { StandsStillSince = _time.GetUtcNow() };
+        anna.Announce().See();
+        _bus.Deliver();
+        var watching = new Page(_b);
+        watching.OpenOnlyRoom();
+        _bus.Fates = () => TestLiveBus.Fate.GetsLost;
+        for (var i = 0; i < 3; i++)
+        {
+            _time.Advance(TimeSpan.FromSeconds(1));
+            anna.See();
+        }
+
+        _bus.Fates = null;
+        _time.Advance(TimeSpan.FromSeconds(0.2));
+        Report();
+        watching.Read();
+        watching.Tower!.AgeSeconds.ShouldBe(0.2, 0.001);
+        var page = new Page(_b);
+        page.OpenOnlyRoom();
+        page.Tower!.AgeSeconds.ShouldBe(0.2, 0.001);
+    }
+
+    /// <summary>The time of day of the PC is set, as Windows does by itself now and then.</summary>
+    [Theory]
+    [InlineData(60)]
+    [InlineData(-60)]
+    public void Setting_the_clock_makes_no_timing_old_or_new(int seconds)
+    {
+        var anna = new Collector(_a, _time, "anna", "bo");
+        anna.Announce().See();
+        _bus.Deliver();
+        _time.Advance(TimeSpan.FromSeconds(2));
+        _time.SetBy = TimeSpan.FromSeconds(seconds);
+
+        var roomId = _rooms.BuildRooms(_time.GetUtcNow()).All.ShouldHaveSingleItem().RoomId;
+        _rooms.FindByRoomId(roomId)!
+            .Snapshot(_time.GetUtcNow())!.AgeSeconds.ShouldBe(2, 0.001);
+        var page = new Page(_b);
+        page.OpenOnlyRoom();
+        page.Tower!.AgeSeconds.ShouldBe(2, 0.001);
     }
 
     [Fact]
@@ -826,6 +872,17 @@ public sealed class SeveralHubsTests
         _a.Reports.Report();
         _b.Reports.Report();
         _bus.Deliver();
+    }
+
+    /// <summary>A PC whose time of day can be set. How much time has passed stays right.</summary>
+    private sealed class SettableTime(DateTimeOffset start) : FakeTimeProvider(start)
+    {
+        public TimeSpan SetBy { get; set; }
+
+        public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + SetBy;
+
+        /// <summary>The base reads it off the time of day.</summary>
+        public override long GetTimestamp() => base.GetTimestamp() - SetBy.Ticks;
     }
 
     /// <summary>The half of a hub that has the connections.</summary>

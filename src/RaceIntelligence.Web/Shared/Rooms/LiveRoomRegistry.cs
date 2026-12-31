@@ -110,7 +110,7 @@ public sealed class LiveRoomRegistry(
             var now = timeProvider.GetUtcNow();
             foreach (var saved in races.Rooms)
             {
-                var room = new LiveRoom(saved, now + KeptAfterRestore);
+                var room = new LiveRoom(saved, now + KeptAfterRestore, timeProvider);
                 _rooms[room.RoomId] = room;
                 foreach (var (clientId, recordingId) in saved.Sessions)
                 {
@@ -222,7 +222,7 @@ public sealed class LiveRoomRegistry(
             var room = key.ReplayId is null
                 ? _knownSessions.GetValueOrDefault((identity.ClientId, frame.RecordingId))
                 : _rooms.Values.FirstOrDefault(open => open.Key == key);
-            room ??= new LiveRoom(RoomIdFor(key), key, timeProvider.GetUtcNow());
+            room ??= new LiveRoom(RoomIdFor(key), key, timeProvider.GetUtcNow(), timeProvider);
             Place(identity, frame, room);
             return room;
         }
@@ -269,12 +269,11 @@ public sealed class LiveRoomRegistry(
 
         lock (_gate)
         {
-            var now = timeProvider.GetUtcNow();
-            ApplyStandings(identity, frame, now, now);
+            ApplyStandings(identity, frame, TimeSpan.Zero);
         }
     }
 
-    private void ApplyStandings(LivePublisherIdentity identity, LiveStandingsFrame frame, DateTimeOffset receivedAtUtc, DateTimeOffset nowUtc)
+    private void ApplyStandings(LivePublisherIdentity identity, LiveStandingsFrame frame, TimeSpan age)
     {
         if (_placements.GetValueOrDefault(identity.ClientId)?.Room is not { } room)
         {
@@ -282,7 +281,7 @@ public sealed class LiveRoomRegistry(
         }
 
         var isFirst = !room.HasTiming;
-        if (room.ApplyStandings(identity, frame, receivedAtUtc, nowUtc) is not { } update)
+        if (room.ApplyStandings(identity, frame, age, timeProvider.GetUtcNow()) is not { } update)
         {
             return;
         }
@@ -331,7 +330,6 @@ public sealed class LiveRoomRegistry(
                 Remove(placement.Identity, recordingId: null);
             }
 
-            var now = timeProvider.GetUtcNow();
             foreach (var (identity, session, standings, standingsAge, slow) in collectors)
             {
                 if (IsReplaced(identity))
@@ -347,9 +345,9 @@ public sealed class LiveRoomRegistry(
                 }
 
                 var room = _placements[identity.ClientId].Room;
-                if (standings is not null && room.IsNews(identity, standings))
+                if (standings is not null && room.IsNews(identity, standings, standingsAge))
                 {
-                    ApplyStandings(identity, standings, now - standingsAge, now);
+                    ApplyStandings(identity, standings, standingsAge);
                 }
 
                 // It can have become part of another one with that.
