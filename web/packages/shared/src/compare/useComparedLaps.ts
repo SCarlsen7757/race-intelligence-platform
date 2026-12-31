@@ -49,7 +49,7 @@ export type NeededLaps = 'traces' | 'timings' | 'corners';
  * they have to be the first of them, or the last lap could be read before it has grown.
  */
 const isFirst = ({ parts }: StoredSessionData, needed: NeededLaps): boolean =>
-  needed === 'traces' || (needed === 'timings' && goesOn(parts));
+  needed === 'traces' || goesOn(parts);
 
 /** The laps of a driver and the two of them that the address is about, as far as they are needed. */
 export function useComparedLaps(
@@ -89,7 +89,8 @@ export function useComparedLaps(
     [other, sim, track],
   );
   const others = useLoader(otherLoader, {
-    lap: other && isFirst(other.data, needed) ? reference?.number : undefined,
+    lap:
+      other && needed !== 'corners' && isFirst(other.data, needed) ? reference?.number : undefined,
   });
 
   return {

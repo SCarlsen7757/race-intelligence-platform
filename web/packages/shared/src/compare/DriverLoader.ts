@@ -21,7 +21,7 @@ export function loaderOf(
     has: (lap: number) => recordingOf.get(lap) === recording,
   }));
 
-  return loaders.length > 1 ? new DriverLoader(loaders) : (loaders[0]?.loader ?? null);
+  return loaders.length > 1 ? new DriverLoader(loaders, isOver) : (loaders[0]?.loader ?? null);
 }
 
 interface Part {
@@ -38,7 +38,10 @@ class DriverLoader implements LapSource {
   private first: number | undefined;
   private snapshot: LoadedLaps;
 
-  constructor(private readonly parts: readonly Part[]) {
+  constructor(
+    private readonly parts: readonly Part[],
+    private readonly isOver: boolean,
+  ) {
     this.snapshot = this.together();
     parts.forEach(({ loader }) => loader.subscribe(this.onChange));
   }
@@ -71,11 +74,20 @@ class DriverLoader implements LapSource {
     return firstWithTrace(this.wanted.firstOf ?? [], this.snapshot);
   }
 
+  /**
+   * Not after a failure, because that would ask for everything again. While a recording goes on that is only whatever was
+   * asked for before the lap that has no trace, and not when all laps are loaded anyway.
+   */
+  private canAskAgain(): boolean {
+    return this.isOver
+      ? !this.snapshot.failed
+      : this.first !== undefined && this.wanted.others === undefined;
+  }
+
   private readonly onChange = (): void => {
     this.snapshot = this.together();
-    // It turned out to have none, and the next one can be in another recording. Not after a failure, because that
-    // would ask for everything again.
-    if (!this.snapshot.failed && this.first !== this.findFirst()) {
+    // It turned out to have none, and the next one can be in another recording.
+    if (this.first !== this.findFirst() && this.canAskAgain()) {
       this.want(this.wanted);
     }
     this.listeners.forEach((listener) => listener());

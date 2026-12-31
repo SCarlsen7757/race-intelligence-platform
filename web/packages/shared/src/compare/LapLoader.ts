@@ -218,11 +218,10 @@ export class LapLoader {
     const { others } = this.wanted;
     const all = others === undefined ? [] : this.laps;
     if (!this.isOver) {
-      const { laps } = this.wanted;
-      const first = others === undefined ? this.first() : [];
-      return this.requests.size > 0
-        ? null
-        : (this.ask(CHOSEN, [...laps, ...this.chosen(), ...first]) ?? this.ask(LATER, all));
+      const { laps, firstOf } = this.wanted;
+      const isOnlyFirst = firstOf !== undefined && others === undefined;
+      const chosen = isOnlyFirst ? this.first() : [...laps, ...this.chosen()];
+      return this.requests.size > 0 ? null : (this.ask(CHOSEN, chosen) ?? this.ask(LATER, all));
     }
 
     return (

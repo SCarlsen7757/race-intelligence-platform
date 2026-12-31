@@ -443,6 +443,12 @@ describe('loading laps', () => {
       [20, 19],
       [14, 15, 16, 17, 18],
     ]);
+    // Only the fastest lap is wanted, whichever two are chosen.
+    const corners = new LapLoader('s', upTo(20), TEST_LAPS, track, 'timed', false);
+    const then = asked.length;
+    corners.want({ laps: [4, 2], firstOf: [13] });
+    await vi.waitFor(() => expect(loaded(corners)).toEqual([13]));
+    expect(asked.slice(then)).toEqual([[13, 12, 14]]);
     expect(busiest).toBe(1);
     expect(isTimedOnly).toBe(false);
   });
