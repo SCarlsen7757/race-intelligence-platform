@@ -75,11 +75,12 @@ export function CompareView({ data, compared, search, onSearch }: CompareViewPro
   const shown = useTraceSet(
     set,
     track,
-    { of: data, number: lap?.number, trace: trace ?? null },
+    { of: data, number: lap?.number, trace: trace ?? null, renew: own.renew },
     {
       of: isOther ? (other?.data ?? null) : data,
       number: reference?.number,
       trace: referenceTrace,
+      renew: source.renew,
     },
   );
 

@@ -1,9 +1,9 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { loaderOf } from './DriverLoader';
 import type { LapTrace, SimLaps, TraceSet } from './simLaps';
 import type { StoredSessionData } from './storedSession';
 import type { Track } from './track';
-import { useLoader } from './useLapTraces';
+import { useLoader, type Traces } from './useLapTraces';
 
 /** The set that an address names, or the first one. */
 export const findSet = ({ sets, singles }: SimLaps, id: string | undefined): TraceSet =>
@@ -15,6 +15,8 @@ interface ShownLap {
   readonly of: StoredSessionData | null;
   readonly number: number | undefined;
   readonly trace: LapTrace | null;
+  /** Reads that trace again. */
+  readonly renew: Traces['renew'];
 }
 
 /** Laps with the values of the set, and only those. They are kept for as long as the set is shown. */
@@ -33,20 +35,31 @@ function useLapsOf(
   return useLoader(loader, { lap, reference });
 }
 
-/** The lap with what was loaded of it. */
-function useValues({ number, trace }: ShownLap, traces: ReadonlyMap<number, LapTrace | null>) {
-  const values = number === undefined ? undefined : traces.get(number);
+/**
+ * The lap with what was loaded of it. A lap that is still being driven can grow between the two, and then they are not of
+ * the same samples. They are never put together, and the older one is read again.
+ */
+function useValues({ number, trace, renew }: ShownLap, loaded: Traces) {
+  const values = number === undefined ? undefined : loaded.traces.get(number);
+  const grown = trace === null || values == null ? 0 : values.sampleCount - trace.sampleCount;
+  const renewOlder = grown > 0 ? renew : loaded.renew;
+
+  useEffect(() => {
+    if (grown !== 0) {
+      renewOlder(number!);
+    }
+  }, [grown, renewOlder, number]);
 
   return useMemo(
     () =>
-      trace === null || values == null
+      trace === null || values == null || grown !== 0
         ? trace
         : {
             ...trace,
             values: { ...trace.values, ...values.values },
             calculated: [...trace.calculated, ...values.calculated],
           },
-    [trace, values],
+    [trace, values, grown],
   );
 }
 
@@ -61,8 +74,8 @@ export function useTraceSet(set: TraceSet, track: Track, lap: ShownLap, referenc
   const failed = own.failed || others.failed;
 
   return {
-    lap: useValues(lap, own.traces),
-    reference: useValues(reference, source.traces),
+    lap: useValues(lap, own),
+    reference: useValues(reference, source),
     /** Whether it can help to try again. */
     failed,
     problem: failed

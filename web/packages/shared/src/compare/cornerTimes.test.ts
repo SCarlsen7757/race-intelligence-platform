@@ -22,7 +22,7 @@ function lap(...seconds: readonly [number, number, number]): LapTrace {
     before += time;
   });
 
-  return { elapsed, values: {}, calculated: [], started: true, complete: true };
+  return { elapsed, sampleCount: 1, values: {}, calculated: [], started: true, complete: true };
 }
 
 function table(laps: readonly LapTrace[], invalid: readonly number[] = []) {

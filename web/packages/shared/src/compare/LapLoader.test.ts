@@ -350,7 +350,10 @@ describe('loading laps', () => {
     ['when it was found to have grown', true],
     ['before anybody knew that it has grown', false],
   ])('has no times of a lap that is refused %s', async (_, isFound) => {
-    serve((laps, names) => (names !== TIMING && laps.includes(6) ? 400 : undefined));
+    // It is found when it comes together with others, and has grown too long when it is asked for alone.
+    serve((laps, names) =>
+      names !== TIMING && laps.includes(6) && (!isFound || laps.length === 1) ? 400 : undefined,
+    );
     if (isFound) {
       growLap6();
     }
@@ -370,6 +373,17 @@ describe('loading laps', () => {
       const { elapsed, started, complete } = alone;
       expect(timings.get(lap)).toMatchObject({ elapsed, started, complete });
     }
+  });
+
+  it('has no times of a lap that may have grown when it cannot be asked for alone', async () => {
+    const isLater = (laps: number[], names: string) => names !== TIMING && laps.includes(6);
+    serve((laps, names) => (isLater(laps, names) ? (laps.length > 1 ? 400 : 503) : undefined));
+
+    const loader = load(upTo(9), [2]);
+
+    await vi.waitFor(() => expect(loader.current().failed).toBe(true));
+    expect(loader.current().timings.has(6)).toBe(false);
+    expect(loader.current().refused.size).toBe(0);
   });
 
   it('does not mind that a lap failed which nobody wants any more', async () => {

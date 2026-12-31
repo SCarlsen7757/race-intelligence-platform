@@ -151,6 +151,22 @@ export class LapLoader {
     this.start();
   }
 
+  /** Reads a lap again that has grown since. Its trace goes, and so do those that it was read with. */
+  renew(lap: number): void {
+    this.grown.add(lap);
+    const traces = new Map(this.loaded.traces);
+    const timings = new Map(this.loaded.timings);
+    for (const old of this.withBeside([lap])) {
+      this.read.delete(old);
+      traces.delete(old);
+      timings.delete(old);
+    }
+
+    this.loaded = { ...this.loaded, traces, timings };
+    this.tell();
+    this.start();
+  }
+
   stop(): void {
     this.requests.forEach((request) => this.drop(request));
   }
@@ -289,7 +305,13 @@ export class LapLoader {
     const isAnswer = cause instanceof ReadApiError;
     if (isAnswer && cause.status < 500 && cause.status !== 429) {
       if (laps.length > 1) {
-        laps.forEach((lap) => this.alone.add(lap));
+        for (const lap of laps) {
+          this.alone.add(lap);
+          // It was timed, so it could be read then. Now one of these has grown too long, and nobody knows which.
+          if (this.read.has(lap)) {
+            this.forget(lap);
+          }
+        }
       } else {
         this.refuseLap(laps[0]!, cause.message);
       }
