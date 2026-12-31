@@ -17,6 +17,12 @@ namespace RaceIntelligence.Read.Api.Shared;
 /// </remarks>
 public static class SameAnswer
 {
+    /// <summary>
+    /// The largest answer to do this for, in bytes. It is kept in memory until it is sent. The pages ask for a few megabytes at
+    /// once, and an answer above this is written to the network as it is made.
+    /// </summary>
+    internal const int Most = 16 * 1024 * 1024;
+
     public static RouteHandlerBuilder NotSentTwice(this RouteHandlerBuilder endpoint) =>
         endpoint.AddEndpointFilter(async (context, next) =>
             await TagAsync(context.HttpContext, await next(context).ConfigureAwait(false)).ConfigureAwait(false));
@@ -31,10 +37,18 @@ public static class SameAnswer
         // Kept until it is sent, because writing it twice made the first visit a tenth slower.
         var value = ((IValueHttpResult)answer).Value!;
         var json = context.RequestServices.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions;
-        using var written = new MemoryStream();
-        await JsonSerializer
-            .SerializeAsync(written, value, json.GetTypeInfo(value.GetType()), context.RequestAborted)
-            .ConfigureAwait(false);
+        using var written = new Kept();
+        try
+        {
+            await JsonSerializer
+                .SerializeAsync(written, value, json.GetTypeInfo(value.GetType()), context.RequestAborted)
+                .ConfigureAwait(false);
+        }
+        catch (TooLargeException)
+        {
+            return answer;
+        }
+
         var body = written.GetBuffer().AsMemory(0, (int)written.Length);
 
         // Weak, because the same answer is compressed in several ways.
@@ -51,4 +65,20 @@ public static class SameAnswer
         context.Response.Headers.Append(HeaderNames.Vary, HeaderNames.AcceptEncoding);
         return Results.StatusCode(StatusCodes.Status304NotModified);
     }
+
+    /// <summary>Memory that refuses more than <see cref="Most"/>.</summary>
+    private sealed class Kept : MemoryStream
+    {
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (Length + buffer.Length > Most)
+            {
+                throw new TooLargeException();
+            }
+
+            return base.WriteAsync(buffer, cancellationToken);
+        }
+    }
+
+    private sealed class TooLargeException : Exception;
 }
