@@ -223,6 +223,47 @@ public sealed class SeveralHubsTests
         page.Tower!.AgeSeconds.ShouldBe(0.2, 0.001);
     }
 
+    /// <summary>
+    /// Anna sees more cars but nothing comes from there any more, so the timing is Bo's after a while. What her hub says about
+    /// the last timing takes long to arrive, and is not something new because of that.
+    /// </summary>
+    [Fact]
+    public void A_report_that_was_long_on_its_way_makes_no_timing_new()
+    {
+        var anna = new Collector(_a, _time, "anna", "bo", "cy");
+        var bo = new Collector(_b, _time, "bo", "anna");
+        Drive([anna, bo], seconds: 3);
+        var page = new Page(_b);
+        page.OpenOnlyRoom();
+        page.Tower!.Drivers.Count.ShouldBe(3);
+        for (var i = 0; i < 18; i++)
+        {
+            if (i == 10)
+            {
+                _a.Reports.Report();
+            }
+
+            _time.Advance(TimeSpan.FromSeconds(0.2));
+            if (i < 10)
+            {
+                _bus.Deliver();
+            }
+        }
+
+        // What Bo sent meanwhile came by another way.
+        bo.See();
+        _bus.Deliver();
+        page.Read();
+        page.Tower!.Drivers.Count.ShouldBe(2);
+        page.Tower.AgeSeconds.ShouldBe(0);
+
+        bo.Disconnect();
+        _bus.Deliver();
+        page.Read();
+        page.Tower!.Drivers.Count.ShouldBe(3);
+        page.Tower.AgeSeconds.ShouldBe(3.6, 0.001);
+    }
+
     /// <summary>The time of day of the PC is set, as Windows does by itself now and then.</summary>
     [Theory]
     [InlineData(60)]

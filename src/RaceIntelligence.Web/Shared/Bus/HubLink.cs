@@ -13,11 +13,13 @@ public sealed class HubLink(ILiveBus bus)
     public Guid HubId { get; } = Guid.NewGuid();
 
     /// <summary>Sends something to the keeper.</summary>
-    public void Send(HubMessage message)
+    /// <returns>The number of the message.</returns>
+    public long Send(HubMessage message)
     {
         lock (_sending)
         {
             bus.SendToKeeper(MessagePackSerializer.Serialize(new HubEnvelope(HubId, ++_number, message), LiveMessagePackOptions.Default));
+            return _number;
         }
     }
 }

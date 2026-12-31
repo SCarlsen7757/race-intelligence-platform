@@ -106,7 +106,7 @@ public sealed class LiveKeeper : IDisposable
                 _rooms.Announce(collector, session);
                 break;
             case CollectorSays { Collector: var collector, Message: LiveStandingsFrame standings }:
-                _rooms.ApplyStandings(collector, standings);
+                _rooms.ApplyStandings(collector, standings, envelope.Number);
                 break;
             case CollectorSays { Collector: var collector, Message: LiveCarFrame car }:
                 _rooms.ApplyCar(collector, car);
