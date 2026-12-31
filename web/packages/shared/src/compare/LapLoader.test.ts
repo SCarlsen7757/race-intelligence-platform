@@ -393,6 +393,37 @@ describe('loading laps', () => {
     expect(askedWith(asked, ALL)).toContainEqual([9]);
   });
 
+  it('reads the last lap again when it is chosen, and when it is tried again', async () => {
+    let isDown = false;
+    const asked = serve((laps) => (isDown && laps.includes(1) ? 503 : undefined));
+    const loader = load(upTo(9), [5]);
+    await vi.waitFor(() => expect(loaded(loader)).toEqual(upTo(9)));
+    const ofLast = () => asked.filter((laps) => laps.includes(9)).length;
+    const { traces } = loader.current();
+
+    loader.want({ laps: [9, 5], others: timing });
+    expect(loader.current().traces.has(9)).toBe(false);
+    await vi.waitFor(() => expect(loaded(loader)).toEqual(upTo(9)));
+    expect(ofLast()).toBe(2);
+    expect(loader.current().traces.get(9)).toEqual(traces.get(9));
+    expect(loader.current().traces.get(8)).toBe(traces.get(8));
+
+    // It stays while it is on screen, whatever is chosen beside it.
+    loader.want({ laps: [4, 9], others: timing });
+    expect(ofLast()).toBe(2);
+
+    isDown = true;
+    const other = load(upTo(9), [9, 2]);
+    await vi.waitFor(() => expect(other.current().failed).toBe(true));
+    await vi.waitFor(() => expect(other.current().traces.has(9)).toBe(true));
+    const before = ofLast();
+    isDown = false;
+    other.want({ laps: [9, 2], others: timing });
+    expect(other.current().traces.has(9)).toBe(false);
+    await vi.waitFor(() => expect(loaded(other)).toEqual(upTo(9)));
+    expect(ofLast()).toBe(before + 1);
+  });
+
   it('does not mind that a lap failed which nobody wants any more', async () => {
     serve();
     const loader = new LapLoader('s', upTo(20), TEST_LAPS, track, 'timed');

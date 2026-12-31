@@ -101,6 +101,7 @@ export class LapLoader {
    * driven. The others had more samples than when they were timed, and nothing is kept of those times.
    */
   private readonly growing: Set<number>;
+  private readonly last: number | undefined;
   private readonly listeners = new Set<() => void>();
   private wanted: Wanted = { laps: [] };
   private readonly requests = new Set<Request>();
@@ -120,7 +121,8 @@ export class LapLoader {
   ) {
     this.laps = recorded;
     this.recorded = new Set(recorded);
-    this.growing = new Set(recorded.length === 0 ? [] : [Math.max(...recorded)]);
+    this.last = recorded.length === 0 ? undefined : Math.max(...recorded);
+    this.growing = new Set(this.last === undefined ? [] : [this.last]);
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -132,6 +134,13 @@ export class LapLoader {
 
   /** Loads these before any others. */
   want(wanted: Wanted): void {
+    const isTriedAgain = this.loaded.failed;
+    const isShown = (lap: number) => this.wanted.laps.includes(lap);
+    const { last } = this;
+    if (last !== undefined && wanted.laps.includes(last) && (isTriedAgain || !isShown(last))) {
+      this.readAgain(last);
+    }
+
     this.wanted = wanted;
     this.isLaterOff = false;
     // Nobody waits for whole laps that are not among these any more, and they would slow these down.
@@ -150,6 +159,20 @@ export class LapLoader {
     }
 
     this.start();
+  }
+
+  /** It can have been driven further since it was loaded for the others. */
+  private readAgain(last: number): void {
+    if (!this.read.delete(last)) {
+      return;
+    }
+
+    this.growing.add(last);
+    const [traces, timings] = [new Map(this.loaded.traces), new Map(this.loaded.timings)];
+    traces.delete(last);
+    timings.delete(last);
+    this.loaded = { ...this.loaded, traces, timings };
+    this.tell();
   }
 
   stop(): void {
