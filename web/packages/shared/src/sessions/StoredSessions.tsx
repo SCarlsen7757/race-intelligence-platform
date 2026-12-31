@@ -1,7 +1,7 @@
 import { MaybeButton } from '../ui/MaybeButton';
 import { TryAgain } from '../ui/TryAgain';
 import { Link } from '@tanstack/react-router';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { formatLapTime } from '../format/format';
 import { fetchSessions, type FetchSessionsOptions } from '../history/client';
 import type { StoredSession } from '../history/contracts';
@@ -87,7 +87,8 @@ export function StoredSessions() {
   /** The links that were there when older ones were asked for. */
   const linksBefore = useRef<ReadonlySet<Element>>(null);
   const links = () => [...section.current!.querySelectorAll('a')];
-  useEffect(() => {
+  // Before the button can be pressed: later, it would forget the links of a press that came first.
+  useLayoutEffect(() => {
     if (state === 'loading' || linksBefore.current === null) {
       return;
     }
