@@ -44,6 +44,12 @@ export function useTower() {
   return useStoreSlice(store, store.getTower);
 }
 
+/** Whether no newer timing has come for a while. */
+export function useSilent(): boolean {
+  const { store } = useLive();
+  return useStoreSlice(store, store.isSilent);
+}
+
 /** Who is where in the race, or null before the first timing update. */
 export function useRace() {
   const { store } = useLive();

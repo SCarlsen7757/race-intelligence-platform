@@ -20,8 +20,19 @@ import { afterPaint } from './afterPaint';
  */
 const CAR_SILENT_AFTER = 5;
 
-/** How often a hidden page is drawn. It still has to follow the right driver, and nobody looks at it. */
+/** How often a hidden page is drawn. Nobody looks at it. */
 const HIDDEN_EVERY_MS = 1000;
+
+/** Timing comes ten times a second. This is more than a short network hiccup. */
+const SILENT_AFTER_MS = 3000;
+
+/** Who sends telemetry, whatever their order is. */
+const withTelemetry = (tower: TowerSnapshotMessage | null): string =>
+  (tower?.drivers ?? [])
+    .filter(({ tier }) => tier === 'Self')
+    .map(({ driverKey }) => driverKey)
+    .sort()
+    .join();
 
 /**
  * What every simulator's dashboard shows: the rooms, the tower, the laps and the running order.
@@ -89,6 +100,9 @@ export class LiveStore {
   /** Whether something has come since that they were not told. */
   private untold = false;
   private toldAt = 0;
+  /** When the last timing came, and not when it was drawn. */
+  private towerCameAt = Infinity;
+  private silence: ReturnType<typeof setTimeout> | undefined;
 
   /** Subscribes to everything React shows. Never fires for a fast frame. */
   subscribe = (listener: () => void): (() => void) => {
@@ -102,6 +116,8 @@ export class LiveStore {
   // returns the same object until something actually replaces it.
   getRooms = (): LiveRoomSummary[] => this.rooms;
   getTower = (): TowerSnapshotMessage | null => this.tower;
+  /** Whether the timing is old, because nothing newer has come for a while. */
+  isSilent = (): boolean => performance.now() - this.towerCameAt >= SILENT_AFTER_MS;
   /** Who is where, worked out from the timing. */
   getRace = (): RaceState | null => this.race;
 
@@ -161,8 +177,13 @@ export class LiveStore {
         this.emit();
         break;
 
-      case 'towerSnapshot':
+      case 'towerSnapshot': {
+        const isSameTelemetry = withTelemetry(this.tower) === withTelemetry(message);
         this.tower = message;
+        this.towerCameAt = performance.now();
+        clearTimeout(this.silence);
+        // A little later, so that it is silent by then on a clock that is rounded.
+        this.silence = setTimeout(() => this.emit(), SILENT_AFTER_MS + 10);
         if (this.race !== null && this.race.at - message.sessionSeconds > CAR_SILENT_AFTER) {
           // The hub was started again and counts the same session from the beginning.
           this.clock = null;
@@ -178,8 +199,14 @@ export class LiveStore {
           this.interruptFocus();
         }
 
-        this.emitSoon();
+        // A car is only followed once this was told, and the hub sends nothing of it before.
+        if (isSameTelemetry) {
+          this.emitSoon();
+        } else {
+          this.emit();
+        }
         break;
+      }
 
       case 'carFrame': {
         if (!this.followedDriverKeys.has(message.driverKey)) {

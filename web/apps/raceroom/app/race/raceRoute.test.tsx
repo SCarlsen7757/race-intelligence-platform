@@ -522,7 +522,7 @@ describe('the Race screen', () => {
   });
 
   it('does not say that a sector is clear when the timing has stopped', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     await open();
     const [first] = simulateRace({ cars: CARS, until: 0 });
     for (const [seconds, yellow] of [
@@ -546,7 +546,7 @@ describe('the Race screen', () => {
   });
 
   it('says when the timing has stopped, and is still about the race when the hub has closed it', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     await open();
     await race(250);
     const dimmed = () => document.querySelector<HTMLElement>('.layout')!.dataset.stale;

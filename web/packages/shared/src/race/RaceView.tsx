@@ -9,6 +9,7 @@ import {
   useRace,
   useRooms,
   useSessionState,
+  useSilent,
   useTower,
 } from '../live/useLive';
 import { ReplayControls } from '../replay/ReplayControls';
@@ -38,9 +39,6 @@ import { useField } from './useField';
 const NO_ROWS: readonly TowerRow[] = [];
 const NO_DRIVERS: readonly string[] = [];
 const NO_RECORDINGS: readonly string[] = [];
-
-/** Timing comes ten times a second. This is more than a short network hiccup. */
-const SILENT_AFTER_MS = 3000;
 
 interface Choice {
   readonly roomId: string;
@@ -101,17 +99,6 @@ function firstDriver(rows: readonly TowerRow[]): string | null {
   return keys.sort()[0] ?? rows[0]?.driverKey ?? null;
 }
 
-/** Whether nothing newer than this message has come for a while. */
-function useSilent(message: unknown): boolean {
-  const [old, setOld] = useState<unknown>(null);
-  useEffect(() => {
-    const timer = setTimeout(() => setOld(message), SILENT_AFTER_MS);
-    return () => clearTimeout(timer);
-  }, [message]);
-
-  return message !== null && old === message;
-}
-
 /** How far the race is, by the leader. */
 function progressText(
   rows: readonly TowerRow[],
@@ -165,8 +152,8 @@ function Room({
   const race = useRace();
   const state = useSessionState();
   const connected = useConnected();
-  const silent = useSilent(tower);
   const rows = tower !== null && tower.roomId === roomId ? tower.drivers : null;
+  const silent = useSilent() && rows !== null;
   const field = useField(rows ?? NO_ROWS);
   const session = state !== null && state.roomId === roomId ? state : null;
 

@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MOST_READING_MS } from './afterPaint';
-import type { CarFrameMessage, LapHistoryMessage, TowerSnapshotMessage } from './contracts';
+import type {
+  CarFrameMessage,
+  LapHistoryMessage,
+  LiveDataTier,
+  TowerRow,
+  TowerSnapshotMessage,
+} from './contracts';
 import { LiveStore } from './store';
 
 const tower: TowerSnapshotMessage = {
@@ -237,5 +243,58 @@ describe('what comes while the page is drawn', () => {
     showTab();
     expect(drawn).toEqual([0, 10, 20, 25]);
     expect(frame).toHaveBeenCalled();
+  });
+
+  it('says at once who has telemetry now, or the first of it would be missed', () => {
+    const { store, drawn } = watched();
+    const of = (sessionSeconds: number, ...tiers: LiveDataTier[]) => ({
+      ...at(sessionSeconds),
+      drivers: tiers.map(
+        (tier, i) =>
+          ({
+            driverKey: `${i}`,
+            tier,
+            currentSectorMs: [],
+            previousSectorMs: [],
+            bestSectorMs: [],
+          }) as unknown as TowerRow,
+      ),
+    });
+    store.apply(of(1, 'Observed', 'Self'));
+    store.apply(of(2, 'Observed', 'Self'));
+    expect(drawn).toEqual([1]);
+
+    store.apply(of(3, 'Self', 'Self'));
+    expect(drawn).toEqual([1, 3]);
+
+    // Only another order.
+    const { drivers, ...rest } = of(4, 'Self', 'Self');
+    store.apply({ ...rest, drivers: drivers.toReversed() });
+    expect(drawn).toEqual([1, 3]);
+  });
+
+  it('is old by when it came, and not by when it was drawn', () => {
+    const { store, drawn } = watched();
+    const old: boolean[] = [];
+    store.subscribe(() => old.push(store.isSilent()));
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(0);
+    expect(store.isSilent()).toBe(false);
+    store.apply(at(1));
+    store.apply(at(2));
+    vi.advanceTimersByTime(2990);
+    expect(store.isSilent()).toBe(false);
+    expect(drawn).toEqual([1]);
+
+    vi.advanceTimersByTime(15);
+    hidden.mockReturnValue(false);
+    showTab();
+    expect([drawn, old]).toEqual([
+      [1, 2],
+      [false, true],
+    ]);
+
+    store.apply(at(3));
+    expect(store.isSilent()).toBe(false);
   });
 });
