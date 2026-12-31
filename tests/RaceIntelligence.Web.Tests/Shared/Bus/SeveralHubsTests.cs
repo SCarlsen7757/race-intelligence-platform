@@ -172,6 +172,31 @@ public sealed class SeveralHubsTests
         }
     }
 
+    /// <summary>A replay that is paused sends the same timing again every second. The page would otherwise say that nothing comes.</summary>
+    [Fact]
+    public void Timing_of_a_paused_replay_is_never_old()
+    {
+        var anna = new Collector(_a, _time, "anna", "bo") { StandsStillSince = _time.GetUtcNow() };
+        anna.Announce().See();
+        _bus.Deliver();
+        var watching = new Page(_b);
+        watching.OpenOnlyRoom();
+        for (var i = 0; i < 10; i++)
+        {
+            _time.Advance(TimeSpan.FromSeconds(1));
+            anna.See();
+            Report();
+            watching.Read();
+            watching.Tower!.AgeSeconds.ShouldBe(0);
+            watching.Tower.SessionSeconds.ShouldBe(0);
+
+            _time.Advance(TimeSpan.FromSeconds(0.5));
+            var page = new Page(_b);
+            page.OpenOnlyRoom();
+            page.Tower!.AgeSeconds.ShouldBe(0.5, 0.001);
+        }
+    }
+
     [Fact]
     public void Two_collectors_of_one_race_come_together_through_two_hubs()
     {
@@ -841,6 +866,9 @@ public sealed class SeveralHubsTests
         /// <summary>What is left of the race, instead of what is right. No place is right then either.</summary>
         public double? Remaining { get; init; }
 
+        /// <summary>When the game stopped, if it did. It sends the same again then.</summary>
+        public DateTimeOffset? StandsStillSince { get; init; }
+
         public Collector Announce()
         {
             Identity = hub.Collectors.Connect(_clientId, driver, "1", replayId: null);
@@ -855,10 +883,11 @@ public sealed class SeveralHubsTests
 
         public Collector See()
         {
-            var seconds = (time.GetUtcNow() - DateTimeOffset.Parse("2026-08-16T12:00:00Z", null)).TotalSeconds;
+            var now = StandsStillSince ?? time.GetUtcNow();
+            var seconds = (now - DateTimeOffset.Parse("2026-08-16T12:00:00Z", null)).TotalSeconds;
             hub.Collectors.Say(Identity, new LiveStandingsFrame(
                 _recordingId,
-                time.GetUtcNow(),
+                now,
                 seconds,
                 [
                     .. others.Append(driver).Order().Select((id, place) => LiveDtoFactory.Driver(
