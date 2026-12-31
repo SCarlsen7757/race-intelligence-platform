@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { loaderOf } from './DriverLoader';
 import type { LapTrace, SimLaps, TraceSet } from './simLaps';
 import type { StoredSessionData } from './storedSession';
-import { reloadPage } from './reloadPage';
 import type { Track } from './track';
 import { useLoader } from './useLapTraces';
 
@@ -34,27 +33,21 @@ function useLapsOf(
   return useLoader(loader, { lap, reference });
 }
 
-/**
- * The lap with what was loaded of it. A lap that is still being driven can grow between the two. They are not of the same
- * samples then, and are never put together.
- */
+/** The lap with what was loaded of it. */
 function useValues({ number, trace }: ShownLap, traces: ReadonlyMap<number, LapTrace | null>) {
   const values = number === undefined ? undefined : traces.get(number);
-  const hasGrown = trace !== null && values != null && values.sampleCount !== trace.sampleCount;
 
-  const together = useMemo(
+  return useMemo(
     () =>
-      trace === null || values == null || hasGrown
+      trace === null || values == null
         ? trace
         : {
             ...trace,
             values: { ...trace.values, ...values.values },
             calculated: [...trace.calculated, ...values.calculated],
           },
-    [trace, values, hasGrown],
+    [trace, values],
   );
-
-  return { together, hasGrown };
 }
 
 /** Both laps with everything that the set shows. What is still loading is not in their values. */
@@ -65,27 +58,17 @@ export function useTraceSet(set: TraceSet, track: Track, lap: ShownLap, referenc
   const source = isSame ? own : others;
   const refusal = ({ number }: ShownLap, { refused }: typeof own) =>
     number === undefined ? undefined : refused.get(number);
-  const lapValues = useValues(lap, own.traces);
-  const referenceValues = useValues(reference, source.traces);
-  const hasGrown = lapValues.hasGrown || referenceValues.hasGrown;
-  const failed = own.failed || others.failed || hasGrown;
+  const failed = own.failed || others.failed;
 
   return {
-    lap: lapValues.together,
-    reference: referenceValues.together,
+    lap: useValues(lap, own.traces),
+    reference: useValues(reference, source.traces),
     /** Whether it can help to try again. */
     failed,
-    problem: hasGrown
-      ? 'More of this lap has been driven since it was loaded. Try again to load all of it.'
-      : failed
-        ? 'These traces could not be loaded.'
-        : (refusal(lap, own) ?? refusal(reference, source) ?? null),
+    problem: failed
+      ? 'These traces could not be loaded.'
+      : (refusal(lap, own) ?? refusal(reference, source) ?? null),
     retry: () => {
-      if (hasGrown) {
-        reloadPage();
-        return;
-      }
-
       own.retry();
       others.retry();
     },

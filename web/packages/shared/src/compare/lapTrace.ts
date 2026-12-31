@@ -128,7 +128,6 @@ export function lapTrace(
 
   return {
     ...timingOf(track, curve),
-    sampleCount: lap.sampleCount,
     values: Object.fromEntries([...read(reading.lines, false), ...read(reading.steps, true)]),
     calculated: reading.calculated ?? [],
   };

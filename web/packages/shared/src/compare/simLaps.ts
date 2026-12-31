@@ -41,8 +41,6 @@ export interface LapTiming {
 
 /** The same with everything else that is known at those places. */
 export interface LapTrace extends LapTiming {
-  /** How many samples of the lap there were. There are more later when it is still being driven. */
-  readonly sampleCount: number;
   readonly values: Readonly<Record<string, Float32Array>>;
   /** The names of the values that were worked out from others. */
   readonly calculated: readonly string[];
