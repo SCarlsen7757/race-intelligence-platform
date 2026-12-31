@@ -99,6 +99,8 @@ export interface TowerSnapshotMessage {
   capturedAtUtc: string;
   /** Seconds the session has been going on, in the time of the game. What laps and gaps are timed by. */
   sessionSeconds: number;
+  /** How long ago the timing came, when this was sent. The same is sent again to a page that opens the session. */
+  ageSeconds: number;
   drivers: TowerRow[];
   /** In order from the start line. Absent when the simulator does not report them. */
   sectors?: TrackSectorState[] | null;

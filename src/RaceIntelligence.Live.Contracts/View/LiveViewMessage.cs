@@ -260,6 +260,10 @@ public enum PitWindowUnitView
 /// Seconds the session has been going on since the hub first saw it, in the time of the game. What laps
 /// and gaps are timed by: it stands still while the game does, and runs fast in a fast replay.
 /// </param>
+/// <param name="AgeSeconds">
+/// How long ago the timing came, when this was sent. The same timing is sent again to whoever opens the session, and to
+/// everybody when a message got lost. An age, because the viewer's clock is another one.
+/// </param>
 /// <param name="Drivers">Every known car, sorted by position.</param>
 /// <param name="Sectors">
 /// The sectors of the track, in order from the start line. Here and not with the session's state, so that a
@@ -269,6 +273,7 @@ public sealed record TowerSnapshotMessage(
     string RoomId,
     DateTimeOffset CapturedAtUtc,
     double SessionSeconds,
+    double AgeSeconds,
     [property: JsonConverter(typeof(TowerRowsConverter))] IReadOnlyList<TowerRow> Drivers,
     IReadOnlyList<TrackSectorState>? Sectors = null) : LiveViewMessage;
 

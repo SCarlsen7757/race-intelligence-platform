@@ -269,11 +269,12 @@ public sealed class LiveRoomRegistry(
 
         lock (_gate)
         {
-            ApplyStandings(identity, frame, timeProvider.GetUtcNow());
+            var now = timeProvider.GetUtcNow();
+            ApplyStandings(identity, frame, now, now);
         }
     }
 
-    private void ApplyStandings(LivePublisherIdentity identity, LiveStandingsFrame frame, DateTimeOffset receivedAtUtc)
+    private void ApplyStandings(LivePublisherIdentity identity, LiveStandingsFrame frame, DateTimeOffset receivedAtUtc, DateTimeOffset nowUtc)
     {
         if (_placements.GetValueOrDefault(identity.ClientId)?.Room is not { } room)
         {
@@ -281,7 +282,7 @@ public sealed class LiveRoomRegistry(
         }
 
         var isFirst = !room.HasTiming;
-        if (room.ApplyStandings(identity, frame, receivedAtUtc) is not { } update)
+        if (room.ApplyStandings(identity, frame, receivedAtUtc, nowUtc) is not { } update)
         {
             return;
         }
@@ -348,7 +349,7 @@ public sealed class LiveRoomRegistry(
                 var room = _placements[identity.ClientId].Room;
                 if (standings is not null && room.IsNews(identity, standings))
                 {
-                    ApplyStandings(identity, standings, now - standingsAge);
+                    ApplyStandings(identity, standings, now - standingsAge, now);
                 }
 
                 // It can have become part of another one with that.

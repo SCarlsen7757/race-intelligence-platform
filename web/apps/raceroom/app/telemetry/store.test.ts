@@ -102,6 +102,7 @@ describe('the telemetry of the followed cars', () => {
       roomId: 'room',
       capturedAtUtc: '2026-12-30T12:00:00Z',
       sessionSeconds,
+      ageSeconds: 0,
       drivers: [],
       sectors: [],
     });

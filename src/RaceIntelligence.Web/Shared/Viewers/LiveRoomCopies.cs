@@ -384,7 +384,7 @@ public sealed class LiveRoomCopies
         // Those who watch may have missed any of it.
         foreach (var contents in everything.Contents)
         {
-            _rooms[contents.SessionState.RoomId] = new RoomCopy { Contents = contents };
+            _rooms[contents.SessionState.RoomId] = new RoomCopy(_timeProvider) { Contents = contents };
             _viewers.BroadcastSessionState(contents.SessionState);
             if (contents.Tower is { } tower)
             {
@@ -409,7 +409,7 @@ public sealed class LiveRoomCopies
         _movedTo = rooms.MovedTo;
         if (rooms.Changed is { } changed)
         {
-            _rooms[changed.SessionState.RoomId] = new RoomCopy { Contents = changed };
+            _rooms[changed.SessionState.RoomId] = new RoomCopy(_timeProvider) { Contents = changed };
         }
 
         var gone = _rooms.Keys.Except(rooms.All.Select(room => room.RoomId)).ToArray();
@@ -420,7 +420,7 @@ public sealed class LiveRoomCopies
 
         foreach (var summary in rooms.All)
         {
-            _rooms.TryAdd(summary.RoomId, new RoomCopy
+            _rooms.TryAdd(summary.RoomId, new RoomCopy(_timeProvider)
             {
                 Contents = new RoomContents(new SessionStateMessage(summary.RoomId, null, null), null, [], [], []),
             });
@@ -538,8 +538,10 @@ public sealed class LiveRoomCopies
     /// <summary>A room, or a driver in it, that a viewer asked for.</summary>
     private readonly record struct Request(LiveViewer Viewer, string RoomId, string? DriverKey = null);
 
-    private sealed class RoomCopy
+    private sealed class RoomCopy(TimeProvider time)
     {
+        private long _towerCameAt;
+
         public required RoomContents Contents
         {
             set
@@ -549,13 +551,20 @@ public sealed class LiveRoomCopies
                 WithTelemetry = [.. value.WithTelemetry];
                 Laps = value.Laps.ToDictionary(laps => laps.DriverKey);
                 Slow = value.Slow.ToDictionary(car => car.DriverKey);
-                Drivers = [.. Laps.Keys, .. Tower?.Drivers.Select(row => row.DriverKey) ?? []];
+                Drivers = [.. Laps.Keys, .. value.Tower?.Drivers.Select(row => row.DriverKey) ?? []];
             }
         }
 
         public SessionStateMessage SessionState { get; set; } = null!;
 
-        public TowerSnapshotMessage? Tower { get; set; }
+        /// <summary>The latest timing, with how old it is by now.</summary>
+        public TowerSnapshotMessage? Tower
+        {
+            get => field is { } tower
+                ? tower with { AgeSeconds = tower.AgeSeconds + time.GetElapsedTime(_towerCameAt).TotalSeconds }
+                : null;
+            set => (field, _towerCameAt) = (value, time.GetTimestamp());
+        }
 
         /// <summary>The drivers whose own collector is connected.</summary>
         public HashSet<string> WithTelemetry { get; private set; } = [];

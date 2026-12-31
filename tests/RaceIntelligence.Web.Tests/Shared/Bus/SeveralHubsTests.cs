@@ -113,6 +113,65 @@ public sealed class SeveralHubsTests
         }
     }
 
+    /// <summary>
+    /// The collector is connected but sends no timing, like a game that is paused. Whoever opens the session, or was there
+    /// when a message got lost or another keeper took over, gets the same timing again, and has to see how old it is.
+    /// </summary>
+    [Fact]
+    public void Timing_that_is_sent_again_says_how_old_it_is()
+    {
+        var anna = new Collector(_a, _time, "anna", "bo");
+        anna.Announce().See();
+        _bus.Deliver();
+        var watching = new Page(_b);
+        watching.OpenOnlyRoom();
+        watching.Tower!.AgeSeconds.ShouldBe(0);
+
+        Wait(2);
+        AgeForWhoComes().ShouldBe(2);
+        Wait(2);
+        AgeForWhoComes().ShouldBe(4);
+
+        Wait(1);
+        _bus.Fates = () => TestLiveBus.Fate.GetsLost;
+        _keeper.Sweep();
+        _bus.Fates = null;
+        _keeper.Sweep();
+        _bus.Deliver();
+        Report();
+        AgeForWhoWatches().ShouldBe(5);
+
+        Wait(1);
+        _rooms.Save();
+        ReplaceKeeper();
+        // The first tells the keeper who is connected, and with the second the hubs ask for everything.
+        Report();
+        Report();
+        AgeForWhoWatches().ShouldBe(6);
+        AgeForWhoComes().ShouldBe(6);
+
+        anna.See();
+        AgeForWhoWatches().ShouldBe(0);
+        AgeForWhoComes().ShouldBe(0);
+
+        void Wait(double seconds) => _time.Advance(TimeSpan.FromSeconds(seconds));
+
+        double AgeForWhoComes()
+        {
+            _bus.Deliver();
+            var page = new Page(_b);
+            page.OpenOnlyRoom();
+            return Math.Round(page.Tower!.AgeSeconds, 3);
+        }
+
+        double AgeForWhoWatches()
+        {
+            _bus.Deliver();
+            watching.Read();
+            return Math.Round(watching.Tower!.AgeSeconds, 3);
+        }
+    }
+
     [Fact]
     public void Two_collectors_of_one_race_come_together_through_two_hubs()
     {
@@ -751,10 +810,13 @@ public sealed class SeveralHubsTests
         {
             var link = new HubLink(bus);
             var connections = new ConnectionNumbers(time);
+            Time = time;
             Collectors = new LiveCollectors(link, connections, time);
             Copies = new LiveRoomCopies(new LiveViewerRegistry(), connections, link, bus, time, NullLogger<LiveRoomCopies>.Instance);
             Reports = new HubReports(Collectors, Copies, link, time);
         }
+
+        public TimeProvider Time { get; }
 
         public LiveCollectors Collectors { get; }
 
@@ -842,6 +904,8 @@ public sealed class SeveralHubsTests
 
         public TowerSnapshotMessage? Tower { get; private set; }
 
+        private DateTimeOffset _towerCameAt;
+
         public Dictionary<string, LapHistoryMessage> Laps { get; } = [];
 
         public Dictionary<string, CarFrameMessage> Slow { get; } = [];
@@ -902,7 +966,7 @@ public sealed class SeveralHubsTests
                         break;
                     case TowerSnapshotMessage tower:
                         tower.RoomId.ShouldBe(RoomId);
-                        Tower = tower;
+                        (Tower, _towerCameAt) = (tower, _hub.Time.GetUtcNow());
                         break;
                     case LapHistoryMessage laps:
                         laps.RoomId.ShouldBe(RoomId);
@@ -935,7 +999,9 @@ public sealed class SeveralHubsTests
 
             var there = rooms.FindByRoomId(RoomId.ShouldNotBeNull(because)).ShouldNotBeNull(because).Contents(now);
             State.ShouldBe(there.SessionState, because);
-            Json(Tower! with { CapturedAtUtc = default }).ShouldBe(Json(there.Tower! with { CapturedAtUtc = default }), because);
+            Json(Tower! with { CapturedAtUtc = default, AgeSeconds = 0 })
+                .ShouldBe(Json(there.Tower! with { CapturedAtUtc = default, AgeSeconds = 0 }), because);
+            (Tower.AgeSeconds + (now - _towerCameAt).TotalSeconds).ShouldBe(there.Tower.AgeSeconds, 0.001, because);
             foreach (var driver in _followed.Where(driver => there.Tower.Drivers.Any(row => row.DriverKey == driver)))
             {
                 Json(Laps[driver]).ShouldBe(Json(there.Laps.Single(laps => laps.DriverKey == driver)), because);

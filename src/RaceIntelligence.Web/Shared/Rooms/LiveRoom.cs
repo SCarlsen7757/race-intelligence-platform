@@ -201,7 +201,7 @@ public sealed class LiveRoom
     /// Applies a standings snapshot from a publisher.
     /// </summary>
     /// <returns>What viewers should now be sent. Null if it is not for this room, see <see cref="PublisherOf"/>.</returns>
-    public LiveRoomUpdate? ApplyStandings(LivePublisherIdentity identity, LiveStandingsFrame frame, DateTimeOffset receivedAtUtc)
+    public LiveRoomUpdate? ApplyStandings(LivePublisherIdentity identity, LiveStandingsFrame frame, DateTimeOffset receivedAtUtc, DateTimeOffset nowUtc)
     {
         ArgumentNullException.ThrowIfNull(frame);
 
@@ -216,7 +216,7 @@ public sealed class LiveRoom
         _lastUpdatedAtUtc = Later(receivedAtUtc, _lastUpdatedAtUtc);
 
         // Each collector sends the timing ten times a second, and viewers get that of one of them.
-        return ObserveAndProject(receivedAtUtc, onlyNew: true);
+        return ObserveAndProject(nowUtc, onlyNew: true);
     }
 
     /// <summary>
@@ -482,8 +482,7 @@ public sealed class LiveRoom
 
     private TowerSnapshotMessage? Project(DateTimeOffset nowUtc)
     {
-        var standings = SelectSnapshot();
-        if (standings is null)
+        if (SelectSource() is not { Standings: { } standings } source)
         {
             return null;
         }
@@ -492,6 +491,7 @@ public sealed class LiveRoom
             RoomId,
             nowUtc,
             _clock.Seconds,
+            Math.Max(0, (nowUtc - source.StandingsReceivedAtUtc).TotalSeconds),
             LiveTowerProjector.Project(
                 standings,
                 SelfDriverKeys(),

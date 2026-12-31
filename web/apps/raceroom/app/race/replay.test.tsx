@@ -121,6 +121,7 @@ describe('a replay', () => {
         roomId: ROOM,
         capturedAtUtc: '2026-01-01T12:00:00Z',
         sessionSeconds: 0,
+        ageSeconds: 0,
         drivers,
       });
     const ada = car('ada', 'Ada Ash', 'Self');
