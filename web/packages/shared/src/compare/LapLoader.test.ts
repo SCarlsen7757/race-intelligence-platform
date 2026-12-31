@@ -346,18 +346,12 @@ describe('loading laps', () => {
     }
   });
 
-  it.each([
-    ['when it was found to have grown', true],
-    ['before anybody knew that it has grown', false],
-  ])('has no times of a lap that is refused %s', async (_, isFound) => {
+  it('has no times of a lap that is refused when it was found to have grown', async () => {
     // It is found when it comes together with others, and has grown too long when it is asked for alone.
     serve((laps, names) =>
-      names !== TIMING && laps.includes(6) && (!isFound || laps.length === 1) ? 400 : undefined,
+      names !== TIMING && laps.includes(6) && laps.length === 1 ? 400 : undefined,
     );
-    if (isFound) {
-      growLap6();
-    }
-
+    growLap6();
     const loader = load(upTo(9), [2]);
 
     await vi.waitFor(() => expect(loaded(loader)).toEqual([1, 2, 3, 4, 5, 7, 8, 9]));
@@ -375,15 +369,26 @@ describe('loading laps', () => {
     }
   });
 
-  it('has no times of a lap that may have grown when it cannot be asked for alone', async () => {
-    const isLater = (laps: number[], names: string) => names !== TIMING && laps.includes(6);
-    serve((laps, names) => (isLater(laps, names) ? (laps.length > 1 ? 400 : 503) : undefined));
-
+  it.each([400, 408, 503])('keeps the times of a lap when its values answer %d', async (status) => {
+    const asked = serve((laps, names) =>
+      names !== TIMING && laps.includes(6) ? status : undefined,
+    );
     const loader = load(upTo(9), [2]);
 
-    await vi.waitFor(() => expect(loader.current().failed).toBe(true));
-    expect(loader.current().timings.has(6)).toBe(false);
-    expect(loader.current().refused.size).toBe(0);
+    // Those that come after it are only asked for when it was refused.
+    await vi.waitFor(() =>
+      status === 400
+        ? expect(loaded(loader)).toEqual([1, 2, 3, 4, 5, 7, 8, 9])
+        : expect(askedWith(asked, REST).flat()).toContain(6),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const { timings, refused, failed } = loader.current();
+    expect(failed).toBe(false);
+    expect([...refused.keys()]).toEqual(status === 400 ? [6] : []);
+    for (const lap of upTo(8).slice(1)) {
+      const { elapsed, started, complete } = traceOf(lap);
+      expect(timings.get(lap)).toMatchObject({ elapsed, started, complete });
+    }
   });
 
   it('asks for everything at once while the recording goes on, and for all that is missing after a failure', async () => {

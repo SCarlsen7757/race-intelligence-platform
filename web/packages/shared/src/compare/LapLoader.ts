@@ -92,7 +92,8 @@ interface Request {
  *
  * While the recording goes on, its last lap can grow between one request and the next. Then the laps are asked for with
  * all their channels, as many as possible at once and one request after the other: those that were chosen, those beside
- * them, and the rest. So what is shown of a lap is of one moment, and of the latest that it can be. A recording that has ended does not grow: the collector sends its end after the last of its samples.
+ * them, and the rest. So what is shown of a lap is of one moment, and of the latest that it can be. A recording that has
+ * ended does not grow: the collector sends its end after the last of its samples.
  */
 export class LapLoader {
   private readonly laps: readonly number[];
@@ -311,15 +312,10 @@ export class LapLoader {
 
   private refuse({ laps, isWhole, most }: Request, cause: unknown): void {
     const isAnswer = cause instanceof ReadApiError;
-    if (isAnswer && cause.status < 500 && cause.status !== 429) {
+    // What was timed stays, because it still is of all the samples of the lap.
+    if (isAnswer && cause.status < 500 && cause.status !== 429 && !this.isLate(cause)) {
       if (laps.length > 1) {
-        for (const lap of laps) {
-          this.alone.add(lap);
-          // It was timed, so it could be read then. Now one of these has grown too long, and nobody knows which.
-          if (this.read.has(lap)) {
-            this.forget(lap);
-          }
-        }
+        laps.forEach((lap) => this.alone.add(lap));
       } else {
         this.refuseLap(laps[0]!, cause.message);
       }
@@ -348,6 +344,11 @@ export class LapLoader {
     } else {
       this.isLaterOff = true;
     }
+  }
+
+  /** It took too long, so the next one can come. While a recording goes on this is a refusal, as it always was. */
+  private isLate({ status }: ReadApiError): boolean {
+    return this.isOver && status === 408;
   }
 
   private accept({ laps: asked, isWhole }: Request, laps: readonly StoredLapSamples[]): void {
@@ -383,11 +384,6 @@ export class LapLoader {
   }
 
   private refuseLap(lap: number, why: string): void {
-    // It was timed, and can have grown to more than can be read since.
-    if (this.read.has(lap)) {
-      this.forget(lap);
-    }
-
     this.loaded = { ...this.loaded, refused: new Map([...this.loaded.refused, [lap, why]]) };
   }
 
