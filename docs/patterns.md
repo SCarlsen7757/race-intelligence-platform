@@ -179,6 +179,19 @@ A repository method that needs several runs them in one `RepeatableRead` transac
 the parts fit together while a race is being stored.
 - **Example:** `src/RaceIntelligence.Persistence.RaceRoom/Repositories/SessionReadRepository.cs`
 
+### A browser may keep a large answer
+Add `NotSentTwice()` to the endpoint. The answer is made as always, and its `ETag` is a hash of all of it. With
+`Cache-Control: no-cache` the browser asks every time, and gets a 304 only when it has exactly the same bytes. This saves
+the network, and not the database.
+
+Never make the tag of something that stands for the data, such as the number of samples or the time of the last one. It
+would be faster, and would show old values as soon as one was changed without it. A time to keep an answer for would do the
+same.
+- **Example:** `src/RaceIntelligence.Read.Api/Shared/SameAnswer.cs`
+- **Not for:** small answers, where it saves nothing. An answer over 16 MB is sent without a tag, because it would be kept in
+  memory for it.
+- **Checked by:** `KeptAnswersTests`
+
 ### It is clear who saves
 A telemetry repository does its whole job and commits. A repository in `Identity` only changes the
 context, and the endpoint saves once, because one action of an administrator touches several of them.

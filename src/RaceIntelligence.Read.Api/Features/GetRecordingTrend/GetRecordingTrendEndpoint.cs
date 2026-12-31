@@ -9,7 +9,7 @@ internal static class GetRecordingTrendEndpoint
     private const int Steps = 2_000;
 
     internal static void MapGetRecordingTrend(this RouteGroupBuilder group) =>
-        group.MapGet("/{id:guid}/telemetry/trend", GetRecordingTrendAsync);
+        group.MapGet("/{id:guid}/telemetry/trend", GetRecordingTrendAsync).NotSentTwice();
 
     /// <param name="channels">These are read once in every step.</param>
     /// <param name="highest">For these it is the highest of the whole step, for what comes and goes quickly.</param>

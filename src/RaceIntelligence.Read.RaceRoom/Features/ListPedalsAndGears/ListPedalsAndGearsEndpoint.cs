@@ -1,12 +1,13 @@
 using RaceIntelligence.Core.Storage;
 using RaceIntelligence.Persistence.RaceRoom.Repositories;
+using RaceIntelligence.Read.Api.Shared;
 
 namespace RaceIntelligence.Read.RaceRoom.Features.ListPedalsAndGears;
 
 internal static class ListPedalsAndGearsEndpoint
 {
     internal static void MapListPedalsAndGears(this IEndpointRouteBuilder app) =>
-        app.MapGet("/api/v1/recordings/{id:guid}/pedals-and-gears", ListPedalsAndGearsAsync);
+        app.MapGet("/api/v1/recordings/{id:guid}/pedals-and-gears", ListPedalsAndGearsAsync).NotSentTwice();
 
     /// <summary>
     /// What the driver did with the pedals on every lap, and the gears the car was in. The limits come from the page,

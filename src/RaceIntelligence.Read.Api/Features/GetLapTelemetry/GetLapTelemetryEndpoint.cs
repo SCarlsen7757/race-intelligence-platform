@@ -6,7 +6,7 @@ namespace RaceIntelligence.Read.Api.Features.GetLapTelemetry;
 internal static class GetLapTelemetryEndpoint
 {
     internal static void MapGetLapTelemetry(this RouteGroupBuilder group) =>
-        group.MapGet("/{id:guid}/telemetry", GetLapTelemetryAsync);
+        group.MapGet("/{id:guid}/telemetry", GetLapTelemetryAsync).NotSentTwice();
 
     /// <param name="every">
     /// One part in so many of the samples, for charts about many laps at once. Without it each lap is read as it was
