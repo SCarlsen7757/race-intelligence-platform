@@ -23,7 +23,7 @@ The `Collector` section has three sources. Later values override earlier ones:
 | `Live:ApiKey` | | Required. The same key |
 | `Live:ClientId` | *(new at each start)* | Reuse this UUID to identify the collector across restarts |
 | `Live:ClientName` | `Collector` | Shown until the driver is known. **Everybody can see it** |
-| `Live:StandingsInterval` | `00:00:00.1` | Time between timing updates |
+| `Live:StandingsInterval` | `00:00:00.1` | Longest time between timing updates. Storing needs one every 0.5 seconds |
 | `Live:SlowInterval` | `00:00:01` | Update interval for slow data such as tyres and damage |
 | `Live:ReconnectDelay` | `00:00:01` | Initial retry delay. Doubles on each retry |
 | `Live:MaxReconnectDelay` | `00:00:30` | The longest wait |

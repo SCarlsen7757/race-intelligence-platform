@@ -71,8 +71,9 @@ in one race have one session with two recordings.
 
 - **The server matches recordings** by comparing when each car completed its laps. This works even with delayed uploads
   and inaccurate clocks. Nobody enters a code.
-- **The server keeps uncertain matches separate.** The two drivers must have seen each other, and at least three laps
-  must match, so short recordings stay separate. Sessions can merge later, but a merge is irreversible.
+- **The server keeps uncertain matches separate.** The two drivers must have seen each other, and at least three
+  completed laps across the field, and more than half of the shared ones, must match. Sessions can merge later, but a
+  merge is irreversible.
 - **The collector only knows the id of its recording**, because it sends telemetry before the server has answered.
 - **Only the person who started a recording can add to it.** Nobody owns a session.
 - **A session has the id of its earliest recording.** Old URLs resolve to the merged session.

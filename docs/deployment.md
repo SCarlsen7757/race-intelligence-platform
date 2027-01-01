@@ -41,8 +41,8 @@ Then run `docker compose up -d`.
 
 ### Your own HTTPS proxy
 
-Forward all requests to port 8080. For public access, require a login on `/admin`. With
-[Caddy](https://caddyserver.com):
+Forward all requests to port 8080. For public access, also make the proxy require a login on `/admin` and `/admin/*`,
+which this example for [Caddy](https://caddyserver.com) doesn't do:
 
 ```
 rip.<domain> {

@@ -102,8 +102,9 @@ Shared endpoints use the interfaces in `Core.Storage`, which take and return pla
 ## Backend
 
 ### One folder per endpoint
-`Features/<UseCase>/<UseCase>Endpoint.cs` has the route, the handler and the types that only it uses. Features don't
-import each other. The tests have a folder with the same name.
+`Features/<UseCase>/<UseCase>Endpoint.cs` has the route, the handler and the types that only it uses. The service's
+registration class calls its `Map<UseCase>()` once. Features don't import each other. The tests have a folder with the
+same name.
 - **Example:** `src/RaceIntelligence.Read.Api/Features/ListSessions/ListSessionsEndpoint.cs`
 - **Checked by:** `FeatureBoundaryTests`
 
@@ -146,7 +147,7 @@ an array has a null to keep the others in place. In arrays of numbers in the bro
 - **Not for:** an enum with its own `Unavailable`
 
 ### Time comes from a TimeProvider
-Tests can advance the clock.
+Use it to read the time and to wait, as in `Task.Delay`, so that tests can advance the clock.
 - **Example:** `src/RaceIntelligence.Collector.Plugins.Live/LiveObserver.cs`
 - **Not for:** tools that run once, and a repository that only stores the time
 - **Checked by:** `CodePatternTests`
@@ -376,7 +377,8 @@ the list.
 - **Example:** `web/packages/shared/src/race/charts.tsx`
 
 ### The guide is data
-A page is an object with sections and terms, so that it can be searched and a test can follow its links.
+A page is an object with sections and terms, so that it can be searched and a test can follow its links. Link with
+`GuideLink`, which keeps the race on screen when the guide is open beside it.
 - **Example:** `web/packages/shared/src/guide/pages.tsx`
 
 ### Calculations are functions, with the test beside them

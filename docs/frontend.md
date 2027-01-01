@@ -105,8 +105,8 @@ The app supplies image URLs via `pictures` in `SimBase` and allows the site in `
   Spaces and lines are in px. Size charts and `.compare` in px. Use `zoom` to scale each as a unit. Code uses `isPhone`
   and `textSize()`.
 - **Size charts to their panes.** Use container queries for charts and media queries for pages. The class `fits` shrinks
-  the text and rows of a chart with its pane, but not when the panes are stacked, as on a phone. Use one column below
-  47.5em.
+  the text and rows of a chart below the width in `--wide`, a number of pixels without a unit. It does nothing when the
+  panes are stacked, as on a phone. Use one column below 47.5em.
 - **Contrast themes** map tokens in `tokens.css` to system colours. Set `forced-color-adjust: none` on inverted
   elements.
 

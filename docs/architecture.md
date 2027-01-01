@@ -60,8 +60,8 @@ duplicate.
   samples.
 - The worker logs and skips permanently rejected uploads. If registration fails permanently, it skips the session. It
   treats HTTP 500 as permanent after five retries.
-- The worker sends other cars' timing after the driver's samples. After three failures in a row it skips timing for the
-  rest of the session.
+- The worker sends the timing of all cars after the driver's samples. After one permanent rejection or three failures in
+  a row it skips timing for the rest of the session.
 - A crash or shutdown lasting over ten seconds discards the remaining items in the in-memory queue.
 
 ## The live view
@@ -72,17 +72,17 @@ collector ── 60 Hz: what changes fast, such as pedals and speed
           ──  1 Hz: everything else about the car
 ```
 
-Only the latest message is kept, so slow connections receive fewer messages and none are stale. The collector and hub
-send slow frames last to avoid delaying the traces.
+A new message replaces an unsent one of the same kind, so a slow connection gets fewer messages and not old ones. The
+collector and hub send slow frames last to avoid delaying the traces.
 
 The hub reads the timing, and passes on the car's data without reading it. Telemetry comes only from drivers who run a
 collector. Timing and lap history cover every car.
 
 ### Rooms
 
-A live session is a **room**. Each collector starts in its own room because the game may not identify the server. Once a
-second the hub compares rooms on the same track. It merges them if each driver can see the other, car positions match
-and the same time remains. If in doubt, it keeps them separate.
+A live session is a **room**. Each collector starts in its own room because the game may not identify the server. At
+most once a second the hub compares rooms with the same track and session type. It merges them if the drivers can see
+each other and the positions and the time remaining fit. If in doubt, it keeps them separate.
 
 - **Timing comes from one collector at a time** to keep each snapshot consistent. Car-specific data comes from that
   car's collector.
@@ -117,6 +117,6 @@ where drivers lost time.
 
 - **Revoking a key** takes effect within a minute while the identity service is running, and closes an open live
   connection.
-- **When the identity service is down**, keys that it has already accepted keep working. Other collectors are told to
-  try again.
+- **When the identity service is down**, each service keeps accepting the keys it has already checked. Other collectors
+  are told to try again.
 - **Each database has its own logins.** The reader can't write. The writer can't alter tables or delete telemetry.
