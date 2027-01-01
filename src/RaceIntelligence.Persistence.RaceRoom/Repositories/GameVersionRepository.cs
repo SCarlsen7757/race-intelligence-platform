@@ -9,13 +9,6 @@ namespace RaceIntelligence.Persistence.RaceRoom.Repositories;
 /// <see cref="GameVersionIdentity"/>.
 /// </summary>
 /// <remarks>
-/// There is no <c>games</c> table: the database is the simulator (ADR 0001), so a reference table
-/// naming which one would have exactly one row and answer a question nobody in this schema can ask.
-/// <para>
-/// <b>The version still matters.</b> The simulator build, the telemetry API version and our own
-/// connector version are what keep a row from 2026 interpretable in 2030, and a sim update that
-/// silently redefines a field is exactly what they exist to catch.
-/// </para>
 /// <para>
 /// Calling <see cref="ResolveOrCreateAsync"/> twice with an identical
 /// <see cref="GameVersionIdentity"/> returns the same row both times. Changing any component —

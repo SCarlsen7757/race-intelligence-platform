@@ -39,9 +39,7 @@ public sealed class ChannelManifestTests
     /// </summary>
     /// <remarks>
     /// This is what makes reordering the manifest free: nothing hand-numbers a key, so a channel
-    /// inserted in the middle renumbers everything after it and no two members can collide. Pre-v1
-    /// that renumbering costs nothing (see CLAUDE.md); after v1.0.0 it is exactly the change a
-    /// schema-version bump would be for.
+    /// inserted in the middle renumbers everything after it and no two members can collide.
     /// </remarks>
     [Fact]
     public void The_messagepack_keys_are_contiguous_from_zero_and_follow_manifest_order()

@@ -6,13 +6,7 @@
 
   <ItemGroup>
     <!--
-      A library, not a host — the same split RaceIntelligence.Ingest.Api makes, for the same reason.
-      Features depend on the session and telemetry reader contracts in Core.
-      Each simulator host registers its own readers and database context.
-
-      The write side is the mirror of this project and deliberately a separate deployable: an ingest
-      host holds a key and stays on the LAN (ADR 0003), a read host holds no key and is the one that
-      gets exposed. Merging them would mean choosing one auth posture for both.
+      A library. The host of each simulator registers its own readers and database context.
     -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>

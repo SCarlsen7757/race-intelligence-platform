@@ -29,7 +29,7 @@ namespace RaceIntelligence.Ingest.Api.Auth;
 /// otherwise let a caller rotate fabricated keys for a fresh bucket each time.
 /// </para>
 /// <para>
-/// On a server that address is the one the gateway gives. See ADR 0007.
+/// On a server that address is the one the gateway gives.
 /// </para>
 /// <para>
 /// A chained limiter rather than a named policy, because chaining is expressible only on the

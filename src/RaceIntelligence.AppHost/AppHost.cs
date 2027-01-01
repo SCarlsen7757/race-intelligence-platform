@@ -47,12 +47,7 @@ if (!isIntegrationTest)
 
 var database = postgres.AddDatabase("raceintel");
 
-// The identity registry, in a database of its own.
-//
-// One PostgreSQL server here because this is a single-machine inner loop, but a separate database
-// on it — and that separation is the design rather than a convenience. Storage is one database per
-// simulator, and the registry is the one thing that cannot be: it has to outlive any of them, so
-// restoring RaceRoom's database must not take another simulator's mapping with it. See ADR 0002.
+// People and keys. See docs/decisions.md#people-and-keys-have-their-own-database.
 var identityDatabase = postgres.AddDatabase("identity");
 
 // The drivers and their collector keys. The only other service with database credentials, and only

@@ -41,11 +41,7 @@ public sealed class PublisherSessionTests
     /// connect and then silently publishing nothing.
     /// </summary>
     /// <remarks>
-    /// The mismatch this actually catches before the project ships is a stale process: a collector
-    /// left running from an earlier build, against a hub that has since moved on. The wire shape is
-    /// free to change in place while nothing is deployed (see the versioning rule in CLAUDE.md), so
-    /// the handshake is what turns that into a named refusal rather than a decode error mid-race.
-    /// The refusal therefore has to name <b>both</b> versions, or it says only that something is
+    /// The refusal has to name <b>both</b> versions, or it says only that something is
     /// wrong and not which side is behind.
     /// </remarks>
     [Fact]

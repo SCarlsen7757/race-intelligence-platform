@@ -189,8 +189,7 @@ function makePages(sim: SimDefinition): readonly GuidePage[] {
             },
             {
               name: 'The other cars were not saved',
-              about:
-                'The session is from before their timing was stored. Only the lap times of the driver are there.',
+              about: 'Only the lap times of the driver are there.',
             },
           ],
         },
@@ -222,8 +221,7 @@ function makePages(sim: SimDefinition): readonly GuidePage[] {
                   },
                   {
                     name: 'Not recorded',
-                    about:
-                      'The car does not report it, or the recording is from before it was saved.',
+                    about: 'The car does not report it.',
                   },
                 ],
               },

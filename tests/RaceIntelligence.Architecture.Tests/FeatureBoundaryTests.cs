@@ -135,8 +135,8 @@ public sealed class FeatureBoundaryTests
             call.ArgumentList.Arguments is [{ Expression: LiteralExpressionSyntax }, _, ..]);
 
     /// <summary>
-    /// A simulator owns its whole database, so shared code reaches one only through the interfaces in Core.Storage
-    /// (ADR 0008). The identity service is not shared by the simulators' storage: it has a database of its own.
+    /// A simulator owns its whole database, so shared code reaches one only through the interfaces in Core.Storage.
+    /// The identity service is not shared by the simulators' storage: it has a database of its own.
     /// </summary>
     [Fact]
     public void Shared_projects_know_no_database()

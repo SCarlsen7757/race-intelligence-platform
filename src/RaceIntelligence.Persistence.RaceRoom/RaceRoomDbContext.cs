@@ -7,8 +7,8 @@ namespace RaceIntelligence.Persistence.RaceRoom;
 /// <summary>RaceRoom's telemetry store.</summary>
 /// <remarks>
 /// <para>
-/// There is one database per simulator (ADR 0001), and no storage code is shared between them (ADR 0008). A table is
-/// shaped by what RaceRoom reports. The rest of the platform reaches it through the interfaces in <c>Core.Storage</c>.
+/// The rest of the platform reaches it through the interfaces in <c>Core.Storage</c>. See
+/// <c>docs/decisions.md#one-database-per-simulator</c>.
 /// </para>
 /// <para>
 /// All table and column naming is explicit snake_case, configured per entity in <c>Configurations/*.cs</c> rather than

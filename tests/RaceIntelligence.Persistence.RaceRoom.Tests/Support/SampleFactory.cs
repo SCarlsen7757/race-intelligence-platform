@@ -14,7 +14,7 @@ internal static class SampleFactory
     /// A name nothing else in the shared container will have claimed.
     /// </summary>
     /// <remarks>
-    /// No unique key is scoped by game, because the database is the simulator (ADR 0001). Two tests
+    /// No unique key is scoped by game, because the database is the simulator. Two tests
     /// both resolving "Suzuka" would legitimately get the same row, so isolation comes from the
     /// names themselves.
     /// </remarks>

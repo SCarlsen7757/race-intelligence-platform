@@ -6,8 +6,7 @@ public sealed class IngestApiOptions
     public const string SectionName = "Ingest";
 
     /// <summary>
-    /// The key of the simulator whose sessions this server stores. The host says it and not a setting, because each
-    /// simulator has a host and a database of its own (ADR 0001).
+    /// The key of the simulator whose sessions this server stores. Set by the program, not in the settings.
     /// </summary>
     public string GameKey { get; set; } = "";
 

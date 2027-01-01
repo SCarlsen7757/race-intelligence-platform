@@ -130,10 +130,8 @@ internal static class R3ETelemetryMapper
 
     /// <summary>Builds a RaceRoom telemetry sample from one raw shared-memory snapshot.</summary>
     /// <remarks>
-    /// Every sentinel dies here. This is the only place in the platform that knows what RaceRoom
-    /// means by a negative number, which is why ADR 0002 section 3 puts the conversion in the
-    /// connector rather than at the storage boundary — by the time a sample leaves this method,
-    /// "not reported" is <see langword="null"/> and nothing downstream has to know the encoding.
+    /// Turns RaceRoom's "not available" into <see langword="null"/>, for each field. See
+    /// <c>docs/patterns.md#only-the-mapper-knows-about--1</c>.
     /// </remarks>
     public static RaceRoomTelemetrySample ToSample(in R3ESharedRaw raw, Guid recordingId, long sequenceNumber, DateTimeOffset timestamp)
     {

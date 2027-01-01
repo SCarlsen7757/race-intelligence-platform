@@ -26,9 +26,6 @@ builder.Services.AddProblemAnswers();
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull);
 
-// RaceRoom's telemetry store, read-only. The connection string is the same one the ingest host uses
-// — one database per simulator (ADR 0001) — but this process reaches it through a different door:
-// it never writes, never migrates, and holds no API key.
 var connectionString = builder.Configuration.GetConnectionString("raceintel")
     ?? throw new InvalidOperationException("Connection string 'raceintel' is not configured.");
 
@@ -53,11 +50,6 @@ app.UseProblemAnswers();
 app.UseResponseCompression();
 
 app.MapDefaultEndpoints();
-
-// No MigrateAsync, deliberately, and not merely because production applies migrations out-of-band.
-// This host does not own RaceRoom's schema — the ingest side does (ADR 0001) — and a read API that
-// can create tables is a read API that can create the wrong ones when it starts against an empty
-// database. If the schema is not there, failing to read is the correct outcome.
 
 app.MapReadFeatures();
 app.MapRaceRoomReadFeatures();
