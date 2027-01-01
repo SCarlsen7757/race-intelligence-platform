@@ -21,7 +21,7 @@ public sealed class ViewerQueue
             SingleReader = true,
         });
 
-    /// <summary>Has one place, and a write to a full one does nothing, so waking never waits.</summary>
+    /// <summary>One slot. A write while it is full is dropped, so waking never waits.</summary>
     private readonly Channel<byte> _wake =
         Channel.CreateBounded<byte>(new BoundedChannelOptions(1)
         {
@@ -92,8 +92,7 @@ public sealed class ViewerQueue
         switch (message.Rate)
         {
             case LiveRate.Fast:
-                // AddOrUpdate would allocate a closure for every frame. A frame that is read between the two calls is counted as
-                // dropped, which is only a wrong statistic.
+                // A frame that is read between the two calls is counted as dropped, which only affects the statistic.
                 if (!_fast.TryAdd(message.DriverKey, message))
                 {
                     _fast[message.DriverKey] = message;
@@ -164,8 +163,8 @@ public sealed class ViewerQueue
     }
 
     /// <summary>
-    /// Takes the next message, and waits for one. What is replaced most often comes last, or it would keep the rest waiting. Slow
-    /// frames come after the fast ones, as a value sent once a second is still good a moment later.
+    /// Takes the next message, and waits for one. Car frames come last, or they would keep the rest waiting, and the slow ones
+    /// after the fast.
     /// </summary>
     public async ValueTask<LiveViewMessage> ReadAsync(CancellationToken cancellationToken)
     {
@@ -234,8 +233,7 @@ public sealed class ViewerQueue
     }
 
     /// <summary>
-    /// Begins after the driver that was taken last. From a fixed end, the first driver's place would be full again each time, and the
-    /// second would never be sent.
+    /// Begins at another driver each time, or one whose place keeps refilling would keep the others waiting.
     /// </summary>
     private CarFrameMessage? TakeNextFast()
     {

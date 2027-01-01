@@ -4,7 +4,8 @@ using System.Runtime.InteropServices;
 namespace RaceIntelligence.Connectors.RaceRoom.Interop;
 
 /// <summary>
-/// Refuses a shared-memory block whose layout differs from our structs. See <c>docs/raceroom.md#which-versions-are-accepted</c>.
+/// Refuses a shared-memory block that reports another layout than our structs. See
+/// <c>docs/raceroom.md#which-versions-are-accepted</c>.
 /// </summary>
 internal static class R3EVersionGate
 {

@@ -23,7 +23,7 @@ public sealed record RaceRoomConnectorOptions
 
     /// <summary>
     /// How long the session must stay the same before it starts, as the game shows the next one while it loads.
-    /// <see cref="TimeSpan.Zero"/> starts at once.
+    /// <see cref="TimeSpan.Zero"/> skips the wait.
     /// </summary>
     public TimeSpan SessionStartDebounce { get; init; } = TimeSpan.FromSeconds(1);
 
@@ -34,7 +34,8 @@ public sealed record RaceRoomConnectorOptions
     public TimeSpan DriverIdWait { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    /// How often all cars are read. <see cref="TimeSpan.Zero"/> is every time, and <see cref="Timeout.InfiniteTimeSpan"/> never.
+    /// How often the timing of all cars is sent. <see cref="TimeSpan.Zero"/> is every time, and
+    /// <see cref="Timeout.InfiniteTimeSpan"/> never.
     /// </summary>
     public TimeSpan StandingsInterval { get; init; } = TimeSpan.FromMilliseconds(100);
 

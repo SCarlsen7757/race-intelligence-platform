@@ -83,7 +83,7 @@ export class LiveConnection {
 
     this.focusedDriverKeys = next;
 
-    // The hub can't send what is dropped now again.
+    // The hub can't resend what is dropped now.
     if (this.roomIsGone) {
       return;
     }
@@ -170,7 +170,7 @@ export class LiveConnection {
     this.stopListeningForSilence();
     this.store.setConnected(false);
 
-    // Keeps the data, as the hub keeps the room for 30 seconds. The gap is drawn as a gap.
+    // Keeps the data for when the connection is back, and marks the gap.
     this.store.interruptFocus();
 
     this.scheduleReconnect();

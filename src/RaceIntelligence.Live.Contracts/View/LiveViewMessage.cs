@@ -5,7 +5,7 @@ using RaceIntelligence.Live.Contracts.Publish;
 
 namespace RaceIntelligence.Live.Contracts.View;
 
-/// <summary>Base type for every message the hub sends to a browser. Times are in milliseconds or seconds, as the name says.</summary>
+/// <summary>Base type for every message the hub sends to a browser. Durations end in Ms or Seconds.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(RoomListMessage), "roomList")]
 [JsonDerivedType(typeof(SessionStateMessage), "sessionState")]
@@ -16,11 +16,11 @@ namespace RaceIntelligence.Live.Contracts.View;
 [JsonDerivedType(typeof(LiveErrorMessage), "error")]
 public abstract record LiveViewMessage;
 
-/// <summary>Who reported a row, and so how much is known about the car.</summary>
+/// <summary>Whether the driver's own collector is sending, and so how much is known about the car.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<LiveDataTier>))]
 public enum LiveDataTier
 {
-    /// <summary>Another driver's collector: timing only.</summary>
+    /// <summary>Only other drivers' collectors: timing only.</summary>
     Observed = 0,
 
     /// <summary>The driver's own collector, which also sends telemetry.</summary>
@@ -43,8 +43,8 @@ public sealed record RoomListMessage(IReadOnlyList<LiveRoomSummary> Rooms) : Liv
 /// <param name="Publishers">The collectors feeding this room.</param>
 /// <param name="LastUpdatedAtUtc">When the hub last received anything for this room.</param>
 /// <param name="RecordingIds">
-/// The collectors' recordings of it, also of those that have left, in no particular order. Each finds the stored session, if it
-/// was stored. Empty for a replay.
+/// The ids of all recordings of it, including from collectors that have left. Each identifies the stored session, if there is
+/// one. Empty for a replay.
 /// </param>
 /// <param name="IsReplay">A stored session that is played again. Its room id is the id of the replay.</param>
 public sealed record LiveRoomSummary(
@@ -62,7 +62,7 @@ public sealed record LiveRoomSummary(
 
 /// <summary>One collector feeding a room.</summary>
 /// <param name="ClientId">Stable per installation.</param>
-/// <param name="ClientName">The name on the dashboard.</param>
+/// <param name="ClientName">Shown until <paramref name="DriverName"/> is known.</param>
 /// <param name="DriverName">The driver this client is collecting for, when known.</param>
 /// <param name="SimDriverId">That driver's id in the simulator.</param>
 /// <param name="ConnectedAtUtc">When the publishing connection was established.</param>
@@ -85,8 +85,8 @@ public sealed record SessionStateMessage(
     RaceLengthState? RaceLength = null) : LiveViewMessage;
 
 /// <summary>How long the race is. Both lengths can be there, and only <see cref="Unit"/> says which one ends it.</summary>
-/// <param name="Laps">Total laps, or null when the race is not run to a lap count.</param>
-/// <param name="DurationSeconds">Total length, or null when not run to a clock.</param>
+/// <param name="Laps">Total laps, or null when not reported.</param>
+/// <param name="DurationSeconds">Total length, or null when not reported.</param>
 /// <param name="Unit">Which of the two ends the race.</param>
 public sealed record RaceLengthState(
     int? Laps,
@@ -152,7 +152,7 @@ public enum PitWindowUnitView
 /// Seconds since the hub first saw the session, in the time of the game: it stands still while the game does, and runs fast in a
 /// fast replay.
 /// </param>
-/// <param name="AgeSeconds">How old the timing was when this was sent. An age, because the viewer's clock is another one.</param>
+/// <param name="AgeSeconds">The age of the timing when sent. The viewer's clock may differ.</param>
 /// <param name="Drivers">Every known car, sorted by position.</param>
 /// <param name="Sectors">The sectors of the track, in order from the start line.</param>
 public sealed record TowerSnapshotMessage(
@@ -252,7 +252,7 @@ internal sealed class RawJsonConverter : JsonConverter<ReadOnlyMemory<byte>>
         writer.WriteRawValue(value.Span, skipInputValidation: true);
 }
 
-/// <summary>Every completed lap of one driver that the hub has seen. Always the whole list, for any driver.</summary>
+/// <summary>The completed laps of one driver, whether or not they run a collector. Always the whole list.</summary>
 /// <param name="RoomId">The room this belongs to.</param>
 /// <param name="DriverKey">Which driver, matching <see cref="TowerRow.DriverKey"/>.</param>
 /// <param name="Laps">In ascending order. Empty until the driver finishes one.</param>
@@ -265,7 +265,7 @@ public sealed record LapHistoryMessage(
 
 /// <summary>One completed lap.</summary>
 /// <param name="LapNumber">1-based, and contiguous within a history.</param>
-/// <param name="LapTimeMs"><see langword="null"/> when the lap was driven while no collector was watching.</param>
+/// <param name="LapTimeMs"><see langword="null"/> when unknown, such as for a lap that no collector saw.</param>
 /// <param name="SectorMs">
 /// Cumulative splits. <see langword="null"/> for a sector that wasn't reported, and empty when the whole lap wasn't.
 /// </param>
@@ -283,7 +283,7 @@ public sealed record RoomMovedMessage(string RoomId, string MovedTo) : LiveViewM
 
 /// <summary>A problem with what a viewer asked for.</summary>
 /// <param name="Code">A short stable code, such as <c>roomClosed</c>.</param>
-/// <param name="Message">A text for people.</param>
+/// <param name="Message">For the viewer.</param>
 /// <param name="DriverKey">Whose telemetry is missing. The error is over when some of it comes.</param>
 /// <param name="RoomId">Which room is gone. The viewer may have asked for another one since.</param>
 public sealed record LiveErrorMessage(string Code, string Message, string? DriverKey = null, string? RoomId = null)
