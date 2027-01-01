@@ -14,7 +14,7 @@ updates:
     schedule:
       interval: weekly
     # typescript-eslint can't load TypeScript 7 yet. The types are checked with 7 all the same, by typescript-compiler.
-    # See "TypeScript is held at 6" in docs/development.md, and take this away when that is over.
+    # docs/development.md says when to remove this.
     ignore:
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]

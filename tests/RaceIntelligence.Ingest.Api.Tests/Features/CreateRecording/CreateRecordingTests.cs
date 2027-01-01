@@ -152,10 +152,6 @@ public sealed class CreateRecordingTests(AspireAppFixture fixture)
     /// <summary>
     /// This database is one simulator, so one sim driver id is one driver.
     /// </summary>
-    /// <remarks>
-    /// Sim driver ids do share a numeric namespace across simulators; recognising one human across
-    /// them is the identity registry's job (ADR 0002), not this row's.
-    /// </remarks>
     [Fact]
     public async Task The_same_sim_driver_id_across_two_sessions_is_one_driver()
     {

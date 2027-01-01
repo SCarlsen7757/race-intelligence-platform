@@ -25,10 +25,7 @@ namespace RaceIntelligence.Persistence.RaceRoom.Entities;
 /// only in tests. Nothing updates or deletes a sample.
 /// </para>
 /// <para>
-/// <b>Absent is not zero.</b> A nullable column means the simulator did not report a value. RaceRoom
-/// signals that with <c>-1</c>, and the connector has already turned it into <see langword="null"/>
-/// before a sample reaches this type (ADR 0002 section 3) — there is no sentinel left in the
-/// database, which is what makes <c>AVG(tyre_grip_fl)</c> a question you can ask.
+/// <see langword="null"/> means that RaceRoom did not report a value.
 /// </para>
 /// </remarks>
 [GeneratedFromChannels(

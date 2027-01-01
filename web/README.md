@@ -1,162 +1,113 @@
-# Race Intelligence web
+# Web
 
-The frontends, as npm workspaces with one lockfile: `packages/shared` for what every game's dashboard
-has in common, and in `apps/` one app per game, the admin portal and the landing page. RaceRoom is the only game so far.
+The dashboard, the admin portal and the landing page, as npm workspaces with one lockfile. To run them, see
+[Development](../docs/development.md#only-the-dashboard-against-a-server).
 
-# The dashboard
+| Folder            | Holds                                                                            |
+| ----------------- | -------------------------------------------------------------------------------- |
+| `packages/shared` | Code shared by all dashboards. Never imports an app                              |
+| `apps/raceroom`   | RaceRoom's dashboard, a [TanStack Start](https://tanstack.com/start) app on Node |
+| `apps/admin`      | The admin portal, which the identity service serves                              |
+| `apps/home`       | The landing page, which the gateway serves                                       |
 
-The race engineer's view: the session list, the **Race** screen for a live session or a replay,
-**Compare** for stored laps, and a guide. How the screens look and why is in
-[docs/design.md](../docs/design.md), and how pages are built in [docs/frontend.md](../docs/frontend.md).
-
-A [TanStack Start](https://tanstack.com/start) app on Node.
-
-```powershell
-npm install          # in web/
-cd apps/raceroom
-npm run dev          # http://localhost:3000/raceroom/
-```
-
-All commands, and in which folder they work, are in
-[docs/development.md](../docs/development.md#working-on-it).
-
-Use `npm run typecheck` or `npm run build` to run TypeScript 7. Both use the `typescript-compiler`
-alias explicitly because both installed versions provide a `tsc` binary. The `typescript` package
-stays on version 6 for type-aware linting until `typescript-eslint` supports version 7. At that
-point, upgrade `typescript`, remove the alias and switch every typecheck script, of the workspaces and of the root, to `tsc --noEmit`.
-
-## Its place on the server
-
-A dashboard is always below the key of its game, `/raceroom/`, and the admin portal is below `/admin/`, so that they can
-share one address. They are set in `apps/raceroom/base.ts`, and in `apps/admin/vite.config.ts` and the identity
-service's `Portal.cs`. The router and the files follow it by themselves. An address
-that goes round the router, such as one for `fetch` or a new tab, is made with `here` in
-`packages/shared/src/config/here.ts`.
-
-It knows no address of its own. The page asks the one it came from for everything: `/live/` is the hub, and `api/` below
-the dashboard is the read API of its game. On a server the gateway passes those on, and under `npm run dev` Vite does, to
-`HUB_URL` and `READ_URL`. Their defaults are the `http` launch profiles.
-
-## Layout
+## Where things are
 
 ```
 packages/shared/src/
-  live/        socket, session store and messages
-  race/        the Race screen: gaps, stop loss, the place after a stop, the Circle of Doom
-  layout/      tabs and panes: arranging charts, and keeping it in the browser
-  compare/     two laps against each other
-  stored/      a stored session: its tabs, and the race and pace of every car
-  lap/         what a lap is made of, and where the time went
+  live/        the connection to the hub, and the store of the session
+  race/        the Race screen: timing, gaps, pit stops, the Circle of Doom
+  layout/      tabs and panes
+  compare/     two laps on top of each other
+  stored/      a stored session: race, pace and car
+  lap/         what a lap is made of
   sessions/    the list of live and stored sessions
-  history/     reading stored sessions
+  history/     the read API
   replay/      starting and controlling a replay
-  guide/       what every chart and word on the screens means
-  sim/         SimBase and SimDefinition, what an app tells the shared code about its game
+  guide/       the pages of the guide
+  sim/         SimBase and SimDefinition: what an app says about its game
+  ui/          tokens, base styles and small components
 apps/raceroom/app/
-  routes/      the URL surface below /raceroom: /, /rooms/$roomId (Race), /sessions/$sessionId (stored) and /guide/$page
-  sim.ts       RaceRoom's SimDefinition, and simBase.ts what the list of sessions needs of it
-  race/ car/   its own charts for a live session
-  laps/        the laps it records and reads, and their channels
+  routes/      the pages
+  sim.ts       RaceRoom's SimDefinition
+  race/ car/   its own charts
+  laps/        its laps, channels and sets of traces
   telemetry/   its store, its messages and the generated channel types
-apps/admin/    the admin portal, which the identity service serves
-apps/home/     the landing page with the simulators, which the gateway serves
 ```
 
-**`packages/shared` holds only what shared code itself reads**, and never names a game. ESLint refuses
-an import from it into an app. An app's store extends `LiveStore` and reads the car frames there.
+## Addresses
 
-## The Race screen
+Each dashboard uses its game's path, e.g. `/raceroom/`. The portal uses `/admin/`. Both send requests to the address
+they were loaded from. The gateway forwards them on a server, and Vite in development:
 
-Everything on it comes from the timing, which covers every car in the session, except for the lap in
-progress, the fuel and the tyres. Those need the driver to run a collector, and are left out for a
-driver who does not.
+| Page      | Path                                           | In development |
+| --------- | ---------------------------------------------- | -------------- |
+| Dashboard | `/live/`, the hub                              | `HUB_URL`      |
+| Dashboard | `/raceroom/api/`, the read API                 | `READ_URL`     |
+| Portal    | `/admin/api` and `/sims`, the identity service | `IDENTITY_URL` |
 
-- `RaceTracker` turns ten timing updates a second into where every car is, by time and not by metres.
-- `rejoin` works out the place after a stop, from the time that `stopLoss` has measured or that the
-  engineer has typed. Without either there is no answer.
-- RaceRoom's app records whole laps in `laps/LapRecorder.ts`, and `race/raceScreen.tsx` adds what only
-  RaceRoom reports.
+Use `here` from `packages/shared/src/config/here.ts` for URLs below the app's own path that bypass the router, such as
+those for `fetch`. The hub is not below it.
 
-## Charts, tabs and panes
+## Charts
 
-A live session is a row of tabs, and a tab is a screen split into panes with a chart in each. The
-address names the session and the tab, and the chosen driver belongs to the session, so every chart is
-about the same one.
+Every chart is an entry in a list:
 
-A stored session has tabs of its own. Laps, Corners, Histograms and Scatter are `fixed`: they can be moved in
-the row and nothing else. The others can be changed as on the live screens. Their charts are in
-`stored/charts.tsx` and in what the app gives as `SimDefinition.stored`, RaceRoom's in `car/storedCharts.tsx`,
-and a tab can have some of both. So the car is loaded when a chart of it is in the tab, whichever tab that is. The
-timing is always loaded, because it also says who can be chosen. A chart whose data is not there says why in its
-pane. When a whole tab cannot be shown for one reason, it is said once, but not in Edit.
+|                | Live                                       | Stored                 |
+| -------------- | ------------------------------------------ | ---------------------- |
+| For every game | `race/charts.tsx`                          | `stored/charts.tsx`    |
+| RaceRoom's own | `race/raceScreen.tsx` and `car/charts.tsx` | `car/storedCharts.tsx` |
 
-The read service sends the whole session in about 2,000 steps, and `StoredCar`
-feeds them to the same `CarHistory` as on the live screens, so stops are found in one way only. The live
-and the stored charts read the car from `CarView`. In a stored session the lines have all of the session,
-and the numbers are from the end of the chosen lap.
+Each entry specifies a name, subject, minimum size, reasons for missing data and guide text. Add an entry to make the
+chart available under Edit and in the guide. Never change chart ids. Saved layouts depend on them.
 
-On Laps, two laps are compared under a set of traces. They are loaded with a few channels, for the values and the
-losses. A set names the channels of its own, and those are only loaded for the two laps on screen. RaceRoom's sets
-are in `laps/traceSets.ts`.
+A chart's guide page is `live-<id>` or `stored-<id>`. A chart that is one row or number of another names that one's page
+in `guide`.
 
-The list beside them needs no more of the other laps than when the car was where. So `compare/LapLoader.ts` first loads
-the two laps, then only the channels in `SimLaps.timing` of all the others, and then the rest of their channels, for when
-one is chosen. A lap of which only the timing is there is a `LapTiming`. It becomes a `LapTrace` when everything is,
-also of the laps beside it, because its values at the line can be from those.
+Histograms and Scatter have lists of their own, `sim.laps.distributions` and `sim.laps.relations`. They, Laps and
+Corners are fixed tabs, which can only be moved.
 
-The track map beside them is `SimLaps.map`. The read service says which lap to draw the circuit from, also
-one from another session on the same layout, and that lap is read like any other. RaceRoom's positions are
-in `laps/circuitMap.ts`. What is pointed at is in a `Cursor`, so that moving it only draws the cursor again.
+Choose by update frequency:
 
-Corners uses the same laps, which are loaded once for both tabs. It times every lap from one place in
-`SimLaps.corners` to the next, in `compare/cornerTimes.ts`. Only the lap that the corners are those of has to be there
-with its values, and the timing of the others.
+| The data                       | Draw with                                      |
+| ------------------------------ | ---------------------------------------------- |
+| Changes every frame            | `useMovingCanvas`, from an animation loop      |
+| Changes once a second or a lap | React, `TrendCanvas` for lines, or `useCanvas` |
 
-Histograms counts the same traces: how much of the time each value came, on two laps or one part of them.
-Its charts are `SimLaps.distributions`, and `compare/SampledView.tsx` loads the channels of those on
-screen. It counts the samples as they were recorded, because the evenly spaced places of the other tabs
-would take the peaks off.
+## Live data
 
-Scatter draws one value against another from the same samples. Its charts are `SimLaps.relations`. The dots
-are only of the lap, and each lap has one line, because two laps of dots cannot be told apart. Where the values are
-on several lines at once, such as one for each gear, `line` is `none`. Then only the dots of the lap are drawn.
+The Race screen uses the timing of all cars. Anything about the car itself, such as pedals, fuel, tyres and damage,
+requires the driver's collector, which sends two types of frame:
 
-Both can also be about many laps, which `over` in the address says: the stint of each lap, or all of them.
-`compare/lapRange.ts` finds the laps with the stints of `stored/raceReport.ts`, and asks for about 20,000 samples of
-them. Each lap is read by itself, because it has a beginning and an end, and `joinReadings` makes them one. Then nothing
-can be marked, because the marks are places on one lap.
+| Frame  | How often                           | Has                                                               |
+| ------ | ----------------------------------- | ----------------------------------------------------------------- |
+| `Fast` | As often as the game is read, 60 Hz | Pedals, steering, speed, gear, RPM, fuel, brake pressure, assists |
+| `Slow` | Once a second by default            | The whole sample, the temperature ranges and the clock            |
 
-`settings` in the address belongs to the charts that an app adds to a stored session. Shared code only passes it on,
-and the app reads it. RaceRoom has the fuel cost of its Stint pace chart there.
+The app and `RaceRoomLiveProjection` must agree on frame contents. `RaceRoomLiveProjectionTests` caps the fast frame
+size.
 
-What is marked in one of those charts is in the address as a chart and its values, and not as places, so
-that it can be found on any lap. `compare/moments.ts` finds it, `useMoments` loads what that takes, and
-`Marking` is the layer over a chart that it is marked with. It is not in the same context as the samples,
-so that marking counts nothing again. The choices under When are `SimLaps.conditions`.
+- `RaceTracker` works out where each car is from every timing update: by distance until it has seen a whole lap, and
+  then by time.
+- `rejoin` predicts the position after a stop using the loss measured by `stopLoss` or entered by the engineer.
 
-Export CSV on those three tabs loads the two laps again and writes the samples as they were recorded, with
-the rows or series on screen as columns, after the start of the session, the driver's name and
-their id in the simulator.
-`compare/lapsCsv.ts` makes the file.
+## Comparing laps
 
-Shared charts for a live session are in `race/charts.tsx`, and RaceRoom's own in `race/raceScreen.tsx` and
-`car/charts.tsx`. An entry has a name, a subject, the least size it can be read in, why it has nothing to
-show when it hasn't, and what the guide says about it. To add a chart, add an entry. It is then in
-the list under Edit, and has a page in the guide.
+`compare/LapLoader.ts` loads the laps, and the two that are shown first. Load only what a tab needs: Corners needs the
+timing (`LapTiming`) and Laps the traces (`LapTrace`). `useTraceSet` adds the channels of a set that isn't the standard
+one, and `useLapSamples` loads the samples for Histograms and Scatter. A lap is read with the ones next to it, for the
+values at the start and finish line.
 
-The guide has a page for each subject, at `/raceroom/guide/<id>`. `guide/pages.tsx` puts them together: a chart's page
-comes from its entry, and is `live-<chart>` or `stored-<chart>` because both kinds of session have charts with
-the same id. An entry that is one row or number of another chart names that one's page in `guide`.
+- **Laps** draws sets of traces. RaceRoom's are in `laps/traceSets.ts`.
+- **Corners** times each lap between points from `SimLaps.corners`.
+- **Histograms and Scatter** use recorded samples because resampling at equal intervals would lose peaks.
+  `compare/lapRange.ts` selects laps for a stint or the whole session.
+- **The track map** uses a lap selected by the read API, possibly from another session.
+- **Histogram and scatter selections** store values instead of track positions so they apply to any lap.
 
-An entry with `parts` lets people choose what is in it. The choice is saved on the pane, as in
-`{ "chart": "engine", "show": ["water", "turbo"] }`, and is absent for a chart as it was made. An id is
-saved in layouts, so it never changes.
+## Layouts
 
-The ready-made tabs have the same form as those an engineer makes. `TabStore` keeps the changed ones in
-`localStorage`, one key per tab, so that two windows can change different ones.
-
-A layout file is what an AI is asked to write too. `layout/layoutText.ts` makes both from the list of charts,
-and `layout/readLayout.ts` reads them:
+Built-in and custom tabs use the same format. `TabStore` keeps the changed ones in `localStorage`, one key for each tab.
+A layout file looks like this:
 
 ```json
 {
@@ -177,34 +128,4 @@ and `layout/readLayout.ts` reads them:
 }
 ```
 
-How a chart draws depends on how fast its data moves:
-
-| The data                       | How it draws                                         |
-| ------------------------------ | ---------------------------------------------------- |
-| changes with every frame       | `useMovingCanvas`, from an animation loop            |
-| changes once a second or a lap | plain React, `TrendCanvas` for lines, or `useCanvas` |
-
-## The rates
-
-**The focus stream never goes through React state.** The socket writes into the store's plain
-fields, and charts read them from `requestAnimationFrame` loops. A `setState` per focus frame would mean a render cycle sixty times a second, which drops frames on a
-laptop well before it does on a desktop.
-
-`telemetry/store.test.ts` pins that rule directly, and it is the one to keep passing.
-
-A followed car sends one `carFrame` message at two rates. The hub passes its `payload` on without
-reading it, so what is inside is an agreement between the RaceRoom collector
-(`RaceRoomLiveProjection`) and this app:
-
-| Rate   | How often           | Carries                                                                                          |
-| ------ | ------------------- | ------------------------------------------------------------------------------------------------ |
-| `Fast` | collector poll rate | pedals, steering, speed, gear, RPM, fuel, brake pressure, assists                                |
-| `Slow` | ~1 Hz               | the whole sample (tyres, damage, brakes, engine, flags, DRS and so on) and the operating windows |
-
-Brake pressure is on the fast frame because a braking event lasts about a second, and at 1 Hz that is one or two samples of the thing being asked about.
-
-`RaceRoomLiveProjectionTests` limits the fast frame's size, because a field added there is multiplied
-by sixty and again by the audience.
-
-A value the simulator did not report is left out of the payload. The connector has already turned
-RaceRoom's `-1` into that, so there is no sentinel left to mistake for a reading.
+`layout/layoutText.ts` describes the format to an AI. `layout/readLayout.ts` parses the reply.

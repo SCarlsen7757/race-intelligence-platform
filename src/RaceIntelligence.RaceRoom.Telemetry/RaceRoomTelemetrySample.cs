@@ -12,9 +12,7 @@ namespace RaceIntelligence.RaceRoom.Telemetry;
 /// </para>
 /// <para>
 /// <b>Absent is not zero.</b> A nullable channel means the simulator did not report a value, and
-/// that stays distinct from a real zero at every layer. RaceRoom signals it with <c>-1</c>, and the
-/// connector is the only place that translation happens (ADR 0002 section 3) — by the time a sample
-/// is one of these, every sentinel is already a <see langword="null"/>. Two channels break the rule
+/// that stays distinct from a real zero at every layer. Two channels break the rule
 /// deliberately and say so where they are set: <see cref="DrsActivationsLeft"/>, where
 /// <c>int.MaxValue</c> means endless rather than unavailable, and <see cref="Gear"/>, where
 /// <c>-1</c> is reverse and only <c>-2</c> means unavailable.

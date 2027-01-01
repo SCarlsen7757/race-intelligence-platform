@@ -19,7 +19,7 @@ extractors, which know nothing about this join, and so drops the links every tim
 Re-running is safe: existing links are replaced rather than duplicated.
 
 Every database gets this treatment, not just the telemetry store: see STORES. The identity registry
-has a schema dump of its own because it has a database of its own (ADR 0002), and its tables land
+has a schema dump of its own because it has a database of its own, and its tables land
 under their own node prefix.
 
 Exits non-zero if a configuration names a table that is absent from the graph, which means that
@@ -46,7 +46,7 @@ class Store:
 
     There is more than one because storage is not one database. The telemetry store is the
     simulator's, and the identity registry deliberately has its own so that it outlives any one of
-    them (ADR 0002). They are extracted from separate schema dumps and their tables therefore land
+    them. They are extracted from separate schema dumps and their tables therefore land
     under separate node prefixes, so the join has to know which dump a configuration belongs to
     rather than assuming there is only one.
     """

@@ -40,8 +40,7 @@ internal sealed class SimulatedIngestPlugin : ITelemetryPlugin
 }
 
 /// <summary>
-/// Asks before anything is sent, because a server from before simulated sessions were refused would
-/// just store them, and nothing there is ever deleted.
+/// Asks before anything is sent, because nothing that is stored is ever deleted.
 /// </summary>
 internal sealed class PermissionToStore(HttpClient client)
 {

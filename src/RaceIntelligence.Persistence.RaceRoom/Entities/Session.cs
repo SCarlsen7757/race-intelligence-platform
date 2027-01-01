@@ -5,7 +5,7 @@ namespace RaceIntelligence.Persistence.RaceRoom.Entities;
 /// <summary>
 /// One session on a game server, whoever recorded it: everything that is the same for all who drove in it.
 /// </summary>
-/// <remarks>What one driver's collector adds to it is a <see cref="Recording"/>. See ADR 0005.</remarks>
+/// <remarks>What one driver's collector adds to it is a <see cref="Recording"/>. See <c>docs/data-model.md</c>.</remarks>
 public sealed class Session
 {
     /// <summary>Primary key. The id of its first recording, which is the one with the lowest.</summary>

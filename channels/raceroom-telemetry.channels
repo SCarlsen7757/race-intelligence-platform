@@ -19,12 +19,10 @@
 # API's ?channels= allowlist offers as a coarse selector, and what a chart asks for.
 #
 # Order is the contract. Position in this file decides the MessagePack key, the column order in the
-# table, and the COPY write order — all three derived, none hand-numbered. Reordering is free while
-# the project is pre-v1 (see CLAUDE.md); renumbering by hand is what this replaces.
+# table, and the COPY write order — all three derived, none hand-numbered. Reordering is free
+# before v1.0.0.
 #
-# Sentinels are not expressed here. -1 becomes NULL in the connector, which is the only place that
-# knows what RaceRoom means by a negative (ADR 0002 section 3), and a handful of channels break that
-# rule for reasons only a human can state — see R3ETelemetryMapper.
+# Special values are not declared here. R3ETelemetryMapper turns them into NULL, for each channel.
 
 group key
 one    recordingId                     recording_id                      Guid            uuid

@@ -12,8 +12,7 @@ namespace RaceIntelligence.Read.Api.Shared;
 /// <param name="LayoutId">The simulator's own id of the layout. Sessions with the same one can be compared.</param>
 /// <param name="LayoutLengthMeters">The layout's length when it was driven, if the simulator reported one.</param>
 /// <param name="SessionType">
-/// The <b>simulator's own raw code, untranslated</b>. Normalising it belongs to the sim-aware translator (ADR 0002)
-/// and not to a read endpoint.
+/// The simulator's own code, untranslated.
 /// </param>
 /// <param name="Recordings">In the order they began. A driver who came back has more than one.</param>
 public sealed record SessionResponse(

@@ -12,7 +12,7 @@ internal static class DtoFactory
     /// </summary>
     /// <remarks>
     /// The game key has to be the real one: the ingest API checks it against the simulator it is
-    /// configured for and refuses anything else (ADR 0001). Uniqueness therefore comes from the
+    /// configured for and refuses anything else. Uniqueness therefore comes from the
     /// connector version, which is part of what keys a version row.
     /// </remarks>
     public static GameVersionDto UniqueGameVersion(string? connectorVersion = null)

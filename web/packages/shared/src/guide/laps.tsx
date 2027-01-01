@@ -160,7 +160,7 @@ export function lapPages({
             },
             {
               name: 'Not recorded',
-              about: 'Neither lap has it. Sessions from an older collector have fewer channels.',
+              about: 'Neither lap has it.',
             },
           ],
         },

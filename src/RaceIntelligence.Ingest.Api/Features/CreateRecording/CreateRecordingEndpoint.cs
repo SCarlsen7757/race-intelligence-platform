@@ -30,10 +30,8 @@ internal static class CreateRecordingEndpoint
             return ProblemResults.SchemaVersionUnsupported(request.SchemaVersion);
         }
 
-        // This database holds one simulator's telemetry and nothing else (ADR 0001), so a post from
-        // another one is not a row to store — it is a misconfigured collector, and the only useful
-        // thing to do with it is say so. Accepting it would put two simulators' cars and drivers in
-        // a schema whose unique keys do not scope by game, which silently merges them.
+        // The unique keys of this database don't include the game, so a recording from another one would be
+        // mixed up with the cars and drivers here.
         var expectedGameKey = options.Value.GameKey;
         var gameVersion = request.GameVersion;
 

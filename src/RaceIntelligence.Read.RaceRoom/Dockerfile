@@ -5,9 +5,7 @@
 # Build from the REPOSITORY ROOT, not from this directory:
 #   docker build -f src/RaceIntelligence.Read.RaceRoom/Dockerfile .
 #
-# One target, unlike the ingest Dockerfile's two. There is no migration bundle here because this
-# service does not own RaceRoom's schema and must not create it — the ingest side owns the
-# migrations (ADR 0001), and compose sequences this service after that bundle has run.
+# The migrations are in the ingest Dockerfile.
 
 # global.json pins the SDK to 11.0.100 with rollForward: latestFeature, so this must be a .NET 11 SDK.
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build

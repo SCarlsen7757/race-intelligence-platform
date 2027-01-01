@@ -4,10 +4,6 @@ namespace RaceIntelligence.Persistence.RaceRoom.Entities;
 /// <remarks>
 /// Known by the simulator's own id, because a name can change and two people can have the same one. A computer driver is
 /// one too, with an id that the connector makes, so every car in a session has a driver.
-/// <para>
-/// Each simulator has a database of its own, so the same person in another one is another row there. Who they are
-/// across simulators is said by a person, in the identity registry (ADR 0002).
-/// </para>
 /// </remarks>
 public sealed class Driver
 {
