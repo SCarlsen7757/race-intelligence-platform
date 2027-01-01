@@ -32,26 +32,13 @@ jobs:
       - name: Restore
         run: dotnet restore RaceIntelligence.slnx
 
-      # Each schema dump is generated from its migrations and committed, so the schema is
-      # reviewable as a schema and so the knowledge graph can read it without a database. Nothing
-      # else fails when one goes stale — the tests build their database from the migrations, not
-      # from these files — so a forgotten regeneration would otherwise sit unnoticed until someone
-      # trusted the file.
-      #
-      # There is more than one, and there will be one more per simulator: storage is one database
-      # per simulator (ADR 0001) and the identity registry has its own besides (ADR 0002). The list
-      # below is the same list `tools/update-graph.py` keeps in `STORES`; the two have to stay in
-      # step, and a new simulator adds a line to each.
-      #
-      # Regenerating and diffing is the whole check. `dotnet ef migrations script` is deterministic
-      # (verified: identical bytes across runs), and .gitattributes normalizes to LF, so the CRLF
-      # this writes on a Windows developer's machine does not register as a difference.
+      # The same stores as in tools/update-graph.py. Nothing else fails when a dump is out of date.
       - name: Verify the schema dumps match their migrations
         run: |
           dotnet tool restore
           stores=(
-            "src/RaceIntelligence.Persistence.RaceRoom:RaceRoomDbContext:docs/raceroom-schema.sql"
-            "src/RaceIntelligence.Identity:IdentityDbContext:docs/identity-schema.sql"
+            "src/RaceIntelligence.Persistence.RaceRoom:RaceRoomDbContext:src/RaceIntelligence.Persistence.RaceRoom/schema.sql"
+            "src/RaceIntelligence.Identity:IdentityDbContext:src/RaceIntelligence.Identity/schema.sql"
           )
           for store in "${stores[@]}"; do
             IFS=: read -r project context dump <<< "$store"

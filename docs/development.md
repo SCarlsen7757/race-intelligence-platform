@@ -682,16 +682,16 @@ dotnet tool restore
 dotnet ef migrations add InitialCreate --project src/RaceIntelligence.Persistence.RaceRoom
 ```
 
-Put the SQL back at the end of `Up`, and then write the tables to `docs`:
+Put the SQL back at the end of `Up`, and then write the tables to `schema.sql`:
 
 ```powershell
-dotnet ef migrations script --project src/RaceIntelligence.Persistence.RaceRoom --output docs/raceroom-schema.sql
+dotnet ef migrations script --project src/RaceIntelligence.Persistence.RaceRoom --output src/RaceIntelligence.Persistence.RaceRoom/schema.sql
 ```
 
 A design-time factory (`RaceRoomDbContextFactory`) exists so this works without starting the
 API.
 
-The last command matters. `docs/raceroom-schema.sql` is a generated DDL dump of the migrations, committed
+The last command matters. `src/RaceIntelligence.Persistence.RaceRoom/schema.sql` is a generated DDL dump of the migrations, committed
 so the schema is reviewable as a schema rather than inferred from entity classes and fluent
 configuration spread across a dozen files — a migration shows up in review as the table it actually
 creates. It is also what puts the tables and their foreign keys into the knowledge graph, which is

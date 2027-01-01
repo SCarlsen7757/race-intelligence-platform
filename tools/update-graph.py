@@ -55,8 +55,8 @@ class Store:
         self.project = project
         self.config_dir = REPO / "src" / project / "Configurations"
         self.schema = schema
-        # graphify names a SQL node after the file that declared it, so `docs/schema.sql` gives
-        # `docs_schema_<table>` and `docs/identity-schema.sql` gives `docs_identity_schema_<table>`.
+        # graphify names a SQL node after the path of its file: `src/Some.Project/schema.sql` gives
+        # `src_some_project_schema_<table>`.
         self.table_prefix = re.sub(r"[^a-z0-9]+", "_", schema.lower().removesuffix(".sql"))
         self.namespace = f"{project.lower().replace('.', '_')}_configurations"
 
@@ -81,8 +81,8 @@ class Store:
 
 
 STORES = [
-    Store("RaceIntelligence.Persistence.RaceRoom", "docs/raceroom-schema.sql"),
-    Store("RaceIntelligence.Identity", "docs/identity-schema.sql"),
+    Store("RaceIntelligence.Persistence.RaceRoom", "src/RaceIntelligence.Persistence.RaceRoom/schema.sql"),
+    Store("RaceIntelligence.Identity", "src/RaceIntelligence.Identity/schema.sql"),
 ]
 
 # `builder.ToTable("sessions");` -- the only form used in this repo. A schema-qualified or

@@ -9,7 +9,6 @@ internal static class ListSessionsEndpoint
         group.MapGet("/", ListSessionsAsync);
 
     /// <summary>Default page size when the caller does not ask for one.</summary>
-    /// <remarks>The 25 that <c>docs/queries/session-overview.sql</c> settled on, which is about a screen.</remarks>
     private const int DefaultLimit = 25;
 
     /// <summary>Largest page this endpoint will serve.</summary>
