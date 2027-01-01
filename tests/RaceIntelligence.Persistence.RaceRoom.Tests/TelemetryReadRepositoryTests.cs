@@ -33,6 +33,25 @@ public sealed class TelemetryReadRepositoryTests(PostgresFixture fixture)
         laps[1].Channels["camberFl"].ShouldBe([2f, null, 4f]);
     }
 
+    /// <summary>A page asks for some channels of a lap first and for the others later, and puts them together.</summary>
+    [Fact]
+    public async Task Samples_with_one_number_are_in_the_order_of_their_time_whatever_is_read()
+    {
+        await using var db = fixture.CreateContext();
+        var id = await SampleFactory.CreateRecordingAsync(db);
+        // Each number twice, and the last is stored first.
+        await new NpgsqlTelemetryWriter(fixture.DataSource).WriteAsync(id, [.. SampleFactory.TelemetryBatch(id, 60)
+            .Select((reading, i) => reading with { Sample = reading.Sample with { SequenceNumber = i / 2, CamberFl = i, CamberFr = i } })
+            .Reverse()]);
+
+        var first = (await ReadAsync(db, id, [1], ["camberFl"])).ShouldBeOfType<LapsRead>().Laps.ShouldHaveSingleItem();
+        var later = (await ReadAsync(db, id, [1], ["camberFr", "speed"])).ShouldBeOfType<LapsRead>().Laps.ShouldHaveSingleItem();
+
+        object?[] inOrder = [.. Enumerable.Range(0, 60).Select(i => (object?)(float)i)];
+        first.Channels["camberFl"].ShouldBe(inOrder);
+        later.Channels["camberFr"].ShouldBe(inOrder);
+    }
+
     [Fact]
     public async Task Missing_and_oversized_laps_are_reported_instead_of_read()
     {

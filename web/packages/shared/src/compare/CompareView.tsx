@@ -282,7 +282,7 @@ export function CompareView({ data, compared, search, onSearch }: CompareViewPro
           reference={isOther ? null : (reference?.number ?? null)}
           referenceName={referenceName}
           referenceTrace={referenceTrace}
-          loaded={own.traces}
+          loaded={own.timings}
           refused={own.refused}
           onSelect={selectLap}
         />

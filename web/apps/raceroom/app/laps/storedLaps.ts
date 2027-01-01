@@ -15,9 +15,14 @@ import { traceSets } from './traceSets';
 
 type ChannelName = keyof RaceRoomSample;
 
-const CHANNELS = [
+/** When the car was where. */
+const TIMING = [
   'simulationTime',
   'trackPositionFraction',
+] as const satisfies readonly ChannelName[];
+
+const CHANNELS = [
+  ...TIMING,
   'sector',
   'speed',
   'brake',
@@ -257,7 +262,7 @@ const READER: TraceReader = {
 
 /** One of the rows, without the channels of the others. */
 const readerOfRow = (row: string): TraceReader => ({
-  channels: ['simulationTime', 'trackPositionFraction', row === 'engineSpeed' ? 'engineRpm' : row],
+  channels: [...TIMING, row === 'engineSpeed' ? 'engineRpm' : row],
   read: READER.read,
 });
 
@@ -266,6 +271,7 @@ const TRACES = traceSets(ROWS);
 /** RaceRoom's channels, as the Compare screen uses them. */
 export const STORED_LAPS: SimLaps = {
   ...READER,
+  timing: TIMING,
 
   rows: ROWS,
   ...TRACES,

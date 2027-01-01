@@ -1,6 +1,6 @@
 import { elapsedAt, lapCurve, placesOn, readPlaces, type LapCurve } from '../lap/lapCurve';
 import type { StoredLapSamples } from '../history/contracts';
-import type { LapColumns, LapTrace, TraceReader } from './simLaps';
+import type { LapColumns, LapReading, LapTiming, LapTrace, TraceReader } from './simLaps';
 import type { Track } from './track';
 
 /** Enough of the laps before and after to see the car cross the line. */
@@ -39,6 +39,56 @@ function reachesLine(
   return left * (elapsed[to]! - elapsed[from]!) <= maxGapSeconds * share;
 }
 
+/** Reads these channels of a lap, and of what is there of those beside it. The curve is null without positions. */
+function readLap(
+  sim: TraceReader,
+  channels: readonly string[],
+  parts: readonly StoredLapSamples[],
+): { readonly reading: LapReading; readonly curve: LapCurve | null } {
+  const columns: LapColumns = Object.fromEntries(
+    channels.map((name) => [
+      name,
+      // Not flatMap, which is many times slower. The lap being driven is read ten times a second.
+      new Array<number | boolean | string | null>().concat(
+        ...parts.map((part) => part.channels[name] ?? new Array<null>(part.sampleCount).fill(null)),
+      ),
+    ]),
+  );
+  const reading = sim.read(
+    columns,
+    parts.reduce((sum, part) => sum + part.sampleCount, 0),
+  );
+
+  return { reading, curve: lapCurve(reading) };
+}
+
+const partsOf = (...parts: readonly (StoredLapSamples | undefined)[]) =>
+  parts.filter((part) => part !== undefined);
+
+const timingOf = (track: Track, curve: LapCurve): LapTiming => ({
+  elapsed: Float64Array.from(track.grid, (at) => elapsedAt(curve, at)),
+  started: curve.started,
+  complete: curve.duration !== null,
+});
+
+/**
+ * Times one lap with no more channels than were loaded of it and of those beside it, which can have one that it has no
+ * value of. The same as {@link lapTrace} finds with all of them.
+ */
+export function lapTiming(
+  sim: TraceReader,
+  track: Track,
+  lap: StoredLapSamples,
+  before?: StoredLapSamples,
+  after?: StoredLapSamples,
+): LapTiming | null {
+  const parts = partsOf(before, lap, after);
+  const channels = new Set(parts.flatMap((part) => Object.keys(part.channels)));
+  const { curve } = readLap(sim, [...channels], parts);
+
+  return curve && timingOf(track, curve);
+}
+
 /**
  * Reads one lap at every place of the track. Null when it has no positions to go by.
  *
@@ -53,31 +103,17 @@ export function lapTrace(
   after?: StoredLapSamples,
   untimed = false,
 ): LapTrace | null {
-  const parts = [before, lap, after].filter((part) => part !== undefined);
-  const columns: LapColumns = Object.fromEntries(
-    sim.channels.map((name) => [
-      name,
-      // Not flatMap, which is many times slower. The lap being driven is read ten times a second.
-      new Array<number | boolean | string | null>().concat(
-        ...parts.map((part) => part.channels[name] ?? new Array<null>(part.sampleCount).fill(null)),
-      ),
-    ]),
-  );
-  const reading = sim.read(
-    columns,
-    parts.reduce((sum, part) => sum + part.sampleCount, 0),
-  );
-  const curve = lapCurve(reading);
+  const { reading, curve } = readLap(sim, sim.channels, partsOf(before, lap, after));
   if (curve === null) {
     return null;
   }
 
-  const complete = curve.duration !== null;
   const first = curve.fraction[0]!;
   const end = curve.fraction.length - 1;
   const last = curve.fraction[end]!;
   const fromLine = curve.started || (untimed && reachesLine(curve, [0, 1], first));
-  const toLine = complete || (untimed && reachesLine(curve, [end - 1, end], 1 - last));
+  const toLine =
+    curve.duration !== null || (untimed && reachesLine(curve, [end - 1, end], 1 - last));
   // The nearest sample to the line is so close that it stands for the line itself.
   const places = placesOn(
     curve,
@@ -91,9 +127,7 @@ export function lapTrace(
     );
 
   return {
-    elapsed: Float64Array.from(track.grid, (at) => elapsedAt(curve, at)),
-    started: curve.started,
-    complete,
+    ...timingOf(track, curve),
     values: Object.fromEntries([...read(reading.lines, false), ...read(reading.steps, true)]),
     calculated: reading.calculated ?? [],
   };
@@ -105,7 +139,7 @@ export function lapTrace(
  * A recording can start part-way round the lap, and then nobody knows how far behind the car already
  * was. The difference then counts from the first place both laps have.
  */
-export function timeLost(lap: LapTrace, reference: LapTrace): Float64Array {
+export function timeLost(lap: LapTiming, reference: LapTiming): Float64Array {
   const lost = lap.elapsed.map((seconds, at) => seconds - reference.elapsed[at]!);
   if (lap.started && reference.started) {
     return lost;

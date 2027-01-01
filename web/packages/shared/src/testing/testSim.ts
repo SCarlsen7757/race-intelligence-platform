@@ -21,6 +21,7 @@ export function testSim(overrides: Partial<SimDefinition> = {}): SimDefinition {
     loadGuidePanel: () => Promise.resolve(GuidePanel),
     laps: {
       channels: [],
+      timing: [],
       read: () => ({ time: [], fraction: [], lines: {}, steps: {} }),
       rows: [],
       sets: [],

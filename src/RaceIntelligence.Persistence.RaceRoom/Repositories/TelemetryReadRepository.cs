@@ -122,13 +122,15 @@ public sealed class TelemetryReadRepository(RaceRoomDbContext db) : ITelemetryRe
         command.Transaction = transaction;
 
         // Column names come from the generated manifest, never from the request. Values are parameters.
+        // The order is always the same, also of samples with one number. A page puts channels together that it asked for one
+        // after the other.
         var columns = string.Concat(channels.Select(name => $", {RaceRoomChannels.ByName[name].Column}"));
         command.CommandText = $"""
             SELECT lap_number{columns}
             FROM telemetry_samples
             WHERE recording_id = @recording_id AND lap_number = ANY(@lap_numbers)
                 AND (sequence_number / @run_length + lap_number * lap_number) % @every = 0
-            ORDER BY lap_number, sequence_number
+            ORDER BY lap_number, sequence_number, timestamp
             """;
         command.Parameters.Add(Parameter(command, "recording_id", recordingId));
         command.Parameters.Add(Parameter(command, "lap_numbers", lapNumbers.ToArray()));

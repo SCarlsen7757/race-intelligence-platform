@@ -9,6 +9,7 @@ import {
   useComparedLaps,
   useOwnLaps,
   type ComparedLaps,
+  type NeededLaps,
   type OwnLaps,
 } from '../compare/useComparedLaps';
 import type { CarTiming } from '../history/contracts';
@@ -304,7 +305,13 @@ export function SessionView({ data, search, onSearch, onMoved }: SessionViewProp
       {comparing && lap === null ? (
         <p className="compare__state">{NO_TELEMETRY.reason}</p>
       ) : comparing ? (
-        <Compared key={selected} data={data} search={search} own={own} onlyCorners={sampled}>
+        <Compared
+          key={selected}
+          data={data}
+          search={search}
+          own={own}
+          needed={corners ? 'timings' : sampled ? 'corners' : 'traces'}
+        >
           {(compared) =>
             corners ? (
               <CornerView
@@ -450,16 +457,16 @@ function Compared({
   data,
   search,
   own,
-  onlyCorners,
+  needed,
   children,
 }: {
   data: StoredSessionData;
   search: CompareSearch;
   own: OwnLaps;
-  onlyCorners: boolean;
+  needed: NeededLaps;
   children: (compared: ComparedLaps) => ReactNode;
 }) {
-  return children(useComparedLaps(data, own, search, onlyCorners));
+  return children(useComparedLaps(data, own, search, needed));
 }
 
 /** What the charts share, whoever is chosen. */

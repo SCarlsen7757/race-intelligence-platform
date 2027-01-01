@@ -2,11 +2,11 @@ import { isShortcut } from '../ui/buttons';
 import { TryAgain } from '../ui/TryAgain';
 import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { formatLapTime, formatSigned } from '../format/format';
-import { useSim } from '../sim/sim';
 import { writePart, type CompareChange } from './comparison';
 import { cornerTimes, type CornerRow, type CornerTimes } from './cornerTimes';
 import { formatPlace, type Track } from './track';
 import type { ComparedLaps } from './useComparedLaps';
+import { cornerLap, useSettledCorners } from './useSettledCorners';
 
 /** What is lost in one corner to be shown as strongly as it can be. */
 const FULL_COLOUR_SECONDS = 0.3;
@@ -16,21 +16,26 @@ const rowName = ({ corner }: CornerRow): string =>
 
 /** Every lap in every corner, against the best that was driven there. */
 export function CornerView({
-  compared: { track, entries, own },
+  compared,
   onOpen,
 }: {
   compared: ComparedLaps;
   /** Shows a lap at one corner, against the one that was best there. */
   onOpen: (change: CompareChange) => void;
 }) {
-  const sim = useSim();
+  const { track, entries, own } = compared;
+  const { timings, refused } = own;
+  const corners = useSettledCorners(compared);
+  const isNoneValid = cornerLap(compared) === null;
   // The best is not known before every lap is there, and numbers that change cannot be read.
-  const settled = entries.every(
-    ({ number, recorded }) => !recorded || own.traces.has(number) || own.refused.has(number),
-  );
+  const settled =
+    corners !== null &&
+    entries.every(
+      ({ number, recorded }) => !recorded || timings.has(number) || refused.has(number),
+    );
   const times = useMemo(
-    () => (settled ? cornerTimes(sim.laps, track, entries, own.traces) : null),
-    [settled, sim, track, entries, own.traces],
+    () => (settled && !isNoneValid ? cornerTimes(corners, track, entries, timings) : null),
+    [settled, isNoneValid, corners, track, entries, timings],
   );
 
   if (times !== null) {

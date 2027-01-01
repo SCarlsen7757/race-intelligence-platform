@@ -10,7 +10,7 @@ import {
 } from './comparison';
 import { cornerCandidates } from './cornerTimes';
 import { loaderOf, type LapSource } from './DriverLoader';
-import type { StoredSessionData } from './storedSession';
+import { goesOn, type StoredSessionData } from './storedSession';
 import { createTrack, type Track } from './track';
 import { useLoader } from './useLapTraces';
 import { useReferenceSession } from './useOtherSessions';
@@ -34,20 +34,31 @@ export function useOwnLaps(data: StoredSessionData): OwnLaps {
 
   return useMemo(() => {
     const track = createTrack(data.session.layoutLengthMeters);
-    return { track, loader: loaderOf(data, sim.laps, track, 'every') };
+    return { track, loader: loaderOf(data, sim.laps, track, 'timed') };
   }, [data, sim]);
 }
 
 /**
- * The laps of a driver and the two of them that the address is about, with their traces. With
- * `onlyCorners` just the lap that the corners are those of is loaded.
+ * What a tab needs besides the lap that the corners are those of: the traces of the two laps that the address is
+ * about and the timing of the others, only the timing, or nothing.
  */
+export type NeededLaps = 'traces' | 'timings' | 'corners';
+
+/**
+ * Whether to load the traces of the two laps before the rest. While a recording goes on all of every lap is loaded, and
+ * they have to be the first of them, or the last lap could be read before it has grown.
+ */
+const isFirst = ({ parts }: StoredSessionData, needed: NeededLaps): boolean =>
+  needed === 'traces' || goesOn(parts);
+
+/** The laps of a driver and the two of them that the address is about, as far as they are needed. */
 export function useComparedLaps(
-  { session, driver, laps, sampledLapNumbers, recordingOf }: StoredSessionData,
+  data: StoredSessionData,
   { track, loader }: OwnLaps,
   search: CompareSearch,
-  onlyCorners: boolean,
+  needed: NeededLaps,
 ) {
+  const { session, driver, laps, sampledLapNumbers, recordingOf } = data;
   const sim = useSim();
   const entries = useMemo(() => lapEntries(laps, sampledLapNumbers), [laps, sampledLapNumbers]);
   const lap = lapWithNumber(entries, search.lap) ?? defaultLap(entries);
@@ -66,16 +77,21 @@ export function useComparedLaps(
       : defaultReference(entries, lap);
 
   const candidates = useMemo(() => cornerCandidates(entries), [entries]);
+  const isOwnFirst = isFirst(data, needed);
   const own = useLoader(loader, {
-    lap: lap?.number,
-    reference: isOther ? undefined : reference?.number,
-    firstOf: onlyCorners ? candidates : undefined,
+    lap: isOwnFirst ? lap?.number : undefined,
+    reference: isOther || !isOwnFirst ? undefined : reference?.number,
+    firstOf: candidates,
+    others: needed === 'corners' ? undefined : sim.laps.timing,
   });
   const otherLoader = useMemo(
-    () => other && loaderOf(other.data, sim.laps, track, 'wanted'),
+    () => other && loaderOf(other.data, sim.laps, track, 'timed'),
     [other, sim, track],
   );
-  const others = useLoader(otherLoader, { lap: onlyCorners ? undefined : reference?.number });
+  const others = useLoader(otherLoader, {
+    lap:
+      other && needed !== 'corners' && isFirst(other.data, needed) ? reference?.number : undefined,
+  });
 
   return {
     track,
