@@ -39,7 +39,7 @@ Collectors number cars independently. `recording_entries` maps each number to a 
 
 ## Laps and pit visits
 
-`laps` has one row for each lap of **every** car.
+`laps` has one row for each recorded lap of **every** car. Laps from before the first recording are missing.
 
 - **Sector times are cumulative**, so the last one is the lap time.
 - **The driver's own collector takes precedence** for lap time and validity. For other cars, the earliest recording

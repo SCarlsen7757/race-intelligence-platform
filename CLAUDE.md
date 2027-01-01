@@ -59,5 +59,5 @@ Nothing has been released. Every process is built from the same commit. This rul
 - `graphify section "<heading>"` reads one section of the docs.
 - Read `graphify-out/GRAPH_REPORT.md` only for broad reviews or if those commands fall short.
 - After changing code, run `python tools/update-graph.py` instead of `graphify update`. The script also links entities
-  to tables and fails on stale `schema.sql` files.
+  to tables and fails if a table is missing from its `schema.sql`.
 - Add each new simulator's database to `STORES` in that script and to the list in `.github/workflows/ci.yml`.

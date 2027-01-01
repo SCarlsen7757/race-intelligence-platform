@@ -34,7 +34,7 @@ only when something changes and stops on restart.
 - the game reports fresh data, as its last values may persist after it exits,
 - and the player's id is known. The log flags a prolonged wait.
 
-Laps from before that are not recorded.
+The player's laps from before that are not recorded.
 
 ### A session ends when
 

@@ -14,7 +14,7 @@ Races are live only. `--ingest` also saves them, and needs `Collector__Ingest__B
 | Setting | Default | |
 |---|---|---|
 | `--minutes` | 15 | Race length. In a weekend, practice and qualifying each take half as long |
-| `--speed` | 1 | 4 quadruples speed with the same sample count |
+| `--speed` | 1 | 4 quadruples speed with the same sample count. `Endless` needs 1 |
 | `--seed` | random | Reuse the printed seed to repeat the race |
 | `--scenario` | `Random` | `Demo` repeats a fixed race that tests every screen feature |
 | `--cars` | `Hypercar=8,DPi=6,GTR3=7,DTM24=3,DTM25=3,DTM26=3` | Cars per class. 1 to 60 in total |

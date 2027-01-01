@@ -77,8 +77,8 @@ JSON with a `type`. The fields are in
 | `focusDriver`, `unfocusDriver` | `driverKey` | Starts or stops the telemetry of a driver who runs a collector |
 | `subscribeLapHistory`, `unsubscribeLapHistory` | `driverKey` | Starts or stops any driver's laps |
 
-You can follow any number of drivers. The hub sends the available data at once. It forgets subscriptions on disconnect,
-so resend the commands when you reconnect.
+You can follow any number of drivers. The hub sends the available data at once. `watchRoom` clears all other
+subscriptions, so send them again after it, also after a reconnect or `roomMoved`.
 
 ### Messages
 
