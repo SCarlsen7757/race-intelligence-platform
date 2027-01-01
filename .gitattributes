@@ -24,14 +24,9 @@ web/**/routeTree.gen.ts linguist-generated=true
 # Generated from channels/raceroom-telemetry.channels by `npm run channels`.
 web/**/channels.gen.ts linguist-generated=true
 
-# Generated from the EF Core migrations (see docs/development.md). Marked so it is collapsed in
-# diffs by default and excluded from language statistics — it is output, not hand-written source.
-#
-# eol=lf is load-bearing, not cosmetic: `dotnet ef migrations script` writes CRLF on Windows and LF
-# on Linux, so without normalization the CI job that regenerates this file and diffs it would fail
-# on every run purely because the runner is not Windows.
-docs/raceroom-schema.sql text eol=lf linguist-generated=true
-docs/identity-schema.sql text eol=lf linguist-generated=true
+# Generated from the EF Core migrations. eol=lf, because CI compares them byte by byte on Linux and
+# `dotnet ef migrations script` writes CRLF on Windows.
+src/*/schema.sql text eol=lf linguist-generated=true
 
 # As its developer publishes it.
 src/RaceIntelligence.Ingest.RaceRoom/r3e-data.json -text linguist-generated

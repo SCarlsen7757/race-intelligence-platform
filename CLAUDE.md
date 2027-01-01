@@ -72,8 +72,8 @@ Rules:
   API cost). Use it rather than `graphify update .` directly: it runs that, then restores the
   entity-to-table links that the rebuild drops (see below). `--no-update` relinks without rebuilding.
 - **There is more than one database, and one per simulator.** RaceRoom's telemetry store is
-  `src/RaceIntelligence.Persistence.RaceRoom` with `docs/raceroom-schema.sql`; the cross-simulator
-  identity registry is `src/RaceIntelligence.Identity` with `docs/identity-schema.sql`, and it has
+  `src/RaceIntelligence.Persistence.RaceRoom` with `src/RaceIntelligence.Persistence.RaceRoom/schema.sql`; the cross-simulator
+  identity registry is `src/RaceIntelligence.Identity` with `src/RaceIntelligence.Identity/schema.sql`, and it has
   its own because it must outlive any one simulator's store (ADR 0002).
   `tools/update-graph.py` knows about both — see `STORES` there — so a second simulator means
   adding its project and dump to that list rather than teaching the script a special case.
@@ -90,12 +90,12 @@ Rules:
   and the read API's channel allowlist. Add or rename a channel *there*, never in the generated
   output. The writer's two lists are the reason: a binary `COPY` checks neither against the other, so
   a mismatch writes camber into ride height and reports success.
-- The database schema reaches the graph through `docs/*-schema.sql`, generated DDL dumps of the EF
+- The database schema reaches the graph through `src/*/schema.sql`, generated DDL dumps of the EF
   Core migrations — the tables and their foreign keys are real nodes, so no database has to be
   running. After adding a migration, regenerate it in the same commit:
-  `dotnet ef migrations script --project src/RaceIntelligence.Persistence.RaceRoom --output docs/raceroom-schema.sql`
+  `dotnet ef migrations script --project src/RaceIntelligence.Persistence.RaceRoom --output src/RaceIntelligence.Persistence.RaceRoom/schema.sql`
   and, for the registry:
-  `dotnet ef migrations script --project src/RaceIntelligence.Identity --output docs/identity-schema.sql`
+  `dotnet ef migrations script --project src/RaceIntelligence.Identity --output src/RaceIntelligence.Identity/schema.sql`
   Otherwise the graph keeps describing the previous schema.
 - The C# and SQL extractors do not know they describe the same tables, so a bare `graphify update .`
   leaves the entity configurations and the schema unconnected, and drops any previous links.
